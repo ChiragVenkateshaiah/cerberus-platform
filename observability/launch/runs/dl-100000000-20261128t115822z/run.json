@@ -1,0 +1,13 @@
+{
+  "kind": "exercise",
+  "run_id": "dl-100000000-20261128t115822z",
+  "started": "20261128T115822Z",
+  "stage": "failed",
+  "events_requested": 100000000,
+  "cluster_seconds": 3889,
+  "promote": "[spark-transform] appended 99075017 new events (silver now 100065793); watermark 1795785344000 -> 1795870381000",
+  "dbt_exit": "0",
+  "data_quality_exit": "3",
+  "cdn_models_built": true,
+  "cdn_logs_collected": false
+}

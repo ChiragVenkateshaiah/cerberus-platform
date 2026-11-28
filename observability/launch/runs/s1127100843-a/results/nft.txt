@@ -1,0 +1,6 @@
+table inet cerberus_launch {
+	chain input {
+		type filter hook input priority filter; policy accept;
+		iifname != "lo" quota over 5315022068 bytes used 4942652824 bytes drop
+	}
+}
