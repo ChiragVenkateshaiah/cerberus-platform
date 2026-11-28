@@ -6,7 +6,7 @@ Date: 2026-10-07
 
 Accepted
 
-Amended by [ADR 0030](0030-launch-day.md) (Proposed, 2026-11-25): a second bulk prefix, `downloads_bulk/`, gains write and delete for `cerberus-spark` only.
+Amended by [ADR 0030](0030-launch-day.md) (Accepted, 2026-11-28): a second bulk prefix, `downloads_bulk/`, gains write and delete for `cerberus-spark` only.
 
 ## Context
 

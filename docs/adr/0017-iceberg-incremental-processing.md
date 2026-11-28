@@ -6,7 +6,7 @@ Date: 2026-10-06
 
 Accepted
 
-Extended by [ADR 0030](0030-launch-day.md) (Proposed, 2026-11-25): the silver scope gains `download_events`, with the same watermark method.
+Extended by [ADR 0030](0030-launch-day.md) (Accepted, 2026-11-28): the silver scope gains `download_events`, with the same watermark method.
 
 ## Context
 
