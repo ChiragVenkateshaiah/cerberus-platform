@@ -26,7 +26,10 @@ read is a FAIL.
                                   below 99% the status is "partial", a missing count is
                                   "unknown" (labelled partial, never "complete")
    10. no_account_or_arn_in_outputs  no 12-digit account number or ARN in the run records,
-                                  exercise logs or this suite's own result text
+                                  exercise logs or this suite's own result text; hex
+                                  tokens (20+ chars), byte counts and "count" values are
+                                  not accounts; the caller's own account is also matched
+                                  exactly when STS gives it
 
 Runs as cerberus-transform (Athena workgroup cerberus_platform_dq, bronze read for
 the manifest), with no cluster:
@@ -66,8 +69,17 @@ RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # A 12-digit run with no digit next to it. A run right after "<digit>." is the
 # fraction of a number (k6 timings such as 0.123456789012), not an account; a run
-# after "x." or "v1x." still counts.
-ACCOUNT_RE = re.compile(r"(?<!\d\.)(?<!\d)\d{12}(?!\d)")
+# after "x." or "v1x." still counts. A run before " bytes" is a byte count.
+ACCOUNT_RE = re.compile(r"(?<!\d\.)(?<!\d)\d{12}(?!\d)(?! +bytes)")
+# A hex token of 20+ characters (a SHA-256 object name) can hold 12 digits by chance.
+HEX_RUN_RE = re.compile(r"[0-9a-fA-F]{20,}")
+# Fail-closed allow-list: a 12-digit JSON number is skipped only when its quoted key
+# is a byte count (budget_bytes, cloudwatch_bytes_last) or exactly "count" (k6).
+# Any other key, an unquoted "Account: N" and "AccountId": N all still count.
+COUNT_VALUE_RE = re.compile(
+    r'"(?:(?i:[A-Za-z_]*bytes[A-Za-z_]*)|count)"\s*:\s*(\d{12})(?!\d)'
+    r"[ \t]*(?:[,}\]]|\r?\n|\Z)"
+)
 # Every ARN counts, except when its account field holds no account: the
 # exercise-log mask <ACCOUNT_ID>, "aws" (AWS-managed policies) or empty (S3).
 ARN_RE = re.compile(r"arn:aws[a-z-]*:[a-z0-9-]*:[a-z0-9-]*:([^:/\s\"']*)")
@@ -329,11 +341,28 @@ FROM fct_cdn_requests WHERE run_id = '{run}'"""
 def scan_text(text):
     """Count possible account numbers and ARNs. An ARN with a 12-digit account counts once."""
     arns = [field for field in ARN_RE.findall(text) if field not in ARN_NO_ACCOUNT]
-    return len(ACCOUNT_RE.findall(ARN_RE.sub("", text))) + len(arns)
+    rest = ARN_RE.sub("", text)
+    counts = {m.start(1) for m in COUNT_VALUE_RE.finditer(rest)}
+    hexes = [m.span() for m in HEX_RUN_RE.finditer(rest)]
+    count = 0
+    for m in ACCOUNT_RE.finditer(rest):
+        if m.start() in counts:
+            continue
+        if any(lo <= m.start() and m.end() <= hi for lo, hi in hexes):
+            continue
+        count += 1
+    return count + len(arns)
 
 
-def scan_check(paths, explicit, results_text):
-    """Check 9: files under `paths` plus the suite's own result text."""
+def scan_check(paths, explicit, results_text, account=None, off_reason="sts error"):
+    """Check 10: files under `paths` plus the suite's own result text.
+
+    With `account` (12 digits) each exact occurrence also counts as a match.
+    """
+
+    def scan(text):
+        return scan_text(text) + (text.count(account) if account else 0)
+
     about = "no 12-digit account number or ARN in run records, exercise logs or results"
     files, problems = [], []
     for raw in paths:
@@ -344,10 +373,10 @@ def scan_check(paths, explicit, results_text):
             files.append(path)
         elif raw in explicit:
             problems.append(f"{path} does not exist")
-    bad = scan_text(results_text)
+    bad = scan(results_text)
     for path in files:
         try:
-            bad += scan_text(path.read_text(errors="replace"))
+            bad += scan(path.read_text(errors="replace"))
         except OSError as exc:
             problems.append(f"{path.name}: {exc}")
     if problems or not files:
@@ -357,10 +386,11 @@ def scan_check(paths, explicit, results_text):
             "about": about,
             "result": {"violations": None, "detail": detail},
         }
+    mode = " (exact account check: on)" if account else f" (exact account check: off, {off_reason})"
     return {
         "name": "no_account_or_arn_in_outputs",
         "about": about,
-        "result": {"violations": bad, "detail": f"{len(files)} files scanned, {bad} matches"},
+        "result": {"violations": bad, "detail": f"{len(files)} files scanned, {bad} matches{mode}"},
     }
 
 
@@ -499,7 +529,16 @@ def run_suite(
         results.append(entry_for(check))
     text = json.dumps(results)
     paths = DEFAULT_SCAN if scan_paths is None else scan_paths
-    last = scan_check([str(p) for p in paths], set(explicit_scan), text)
+    account, off_reason = None, "sts error"
+    try:
+        found = str(session.client("sts").get_caller_identity()["Account"])
+        if re.fullmatch(r"\d{12}", found):
+            account = found
+        else:
+            off_reason = "sts bad value"
+    except Exception:  # noqa: BLE001 -- the generic scan still runs; no text is kept
+        pass
+    last = scan_check([str(p) for p in paths], set(explicit_scan), text, account, off_reason)
     results.append(entry_for(last))
     errors = sum(1 for r in results if r["status"] == "fail")
     warnings = sum(1 for r in results if r["status"] in ("warning", "partial", "unknown"))
