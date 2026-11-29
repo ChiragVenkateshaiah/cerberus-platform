@@ -446,9 +446,9 @@
     },
     {
       "id": 6,
-      "title": "Runs that passed (90 days)",
+      "title": "Runs that passed (30 days)",
       "type": "stat",
-      "description": "The share of runs that passed over the last three months. Green means the share meets the goal.",
+      "description": "The share of runs that passed over the last 30 days. Green means the share meets the goal.",
       "gridPos": {
         "x": 18,
         "y": 1,
@@ -466,7 +466,7 @@
             "type": "grafana-amazonprometheus-datasource",
             "uid": "amp"
           },
-          "expr": "avg_over_time(cerberus_run_status[90d])",
+          "expr": "avg_over_time(cerberus_run_status[30d])",
           "legendFormat": "__auto",
           "range": false,
           "instant": true
@@ -477,7 +477,7 @@
             "type": "grafana-amazonprometheus-datasource",
             "uid": "amp"
           },
-          "expr": "count_over_time(cerberus_run_status[90d])",
+          "expr": "count_over_time(cerberus_run_status[30d])",
           "legendFormat": "__auto",
           "range": false,
           "instant": true
@@ -1351,8 +1351,8 @@
             "type": "grafana-amazonprometheus-datasource",
             "uid": "amp"
           },
-          "expr": "avg_over_time(cerberus_run_status[90d])",
-          "legendFormat": "Runs that passed (90 days)",
+          "expr": "avg_over_time(cerberus_run_status[30d])",
+          "legendFormat": "Runs that passed (30 days)",
           "range": true,
           "instant": false
         }

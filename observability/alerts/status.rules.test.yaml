@@ -211,31 +211,31 @@ tests:
               summary: "A pipeline run started more than 1 hour ago and has not reported a result."
               description: "Run run-a started but no finish was recorded. To see what it did so far: cerberus run run-a. AI review (Phase 14): make review RUN=run-a."
 
-  # 5a. Error budget, 1 failure in 4 runs (one sample per run, one per day): under
-  # 5 runs, so no alert.
+  # 5a. Error budget, 1 failure in 15 runs (one sample per run, one per day): 6.7%
+  # failed, but under 2 failures, so no alert.
   - interval: 1d
     input_series:
       - series: 'cerberus_run_status'
-        values: '1 1 1 0'
+        values: '1x13 0'
     alert_rule_test:
-      - eval_time: 3d
+      - eval_time: 14d
         alertname: CerberusErrorBudgetBurn
         exp_alerts: []
 
-  # 5b. 1 failure in 5 runs: 20% failed, 5 runs, fires (no execution label).
+  # 5b. 2 failures in 9 runs: 22% failed, fires (no execution label).
   - interval: 1d
     input_series:
       - series: 'cerberus_run_status'
-        values: '1 1 1 1 0'
+        values: '1x6 0 0'
     alert_rule_test:
-      - eval_time: 4d
+      - eval_time: 8d
         alertname: CerberusErrorBudgetBurn
         exp_alerts:
           - exp_labels:
               severity: ticket
             exp_annotations:
               summary: "More than 5% of recent pipeline runs failed."
-              description: "In the last 90 days more than 5% of runs did not succeed. SLO 1 allows 5%. See docs/slo.md (SLO 1) and the run history."
+              description: "In the last 30 days at least 2 runs failed, and more than 5% of runs did not succeed. SLO 1 allows 5%. See docs/slo.md (SLO 1) and the run history."
 
   # 5c. 1 failure in 20 runs: exactly 5%, and the test is a strict >, so no alert.
   - interval: 1d
@@ -244,6 +244,63 @@ tests:
         values: '1x18 0'
     alert_rule_test:
       - eval_time: 19d
+        alertname: CerberusErrorBudgetBurn
+        exp_alerts: []
+
+  # 5d. 2 failures in 60 runs (two runs a day for 30 days): 3.3% failed, under the
+  # 5% share, so no alert even with 2 failures.
+  - interval: 12h
+    input_series:
+      - series: 'cerberus_run_status'
+        values: '1x57 0 0'
+    alert_rule_test:
+      - eval_time: 29d12h
+        alertname: CerberusErrorBudgetBurn
+        exp_alerts: []
+
+  # 5d2. 2 failures in 40 runs (two a day): exactly 5.0%, the test is a strict >,
+  # so no alert.
+  - interval: 12h
+    input_series:
+      - series: 'cerberus_run_status'
+        values: '1x37 0 0'
+    alert_rule_test:
+      - eval_time: 19d12h
+        alertname: CerberusErrorBudgetBurn
+        exp_alerts: []
+
+  # 5d3. 2 failures in 39 runs: 5.13%, just over 5%, fires.
+  - interval: 12h
+    input_series:
+      - series: 'cerberus_run_status'
+        values: '1x36 0 0'
+    alert_rule_test:
+      - eval_time: 19d
+        alertname: CerberusErrorBudgetBurn
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+            exp_annotations:
+              summary: "More than 5% of recent pipeline runs failed."
+              description: "In the last 30 days at least 2 runs failed, and more than 5% of runs did not succeed. SLO 1 allows 5%. See docs/slo.md (SLO 1) and the run history."
+
+  # 5e. 2 failures, on day 0 and day 29. At day 29 both are inside the 30-day
+  # window (2 in 30 runs, 6.7%): fires. At day 32 the day-0 failure has left the
+  # window: 1 failure, no alert.
+  - interval: 1d
+    input_series:
+      - series: 'cerberus_run_status'
+        values: '0 1x27 0 1 1 1'
+    alert_rule_test:
+      - eval_time: 29d
+        alertname: CerberusErrorBudgetBurn
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+            exp_annotations:
+              summary: "More than 5% of recent pipeline runs failed."
+              description: "In the last 30 days at least 2 runs failed, and more than 5% of runs did not succeed. SLO 1 allows 5%. See docs/slo.md (SLO 1) and the run history."
+      - eval_time: 32d
         alertname: CerberusErrorBudgetBurn
         exp_alerts: []
 

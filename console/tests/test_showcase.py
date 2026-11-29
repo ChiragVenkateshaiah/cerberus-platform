@@ -363,8 +363,8 @@ def test_status_values_for_two_records():
     both = showcase.status_values([bad, ok], entries)
     assert both["latest_status"]["value"] == 1.0
     assert both["latest_failed_step"]["value"] is None
-    assert both["runs_90d"]["value"] == 2
-    assert both["run_success_share_90d"]["value"] == pytest.approx(0.5)
+    assert both["runs_30d"]["value"] == 2
+    assert both["run_success_share_30d"]["value"] == pytest.approx(0.5)
     assert both["newest_finished_execution"]["execution"] == ok["execution"]
 
 

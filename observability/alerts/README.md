@@ -24,7 +24,7 @@ called from `dev-standing` (PR 10.4b).
 | `CerberusRunFailed` | the newest run did not succeed | `page` | 2m |
 | `CerberusDataQualityErrors` | the newest run had data-quality errors above 0 | `ticket` | 2m |
 | `CerberusRunNeverReported` | a run started more than 1 hour ago and no run has finished since | `page` | 0s |
-| `CerberusErrorBudgetBurn` | more than 5% of runs in 90 days failed, with at least 5 runs | `ticket` | 0s |
+| `CerberusErrorBudgetBurn` | at least 2 runs failed in the last 30 days and more than 5% of runs failed | `ticket` | 0s |
 | `CerberusAlertPathCheck` | `make status-smoke ARGS=--send` wrote a smoke sample in the last 10 minutes | `info` | 0s |
 
 - Each expression contains query-set entries from

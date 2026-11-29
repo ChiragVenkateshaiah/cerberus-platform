@@ -190,7 +190,7 @@ Phase 17 runs are done. Open: 17.7 results document, 17.9 Cost Explorer read (20
 | 7 | End-to-end validation | Done | [0015](docs/adr/0015-phase-7-well-architected-review.md), [0016](docs/adr/0016-prometheus-for-eks-spark.md) |
 | 8 | Scale validation | Done | [0017](docs/adr/0017-iceberg-incremental-processing.md)-[0020](docs/adr/0020-dev-compute-node-autoscaling-and-spot.md), [0022](docs/adr/0022-live-observability-for-a-recorded-run.md), [0023](docs/adr/0023-phase-8-well-architected-review.md) |
 | 9 | Demo console | In progress: 9.1, 9.3 and 9.5 done; open: 9.2 close-out, 9.4 landing page, 9.6 live check, 9.7 Well-Architected pass | [0024](docs/adr/0024-demo-console.md), [0026](docs/adr/0026-phase-9-well-architected-review.md) |
-| 10 | Pipeline status and alerting | In progress: publisher, alert rules and terminal view merged and applied; fixing the 90-day AMP windows, the live check and the Well-Architected pass are left | [0021](docs/adr/0021-pipeline-status-and-alerting.md) |
+| 10 | Pipeline status and alerting | In progress: publisher, alert rules and terminal view merged and applied; the 30-day window switch and the 31-day guard are done (merged with this PR); `make slo`, `make alerts-health` (with the `aps:ListRules` grant), the live check and the Well-Architected pass are left | [0021](docs/adr/0021-pipeline-status-and-alerting.md) |
 | 11 | Databricks interoperability | Planned: ADR 0028 accepted, showcase builder merged | [0028](docs/adr/0028-databricks-free-edition.md) |
 | 12 | Platform tooling in Go | Planned | none yet |
 | 13 | Streaming ingestion | Planned | none yet |

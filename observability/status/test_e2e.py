@@ -103,8 +103,8 @@ def assert_showcase_parity(got, pushed, started_only=()):
         "latest_dq_passed",
         "latest_dq_errors",
         "latest_dq_warnings",
-        "runs_90d",
-        "run_success_share_90d",
+        "runs_30d",
+        "run_success_share_30d",
     ):
         expected = want[name]["value"]
         actual = value(name)
@@ -161,8 +161,8 @@ def test_failed_run_then_next_start_then_success():
     assert got["last_success"] == []  # a failure writes no last_success
     assert [r["metric"]["execution"] for r in got["newest_finished_execution"]] == [FAILED]
     # The 10.4 error-budget entries: one status sample so far, and it is a failure.
-    assert scalar(got["runs_90d"]) == 1
-    assert scalar(got["run_success_share_90d"]) == 0
+    assert scalar(got["runs_30d"]) == 1
+    assert scalar(got["run_success_share_30d"]) == 0
     assert [r["metric"]["execution"] for r in got["runs_finished_30d"]] == [FAILED]
     assert [r["metric"]["execution"] for r in got["runs_started_30d"]] == [FAILED]
     failed_record = json.loads(record_path(FAILED).read_text())
@@ -184,8 +184,8 @@ def test_failed_run_then_next_start_then_success():
     assert [r["metric"]["execution"] for r in got["newest_finished_execution"]] == [SUCCEEDED]
     assert scalar(got["latest_dq_errors"]) == 0
     # Two status samples (one failure, one success): the share is 0.5 and the count is 2.
-    assert scalar(got["runs_90d"]) == 2
-    assert scalar(got["run_success_share_90d"]) == pytest.approx(0.5)
+    assert scalar(got["runs_30d"]) == 2
+    assert scalar(got["run_success_share_30d"]) == pytest.approx(0.5)
     assert {r["metric"]["execution"] for r in got["runs_finished_30d"]} == {FAILED, SUCCEEDED}
     assert_showcase_parity(got, [failed_record, success_record], started_only=(NEXT,))
 
