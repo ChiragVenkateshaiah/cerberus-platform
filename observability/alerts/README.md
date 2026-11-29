@@ -56,6 +56,22 @@ It needs Docker and nothing else: no AWS, no network (the containers run with
 the job `alert-rules` of `.github/workflows/code-ci.yml`. The Python checks are
 in `console/tests/test_alert_rules.py`.
 
+## Check that the rules evaluate (owner)
+
+```
+make alerts-health
+```
+
+Run it after each `make standing-apply` that changes the rules, and when an
+alert you expected did not come. It is read-only. It signs two GETs to AMP
+(`api/v1/rules`, `api/v1/alerts`) and prints each rule with `health`, `state` and
+`lastError`, then the firing alerts. Exit 0 and "all rules ok" mean every rule
+in `status.rules.yaml` is loaded and evaluates. A non-zero exit means a rule is
+not `ok`, has a `lastError`, is missing or extra, or no rule group is loaded.
+It needs the root paste of `aps:ListRules` and `aps:ListAlerts`
+([iam/cerberus-admin/README.md](../../iam/cerberus-admin/README.md)); before
+the paste it stops with HTTP 403.
+
 ## The email
 
 The SNS subject is `[Cerberus FIRING] <alertname> <execution>`. The execution is

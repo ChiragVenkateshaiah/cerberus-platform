@@ -228,6 +228,8 @@
         "aps:GetSeries",
         "aps:GetLabels",
         "aps:GetMetricMetadata",
+        "aps:ListRules",
+        "aps:ListAlerts",
         "aps:RemoteWrite",
         "aps:CreateRuleGroupsNamespace",
         "aps:PutRuleGroupsNamespace",
