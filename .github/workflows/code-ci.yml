@@ -208,6 +208,10 @@ jobs:
       - name: pytest agents
         run: PYTHONPATH=agents:console pytest agents/tests
 
+      # 10.5: the SLO 1 report from the run records (stdlib only, offline).
+      - name: pytest slo report
+        run: pytest observability/scale
+
       # 17.5: launch_exercise.sh against stubs of aws, kubectl, terraform and the
       # ledger on PATH. Nothing reaches AWS.
       - name: pytest launch_exercise (stubs)
