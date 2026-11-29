@@ -532,8 +532,8 @@ _OTHER = (
     "last_success",
     "newest_finished_execution",
     "newest_started_execution",
-    "run_success_share_90d",
-    "runs_90d",
+    "run_success_share_30d",
+    "runs_30d",
     "runs_started_30d",
     "runs_finished_30d",
 )
@@ -548,7 +548,7 @@ def status_values(recs: list[dict], entries: list[dict]) -> dict:
     """{query name: entry} for the newest run, from raw run records (any order).
 
     `entries` is the `queries` list of observability/queries/status.json. The
-    windows (30 and 90 days) end at the newest run end, not at a clock, so the
+    window (30 days) ends at the newest run end, not at a clock, so the
     result is the same on every run. A record is expected to have passed
     load_runs; the parity test passes raw records it also pushed to Prometheus.
     """
@@ -565,7 +565,6 @@ def status_values(recs: list[dict], entries: list[dict]) -> dict:
         )
     anchor = max(sr.epoch(r["end"]) for r in ordered)
     in30 = [r for r in ordered if sr.epoch(r["end"]) >= anchor - 30 * DAY]
-    in90 = [r for r in ordered if sr.epoch(r["end"]) >= anchor - 90 * DAY]
 
     latest = ordered[0]
     plain: dict[str, float] = {}
@@ -605,11 +604,11 @@ def status_values(recs: list[dict], entries: list[dict]) -> dict:
             body = execution_entry(in30, "end")
         elif name == "newest_started_execution":
             body = execution_entry(in30, "start")
-        elif name == "run_success_share_90d":
-            share = sum(r["status"] == "SUCCEEDED" for r in in90) / len(in90)
+        elif name == "run_success_share_30d":
+            share = sum(r["status"] == "SUCCEEDED" for r in in30) / len(in30)
             body = {"value": share}
-        elif name == "runs_90d":
-            body = {"value": len(in90)}
+        elif name == "runs_30d":
+            body = {"value": len(in30)}
         elif name == "runs_started_30d":
             body = {"by_execution": by_execution("start")}
         else:  # runs_finished_30d

@@ -177,8 +177,8 @@ def test_failed_then_next_start_then_success(dash):
     assert is_nan(steps["RunServingQuery"])
     assert steps["RunDbt"] > 0
     assert values(dash, "Last good data") == []  # a failure writes no last_success
-    assert one(values(dash, "Runs that passed (90 days)", "B")) == 1
-    assert one(values(dash, "Runs that passed (90 days)")) == 0
+    assert one(values(dash, "Runs that passed (30 days)", "B")) == 1
+    assert one(values(dash, "Runs that passed (30 days)")) == 0
     for _, target in targets(dash):
         run_query(target)  # all targets, no error
 
@@ -192,8 +192,8 @@ def test_failed_then_next_start_then_success(dash):
     assert values(dash, "What broke") == []
     assert one(values(dash, "Data check errors")) == 0
     assert one(values(dash, "Last good data")) > 0
-    assert one(values(dash, "Runs that passed (90 days)", "B")) == 2
-    assert one(values(dash, "Runs that passed (90 days)")) == pytest.approx(0.5)
+    assert one(values(dash, "Runs that passed (30 days)", "B")) == 2
+    assert one(values(dash, "Runs that passed (30 days)")) == pytest.approx(0.5)
     steps = {r["step"]: r["__value__"] for r in values(dash, "Time per step")}
     assert not any(is_nan(v) for v in steps.values())
     assert set(steps) == {"InvokeIngestion", "RunTransform", "RunDbt", "RunServingQuery"}
