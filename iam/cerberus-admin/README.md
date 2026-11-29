@@ -355,3 +355,18 @@ the name, so that statement uses `key-value-store/*`.
   `jq -c '{Version, Statement: [.Statement[] | select(.Sid=="LaunchBuckets")]}'`):
   that API refuses a policy longer than 2,000 characters. Detach after 17.9 is
   pending.
+- **2026-11-29 (10.4/10.5, [ADR 0021](../../docs/adr/0021-pipeline-status-and-alerting.md)
+  amendment of 2026-11-28, step 4):** `cerberus-admin-iam-and-governance` gains
+  `aps:ListRules` and `aps:ListAlerts` (both read-only) in
+  `AmpQueryAndStatusWrite`. Both are authorised on the workspace ARN, so the
+  existing `workspace/*` line covers them; no new `Resource` line, no `*`.
+  Why: `cerberus-admin` could not see rule health, so a rule that never
+  evaluated (the budget rule) could stay dead unseen. `make alerts-health`
+  (`observability/alerts/alerts_health.py`) reads both APIs. Counted size after
+  the change: 4,544 of 6,144 characters. The paste is pending: push the file as
+  a new default policy version from the root console, then check
+  `aws iam simulate-principal-policy ... --action-names aps:ListRules aps:ListAlerts --resource-arns <a workspace ARN>`
+  returns `allowed`. The simulate call needs a workspace resource ARN: a
+  resource-less simulation reports `implicitDeny`. Until then
+  `make alerts-health` stops with "needs the aps:ListRules grant: root paste
+  pending". This line is updated when the paste is done.

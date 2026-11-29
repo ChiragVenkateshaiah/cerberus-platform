@@ -137,6 +137,11 @@ status-smoke: ## AWS WRITE, owner-run: write one cerberus_publisher_smoke sample
 	AWS_PROFILE=cerberus-admin uv run -q --no-project --python 3.12 --with boto3==1.43.67 \
 	  python observability/status/publish.py smoke $(ARGS)
 
+.PHONY: alerts-health
+alerts-health: ## READ-ONLY, owner-run: health of each alert rule in AMP (aps:ListRules, aps:ListAlerts; needs the root policy paste); fails on a rule that is not ok
+	AWS_PROFILE=cerberus-admin uv run -q --no-project --python 3.12 --with boto3==1.43.67 \
+	  python observability/alerts/alerts_health.py
+
 .PHONY: grafana-up grafana-down grafana-logs grafana-token
 # up.sh looks up the AMP endpoint and assumes cerberus-grafana-read (ADR 0024).
 # down and logs only need placeholders to satisfy the compose interpolation.
