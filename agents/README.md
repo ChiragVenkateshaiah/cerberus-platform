@@ -71,6 +71,25 @@ tuned. It does not show independent accuracy, and it is not a recall estimate.
 It becomes independent only with cases from future runs, labelled by a person before the
 reviewer sees them. Until those exist, do not quote the score as accuracy.
 
+## Threshold sweep
+
+`PYTHONPATH=agents:console python -m agent_eval.sweep` re-runs the replay with other
+threshold values and shows which setting gives a different split. It moves one constant of
+`cerberus_agents/baselines.py` at a time: `STEP_SLOW_FACTOR` (1.25, 1.5, 2, 3),
+`COST_OUTLIER_FACTOR` (1.5, 2, 3) and `ATHENA_QUEUE_LIMIT_SECONDS` (30, 60, 120, 200). The
+override is in memory only; `baselines.py` is never written and the values are restored after
+the run, also after an error. It is offline: no model, no AWS.
+
+`--write` writes the two sweep report files (`sweep-report.md` and `sweep-report.json`) in the
+`docs/eval` folder. The report is sorted, with no clock and no path, so a fresh run gives the
+same bytes (a test checks it). Drift against the committed defaults only prints a warning;
+the exit code stays 0. Exit code 2 means a bad case file or grid (fail closed).
+
+Circularity: the labels come from the incidents the thresholds were tuned on. A setting that
+matches the defaults shows the defaults still fit those incidents. It does not show that the
+defaults are right for future runs. The queue limit has one real point above it (230.5 s), so
+the sweep cannot tune it with confidence.
+
 ## Known limit
 
 Output text is allowlisted by shape, not by meaning. A short token that fits an
