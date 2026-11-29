@@ -217,6 +217,10 @@ console-artifacts: ## AWS WRITE, needs approval: stage the pinned Grafana tarbal
 	observability/grafana/console/stage_artifacts.sh \
 	  "$$($(TF_BIN) -chdir=$(TF_STANDING_DIR) output -raw console_site_bucket_name)"
 
+.PHONY: slo
+slo: ## READ-ONLY, OFFLINE, no AWS: SLO 1 (trailing 20 runs) and the 90-day share from observability/scale/runs/*.json; fails closed on a bad record (10.5)
+	python3 observability/scale/slo_report.py
+
 .PHONY: traceability traceability-check
 traceability: ## Regenerate observability/showcase/history.json and docs/traceability.md (git only, no AWS)
 	python3 tools/traceability/generate.py

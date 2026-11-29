@@ -82,8 +82,13 @@ run during active windows. A `--force` re-publish of a run counts as a second
 sample in AMP.
 
 The authoritative SLO 1 figures come from the run records in
-`observability/scale/runs/*.json` (field `status`), read by the planned
-`make slo`. Collect every run, pass or fail, or the figure is wrong (see
+`observability/scale/runs/*.json` (fields `status` and `start`), read by
+`make slo` (offline, no AWS; it fails closed on a bad record). Run `make slo`
+after each collected run and at `/end-day`, then copy the figures into "Current
+standing" with the date. It also reports the 90-day share. The 90-day window
+and the report are anchored on the newest record's `start`, not on today, so
+the output is repeatable. Collect every run, pass or fail, or the figure is
+wrong (see
 [scale-metrics.md](scale-metrics.md)). The new alert condition (at least 2
 failed runs and a failed share over 5%) and the grant to read rule health are in
 the [ADR 0021 amendment of 2026-11-28](adr/0021-pipeline-status-and-alerting.md).
@@ -216,7 +221,7 @@ Honest accounting, 2026-09-07:
   `observability/scale/runs/` hold 15 `SUCCEEDED` and 2 `FAILED`: 15 of 17 =
   88.2%, below the 95% objective over the trailing 20 runs. The two failed runs
   are `exercise-20261008T085728Z` and `exercise-20261009T101830Z`. This figure
-  comes from reading the records by hand, until `make slo` exists.
+  is now produced by `make slo`.
 - The always-on objective (6) *is* measurable now — the freshness probe
   has run hourly since 2026-08-27 with the only gap being deliberate
   (the 2026-09-01 `pipeline_active` work did not touch it). It is meeting
