@@ -91,6 +91,11 @@
       "number": 17,
       "title": "Launch Day",
       "status": "in progress"
+    },
+    {
+      "number": 18,
+      "title": "Engagement E1: RTR participant readiness",
+      "status": "planned"
     }
   ],
   "subtasks": [
@@ -1754,7 +1759,7 @@
     {
       "id": "14.5",
       "phase": 14,
-      "title": "Failure triage: root cause with cited log lines and metric values; a draft issue or PR for human approval",
+      "title": "Failure triage: root cause with cited log lines and metric values; a draft issue or PR for human approval Delivered by 18.8 (Phase 18, E1)",
       "checked": false,
       "links": {
         "adr": [],
@@ -1780,7 +1785,7 @@
     {
       "id": "14.7",
       "phase": 14,
-      "title": "Live check: one passing and one deliberately failed exercise, reviewed and triaged correctly; AI cost recorded",
+      "title": "Live check: one passing and one deliberately failed exercise, reviewed and triaged correctly; AI cost recorded Delivered by 18.9 (Phase…",
       "checked": false,
       "links": {
         "adr": [],
@@ -2188,6 +2193,164 @@
     {
       "id": "17.10",
       "phase": 17,
+      "title": "Well-Architected pass + ADR",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.0",
+      "phase": 18,
+      "title": "Plan saved; Phases.md, docs/plan.md and README get Phase 18",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.1",
+      "phase": 18,
+      "title": "ADR 0031: the engagement program; amends ADR 0025 (via `/decision`)",
+      "checked": false,
+      "links": {
+        "adr": [
+          "0025"
+        ],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.2",
+      "phase": 18,
+      "title": "ADR 0032: E1 design (via `/decision`)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.3",
+      "phase": 18,
+      "title": "Discovery brief `docs/engagements/e1-rtr/brief.md`",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.4",
+      "phase": 18,
+      "title": "`rtr` generator with injected fraud and incidents, sealed truth",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.5",
+      "phase": 18,
+      "title": "Customer root `envs/customer-laurentide` in `ca-central-1`",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.6",
+      "phase": 18,
+      "title": "Silver, gold, reconciliation, data quality and residency check",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.7",
+      "phase": 18,
+      "title": "Rules fraud API and k6 latency test",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.8",
+      "phase": 18,
+      "title": "Triage agent v0 and eval harness",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.9",
+      "phase": 18,
+      "title": "Live run (owner): traffic, live eval on 30 incidents, teardown",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.10",
+      "phase": 18,
+      "title": "Eval report, handoff pack, demo, engagement report",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.11",
+      "phase": 18,
       "title": "Well-Architected pass + ADR",
       "checked": false,
       "links": {
