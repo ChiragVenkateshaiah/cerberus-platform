@@ -167,7 +167,7 @@ Databricks is a complement, not a replacement. [ADR 0028](docs/adr/0028-databric
 
 ## Status and next
 
-Phase 17 runs are done. Open: 17.7 results document, 17.9 Cost Explorer read (2026-12-01) and 17.10 Well-Architected pass. Next: the Phase 9 items (9.4 landing page, then 9.2, 9.6 and 9.7).
+Phase 17 runs are done. Open: 17.7 results document, 17.9 Cost Explorer read (2026-12-01) and 17.10 Well-Architected pass (ADR 0033). Next: the Phase 9 items (9.4 landing page, then 9.2, 9.6 and 9.7).
 
 ## How to read the evidence
 
@@ -198,7 +198,7 @@ Phase 17 runs are done. Open: 17.7 results document, 17.9 Cost Explorer read (20
 | 15 | Public showcase | Planned: ADR 0027 accepted | [0027](docs/adr/0027-public-showcase.md) |
 | 16 | Development traceability | In progress: 16.1 ADR and 16.2 generator done; 16.3 site view and 16.4 review left. ADR 0029 accepted | [0029](docs/adr/0029-platform-traceability.md) |
 | 17 | Launch Day | Runs done (2026-11-27 and 2026-11-28): a 1/8,000-scale game-launch recreation on CloudFront plus 100M simulated telemetry events; open: results doc, Cost Explorer read, Well-Architected pass | [0030](docs/adr/0030-launch-day.md) (Accepted) |
-| 18 | Engagement E1: RTR participant readiness | Planned: plan reviewed, ADRs 0031 and 0032 to come | none yet |
+| 18 | Engagement E1: RTR participant readiness | Planned: plan reviewed, ADR 0031 Proposed, ADR 0032 to come | none yet |
 
 Subtask-level progress is in [Phases.md](Phases.md), and the full plan is in [docs/plan.md](docs/plan.md).
 

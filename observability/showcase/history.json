@@ -2193,7 +2193,7 @@
     {
       "id": "17.10",
       "phase": 17,
-      "title": "Well-Architected pass + ADR",
+      "title": "Well-Architected pass + ADR 0033",
       "checked": false,
       "links": {
         "adr": [],
@@ -2223,7 +2223,8 @@
       "checked": false,
       "links": {
         "adr": [
-          "0025"
+          "0025",
+          "0031"
         ],
         "plan": [],
         "pr": [],
@@ -2631,6 +2632,15 @@
       "status": "Accepted",
       "accepted": "2026-11-28",
       "plan": "docs/plans/2026-11-25-launch-day-decision.md",
+      "legacy": false
+    },
+    {
+      "number": "0031",
+      "file": "0031-fde-engagement-program.md",
+      "title": "The FDE engagement program",
+      "status": "Proposed",
+      "accepted": null,
+      "plan": "docs/plans/2026-11-27-fde-engagements.md",
       "legacy": false
     }
   ],
