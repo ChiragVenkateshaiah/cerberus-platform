@@ -461,7 +461,9 @@ $25 attributable spend. The plan is
       (results doc not written)
 - [x] 17.8 LinkedIn article, owner publishes by Sun 2026-11-29
       (draft #205; article scheduled 2026-11-30 08:30 IST)
-- [ ] 17.9 Teardown proof and Cost Explorer read (Mon 2026-11-30)
+- [ ] 17.9 Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer
+      lags about a day. Teardown proof is in
+      `observability/launch/runs/s1128094243-bcd/destroy-2026-11-28.txt`)
 - [ ] 17.10 Well-Architected pass + ADR
 
 ---

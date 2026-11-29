@@ -239,7 +239,7 @@ never fail the check. Only PRs named in Phases.md appear here.
 | 17.6 Live runs (owner): smoke, then pre-load, release, probe and the 100M-event telemetry; `launch-check` shows 0 resources (Run A | x | - | - | #221 17.6c: launch run records (Run A, B–D, Run D verdict, 1M/100M exercises) (2026-11-28) | - |
 | 17.7 Results document and charts, every number traced to a run record (results doc not written) |  | - | - | - | - |
 | 17.8 LinkedIn article, owner publishes by Sun 2026-11-29 (draft #205; article scheduled 2026-11-30 08:30 IST) | x | - | - | #205 17.8: article draft and runbook update (2026-11-26) | - |
-| 17.9 Teardown proof and Cost Explorer read (Mon 2026-11-30) |  | - | - | - | - |
+| 17.9 Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer lags about a day. |  | - | - | - | - |
 | 17.10 Well-Architected pass + ADR |  | - | - | - | - |
 
 ## ADRs

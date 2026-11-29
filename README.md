@@ -230,7 +230,6 @@ transform/       Spark bronze-to-silver job, bulk generator, dbt project
 orchestration/   state machine definition, ECS runner image, exercise.sh
 observability/   Grafana dashboards, scale harness and run records, freshness probe,
                  launch run records and cost ledger (observability/launch/)
-launch/          Launch Day tooling: scenarios, k6 scripts, results renderer
 lineage/         OpenLineage collector and the Pages graph renderer
 serving/         demo Athena queries against gold
 agents/          review core, tool registry and local MCP server for the AI operations agents
@@ -253,7 +252,6 @@ articles/        weekly engineering write-ups
 - [docs/slo.md](docs/slo.md): service level objectives and error-budget policy
 - [docs/lineage.md](docs/lineage.md): data lineage at table and column granularity
 - [docs/cost-security-summary.md](docs/cost-security-summary.md): what the build cost, how every caller authenticates, and the accepted residual risks
-- [docs/adr-status.md](docs/adr-status.md): ADR status and the acceptance record for each ADR
 - [docs/demo-recording.md](docs/demo-recording.md): the runbook for recording the 100M take
 - [docs/architecture.md](docs/architecture.md): Phase 1 MVP architecture write-up
 - [articles/README.md](articles/README.md): index of the published articles
