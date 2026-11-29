@@ -358,7 +358,9 @@ amendment, Accepted 2026-11-12); 14.5–14.8 follow after Phase 13._
 - [ ] 14.3 Evaluation: labelled replay set from past runs (failed runs,
       Glue timeouts, Spot interruption, Athena queue time, clean runs) and a
       scored harness
-      Branch `14.3a-eval-harness` (cca1078) not merged. Bedrock access
+      _Progress 2026-11-21: 14.3a built 2026-11-21 (replay cases, loader,
+      scorer, answerers, `python -m agents.agent_eval`); sweep and wiring
+      follow._ Bedrock access
       confirmed 2026-11-28: Claude Haiku 4.5 Marketplace agreement Active,
       one console call in us-east-1 through the `us.` profile succeeded
       (CloudTrail). The `cerberus-ops-agent` role does not exist yet
