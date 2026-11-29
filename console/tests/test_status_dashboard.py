@@ -27,7 +27,7 @@ ROW1 = (
     "What broke",
     "Data checks",
     "Last good data",
-    "Runs that passed (90 days)",
+    "Runs that passed (30 days)",
     "How to read this page",
 )
 
@@ -80,6 +80,12 @@ def test_identity(dash):
     assert dash["title"] == "4 · Pipeline Status: did the last run pass?"
     assert dash["time"] == {"from": "now-30d", "to": "now"}
     assert dash["refresh"] == ""
+
+
+def test_time_range_is_within_the_amp_cap(dash):
+    # AMP refuses windows from 32d to 95d; the dashboard range must stay at 31d or less.
+    days = queries.duration_seconds(dash["time"]["from"].removeprefix("now-")) / 86400
+    assert days <= 31
 
 
 def test_every_panel_has_a_description(dash):
@@ -135,7 +141,7 @@ def test_titles_use_the_entry_labels(dash, doc):
         "latest_failed_step",
         "latest_dq_passed",
         "last_success",
-        "run_success_share_90d",
+        "run_success_share_30d",
         "latest_step_seconds",
         "latest_run_seconds",
         "latest_events",
@@ -182,7 +188,7 @@ def test_row1_value_mappings(dash):
     assert broke["targets"][0]["legendFormat"] == "{{step}}"
     good = tiles["Last good data"]
     assert good["fieldConfig"]["defaults"]["unit"] == "dateTimeFromNow"
-    share = tiles["Runs that passed (90 days)"]
+    share = tiles["Runs that passed (30 days)"]
     assert share["fieldConfig"]["defaults"]["unit"] == "percentunit"
     steps = share["fieldConfig"]["defaults"]["thresholds"]["steps"]
     assert steps[-1] == {"color": "green", "value": 0.95}

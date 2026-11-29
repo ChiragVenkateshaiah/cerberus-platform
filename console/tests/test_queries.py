@@ -127,9 +127,9 @@ NAMES = ["cerberus_run_status", "cerberus_run_step_failed"]
         "last_over_time(cerberus_run_step_failed[30d]) == 1",
         'last_over_time(cerberus_run_step_failed{step="RunDbt"}[30d]) == 1',
         "topk(1, last_over_time(cerberus_run_status[30d]))",
-        "avg_over_time(cerberus_run_status[90d])",
-        "count_over_time(cerberus_run_status[90d]) > 3",
-        "1 - avg_over_time(cerberus_run_status[90d])",
+        "avg_over_time(cerberus_run_status[30d])",
+        "count_over_time(cerberus_run_status[30d]) > 3",
+        "1 - avg_over_time(cerberus_run_status[30d])",
         "up",
     ],
 )
@@ -144,7 +144,8 @@ def test_window_rule_accepts(expr):
         "cerberus_run_status == 0",
         "last_over_time(cerberus_run_status[7d])",
         "last_over_time(cerberus_run_status[90d])",
-        "avg_over_time(cerberus_run_status[30d])",
+        "avg_over_time(cerberus_run_status[90d])",
+        "avg_over_time(cerberus_run_status[7d])",
         "max_over_time(cerberus_run_status[30d])",
         "last_over_time(cerberus_run_status[30d:1m])",
         "last_over_time((cerberus_run_status)[30d])",
@@ -193,7 +194,7 @@ def test_every_real_entry_has_a_label(doc):
     assert entry_label(doc, "latest_failed_step") == "What broke"
     assert entry_label(doc, "latest_dq_passed") == "Data checks"
     assert entry_label(doc, "last_success") == "Last good data"
-    assert entry_label(doc, "run_success_share_90d") == "Runs that passed (90 days)"
+    assert entry_label(doc, "run_success_share_30d") == "Runs that passed (30 days)"
 
 
 def entry_label(doc, name):
@@ -392,3 +393,73 @@ def test_every_expr_names_only_cerberus_metrics_and_no_name_matcher(doc):
         assert metrics, q["name"]
         for m in metrics:
             assert m.startswith("cerberus_"), (q["name"], m)
+
+
+# 31-day cap on every range selector and subquery (ADR 0021 amendment, 2026-11-28)
+
+
+@pytest.mark.parametrize(
+    "expr",
+    [
+        "foo[31d]",
+        "foo[4w]",  # 28d
+        "foo[1h30m]",
+        "foo[744h]",  # 31d
+        "rate(foo[5m])",
+        "foo[30d:1h]",
+        "cerberus_publisher_smoke[10m]",
+        "foo[$__range]",
+        "foo[$__interval]",
+        "foo offset 1d",
+        "foo[10m] offset 31d",
+    ],
+)
+def test_window_cap_accepts(expr):
+    assert queries.check_window_cap(expr, "t") == []
+
+
+@pytest.mark.parametrize(
+    "expr",
+    [
+        "foo[32d]",
+        "foo[90d]",
+        "foo[5w]",  # 35d
+        "foo[1y]",
+        "foo[745h]",
+        "foo[31d1h]",
+        "foo[40d:1h]",
+        "foo[1h:40d]",
+        "rate(foo[8w])",
+        "foo offset 90d",
+        "foo[1h] offset 40d",
+        "foo offset -40d",
+    ],
+)
+def test_window_cap_rejects(expr):
+    errors = queries.check_window_cap(expr, "entry x")
+    assert len(errors) == 1
+    assert "entry x" in errors[0] and "31d" in errors[0] and "32d to 95d" in errors[0]
+
+
+@pytest.mark.parametrize("expr", ["foo[1.5y]", "foo[5x]", "foo[1h:1.5m]"])
+def test_window_cap_rejects_a_malformed_duration(expr):
+    errors = queries.check_window_cap(expr, "entry x")
+    assert len(errors) == 1
+    assert "entry x" in errors[0] and "not a valid duration" in errors[0]
+
+
+def test_lint_fails_an_entry_over_the_cap(doc):
+    bad = json.loads(json.dumps(doc))
+    bad["queries"][0]["expr"] = "last_over_time(cerberus_run_status[32d])"
+    errors = queries.lint(bad)
+    assert any("window cap" in e and "latest_status" in e for e in errors)
+
+
+def test_rule_expr_over_the_cap_fails_even_without_a_metric(doc):
+    assert queries.check_rule_expr("foo[90d] > 1", doc) != []
+    assert queries.check_rule_expr("foo[31d] > 1", doc) == []
+
+
+def test_dashboard_target_over_the_cap_fails(doc):
+    dash = {"panels": [{"title": "P", "targets": [{"expr": "rate(up[40d])"}]}]}
+    assert any("window cap" in e for e in queries.check_dashboard(dash, doc))

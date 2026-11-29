@@ -190,7 +190,7 @@ Phase 17 runs are done. Open: 17.7 results document, 17.9 Cost Explorer read (20
 | 7 | End-to-end validation | Done | [0015](docs/adr/0015-phase-7-well-architected-review.md), [0016](docs/adr/0016-prometheus-for-eks-spark.md) |
 | 8 | Scale validation | Done | [0017](docs/adr/0017-iceberg-incremental-processing.md)-[0020](docs/adr/0020-dev-compute-node-autoscaling-and-spot.md), [0022](docs/adr/0022-live-observability-for-a-recorded-run.md), [0023](docs/adr/0023-phase-8-well-architected-review.md) |
 | 9 | Demo console | In progress: 9.1, 9.3 and 9.5 done; open: 9.2 close-out, 9.4 landing page, 9.6 live check, 9.7 Well-Architected pass | [0024](docs/adr/0024-demo-console.md), [0026](docs/adr/0026-phase-9-well-architected-review.md) |
-| 10 | Pipeline status and alerting | In progress: publisher, alert rules and terminal view merged and applied; fixing the 90-day AMP windows, the live check and the Well-Architected pass are left | [0021](docs/adr/0021-pipeline-status-and-alerting.md) |
+| 10 | Pipeline status and alerting | In progress: publisher, alert rules and terminal view merged and applied; the 30-day window switch and the 31-day guard are done (merged with this PR); `make slo`, `make alerts-health` (with the `aps:ListRules` grant), the live check and the Well-Architected pass are left | [0021](docs/adr/0021-pipeline-status-and-alerting.md) |
 | 11 | Databricks interoperability | Planned: ADR 0028 accepted, showcase builder merged | [0028](docs/adr/0028-databricks-free-edition.md) |
 | 12 | Platform tooling in Go | Planned | none yet |
 | 13 | Streaming ingestion | Planned | none yet |
@@ -198,6 +198,7 @@ Phase 17 runs are done. Open: 17.7 results document, 17.9 Cost Explorer read (20
 | 15 | Public showcase | Planned: ADR 0027 accepted | [0027](docs/adr/0027-public-showcase.md) |
 | 16 | Development traceability | In progress: 16.1 ADR and 16.2 generator done; 16.3 site view and 16.4 review left. ADR 0029 accepted | [0029](docs/adr/0029-platform-traceability.md) |
 | 17 | Launch Day | Runs done (2026-11-27 and 2026-11-28): a 1/8,000-scale game-launch recreation on CloudFront plus 100M simulated telemetry events; open: results doc, Cost Explorer read, Well-Architected pass | [0030](docs/adr/0030-launch-day.md) (Accepted) |
+| 18 | Engagement E1: RTR participant readiness | Planned: plan reviewed, ADRs 0031 and 0032 to come | none yet |
 
 Subtask-level progress is in [Phases.md](Phases.md), and the full plan is in [docs/plan.md](docs/plan.md).
 
@@ -230,7 +231,6 @@ transform/       Spark bronze-to-silver job, bulk generator, dbt project
 orchestration/   state machine definition, ECS runner image, exercise.sh
 observability/   Grafana dashboards, scale harness and run records, freshness probe,
                  launch run records and cost ledger (observability/launch/)
-launch/          Launch Day tooling: scenarios, k6 scripts, results renderer
 lineage/         OpenLineage collector and the Pages graph renderer
 serving/         demo Athena queries against gold
 agents/          review core, tool registry and local MCP server for the AI operations agents
@@ -253,7 +253,6 @@ articles/        weekly engineering write-ups
 - [docs/slo.md](docs/slo.md): service level objectives and error-budget policy
 - [docs/lineage.md](docs/lineage.md): data lineage at table and column granularity
 - [docs/cost-security-summary.md](docs/cost-security-summary.md): what the build cost, how every caller authenticates, and the accepted residual risks
-- [docs/adr-status.md](docs/adr-status.md): ADR status and the acceptance record for each ADR
 - [docs/demo-recording.md](docs/demo-recording.md): the runbook for recording the 100M take
 - [docs/architecture.md](docs/architecture.md): Phase 1 MVP architecture write-up
 - [articles/README.md](articles/README.md): index of the published articles

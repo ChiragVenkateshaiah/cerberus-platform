@@ -158,6 +158,7 @@ layered on top of a platform that already works.
 | 15 | Public showcase | A sanitised metrics snapshot on the standing edge (S3 + CloudFront), an interactive run explorer, a Databricks partner column from Phase 11 | _(CloudFront docs)_ | ⬜ Planned |
 | 16 | Development traceability | A generated record linking each subtask to its ADR, plan, PR and run record (`history.json`), shown on the site and as a Databricks AI/BI dashboard | _(Git documentation, merge commits; ADR 0029)_ | ⬜ Planned |
 | 17 | Launch Day | A modelled game-launch download surge: CloudFront delivery per session, a second synthetic event family through bronze, silver and gold | _(CloudFront docs; ADR 0030 (Accepted))_ | 🔨 In progress (runs done) |
+| 18 | Engagement E1: RTR participant readiness | A fictional federally regulated digital bank on Canada's Real-Time Rail: an `rtr` event family, a rules fraud API and a triage agent with a measured eval in `ca-central-1` | _(Amazon Bedrock docs; AWS Lambda and API Gateway docs)_ | ⬜ Planned |
 
 🎯 **MVP is complete at the end of Phase 1.**
 
@@ -725,6 +726,18 @@ supersedes the 2026-11-08 sequencing for this week only (through Sun
   published number traces to a run record or gold query, and the article is
   published.
 - **Artifact:** `docs/launch-day-results.md`, ADR 0030 and the article.
+
+### Phase 18 — Engagement E1: RTR participant readiness
+_Added 2026-11-29. The plan is `docs/plans/2026-11-27-fde-engagements.md`._
+
+- **Goal:** Deliver the first FDE-style engagement for a fictional federally
+  regulated digital bank: `rtr` payment data through bronze, silver and gold,
+  a rules fraud API and an incident-triage agent, each with a measured result.
+- **Budget:** E1-Core has a $20 ceiling. With the standing forecast of about $17 a month this does not fit inside a $20 month, so a month that goes above the guardrail needs the owner's explicit OK, as Phase 17 did; ADR 0031 records that policy. The Phase 17 exception is not extended automatically.
+- **Order change:** ADR 0031 amends ADR 0025 decision 2 and the ADR 0021
+  amendment of 2026-11-12, by name, because 14.5 ships while 14.4 is deferred.
+- **Status (2026-11-29):** Planned. ADRs 0031 and 0032 are to come. E1-Core
+  starts about 2026-12-07, target 2026-12-20.
 
 ## Planned later work (no phase number yet)
 

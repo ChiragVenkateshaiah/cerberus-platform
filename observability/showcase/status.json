@@ -71,7 +71,7 @@
     },
     {
       "path": "observability/queries/status.json",
-      "sha": "ad1028c4e567bc325f75943c8f24b3ed710fc7f0"
+      "sha": "0a38a127c4063874c68e3ba4fc022e69dda9827e"
     },
     {
       "path": "orchestration/state_machine.asl.json.tftpl",
@@ -139,13 +139,13 @@
       "execution": "demo-100m-20261108T135119Z",
       "value": 1794147964.105
     },
-    "run_success_share_90d": {
-      "label": "Runs that passed (90 days)",
-      "value": 0.8823529411764706
+    "run_success_share_30d": {
+      "label": "Runs that passed (30 days)",
+      "value": 1.0
     },
-    "runs_90d": {
-      "label": "Runs in 90 days",
-      "value": 17
+    "runs_30d": {
+      "label": "Runs in 30 days",
+      "value": 8
     },
     "runs_started_30d": {
       "label": "Run start times",

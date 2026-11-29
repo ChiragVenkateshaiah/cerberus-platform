@@ -29,8 +29,8 @@
   {"name": "latest_dq_warnings", "label": "Data check warnings", "expr": "last_over_time(cerberus_dq_warnings[30d])", "meaning": "Data-quality warnings in the newest run"},
   {"name": "newest_finished_execution", "label": "Newest finished run", "expr": "topk(1, last_over_time(cerberus_execution_finished_timestamp_seconds[30d]))", "meaning": "Execution name and end time of the newest finished run"},
   {"name": "newest_started_execution", "label": "Newest started run", "expr": "topk(1, last_over_time(cerberus_execution_started_timestamp_seconds[30d]))", "meaning": "Execution name and start time of the newest started run"},
-  {"name": "run_success_share_90d", "label": "Runs that passed (90 days)", "expr": "avg_over_time(cerberus_run_status[90d])", "meaning": "Share of runs that succeeded over 90 days (one status sample per run)"},
-  {"name": "runs_90d", "label": "Runs in 90 days", "expr": "count_over_time(cerberus_run_status[90d])", "meaning": "Number of runs with a status sample in the last 90 days"},
+  {"name": "run_success_share_30d", "label": "Runs that passed (30 days)", "expr": "avg_over_time(cerberus_run_status[30d])", "meaning": "Share of runs that succeeded over 30 days (one status sample per run)"},
+  {"name": "runs_30d", "label": "Runs in 30 days", "expr": "count_over_time(cerberus_run_status[30d])", "meaning": "Number of runs with a status sample in the last 30 days"},
   {"name": "runs_started_30d", "label": "Run start times", "expr": "last_over_time(cerberus_execution_started_timestamp_seconds[30d])", "meaning": "Start time of each run in the last 30 days, by execution, Unix seconds"},
   {"name": "runs_finished_30d", "label": "Run finish times", "expr": "last_over_time(cerberus_execution_finished_timestamp_seconds[30d])", "meaning": "End time of each run in the last 30 days, by execution, Unix seconds"}
  ]}

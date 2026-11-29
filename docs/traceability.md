@@ -200,9 +200,9 @@ never fail the check. Only PRs named in Phases.md appear here.
 | 14.2 Deterministic review core and the agent tool registry on the 9.3 command set: masking, size caps, a local stdio MCP server _Done… | x | - | - | #181 14.2a: the model-free review core for the AI operations agents (2026-11-22)<br>#182 14.2b: the agent tool registry on the 9.3 command set (2026-11-22)<br>#183 14.2c: the local stdio MCP server for the nine review tools (2026-11-22) | - |
 | 14.3 Evaluation: labelled replay set from past runs (failed runs, Glue timeouts, Spot interruption, Athena queue time, clean runs) and a scored… |  | - | - | - | - |
 | 14.4 Run reviewer (first agent, report only): review file, Grafana annotation and an "AI review" panel on the Phase 10 run-status dashboard |  | - | - | - | - |
-| 14.5 Failure triage: root cause with cited log lines and metric values; a draft issue or PR for human approval |  | - | - | - | - |
+| 14.5 Failure triage: root cause with cited log lines and metric values; a draft issue or PR for human approval Delivered by 18.8 (Phase 18, E1) |  | - | - | - | - |
 | 14.6 Pre-flight rules (Athena headroom, budget, Spot quota, CloudWatch SEARCH index), cost guardian and data-quality analyst |  | - | - | - | - |
-| 14.7 Live check: one passing and one deliberately failed exercise, reviewed and triaged correctly; AI cost recorded |  | - | - | - | - |
+| 14.7 Live check: one passing and one deliberately failed exercise, reviewed and triaged correctly; AI cost recorded Delivered by 18.9 (Phase… |  | - | - | - | - |
 | 14.8 Well-Architected pass + ADR |  | - | - | - | - |
 
 ## Phase 15 — Public showcase
@@ -239,8 +239,25 @@ never fail the check. Only PRs named in Phases.md appear here.
 | 17.6 Live runs (owner): smoke, then pre-load, release, probe and the 100M-event telemetry; `launch-check` shows 0 resources (Run A | x | - | - | #221 17.6c: launch run records (Run A, B–D, Run D verdict, 1M/100M exercises) (2026-11-28) | - |
 | 17.7 Results document and charts, every number traced to a run record (results doc not written) |  | - | - | - | - |
 | 17.8 LinkedIn article, owner publishes by Sun 2026-11-29 (draft #205; article scheduled 2026-11-30 08:30 IST) | x | - | - | #205 17.8: article draft and runbook update (2026-11-26) | - |
-| 17.9 Teardown proof and Cost Explorer read (Mon 2026-11-30) |  | - | - | - | - |
+| 17.9 Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer lags about a day. |  | - | - | - | - |
 | 17.10 Well-Architected pass + ADR |  | - | - | - | - |
+
+## Phase 18 — Engagement E1: RTR participant readiness
+
+| Subtask | Done | ADR | Plan | PR | Runs |
+| --- | --- | --- | --- | --- | --- |
+| 18.0 Plan saved; Phases.md, docs/plan.md and README get Phase 18 |  | - | - | - | - |
+| 18.1 ADR 0031: the engagement program; amends ADR 0025 (via `/decision`) |  | [0025](adr/0025-ai-operations-agents.md) AI operations agents: rules detect, Claude on Bedrock explains, a human approves | - | - | - |
+| 18.2 ADR 0032: E1 design (via `/decision`) |  | - | - | - | - |
+| 18.3 Discovery brief `docs/engagements/e1-rtr/brief.md` |  | - | - | - | - |
+| 18.4 `rtr` generator with injected fraud and incidents, sealed truth |  | - | - | - | - |
+| 18.5 Customer root `envs/customer-laurentide` in `ca-central-1` |  | - | - | - | - |
+| 18.6 Silver, gold, reconciliation, data quality and residency check |  | - | - | - | - |
+| 18.7 Rules fraud API and k6 latency test |  | - | - | - | - |
+| 18.8 Triage agent v0 and eval harness |  | - | - | - | - |
+| 18.9 Live run (owner): traffic, live eval on 30 incidents, teardown |  | - | - | - | - |
+| 18.10 Eval report, handoff pack, demo, engagement report |  | - | - | - | - |
+| 18.11 Well-Architected pass + ADR |  | - | - | - | - |
 
 ## ADRs
 

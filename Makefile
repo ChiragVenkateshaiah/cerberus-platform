@@ -143,6 +143,11 @@ status-smoke: ## AWS WRITE, owner-run: write one cerberus_publisher_smoke sample
 	AWS_PROFILE=cerberus-admin uv run -q --no-project --python 3.12 --with boto3==1.43.67 \
 	  python observability/status/publish.py smoke $(ARGS)
 
+.PHONY: alerts-health
+alerts-health: ## READ-ONLY, owner-run: health of each alert rule in AMP (aps:ListRules, aps:ListAlerts; needs the root policy paste); fails on a rule that is not ok
+	AWS_PROFILE=cerberus-admin uv run -q --no-project --python 3.12 --with boto3==1.43.67 \
+	  python observability/alerts/alerts_health.py
+
 .PHONY: grafana-up grafana-down grafana-logs grafana-token
 # up.sh looks up the AMP endpoint and assumes cerberus-grafana-read (ADR 0024).
 # down and logs only need placeholders to satisfy the compose interpolation.
@@ -222,6 +227,10 @@ console-terminal-publish: console-terminal ## AWS WRITE, needs approval: publish
 console-artifacts: ## AWS WRITE, needs approval: stage the pinned Grafana tarball and AMP plugin in the private artifacts/ prefix of the site bucket (once per version)
 	observability/grafana/console/stage_artifacts.sh \
 	  "$$($(TF_BIN) -chdir=$(TF_STANDING_DIR) output -raw console_site_bucket_name)"
+
+.PHONY: slo
+slo: ## READ-ONLY, OFFLINE, no AWS: SLO 1 (trailing 20 runs) and the 90-day share from observability/scale/runs/*.json; fails closed on a bad record (10.5)
+	python3 observability/scale/slo_report.py
 
 .PHONY: traceability traceability-check
 traceability: ## Regenerate observability/showcase/history.json and docs/traceability.md (git only, no AWS)

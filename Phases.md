@@ -20,7 +20,7 @@ the specific "what's next" live in [checkpoint.md](checkpoint.md)._
   own work plus an ADR. This is a real checkbox in each phase below, not an
   aspiration: architecture is built by repetition, so it is tracked like any
   other deliverable. Two parts are required to check a "Well-Architected pass
-  + ADR" subtask off (3.8, 4.5, 5.5, 6.6, 7.4, 8.11, 9.7, 10.7, 11.7, 12.7, 13.7, 14.8, 15.7, 16.4, 17.10), not just the ADR: also save a
+  + ADR" subtask off (3.8, 4.5, 5.5, 6.6, 7.4, 8.11, 9.7, 10.7, 11.7, 12.7, 13.7, 14.8, 15.7, 16.4, 17.10, 18.11), not just the ADR: also save a
   new milestone on the `cerberus-platform` AWS Well-Architected Tool workload
   (`phase-N-<slug>-complete`). See [docs/plan.md](docs/plan.md)'s
   Architecture guiding principle and [checkpoint.md](checkpoint.md)'s
@@ -150,8 +150,7 @@ _Predates the per-phase Well-Architected pass. Its deliberate shortcut —
       write-up and charts merged in #107 (2026-11-09). The 100M take was
       recorded 2026-11-08 (`demo-100m-20261108T135119Z`, 100,001,897
       events, 859 s, data quality passed; #136). The video is published as
-      a LinkedIn post scheduled for 2026-11-11; its link is added here once
-      the post is live
+      a [LinkedIn post](https://www.linkedin.com/feed/update/urn:li:activity:7526124419497222145/)
 - [x] 8.11 Well-Architected pass + ADR
       ADR 0023 Accepted 2026-10-27 (answers updated, 23 → 18 HIGH); milestone 8
       `phase-8-scale-validation-complete` saved 2026-11-12 (18/18/16/5)
@@ -369,10 +368,12 @@ amendment, Accepted 2026-11-12); 14.5–14.8 follow after Phase 13._
       annotation and an "AI review" panel on the Phase 10 run-status dashboard
 - [ ] 14.5 Failure triage: root cause with cited log lines and metric
       values; a draft issue or PR for human approval
+      Delivered by 18.8 (Phase 18, E1)
 - [ ] 14.6 Pre-flight rules (Athena headroom, budget, Spot quota, CloudWatch
       SEARCH index), cost guardian and data-quality analyst
 - [ ] 14.7 Live check: one passing and one deliberately failed exercise,
       reviewed and triaged correctly; AI cost recorded
+      Delivered by 18.9 (Phase 18, E1)
 - [ ] 14.8 Well-Architected pass + ADR
 
 ## Phase 15 — Public showcase ⬜
@@ -463,8 +464,41 @@ $25 attributable spend. The plan is
       (results doc not written)
 - [x] 17.8 LinkedIn article, owner publishes by Sun 2026-11-29
       (draft #205; article scheduled 2026-11-30 08:30 IST)
-- [ ] 17.9 Teardown proof and Cost Explorer read (Mon 2026-11-30)
+- [ ] 17.9 Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer
+      lags about a day. Teardown proof is in
+      `observability/launch/runs/s1128094243-bcd/destroy-2026-11-28.txt`)
 - [ ] 17.10 Well-Architected pass + ADR
+
+## Phase 18 — Engagement E1: RTR participant readiness ⬜
+
+_Added 2026-11-29. A fictional federally regulated digital bank joins
+Canada's Real-Time Rail: an `rtr` event family, a rules fraud API and an
+incident-triage agent with a measured eval, in `ca-central-1`. E1-Core
+budget: E1-Core has a $20 ceiling. With the standing forecast of about $17 a month this does not fit inside a $20 month, so a month that goes above the guardrail needs the owner's explicit OK, as Phase 17 did; ADR 0031 records that policy. The Phase 17 exception is not extended automatically. Gate 0: Phase 17 and the
+14.3a fixes closed; E1-Core starts about 2026-12-07, target 2026-12-20. The
+plan is
+[docs/plans/2026-11-27-fde-engagements.md](docs/plans/2026-11-27-fde-engagements.md)._
+
+- [ ] 18.0 Plan saved; Phases.md, docs/plan.md and README get Phase 18
+- [ ] 18.1 ADR 0031: the engagement program; amends ADR 0025 (via `/decision`)
+- [ ] 18.2 ADR 0032: E1 design (via `/decision`)
+- [ ] 18.3 Discovery brief `docs/engagements/e1-rtr/brief.md`
+- [ ] 18.4 `rtr` generator with injected fraud and incidents, sealed truth
+- [ ] 18.5 Customer root `envs/customer-laurentide` in `ca-central-1`
+- [ ] 18.6 Silver, gold, reconciliation, data quality and residency check
+- [ ] 18.7 Rules fraud API and k6 latency test
+- [ ] 18.8 Triage agent v0 and eval harness
+- [ ] 18.9 Live run (owner): traffic, live eval on 30 incidents, teardown
+- [ ] 18.10 Eval report, handoff pack, demo, engagement report
+- [ ] 18.11 Well-Architected pass + ADR
+
+Disposition under the engagement selection rule (ADR 0031 to come):
+- 14.5 and 14.7 are delivered by 18.x; 14.4 and 14.6 stay deferred. ADR 0031
+  amends ADR 0025 decision 2 and the ADR 0021 amendment of 2026-11-12, by
+  name, because 14.5 ships while 14.4 is deferred.
+- Parked: 9.6, 9.7, 11.2b onward, 12, 13, 15 and 16.3. Phase 15 still lists
+  10.6 as a gate.
+- 9.4 continues (PRs #218 and #219); it is the public face.
 
 ---
 

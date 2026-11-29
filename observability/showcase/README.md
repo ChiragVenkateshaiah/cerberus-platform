@@ -41,7 +41,7 @@ file cap of `console/cerberus_console/config.py` (`over_file_cap`). The file nam
 and the text of a dropped record are never written.
 
 `status.json` is made by `observability/status/series.py`, the same code that
-`publish.py` uses to write the status series. The 30-day and 90-day windows end
+`publish.py` uses to write the status series. The 30-day window ends
 at the newest run end, not at the clock. `observability/status/test_e2e.py`
 checks that these values equal the query results from a local Prometheus
 (`make status-e2e`, offline).
@@ -49,10 +49,10 @@ checks that these values equal the query results from a local Prometheus
 `error_budget_used` is a multiple of the budget (1.0 = exactly used, above 1.0 =
 overspent); the page must show the window and the context, not only the number.
 
-The 30-day and 90-day windows end at the newest run's end, so "90 days" means
-"90 days up to `generated_at`". A live AMP query moves with the clock and
+The 30-day window ends at the newest run's end, so "30 days" means
+"30 days up to `generated_at`". A live AMP query moves with the clock and
 diverges from this file as time passes. A page or a dashboard that shows these
-values must label the window, for example "90 days to 8 Nov 2026".
+values must label the window, for example "30 days to 8 Nov 2026".
 
 A run record exists only after a run has ended. While a run is in progress, AMP
 already shows it (its start series is written at the start) and this snapshot

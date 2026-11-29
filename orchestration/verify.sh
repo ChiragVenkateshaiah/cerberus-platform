@@ -54,6 +54,8 @@ else
 fi
 check "status tests" uv run --no-project --python 3.12 \
   --with pytest==9.1.1 --with boto3==1.43.67 python -m pytest -q observability/status
+check "slo report tests" uv run --no-project --python 3.12 \
+  --with pytest==9.1.1 python -m pytest -q observability/scale
 check "grafana module tests (py3.9)" uv run --no-project --python 3.9 \
   --with "pytest>=8.4,<9" python -m pytest -q observability/grafana/console
 # 17.2: the downloads generator core is pure Python, so no pyspark here. It

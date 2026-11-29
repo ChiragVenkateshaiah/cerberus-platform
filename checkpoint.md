@@ -8,25 +8,20 @@ pointer._
 
 ## Current phase
 
-**As of 2026-11-28:** Phase 17 (Launch Day) runs first by owner decision;
-Phase 9's open items pause until Mon 2026-11-30. Phase 17: 17.0, 17.2,
-17.4 and 17.5 are done; ADR 0030 is still Proposed (amended 2026-11-26,
-Decision 15); 17.3 waits for its root paste and `make launch-plan`; 17.6
-live runs started (Run A on 2026-11-27, a BCD session on 2026-11-28; the 1M
-telemetry exercise stopped at data quality, fixed in #212). Phase 10: 10.4b
-(#176) and 10.5c (#191) are merged, the alert rule group is applied to AMP,
-the 10.2 smoke write succeeded and the smoke alert emails arrived on
-2026-11-25 (alert path proven; exercise alerting is proven only by that smoke
-until 10.6). `make status` shows its pipeline section as unavailable: AMP
-refuses PromQL windows from 32 to 95 days (HTTP 422, `[31d]` works), which
-breaks `run_success_share_90d`, `runs_90d`, the rule `CerberusErrorBudgetBurn`
-(most likely dead in the ruler, unverified) and three dashboard panels.
-The ADR 0021 amendment (Accepted 2026-11-28 and merged, #214; not built yet) moves them to 30-day windows and
-SLO 1 to run records; the 10.6 plan is merged (#193), the live runs are not
-done. Phase 10 is in progress. Phase 14: 14.2 is merged; the 14.3a branch
-is not; Bedrock access (Claude Haiku 4.5, us-east-1) is confirmed as of
-2026-11-28. Phase 9: 9.4, 9.2's live session, 9.6 and 9.7 are open.
-ADRs 0026-0029 are Accepted; ADR 0030 is Proposed. See
+**As of 2026-11-29:** Phase 17 (Launch Day) runs are done and ADR 0030 is
+Accepted (#222). Phase 17: 17.0 to 17.6 and 17.8 are ticked; open are 17.7
+(results document, not written), 17.9 (Cost Explorer read, Tue 2026-12-01,
+then the budget alert back from $40 to $20) and 17.10 (Well-Architected
+pass + ADR 0031). Run A `s1127100843-a` passed 2026-11-27; B, C, D and the
+probe P passed 2026-11-28 (`s1128094243-bcd`, Run D PASS on both meters);
+the 1M and 100M telemetry exercises passed data quality after #212 and #220;
+`launch_check ok`; ledger $6.63 of the $25 stop rule. The article is
+scheduled on LinkedIn for Mon 2026-11-30 08:30 IST; README and the GitHub
+profile card were refreshed for it (#223, profile PR #1). Phase 9's open
+items (9.2 close-out, 9.4, 9.6, 9.7) resume from Mon 2026-11-30. Phase 10:
+the ADR 0021 30-day-window amendment is Accepted (#214) but not built;
+10.6 live runs not done. Phase 14: 14.2 merged, 14.3a branch not merged,
+Bedrock access confirmed. ADRs 0001-0030 are Accepted. See
 [Phases.md](Phases.md) for the checklist.
 
 **Phases 1–8 are all ✅ complete.** Phases 1–7 close the original roadmap;
@@ -268,18 +263,24 @@ numbers.
 
 Run `git fetch && git switch main && git pull` first; check `gh pr list`.
 
-1. **Phase 17 (deadline: article Sun 2026-11-29, teardown proof Mon
-   2026-11-30). Budget: stop at $25 attributable spend.**
-   - Commit the local launch data: `observability/launch/ledger.jsonl` (six
-     new lines) and the run directories `s1127100843-a`,
-     `dl-1000000-20261127t125900z` (and `s1127092135-a` if it is wanted).
-     The `s1128041638-bcd` record is not in the main checkout; find it.
-   - Re-run the 1M telemetry exercise on `main` (the #212 scan fix), then
-     the 100M telemetry run, then `launch-check` shows 0 resources (17.6).
-   - 17.3: root paste and `make launch-plan`; ADR 0030 acceptance evidence
-     (docs/adr-status.md).
-   - 17.7 results from the run records, 17.8 article (owner publishes by
-     2026-11-29), 17.9 Cost Explorer read on 2026-11-30.
+1. **Phase 17 close-out:**
+   - After the article is live (Mon 2026-11-30 08:30 IST): the owner sends
+     the LinkedIn URL; replace the `<!-- TODO -->` comment in README.md
+     (line 17) with the link, and add the link to Phases.md 17.8.
+   - 17.7 results document (`docs/launch-day-results.md`): every number
+     traced to a run record. Sources: `observability/launch/runs/*`,
+     `release-window.json`, `run-d-verdict.md`, `ledger.jsonl`. Not built
+     yet: `results_pull` `origin_subrun.csv`, `cdn_pops.sql`, the "Two
+     meters" table in `results_render`. The rendered charts go in
+     `docs/img/launch/`.
+   - 17.9 (Tue 2026-12-01): the owner reads Cost Explorer for the launch
+     days; record the billed figure against the ledger's $6.63; the owner
+     sets the AWS Budgets alert back from $40 to $20.
+   - 17.10 after 17.9: Well-Architected pass via `/decision` (ADR 0031)
+     and milestone `phase-17-launch-day-complete`; then mark Phase 17 ✅ in
+     Phases.md, docs/plan.md, README and here.
+   - Generator profile (owner request, week of 2026-11-30, scratchpad
+     only, no repo writes): the 100M generator took 41 min for 99M events.
    - Untracked `terraform/spikes/` in the main checkout: ask the owner.
 2. **Phase 10 (agent work, now unblocked: owner accepted the ADR 0021 amendment, #214):**
    - Owner accepted the ADR 0021 amendment 2026-11-28 (merged, #214): SLO 1 shown
@@ -321,7 +322,7 @@ Run `git fetch && git switch main && git pull` first; check `gh pr list`.
    (separate session), the 9.2 live session (disable `console-check` first),
    9.6 clean-browser live check, 9.7 Tool answers and milestone 9.
 5. **Owner, carried over:** Databricks Free Edition sign-up and the one-hour
-   spike (11.2b); the 8.10 LinkedIn link for Phases.md; worktree cleanup
+   spike (11.2b); worktree cleanup
    (many merged worktrees under `.claude/worktrees/`, ask first). Use tmux
    for long remote runs.
 
@@ -3414,12 +3415,12 @@ Bedrock access check. PRs #176, #186-#213 (merged since 2026-11-22);
   silver job, launch exercise, marts and data quality (17.5), the runbook,
   results and cost tooling (17.7), and the article draft (17.8).
 - **Phase 17 status (from the merged PRs and docs):** 17.0, 17.2, 17.4 and
-  17.5 are ticked; 17.3 is built but waits for the root paste and `make
-  launch-plan`; ADR 0030 stays Proposed until Run A passes
-  (`docs/adr-status.md`); 17.6 to 17.10 are open. The runbook (#201) and the
+  17.5 are ticked; 17.3 was built and then applied and destroyed per session
+  in 17.6; ADR 0030 was Accepted on 2026-11-28 (#222) after Run A passed;
+  see the 2026-11-29 entry for 17.6 to 17.10. The runbook (#201) and the
   launch cost baseline with an empty ledger (#208) are merged. Live-run
-  figures below come from the local ledger in the main checkout, which is
-  not committed; they are unverified from the repository.
+  figures below came from the local ledger; the ledger and run records
+  were committed on 2026-11-28 in #221.
 - **Phase 17 live runs:** Run A `s1127100843-a` on 2026-11-27: 105 k6
   requests, 6,316,093,933 bytes from CloudWatch, $1.36 corrected. The Spot
   load generator needed #210 first. The 1M telemetry exercise
@@ -3443,6 +3444,44 @@ Bedrock access check. PRs #176, #186-#213 (merged since 2026-11-22);
   Code (subscription). API-billed agent loops come from Phase 14 on
   Bedrock (per-token, IAM, visible to AWS Budgets), as ADR 0025 decided;
   the direct Anthropic API stays rejected (ADR 0025 Option D).
+
+### 2026-11-29
+
+- **Launch Day records and acceptance (#220, #221, #222, merged
+  2026-11-28):** DQ check 10 skips byte counts and long hex runs and always
+  counts the exact account from STS (#220). Run records for Run A, the bcd
+  session, the 1M and 100M exercises (with `dq-rerun.json`) and the ledger
+  are committed, plus `run-d-verdict.md` (#221). ADR 0030 Accepted with an
+  acceptance record and a 15-row evidence table in `docs/adr-status.md`;
+  two claims stay "not tested" (signature checks before the `/license*`
+  Function, the nftables quota stopping traffic) (#222).
+- **Launch video:** the T0 clip was re-rendered on measured data, then
+  rebuilt from real screen captures (real `jq`, `curl`, k6 and `terraform
+  destroy` output from the run records, the AWS blog, the public repo).
+  Three edits were compared (Remotion, Revideo, Manim); the owner chose the
+  Remotion cut (Remotion 4.0.547). Finals are kept outside the repo in
+  `~/Videos/cerberus-launch/`; `launch.gif` and `poster.png` are in
+  `docs/img/launch/`.
+- **Article (17.8):** the LinkedIn article was written by Sonnet and
+  reviewed by Opus, then reworded by the owner to an enthusiastic tone. It
+  is scheduled for Mon 2026-11-30 08:30 IST. Published text:
+  `articles/linkedin/2026-11-30-launch-day.md`.
+- **Repo refresh (#223):** README rewritten for public readers (launch GIF
+  hero, Launch Day results table with a source file per figure, the four
+  scenarios, compact 100M headline, corrected roadmap). New
+  `observability/launch/runs/s1128094243-bcd/release-window.json` holds the
+  derived release-window figures (peak 15.3 Gbps, first licence 200 at
+  T0 + 0.8 s, patch on all clients by T0 + 37 s, edge hit 96.7%). Phases.md
+  17.1, 17.3, 17.6 and 17.8 ticked. #217 (end-day 2026-11-28) was merged
+  first and main merged into #223 (conflicts resolved by hand).
+- **GitHub profile:** the cerberus card on the profile README linked to a
+  repo that does not exist (`ChiragVenkateshaiah/cerberus`) and described
+  an earlier design; it now links to cerberus-platform with current tags
+  and the Launch Day results (profile PR #1, merged).
+- **Numbers to keep straight:** k6 counted 1,000,001 licence requests in
+  Run C (`c-0.json`); the CloudFront log has 1,000,002 licence 200s
+  (1,000,004 licence rows). The pre-load payload is 214.7 GB (50 × 64 ×
+  64 MiB); k6 received 215.3 GB with overhead.
 
 ## Notes / blockers
 
