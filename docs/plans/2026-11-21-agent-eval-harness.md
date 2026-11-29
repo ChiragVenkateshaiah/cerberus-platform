@@ -28,13 +28,13 @@ Roadmap 14.3 (Phases.md L332): a labelled replay set plus an offline scored harn
 - SEARCH index and other ADR write-ups: no tracked record. Skip.
 
 ## Steps (small PRs)
-**PR 1: format and loader.** Files: agents/eval/__init__.py, agents/eval/cases/*.json, agents/eval/cases.py, agents/tests/test_eval_cases.py.
+**PR 1: format and loader.** Files: agents/agent_eval/__init__.py, agents/agent_eval/cases/*.json, agents/agent_eval/cases.py, agents/tests/test_eval_cases.py. (The folder is `agent_eval`, not `eval`, so it does not shadow the Python builtin name; run it as `python -m agent_eval` with PYTHONPATH=agents:console.)
 - Case JSON: `{case_id, record: "<run file name>" | {mutation}, label: {expect: [{rule, step?}], expect_absent: [rule], expect_none: bool, accepted_extra: [rule], required_evidence: [{rule, fields}]}, source: "<ADR/plan ref>", gap: null|"<what is missing>"}`.
 - Real records are referenced by file name, not copied. Synthetic variants are `{base, set: {path: value}, note}` with a documented mutation. For example: a clean record with queue_seconds set to 59 and to 61, to test the limit edge.
 - Cases: 5 real incidents, 1 gap case (Spot), 4 clean, about 6 synthetic boundary variants.
 - Acceptance: the loader checks the schema. Every referenced record exists. No account-ID pattern (`\d{12}`) is in the cases. No unknown rule id appears in a label.
 
-**PR 2: scorer, answerers, report.** Files: agents/eval/score.py, agents/eval/answerers.py, agents/eval/__main__.py, tests.
+**PR 2: scorer, answerers, report.** Files: agents/agent_eval/score.py, agents/agent_eval/answerers.py, agents/agent_eval/__main__.py, tests.
 - Answerer interface: `answer(review_obj, case) -> {claims: [{rule, step?, evidence: [ids]}]}`. 14.4 plugs in a model answerer here.
 - `echo_answerer` turns the findings into claims. `bad_answerer` adds a claim with an invented id (e99) and drops evidence.
 - Metrics:
@@ -45,7 +45,7 @@ Roadmap 14.3 (Phases.md L332): a labelled replay set plus an offline scored harn
   - determinism (3 repeats, the dumps bytes match, the spread is shown).
 - Acceptance: echo scores pass the ADR bar. bad_answerer fails cited-validity and the test asserts this. The same input gives the same bytes.
 
-**PR 3: threshold sweep.** Files: agents/eval/sweep.py, docs/eval/sweep-report.{md,json}.
+**PR 3: threshold sweep.** Files: agents/agent_eval/sweep.py, docs/eval/sweep-report.{md,json}.
 - It overrides the constants in-process on a copy, never on disk. Grid: STEP_SLOW 1.25/1.5/2.0/3.0, COST 1.5/2.0/3.0, queue 30/60/120/200 s, scale-class bounds (current vs. one shifted). It reports found, false findings and margin per value.
 - The report is sorted and has no clock. A test fails if the committed report differs from a fresh run. The test also asserts that baselines.py is unchanged.
 - The report says that n is small. A change to a constant is a human edit with its own PR.
@@ -61,6 +61,8 @@ None. All offline, $0, nothing runs when idle.
 
 ## Risks and unverified
 - The n is about 10 and every real label is derived from golden output. The label is circular for rules that were tuned on the same records. Say so in the report. Do not claim a real recall number.
+- Circularity note (also in agents/README.md): the replay labels come from the same rules and past incidents the reviewer's checks were written from, so a high score shows regression safety, not independent accuracy. It becomes independent only with cases from future runs, labelled before the reviewer sees them.
+- The incident score is three counts, not "5 of 6": detected (real fault found and named), symptom-only (symptom seen, cause not named), correct-negative (a clean result reported clean). The ADR bar still sums them; the report shows the split. The scorer fails closed: malformed answers, bad keys, unknown or duplicate case ids, empty text and non-finite numbers raise an error.
 - Circular labels, stated plainly: the labels come from the same records the rules and thresholds were tuned on. The harness shows that the rules still behave as tuned. It does not measure recall, and no real recall figure is claimed.
 - The Spot and Glue-retry incidents cannot be found from records today. The 5 of 6 bar passes only if the other five are found. The Failed-1GiB step_slow extra needs an accepted_extra rule, so it is not counted as a false positive.
 - The queue limit (60 s) is scored against one real point (230.5 s). The sweep cannot tune it with confidence.

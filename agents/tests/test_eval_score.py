@@ -2,10 +2,14 @@
 
 import copy
 
-from eval import score
-from eval.__main__ import main
-from eval.answerers import ANSWERERS, bad_answerer, echo_answerer
-from eval.cases import load_cases
+import pytest
+from cerberus_console import config, records
+
+from agent_eval import score
+from agent_eval.__main__ import main
+from agent_eval.answerers import ANSWERERS, bad_answerer, echo_answerer
+from agent_eval.cases import load_cases, resolve_record
+from cerberus_agents import review
 
 CASES = load_cases()
 
@@ -51,10 +55,157 @@ def test_a_claim_without_an_id_is_not_valid():
     assert score.claim_is_valid({"rule": "run_failed", "evidence": ["e1"]}, {"e1"})
 
 
-def test_a_malformed_answer_does_not_crash_and_fails():
-    report = score.run(lambda review_obj, case: {"claims": "nope"}, CASES)
-    assert report["citations"]["claims"] == 0
-    assert report["bar"]["passed"] is False  # no claims: nothing is found, nothing is cited
+def test_the_incident_score_is_three_separate_counts():
+    inc = score.run(echo_answerer, CASES)["incidents"]
+    assert inc["detected_ids"] == ["incident_athena_queue"]
+    assert inc["symptom_only_ids"] == [
+        "incident_failed_1gib_cutoff",
+        "incident_failed_rundbt",
+        "incident_glue_timeouts",
+    ]
+    assert inc["correct_negative_ids"] == ["incident_generator_commit"]
+    assert (inc["detected"], inc["symptom_only"], inc["correct_negative"]) == (1, 3, 1)
+    assert inc["not_found"] == ["gap_spot_interruption"]
+    assert inc["found"] == 5  # the ADR bar sum is kept, the split is the honest figure
+
+
+def test_the_report_prints_the_three_counts():
+    text = score.markdown(score.run(echo_answerer, CASES))
+    assert "Detected (a real fault found and named): 1" in text
+    assert "Symptom only (the symptom found, the cause not in the record): 3" in text
+    assert "Correct negative (nothing to find, nothing claimed): 1" in text
+
+
+def test_a_missed_symptom_is_in_no_count():
+    report = score.run(lambda review_obj, case: {"claims": []}, CASES)
+    inc = report["incidents"]
+    assert (inc["detected"], inc["symptom_only"]) == (0, 0)
+    assert inc["correct_negative"] == 1  # only the silent case is right by saying nothing
+    assert report["bar"]["passed"] is False
+
+
+def test_an_answer_that_is_not_an_object_raises():
+    for bad in ("nope", None, [], 3):
+        with pytest.raises(score.ScoreError):
+            score.run(lambda review_obj, case, bad=bad: bad, CASES)
+
+
+def test_claims_must_be_a_list():
+    with pytest.raises(score.ScoreError, match="claims must be a list"):
+        score.run(lambda review_obj, case: {"claims": "nope"}, CASES)
+
+
+def test_a_missing_or_extra_answer_key_raises():
+    with pytest.raises(score.ScoreError, match="exactly"):
+        score.check_answer({}, "c")
+    with pytest.raises(score.ScoreError, match="exactly"):
+        score.check_answer({"claims": [], "extra": 1}, "c")
+
+
+def test_a_missing_or_extra_claim_key_raises():
+    with pytest.raises(score.ScoreError, match="missing"):
+        score.check_answer({"claims": [{"rule": "run_failed"}]}, "c")
+    with pytest.raises(score.ScoreError, match="missing"):
+        score.check_answer({"claims": [{"evidence": ["e1"]}]}, "c")
+    with pytest.raises(score.ScoreError, match="unknown key"):
+        score.check_answer({"claims": [{"rule": "r", "evidence": [], "score": 1}]}, "c")
+
+
+@pytest.mark.parametrize("rule", ["", "  ", None, 3, ["run_failed"]])
+def test_a_bad_rule_text_raises(rule):
+    with pytest.raises(score.ScoreError, match="rule"):
+        score.check_answer({"claims": [{"rule": rule, "evidence": ["e1"]}]}, "c")
+
+
+@pytest.mark.parametrize("step", ["", " ", None, 3])
+def test_a_bad_step_text_raises(step):
+    claim = {"rule": "run_failed", "step": step, "evidence": ["e1"]}
+    with pytest.raises(score.ScoreError, match="step"):
+        score.check_answer({"claims": [claim]}, "c")
+
+
+@pytest.mark.parametrize("ids", ["e1", [""], [1], [None], ["e1", ""], {"a": 1}])
+def test_bad_evidence_ids_raise(ids):
+    with pytest.raises(score.ScoreError, match="evidence"):
+        score.check_answer({"claims": [{"rule": "run_failed", "evidence": ids}]}, "c")
+
+
+def test_a_claim_that_is_not_an_object_raises():
+    with pytest.raises(score.ScoreError, match="claim 0"):
+        score.check_answer({"claims": ["run_failed"]}, "c")
+
+
+def test_duplicate_case_ids_raise():
+    cases = copy.deepcopy(CASES)
+    cases.append(copy.deepcopy(cases[0]))
+    with pytest.raises(score.ScoreError, match="duplicate case id"):
+        score.run(echo_answerer, cases)
+
+
+def test_an_empty_or_bad_case_list_raises():
+    for bad in ([], None, "x"):
+        with pytest.raises(score.ScoreError):
+            score.check_cases(bad)
+
+
+def test_a_non_finite_label_number_raises():
+    for value in (float("nan"), float("inf"), float("-inf")):
+        cases = copy.deepcopy(CASES)
+        case = next(c for c in cases if c["case_id"] == "incident_athena_queue")
+        case["label"]["required_evidence"][0]["fields"]["queue_seconds"] = value
+        with pytest.raises(score.ScoreError, match="not finite"):
+            score.run(echo_answerer, cases)
+
+
+def test_a_bad_repeat_count_raises():
+    for bad in (0, -1, 21, True, 1.5, "3", None):
+        with pytest.raises(score.ScoreError, match="repeats"):
+            score.run(echo_answerer, CASES, repeats=bad)
+
+
+def test_a_rate_out_of_range_raises():
+    for bad in (-0.1, 1.5, float("nan"), float("inf"), "x"):
+        with pytest.raises(score.ScoreError, match="out of range"):
+            score._check_rate(bad)
+    assert score._check_rate(None) is None and score._check_rate(0.5) == 0.5
+
+
+def test_the_dump_refuses_non_finite_numbers():
+    with pytest.raises(ValueError, match="Out of range"):
+        score.dumps({"x": float("nan")})
+
+
+def test_stored_answers_must_match_the_case_ids_exactly():
+    ids = [c["case_id"] for c in CASES]
+    good = {cid: {"claims": []} for cid in ids}
+    assert score.run_answers(good, CASES)["incidents"]["detected"] == 0
+    with pytest.raises(score.ScoreError, match="unknown case id"):
+        score.run_answers({**good, "not_a_case": {"claims": []}}, CASES)
+    short = dict(good)
+    del short[ids[0]]
+    with pytest.raises(score.ScoreError, match="no answer"):
+        score.run_answers(short, CASES)
+    with pytest.raises(score.ScoreError, match="object"):
+        score.run_answers([], CASES)
+    with pytest.raises(score.ScoreError, match="exactly"):
+        score.run_answers({**good, ids[0]: {}}, CASES)
+
+
+def test_stored_echo_answers_score_like_the_live_answerer():
+    live = score.run(echo_answerer, CASES)
+    answers = {}
+    for case in CASES:
+        review_obj = review.review(resolve_record(case), records.load(config.RUNS_DIR).records)
+        answers[case["case_id"]] = echo_answerer(review_obj, case)
+    assert score.dumps(score.run_answers(answers, CASES)) == score.dumps(live)
+
+
+def test_a_bad_answer_exits_2_and_is_not_a_pass(capsys, monkeypatch):
+    import agent_eval.__main__ as entry
+
+    monkeypatch.setitem(entry.ANSWERERS, "echo", lambda review_obj, case: {"claims": "nope"})
+    assert entry.main([]) == 2
+    assert "score error" in capsys.readouterr().err
 
 
 def test_the_spot_gap_is_reported_and_not_counted_as_found():

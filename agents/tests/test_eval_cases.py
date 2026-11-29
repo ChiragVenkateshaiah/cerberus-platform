@@ -7,9 +7,9 @@ import re
 import pytest
 from cerberus_console import config
 
+from agent_eval import cases as cases_mod
+from agent_eval.cases import CASES_DIR, CaseError, load_cases, resolve_record, validate_case
 from cerberus_agents import review
-from eval import cases as cases_mod
-from eval.cases import CASES_DIR, CaseError, load_cases, resolve_record, validate_case
 
 CASES = load_cases()
 LONG_DIGITS = re.compile(r"\d{12}")
