@@ -34,7 +34,7 @@ build, automate, and operate a data platform.
    `terraform destroy` is part of the workflow, not an afterthought.
    Phase 17 is an exception to the $20/month guardrail: owner-approved
    2026-11-25 for Phase 17: ceiling $40, stop at $25 attributable; terms in
-   ADR 0030 (17.1, Proposed).
+   ADR 0030 (17.1, Accepted 2026-11-28).
 6. **Decisions are recorded.** Every significant choice becomes a numbered ADR
    in `docs/adr/`.
 7. **The build leads, courses follow.** Building this platform is the primary
@@ -157,7 +157,7 @@ layered on top of a platform that already works.
 | 14 | AI operations agents | Claude on Amazon Bedrock (Converse API tool use), a local MCP server over the read-only command set, an evaluation set replayed from past runs | _(Amazon Bedrock docs; MCP specification; Anthropic tool-use and evaluation docs)_ | ⬜ Planned |
 | 15 | Public showcase | A sanitised metrics snapshot on the standing edge (S3 + CloudFront), an interactive run explorer, a Databricks partner column from Phase 11 | _(CloudFront docs)_ | ⬜ Planned |
 | 16 | Development traceability | A generated record linking each subtask to its ADR, plan, PR and run record (`history.json`), shown on the site and as a Databricks AI/BI dashboard | _(Git documentation, merge commits; ADR 0029)_ | ⬜ Planned |
-| 17 | Launch Day | A modelled game-launch download surge: CloudFront delivery per session, a second synthetic event family through bronze, silver and gold | _(CloudFront docs; ADR 0030 (Proposed))_ | ⬜ Planned |
+| 17 | Launch Day | A modelled game-launch download surge: CloudFront delivery per session, a second synthetic event family through bronze, silver and gold | _(CloudFront docs; ADR 0030 (Accepted))_ | 🔨 In progress (runs done) |
 
 🎯 **MVP is complete at the end of Phase 1.**
 
@@ -717,6 +717,10 @@ supersedes the 2026-11-08 sequencing for this week only (through Sun
   result states the scale ratio to the public peak figure, and all telemetry
   is synthetic.
 - **Budget:** owner-approved ceiling $40, stop at $25 attributable spend.
+- **Status (2026-11-29):** ADR 0030 is Accepted. The runs are done (Run A
+  2026-11-27; B, C, D and P 2026-11-28; 1M and 100M telemetry exercises) and
+  `launch_check` shows 0 resources. Open: 17.7 results document, 17.9 Cost
+  Explorer read, 17.10 Well-Architected pass.
 - **Done when:** the runs are recorded, `launch-check` shows 0 resources, every
   published number traces to a run record or gold query, and the article is
   published.

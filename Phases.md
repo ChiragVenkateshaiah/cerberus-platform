@@ -413,24 +413,29 @@ $25 attributable spend. The plan is
 
 - [x] 17.0 Phases.md, docs/plan.md and README get Phase 17; the plan is saved
       in `docs/plans/` (done 2026-11-25, #188)
-- [ ] 17.1 ADR 0030: launch day, a second event family and a per-session
+- [x] 17.1 ADR 0030: launch day, a second event family and a per-session
       delivery edge (via `/decision`)
       Amended 2026-11-26 (Decision 15): Run D gets a second meter, S3 request
       metrics on `patch/` ([plan](docs/plans/2026-11-26-origin-count.md))
+      Accepted 2026-11-28 (#222)
 - [x] 17.2 Generator `generate_bulk_downloads.py`: deterministic, two-pass
       congestion, unit tests, 10k-event sample (built 2026-11-25, #194)
-- [ ] 17.3 Terraform: `modules/launch_edge` and `envs/dev-launch` (buckets,
+- [x] 17.3 Terraform: `modules/launch_edge` and `envs/dev-launch` (buckets,
       distribution, key group, release function, logging, load generator)
-      (built 2026-11-25, #192, #195, #196; open: root paste, `make launch-plan`)
+      (built 2026-11-25, #192, #195, #196; applied and destroyed per session in 17.6)
 - [x] 17.4 Session tooling: scenarios, k6 scripts, byte guard, `launch-*`
       Make targets (built 2026-11-25, #199; proven live only in 17.6)
 - [x] 17.5 Silver job `promote_downloads_spark.py`, `launch-exercise`, dbt
       `marts/downloads/` and the data-quality suite (built 2026-11-25, #197
       and #198; proven live only in 17.6)
-- [ ] 17.6 Live runs (owner): smoke, then pre-load, release, probe and the
-      100M-event telemetry; `launch-check` shows 0 resources
+- [x] 17.6 Live runs (owner): smoke, then pre-load, release, probe and the
+      100M-event telemetry; `launch-check` shows 0 resources (Run A
+      2026-11-27; B, C, D and P 2026-11-28; 1M and 100M exercises;
+      `launch_check ok`; #221)
 - [ ] 17.7 Results document and charts, every number traced to a run record
-- [ ] 17.8 LinkedIn article, owner publishes by Sun 2026-11-29
+      (results doc not written)
+- [x] 17.8 LinkedIn article, owner publishes by Sun 2026-11-29
+      (draft #205; article scheduled 2026-11-30 08:30 IST)
 - [ ] 17.9 Teardown proof and Cost Explorer read (Mon 2026-11-30)
 - [ ] 17.10 Well-Architected pass + ADR
 
