@@ -82,6 +82,7 @@ across all three roots (`bootstrap`, `dev-standing`, `dev-compute`) with
 | `cerberus-admin-iam-and-governance.json` | IAM role management (`role/cerberus-*` only), `PassRole`, Well-Architected Tool, budgets/cost anomaly detection, read-only Cost Explorer + tag inventory (added 7.5), CloudTrail self-audit, API Gateway |
 | `cerberus-admin-console-edge.json` | Demo console, standing edge (9.2): site bucket, workgroup `cerberus_platform_console`, `cerberus-console-*` Lambda, CloudFront (create and change only with the `Project` tag), Cognito user pools |
 | `cerberus-admin-console-host.json` | Demo console, session host (9.2): EC2 describe, tag-scoped terminate, security group ingress, AMI alias, Session Manager, instance profile and `PassRole` to EC2 for `cerberus-console-grafana*`, and `policy/cerberus-ci-apply-*` management |
+| `cerberus-admin-launch.json` | Launch day (17.3a, [ADR 0030](../../docs/adr/0030-launch-day.md) Decision 14), the `dev-launch` root: CloudFront public key, key group, Function and KeyValueStore, KVS data plane, vended log delivery, CloudWatch Logs v2 delivery, `cerberus-platform-launch-*` buckets, `parameter/cerberus/launch/*`, instance profile and `PassRole` to EC2 for `cerberus-launch-*`, Spot cancel. Temporary: detach after 17.9 |
 
 ### Placeholder and size
 
@@ -98,6 +99,107 @@ IAM limits a managed policy to 6,144 characters and does not count
 whitespace. Check the counted size with
 `jq -c . FILE | tr -d ' \n\t' | wc -c`. The file size with whitespace is
 larger and is not the limit.
+
+### Launch policy (17.3a): root paste and detach
+
+`cerberus-admin-launch.json` is a new ninth policy. Nothing in an existing
+file changes. Counted size: 5,139 of 6,144 characters (5,081 before Decision 15). It holds no Deny, and
+`cerberus-admin` has 8 of 10 managed-policy slots used, so the attach fits.
+Role create, tag and policy actions for `cerberus-launch-*` are already
+covered by `IamRoleMgmt` (`role/cerberus-*`, no permissions boundary).
+`ec2:Describe*` (so `DescribeSpotInstanceRequests`), `RunInstances`,
+`CreateServiceLinkedRole` and the tag-scoped terminate also exist already.
+
+Root paste, by Thursday 2026-11-26 evening IST (fallback at Friday noon IST
+is in the ADR). Render as `cerberus-admin`, then create and attach in the
+root console. No root access key is used:
+
+```
+export AWS_PROFILE=cerberus-admin
+ACCT=$(aws sts get-caller-identity --query Account --output text)
+F=$(mktemp)
+sed "s/<ACCOUNT_ID>/${ACCT}/g" iam/cerberus-admin/policies/cerberus-admin-launch.json > "$F"
+jq -c . "$F" | tr -d ' \n\t' | wc -c        # expect 5139, limit 6144
+cat "$F"
+```
+
+1. Sign in to the console as root. Open IAM, Policies, Create policy, JSON.
+2. Paste the printed JSON. Name the policy `cerberus-admin-launch`.
+3. Open Users, `cerberus-admin`, Add permissions, Attach policies directly.
+   Attach `cerberus-admin-launch`.
+4. Sign out of root. In the shell, run `rm -f "$F"`.
+
+Then check, as `cerberus-admin`, in the same shell (so `ACCT` is set). Each
+line must print `allowed`, except where noted:
+
+```
+P="arn:aws:iam::${ACCT}:user/cerberus-admin"
+aws iam simulate-principal-policy --policy-source-arn $P --action-names cloudfront:CreatePublicKey cloudfront:CreateKeyGroup cloudfront:CreateFunction cloudfront:CreateKeyValueStore cloudfront:ListFunctions --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text
+aws iam simulate-principal-policy --policy-source-arn $P --action-names cloudfront:PublishFunction --resource-arns "arn:aws:cloudfront::${ACCT}:function/cerberus-launch-x" --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text
+aws iam simulate-principal-policy --policy-source-arn $P --action-names cloudfront-keyvaluestore:PutKey cloudfront-keyvaluestore:UpdateKeys --resource-arns "arn:aws:cloudfront::${ACCT}:key-value-store/x" --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text
+aws iam simulate-principal-policy --policy-source-arn $P --action-names cloudfront:AllowVendedLogDeliveryForResource --resource-arns "arn:aws:cloudfront::${ACCT}:distribution/E1" --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text
+aws iam simulate-principal-policy --policy-source-arn $P --action-names logs:PutDeliverySource logs:PutDeliveryDestination --resource-arns "arn:aws:logs:us-east-1:${ACCT}:delivery-source:cerberus-launch-x" "arn:aws:logs:us-east-1:${ACCT}:delivery-destination:cerberus-launch-x" --query 'EvaluationResults[].[EvalActionName,EvalResourceName,EvalDecision]' --output text
+aws iam simulate-principal-policy --policy-source-arn $P --action-names logs:DescribeDeliveries logs:DescribeConfigurationTemplates ssm:DescribeParameters ssm:DescribeInstanceInformation freetier:GetFreeTierUsage --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text
+aws iam simulate-principal-policy --policy-source-arn $P --action-names s3:PutBucketPolicy s3:CreateBucket s3:ListBucketMultipartUploads s3:PutMetricsConfiguration s3:GetMetricsConfiguration --resource-arns arn:aws:s3:::cerberus-platform-launch-x --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text
+aws iam simulate-principal-policy --policy-source-arn $P --action-names s3:PutObjectTagging s3:GetObjectTagging s3:AbortMultipartUpload --resource-arns arn:aws:s3:::cerberus-platform-launch-x/k --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text
+aws iam simulate-principal-policy --policy-source-arn $P --action-names ssm:PutParameter ssm:GetParameter ssm:DeleteParameter ssm:AddTagsToResource --resource-arns "arn:aws:ssm:us-east-1:${ACCT}:parameter/cerberus/launch/cookies" --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text
+aws iam simulate-principal-policy --policy-source-arn $P --action-names iam:CreateInstanceProfile iam:AddRoleToInstanceProfile --resource-arns "arn:aws:iam::${ACCT}:instance-profile/cerberus-launch-x" --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text
+aws iam simulate-principal-policy --policy-source-arn $P --action-names iam:UntagRole iam:ListRoleTags iam:UpdateRole --resource-arns "arn:aws:iam::${ACCT}:role/cerberus-launch-x" --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text
+aws iam simulate-principal-policy --policy-source-arn $P --action-names iam:PassRole --resource-arns "arn:aws:iam::${ACCT}:role/cerberus-launch-x" --context-entries ContextKeyName=iam:PassedToService,ContextKeyValues=ec2.amazonaws.com,ContextKeyType=string --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text
+aws iam simulate-principal-policy --policy-source-arn $P --action-names ec2:CancelSpotInstanceRequests --resource-arns "arn:aws:ec2:us-east-1:${ACCT}:spot-instances-request/sir-1" --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text
+```
+
+Must be `implicitDeny` (the scope holds): `cloudfront:PublishFunction` on
+`function/cerberus-console-x`, `s3:PutBucketPolicy` on
+`cerberus-platform-bronze-${ACCT}`, `ssm:PutParameter` on
+`parameter/cerberus/other`, `iam:PassRole` on `role/cerberus-x` with
+`iam:PassedToService=ec2.amazonaws.com`, `iam:AttachUserPolicy` on
+`user/cerberus-admin`, `iam:CreatePolicyVersion` on
+`policy/cerberus-admin-launch`, and `cloudfront:UpdateDistribution` on a
+distribution without the `Project` tag (no `aws:ResourceTag/Project` context).
+
+Detach only after `launch-check` is 0: stage 2 needs this policy. First
+confirm that no `cerberus-launch-*` role remains
+(`aws iam list-roles --query "Roles[?starts_with(RoleName,'cerberus-launch-')].RoleName"`).
+
+Detach after 17.9 (the cost read and the final `launch-check` of 0): in the
+root console, Users, `cerberus-admin`, remove `cerberus-admin-launch`.
+
+Deleting the policy is optional; the JSON file stays as the audit trail.
+
+Why some grants are wide:
+
+- `ec2:CancelSpotInstanceRequests` is not tag-scoped. The request ID
+  (`sir-*`) does not exist before launch, and the cancel is a cleanup action
+  on a temporary policy. It can only cancel Spot requests, not terminate
+  instances.
+- `logs:*Delivery` on `delivery:*`: a delivery ARN holds a generated ID, so
+  it cannot carry the `cerberus-launch-` prefix. The source and destination
+  ARNs stay prefixed.
+- `cloudfront:AllowVendedLogDeliveryForResource` on `distribution/*`: the
+  distribution ID does not exist until the distribution is created, so the
+  ARN cannot be named. The action only allows log delivery from a
+  distribution; it cannot change one.
+
+Risk: `cerberus-admin` is already admin-equivalent. `IamRoleMgmt` (no
+permissions boundary) plus `sts:AssumeRole` on `role/cerberus-*` lets it
+create an admin role and assume it. So "cannot change its own policies" holds
+for direct calls only. `PassLaunchRoleToEc2` adds one more path to the same
+end, on EC2. The detach after 17.9 removes that path only; the older paths
+stay. The fix is a permissions boundary on `IamRoleMgmt`, which needs its own
+decision.
+
+`SecureString` needs no KMS grant with the default `aws/ssm` key ([Parameter
+Store access](https://docs.aws.amazon.com/systems-manager/latest/userguide/sysman-paramstore-access.html)).
+Omit `--key-id` and use the standard tier (4,096 bytes maximum). Do not call
+`kms:DescribeKey`; it is denied. The 17.6 smoke confirms it.
+
+For `simulate-custom-policy`, pass one statement per input; an input over
+2,000 characters is rejected.
+
+Two limits of the checks. `simulate-principal-policy` does not model the
+request tags on `CreateDistribution`. The KeyValueStore ARN uses an ID, not
+the name, so that statement uses `key-value-store/*`.
 
 ## Changes since 7.3
 
@@ -192,13 +294,22 @@ larger and is not the limit.
   statement: CI changes the API's tags or the stage's log settings only
   when they change ([the standing-edge plan](../../docs/plans/2026-11-02-standing-edge.md)).
 - **2026-11-20 (9.7, PR 2, ADR 0026 finding A3):**
-  `cerberus-admin-console-edge` gains `AlarmsRead`: `cloudwatch:DescribeAlarms`
-  on `*` (the action has no resource-level scoping, so the alarm-ARN grant in
-  `cerberus-admin-orchestration` never matched it). `iam simulate-principal-policy`
-  showed `implicitDeny` before the paste. Counted size after the change:
-  4,820 of 6,144 characters. `cerberus-ci-apply` needs nothing: it already
-  allows the alarm actions on `cerberus-*` and `DescribeAlarms` on `*`. The
-  paste is not done yet; this line is updated when it is.
+  `cloudwatch:DescribeAlarms` on `*` (the action has no resource-level scoping,
+  so the alarm-ARN grant in `cerberus-admin-orchestration` never matched it)
+  for the owner's read-back of the live alarms. `iam simulate-principal-policy`
+  showed `implicitDeny` before the paste. `cerberus-ci-apply` needs nothing: it
+  already allows the alarm actions on `cerberus-*` and `DescribeAlarms` on `*`.
+  **Moved 2026-11-25:** the grant first sat in `cerberus-admin-console-edge` as
+  `AlarmsRead`. The root console refused to save that file ("The policy failed
+  legacy parsing"): its `ApiGatewayStageTags` statement uses
+  `apigateway:TagResource` and `UntagResource`, which the editor flags as
+  invalid actions (lines 195-196, Errors: 2). Instead the action is now in the
+  `CloudwatchAccount` statement of `cerberus-admin-orchestration` (3,066 of
+  6,144 counted characters); `console-edge` is back to 4,730. The paste is not
+  done yet; this line is updated when it is. The `ApiGatewayStageTags` actions
+  are an open question: AWS lists tagging under `apigateway:PATCH`, `POST` and
+  `PUT`, so the statement needs a corrected grant before `console-edge` can be
+  pasted again.
 - **2026-11-20 (10.2d, [ADR 0021](../../docs/adr/0021-pipeline-status-and-alerting.md)
   amendment):** `cerberus-admin-iam-and-governance` gains `aps:RemoteWrite` in
   the statement now named `AmpQueryAndStatusWrite` (was `AmpQuery`). It stays
@@ -210,3 +321,37 @@ larger and is not the limit.
   `aws iam simulate-principal-policy ... --action-names aps:RemoteWrite`
   returns `allowed`. Until then `exercise.sh` preflight warns and the status
   publish fails open. This line is updated when the paste is done.
+- **2026-11-21 (10.4b, [ADR 0021](../../docs/adr/0021-pipeline-status-and-alerting.md)
+  amendment):** `cerberus-admin-iam-and-governance` gains, in
+  `AmpQueryAndStatusWrite`, the AMP rule and Alertmanager actions:
+  `aps:CreateRuleGroupsNamespace`, `PutRuleGroupsNamespace`,
+  `DescribeRuleGroupsNamespace`, `DeleteRuleGroupsNamespace`,
+  `ListRuleGroupsNamespaces`, `CreateAlertManagerDefinition`,
+  `PutAlertManagerDefinition`, `DescribeAlertManagerDefinition`,
+  `DeleteAlertManagerDefinition`, and the three tag actions
+  (`ListTagsForResource`, `TagResource`, `UntagResource`). The statement's
+  `Resource` is now a list: the existing `workspace/*` line and
+  `arn:aws:aps:us-east-1:*:rulegroupsnamespace/*` (the rule-group actions take
+  a `rulegroupsnamespace` ARN; the account part is `*`, so the file gets no new
+  account-ID line). Counted size after the change: 4,511 of 6,144 characters.
+  The paste is pending. It is needed for the owner's own describe and put of
+  rule groups and for the first local `make standing-apply` of 10.4b (CI's
+  role cannot widen its own policy, so the owner applies first). One paste of
+  this file also carries the 10.2d `aps:RemoteWrite` change above. The steps
+  are in [observability/alerts/README.md](../../observability/alerts/README.md#putting-the-rules-live-owner).
+  This line is updated when the paste is done.
+- **2026-11-25 (17.3a, [ADR 0030](../../docs/adr/0030-launch-day.md) Decision 14):**
+  new file `cerberus-admin-launch.json` (ninth slot), counted size 5,081 of
+  6,144 characters. The `console-edge` file is not edited. Every action name
+  was checked against the Service Authorization JSON for `cloudfront`,
+  `cloudfront-keyvaluestore`, `logs`, `s3`, `ssm`, `iam`, `ec2` and
+  `freetier`. The paste and the detach after 17.9 are pending; this line is
+  updated when they are done.
+- **2026-11-26 (17.1, ADR 0030 Decision 15):** `LaunchBuckets` gained
+  `s3:PutMetricsConfiguration` and `s3:GetMetricsConfiguration`; counted size
+  5,139. Root pasted and attached the policy on 2026-11-26; the
+  `simulate-principal-policy` checks printed `allowed`. A pre-paste
+  `simulate-custom-policy` check must test one statement only (for example
+  `jq -c '{Version, Statement: [.Statement[] | select(.Sid=="LaunchBuckets")]}'`):
+  that API refuses a policy longer than 2,000 characters. Detach after 17.9 is
+  pending.

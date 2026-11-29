@@ -20,7 +20,7 @@ the specific "what's next" live in [checkpoint.md](checkpoint.md)._
   own work plus an ADR. This is a real checkbox in each phase below, not an
   aspiration: architecture is built by repetition, so it is tracked like any
   other deliverable. Two parts are required to check a "Well-Architected pass
-  + ADR" subtask off (3.8, 4.5, 5.5, 6.6, 7.4, 8.11, 9.7, 10.7, 11.7, 12.7, 13.7, 14.8, 15.7, 16.4), not just the ADR: also save a
+  + ADR" subtask off (3.8, 4.5, 5.5, 6.6, 7.4, 8.11, 9.7, 10.7, 11.7, 12.7, 13.7, 14.8, 15.7, 16.4, 17.10), not just the ADR: also save a
   new milestone on the `cerberus-platform` AWS Well-Architected Tool workload
   (`phase-N-<slug>-complete`). See [docs/plan.md](docs/plan.md)'s
   Architecture guiding principle and [checkpoint.md](checkpoint.md)'s
@@ -208,8 +208,10 @@ _Predates the per-phase Well-Architected pass. Its deliberate shortcut —
       `cerberus-admin` `DescribeAlarms` paste text; the paste is not done
       PR 3 built 2026-11-20: console runbook (emergency levers, invite
       lifecycle), `enabled_users` in `make console-check`, `/start-day` step 5
+      `DescribeAlarms` moved into the orchestration policy (#187, 2026-11-27)
+      and is live for `cerberus-admin` (simulate check passed 2026-11-25)
 
-## Phase 10 — Pipeline status & alerting ⬜
+## Phase 10 — Pipeline status & alerting 🔨
 
 - [x] 10.1 ADR: where pipeline status lives while `dev-compute` is down
       (local stack, AMP, or Grafana Cloud free tier), dashboard tooling,
@@ -234,6 +236,9 @@ _Predates the per-phase Well-Architected pass. Its deliberate shortcut —
         state).
       - Lineage (ADR 0021 Q3) stays under 10.2: tick it after PRs A-E, the
         smoke and L1; the live lineage check moves to 10.6.
+      - Owner smoke write succeeded 2026-11-25 (after the AMP URL fix, #189).
+        The exercise preflight now simulates `aps:RemoteWrite` on a
+        workspace ARN (#211, 2026-11-27). L1 is still open.
 - [ ] 10.3 Grafana pipeline-status dashboard, provisioned as code, with a
       reserved "AI review" panel (tag `cerberus-ai`)
       - 10.3a built 2026-11-20 (dashboard JSON and static checks).
@@ -242,12 +247,34 @@ _Predates the per-phase Well-Architected pass. Its deliberate shortcut —
       budget over runs (ADR 0021); alerts carry `execution`;
       `promtool test rules` in CI
       - 10.4a built 2026-11-20 (rules, promtool tests, template).
+      - 10.4b built 2026-11-21 (Terraform module, topic policy, CI and admin
+        IAM, tests). Owner steps pending: root paste, local apply, then the
+        10.4c check (runbook in `observability/alerts/README.md`).
+      - #176 merged 2026-11-25 and the rule group is applied to AMP. The
+        10.4c alert-path check is done: the owner confirmed the smoke alert
+        emails arrived on 2026-11-25. AMP refuses PromQL windows of 32 to 95 days
+        (HTTP 422, measured 2026-11-28), so the error-budget rule most
+        likely never evaluates. ADR 0021 amendment (30-day windows, SLO 1 from run records) Accepted
+        2026-11-28 and merged (#214); the budget rule moves to 30 days only
+        after its build steps are done (not built yet).
 - [ ] 10.5 Terminal status view (`make status`) from the named query set
       (same code as `cerberus status`)
+      - 10.5a and 10.5b built 2026-11-21.
+      - 10.5c merged 2026-11-25 (#191, security tier): `cerberus-console-cli`
+        gets only `aps:QueryMetrics` on the one workspace ARN; Opus security
+        review approved with conditions, all built. The AMP status queries
+        run in parallel (#213, 2026-11-28; `status` was Unavailable). The
+        pipeline section of `make status` stays unavailable until the 30-day
+        window fix (ADR 0021 amendment, #214) is built, because AMP refuses the 90-day
+        queries.
 - [ ] 10.6 Live check: one passing and one deliberately failed exercise,
       shown correctly on the dashboard, in the terminal and as an alert
       - Also: live lineage check (dbt-ol and Spark console output reach the
         lineage bucket), moved from 10.2
+      - Plan merged 2026-11-27 (#193, `docs/plans/2026-11-25-10-6-live-check.md`).
+        The owner runs the failed exercise first, then the passing one; the
+        live runs are pending. Lineage L1 (extractor) and L2 (hook) do not
+        exist yet.
 - [ ] 10.7 Well-Architected pass + ADR
 
 ## Phase 11 — Databricks interoperability ⬜
@@ -257,9 +284,10 @@ the AI/BI dashboards) run right after Phase 10 (10.7), before 14.2 (owner
 answer 2026-11-20, ADR 0028). 11.2d-11.7 keep their place after 14.2-14.4. 11.2 is ticked when 11.2a-d
 are done; 11.2e is optional._
 
-- [ ] 11.1 ADR: Databricks Free Edition as the partner workspace and
+- [x] 11.1 ADR: Databricks Free Edition as the partner workspace and
       presentation layer; trial and Glue federation re-verified by an
       amendment before 11.3. ADR 0028
+      ADR 0028 Accepted 2026-11-20 (#170)
 - [ ] 11.2 Free Edition
       - 11.2a Showcase builder (git only): `observability/showcase/*.json`,
         fail-closed redaction, parity with the named query set (moved from
@@ -324,16 +352,19 @@ amendment, Accepted 2026-11-12); 14.5–14.8 follow after Phase 13._
 - [x] 14.1 ADR: AI operations agents (rules detect, Claude on Bedrock
       explains, a human approves; local trigger; read-only role; $0 idle).
       ADR 0025 Accepted 2026-11-08
-- [ ] 14.2 Deterministic review core and the agent tool registry on the 9.3
+- [x] 14.2 Deterministic review core and the agent tool registry on the 9.3
       command set: masking, size caps, a local stdio MCP server
-      _Progress 2026-11-21: 14.2a review core done (agents/cerberus_agents,
-      17 golden reviews); 14.2b tool registry done (registry.py, tools.py, 9
-      tools, offline); 14.2c built 2026-11-21 (MCP stdio server, `make mcp`)._
+      _Done 2026-11-22 (#181 review core with 17 golden reviews, #182 tool
+      registry with 9 tools, offline, #183 stdio MCP server, `make mcp`)._
 - [ ] 14.3 Evaluation: labelled replay set from past runs (failed runs,
       Glue timeouts, Spot interruption, Athena queue time, clean runs) and a
       scored harness
       _Progress 2026-11-21: 14.3a built 2026-11-21 (replay cases, loader,
-      scorer, answerers, `python -m agents.eval`); sweep and wiring follow._
+      scorer, answerers, `python -m agents.agent_eval`); sweep and wiring
+      follow._ Bedrock access
+      confirmed 2026-11-28: Claude Haiku 4.5 Marketplace agreement Active,
+      one console call in us-east-1 through the `us.` profile succeeded
+      (CloudTrail). The `cerberus-ops-agent` role does not exist yet
 - [ ] 14.4 Run reviewer (first agent, report only): review file, Grafana
       annotation and an "AI review" panel on the Phase 10 run-status dashboard
 - [ ] 14.5 Failure triage: root cause with cited log lines and metric
@@ -356,10 +387,11 @@ comparison (same input, run time and cost per million events on both
 engines), so the page can show Cerberus metrics and performance with
 Databricks as a partner column. ADR 0027._
 
-- [ ] 15.1 ADR: the public showcase (a sanitised static snapshot on the
+- [x] 15.1 ADR: the public showcase (a sanitised static snapshot on the
       standing edge vs. a laptop-hosted stack; anonymous scope; data
       contract and redaction; refresh on each merged run record; edge abuse
       controls; the Databricks partner column)
+      ADR 0027 Accepted 2026-11-20 (#169)
 - [ ] 15.2 Showcase publish: use the 11.2a builder; add the Databricks
       images (11.2c); published by `console-site.yml`
 - [ ] 15.3 The showcase view on the 9.4 page: run explorer, scale story and
@@ -384,18 +416,55 @@ _Added 2026-11-20. Numbered 16 so Phases 11–15 keep their numbers. It is git
 only, $0 and has no dependency. It runs after Phase 10 (10.7), before 14.2
 (owner answer 2026-11-20). ADR 0029._
 
-- [ ] 16.1 ADR: platform-development traceability. ADR 0029
-- [ ] 16.2 Generator: `history.json` and `docs/traceability.md` from git,
+- [x] 16.1 ADR: platform-development traceability. ADR 0029
+      ADR 0029 Accepted 2026-11-20 (#170)
+- [x] 16.2 Generator: `history.json` and `docs/traceability.md` from git,
       Phases.md, ADRs, plans, run records and merged PRs; CI dangling-link
       check
-      - Progress: built 2026-11-21 (`tools/traceability/`, `make traceability`,
-        `traceability` CI job, baseline of the items done at the ADR 0029
-        cut-off). Tick it after the PR merges and name the PR here.
+      Done 2026-11-21 (#178): `tools/traceability/`, `make traceability`, the
+      `traceability` CI job, and a baseline of the items done at the ADR 0029
+      cut-off
 - [ ] 16.3 Shown on the site and as the Databricks "how it was built"
       dashboard (with 11.2c and 15.3)
       Dangling-link check applies only to items on or after the ADR 0029
       acceptance date
 - [ ] 16.4 Well-Architected pass + ADR
+
+## Phase 17 — Launch Day 🔨
+
+_Added 2026-11-25, numbered 17 so 10–16 keep their numbers; runs ahead of
+9.4/9.6/9.7 by owner decision. Phase 9's open items (9.2 close-out, 9.4, 9.6,
+9.7) pause until Mon 2026-11-30. Budget: owner-approved ceiling $40, stop at
+$25 attributable spend. The plan is
+[docs/plans/2026-11-25-launch-day.md](docs/plans/2026-11-25-launch-day.md)._
+
+- [x] 17.0 Phases.md, docs/plan.md and README get Phase 17; the plan is saved
+      in `docs/plans/` (done 2026-11-25, #188)
+- [x] 17.1 ADR 0030: launch day, a second event family and a per-session
+      delivery edge (via `/decision`)
+      Amended 2026-11-26 (Decision 15): Run D gets a second meter, S3 request
+      metrics on `patch/` ([plan](docs/plans/2026-11-26-origin-count.md))
+      Accepted 2026-11-28 (#222)
+- [x] 17.2 Generator `generate_bulk_downloads.py`: deterministic, two-pass
+      congestion, unit tests, 10k-event sample (built 2026-11-25, #194)
+- [x] 17.3 Terraform: `modules/launch_edge` and `envs/dev-launch` (buckets,
+      distribution, key group, release function, logging, load generator)
+      (built 2026-11-25, #192, #195, #196; applied and destroyed per session in 17.6)
+- [x] 17.4 Session tooling: scenarios, k6 scripts, byte guard, `launch-*`
+      Make targets (built 2026-11-25, #199; proven live only in 17.6)
+- [x] 17.5 Silver job `promote_downloads_spark.py`, `launch-exercise`, dbt
+      `marts/downloads/` and the data-quality suite (built 2026-11-25, #197
+      and #198; proven live only in 17.6)
+- [x] 17.6 Live runs (owner): smoke, then pre-load, release, probe and the
+      100M-event telemetry; `launch-check` shows 0 resources (Run A
+      2026-11-27; B, C, D and P 2026-11-28; 1M and 100M exercises;
+      `launch_check ok`; #221)
+- [ ] 17.7 Results document and charts, every number traced to a run record
+      (results doc not written)
+- [x] 17.8 LinkedIn article, owner publishes by Sun 2026-11-29
+      (draft #205; article scheduled 2026-11-30 08:30 IST)
+- [ ] 17.9 Teardown proof and Cost Explorer read (Mon 2026-11-30)
+- [ ] 17.10 Well-Architected pass + ADR
 
 ---
 

@@ -1,0 +1,3 @@
+# Run A curl checks (s1127100843-a). Copied from the operator's session log; status lines only.
+[2026-11-27T10:10:52Z] probe: /license is 403 before T0. This alone does not prove the signature: the Function also answers 403 before release_at. The checks after seeding do.
+[2026-11-27T10:13:04Z] checks: no cookie is 403, a signed cookie on a build object is 200

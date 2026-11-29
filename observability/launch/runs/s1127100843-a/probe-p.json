@@ -1,0 +1,430 @@
+{
+    "metrics": {
+        "http_req_blocked": {
+            "p(50)": 0.000902,
+            "p(90)": 0.001013,
+            "p(95)": 50.7232825,
+            "p(99)": 132.56806769999997,
+            "avg": 7.97986887096774,
+            "min": 0.000251,
+            "med": 0.000902,
+            "max": 145.906374
+        },
+        "http_reqs": {
+            "rate": 0.06631323523422497,
+            "count": 31
+        },
+        "checks": {
+            "passes": 60,
+            "fails": 0,
+            "value": 1
+        },
+        "iteration_duration": {
+            "p(95)": 19599.148221049996,
+            "p(99)": 25912.748995520007,
+            "avg": 15554.704330233335,
+            "min": 13034.021267,
+            "med": 14675.457173499999,
+            "max": 28442.268431,
+            "p(50)": 14675.457173499999,
+            "p(90)": 17915.2085183
+        },
+        "req_build": {
+            "count": 30,
+            "rate": 0.06417409861376609
+        },
+        "data_received": {
+            "count": 2018645473,
+            "rate": 4318158.455017817
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 31,
+            "value": 0
+        },
+        "http_req_connecting": {
+            "max": 55.786246,
+            "p(50)": 0,
+            "p(90)": 0,
+            "p(95)": 13.696305,
+            "p(99)": 47.26815519999998,
+            "avg": 2.6831889032258065,
+            "min": 0,
+            "med": 0
+        },
+        "data_sent": {
+            "count": 11845724,
+            "rate": 25339.622004248526
+        },
+        "vus_max": {
+            "value": 1,
+            "min": 1,
+            "max": 1
+        },
+        "http_req_tls_handshaking": {
+            "p(99)": 42.86246,
+            "avg": 2.7648496774193547,
+            "min": 0,
+            "med": 0,
+            "max": 42.873395,
+            "p(50)": 0,
+            "p(90)": 0,
+            "p(95)": 21.4184725
+        },
+        "http_req_receiving": {
+            "med": 13868.562626,
+            "max": 27697.372569,
+            "p(50)": 13868.562626,
+            "p(90)": 16972.827448,
+            "p(95)": 18724.8860455,
+            "p(99)": 25075.52793599999,
+            "avg": 14292.417882967742,
+            "min": 0.323751
+        },
+        "vus": {
+            "min": 1,
+            "max": 1,
+            "value": 1
+        },
+        "iterations": {
+            "count": 30,
+            "rate": 0.06417409861376609
+        },
+        "http_req_waiting": {
+            "avg": 778.2024626451612,
+            "min": 677.236736,
+            "med": 757.117941,
+            "max": 1172.611223,
+            "p(50)": 757.117941,
+            "p(90)": 856.994863,
+            "p(95)": 893.1199365,
+            "p(99)": 1096.7403032
+        },
+        "http_req_duration{expected_response:true}": {
+            "p(90)": 17743.773306,
+            "p(95)": 19534.12624,
+            "p(99)": 25824.812930699994,
+            "avg": 15070.740219193549,
+            "min": 677.682349,
+            "med": 14671.238845,
+            "max": 28441.500552,
+            "p(50)": 14671.238845
+        },
+        "req_manifest": {
+            "count": 1,
+            "rate": 0.00213913662045887
+        },
+        "http_req_duration": {
+            "avg": 15070.740219193549,
+            "min": 677.682349,
+            "med": 14671.238845,
+            "max": 28441.500552,
+            "p(50)": 14671.238845,
+            "p(90)": 17743.773306,
+            "p(95)": 19534.12624,
+            "p(99)": 25824.812930699994
+        },
+        "bytes_build": {
+            "count": 2013265920,
+            "rate": 4306650.856193817
+        },
+        "http_req_sending": {
+            "min": 0.034336,
+            "med": 0.119574,
+            "max": 0.298709,
+            "p(50)": 0.119574,
+            "p(90)": 0.157371,
+            "p(95)": 0.169593,
+            "p(99)": 0.2606008999999999,
+            "avg": 0.11987358064516128
+        }
+    },
+    "setup_data": {
+        "manifests": {
+            "build": {
+                "chunk_bytes": 67108864,
+                "chunks": [
+                    {
+                        "bytes": 67108864,
+                        "key": "build/ba8aa4ebff6e0cfcb4969c35b3a53af4fc86d2c20cf1d9e01857d29ba4a684fc.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/8dd72c580a9a8ec04b53233abe1e2defd38de53b45212ab0c8b11d879e39c472.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/8c98c22578831b1a21b8e4ba0368b7722d6eb92e2ce962df7b9ec112ab2d523d.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/3eccefdb97f6cd05073dacda00520bffcd66c3920899749d4980a0e19f35dadb.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/4d7701a6f6fb329462227e3e589143d410bc1b33c2fc94ef07d44811b219a8d2.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/1977d12bdc31cd08e39bce552ca73b685abbb7d4ea63671f5718f762caaee0b9.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/04c72ab361273cb2229b3583c02d7a7fc4e5315a9d222956c84b57076763afff.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/9184d290d6d302d009eec788b14f8278848aaaddddc001d6c191feeff46b23a1.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/5c48ce14655792119ef15b73b25a7a4ec75268ecca9f0f1bbae293afe316da44.bin"
+                    },
+                    {
+                        "key": "build/67d012165418bd14578a5a4fdc435bc900914a4286367f906c75f2f3a10a77da.bin",
+                        "bytes": 67108864
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/10696ab3b410fa496de1fdf3689d378841c66092ed328e42dcf8985976687f7c.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/6d809889902e12f58073d4779e64b4778b6ec34f314d1f81a9e3fad538308228.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/f146f50867c422b4ccba71862740447aa4dc1707e174fcdb8e965af5fff1c9cd.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/e344811590acc5163df8e895f19e9b4ee974385c20cc65c57e60f6b21a67f449.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/7fe059f8c8d081c819c04d1abf835f312a22f28dad7e618650e94e4fac8a8e20.bin"
+                    },
+                    {
+                        "key": "build/0345c45c7a0c98c57e32f2e96e59518a95ba94855ec87583cd41ac41a6feccda.bin",
+                        "bytes": 67108864
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/79ee116fc751522702b010fef703e63043863f3735c2b2de664590c0e0f865e7.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/21b164269b46e3787f902a851c674474dc6da12dbe5ea82017996838eae490f6.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/97da84f666710f2a5de823bb35d05b9610f42d659d193b5217954dedc8671a36.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/f2305612bf3cbca1109648596547503872b0024181d7eafc4a2cafd79358d206.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/beb74aa56cbaa718271ce9a5f8926e4526c928f5ed6e400653b550f6b68fd3f5.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/fe9de044c9c8cbb0cb6798e8212ac6a3c1306302a4ecf7e86a13e41bfcfa48dd.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/472c496b8358716cb773af52aa176829af33a14fe5144af3b801a3465900ca24.bin"
+                    },
+                    {
+                        "key": "build/9838c0885f0b624abee4ef91e379c19aeac97df8dfbe27689f7a1e5480abed71.bin",
+                        "bytes": 67108864
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/5540c66b776d7bdf61d5d18bab24d0d2fd38570342f69dc025df4fee939ec915.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/5dc720d5d7cc2edbd32f0d984a13dda510553d97a4d821013cfcf5de0eb93e62.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/6bf8df5b7a43af3c59de2d2cf56b77e5ba586d4e83693acfe4bb64604cbddbda.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/73d66cf47b020fea0fece8d54573344b2be14a1db156bd4a601f24f737222d73.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/65ce4548670046e9c11cc0e9444f96f70d3153fa32632dc2a64ebe0dcb2569b8.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/5811ed35be868d39ab9868e479305dd505f7537bdea53afe6f6441e35cfe6b63.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/ab5abd3d772d2b477ee0dcb98a4752c317beaba0bc0d56dd84d4b1653a322afb.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/8880bbf5b8ae8b76b16195ea5096865cc9c6f48a0cfbd70368ba069d15c0bfe7.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/637719f2e73d16f133cbd2842219d57c7567537388fc37d169c4ca6c76d800a1.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/71e1d24455a111d01b503cca881726081e1c2d09e7b30291826c417199aba870.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/1c40f3f8ba8b97998d1d2b1848bf309313cabfa62d262ced0e438a773e0f9cde.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/ed78ae6b75428458ca1ddd00f0aac93e3aa1d7e3f2ca4befd63a0930696e7e1f.bin"
+                    },
+                    {
+                        "key": "build/24079989202cc1cab84ff29f74a0fbd6c93a03377730245eb3328d9f2fe88c6f.bin",
+                        "bytes": 67108864
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/058774d169fde55c28de42d07d3430b84059d6bcac423ed0d68a5823b72808c2.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/1bc0853f1b4fb133c67087dffe57e55f87095604c98d268f6504b0ac52fff6ca.bin"
+                    },
+                    {
+                        "key": "build/468f3123c635ef92d17902b41689eaf5d6db41417b29320cd81a0b3854eac2a3.bin",
+                        "bytes": 67108864
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/eb57c2692cab8b8e9bba5c6b84f38bda74ebefae5b01c00b4a806284e025d470.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/962898ef3e68a77fffd536ce4faefc77236a575e80081821683d2c0291f47a22.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/b963c40d0c774fa8058ce4eb5b7fd57ea571a05685ecd9dfb0b66eb4485091d8.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/b4ff51beeaf1c2cc337ed2492ceacc7be4a6a297f0a2e046ff9cf294dbb5f480.bin"
+                    },
+                    {
+                        "key": "build/b41896568887ecd9a0d01b89690f1a1ed56cdcbf1338fcf36904d00333b7a354.bin",
+                        "bytes": 67108864
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/8845c3fe9e1808c315f7ba74e850cfa4b24e2c16783466878a1c40cfc9519d7e.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/b39f84aa6f6ad6fb6afed0603e0117e5507626ed8d0bacf8b61463848e659c7a.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/19e6742ee35734efb4c75f37c602b4788102038306a14560d31c0db41f73575c.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/ae22ab0e7cab0398033226875dd4a94324774914f3925f54e4c04664cacc9390.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/03477aab55bfa7264b6d34206d8502d13bb43d687285a67c38445b965684ac5a.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/8e10c3b0771e5cdc1a5e8e5e076e6eaee91182767bf104127f95a6f5d435961f.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/a4704b9047fd4807c2a13cd9e3f90f4ad668af258365cd2af9a41b6f0db983ba.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/d5b3637359ac3db517bec1b928a134873ea88525c1d40decaf96fc734b56ea39.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/5aeb514f335dae103d978df598eeb146d8f952954785ee2d968319cd381c0b17.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/64d9eed72246ea1fddfcb738e5b0e00e52c511daf6b8a995ad6c2b26f23091aa.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/a391fbdde8e9f8a6c0aa0f9b249f902ee097464f1954ad349e2fb67ab5bd684b.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/e1e8cb67b200e0ad3f19f169e4984c52009a045c5fa7be8dd8dbe3878b3b1053.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/f6eae8f873933956a9d5ef3725f0108a68d3bacf83a8b5184410358d3c2afa3c.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/d0b23f591a240f783df528d4ef32b31cea3e4600f4f1cf4d6ad2b29c22e2268e.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/160ae425e218d78a41510dec9171f9df44b8b984fcffc56f0e47fc8753c8b013.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/275e62556af5c56a96248d189f7d8257270944200320df330c6187cbc360c40a.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/3c397bf3ead3935dbaa494617659c4c72c73c7f0e6b085b7743b42034913b728.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/3044105218f69e2715266135a0722487c9225541d47301a59c39f4e29ad437fb.bin"
+                    },
+                    {
+                        "bytes": 67108864,
+                        "key": "build/4a97f2a3efa440eb46623732d17274043ebd414e634b9539dc06456d6fa03d6b.bin"
+                    }
+                ],
+                "set": "build"
+            }
+        }
+    },
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+            "status 200": {
+                "name": "status 200",
+                "path": "::status 200",
+                "id": "fad9fa412b86fcb03bee97c80dcd61f1",
+                "passes": 30,
+                "fails": 0
+            },
+            "length is the manifest length": {
+                "name": "length is the manifest length",
+                "path": "::length is the manifest length",
+                "id": "684b1f354db7a77f084a34d098f6b2c1",
+                "passes": 30,
+                "fails": 0
+            }
+        }
+    }
+}

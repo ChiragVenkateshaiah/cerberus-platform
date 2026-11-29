@@ -12,6 +12,7 @@ export AWS_PROFILE ?= cerberus-admin
 TF_STANDING_DIR := terraform/envs/dev-standing
 TF_COMPUTE_DIR := terraform/envs/dev-compute
 TF_CONSOLE_DIR := terraform/envs/dev-console
+TF_LAUNCH_DIR := terraform/envs/dev-launch
 TF_BOOTSTRAP_DIR := terraform/bootstrap
 
 .PHONY: help
@@ -99,7 +100,7 @@ exercise-check: ## read-only preflight for an exercise: no cluster, empty dev-co
 	orchestration/exercise.sh --check
 
 .PHONY: verify verify-full
-verify: ## OFFLINE, no AWS: the standard checks for a change (ruff, console/status/grafana tests, terraform fmt, shell syntax, account-number scan); skips what is not on the branch
+verify: ## OFFLINE, no AWS: the standard checks for a change (ruff, console/status/grafana tests, terraform fmt, console JavaScript, shell syntax, account-number scan); skips what is not on the branch
 	orchestration/verify.sh
 
 verify-full: ## OFFLINE, Docker: verify plus the alert-rule, e2e and dashboard-render checks
@@ -162,11 +163,17 @@ demo-forward: ## port-forward the agent UI (:9090) and the current Spark driver 
 cerberus: ## run one read-only console command locally as cerberus-console-cli (CMD="status"; CMD="--json run latest")
 	cd console && uv run --no-project --python 3.12 --with boto3==1.43.67 python -m cerberus_console $(CMD)
 
+.PHONY: status
+# The AMP URL is AMP_QUERY_URL, else CERBERUS_AMP_QUERY_URL, else `terraform output` (read-only, 30 s limit).
+status: ## READ-ONLY, owner-run: pipeline status from AMP + Step Functions + Athena + newest record (optional AMP_QUERY_URL=<workspace query URL>); needs cerberus-admin credentials to assume cerberus-console-cli
+	@CERBERUS_AMP_QUERY_URL="$${AMP_QUERY_URL:-$${CERBERUS_AMP_QUERY_URL:-$$(timeout 30 $(TF_BIN) -chdir=$(TF_STANDING_DIR) output -raw prometheus_endpoint 2>/dev/null || true)}}" \
+	  $(MAKE) --no-print-directory cerberus CMD=status
+
 .PHONY: console-site console-site-preview console-site-publish
-console-site: ## build the public landing page into console/site-dist (zero JavaScript, no AWS; ADR 0024)
+console-site: ## build the public landing page into console/site-dist (one same-origin script for the live dashboard link; no AWS; ADR 0024)
 	cd console && rm -rf site-dist && uv run --no-project --python 3.12 python -m cerberus_landing build --out site-dist
 
-console-site-preview: ## serve console/site-dist at http://127.0.0.1:8088/ with the edge CSP (run console-site first)
+console-site-preview: ## serve console/site-dist at http://127.0.0.1:8088/ with the edge CSP (run console-site first; no live.json, so the live link stays hidden)
 	cd console && uv run --no-project --python 3.12 python -m cerberus_landing.serve --dir site-dist
 
 console-site-publish: console-site ## AWS WRITE, needs approval: publish console/site-dist to the standing edge (owner fallback for console-site.yml)
@@ -216,3 +223,59 @@ traceability: ## Regenerate observability/showcase/history.json and docs/traceab
 
 traceability-check: ## Fail if the traceability files are stale or a link dangles (what CI runs)
 	python3 tools/traceability/generate.py --check
+
+# 17.3b (ADR 0030): the per-session launch edge. The 17.4 targets sit between
+# launch-plan and launch-function-test; launch-exercise (17.5) goes at the end of the file.
+.PHONY: launch-plan launch-function-test
+launch-plan: ## READ-ONLY, owner-run: init dev-launch against the shared state backend, then terraform plan with no load generator (applies nothing)
+	@TF_BIN=$(TF_BIN) orchestration/launch_init.sh && \
+	$(TF_BIN) -chdir=$(TF_LAUNCH_DIR) plan -var create_load_gen=false
+
+# 17.4 (ADR 0030): the launch session tooling. Pass flags with ARGS, for
+# example `make launch-session SCENARIO=bcd MINUTES=90 ARGS=--yes`. SCENARIO,
+# MINUTES, PREWARM and HOLD reach the script through the environment.
+.PHONY: launch-baseline launch-session launch-collect launch-check launch-destroy launch-test
+launch-baseline: ## READ-ONLY (Cost Explorer), owner-run once before Run A: write launch/cost_baseline.json (November Usage through 11-24, credits excluded)
+	python3 launch/ledger.py baseline
+
+launch-session: ## AWS WRITE, owner-run: one launch session (SCENARIO, MINUTES, PREWARM, HOLD; ARGS=--dry-run prints the plan and calls nothing)
+	@TF_BIN=$(TF_BIN) orchestration/launch_session.sh $(ARGS)
+
+launch-collect: ## AWS WRITE (bronze), owner-run: copy the CDN logs of RUN_ID (read from the environment) to bronze (checked against the field allowlist first; repeatable)
+	@orchestration/launch_collect.sh
+
+launch-check: ## READ-ONLY: report 0 for every launch resource; exit 1 on any leftover or unreadable value
+	@TF_BIN=$(TF_BIN) orchestration/launch_check.sh
+
+launch-destroy: ## AWS WRITE, owner-run: stage 1 (leftover cookie parameter) and stage 2 destroy of dev-launch, then launch-check. Needs no shell state
+	@TF_BIN=$(TF_BIN) orchestration/launch_destroy.sh
+
+launch-test: ## offline: pytest of the launch tooling (stubs aws, terraform, openssl, k6 and curl on PATH)
+	uv run --no-project --python 3.12 --with pytest==9.1.1 --with sqlglot==30.35.0 python -m pytest -q launch/tests
+
+# 17.7: the launch results. The two pulls are read-only and owner-run; the render
+# reads the files they write and needs no AWS.
+.PHONY: launch-pull-results launch-pull-cost launch-results-render
+launch-pull-results: ## READ-ONLY (Athena), owner-run: pull the gold marts into observability/launch/extracts/ (SESSION= one or more run ids separated by spaces, EXERCISE= the exercise run id)
+	@printf '%s\n' "$$SESSION $$EXERCISE" | grep -Eqx '[a-z0-9-]+( [a-z0-9-]+)+' \
+	  || { echo "SESSION= (one or more run ids) and EXERCISE= are required, as [a-z0-9-] ids"; exit 2; }
+	set -f; args=""; for s in $$SESSION; do args="$$args --session $$s"; done; \
+	  uv run -q --no-project --python 3.12 --with boto3==1.43.67 \
+	  python launch/results_pull.py results $$args --exercise "$$EXERCISE"
+
+launch-pull-cost: ## READ-ONLY (Cost Explorer), owner-run: write observability/launch/extracts/cost.json (November Usage total and daily cost by service; needs ce:GetCostAndUsage)
+	AWS_PROFILE=cerberus-admin uv run -q --no-project --python 3.12 --with boto3==1.43.67 \
+	  python launch/results_pull.py cost
+
+launch-results-render: ## OFFLINE, no AWS: render docs/launch-day-results.md and docs/img/launch/*.svg from the run records, ledger and extracts
+	python3 launch/results_render.py
+
+launch-function-test: ## offline: node tests of the /license Function and the launch edge Terraform (no AWS, no network)
+	node --test terraform/modules/launch_edge/function/license.test.mjs terraform/modules/launch_edge/static.test.mjs
+
+# 17.5 (ADR 0030): the downloads telemetry exercise. Owner-run: it applies
+# dev-compute, then destroys it before dbt and data quality. The other launch-*
+# targets belong to 17.4.
+.PHONY: launch-exercise
+launch-exercise: ## OWNER-RUN, AWS: apply dev-compute -> generate downloads events -> silver -> destroy -> dbt marts -> data quality (orchestration/launch_exercise.sh; ARGS="--generate 1000000"; fails closed without the spend guard)
+	orchestration/launch_exercise.sh $(ARGS)

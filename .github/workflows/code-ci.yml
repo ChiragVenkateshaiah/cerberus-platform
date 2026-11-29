@@ -15,6 +15,7 @@ on:
       - "lineage/**"
       - "console/**"
       - "agents/**"
+      - "orchestration/test_launch_exercise.py"
       - "Phases.md"
       - "docs/adr/**"
       - "docs/plans/**"
@@ -26,6 +27,11 @@ on:
       - "terraform/modules/console_edge/main.tf"
       - "terraform/modules/console_edge/variables.tf"
       - "docs/adr/0024-demo-console.md"
+      - "terraform/envs/dev-launch/**"
+      - "terraform/modules/launch_edge/**"
+      - "orchestration/launch_init.sh"
+      - "orchestration/launch_*.sh"
+      - "launch/**"
       - "pyproject.toml"
       - "requirements-dev.txt"
       - ".github/workflows/code-ci.yml"
@@ -70,6 +76,15 @@ jobs:
 
       - name: pytest
         run: pytest observability/spark_progress
+
+      # 17.2: the downloads generator core (pure Python, no pyspark).
+      - name: pytest spark generator
+        run: pytest transform/spark/tests
+
+      # 17.5: the downloads data-quality suite (fake boto3 clients) and its
+      # queries parsed as Trino. No AWS.
+      - name: pytest launch data quality
+        run: pip install --quiet sqlglot==30.35.0 && pytest observability/launch
 
   # 10.2b (ADR 0021 amendment): the status publisher core (run record to
   # series, remote-write encoding, dry run) and, in 10.2d, the AWS send path
@@ -193,10 +208,54 @@ jobs:
       - name: pytest agents
         run: PYTHONPATH=agents:console pytest agents/tests
 
-      # 9.5 (ADR 0024 amendment, 2026-11-12): the terminal's script is plain
-      # JavaScript with no toolchain. Uses the runner's own Node; no setup-node, no npm.
-      - name: terminal.js syntax and unit tests
-        run: node --check console/cerberus_terminal/static/terminal.js && node --test console/tests/js/*.test.js
+      # 17.5: launch_exercise.sh against stubs of aws, kubectl, terraform and the
+      # ledger on PATH. Nothing reaches AWS.
+      - name: pytest launch_exercise (stubs)
+        run: pytest orchestration/test_launch_exercise.py
+
+      # 9.5 (ADR 0024 amendment, 2026-11-12) and 9.4a: the terminal's script and
+      # the landing page's script are plain JavaScript with no toolchain. Uses the
+      # runner's own Node; no setup-node, no npm.
+      - name: console JavaScript syntax and unit tests
+        run: >-
+          node --check console/cerberus_terminal/static/terminal.js &&
+          node --check console/cerberus_landing/static/site.js &&
+          node --test console/tests/js/*.test.js
+
+  # 17.3b (ADR 0030): the launch edge. No AWS: validate runs after
+  # init -backend=false, and the node tests use
+  # the runner's own Node with no network. The root is never planned or
+  # applied by CI (ADR 0030 Decision 2).
+  launch-edge:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - name: terraform validate (dev-launch)
+        run: |
+          terraform -chdir=terraform/envs/dev-launch init -backend=false -input=false
+          terraform -chdir=terraform/envs/dev-launch validate
+
+      - name: license Function and Terraform static tests
+        run: node --test terraform/modules/launch_edge/function/license.test.mjs terraform/modules/launch_edge/static.test.mjs
+
+      # 17.4: the launch tooling. Stubs for aws, terraform, openssl, k6 and curl
+      # are put on PATH by the tests; there is no AWS access and no network.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: shellcheck (launch scripts)
+        run: shellcheck orchestration/launch_*.sh orchestration/lib/*.sh
+
+      - name: pytest launch
+        run: |
+          pip install --quiet pytest==9.1.1
+          python -m pytest -q launch/tests
 
   # 16.2 (ADR 0029): the traceability record. Full history (fetch-depth: 0) is
   # needed because the generator reads the PR merge commits from `git log`; it
@@ -257,3 +316,8 @@ jobs:
 
       - name: sqlfluff lint
         run: sqlfluff lint models/
+
+      # 17.5: the downloads models and sources are off unless vars turn them on.
+      # Parse in each mode and assert from manifest.json (see check_gating.sh).
+      - name: dbt downloads gating (parse in every mode)
+        run: ./check_gating.sh

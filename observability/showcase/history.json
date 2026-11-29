@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-20T11:18:20Z",
+  "generated_at": "2026-11-28T22:57:42Z",
   "phases": [
     {
       "number": 0,
@@ -55,7 +55,7 @@
     {
       "number": 10,
       "title": "Pipeline status & alerting",
-      "status": "planned"
+      "status": "in progress"
     },
     {
       "number": 11,
@@ -86,6 +86,11 @@
       "number": 16,
       "title": "Development traceability",
       "status": "planned"
+    },
+    {
+      "number": 17,
+      "title": "Launch Day",
+      "status": "in progress"
     }
   ],
   "subtasks": [
@@ -1222,6 +1227,12 @@
             "title": "9.7 PR 2: two always-on console alarms (ADR 0026)",
             "date": "2026-11-20",
             "merge": "0f6fa0d"
+          },
+          {
+            "number": 187,
+            "title": "9.7: move DescribeAlarms into the orchestration policy",
+            "date": "2026-11-27",
+            "merge": "bac76fe"
           }
         ],
         "runs": []
@@ -1253,7 +1264,20 @@
         "plan": [
           "docs/plans/2026-11-20-pipeline-status-exporter.md"
         ],
-        "pr": [],
+        "pr": [
+          {
+            "number": 189,
+            "title": "10.2: build the AMP URL from workspaceId (smoke KeyError)",
+            "date": "2026-11-25",
+            "merge": "861f9d6"
+          },
+          {
+            "number": 211,
+            "title": "10.2d: the preflight simulates aps:RemoteWrite on a workspace ARN",
+            "date": "2026-11-27",
+            "merge": "fe5fb12"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -1281,7 +1305,20 @@
           "0021"
         ],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 176,
+            "title": "10.4b: Terraform and IAM that put the status alert rules into AMP",
+            "date": "2026-11-25",
+            "merge": "d1e25a8"
+          },
+          {
+            "number": 214,
+            "title": "10.4/10.5: ADR 0021 amendment, 30-day windows in AMP, SLO 1 from run records (Proposed)",
+            "date": "2026-11-28",
+            "merge": "1d86c8e"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -1292,9 +1329,30 @@
       "title": "Terminal status view (`make status`) from the named query set (same code as `cerberus status`)",
       "checked": false,
       "links": {
-        "adr": [],
+        "adr": [
+          "0021"
+        ],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 191,
+            "title": "10.5c: the console reads pipeline status from AMP (security tier)",
+            "date": "2026-11-25",
+            "merge": "a6ce223"
+          },
+          {
+            "number": 213,
+            "title": "10.5: run the AMP status queries in parallel (status was Unavailable)",
+            "date": "2026-11-28",
+            "merge": "6240f90"
+          },
+          {
+            "number": 214,
+            "title": "10.4/10.5: ADR 0021 amendment, 30-day windows in AMP, SLO 1 from run records (Proposed)",
+            "date": "2026-11-28",
+            "merge": "1d86c8e"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -1306,8 +1364,17 @@
       "checked": false,
       "links": {
         "adr": [],
-        "plan": [],
-        "pr": [],
+        "plan": [
+          "docs/plans/2026-11-25-10-6-live-check.md"
+        ],
+        "pr": [
+          {
+            "number": 193,
+            "title": "10.6: plan for the pipeline status live check",
+            "date": "2026-11-27",
+            "merge": "e407948"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -1329,13 +1396,20 @@
       "id": "11.1",
       "phase": 11,
       "title": "ADR: Databricks Free Edition as the partner workspace and presentation layer; trial and Glue federation re-verified by an amendment before…",
-      "checked": false,
+      "checked": true,
       "links": {
         "adr": [
           "0028"
         ],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 170,
+            "title": "ADR 0028 and 0029 (Proposed): Databricks Free Edition, platform traceability",
+            "date": "2026-11-20",
+            "merge": "6a29682"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -1622,12 +1696,31 @@
     {
       "id": "14.2",
       "phase": 14,
-      "title": "Deterministic review core and the agent tool registry on the 9.3 command set: masking, size caps, a local stdio MCP server _Progress…",
-      "checked": false,
+      "title": "Deterministic review core and the agent tool registry on the 9.3 command set: masking, size caps, a local stdio MCP server _Done…",
+      "checked": true,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 181,
+            "title": "14.2a: the model-free review core for the AI operations agents",
+            "date": "2026-11-22",
+            "merge": "05a78d1"
+          },
+          {
+            "number": 182,
+            "title": "14.2b: the agent tool registry on the 9.3 command set",
+            "date": "2026-11-22",
+            "merge": "d29dbb1"
+          },
+          {
+            "number": 183,
+            "title": "14.2c: the local stdio MCP server for the nine review tools",
+            "date": "2026-11-22",
+            "merge": "cb8003a"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -1714,11 +1807,20 @@
       "id": "15.1",
       "phase": 15,
       "title": "ADR: the public showcase (a sanitised static snapshot on the standing edge vs.",
-      "checked": false,
+      "checked": true,
       "links": {
-        "adr": [],
+        "adr": [
+          "0027"
+        ],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 169,
+            "title": "ADR 0027 (Proposed): public showcase, and the new Phase 15",
+            "date": "2026-11-20",
+            "merge": "96b894b"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -1807,13 +1909,20 @@
       "id": "16.1",
       "phase": 16,
       "title": "ADR: platform-development traceability.",
-      "checked": false,
+      "checked": true,
       "links": {
         "adr": [
           "0029"
         ],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 170,
+            "title": "ADR 0028 and 0029 (Proposed): Databricks Free Edition, platform traceability",
+            "date": "2026-11-20",
+            "merge": "6a29682"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -1822,13 +1931,20 @@
       "id": "16.2",
       "phase": 16,
       "title": "Generator: `history.json` and `docs/traceability.md` from git, Phases.md, ADRs, plans, run records and merged PRs; CI dangling-link check",
-      "checked": false,
+      "checked": true,
       "links": {
         "adr": [
           "0029"
         ],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 178,
+            "title": "16.2: the generated platform-development traceability record",
+            "date": "2026-11-21",
+            "merge": "dbd524c"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -1851,6 +1967,227 @@
     {
       "id": "16.4",
       "phase": 16,
+      "title": "Well-Architected pass + ADR",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "17.0",
+      "phase": 17,
+      "title": "Phases.md, docs/plan.md and README get Phase 17; the plan is saved in `docs/plans/` (done 2026-11-25, #188)",
+      "checked": true,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [
+          {
+            "number": 188,
+            "title": "17.0: add Phase 17 (Launch Day) and its plan",
+            "date": "2026-11-25",
+            "merge": "d2f4c88"
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "17.1",
+      "phase": 17,
+      "title": "ADR 0030: launch day, a second event family and a per-session delivery edge (via `/decision`)",
+      "checked": true,
+      "links": {
+        "adr": [
+          "0030"
+        ],
+        "plan": [
+          "docs/plans/2026-11-26-origin-count.md"
+        ],
+        "pr": [
+          {
+            "number": 222,
+            "title": "ADR 0030: Proposed → Accepted, with the acceptance record",
+            "date": "2026-11-28",
+            "merge": "857532c"
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "17.2",
+      "phase": 17,
+      "title": "Generator `generate_bulk_downloads.py`: deterministic, two-pass congestion, unit tests, 10k-event sample (built 2026-11-25, #194)",
+      "checked": true,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [
+          {
+            "number": 194,
+            "title": "17.2: deterministic downloads generator",
+            "date": "2026-11-25",
+            "merge": "ff9260d"
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "17.3",
+      "phase": 17,
+      "title": "Terraform: `modules/launch_edge` and `envs/dev-launch` (buckets, distribution, key group, release function, logging, load generator)…",
+      "checked": true,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [
+          {
+            "number": 192,
+            "title": "17.3a: cerberus-admin-launch policy file",
+            "date": "2026-11-25",
+            "merge": "e4896cf"
+          },
+          {
+            "number": 195,
+            "title": "17.3a: README fixes from the Opus security review",
+            "date": "2026-11-25",
+            "merge": "f12460c"
+          },
+          {
+            "number": 196,
+            "title": "17.3b: the launch edge Terraform root and module",
+            "date": "2026-11-25",
+            "merge": "d8974fe"
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "17.4",
+      "phase": 17,
+      "title": "Session tooling: scenarios, k6 scripts, byte guard, `launch-*` Make targets (built 2026-11-25, #199; proven live only in 17.6)",
+      "checked": true,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [
+          {
+            "number": 199,
+            "title": "17.4: launch session tooling, byte guards, ledger and scenarios",
+            "date": "2026-11-25",
+            "merge": "85ada6f"
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "17.5",
+      "phase": 17,
+      "title": "Silver job `promote_downloads_spark.py`, `launch-exercise`, dbt `marts/downloads/` and the data-quality suite (built 2026-11-25, #197 and…",
+      "checked": true,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [
+          {
+            "number": 197,
+            "title": "17.5a: downloads catalog tables and grants",
+            "date": "2026-11-25",
+            "merge": "d465e57"
+          },
+          {
+            "number": 198,
+            "title": "17.5b: downloads silver, launch exercise, marts and data quality",
+            "date": "2026-11-25",
+            "merge": "f9f492e"
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "17.6",
+      "phase": 17,
+      "title": "Live runs (owner): smoke, then pre-load, release, probe and the 100M-event telemetry; `launch-check` shows 0 resources (Run A",
+      "checked": true,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [
+          {
+            "number": 221,
+            "title": "17.6c: launch run records (Run A, B–D, Run D verdict, 1M/100M exercises)",
+            "date": "2026-11-28",
+            "merge": "8a35e80"
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "17.7",
+      "phase": 17,
+      "title": "Results document and charts, every number traced to a run record (results doc not written)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "17.8",
+      "phase": 17,
+      "title": "LinkedIn article, owner publishes by Sun 2026-11-29 (draft #205; article scheduled 2026-11-30 08:30 IST)",
+      "checked": true,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [
+          {
+            "number": 205,
+            "title": "17.8: article draft and runbook update",
+            "date": "2026-11-26",
+            "merge": "f56fd94"
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "17.9",
+      "phase": 17,
+      "title": "Teardown proof and Cost Explorer read (Mon 2026-11-30)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "17.10",
+      "phase": 17,
       "title": "Well-Architected pass + ADR",
       "checked": false,
       "links": {
@@ -2123,6 +2460,15 @@
       "accepted": "2026-11-20",
       "plan": "docs/plans/2026-11-20-databricks-free-edition-showcase.md",
       "legacy": true
+    },
+    {
+      "number": "0030",
+      "file": "0030-launch-day.md",
+      "title": "Launch day: a second event family and a per-session delivery edge",
+      "status": "Accepted",
+      "accepted": "2026-11-28",
+      "plan": "docs/plans/2026-11-25-launch-day-decision.md",
+      "legacy": false
     }
   ],
   "prs": [
@@ -2263,6 +2609,156 @@
       "title": "9.7 PR 2: two always-on console alarms (ADR 0026)",
       "date": "2026-11-20",
       "merge": "0f6fa0d"
+    },
+    {
+      "number": 169,
+      "title": "ADR 0027 (Proposed): public showcase, and the new Phase 15",
+      "date": "2026-11-20",
+      "merge": "96b894b"
+    },
+    {
+      "number": 170,
+      "title": "ADR 0028 and 0029 (Proposed): Databricks Free Edition, platform traceability",
+      "date": "2026-11-20",
+      "merge": "6a29682"
+    },
+    {
+      "number": 176,
+      "title": "10.4b: Terraform and IAM that put the status alert rules into AMP",
+      "date": "2026-11-25",
+      "merge": "d1e25a8"
+    },
+    {
+      "number": 178,
+      "title": "16.2: the generated platform-development traceability record",
+      "date": "2026-11-21",
+      "merge": "dbd524c"
+    },
+    {
+      "number": 181,
+      "title": "14.2a: the model-free review core for the AI operations agents",
+      "date": "2026-11-22",
+      "merge": "05a78d1"
+    },
+    {
+      "number": 182,
+      "title": "14.2b: the agent tool registry on the 9.3 command set",
+      "date": "2026-11-22",
+      "merge": "d29dbb1"
+    },
+    {
+      "number": 183,
+      "title": "14.2c: the local stdio MCP server for the nine review tools",
+      "date": "2026-11-22",
+      "merge": "cb8003a"
+    },
+    {
+      "number": 187,
+      "title": "9.7: move DescribeAlarms into the orchestration policy",
+      "date": "2026-11-27",
+      "merge": "bac76fe"
+    },
+    {
+      "number": 188,
+      "title": "17.0: add Phase 17 (Launch Day) and its plan",
+      "date": "2026-11-25",
+      "merge": "d2f4c88"
+    },
+    {
+      "number": 189,
+      "title": "10.2: build the AMP URL from workspaceId (smoke KeyError)",
+      "date": "2026-11-25",
+      "merge": "861f9d6"
+    },
+    {
+      "number": 191,
+      "title": "10.5c: the console reads pipeline status from AMP (security tier)",
+      "date": "2026-11-25",
+      "merge": "a6ce223"
+    },
+    {
+      "number": 192,
+      "title": "17.3a: cerberus-admin-launch policy file",
+      "date": "2026-11-25",
+      "merge": "e4896cf"
+    },
+    {
+      "number": 193,
+      "title": "10.6: plan for the pipeline status live check",
+      "date": "2026-11-27",
+      "merge": "e407948"
+    },
+    {
+      "number": 194,
+      "title": "17.2: deterministic downloads generator",
+      "date": "2026-11-25",
+      "merge": "ff9260d"
+    },
+    {
+      "number": 195,
+      "title": "17.3a: README fixes from the Opus security review",
+      "date": "2026-11-25",
+      "merge": "f12460c"
+    },
+    {
+      "number": 196,
+      "title": "17.3b: the launch edge Terraform root and module",
+      "date": "2026-11-25",
+      "merge": "d8974fe"
+    },
+    {
+      "number": 197,
+      "title": "17.5a: downloads catalog tables and grants",
+      "date": "2026-11-25",
+      "merge": "d465e57"
+    },
+    {
+      "number": 198,
+      "title": "17.5b: downloads silver, launch exercise, marts and data quality",
+      "date": "2026-11-25",
+      "merge": "f9f492e"
+    },
+    {
+      "number": 199,
+      "title": "17.4: launch session tooling, byte guards, ledger and scenarios",
+      "date": "2026-11-25",
+      "merge": "85ada6f"
+    },
+    {
+      "number": 205,
+      "title": "17.8: article draft and runbook update",
+      "date": "2026-11-26",
+      "merge": "f56fd94"
+    },
+    {
+      "number": 211,
+      "title": "10.2d: the preflight simulates aps:RemoteWrite on a workspace ARN",
+      "date": "2026-11-27",
+      "merge": "fe5fb12"
+    },
+    {
+      "number": 213,
+      "title": "10.5: run the AMP status queries in parallel (status was Unavailable)",
+      "date": "2026-11-28",
+      "merge": "6240f90"
+    },
+    {
+      "number": 214,
+      "title": "10.4/10.5: ADR 0021 amendment, 30-day windows in AMP, SLO 1 from run records (Proposed)",
+      "date": "2026-11-28",
+      "merge": "1d86c8e"
+    },
+    {
+      "number": 221,
+      "title": "17.6c: launch run records (Run A, B–D, Run D verdict, 1M/100M exercises)",
+      "date": "2026-11-28",
+      "merge": "8a35e80"
+    },
+    {
+      "number": 222,
+      "title": "ADR 0030: Proposed → Accepted, with the acceptance record",
+      "date": "2026-11-28",
+      "merge": "857532c"
     }
   ]
 }

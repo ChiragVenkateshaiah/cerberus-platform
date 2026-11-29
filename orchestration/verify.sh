@@ -3,8 +3,10 @@
 # No AWS, no git writes. It skips a check whose files do not exist on this
 # branch, and it prints at most 15 lines of a failing check.
 #
-#   orchestration/verify.sh           ruff, tests, terraform fmt, shell syntax, scan
-#   orchestration/verify.sh --full    also the Docker checks (alerts, e2e, render)
+#   orchestration/verify.sh           ruff, tests, terraform fmt, console JS,
+#                                     shell syntax, scan
+#   orchestration/verify.sh --full    also the Docker checks (alerts, e2e, render,
+#                                     downloads silver job) and the dbt gating parse
 #
 # VERIFY_BASE (default origin/main) is the base for the account-number scan.
 set -uo pipefail
@@ -37,12 +39,33 @@ check "ruff format" uvx ruff@0.16.4 format --check -q .
 
 check "console tests" bash -c 'cd console && uv run --no-project --python 3.12 \
   --with pytest==9.1.1 --with PyYAML==6.0.3 python -m pytest -q'
+check "verify_scan tests" uv run --no-project --python 3.12 \
+  --with pytest==9.1.1 python -m pytest -q orchestration/test_verify_scan.py
 check "agents tests" env PYTHONPATH=agents:console uv run --no-project --python 3.12 \
   --with pytest==9.1.1 python -m pytest -q agents/tests
 check "status tests" uv run --no-project --python 3.12 \
   --with pytest==9.1.1 --with boto3==1.43.67 python -m pytest -q observability/status
 check "grafana module tests (py3.9)" uv run --no-project --python 3.9 \
   --with "pytest>=8.4,<9" python -m pytest -q observability/grafana/console
+# 17.2: the downloads generator core is pure Python, so no pyspark here. It
+# runs on the Spark image's Python 3.10.
+check "spark generator tests (py3.10)" uv run --no-project --python 3.10 \
+  --with pytest==9.1.1 python -m pytest -q transform/spark/tests
+# 17.5: the downloads data-quality suite (fake boto3 clients; sqlglot parses every
+# query as Trino) and launch_exercise.sh against stubs on PATH. No AWS.
+check "launch data-quality tests (py3.10)" uv run --no-project --python 3.10 \
+  --with pytest==9.1.1 --with sqlglot==30.35.0 python -m pytest -q observability/launch
+check "launch_exercise tests (stubs)" uv run --no-project --python 3.12 \
+  --with pytest==9.1.1 python -m pytest -q orchestration/test_launch_exercise.py
+
+# 17.4: the launch tooling. Pure Python and shell, with stubs for aws, terraform,
+# openssl, k6 and curl on PATH: no AWS and no network.
+if [ -d launch/tests ]; then
+  check "launch tests" uv run --no-project --python 3.12 \
+    --with pytest==9.1.1 --with sqlglot==30.35.0 python -m pytest -q launch/tests
+else
+  skip "launch tests" "not on this branch"
+fi
 
 if [ -f tools/traceability/generate.py ]; then
   check "traceability tests" uv run --no-project --python 3.12 \
@@ -64,6 +87,36 @@ else
   skip "terraform fmt" "terraform not installed"
 fi
 
+# 9.4a: the console's two browser scripts (plain JavaScript, no toolchain).
+# `node --check` reads one file per call.
+if command -v node >/dev/null 2>&1; then
+  check "console JS syntax" bash -c 'node --check console/cerberus_terminal/static/terminal.js &&
+    node --check console/cerberus_landing/static/site.js'
+  check "console JS node tests" node --test console/tests/js/*.test.js
+else
+  skip "console JS" "node not installed"
+fi
+
+# 17.3b (ADR 0030): the launch edge. validate needs the provider from the
+# registry; node runs the Function and static tests. Each skips when its tool
+# or the registry is unavailable.
+if [ -d terraform/envs/dev-launch ]; then
+  if command -v terraform >/dev/null 2>&1; then
+    if terraform -chdir=terraform/envs/dev-launch init -backend=false -input=false >"$LOG" 2>&1; then
+      check "terraform validate (dev-launch)" terraform -chdir=terraform/envs/dev-launch validate
+    else
+      skip "terraform validate (dev-launch)" "init failed: registry unavailable?"
+    fi
+  else
+    skip "terraform validate (dev-launch)" "terraform not installed"
+  fi
+  if command -v node >/dev/null 2>&1; then
+    check "launch edge node tests" node --test terraform/modules/launch_edge/function/license.test.mjs terraform/modules/launch_edge/static.test.mjs
+  else
+    skip "launch edge node tests" "node not installed"
+  fi
+fi
+
 # Shell syntax of every shell script that changed or is new.
 shell_files="$( (git diff --name-only "$BASE" -- '*.sh'; git ls-files -o --exclude-standard -- '*.sh') | sort -u)"
 if [ -n "$shell_files" ]; then
@@ -79,6 +132,13 @@ if [ "$FULL" = 1 ]; then
   check "alert rules (Docker)" make alerts-test
   check "status e2e (Docker)" make status-e2e
   check "dashboard render (Docker)" make status-render
+  # 17.5: the downloads silver job on a real Spark, and the dbt gating in both modes.
+  check "downloads silver job (Docker Spark)" env RUN_SPARK_DOCKER=1 uv run --no-project \
+    --python 3.10 --with pytest==9.1.1 python -m pytest -q \
+    transform/spark/tests/test_promote_downloads_docker.py
+  check "dbt downloads gating (dbt parse x4)" env \
+    DBT="uv run --no-project --python 3.12 --with-requirements requirements.txt dbt" \
+    transform/dbt/check_gating.sh
 fi
 
 if [ "$fail" = 0 ]; then

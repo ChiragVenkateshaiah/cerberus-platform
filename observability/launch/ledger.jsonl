@@ -1,0 +1,12 @@
+{"at": "2026-11-27T09:22:26Z", "estimate_usd": "1.60", "event": "record", "gb": "6.845", "kind": "session", "run_id": "s1127092135-a"}
+{"at": "2026-11-27T09:29:35Z", "event": "correct", "run_id": "s1127092135-a", "usd": "1.26"}
+{"at": "2026-11-27T10:09:08Z", "estimate_usd": "1.60", "event": "record", "gb": "6.845", "kind": "session", "run_id": "s1127100843-a"}
+{"at": "2026-11-27T10:32:34Z", "event": "correct", "run_id": "s1127100843-a", "usd": "1.36"}
+{"at": "2026-11-27T12:59:27Z", "estimate_usd": "1.00", "event": "record", "gb": "0", "kind": "exercise", "run_id": "dl-1000000-20261127t125900z"}
+{"at": "2026-11-27T13:33:21Z", "event": "correct", "run_id": "dl-1000000-20261127t125900z", "usd": "0.38"}
+{"at": "2026-11-28T04:16:55Z", "estimate_usd": "1.20", "event": "record", "gb": "0", "kind": "session", "run_id": "s1128041638-bcd"}
+{"at": "2026-11-28T04:20:35Z", "event": "correct", "run_id": "s1128041638-bcd", "usd": "1.23"}
+{"at": "2026-11-28T09:53:32Z", "estimate_usd": "1.80", "event": "record", "gb": "356.902", "kind": "session", "run_id": "s1128094243-bcd"}
+{"at": "2026-11-28T10:59:08Z", "event": "correct", "run_id": "s1128094243-bcd", "usd": "1.72"}
+{"at": "2026-11-28T11:59:14Z", "estimate_usd": "1.50", "event": "record", "gb": "0", "kind": "exercise", "run_id": "dl-100000000-20261128t115822z"}
+{"at": "2026-11-28T13:19:16Z", "event": "correct", "run_id": "dl-100000000-20261128t115822z", "usd": "0.68"}
