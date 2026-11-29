@@ -43,6 +43,15 @@ check "verify_scan tests" uv run --no-project --python 3.12 \
   --with pytest==9.1.1 python -m pytest -q orchestration/test_verify_scan.py
 check "agents tests" env PYTHONPATH=agents:console uv run --no-project --python 3.12 \
   --with pytest==9.1.1 python -m pytest -q agents/tests
+# 14.3c (ADR 0025): the replay score. Fails when the bar fails or cited validity is
+# below 100%; sweep drift only warns (exit 0). Offline: no AWS, no boto3.
+if [ -d agents/agent_eval ]; then
+  check "agents eval" bash -c 'export PYTHONPATH=agents:console
+    uv run --no-project --python 3.12 python -m agent_eval >/dev/null &&
+    uv run --no-project --python 3.12 python -m agent_eval.sweep >/dev/null'
+else
+  skip "agents eval" "not on this branch"
+fi
 check "status tests" uv run --no-project --python 3.12 \
   --with pytest==9.1.1 --with boto3==1.43.67 python -m pytest -q observability/status
 check "slo report tests" uv run --no-project --python 3.12 \

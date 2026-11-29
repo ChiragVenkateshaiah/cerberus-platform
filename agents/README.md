@@ -90,6 +90,30 @@ matches the defaults shows the defaults still fit those incidents. It does not s
 defaults are right for future runs. The queue limit has one real point above it (230.5 s), so
 the sweep cannot tune it with confidence.
 
+## Run it: `make agent-eval`
+
+`make agent-eval` is offline (no AWS, no boto3, no model). It scores the replay set with the
+echo answerer and writes four files in the `docs/eval` folder: `report.md`, `report.json`,
+`sweep-report.md` and `sweep-report.json`. The files are sorted, with no clock and no path, so a
+second run gives no `git diff`. A test checks that the committed files equal a fresh run.
+
+`--answers FILE` scores stored answers (a JSON map of case id to `{"claims": [...]}`) with the
+same scorer. It prints the report and writes no file. An unreadable file, a bad JSON value, a
+missing or unknown case id or a malformed claim exits 2.
+
+What fails the build (`make verify` step "agents eval", and one step in `code-ci.yml`):
+
+- the ADR 0025 bar fails: fewer than 5 of 6 incidents, more than 1 false finding on clean
+  runs, or a repeat run that gives different bytes;
+- cited-claim validity is below 100%, or there are no claims;
+- a case file or an answer is malformed (exit 2).
+
+What only warns: sweep drift (a threshold setting that gives another split). It goes to stderr
+and the exit code stays 0.
+
+Circularity: a pass here means the rules still behave as tuned. It is regression safety, not
+accuracy and not a recall estimate (see "Circularity" above). Do not quote it as accuracy.
+
 ## Known limit
 
 Output text is allowlisted by shape, not by meaning. A short token that fits an
