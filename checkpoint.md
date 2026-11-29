@@ -322,7 +322,7 @@ Run `git fetch && git switch main && git pull` first; check `gh pr list`.
    (separate session), the 9.2 live session (disable `console-check` first),
    9.6 clean-browser live check, 9.7 Tool answers and milestone 9.
 5. **Owner, carried over:** Databricks Free Edition sign-up and the one-hour
-   spike (11.2b); the 8.10 LinkedIn link for Phases.md; worktree cleanup
+   spike (11.2b); worktree cleanup
    (many merged worktrees under `.claude/worktrees/`, ask first). Use tmux
    for long remote runs.
 

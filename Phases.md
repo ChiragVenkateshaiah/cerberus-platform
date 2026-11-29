@@ -150,8 +150,7 @@ _Predates the per-phase Well-Architected pass. Its deliberate shortcut —
       write-up and charts merged in #107 (2026-11-09). The 100M take was
       recorded 2026-11-08 (`demo-100m-20261108T135119Z`, 100,001,897
       events, 859 s, data quality passed; #136). The video is published as
-      a LinkedIn post scheduled for 2026-11-11; its link is added here once
-      the post is live
+      a [LinkedIn post](https://www.linkedin.com/feed/update/urn:li:activity:7526124419497222145/)
 - [x] 8.11 Well-Architected pass + ADR
       ADR 0023 Accepted 2026-10-27 (answers updated, 23 → 18 HIGH); milestone 8
       `phase-8-scale-validation-complete` saved 2026-11-12 (18/18/16/5)
