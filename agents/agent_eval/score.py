@@ -292,8 +292,13 @@ def run(answerer, cases=None, runs_dir=None, repeats=REPEATS):
     return first
 
 
-def run_answers(answers, cases=None, runs_dir=None, repeats=REPEATS):
-    """Score stored answers, a {case_id: answer} map. Unknown or missing ids raise ScoreError."""
+def run_answers(answers, cases=None, runs_dir=None, repeats=REPEATS, incomplete=False):
+    """Score stored answers, a {case_id: answer} map. Unknown or missing ids raise ScoreError.
+
+    A partial sweep (incomplete is not False) fails closed: it is never scored.
+    """
+    if incomplete is not False:
+        raise ScoreError("the stored answers are incomplete (a partial sweep): not scored")
     runs_dir = config.RUNS_DIR if runs_dir is None else runs_dir
     cases = load_cases(runs_dir=runs_dir) if cases is None else cases
     checked = check_answers(answers, check_cases(cases))
