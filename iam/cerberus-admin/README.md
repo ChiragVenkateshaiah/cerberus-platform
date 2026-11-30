@@ -370,3 +370,60 @@ the name, so that statement uses `key-value-store/*`.
   resource-less simulation reports `implicitDeny`. Until then
   `make alerts-health` stops with "needs the aps:ListRules grant: root paste
   pending". This line is updated when the paste is done.
+- **2026-11-30 (console-edge, API Gateway stage tags):** the statement
+  `ApiGatewayStageTags` listed `apigateway:TagResource` and
+  `apigateway:UntagResource`. These are not IAM actions for API Gateway
+  Management V2. The root console refused to save the file ("The policy failed
+  legacy parsing", Errors: 2). AWS maps `CreateStage` to `apigateway:POST` and
+  `PUT`, `TagResource` to `PATCH`, `POST` and `PUT`, and `UntagResource` to
+  `DELETE` and `PATCH`. The role already holds `GET`, `POST`, `PATCH` and
+  `DELETE` on `/apis/*` (`ApiGatewayLineage` in
+  `cerberus-admin-iam-and-governance`), and `GET`, `POST` and `DELETE` on
+  `/tags/*`. Nothing granted `apigateway:PUT`, so the 2026-11-09 denial was most
+  likely the missing `PUT`. This root cause is UNPROVEN until a stage apply.
+  Change: `ApiGatewayStageTags` is now exactly `["apigateway:PUT"]` on the two
+  stage paths `arn:aws:apigateway:us-east-1::/apis/*/stages` and
+  `arn:aws:apigateway:us-east-1::/apis/*/stages/*`, and `ApiGatewayTags` gains
+  `apigateway:PUT` on `/tags/*`. The stage statement is deliberately NOT on
+  `/apis/*`: the AWS table lists `ReimportApi` with `apigateway:DELETE`, `POST`
+  and `PUT`, so `PUT` on a whole API path would let this role overwrite an API's
+  routes and integrations. No Terraform resource here needs that. Source for the
+  verb mapping (read 2026-11-30, the table lists verbs, not paths):
+  [Service Authorization Reference, API Gateway Management V2](https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonapigatewaymanagementv2.html).
+  UNVERIFIED: whether Terraform's stage tag call needs the `/tags/*` PUT, the
+  stage PUT, or both (the table lists `TagResource` as `PATCH`, `POST` and
+  `PUT` without saying if they are alternatives), and the exact resource paths
+  API Gateway evaluates for them; if the stage apply still fails, widen only as
+  far as the denial message and the docs prove. Counted size after the change:
+  4,770 of 6,144 characters. **The corrected file has NOT been pasted.** Risk if left as is:
+  the live statement grants nothing, or at worst `TagResource` and
+  `UntagResource` on `/apis/*`, so it is no wider than the file. The file
+  differs from the live policy until it is pasted. Owner order:
+  1. Run `aws iam simulate-principal-policy` for the `cerberus-admin` user with
+     `--action-names apigateway:PUT apigateway:POST apigateway:PATCH apigateway:DELETE` and
+     `--resource-arns` set to `arn:aws:apigateway:us-east-1::/apis/abc123/stages`,
+     `arn:aws:apigateway:us-east-1::/apis/abc123/stages/$default` and
+     `arn:aws:apigateway:us-east-1::/tags/arn%3Aaws%3Aapigateway%3Aus-east-1%3A%3A%2Fapis%2Fabc123%2Fstages%2F%24default`.
+     Keep the output.
+  2. Paste the new `console-edge` JSON as a new default policy version from the
+     root console. Render `<ACCOUNT_ID>` first, as the placeholder section
+     above describes.
+  3. Run the simulation again.
+  4. Run `make standing-plan`, then a `-replace` of the stage as the real test.
+     The stage is `module.console_edge.aws_apigatewayv2_stage.default` in
+     `terraform/envs/dev-standing` (module call at `main.tf` line 205; resource
+     at `terraform/modules/console_edge/main.tf` line 402). `make console-plan`
+     is the `dev-console` root and does not hold it. The Makefile has no target
+     for `-replace`: run `terraform -chdir=terraform/envs/dev-standing plan
+     -replace=module.console_edge.aws_apigatewayv2_stage.default` by hand.
+     The plan only plans. The CloudFront origin uses the API id, not the stage,
+     so the invoke URL does not change and there is no custom domain; but the
+     apply deletes and recreates the `$default` stage, so expect a short 404 or
+     5xx gap on the live console while it runs. Do it when nobody is using the
+     console.
+  5. Apply.
+  6. Record the result on this line.
+
+  Rollback: `aws iam set-default-policy-version` back to the previous version.
+  The simulation shows the policy side only. It does not show the runtime check
+  of API Gateway.
