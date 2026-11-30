@@ -216,6 +216,9 @@ Lambda is deferred (see "Revisit if").
 - The CI role manages exactly the two console role names today (`github_oidc`,
   Sid `ManageConsoleIamRoles`), so this role needs a `github_oidc` extension
   and a local first apply by the user, who also enables Bedrock model access.
+  Updated 2026-11-30 (PR for 14.3b-2): the CI role now also manages
+  `role/cerberus-ops-agent`, three exact role names in all; the role is created
+  disabled (`enabled = false`) until the owner sets the inference profile.
 
 **7. Guardrails.**
 
