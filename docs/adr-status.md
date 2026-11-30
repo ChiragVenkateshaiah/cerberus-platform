@@ -9,6 +9,7 @@ tracks what is open and why each newly Accepted ADR was accepted.
 | ADRs | Status |
 |---|---|
 | 0001–0030 | Accepted |
+| 0031 | Accepted (2026-11-30): the FDE engagement program |
 
 0030 accepted 2026-11-28 after Run A (s1127100843-a) passed, by owner answer
 of 2026-11-25.
@@ -22,6 +23,7 @@ of 2026-11-25.
   marked "not tested".
 - The change to Accepted is its own PR with that record in it. The owner's
   "merge #N" is the final gate.
+- The 17.10 Well-Architected ADR takes 0033.
 - 0001–0029 were accepted before this rule and are not back-filled. Some of
   them (0027, 0028) were accepted as designs before they were built.
 

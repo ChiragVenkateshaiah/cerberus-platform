@@ -12,7 +12,7 @@ pointer._
 Accepted (#222). Phase 17: 17.0 to 17.6 and 17.8 are ticked; open are 17.7
 (results document, not written), 17.9 (Cost Explorer read, Tue 2026-12-01,
 then the budget alert back from $40 to $20) and 17.10 (Well-Architected
-pass + ADR 0031). Run A `s1127100843-a` passed 2026-11-27; B, C, D and the
+pass + ADR 0033). Run A `s1127100843-a` passed 2026-11-27; B, C, D and the
 probe P passed 2026-11-28 (`s1128094243-bcd`, Run D PASS on both meters);
 the 1M and 100M telemetry exercises passed data quality after #212 and #220;
 `launch_check ok`; ledger $6.63 of the $25 stop rule. The article is
@@ -276,7 +276,7 @@ Run `git fetch && git switch main && git pull` first; check `gh pr list`.
    - 17.9 (Tue 2026-12-01): the owner reads Cost Explorer for the launch
      days; record the billed figure against the ledger's $6.63; the owner
      sets the AWS Budgets alert back from $40 to $20.
-   - 17.10 after 17.9: Well-Architected pass via `/decision` (ADR 0031)
+   - 17.10 after 17.9: Well-Architected pass via `/decision` (ADR 0033)
      and milestone `phase-17-launch-day-complete`; then mark Phase 17 ✅ in
      Phases.md, docs/plan.md, README and here.
    - Generator profile (owner request, week of 2026-11-30, scratchpad
