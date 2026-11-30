@@ -240,14 +240,14 @@ never fail the check. Only PRs named in Phases.md appear here.
 | 17.7 Results document and charts, every number traced to a run record (results doc not written) |  | - | - | - | - |
 | 17.8 LinkedIn article, owner publishes by Sun 2026-11-29 (draft #205; article scheduled 2026-11-30 08:30 IST) | x | - | - | #205 17.8: article draft and runbook update (2026-11-26) | - |
 | 17.9 Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer lags about a day. |  | - | - | - | - |
-| 17.10 Well-Architected pass + ADR |  | - | - | - | - |
+| 17.10 Well-Architected pass + ADR 0033 |  | - | - | - | - |
 
 ## Phase 18 — Engagement E1: RTR participant readiness
 
 | Subtask | Done | ADR | Plan | PR | Runs |
 | --- | --- | --- | --- | --- | --- |
-| 18.0 Plan saved; Phases.md, docs/plan.md and README get Phase 18 |  | - | - | - | - |
-| 18.1 ADR 0031: the engagement program; amends ADR 0025 (via `/decision`) |  | [0025](adr/0025-ai-operations-agents.md) AI operations agents: rules detect, Claude on Bedrock explains, a human approves | - | - | - |
+| 18.0 Plan saved; Phases.md, docs/plan.md and README get Phase 18 | x | - | - | #232 (pending) | - |
+| 18.1 ADR 0031: the engagement program; amends ADR 0025 (via `/decision`) | x | [0025](adr/0025-ai-operations-agents.md) AI operations agents: rules detect, Claude on Bedrock explains, a human approves<br>[0031](adr/0031-fde-engagement-program.md) The FDE engagement program | - | #233 (pending) | - |
 | 18.2 ADR 0032: E1 design (via `/decision`) |  | - | - | - | - |
 | 18.3 Discovery brief `docs/engagements/e1-rtr/brief.md` |  | - | - | - | - |
 | 18.4 `rtr` generator with injected fraud and incidents, sealed truth |  | - | - | - | - |
@@ -293,3 +293,4 @@ never fail the check. Only PRs named in Phases.md appear here.
 | [0028](adr/0028-databricks-free-edition.md) Databricks Free Edition as the partner workspace and presentation layer | Accepted | 2026-11-20 | [2026-11-20-databricks-free-edition-showcase.md](plans/2026-11-20-databricks-free-edition-showcase.md) |
 | [0029](adr/0029-platform-traceability.md) Platform-development traceability | Accepted | 2026-11-20 | [2026-11-20-databricks-free-edition-showcase.md](plans/2026-11-20-databricks-free-edition-showcase.md) |
 | [0030](adr/0030-launch-day.md) Launch day: a second event family and a per-session delivery edge | Accepted | 2026-11-28 | [2026-11-25-launch-day-decision.md](plans/2026-11-25-launch-day-decision.md) |
+| [0031](adr/0031-fde-engagement-program.md) The FDE engagement program | Accepted | 2026-11-30 | [2026-11-27-fde-engagements.md](plans/2026-11-27-fde-engagements.md) |

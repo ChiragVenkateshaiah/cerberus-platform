@@ -181,8 +181,8 @@ with its own ceiling. Cost is tracked with the 17.6 ledger.
 
 A second account needs Organizations setup, root-only steps, OIDC and state
 access. E1-Core uses a same-account
-"customer role" instead. The second account gets its own ADR (0033, E2, the
-multi-account decision), and that ADR needs an Opus security review.
+"customer role" instead. The second account gets its own ADR (E2, the
+multi-account decision; the next free number when written), and that ADR needs an Opus security review.
 
 ## 6. Disposition of the existing roadmap
 
@@ -194,9 +194,10 @@ E1 absorbs part of Phase 14:
 ADR 0031 amends ADR 0025 decision 2 (role order: 1 reviewer, 2 triage) and
 the ADR 0021 amendment of 2026-11-12 (Phase 14 header: 14.5-14.8 after Phase
 13), by name, because delivering 14.5 while 14.4 is deferred changes that
-order. ADR numbers: 0031 program, 0032 E1 design, 0033 E2 multi-account.
+order. ADR numbers: 0031 program, 0032 E1 design; E2 multi-account takes the next free
+number when written (17.10 takes 0033).
 
-Parked under the selection rule: 9.6, 9.7, 11.2b onward, 12, 13, 15 and 16.3.
+Parked under the selection rule: 9.6, 9.7, 11.2b onward, 12, 13, 15, 16.3 and 16.4.
 Phase 15 still lists 10.6 as a gate. 9.4 finishes (PRs #218, #219).
 
 ## 7. Schedule and gate 0
@@ -204,6 +205,7 @@ Phase 15 still lists 10.6 as a gate. 9.4 finishes (PRs #218, #219).
 ADR 0030 was accepted on 2026-11-28 (#222). Gate 0 cannot pass on 2026-11-30.
 Still open:
 - 17.7 results document, 17.9 Cost Explorer read (Tuesday 2026-12-01), 17.10
+  (ADR 0033)
 - PRs #228, #229 and #230 (merge first)
 - the 10.6 live runs
 
