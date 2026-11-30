@@ -15,7 +15,7 @@ this ADR are in [the plan](../plans/2026-11-08-ai-operations-agents.md).
 
 Amended by [ADR 0021](0021-pipeline-status-and-alerting.md)'s amendment of 2026-11-12 (Accepted 2026-11-12): 14.2–14.4 run directly after Phase 10, and decision 8's AI review panel goes on the Phase 10 run-status dashboard.
 
-Amended by [ADR 0031](0031-fde-engagement-program.md) (Proposed 2026-11-29): decision 2 (role 2, failure triage, is built first, as the E1 triage agent) and decision 10 (triage is placed in Phase 18).
+Amended by [ADR 0031](0031-fde-engagement-program.md) (Accepted 2026-11-30): decision 2 (role 2, failure triage, is built first, as the E1 triage agent) and decision 10 (triage is placed in Phase 18).
 
 ## Context
 

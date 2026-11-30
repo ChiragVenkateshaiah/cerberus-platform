@@ -2207,11 +2207,16 @@
       "id": "18.0",
       "phase": 18,
       "title": "Plan saved; Phases.md, docs/plan.md and README get Phase 18",
-      "checked": false,
+      "checked": true,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 232,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2220,14 +2225,19 @@
       "id": "18.1",
       "phase": 18,
       "title": "ADR 0031: the engagement program; amends ADR 0025 (via `/decision`)",
-      "checked": false,
+      "checked": true,
       "links": {
         "adr": [
           "0025",
           "0031"
         ],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 233,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2638,8 +2648,8 @@
       "number": "0031",
       "file": "0031-fde-engagement-program.md",
       "title": "The FDE engagement program",
-      "status": "Proposed",
-      "accepted": null,
+      "status": "Accepted",
+      "accepted": "2026-11-30",
       "plan": "docs/plans/2026-11-27-fde-engagements.md",
       "legacy": false
     }

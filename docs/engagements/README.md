@@ -1,7 +1,7 @@
 # Engagements
 
 Each engagement is one phase. The rules are in
-[ADR 0031](../adr/0031-fde-engagement-program.md) (Proposed 2026-11-29). The
+[ADR 0031](../adr/0031-fde-engagement-program.md) (Accepted 2026-11-30). The
 first plan is [the E1 plan](../plans/2026-11-27-fde-engagements.md).
 
 ## Checklist for every engagement

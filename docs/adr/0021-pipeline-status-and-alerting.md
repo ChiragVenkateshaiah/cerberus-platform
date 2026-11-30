@@ -14,7 +14,7 @@ Amended by [ADR 0024](0024-demo-console.md) (2026-10-27): the shared Grafana is 
 
 Amended 2026-11-12 (Accepted 2026-11-12): hooks for the Phase 14 agents — one named query set, an `execution` label on alerts, a reserved AI review panel, and 14.2–14.4 moved to directly after Phase 10 (see Amendment below).
 
-The 2026-11-12 amendment is amended in part by [ADR 0031](0031-fde-engagement-program.md) (Proposed 2026-11-29).
+The 2026-11-12 amendment is amended in part by [ADR 0031](0031-fde-engagement-program.md) (Accepted 2026-11-30).
 
 Amendment 2026-11-20 (Accepted 2026-11-20): 10.2 transport (hand-written remote write, no OpenTelemetry), series names, JSON query set (see Amendment below).
 

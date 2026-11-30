@@ -328,7 +328,7 @@ layered on top of a platform that already works.
   demo video, ADRs for each decision, and Well-Architected milestone 8.
 
 ### Phase 9 — Demo console (UI + terminal)
-_Parked under ADR 0031 (Proposed 2026-11-29): 9.6 and 9.7. 9.6 returns before any public command endpoint goes live._
+_Parked under ADR 0031 (Accepted 2026-11-30): 9.6 and 9.7. 9.6 returns before any public command endpoint goes live._
 
 _Added 2026-10-15, ahead of Phase 10 (pipeline status), which renumbered
 the phases after it by one._
@@ -450,7 +450,7 @@ _Added 2026-10-09, to follow Phase 8 directly._
   milestone 10.
 
 ### Phase 11 — Databricks interoperability
-_Parked under ADR 0031 (Proposed 2026-11-29): 11.2b onward. It returns if an engagement needs a partner engine (ADR 0028 holds)._
+_Parked under ADR 0031 (Accepted 2026-11-30): 11.2b onward. It returns if an engagement needs a partner engine (ADR 0028 holds)._
 
 _Added 2026-10-09, after Phase 10 and before the Go tooling. Feature and
 cost facts below were checked against the Databricks docs on that date;
@@ -543,7 +543,7 @@ ahead of 14.2-14.4. The plan is
   a short demo, and Well-Architected milestone 11.
 
 ### Phase 12 — Platform tooling in Go
-_Parked under ADR 0031 (Proposed 2026-11-29): the phase._
+_Parked under ADR 0031 (Accepted 2026-11-30): the phase._
 
 - **Goal:** Replace the platform's operational scripts with one Go
   command-line tool, `cerberusctl`, that runs an exercise, collects its
@@ -579,7 +579,7 @@ _Parked under ADR 0031 (Proposed 2026-11-29): the phase._
   retired.
 
 ### Phase 13 — Streaming ingestion
-_Parked under ADR 0031 (Proposed 2026-11-29): the phase._
+_Parked under ADR 0031 (Accepted 2026-11-30): the phase._
 
 - **Goal:** Add a streaming path next to the batch one: payment events
   flow through Apache Kafka into bronze continuously, and the Phase 8
@@ -609,7 +609,7 @@ numbered 14 so Phases 11–13 keep the numbers cited in ADR 0019, the README
 and the checkpoint. ADR 0025 (Accepted 2026-11-08). 14.2–14.4 run directly
 after Phase 10 (ADR 0021 amendment, Accepted 2026-11-12); 14.5–14.8 follow
 after Phase 13.
-Amended by ADR 0031 (Proposed 2026-11-29): 14.5 and the triage half of 14.7
+Amended by ADR 0031 (Accepted 2026-11-30): 14.5 and the triage half of 14.7
 are delivered by Phase 18; 14.4, 14.6, the review half of 14.7 and 14.8 are
 deferred; revisit per ADR 0031._
 
@@ -651,7 +651,7 @@ deferred; revisit per ADR 0031._
   ADR, and Well-Architected milestone 14.
 
 ### Phase 15 — Public showcase
-_Parked under ADR 0031 (Proposed 2026-11-29): the phase._
+_Parked under ADR 0031 (Accepted 2026-11-30): the phase._
 
 _Added 2026-11-20, numbered 15 so Phases 11–14 keep their numbers. It runs
 after Phase 11 and before Phases 12 and 13. ADR 0027 (Accepted). It starts
@@ -689,7 +689,7 @@ recorded measured comparison. The plan is
 - **Artifact:** the public page, the ADR, and Well-Architected milestone 15.
 
 ### Phase 16 — Development traceability
-_Parked under ADR 0031 (Proposed 2026-11-29): 16.3 and 16.4._
+_Parked under ADR 0031 (Accepted 2026-11-30): 16.3 and 16.4._
 
 _Added 2026-11-20, numbered 16 so Phases 11–15 keep their numbers. It runs
 after Phase 10 (10.7), before 14.2. ADR 0029 (Accepted). The plan is
@@ -749,9 +749,9 @@ _Added 2026-11-29. The plan is `docs/plans/2026-11-27-fde-engagements.md`._
   regulated digital bank: `rtr` payment data through bronze, silver and gold,
   a rules fraud API and an incident-triage agent, each with a measured result.
 - **Budget:** E1-Core has a $20 ceiling. With the standing forecast of about $17 a month this does not fit inside a $20 month, so a month that goes above the guardrail needs the owner's explicit OK, as Phase 17 did; ADR 0031 records that policy. The Phase 17 exception is not extended automatically.
-- **Order change:** ADR 0031 (Proposed 2026-11-29) amends ADR 0025 decision 2 and the ADR 0021
+- **Order change:** ADR 0031 (Accepted 2026-11-30) amends ADR 0025 decision 2 and the ADR 0021
   amendment of 2026-11-12, by name, because 14.5 ships while 14.4 is deferred.
-- **Status (2026-11-29):** Planned. ADR 0031 is Proposed; ADR 0032 is to come. E1-Core
+- **Status (2026-11-29):** Planned. ADR 0031 is Accepted (2026-11-30); ADR 0032 is to come. E1-Core
   starts about 2026-12-07, target 2026-12-20.
 
 ## Planned later work (no phase number yet)

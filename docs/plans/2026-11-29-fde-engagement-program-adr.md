@@ -1,7 +1,7 @@
 # Plan: ADR 0031, the FDE engagement program (18.1)
 
 Date: 2026-11-29. Planner: `/decision`. Result:
-[ADR 0031](../adr/0031-fde-engagement-program.md) (Proposed). Parent plan:
+[ADR 0031](../adr/0031-fde-engagement-program.md) (Accepted 2026-11-30). Parent plan:
 [FDE engagements](2026-11-27-fde-engagements.md).
 
 ## Goal

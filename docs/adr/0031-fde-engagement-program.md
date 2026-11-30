@@ -4,7 +4,7 @@ Date: 2026-11-29
 
 ## Status
 
-Proposed (2026-11-29). This is the Phase 18.1 ADR. It amends
+Accepted (2026-11-30). This is the Phase 18.1 ADR. It amends
 [ADR 0025](0025-ai-operations-agents.md) (decisions 2 and 10) and the
 2026-11-12 amendment of [ADR 0021](0021-pipeline-status-and-alerting.md), both
 by name and in part. It extends the dated budget exception pattern of

@@ -197,7 +197,7 @@ _Predates the per-phase Well-Architected pass. Its deliberate shortcut —
       plain DOM terminal); logout URL (#151); the page (#152, build
       `ea12d556b128`); live check passed 2026-11-12, including the idle
       drop and a password prompt after `/logout`
-_Parked under ADR 0031 (Proposed 2026-11-29): 9.6 and 9.7. 9.6 returns before any public command endpoint goes live._
+_Parked under ADR 0031 (Accepted 2026-11-30): 9.6 and 9.7. 9.6 returns before any public command endpoint goes live._
 - [ ] 9.6 Safety and live check: escape and injection tests for the
       command set in CI; a demo from a clean browser; torn down to $0
 - [ ] 9.7 Well-Architected pass + ADR
@@ -279,7 +279,7 @@ _Parked under ADR 0031 (Proposed 2026-11-29): 9.6 and 9.7. 9.6 returns before an
 
 ## Phase 11 — Databricks interoperability ⬜
 
-_Parked under ADR 0031 (Proposed 2026-11-29): 11.2b onward. It returns if an engagement needs a partner engine (ADR 0028 holds)._
+_Parked under ADR 0031 (Accepted 2026-11-30): 11.2b onward. It returns if an engagement needs a partner engine (ADR 0028 holds)._
 
 _Steps 11.2a-c (Free Edition: the showcase builder, the workspace as code,
 the AI/BI dashboards) run right after Phase 10 (10.7), before 14.2 (owner
@@ -324,7 +324,7 @@ are done; 11.2e is optional._
 
 ## Phase 12 — Platform tooling in Go ⬜
 
-_Parked under ADR 0031 (Proposed 2026-11-29). A Well-Architected pass lists it and returns it if it passes the selection rule._
+_Parked under ADR 0031 (Accepted 2026-11-30). A Well-Architected pass lists it and returns it if it passes the selection rule._
 
 - [ ] 12.1 ADR: Go for platform tooling (module layout, CLI framework, testing)
 - [ ] 12.2 Go module, `golangci-lint` + `go test` in CI, release builds
@@ -338,7 +338,7 @@ _Parked under ADR 0031 (Proposed 2026-11-29). A Well-Architected pass lists it a
 
 ## Phase 13 — Streaming ingestion ⬜
 
-_Parked under ADR 0031 (Proposed 2026-11-29). A Well-Architected pass lists it and returns it if it passes the selection rule._
+_Parked under ADR 0031 (Accepted 2026-11-30). A Well-Architected pass lists it and returns it if it passes the selection rule._
 
 - [ ] 13.1 ADR: streaming design (Kafka on start/stop EC2, bronze prefix,
       delivery guarantees, Airflow or not)
@@ -354,7 +354,7 @@ _Parked under ADR 0031 (Proposed 2026-11-29). A Well-Architected pass lists it a
 _Added 2026-11-08. Starts after Phase 10; numbered 14 so Phases 11–13 keep
 their numbers. ADR 0025. 14.2–14.4 run directly after Phase 10 (ADR 0021
 amendment, Accepted 2026-11-12); 14.5–14.8 follow after Phase 13.
-Amended by ADR 0031 (Proposed 2026-11-29): 14.5 and the triage half of 14.7
+Amended by ADR 0031 (Accepted 2026-11-30): 14.5 and the triage half of 14.7
 are delivered by Phase 18; 14.4, 14.6, the review half of 14.7 and 14.8 are
 deferred; revisit per ADR 0031._
 
@@ -388,7 +388,7 @@ deferred; revisit per ADR 0031._
 
 ## Phase 15 — Public showcase ⬜
 
-_Parked under ADR 0031 (Proposed 2026-11-29). A Well-Architected pass lists it and returns it if it passes the selection rule._
+_Parked under ADR 0031 (Accepted 2026-11-30). A Well-Architected pass lists it and returns it if it passes the selection rule._
 
 _Added 2026-11-20. Numbered 15 so Phases 11–14 keep their numbers. It
 runs after Phase 11 and before Phases 12 and 13. Starts when 9.4's
@@ -437,7 +437,7 @@ only, $0 and has no dependency. It runs after Phase 10 (10.7), before 14.2
       Done 2026-11-21 (#178): `tools/traceability/`, `make traceability`, the
       `traceability` CI job, and a baseline of the items done at the ADR 0029
       cut-off
-_Parked under ADR 0031 (Proposed 2026-11-29): 16.3 and 16.4._
+_Parked under ADR 0031 (Accepted 2026-11-30): 16.3 and 16.4._
 - [ ] 16.3 Shown on the site and as the Databricks "how it was built"
       dashboard (with 11.2c and 15.3)
       Dangling-link check applies only to items on or after the ADR 0029
@@ -492,8 +492,10 @@ budget: E1-Core has a $20 ceiling. With the standing forecast of about $17 a mon
 plan is
 [docs/plans/2026-11-27-fde-engagements.md](docs/plans/2026-11-27-fde-engagements.md)._
 
-- [ ] 18.0 Plan saved; Phases.md, docs/plan.md and README get Phase 18
-- [ ] 18.1 ADR 0031: the engagement program; amends ADR 0025 (via `/decision`)
+- [x] 18.0 Plan saved; Phases.md, docs/plan.md and README get Phase 18
+      Done 2026-11-29 (#232).
+- [x] 18.1 ADR 0031: the engagement program; amends ADR 0025 (via `/decision`)
+      ADR 0031 Accepted 2026-11-30 (#233).
 - [ ] 18.2 ADR 0032: E1 design (via `/decision`)
 - [ ] 18.3 Discovery brief `docs/engagements/e1-rtr/brief.md`
 - [ ] 18.4 `rtr` generator with injected fraud and incidents, sealed truth
@@ -505,7 +507,7 @@ plan is
 - [ ] 18.10 Eval report, handoff pack, demo, engagement report
 - [ ] 18.11 Well-Architected pass + ADR
 
-Disposition under the engagement selection rule (ADR 0031, Proposed 2026-11-29):
+Disposition under the engagement selection rule (ADR 0031, Accepted 2026-11-30):
 - 14.5 and the triage half of 14.7 are delivered by 18.x; 14.4, 14.6, the
   review half of 14.7 and 14.8 are deferred. ADR 0031
   amends ADR 0025 decision 2 and the ADR 0021 amendment of 2026-11-12, by

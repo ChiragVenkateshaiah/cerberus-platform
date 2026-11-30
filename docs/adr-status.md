@@ -9,7 +9,7 @@ tracks what is open and why each newly Accepted ADR was accepted.
 | ADRs | Status |
 |---|---|
 | 0001–0030 | Accepted |
-| 0031 | Proposed (2026-11-29): the FDE engagement program |
+| 0031 | Accepted (2026-11-30): the FDE engagement program |
 
 0030 accepted 2026-11-28 after Run A (s1127100843-a) passed, by owner answer
 of 2026-11-25.
