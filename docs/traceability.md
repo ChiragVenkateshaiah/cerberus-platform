@@ -246,8 +246,8 @@ never fail the check. Only PRs named in Phases.md appear here.
 
 | Subtask | Done | ADR | Plan | PR | Runs |
 | --- | --- | --- | --- | --- | --- |
-| 18.0 Plan saved; Phases.md, docs/plan.md and README get Phase 18 | x | - | - | #232 (pending) | - |
-| 18.1 ADR 0031: the engagement program; amends ADR 0025 (via `/decision`) | x | [0025](adr/0025-ai-operations-agents.md) AI operations agents: rules detect, Claude on Bedrock explains, a human approves<br>[0031](adr/0031-fde-engagement-program.md) The FDE engagement program | - | #233 (pending) | - |
+| 18.0 Plan saved; Phases.md, docs/plan.md and README get Phase 18 | x | - | - | #232 18.0: the FDE engagements plan and the Phase 18 stub (E1, RTR participant readiness) (2026-11-29) | - |
+| 18.1 ADR 0031: the engagement program; amends ADR 0025 (via `/decision`) | x | [0025](adr/0025-ai-operations-agents.md) AI operations agents: rules detect, Claude on Bedrock explains, a human approves<br>[0031](adr/0031-fde-engagement-program.md) The FDE engagement program | - | #233 18.1: ADR 0031, the FDE engagement program (Accepted 2026-11-30) (2026-11-30) | - |
 | 18.2 ADR 0032: E1 design (via `/decision`) |  | - | - | - | - |
 | 18.3 Discovery brief `docs/engagements/e1-rtr/brief.md` |  | - | - | - | - |
 | 18.4 `rtr` generator with injected fraud and incidents, sealed truth |  | - | - | - | - |
