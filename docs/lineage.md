@@ -198,6 +198,49 @@ object identity would treat them as distinct sources.
 
 ---
 
+## Extractor (L1)
+
+`lineage/extract/extract_events.py` is an offline tool (stdlib only, Python
+3.10+). It reads saved Spark driver logs and dbt CloudWatch text (a file or a
+directory of text files) and finds the OpenLineage RunEvents the producers
+print to the console when `OPENLINEAGE_URL` is unset. It writes them in the
+collector layout, `events/received_date=YYYY-MM-DD/<epoch_ms>-<ns>-<job>-<eventType>-<runId8>.json`.
+
+- Dry run is the default: it prints the planned keys and the counts (files,
+  events, skipped with `file:line` and an 80-character excerpt, duplicates,
+  not_event). `--out DIR` writes the files under `DIR`. There is no upload code.
+- A single-line event is written byte for byte. A pretty-printed block is
+  re-serialised with sorted keys and compact separators.
+- `now` for the key is `--received-date`, else the date of the first event's
+  `eventTime`. The wall clock is never read, so the same input gives the same bytes.
+- Exit 0 is success. Exit 1 means a malformed candidate (nothing is written
+  unless `--allow-skips`) or markers (`OpenLineage`, `eventType`) with 0 events.
+  Exit 2 means a bad path or bad arguments.
+- A test loads `lineage/collector/handler.py` with boto3 stubbed and checks that
+  both produce the same keys, so layout drift fails CI.
+- Only the FIRST `{` on a line is used. A line with an earlier brace is
+  skipped as malformed, so it fails closed and shows in the output.
+- Collision rule: two distinct events with the same key (same job, eventType
+  and first 8 characters of the runId, for example UUIDv7 ids that share a
+  prefix for about 65 s) exit 1 and write nothing, also with `--allow-skips`.
+  The key layout must equal the collector's, so the keys are not made unique.
+- Directory input skips symlinks and counts them (`symlinks_skipped`). Binary
+  files are read as text with replacement characters and give no events.
+- The extractor runs on Python 3.10+. The key-parity test needs 3.11+ (it
+  imports `datetime.UTC` through `handler.py`). CI runs 3.12.
+- Fixtures are `.txt` (the repo ignores `*.log`) and use the placeholder
+  account `123456789012`, which the account-number scan allows.
+
+UNVERIFIED: the console line shapes of the Spark listener and `dbt-ol`, and the
+CloudWatch prefix. The extractor takes the first `{` on a line to tolerate
+prefix variants. The fixtures re-wrap the four render samples as log lines.
+Real console samples from a local run are needed for real-shape fixtures.
+
+Not built (L2): the exercise hook, removing `OPENLINEAGE_URL` from the task
+definitions, the upload to the collector bucket, and the live check.
+
+---
+
 ## Findings
 
 1. **dbt sees only its own slice.** `ref()` / `source()` gives dbt the

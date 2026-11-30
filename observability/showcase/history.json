@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-28T22:57:42Z",
+  "generated_at": "2026-11-30T08:46:26Z",
   "phases": [
     {
       "number": 0,
@@ -2214,7 +2214,9 @@
         "pr": [
           {
             "number": 232,
-            "pending": true
+            "title": "18.0: the FDE engagements plan and the Phase 18 stub (E1, RTR participant readiness)",
+            "date": "2026-11-29",
+            "merge": "83ecb19"
           }
         ],
         "runs": []
@@ -2235,7 +2237,9 @@
         "pr": [
           {
             "number": 233,
-            "pending": true
+            "title": "18.1: ADR 0031, the FDE engagement program (Accepted 2026-11-30)",
+            "date": "2026-11-30",
+            "merge": "13bc654"
           }
         ],
         "runs": []
@@ -2942,6 +2946,18 @@
       "title": "ADR 0030: Proposed → Accepted, with the acceptance record",
       "date": "2026-11-28",
       "merge": "857532c"
+    },
+    {
+      "number": 232,
+      "title": "18.0: the FDE engagements plan and the Phase 18 stub (E1, RTR participant readiness)",
+      "date": "2026-11-29",
+      "merge": "83ecb19"
+    },
+    {
+      "number": 233,
+      "title": "18.1: ADR 0031, the FDE engagement program (Accepted 2026-11-30)",
+      "date": "2026-11-30",
+      "merge": "13bc654"
     }
   ]
 }
