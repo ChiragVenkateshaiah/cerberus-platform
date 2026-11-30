@@ -68,6 +68,9 @@ check "launch data-quality tests (py3.10)" uv run --no-project --python 3.10 \
   --with pytest==9.1.1 --with sqlglot==30.35.0 python -m pytest -q observability/launch
 check "launch_exercise tests (stubs)" uv run --no-project --python 3.12 \
   --with pytest==9.1.1 python -m pytest -q orchestration/test_launch_exercise.py
+# 10.2 L1: the offline lineage extractor and its key-parity test (boto3 stubbed).
+check "lineage extractor tests" uv run --no-project --python 3.12 \
+  --with pytest==9.1.1 python -m pytest -q lineage/extract
 
 # 17.4: the launch tooling. Pure Python and shell, with stubs for aws, terraform,
 # openssl, k6 and curl on PATH: no AWS and no network.

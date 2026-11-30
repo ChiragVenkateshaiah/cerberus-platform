@@ -239,6 +239,8 @@ _Parked under ADR 0031 (Accepted 2026-11-30): 9.6 and 9.7. 9.6 returns before an
       - Owner smoke write succeeded 2026-11-25 (after the AMP URL fix, #189).
         The exercise preflight now simulates `aps:RemoteWrite` on a
         workspace ARN (#211, 2026-11-27). L1 is still open.
+      - L1 built 2026-11-30, offline; real console samples from a local run
+        are needed for real-shape fixtures; L2 pending.
 - [ ] 10.3 Grafana pipeline-status dashboard, provisioned as code, with a
       reserved "AI review" panel (tag `cerberus-ai`)
       - 10.3a built 2026-11-20 (dashboard JSON and static checks).
