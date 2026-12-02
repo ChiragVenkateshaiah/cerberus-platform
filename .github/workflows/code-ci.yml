@@ -111,6 +111,10 @@ jobs:
       - name: pytest lineage extractor
         run: pytest lineage/extract
 
+      # 10.2 L2a: the lineage hook against a fake aws on PATH. No AWS.
+      - name: pytest lineage hook
+        run: pytest orchestration/test_lineage_collect.py
+
   # 10.2c: the publisher against a real, throwaway Prometheus (remote-write
   # receiver) started by observability/status/e2e.sh. The container is pinned
   # by tag and digest, bound to 127.0.0.1 on the runner, and removed by a trap

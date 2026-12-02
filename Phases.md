@@ -241,6 +241,9 @@ _Parked under ADR 0031 (Accepted 2026-11-30): 9.6 and 9.7. 9.6 returns before an
         workspace ARN (#211, 2026-11-27). L1 is still open.
       - L1 built 2026-11-30, offline; real console samples from a local run
         are needed for real-shape fixtures; L2 pending.
+      - L2a built 2026-12-02: the offline hook (`orchestration/
+        lineage_collect.sh`, dry run by default, fail-open call in
+        `exercise.sh`). L2b and the live check (10.6) are still open.
 - [ ] 10.3 Grafana pipeline-status dashboard, provisioned as code, with a
       reserved "AI review" panel (tag `cerberus-ai`)
       - 10.3a built 2026-11-20 (dashboard JSON and static checks).
