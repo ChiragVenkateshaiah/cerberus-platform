@@ -190,6 +190,10 @@ _Predates the per-phase Well-Architected pass. Its deliberate shortcut —
       Builder (#131) and CI publish (#142) live 2026-11-12; the page
       design was rejected 2026-11-12 (text, not interactive) and is being
       rebuilt as an interactive showcase in a separate session
+      9.4b (journey data for the three featured runs) merged 2026-12-02
+      (#218). 9.4c (the interactive page, #219, draft) and its finish (#238)
+      are open; the owner previews the page on a desktop and a phone before
+      #219 merges, because a merge publishes it
 - [x] 9.5 The terminal panel wired to the command set in the browser,
       with a session time limit (a 60-minute token and a 15-minute idle
       drop)
@@ -239,6 +243,10 @@ _Parked under ADR 0031 (Accepted 2026-11-30): 9.6 and 9.7. 9.6 returns before an
       - Owner smoke write succeeded 2026-11-25 (after the AMP URL fix, #189).
         The exercise preflight now simulates `aps:RemoteWrite` on a
         workspace ARN (#211, 2026-11-27). L1 is still open.
+      - L1 (the offline extractor, #237) and L2a (the offline hook,
+        `orchestration/lineage_collect.sh`, #239) are built and open as PRs,
+        stacked in that order. L2b (`OPENLINEAGE_URL` out of the task
+        definitions) and the live lineage check (10.6) are not built.
 - [ ] 10.3 Grafana pipeline-status dashboard, provisioned as code, with a
       reserved "AI review" panel (tag `cerberus-ai`)
       - 10.3a built 2026-11-20 (dashboard JSON and static checks).
@@ -255,8 +263,12 @@ _Parked under ADR 0031 (Accepted 2026-11-30): 9.6 and 9.7. 9.6 returns before an
         emails arrived on 2026-11-25. AMP refuses PromQL windows of 32 to 95 days
         (HTTP 422, measured 2026-11-28), so the error-budget rule most
         likely never evaluates. ADR 0021 amendment (30-day windows, SLO 1 from run records) Accepted
-        2026-11-28 and merged (#214); the budget rule moves to 30 days only
-        after its build steps are done (not built yet).
+        2026-11-28 and merged (#214). Build steps merged 2026-11-29: the
+        30-day switch and a 31-day cap guard (#226), `make slo` with SLO 1
+        from the run records (#228), `make alerts-health` and the
+        `aps:ListRules` grant (#229). The rules and the query set no longer
+        use a 90-day window. Owner steps left: the root paste for the new AMP
+        actions, then `make alerts-health` and `make status`.
 - [ ] 10.5 Terminal status view (`make status`) from the named query set
       (same code as `cerberus status`)
       - 10.5a and 10.5b built 2026-11-21.
@@ -264,17 +276,17 @@ _Parked under ADR 0031 (Accepted 2026-11-30): 9.6 and 9.7. 9.6 returns before an
         gets only `aps:QueryMetrics` on the one workspace ARN; Opus security
         review approved with conditions, all built. The AMP status queries
         run in parallel (#213, 2026-11-28; `status` was Unavailable). The
-        pipeline section of `make status` stays unavailable until the 30-day
-        window fix (ADR 0021 amendment, #214) is built, because AMP refuses the 90-day
-        queries.
+        pipeline section of `make status` was unavailable because AMP refuses
+        the 90-day queries; the 30-day switch (#226, 2026-11-29) removes that
+        cause. It is not yet checked live against AMP.
 - [ ] 10.6 Live check: one passing and one deliberately failed exercise,
       shown correctly on the dashboard, in the terminal and as an alert
       - Also: live lineage check (dbt-ol and Spark console output reach the
         lineage bucket), moved from 10.2
       - Plan merged 2026-11-27 (#193, `docs/plans/2026-11-25-10-6-live-check.md`).
         The owner runs the failed exercise first, then the passing one; the
-        live runs are pending. Lineage L1 (extractor) and L2 (hook) do not
-        exist yet.
+        live runs are pending. Lineage L1 (extractor, #237) and L2a (hook,
+        #239) are open PRs; L2b is not built.
 - [ ] 10.7 Well-Architected pass + ADR
 
 ## Phase 11 — Databricks interoperability ⬜
@@ -368,12 +380,16 @@ deferred; revisit per ADR 0031._
 - [ ] 14.3 Evaluation: labelled replay set from past runs (failed runs,
       Glue timeouts, Spot interruption, Athena queue time, clean runs) and a
       scored harness
-      _Progress 2026-11-21: 14.3a built 2026-11-21 (replay cases, loader,
-      scorer, answerers, `python -m agents.agent_eval`); sweep and wiring
-      follow._ Bedrock access
+      _Progress: 14.3a built 2026-11-21 (replay cases, loader, scorer,
+      answerers, `python -m agents.agent_eval`); review fixes merged
+      2026-11-29 (#227: fail-closed scorer, three-way split, circularity
+      note); 14.3b-1 (offline threshold sweep, #230) and 14.3c (stored-answer
+      scoring, `make agent-eval`, verify and CI check, #231) merged
+      2026-11-29. 14.3b-2 (the `cerberus-ops-agent` role, #234) and 14.3b-3
+      (the capped live Bedrock sweep, #235) are open PRs._ Bedrock access
       confirmed 2026-11-28: Claude Haiku 4.5 Marketplace agreement Active,
       one console call in us-east-1 through the `us.` profile succeeded
-      (CloudTrail). The `cerberus-ops-agent` role does not exist yet
+      (CloudTrail). The `cerberus-ops-agent` role is not applied yet
 - [ ] 14.4 Run reviewer (first agent, report only): review file, Grafana
       annotation and an "AI review" panel on the Phase 10 run-status dashboard
 - [ ] 14.5 Failure triage: root cause with cited log lines and metric
@@ -474,12 +490,25 @@ $25 attributable spend. The plan is
       2026-11-27; B, C, D and P 2026-11-28; 1M and 100M exercises;
       `launch_check ok`; #221)
 - [ ] 17.7 Results document and charts, every number traced to a run record
-      (results doc not written)
+      (results doc not written). The renderer exists (`make
+      launch-results-render`); it needs the owner-run read-only pulls
+      (`make launch-pull-results`, `make launch-pull-cost`) first, and
+      without them 20 figures read "not measured"
 - [x] 17.8 LinkedIn article, owner publishes by Sun 2026-11-29
       (draft #205; article scheduled 2026-11-30 08:30 IST)
-- [ ] 17.9 Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer
+- [x] 17.9 Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer
       lags about a day. Teardown proof is in
       `observability/launch/runs/s1128094243-bcd/destroy-2026-11-28.txt`)
+      Cost Explorer read 2026-12-02 (`make launch-pull-cost`, Usage, credits
+      excluded; `observability/launch/extracts/cost.json`): November total
+      $15.38; $4.17 above the pre-launch baseline of $11.21 (through
+      2026-11-24, `launch/cost_baseline.json`), against the $25 stop rule and
+      the $40 ceiling. Run days: 2026-11-27 $0.74, 2026-11-28 $1.86; the other
+      days of 2026-11-25 to 2026-11-30 cost $0.33 to $0.44 (standing costs).
+      The ledger estimate was $6.63, so the billed figure is lower. The AWS
+      Budgets limit (`My Monthly Cost Budget`) was set back from $40 to $20 on
+      2026-12-02; its three alerts (75% and 100% actual, 100% forecast) are
+      unchanged
 - [ ] 17.10 Well-Architected pass + ADR 0033
 
 ## Phase 18 — Engagement E1: RTR participant readiness ⬜
