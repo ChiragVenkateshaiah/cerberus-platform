@@ -502,7 +502,7 @@ $25 attributable spend. The plan is
 - [x] 17.9 Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer
       lags about a day. Teardown proof is in
       `observability/launch/runs/s1128094243-bcd/destroy-2026-11-28.txt`)
-      Cost Explorer read 2026-12-02 (`make launch-pull-cost`, Usage, credits
+      Cost Explorer read 2026-12-02 (#240; `make launch-pull-cost`, Usage, credits
       excluded; `observability/launch/extracts/cost.json`): November total
       $15.38; $4.17 above the pre-launch baseline of $11.21 (through
       2026-11-24, `launch/cost_baseline.json`), against the $25 stop rule and
