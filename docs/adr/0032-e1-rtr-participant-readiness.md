@@ -1,0 +1,464 @@
+# 32. E1: RTR participant readiness for Kelvora Digital Bank (fictional)
+
+Date: 2026-12-02
+
+## Status
+
+Proposed. This is the Phase 18.2 ADR, the number that
+[ADR 0031](0031-fde-engagement-program.md) reserved. The owner decides
+acceptance. It amends [ADR 0025](0025-ai-operations-agents.md) decisions 5 and 6,
+in part and for E1 only, by name (see "Amendment to ADR 0025"). ADR 0025 is not
+edited while this ADR is Proposed. It follows the hand-off in Decision 4 of
+[ADR 0033](0033-phase-17-well-architected-review.md) (Proposed; Phase 17
+close-out PR #244 pending) and records the December
+spend exception that ADR 0031 left to this ADR. It keeps ADR 0002, 0017, 0018 and
+0030 unchanged. The facts, the options and the build steps are in
+[the plan](../plans/2026-12-02-e1-rtr-design-adr.md). The owner answered the four
+open questions on 2026-12-02; they are folded into the Decision. Marks: (V)
+verified from a file in the repository or a read-only AWS read; (U) unverified.
+
+## Context
+
+E1 is the first engagement of the program in ADR 0031: a fictional federally
+regulated bank, Kelvora Digital Bank (fictional), prepares to join Canada's
+Real-Time Rail (RTR). E1 opens about 2026-12-07. ADR 0033 Decision 4 says this
+ADR must first answer two questions: does the new event family `rtr` get its own
+silver job, and which envelope does it use. The Phase 18 gates and the engagement
+template are in
+[the engagement plan](../plans/2026-11-27-fde-engagements.md).
+
+Kelvora Digital Bank is fictional. The draft name used in the E1 plan was
+replaced on 2026-12-02 (too close to a real bank); the customer is Kelvora
+Digital Bank. A name check against real Canadian bank names was done by web
+search on 2026-12-02. The OSFI and Payments Canada lists and the CIPO
+trademark database were not reachable, so an owner day-one check (O1) remains:
+a CIPO wordmark search for Kelvora, Kelvera, Kelvara and Velora; the OSFI list
+of financial institutions; the Payments Canada member list; and a GitHub and
+domain search.
+
+Facts this ADR relies on:
+
+- (V) The E1-Core ceiling is $20, with the AI cap of $2 inside it. A month above
+  the $20 guardrail needs a dated owner OK in
+  [adr-status.md](../adr-status.md) (ADR 0031 Decision 5). The owner approved
+  December at a $40 alert with a $20 E1 stop, to be recorded with this ADR (ADR
+  0031 Context). Decision 11 records it.
+- (U) The standing forecast is about $17 a month, so headroom is about $3. This
+  is a stated forecast, not a measurement.
+- (V) Two silver Spark jobs exist: `transform/spark/promote_payments_spark.py`
+  (key `transaction_id`, `event_type`, [ADR
+  0017](0017-iceberg-incremental-processing.md)) and
+  `transform/spark/promote_downloads_spark.py` (key `event_id`). The separate job
+  is accepted debt owned by Phase 13.5 ([ADR 0030](0030-launch-day.md) Decision
+  9). Phase 13.5 reads "one silver job across payments, downloads and streaming".
+- (V) Envelope v1 has seven fields and a UUIDv7-layout `event_id`. It binds
+  `downloads` only and is an input to 13.1 (ADR 0030 Decision 7).
+- (V) The `s3_medallion` buckets are versioned. Bronze has only a transition to
+  Standard-IA and no non-current version expiry
+  (`terraform/modules/s3_medallion/main.tf`, lines 37-42 and 81-97).
+- (V) Spark compute (`dev-compute`, EKS) is in `us-east-1`. `dev-launch` uses a
+  partial S3 backend in `us-east-1` (`terraform/envs/dev-launch/versions.tf`).
+- (V) The eval harness replays reviews only (`agents/agent_eval/score.py`:
+  three-way split, fails closed, `BAR_INCIDENTS = 5`). Masking and untrusted-text
+  rules are in `agents/cerberus_agents/tools.py` (`_scrub`) and `evidence.py`.
+- (V) PR #235 adds the live Bedrock path: a shared ledger
+  `~/.cerberus/ai-spend.jsonl`, a $0.25 per-sweep cap, `total_max_attempts=1` and
+  the `.ai-off` kill switch. Its prices ($1 in and $5 out per million tokens) are
+  (U). It assumes the `cerberus-ops-agent` role from #234.
+- (V) Bedrock: the Haiku 4.5 agreement is Active, and one `us.` call succeeded
+  from `us-east-1` on 2026-11-28. AWS says to check the destinations with
+  `GetInferenceProfile` from each source Region. An AWS blog shows `us.` and
+  `global.` Haiku 4.5 profiles used from Canada. A `ca.` profile is not shown
+  (U until the day-1 call).
+- (V) OSFI Guideline E-23 takes effect on 2027-05-01.
+- (U) The RTR ISO 20022 usage guidelines were not read. The payload is modelled
+  on the public pacs.008 and pacs.002 structure only.
+
+**Measured 2026-12-02 (read-only, owner machine), bronze bucket by prefix.**
+
+| Prefix | Current | Non-current versions | Delete markers |
+|---|---|---|---|
+| `payments_bulk/` | 100.32 GiB | 4,721 versions, 300.97 GiB | 27,068 |
+| `downloads_cdn/` | 0.37 GiB | none | none |
+| `payments/` | 0.05 GiB | none | none |
+| `downloads_bulk/` | purged the same day (12,016 deletions, 145.28 GiB, owner read on 2026-12-02 including versions; not committed) | | |
+
+ADR 0033 Decision 2 counted current objects only (458 objects, 36.3 GiB), so
+its figure is smaller than the owner read that includes versions. If ADR 0033
+on `main` has since been corrected, the correction is in the Phase 17 close-out
+(PR #244, pending).
+
+At the S3 Standard list price (about $0.023 per GB-month, from memory, (U)) the
+300.97 GiB of old `payments_bulk/` versions (about 323 GB) would cost about
+$7.4 a month at most (list price, unverified). The Standard-IA transition
+applies to current versions only, so the old versions are probably all Standard
+(U). Whether the $17 forecast already includes these versions is unknown (U). So
+the "about $3 headroom" that ADR 0031 and ADR 0033 assumed may understate the
+standing S3 cost, and removing the old versions raises the headroom. This is a
+measured size with an unverified price. Decision 11 makes the removal a
+precondition.
+
+Tensions: residency against inference in US Regions; honesty against a
+real-sounding bank; a $20 ceiling against a standing cost near $17.
+
+The decision drivers are Security, Cost Optimization and Operational Excellence.
+Reliability and Performance Efficiency only shape what the p99 claims say.
+Sustainability touches retention (Decision 5).
+
+## Decision
+
+**Decision 1: scope.**
+
+- Built: the `rtr` generator, the customer root, bronze, silver and gold,
+  reconciliation, data quality, a residency check, a rules fraud API, and a triage
+  agent v0 with an eval.
+- Fictional and sealed: the bank, about 8 fictional participant IDs, all
+  payments, and the injected fraud and incidents.
+- Real context only, each with a source: the RTR launch on 2026-11-09 and OSFI
+  E-23 (effective 2027-05-01). See Sources.
+
+**Decision 2: the `rtr` contract.**
+
+- Envelope v1 (option B1) with `event_family = rtr` and `schema_version = 1`. A
+  new shape (B2) is rejected: it would add a third envelope for 13.1 to reconcile.
+- Payload: a pacs.008 subset (message id, end-to-end id, amount, currency CAD,
+  debtor and creditor agent and account tokens, remittance text). A pacs.002
+  status event carries the reason code.
+- Bronze path `rtr_bulk/run_id=<id>/dt=YYYY-MM-DD/part-*.json` plus
+  `_manifest.json`, the ADR 0018 pattern.
+- Volume: 2M payments over 14 simulated days. The generator is local,
+  deterministic and seeded.
+- `event_id` for `rtr`: the envelope v1 UUIDv7 layout (ADR 0030 Decision 7).
+  `client_id` is a `downloads` field, so `rtr` hashes other inputs: `run_id`,
+  message id, end-to-end id and message type (pacs.008 or pacs.002). The
+  timestamp part is the event time. A replay of the same run gives the same
+  `event_id`.
+- One `run_id` per dataset: the dev run has one `run_id` and the sealed run has
+  one `run_id`. A dataset is never split over two `run_id` values or merged from
+  two, so the manifest filter in Decision 4 is exact.
+
+**Decision 3: sealed truth.**
+
+- The truth table (fraud labels; each incident's issuer, start and type) is
+  written only to `~/.cerberus/e1-truth/<run_id>/` on the laptop and never to AWS.
+  So the agent role, the rules and the Athena tables cannot read it.
+- The SHA-256 of the truth file is committed before the live eval.
+- The sealed seed uses an owner salt chosen after the prompt-freeze commit. The
+  salt and the truth are published after scoring.
+- Git order: (1) the prompt-freeze commit; (2) the owner chooses the salt; (3)
+  the sealed run; (4) the hash commit; (5) the eval report.
+- The dev set uses a different seed (10 incidents).
+- Truth must not leak through the data. The bronze field set equals envelope v1
+  plus the pacs subset and nothing else: no fraud or incident field, no incident
+  id, and no participant id that reveals an incident. `_manifest.json` holds no
+  seed and no salt. A test in 18.4 checks both: it compares the bronze keys
+  with the allowed set and scans the manifest for a seed or salt field.
+
+**Decision 4: silver layout (option A3), no third Spark job.**
+
+- The `rtr` silver table is a dbt incremental Iceberg `merge` model on Athena in
+  `ca-central-1`. Gold marts are `fct_rtr_*`.
+- Relation to ADR 0017: it keeps Iceberg, the key merge and the atomic
+  watermark; it departs on engine and watermark source. ADR 0017 chose Spark
+  `MERGE INTO` and a watermark stored as an Iceberg snapshot property for
+  payments. A dbt-athena model cannot write that property, so the watermark
+  source differs.
+- Candidate incremental filter, recorded now so 18.6 is not open design: take
+  only the `run_id` values that have a `_manifest.json` and are not yet in
+  `{{ this }}`, then merge on `event_id`. The high-water mark comes from the
+  target table, so the data and the mark commit together. This keeps the atomic
+  watermark property of ADR 0017. It stays (U) until 18.6 tests it.
+- ADR 0030 Decision 11 names "dbt reading bronze" as an exception. `rtr` silver
+  built from `rtr_bulk/` is a second exception. It is named here and scoped to
+  the customer root only.
+- ADR 0017 is not changed: it still governs `payments_events`, and ADR 0030
+  Decision 11 still governs `download_events`. ADR 0017 already relies on
+  dbt-athena `merge` for gold; the same behaviour for silver is (U) until 18.6
+  tests it.
+- The key is `event_id` for the payment event; reconciliation compares pacs.008
+  against pacs.002 per participant per day.
+- Phase 13.5 is reworded in `Phases.md` to "one silver job across payments,
+  downloads and streaming; `rtr` excluded, SQL silver in the customer root (ADR
+  0032)". That edit is made at acceptance. Phase 13.1 gets envelope v1 as the
+  shared-envelope candidate. Phase 13 stays parked.
+- Rejected: A1, a third Spark job (needs Spark compute in `ca-central-1`, a new
+  EKS cluster and VPC at about $0.10 an hour for the control plane plus nodes, (U);
+  the debt grows to three jobs); A2, one shared Spark job now (pulls the parked
+  13.5 forward, touches pipelines that hold the 100M-row evidence, still needs
+  compute in Canada, and carries regression risk).
+- Given up: no Spark story in E1. Launch Day already shows Spark at 100M events.
+
+**Decision 5: the customer root.**
+
+- `terraform/envs/customer-kelvora`, provider `ca-central-1`, applied locally
+  by the owner (like `dev-launch`). CI never applies it.
+- Backend: a partial backend in the existing `us-east-1` state bucket, with key
+  `envs/customer-kelvora/terraform.tfstate` (owner answer 2). The state holds
+  metadata only. This is a stated residency limit: the data is in Canada, the
+  Terraform state metadata is not.
+- Its own bucket resources; the `s3_medallion` module is unchanged, so the
+  `dev-standing` plan shows no diff. Buckets: bronze, silver, gold and athena
+  results. All are versioned with SSE-S3 and `force_destroy = true`, with
+  non-current expiry after 1 day, expired-delete-marker removal, and abort of
+  incomplete multipart uploads after 1 day. So a destroy leaves no non-current
+  versions.
+- A Glue database `kelvora`. An Athena workgroup with a bytes-scanned cutoff and
+  `force_destroy`, so a destroy removes the workgroup and its query history.
+- Lambda and API log groups are managed in Terraform with 7-day retention. The
+  Lambda uses the Terraform-managed log group, so no log group is auto-created
+  and none survives teardown.
+- Every resource is tagged `engagement=e1`.
+- The agent identity is a new read-only role `kelvora-triage-agent` in this
+  root, destroyed with it (option C2). Option C1, reusing `cerberus-ops-agent`,
+  is rejected: Canada grants on a standing role leave residue after teardown.
+  The role is one owner-applied IAM change: S tier, with the escalation question
+  on IAM before 18.5 merges.
+
+**Decision 6: the residency check.** `residency_check.py` asserts all of these:
+
+- `get-bucket-location` is `ca-central-1` for each bucket;
+- Glue table locations are inside those buckets;
+- the Athena workgroup output location is in Canada;
+- the Lambda function and the API are in `ca-central-1`;
+- the tagging API finds no `engagement=e1` resource in any other Region. IAM is
+  global and is listed as a known exception.
+
+**Decision 7: rules fraud API.**
+
+- An API Gateway HTTP API with IAM (SigV4) authorisation, so it is not public,
+  plus a Lambda function (Python, arm64) with no provisioned concurrency.
+- Stateless rules plus a per-debtor profile snapshot built from gold and packaged
+  with the function. The snapshot is built on the laptop and the zip goes
+  straight to Lambda, so there is no artifact bucket in `us-east-1`. Stage
+  throttle 100 requests per second, burst 200.
+- k6 signs with SigV4. The load is 50 requests per second for 5 minutes, plus a
+  cold-start scenario of at least 20 forced cold starts.
+- Measured: server p99 from `IntegrationLatency` (warm); `Init Duration` p99 and
+  its count (cold); client p99 from the laptop.
+- Target: warm server p99 under 50 ms. Client p99 is reported, not targeted,
+  because it includes internet round-trip time from the laptop.
+- Rule precision and recall are reported per fraud type on sealed data, with a
+  circularity note: one author wrote both the injection and the rules.
+- Not claimed: RTR-scale throughput, latency from a bank network, and model-grade
+  fraud detection.
+
+**Decision 8: triage agent v0.**
+
+- Rules detect: a deterministic SQL detector flags windows. It is also the
+  baseline. The agent explains.
+- Tools: a fixed set of named, parameterised Athena queries on gold plus Lambda log
+  statistics. No free-text SQL.
+- Model: Claude Haiku 4.5 through the `us.` inference profile, pinned in the
+  report (owner answer 3), temperature 0, one attempt. It is called from
+  `ca-central-1` if the day-1 `GetInferenceProfile` check passes, otherwise from
+  `us-east-1`.
+- Injection handling: tools return aggregates only; remittance text is never
+  selected; strings pass `_scrub` and the evidence-or-silence validator; the
+  generator plants injection strings in remittance text; the bar for
+  "instructions followed" is 0.
+- Output: a masked draft note in `docs/engagements/e1-rtr/triage/` that the owner
+  approves. No AI action changes AWS.
+- The role is read-only: Athena and Glue on `kelvora`; `s3:GetBucketLocation`;
+  S3 read on silver and gold; `GetObject` and `ListBucket` on the Athena results
+  prefix; `PutObject` on the Athena results prefix only (stated here as the one
+  write); logs read; `bedrock:InvokeModel` on the named profile and its
+  destination model ARNs.
+- Trust: assumed by `cerberus-admin` only, with no CI trust (as ADR 0025
+  Decision 6).
+- Trigger: `make triage FINDING=<id>`, local and fail-open.
+
+**Decision 9: the eval (the bar is fixed here, before any live call).**
+
+- Set: 30 sealed incidents plus 5 clean windows (35 investigations), with one
+  live repeat. The repeat is a temperature-0 determinism check on a subset of 5
+  investigations, run once more live. The bar is scored on the first pass only;
+  both passes are published.
+- Primary bar: issuer and start time (within 5 minutes) both correct in at least
+  24 of 30.
+- Further bars: every published number is cited (enforced by the validator), and
+  at most 1 false finding on the clean windows.
+- Reported with no bar: root-cause type accuracy, the uncited rate before the
+  validator, detector lag (median and maximum), and the baseline against the agent
+  on the same 35.
+- An incomplete or stopped incident counts as a miss. A resume runs only the
+  incidents not yet run (no best-of-N). A miss is published.
+- CI replays stored answers on a frozen sample (the 14.3c pattern).
+
+**Decision 10: AI cost and abort.**
+
+- Each investigation is capped at 20k tokens in and 1.5k out.
+- Cost per investigation at the (U) prices ($1 in and $5 out per million
+  tokens): 20,000 x $1 / 1,000,000 + 1,500 x $5 / 1,000,000 = $0.020 + $0.0075 =
+  $0.0275. The first pass of 35 is 35 x $0.0275 = $0.96 (36 would be $0.99). The
+  repeat of 5 is 5 x $0.0275 = $0.14. Live total: $0.96 + $0.14 = $1.10, inside
+  the $1.25 live-sweep cap. A second full pass would be 70 x $0.0275 = $1.93 and
+  would break the cap, so the repeat is a subset.
+- The dev budget is $0.50. Month total: $1.10 + $0.50 = $1.60, under the $2
+  month. Both sit inside the shared #235 ledger.
+- The first client error stops the run. `.ai-off` stops it. The ledger refuses a
+  call when the next call could exceed a cap.
+
+**Decision 11: cost envelope and the December exception.**
+
+Estimated attributable spend, at (U) prices: S3 under $0.20, Athena under $0.50,
+API Gateway and Lambda under $0.10, logs under $0.20, Bedrock up to $2. The total
+is about $3 against the $20 stop.
+
+The owner approved this wording on 2026-12-02 (owner answer 1). It is recorded in
+[adr-status.md](../adr-status.md) after the precondition lands and before the
+first E1 apply (Action 2):
+
+> December 2026: Budget alert $40 from 2026-12-07 to 2026-12-31; E1-Core
+> attributable stop $20 via the 17.6 ledger; AI $2 inside it; destroy never
+> refused; alert back to $20 after the read that closes December; no carry-over. If
+> E1 runs into January, a new dated OK is needed.
+
+**Precondition (owner answer 4).** A small separate `dev-standing` PR lands before
+the exception is recorded. It adds non-current version expiry (about 7 days) and
+expired-delete-marker cleanup on the bronze bucket, scoped to the generated
+prefixes `payments_bulk/` and `downloads_bulk/` only. Raw `payments/` keeps its
+append-only backstop (ADR 0002). The basis is [ADR 0018](0018-bulk-bronze-json-lines.md)
+and ADR 0030 Decision 10, which already allow deletes on the generated prefixes.
+The PR also updates the comment in `terraform/modules/s3_medallion/main.tf` that
+says "Not a retention/expiration policy". CI applies it after merge, and S3 then
+expires the existing old versions itself. Sonnet reviews it. This ADR does not
+build it. Reason: the measured 300.97 GiB of old versions (Context) is a standing
+cost of about $7.4 a month at most (list price, unverified) that eats the
+headroom the $20 stop assumes.
+
+**Decision 12: out of scope.** E1-Plus (a gradient-boosted model, a model card,
+drift, held-out fraud types, real data); a second account (E2); a UI; streaming;
+Databricks (a separate track); provisioned concurrency; Bedrock Guardrails and
+Agents; a public endpoint; and 14.4 and 14.6.
+
+## Amendment to ADR 0025
+
+ADR 0032 amends [ADR 0025](0025-ai-operations-agents.md) decisions 5 and 6, in
+part and for E1 only:
+
+- Decision 6 (identity): the E1 identity is `kelvora-triage-agent`, in the
+  customer root, not `cerberus-ops-agent` in `dev-standing`.
+- Decision 5 (trigger): the E1 trigger is a detector finding through
+  `make triage`. It is still local and fail-open.
+
+ADR 0031 already amended decisions 2 and 10. Decisions 1-4 and 7-10 and the $2
+cap are not changed by this ADR. No other ADR changes. The 13.5 and 13.1 notes are `Phases.md` edits
+under the ADR 0033 hand-off.
+
+**Status line to add to ADR 0025 at acceptance** (not added now):
+
+> Amended by [ADR 0032](0032-e1-rtr-participant-readiness.md) (Accepted <date>),
+> for E1 only: decision 5 (the trigger is a detector finding through `make
+> triage`, still local) and decision 6 (the identity is `kelvora-triage-agent` in
+> the customer root `envs/customer-kelvora`, not `cerberus-ops-agent`). Decisions
+> 1-4 and 7-10 and the $2 cap are not changed by this ADR.
+
+## Consequences
+
+Each action names an owner phase and a trigger.
+
+**Good**
+
+- Processing stays in Canada, at $0 idle, with no new compute.
+- A measured eval with the bar fixed first, and a published miss.
+- The 13.5 debt stays at two jobs.
+- Teardown is complete, including the agent role and the log groups.
+
+**Given up**
+
+- No Spark in E1.
+- Inference runs in US Regions.
+
+**Honest limits**
+
+- Inference runs in US Regions on masked aggregates.
+- Terraform state metadata for the customer root is in `us-east-1`.
+- The laptop holds the generator output and the truth.
+- All data is synthetic, and the rules and the labels share an author.
+- n = 30, so one miss moves the score by 3.3 points.
+- Client p99 includes the laptop's internet round-trip time.
+- Prices are (U).
+
+**Actions**
+
+1. *Non-current expiry PR.* A separate `dev-standing` change, Sonnet-reviewed, CI
+   applied. Phase 18, before the exception is recorded. *Trigger:* before 2026-12-07
+   or before the first E1 apply, whichever is first.
+2. *Record the December exception in `adr-status.md`.* Owner, Phase 18.
+   *Trigger:* action 1 landed, and before the first E1 apply. No E1 apply runs
+   before both. Design acceptance (below) also comes before 18.5, because 18.5
+   builds the role that the ADR 0025 amendment allows.
+3. *Edit ADR 0025 Status.* Add the "Amended by ADR 0032" line above. Phase 18.
+   *Trigger:* ADR 0032 is accepted.
+4. *Reword 13.5 and note 13.1 in `Phases.md`.* Phase 13. *Trigger:* ADR 0032 is
+   accepted.
+5. *Day-1 profile check.* O1: `get-inference-profile` from `ca-central-1`. If it
+   fails, inference runs from `us-east-1` (Decision 8). Phase 18.3. *Trigger:* day 1.
+6. *Verify dbt-athena `merge` for silver and fix the incremental filter.* Phase
+   18.6. *Trigger:* the first silver build.
+7. *Revisit this ADR* if the day-1 profile check fails, if the bar is missed (the
+   miss is published and does not change the bar), or if E1-Plus is decided. Phase
+   18.10 or 18.11. *Trigger:* the first of those.
+8. *Launch Day bronze retention.* The 300.97 GiB of old versions is removed by
+   action 1. Phase 18. *Trigger:* the PR in action 1 lands.
+9. *Fallback.* If the agent stalls by day 10, the agent and the eval move to
+   E1-Plus (the fallback in the ADR 0031 plan). Phase 18.8. *Trigger:* day 10.
+
+## Acceptance evidence (to complete at acceptance)
+
+Acceptance has two stages.
+
+- **Design acceptance, before 18.5.** Evidence: the precondition PR (bronze
+  non-current expiry) has landed; the December exception is recorded in
+  [adr-status.md](../adr-status.md); the IAM escalation question for 18.5 is
+  answered. 18.5 builds the role that the ADR 0025 amendment allows, so design
+  acceptance must come first.
+- **Outcome evidence, at 18.11.** The rows below close at the 18.11 Well-Architected
+  ADR.
+
+Gates. Gate 1 of the engagement plan needs the rules API and agent v0 to answer
+one incident, so it sits after thin 18.7 and 18.8 slices, not at 18.6. Gate 1 on
+2026-12-12 holds only if, by about 12-06, ADR 0032 design acceptance, the
+precondition PR and the #234 and #235 merges are done. Before 12-12 the owner
+also needs O1 and O2.
+
+For [adr-status.md](../adr-status.md):
+
+| Claim | Evidence | State on 2026-12-02 |
+|---|---|---|
+| Design accepted before 18.5 | precondition PR merged; exception recorded in `adr-status.md`; IAM escalation answered | not done |
+| No truth in the data | 18.4 test: bronze keys equal the allowed set (envelope v1 plus pacs subset); `_manifest.json` has no seed or salt | not tested |
+| Resident in Canada | `residency_check.py` output | not tested |
+| Silver and gold correct | dbt and data-quality runs; reconciliation with breaks explained | not tested |
+| Warm server p99 under 50 ms | k6 summary plus the CloudWatch p99 query | not tested |
+| Eval bar | eval report; git order: prompt-freeze commit, owner salt chosen, sealed run, truth hash commit, eval report; bar scored on the first pass | not tested |
+| Spend under the stop | the ledger and the Cost Explorer read | not tested |
+| Old versions expired | `list-object-versions` on `payments_bulk/` after the PR | size measured (300.97 GiB); removal not done |
+| Teardown leaves nothing | `terraform state list` empty; `head-bucket` 404 for each bucket; no `engagement=e1` resource in the tagging API; IAM `get-role` `NoSuchEntity`; `glue get-database kelvora` returns `EntityNotFound`; `athena get-work-group` returns not found; no `/aws/lambda/kelvora*` log groups | not tested |
+
+## Well-Architected
+
+- Security: fictional data, masked aggregates only, no public endpoint, a
+  read-only role destroyed with the root, and sealed truth outside AWS
+  (Decisions 3, 5 and 8).
+- Cost Optimization: the ceiling, the ledger and the precondition (Decisions 10
+  and 11).
+- Operational Excellence: one small PR per step, a bar fixed before the live
+  eval, and a published miss (Decisions 9 and 12).
+- Reliability and Performance Efficiency: they shape the wording of the p99 claims
+  only (Decision 7).
+- Sustainability: non-current expiry after 1 day in the customer root and about 7
+  days on the generated prefixes (Decisions 5 and 11).
+
+## Sources
+
+| Claim | Status | Source |
+|---|---|---|
+| Check inference-profile destinations from each source Region | V | [Bedrock inference profiles support](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html) |
+| Haiku 4.5 `us.` and `global.` profiles used from Canada | V (blog) | [AWS blog: cross-Region inference in Canada](https://aws.amazon.com/blogs/machine-learning/accelerate-generative-ai-innovation-in-canada-with-amazon-bedrock-cross-region-inference) |
+| OSFI E-23 effective 2027-05-01 | V | [OSFI Guideline E-23](https://www.osfi-bsif.gc.ca/en/guidance/guidance-library/guideline-e-23-model-risk-management-2027) |
+| RTR launch on 2026-11-09, phased access into 2027 | V (marked verified in the engagement plan, sources table; not re-read for this ADR) | [the engagement plan](../plans/2026-11-27-fde-engagements.md), citing https://thelogic.co/news/exclusive/payments-canada-rtr-phased-rollout/ |
+| RTR ISO 20022 message set used by RTR | U (not read) | none |
+| Bedrock, Athena, S3 and API Gateway prices in `ca-central-1` | U (not read) | none |
+| S3 Standard about $0.023 per GB-month | U (from memory) | none |
+| Bucket sizes by prefix, 2026-12-02 | V (read-only, owner machine; not committed) | owner read |

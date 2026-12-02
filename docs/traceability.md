@@ -184,11 +184,11 @@ never fail the check. Only PRs named in Phases.md appear here.
 
 | Subtask | Done | ADR | Plan | PR | Runs |
 | --- | --- | --- | --- | --- | --- |
-| 13.1 ADR: streaming design (Kafka on start/stop EC2, bronze prefix, delivery guarantees, Airflow or not) Note (ADR 0033): the Launch Day… |  | [0033](adr/0033-phase-17-well-architected-review.md) Phase 17 Well-Architected review | - | - | - |
+| 13.1 ADR: streaming design (Kafka on start/stop EC2, bronze prefix, delivery guarantees, Airflow or not) Note (ADR 0033): the Launch Day… |  | [0032](adr/0032-e1-rtr-participant-readiness.md) E1: RTR participant readiness for Kelvora Digital Bank (fictional)<br>[0033](adr/0033-phase-17-well-architected-review.md) Phase 17 Well-Architected review | - | - | - |
 | 13.2 Terraform: start/stop Kafka (KRaft) instance, tagged, torn down to $0 |  | - | - | - | - |
 | 13.3 Go producer: synthetic payment events at a configurable rate |  | - | - | - | - |
 | 13.4 Go consumer: batched JSON Lines into bronze, at-least-once |  | - | - | - | - |
-| 13.5 Silver job and data-quality suite: one silver job across payments, downloads and streaming (ADR 0033 hand-off; ADR 0032 decides first) |  | [0033](adr/0033-phase-17-well-architected-review.md) Phase 17 Well-Architected review | - | - | - |
+| 13.5 Silver job and data-quality suite: one silver job across payments, downloads and streaming (ADR 0033 hand-off; ADR 0032 decides first) |  | [0032](adr/0032-e1-rtr-participant-readiness.md) E1: RTR participant readiness for Kelvora Digital Bank (fictional)<br>[0033](adr/0033-phase-17-well-architected-review.md) Phase 17 Well-Architected review | - | - | - |
 | 13.6 Sustained-load test: throughput, consumer lag, cost per hour |  | - | - | - | - |
 | 13.7 Well-Architected pass + ADR |  | - | - | - | - |
 
@@ -239,7 +239,7 @@ never fail the check. Only PRs named in Phases.md appear here.
 | 17.6 Live runs (owner): smoke, then pre-load, release, probe and the 100M-event telemetry; `launch-check` shows 0 resources (Run A | x | - | - | #221 17.6c: launch run records (Run A, B–D, Run D verdict, 1M/100M exercises) (2026-11-28) | - |
 | 17.7 Results document and charts, every number traced to a run record (results doc not written). |  | - | - | - | - |
 | 17.8 LinkedIn article, owner publishes by Sun 2026-11-29 (draft #205; article scheduled 2026-11-30 08:30 IST) | x | - | - | #205 17.8: article draft and runbook update (2026-11-26) | - |
-| 17.9 Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer lags about a day. | x | - | - | #240 (pending) | - |
+| 17.9 Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer lags about a day. | x | - | - | #240 End of day 2026-12-02: 9.4, 10.2 lineage, 14.3, and the 17.9 Cost Explorer read (2026-12-02) | - |
 | 17.10 Well-Architected pass + ADR 0033 ADR 0033 Proposed 2026-12-02 (plan: docs/plans/2026-12-02-adr-0033-phase-17-well-architected.md); the… |  | [0033](adr/0033-phase-17-well-architected-review.md) Phase 17 Well-Architected review | [2026-12-02-adr-0033-phase-17-well-architected.md](plans/2026-12-02-adr-0033-phase-17-well-architected.md) | - | - |
 
 ## Phase 18 — Engagement E1: RTR participant readiness
@@ -248,10 +248,10 @@ never fail the check. Only PRs named in Phases.md appear here.
 | --- | --- | --- | --- | --- | --- |
 | 18.0 Plan saved; Phases.md, docs/plan.md and README get Phase 18 | x | - | - | #232 18.0: the FDE engagements plan and the Phase 18 stub (E1, RTR participant readiness) (2026-11-29) | - |
 | 18.1 ADR 0031: the engagement program; amends ADR 0025 (via `/decision`) | x | [0025](adr/0025-ai-operations-agents.md) AI operations agents: rules detect, Claude on Bedrock explains, a human approves<br>[0031](adr/0031-fde-engagement-program.md) The FDE engagement program | - | #233 18.1: ADR 0031, the FDE engagement program (Accepted 2026-11-30) (2026-11-30) | - |
-| 18.2 ADR 0032: E1 design (via `/decision`) Note (ADR 0033): decides the Launch Day envelope and the silver job (a third separate job, or one… |  | [0033](adr/0033-phase-17-well-architected-review.md) Phase 17 Well-Architected review | - | - | - |
+| 18.2 ADR 0032: E1 design (via `/decision`) Note (ADR 0033): decides the Launch Day envelope and the silver job (a third separate job, or one… |  | [0032](adr/0032-e1-rtr-participant-readiness.md) E1: RTR participant readiness for Kelvora Digital Bank (fictional)<br>[0033](adr/0033-phase-17-well-architected-review.md) Phase 17 Well-Architected review | [2026-12-02-e1-rtr-design-adr.md](plans/2026-12-02-e1-rtr-design-adr.md) | - | - |
 | 18.3 Discovery brief `docs/engagements/e1-rtr/brief.md` |  | - | - | - | - |
 | 18.4 `rtr` generator with injected fraud and incidents, sealed truth |  | - | - | - | - |
-| 18.5 Customer root `envs/customer-laurentide` in `ca-central-1` |  | - | - | - | - |
+| 18.5 Customer root `envs/customer-kelvora` in `ca-central-1` |  | - | - | - | - |
 | 18.6 Silver, gold, reconciliation, data quality and residency check |  | - | - | - | - |
 | 18.7 Rules fraud API and k6 latency test |  | - | - | - | - |
 | 18.8 Triage agent v0 and eval harness |  | - | - | - | - |
@@ -294,4 +294,5 @@ never fail the check. Only PRs named in Phases.md appear here.
 | [0029](adr/0029-platform-traceability.md) Platform-development traceability | Accepted | 2026-11-20 | [2026-11-20-databricks-free-edition-showcase.md](plans/2026-11-20-databricks-free-edition-showcase.md) |
 | [0030](adr/0030-launch-day.md) Launch day: a second event family and a per-session delivery edge | Accepted | 2026-11-28 | [2026-11-25-launch-day-decision.md](plans/2026-11-25-launch-day-decision.md) |
 | [0031](adr/0031-fde-engagement-program.md) The FDE engagement program | Accepted | 2026-11-30 | [2026-11-27-fde-engagements.md](plans/2026-11-27-fde-engagements.md) |
+| [0032](adr/0032-e1-rtr-participant-readiness.md) E1: RTR participant readiness for Kelvora Digital Bank (fictional) | Proposed | - | [2026-12-02-e1-rtr-design-adr.md](plans/2026-12-02-e1-rtr-design-adr.md) |
 | [0033](adr/0033-phase-17-well-architected-review.md) Phase 17 Well-Architected review | Proposed | - | [2026-12-02-adr-0033-phase-17-well-architected.md](plans/2026-12-02-adr-0033-phase-17-well-architected.md) |
