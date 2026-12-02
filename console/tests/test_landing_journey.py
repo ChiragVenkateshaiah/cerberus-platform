@@ -603,7 +603,11 @@ def test_a_second_file_cannot_supply_a_runs_numbers(tmp_path):
     [
         b"{nope",
         b"\xff\xfe",
-        b" " * (config.MAX_RECORD_BYTES + 1),
+        # Valid JSON for the right execution, padded past the limit: only the
+        # size guard can refuse it (blank padding would fail json.loads anyway).
+        b'{"execution": "%s", "pad": "' % HUNDRED_M.encode()
+        + b"x" * config.MAX_RECORD_BYTES
+        + b'"}',
         b"[" * 100_000,
         b'{"execution": "other"}',
     ],
