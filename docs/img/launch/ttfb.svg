@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="378" viewBox="0 0 760 378" role="img" aria-label="Client wait p99 216 ms and edge TTFB p99 771 ms are two clocks, never added">
+<title>Client wait p99 216 ms and edge TTFB p99 771 ms are two clocks, never added</title>
+<style>
+  .surface { fill: #fcfcfb; }
+  .ink { fill: #0b0b0b; }
+  .ink2 { fill: #52514e; }
+  .muted { fill: #898781; }
+  .grid { stroke: #e1e0d9; }
+  .axis { stroke: #c3c2b7; }
+  .s1 { fill: #2a78d6; } .s2 { fill: #eb6834; } .s3 { fill: #1baf7a; } .s4 { fill: #eda100; }
+  .gap { stroke: #fcfcfb; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #1a1a19; }
+    .ink { fill: #f0efec; }
+    .ink2 { fill: #c3c2b7; }
+    .grid { stroke: #2c2c2a; }
+    .axis { stroke: #383835; }
+    .s1 { fill: #3987e5; } .s2 { fill: #d95926; } .s3 { fill: #199e70; } .s4 { fill: #c98500; }
+    .gap { stroke: #1a1a19; }
+  }
+  text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .t { font-size: 15px; font-weight: 600; }
+  .st { font-size: 12px; }
+  .l { font-size: 12px; }
+  .tick { font-size: 11px; font-variant-numeric: tabular-nums; }
+
+  .ln1 { stroke: #2a78d6; fill: none; stroke-width: 1.5; }
+  .ln2 { stroke: #eb6834; fill: none; stroke-width: 1.5; }
+  .t0 { stroke: #898781; stroke-dasharray: 3 3; }
+  @media (prefers-color-scheme: dark) {
+    .ln1 { stroke: #3987e5; }
+    .ln2 { stroke: #d95926; }
+  }
+</style>
+<rect class="surface" fill="#fcfcfb" width="760" height="378" rx="8"/>
+<text class="t ink" fill="#0b0b0b" x="20" y="28">Client wait p99 216 ms and edge TTFB p99 771 ms are two clocks, never added</text>
+<text class="st ink2" fill="#52514e" x="20" y="47">The client panel is what a player waits; the server panel is the edge's own clock. They are never mixed. Blue = p50, orange = p99.</text>
+<text class="ink t" fill="#0b0b0b" x="20" y="76">Client: k6 http_req_waiting (ms)</text>
+<text class="ink2 st" fill="#52514e" x="20" y="102">s1127100843-a instance p50</text>
+<path class="s1" fill="#2a78d6" d="M250.0,90 h38.3 a4,4 0 0 1 4,4 v6 a4,4 0 0 1 -4,4 h-38.3 z"/>
+<text class="ink st" fill="#0b0b0b" x="298.3444685533099" y="102">122</text>
+<text class="ink2 st" fill="#52514e" x="20" y="120">s1127100843-a instance p99</text>
+<path class="s2" fill="#eb6834" d="M250.0,108 h70.8 a4,4 0 0 1 4,4 v6 a4,4 0 0 1 -4,4 h-70.8 z"/>
+<text class="ink st" fill="#0b0b0b" x="330.8129870097765" y="120">216</text>
+<text class="ink2 st" fill="#52514e" x="20" y="138">s1127100843-a probe P p50</text>
+<path class="s1" fill="#2a78d6" d="M250.0,126 h258.3 a4,4 0 0 1 4,4 v6 a4,4 0 0 1 -4,4 h-258.3 z"/>
+<text class="ink st" fill="#0b0b0b" x="518.32720429855" y="138">757</text>
+<text class="ink2 st" fill="#52514e" x="20" y="156">s1127100843-a probe P p99</text>
+<path class="s2" fill="#eb6834" d="M250.0,144 h376.0 a4,4 0 0 1 4,4 v6 a4,4 0 0 1 -4,4 h-376.0 z"/>
+<text class="ink st" fill="#0b0b0b" x="636.0" y="156">1097</text>
+<text class="ink2 st" fill="#52514e" x="20" y="180">s1128094243-bcd instance p50</text>
+<rect class="s1" fill="#2a78d6" x="250.0" y="168" width="0.7" height="14"/>
+<text class="ink st" fill="#0b0b0b" x="256.72044652475574" y="180">2</text>
+<text class="ink2 st" fill="#52514e" x="20" y="198">s1128094243-bcd instance p99</text>
+<path class="s2" fill="#eb6834" d="M250.0,186 h19.1 a4,4 0 0 1 4,4 v6 a4,4 0 0 1 -4,4 h-19.1 z"/>
+<text class="ink st" fill="#0b0b0b" x="279.0501863150642" y="198">67</text>
+<text class="ink2 st" fill="#52514e" x="20" y="216">s1128094243-bcd probe P p50</text>
+<path class="s1" fill="#2a78d6" d="M250.0,204 h253.1 a4,4 0 0 1 4,4 v6 a4,4 0 0 1 -4,4 h-253.1 z"/>
+<text class="ink st" fill="#0b0b0b" x="513.1488105954745" y="216">742</text>
+<text class="ink2 st" fill="#52514e" x="20" y="234">s1128094243-bcd probe P p99</text>
+<path class="s2" fill="#eb6834" d="M250.0,222 h302.3 a4,4 0 0 1 4,4 v6 a4,4 0 0 1 -4,4 h-302.3 z"/>
+<text class="ink st" fill="#0b0b0b" x="562.2861830352036" y="234">884</text>
+<text class="ink t" fill="#0b0b0b" x="20" y="260">Server: CloudFront time to first byte per POP (ms), from the edge logs</text>
+<text class="ink2 st" fill="#52514e" x="20" y="286">BLR p50</text>
+<path class="s1" fill="#2a78d6" d="M250.0,274 h343.0 a4,4 0 0 1 4,4 v6 a4,4 0 0 1 -4,4 h-343.0 z"/>
+<text class="ink st" fill="#0b0b0b" x="602.9779507133593" y="286">704</text>
+<text class="ink2 st" fill="#52514e" x="20" y="304">BLR p99</text>
+<path class="s2" fill="#eb6834" d="M250.0,292 h376.0 a4,4 0 0 1 4,4 v6 a4,4 0 0 1 -4,4 h-376.0 z"/>
+<text class="ink st" fill="#0b0b0b" x="636.0" y="304">771</text>
+<text class="ink2 st" fill="#52514e" x="20" y="328">IAD p50</text>
+<rect class="s1" fill="#2a78d6" x="250.0" y="316" width="0.5" height="14"/>
+<text class="ink st" fill="#0b0b0b" x="256.4928664072633" y="328">1</text>
+<text class="ink2 st" fill="#52514e" x="20" y="346">IAD p99</text>
+<rect class="s2" fill="#eb6834" x="250.0" y="334" width="1.0" height="14"/>
+<text class="ink st" fill="#0b0b0b" x="256.98967574578467" y="346">2</text></svg>

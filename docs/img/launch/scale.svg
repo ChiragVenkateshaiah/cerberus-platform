@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="202" viewBox="0 0 760 202" role="img" aria-label="Measured peak 13.44 Gbps is 0.0407% of the 33,030 Gbps exchange peak">
+<title>Measured peak 13.44 Gbps is 0.0407% of the 33,030 Gbps exchange peak</title>
+<style>
+  .surface { fill: #fcfcfb; }
+  .ink { fill: #0b0b0b; }
+  .ink2 { fill: #52514e; }
+  .muted { fill: #898781; }
+  .grid { stroke: #e1e0d9; }
+  .axis { stroke: #c3c2b7; }
+  .s1 { fill: #2a78d6; } .s2 { fill: #eb6834; } .s3 { fill: #1baf7a; } .s4 { fill: #eda100; }
+  .gap { stroke: #fcfcfb; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #1a1a19; }
+    .ink { fill: #f0efec; }
+    .ink2 { fill: #c3c2b7; }
+    .grid { stroke: #2c2c2a; }
+    .axis { stroke: #383835; }
+    .s1 { fill: #3987e5; } .s2 { fill: #d95926; } .s3 { fill: #199e70; } .s4 { fill: #c98500; }
+    .gap { stroke: #1a1a19; }
+  }
+  text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .t { font-size: 15px; font-weight: 600; }
+  .st { font-size: 12px; }
+  .l { font-size: 12px; }
+  .tick { font-size: 11px; font-variant-numeric: tabular-nums; }
+
+  .ln1 { stroke: #2a78d6; fill: none; stroke-width: 1.5; }
+  .ln2 { stroke: #eb6834; fill: none; stroke-width: 1.5; }
+  .t0 { stroke: #898781; stroke-dasharray: 3 3; }
+  @media (prefers-color-scheme: dark) {
+    .ln1 { stroke: #3987e5; }
+    .ln2 { stroke: #d95926; }
+  }
+</style>
+<rect class="surface" fill="#fcfcfb" width="760" height="202" rx="8"/>
+<text class="t ink" fill="#0b0b0b" x="20" y="28">Measured peak 13.44 Gbps is 0.0407% of the 33,030 Gbps exchange peak</text>
+<text class="st ink2" fill="#52514e" x="20" y="47">one region; 33.03 Tbps is a total exchange peak. This run shows the shape, not the size.</text>
+<text class="ink2 st" fill="#52514e" x="20" y="95">Measured, one region (edge logs)</text>
+<path class="s1" fill="#2a78d6" d="M260.0,82 h170.3 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-170.3 z"/>
+<text class="ink st" fill="#0b0b0b" x="442.3361152695502" y="95">13.44 Gbps</text>
+<text class="ink2 st" fill="#52514e" x="20" y="125">Modelled, all ISPs (synthetic)</text>
+<path class="s2" fill="#eb6834" d="M260.0,112 h360.1 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-360.1 z"/>
+<text class="ink st" fill="#0b0b0b" x="632.1091974424035" y="125">34,178.75 Gbps</text>
+<text class="ink2 st" fill="#52514e" x="20" y="155">Total exchange peak (plan figure)</text>
+<path class="s4" fill="#eda100" d="M260.0,142 h359.3 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-359.3 z"/>
+<text class="ink st" fill="#0b0b0b" x="631.2817820083653" y="155">33,030.00 Gbps</text>
+<text class="muted st" fill="#898781" x="20" y="178">Log scale. Measured and modelled are separate numbers and are never added.</text></svg>

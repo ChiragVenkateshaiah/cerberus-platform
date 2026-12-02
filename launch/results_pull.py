@@ -3,10 +3,12 @@
 READ-ONLY, owner-run. Two subcommands:
 
   results --session ID [--session ID ...] --exercise ID [--out DIR] [--runs DIR]
-      Runs the six queries in launch/queries/ over the gold downloads marts
+      Runs the seven queries in launch/queries/ over the gold downloads marts
       (Athena workgroup, database and profile of the data-quality suite) and
       writes observability/launch/extracts/<name>.csv plus manifest.json (the
-      run ids, the pull date, the sha256 and row count of each SQL).
+      run ids, the pull date, the sha256 and row count of each SQL). The ISP data is
+      the hourly maximum per ISP (isp_hour) plus one exact peak row (isp_peak): the
+      minute grain is over the row cap.
   cost [--out DIR]
       Cost Explorer, record type Usage (ledger.CE_FILTER): the November total
       and the daily cost by service, 2026-11-25 to 2026-11-30. Writes cost.json.
@@ -60,9 +62,10 @@ QUERIES = {
         "run_id region minute_at minutes_from_release license_requests early_license_denials "
         "licenses_granted clients_with_chunk chunk_mb stalls installs",
     ),
-    "isp_minute": (
+    "isp_hour": ("exercise", "run_id isp hour_at peak_gbps"),
+    "isp_peak": (
         "exercise",
-        "run_id isp minute_at active_clients stalled_clients modelled_gbps stall_rate",
+        "run_id top_isp top_minute_at top_gbps total_minute_at total_gbps",
     ),
     "cdn_run": (
         "sessions",
