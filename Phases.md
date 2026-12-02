@@ -281,6 +281,8 @@ _Parked under ADR 0031 (Accepted 2026-11-30): 9.6 and 9.7. 9.6 returns before an
 
 _Parked under ADR 0031 (Accepted 2026-11-30): 11.2b onward. It returns if an engagement needs a partner engine (ADR 0028 holds)._
 
+_ADR 0034 (Proposed 2026-12-02; plan: docs/plans/2026-12-02-databricks-platform-evaluation.md) would return 11.2b to 11.2d and a new 11.2f after E1-Core is published; they stay parked until it is Accepted._
+
 _Steps 11.2a-c (Free Edition: the showcase builder, the workspace as code,
 the AI/BI dashboards) run right after Phase 10 (10.7), before 14.2 (owner
 answer 2026-11-20, ADR 0028). 11.2d-11.7 keep their place after 14.2-14.4. 11.2 is ticked when 11.2a-d
@@ -307,6 +309,8 @@ are done; 11.2e is optional._
         expectations
       - 11.2e Optional $0 spike: Free Edition reads Cerberus gold (external
         location or Glue federation) with a read-only role; record yes or no
+      - 11.2f Evaluation record: databricks/evaluation/rows.json and
+        docs/databricks-evaluation.md (ADR 0034, Proposed)
 - [ ] 11.3 Trial preparation: IAM role in `dev-standing`; Terraform for the
       service credential, connection, external location, foreign catalog
       and grants; runbook with the cancellation steps

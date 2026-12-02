@@ -161,7 +161,7 @@ never fail the check. Only PRs named in Phases.md appear here.
 | Subtask | Done | ADR | Plan | PR | Runs |
 | --- | --- | --- | --- | --- | --- |
 | 11.1 ADR: Databricks Free Edition as the partner workspace and presentation layer; trial and Glue federation re-verified by an amendment before… | x | [0028](adr/0028-databricks-free-edition.md) Databricks Free Edition as the partner workspace and presentation layer | - | #170 ADR 0028 and 0029 (Proposed): Databricks Free Edition, platform traceability (2026-11-20) | - |
-| 11.2 Free Edition |  | [0026](adr/0026-phase-9-well-architected-review.md) Phase 9 Well-Architected review | - | - | - |
+| 11.2 Free Edition |  | [0026](adr/0026-phase-9-well-architected-review.md) Phase 9 Well-Architected review<br>[0034](adr/0034-databricks-platform-evaluation.md) Where the Databricks platform earns its place: a scored Free Edition evaluation | - | - | - |
 | 11.3 Trial preparation: IAM role in `dev-standing`; Terraform for the service credential, connection, external location, foreign catalog and… |  | - | - | - | - |
 | 11.4 Trial: Glue federation live; Databricks SQL reads Cerberus's Iceberg gold with no copy |  | - | - | - | - |
 | 11.5 Measured comparison: same input on both engines, run time and cost per million events. |  | [0027](adr/0027-public-showcase.md) Public showcase: a published metrics snapshot on the standing edge, with Databricks as a partner column | - | - | - |
@@ -246,8 +246,8 @@ never fail the check. Only PRs named in Phases.md appear here.
 
 | Subtask | Done | ADR | Plan | PR | Runs |
 | --- | --- | --- | --- | --- | --- |
-| 18.0 Plan saved; Phases.md, docs/plan.md and README get Phase 18 | x | - | - | #232 (pending) | - |
-| 18.1 ADR 0031: the engagement program; amends ADR 0025 (via `/decision`) | x | [0025](adr/0025-ai-operations-agents.md) AI operations agents: rules detect, Claude on Bedrock explains, a human approves<br>[0031](adr/0031-fde-engagement-program.md) The FDE engagement program | - | #233 (pending) | - |
+| 18.0 Plan saved; Phases.md, docs/plan.md and README get Phase 18 | x | - | - | #232 18.0: the FDE engagements plan and the Phase 18 stub (E1, RTR participant readiness) (2026-11-29) | - |
+| 18.1 ADR 0031: the engagement program; amends ADR 0025 (via `/decision`) | x | [0025](adr/0025-ai-operations-agents.md) AI operations agents: rules detect, Claude on Bedrock explains, a human approves<br>[0031](adr/0031-fde-engagement-program.md) The FDE engagement program | - | #233 18.1: ADR 0031, the FDE engagement program (Accepted 2026-11-30) (2026-11-30) | - |
 | 18.2 ADR 0032: E1 design (via `/decision`) |  | - | - | - | - |
 | 18.3 Discovery brief `docs/engagements/e1-rtr/brief.md` |  | - | - | - | - |
 | 18.4 `rtr` generator with injected fraud and incidents, sealed truth |  | - | - | - | - |
@@ -294,3 +294,4 @@ never fail the check. Only PRs named in Phases.md appear here.
 | [0029](adr/0029-platform-traceability.md) Platform-development traceability | Accepted | 2026-11-20 | [2026-11-20-databricks-free-edition-showcase.md](plans/2026-11-20-databricks-free-edition-showcase.md) |
 | [0030](adr/0030-launch-day.md) Launch day: a second event family and a per-session delivery edge | Accepted | 2026-11-28 | [2026-11-25-launch-day-decision.md](plans/2026-11-25-launch-day-decision.md) |
 | [0031](adr/0031-fde-engagement-program.md) The FDE engagement program | Accepted | 2026-11-30 | [2026-11-27-fde-engagements.md](plans/2026-11-27-fde-engagements.md) |
+| [0034](adr/0034-databricks-platform-evaluation.md) Where the Databricks platform earns its place: a scored Free Edition evaluation | Proposed | - | [2026-12-02-databricks-platform-evaluation.md](plans/2026-12-02-databricks-platform-evaluation.md) |
