@@ -1,0 +1,100 @@
+{
+  "passed": true,
+  "errors": 0,
+  "warnings": 0,
+  "checks": [
+    {
+      "name": "bronze_to_silver_count",
+      "severity": "error",
+      "about": "manifest, bronze and silver counts per day",
+      "violations": 0,
+      "detail": "dt=2026-11-10: manifest 7946168, bronze 7946168, silver 7946168; dt=2026-11-11: manifest 3879226, bronze 3879226, silver 3879226; dt=2026-11-12: manifest 3879171, bronze 3879171, silver 3879171; dt=2026-11-13: manifest 3859343, bronze 3859343, silver 3859343; dt=2026-11-14: manifest 3842177, bronze ",
+      "status": "pass",
+      "passed": true
+    },
+    {
+      "name": "event_id_unique",
+      "severity": "error",
+      "about": "event_id is unique in silver (ADR 0030 Decision 7's key)",
+      "violations": 0,
+      "detail": "0 duplicated event_ids",
+      "status": "pass",
+      "passed": true
+    },
+    {
+      "name": "lifecycle_valid",
+      "severity": "error",
+      "about": "known event types; no install without a licence and a patch; no event after abandoned",
+      "violations": 0,
+      "detail": "2000000 clients, 0 unknown event types",
+      "status": "pass",
+      "passed": true
+    },
+    {
+      "name": "bytes_in_range",
+      "severity": "error",
+      "about": "bytes is between 0 and 212 GB (the title size)",
+      "violations": 0,
+      "detail": "99075017 events checked",
+      "status": "pass",
+      "passed": true
+    },
+    {
+      "name": "timestamps_in_window",
+      "severity": "error",
+      "about": "occurred_at is inside the window and not after ingested_at",
+      "violations": 0,
+      "detail": "99075017 events checked",
+      "status": "pass",
+      "passed": true
+    },
+    {
+      "name": "no_license_before_release",
+      "severity": "error",
+      "about": "no license_granted before the region's local release (00:00 local)",
+      "violations": 0,
+      "detail": "1973374 licences checked",
+      "status": "pass",
+      "passed": true
+    },
+    {
+      "name": "gold_sessions_match_silver",
+      "severity": "error",
+      "about": "fct_download_sessions has one row per silver (run_id, client_id)",
+      "violations": 0,
+      "detail": "gold 2000000, silver 2000000",
+      "status": "pass",
+      "passed": true
+    },
+    {
+      "name": "cdn_logs_present",
+      "severity": "warning",
+      "about": "every run record that says CDN logs were collected has rows in fct_cdn_requests",
+      "violations": 0,
+      "detail": "2 collected runs, 0 with no rows",
+      "status": "pass",
+      "passed": true
+    },
+    {
+      "name": "cdn_logs_complete",
+      "severity": "warning",
+      "about": "CDN log lines per run versus the k6 request count (99% = complete)",
+      "violations": 0,
+      "detail": "s1127100843-a: 109 log lines of 105 k6 requests; s1128094243-bcd: 1005325 log lines of 1005321 k6 requests",
+      "status": "complete",
+      "passed": true
+    },
+    {
+      "name": "no_account_or_arn_in_outputs",
+      "severity": "error",
+      "about": "no 12-digit account number or ARN in run records, exercise logs or results",
+      "violations": 0,
+      "detail": "22 files scanned, 0 matches (exact account check: on)",
+      "status": "pass",
+      "passed": true
+    }
+  ],
+  "run_id": "dl-100000000-20261128t115822z",
+  "bytes_scanned": 45330610246,
+  "seconds": 22.2
+}

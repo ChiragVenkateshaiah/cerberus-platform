@@ -1,0 +1,160 @@
+{
+  "cases": 17,
+  "defaults": {
+    "ATHENA_QUEUE_LIMIT_SECONDS": 60.0,
+    "COST_OUTLIER_FACTOR": 2.0,
+    "STEP_SLOW_FACTOR": 1.5
+  },
+  "defaults_result": {
+    "correct_negative": 1,
+    "detected": 1,
+    "failed_cases": [],
+    "false_findings": 0,
+    "symptom_only": 3
+  },
+  "drift": [
+    "ATHENA_QUEUE_LIMIT_SECONDS=30.0 differs from the committed defaults",
+    "ATHENA_QUEUE_LIMIT_SECONDS=120.0 differs from the committed defaults",
+    "ATHENA_QUEUE_LIMIT_SECONDS=200.0 differs from the committed defaults",
+    "STEP_SLOW_FACTOR=1.25 differs from the committed defaults",
+    "STEP_SLOW_FACTOR=2.0 differs from the committed defaults",
+    "STEP_SLOW_FACTOR=3.0 differs from the committed defaults"
+  ],
+  "settings": [
+    {
+      "constant": "ATHENA_QUEUE_LIMIT_SECONDS",
+      "correct_negative": 1,
+      "detected": 1,
+      "failed_cases": [
+        "syn_queue_59",
+        "syn_queue_60"
+      ],
+      "false_findings": 0,
+      "is_default": false,
+      "same_as_defaults": false,
+      "symptom_only": 3,
+      "value": 30.0
+    },
+    {
+      "constant": "ATHENA_QUEUE_LIMIT_SECONDS",
+      "correct_negative": 1,
+      "detected": 1,
+      "failed_cases": [],
+      "false_findings": 0,
+      "is_default": true,
+      "same_as_defaults": true,
+      "symptom_only": 3,
+      "value": 60.0
+    },
+    {
+      "constant": "ATHENA_QUEUE_LIMIT_SECONDS",
+      "correct_negative": 1,
+      "detected": 1,
+      "failed_cases": [
+        "syn_queue_61"
+      ],
+      "false_findings": 0,
+      "is_default": false,
+      "same_as_defaults": false,
+      "symptom_only": 3,
+      "value": 120.0
+    },
+    {
+      "constant": "ATHENA_QUEUE_LIMIT_SECONDS",
+      "correct_negative": 1,
+      "detected": 1,
+      "failed_cases": [
+        "syn_queue_61"
+      ],
+      "false_findings": 0,
+      "is_default": false,
+      "same_as_defaults": false,
+      "symptom_only": 3,
+      "value": 200.0
+    },
+    {
+      "constant": "COST_OUTLIER_FACTOR",
+      "correct_negative": 1,
+      "detected": 1,
+      "failed_cases": [],
+      "false_findings": 0,
+      "is_default": false,
+      "same_as_defaults": true,
+      "symptom_only": 3,
+      "value": 1.5
+    },
+    {
+      "constant": "COST_OUTLIER_FACTOR",
+      "correct_negative": 1,
+      "detected": 1,
+      "failed_cases": [],
+      "false_findings": 0,
+      "is_default": true,
+      "same_as_defaults": true,
+      "symptom_only": 3,
+      "value": 2.0
+    },
+    {
+      "constant": "COST_OUTLIER_FACTOR",
+      "correct_negative": 1,
+      "detected": 1,
+      "failed_cases": [],
+      "false_findings": 0,
+      "is_default": false,
+      "same_as_defaults": true,
+      "symptom_only": 3,
+      "value": 3.0
+    },
+    {
+      "constant": "STEP_SLOW_FACTOR",
+      "correct_negative": 1,
+      "detected": 1,
+      "failed_cases": [
+        "clean_exercise_20261007",
+        "syn_rundbt_169s"
+      ],
+      "false_findings": 1,
+      "is_default": false,
+      "same_as_defaults": false,
+      "symptom_only": 3,
+      "value": 1.25
+    },
+    {
+      "constant": "STEP_SLOW_FACTOR",
+      "correct_negative": 1,
+      "detected": 1,
+      "failed_cases": [],
+      "false_findings": 0,
+      "is_default": true,
+      "same_as_defaults": true,
+      "symptom_only": 3,
+      "value": 1.5
+    },
+    {
+      "constant": "STEP_SLOW_FACTOR",
+      "correct_negative": 1,
+      "detected": 1,
+      "failed_cases": [
+        "syn_rundbt_170s"
+      ],
+      "false_findings": 0,
+      "is_default": false,
+      "same_as_defaults": false,
+      "symptom_only": 3,
+      "value": 2.0
+    },
+    {
+      "constant": "STEP_SLOW_FACTOR",
+      "correct_negative": 1,
+      "detected": 1,
+      "failed_cases": [
+        "syn_rundbt_170s"
+      ],
+      "false_findings": 0,
+      "is_default": false,
+      "same_as_defaults": false,
+      "symptom_only": 3,
+      "value": 3.0
+    }
+  ]
+}

@@ -461,3 +461,86 @@ def test_scan_still_counts_real_accounts_and_arns():
     ]
     for text in after_a_dot:
         assert dq.scan_text(text) == 1, text
+
+
+def test_scan_ignores_byte_counts_and_hex_names():
+    key = "2f7c72ad0a8d4abc522c2b3a0873fc123456789012d3b406ddb401d7f9576ab3"
+    texts = [
+        '"budget_bytes": 390377540153,',
+        '"cloudwatch_bytes_last": 330147000000\n}',
+        '{"metrics": {"count": 215302891618, "rate": 1.5}}',
+        "quota over 390377540153 bytes used 357452592936 bytes drop",
+        f'"key": "build/{key}.bin"',
+    ]
+    for text in texts:
+        assert dq.scan_text(text) == 0, text
+
+
+def test_scan_still_counts_ids_that_are_not_byte_counts():
+    texts = [
+        "123456789012",
+        '"owner_id": "123456789012"',
+        "arn:aws:iam::123456789012:role/x",
+        "account 123456789012.",
+        "id=123456789012",
+        "Account: 123456789012\n",
+        "account: 123456789012",
+        '"AccountId": 123456789012,',
+        '"owner": 123456789012}',
+        "acct-123456789012abc",
+        "account123456789012f",
+    ]
+    for text in texts:
+        assert dq.scan_text(text) == 1, text
+
+
+class Sts:
+    def __init__(self, account=None, boom=False):
+        self.account, self.boom = account, boom
+
+    def get_caller_identity(self):
+        if self.boom:
+            raise RuntimeError("secret detail")
+        return {"Account": self.account}
+
+
+class StsSession(FakeSession):
+    def __init__(self, sts):
+        super().__init__()
+        self.sts = sts
+
+    def client(self, name):
+        return self.sts if name == "sts" else super().client(name)
+
+
+def test_exact_account_check_catches_a_json_number(tmp_path):
+    (tmp_path / "a.json").write_text('"budget_bytes": 123456789012,')
+    on = dq.scan_check([str(tmp_path)], set(), "", account="123456789012")
+    off = dq.scan_check([str(tmp_path)], set(), "", account=None)
+    assert on["result"]["violations"] == 1
+    assert on["result"]["detail"].endswith(" (exact account check: on)")
+    assert off["result"]["violations"] == 0
+    assert off["result"]["detail"].endswith(" (exact account check: off, sts error)")
+
+
+def test_run_suite_sts_modes(tmp_path):
+    cases = [
+        (Sts("123456789012"), " (exact account check: on)", 1),
+        (Sts(boom=True), " (exact account check: off, sts error)", 0),
+        (Sts("abc"), " (exact account check: off, sts bad value)", 0),
+    ]
+    for i, (sts, suffix, matches) in enumerate(cases):
+        sub = tmp_path / str(i)
+        sub.mkdir()
+        suite = run(sub, StsSession(sts), outputs='"budget_bytes": 123456789012,')
+        last = by_name(suite)["no_account_or_arn_in_outputs"]
+        assert last["detail"].endswith(suffix), last["detail"]
+        assert f", {matches} matches" in last["detail"]
+        assert "secret detail" not in json.dumps(suite)
+
+
+def test_run_suite_without_sts_still_scans(tmp_path):
+    suite = run(tmp_path)  # FakeSession has no sts client: sts error
+    last = by_name(suite)["no_account_or_arn_in_outputs"]
+    assert last["passed"]
+    assert "(exact account check: off, sts error)" in last["detail"]

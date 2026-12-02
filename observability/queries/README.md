@@ -41,12 +41,14 @@ file explains the rules. A `"` inside PromQL is escaped (`{step=\"RunDbt\"}`).
 - No `$` and no `{{` in `expr` or `meaning`. There is no templating, because
   ADR 0025's tool takes names only.
 - Every `cerberus_*` name in an `expr` is in `metrics`.
-- Every catalogue selector sits directly inside `last_over_time(<selector>[30d])`.
-  The one exception is `avg_over_time` or `count_over_time` with `[90d]`, kept
-  for the 10.4 error budget. A bare selector, another window, another function
+- Every catalogue selector sits directly inside `last_over_time(<selector>[30d])`,
+  or `avg_over_time` / `count_over_time` with `[30d]`. A bare selector, another window, another function
   or a subquery (`[30d:1m]`) fails. A catalogue name used as a label name, for
   example in `by (...)` or `without (...)`, is reported by this check as a
   false fail. Use a label name there, not a metric name.
+- No range selector or subquery range over 31 days, on any metric, in a query,
+  a rule or a dashboard target (AMP refuses every window from 32d to 95d with
+  HTTP 422). `[31d]` and `[4w]` pass; `[32d]`, `[5w]` and `[40d:1h]` fail.
 - No `__name__` matcher and no `#` comment in an `expr` (PromQL comments are
   not allowed in a status query).
 - An `expr` with a top-level operator (`==`, `+`, `and` and so on, outside

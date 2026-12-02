@@ -34,7 +34,7 @@ build, automate, and operate a data platform.
    `terraform destroy` is part of the workflow, not an afterthought.
    Phase 17 is an exception to the $20/month guardrail: owner-approved
    2026-11-25 for Phase 17: ceiling $40, stop at $25 attributable; terms in
-   ADR 0030 (17.1, Proposed).
+   ADR 0030 (17.1, Accepted 2026-11-28).
 6. **Decisions are recorded.** Every significant choice becomes a numbered ADR
    in `docs/adr/`.
 7. **The build leads, courses follow.** Building this platform is the primary
@@ -150,14 +150,15 @@ layered on top of a platform that already works.
 | 7 | End-to-end platform validation | synthetic payments at scale, Well-Architected review, Prometheus metrics for EKS/Spark | AWS SAA _(parallel track)_ | ✅ Complete |
 | 8 | Scale validation | Apache Iceberg, incremental processing, Spark tuning, node autoscaling + Spot, AWS Budgets | _(course gap — Iceberg and Spark docs)_ | ✅ Complete |
 | 9 | Demo console (UI + terminal) | A serverless browser console (S3 + CloudFront + Cognito + API Gateway + a command Lambda): landing page, a live Grafana per session, and a terminal panel limited to a read-only `cerberus` command set (ADR 0024) | _(CloudFront, Cognito and API Gateway docs)_ | 🔨 In progress |
-| 10 | Pipeline status & alerting | Prometheus exporter for the batch pipeline, PromQL, Grafana dashboards as code, Alertmanager, SLO burn-rate alerts, a terminal status view | _(Prometheus and Grafana docs; Google SRE Workbook, alerting on SLOs)_ | ⬜ Planned |
+| 10 | Pipeline status & alerting | Prometheus exporter for the batch pipeline, PromQL, Grafana dashboards as code, Alertmanager, SLO burn-rate alerts, a terminal status view | _(Prometheus and Grafana docs; Google SRE Workbook, alerting on SLOs)_ | 🔨 In progress |
 | 11 | Databricks interoperability | Unity Catalog federation to AWS Glue (Cerberus's Iceberg tables, no copy), Databricks Terraform provider, serverless SQL and jobs, Lakeflow | _(Databricks Academy; Databricks docs)_ | ⬜ Planned |
 | 12 | Platform tooling in Go | Go, AWS SDK for Go v2, `cerberusctl` CLI | _(Go docs, AWS SDK for Go v2 examples)_ | ⬜ Planned |
 | 13 | Streaming ingestion | Apache Kafka (KRaft, one start/stop EC2 instance), Go producer and consumer | _(Kafka docs; KodeKloud Kafka if available)_ | ⬜ Planned |
 | 14 | AI operations agents | Claude on Amazon Bedrock (Converse API tool use), a local MCP server over the read-only command set, an evaluation set replayed from past runs | _(Amazon Bedrock docs; MCP specification; Anthropic tool-use and evaluation docs)_ | ⬜ Planned |
 | 15 | Public showcase | A sanitised metrics snapshot on the standing edge (S3 + CloudFront), an interactive run explorer, a Databricks partner column from Phase 11 | _(CloudFront docs)_ | ⬜ Planned |
 | 16 | Development traceability | A generated record linking each subtask to its ADR, plan, PR and run record (`history.json`), shown on the site and as a Databricks AI/BI dashboard | _(Git documentation, merge commits; ADR 0029)_ | ⬜ Planned |
-| 17 | Launch Day | A modelled game-launch download surge: CloudFront delivery per session, a second synthetic event family through bronze, silver and gold | _(CloudFront docs; ADR 0030 (Proposed))_ | ⬜ Planned |
+| 17 | Launch Day | A modelled game-launch download surge: CloudFront delivery per session, a second synthetic event family through bronze, silver and gold | _(CloudFront docs; ADR 0030 (Accepted))_ | 🔨 In progress (runs done) |
+| 18 | Engagement E1: RTR participant readiness | A fictional federally regulated digital bank on Canada's Real-Time Rail: an `rtr` event family, a rules fraud API and a triage agent with a measured eval in `ca-central-1` | _(Amazon Bedrock docs; AWS Lambda and API Gateway docs)_ | ⬜ Planned |
 
 🎯 **MVP is complete at the end of Phase 1.**
 
@@ -327,6 +328,8 @@ layered on top of a platform that already works.
   demo video, ADRs for each decision, and Well-Architected milestone 8.
 
 ### Phase 9 — Demo console (UI + terminal)
+_Parked under ADR 0031 (Accepted 2026-11-30): 9.6 and 9.7. 9.6 returns before any public command endpoint goes live._
+
 _Added 2026-10-15, ahead of Phase 10 (pipeline status), which renumbered
 the phases after it by one._
 
@@ -447,6 +450,8 @@ _Added 2026-10-09, to follow Phase 8 directly._
   milestone 10.
 
 ### Phase 11 — Databricks interoperability
+_Parked under ADR 0031 (Accepted 2026-11-30): 11.2b onward. It returns if an engagement needs a partner engine (ADR 0028 holds)._
+
 _Added 2026-10-09, after Phase 10 and before the Go tooling. Feature and
 cost facts below were checked against the Databricks docs on that date;
 re-check them in the phase's ADR. Updated 2026-11-20 (ADR 0028,
@@ -538,6 +543,8 @@ ahead of 14.2-14.4. The plan is
   a short demo, and Well-Architected milestone 11.
 
 ### Phase 12 — Platform tooling in Go
+_Parked under ADR 0031 (Accepted 2026-11-30): the phase._
+
 - **Goal:** Replace the platform's operational scripts with one Go
   command-line tool, `cerberusctl`, that runs an exercise, collects its
   metrics and runs the data-quality suite -- with real concurrency and
@@ -572,6 +579,8 @@ ahead of 14.2-14.4. The plan is
   retired.
 
 ### Phase 13 — Streaming ingestion
+_Parked under ADR 0031 (Accepted 2026-11-30): the phase._
+
 - **Goal:** Add a streaming path next to the batch one: payment events
   flow through Apache Kafka into bronze continuously, and the Phase 8
   incremental silver job picks them up on its next run.
@@ -599,7 +608,10 @@ _Added 2026-11-08, after Phase 10 (the signals these agents read) and
 numbered 14 so Phases 11–13 keep the numbers cited in ADR 0019, the README
 and the checkpoint. ADR 0025 (Accepted 2026-11-08). 14.2–14.4 run directly
 after Phase 10 (ADR 0021 amendment, Accepted 2026-11-12); 14.5–14.8 follow
-after Phase 13._
+after Phase 13.
+Amended by ADR 0031 (Accepted 2026-11-30): 14.5 and the triage half of 14.7
+are delivered by Phase 18; 14.4, 14.6, the review half of 14.7 and 14.8 are
+deferred; revisit per ADR 0031._
 
 - **Goal:** Review every run and explain every failure with evidence:
   GenAI agents read the run record, the Spark logs, the metrics and the
@@ -639,6 +651,8 @@ after Phase 13._
   ADR, and Well-Architected milestone 14.
 
 ### Phase 15 — Public showcase
+_Parked under ADR 0031 (Accepted 2026-11-30): the phase._
+
 _Added 2026-11-20, numbered 15 so Phases 11–14 keep their numbers. It runs
 after Phase 11 and before Phases 12 and 13. ADR 0027 (Accepted). It starts
 when the 9.4 interactive page has shipped, 10.3 and 10.6 are checked,
@@ -675,6 +689,8 @@ recorded measured comparison. The plan is
 - **Artifact:** the public page, the ADR, and Well-Architected milestone 15.
 
 ### Phase 16 — Development traceability
+_Parked under ADR 0031 (Accepted 2026-11-30): 16.3 and 16.4._
+
 _Added 2026-11-20, numbered 16 so Phases 11–15 keep their numbers. It runs
 after Phase 10 (10.7), before 14.2. ADR 0029 (Accepted). The plan is
 `docs/plans/2026-11-20-databricks-free-edition-showcase.md`._
@@ -717,10 +733,26 @@ supersedes the 2026-11-08 sequencing for this week only (through Sun
   result states the scale ratio to the public peak figure, and all telemetry
   is synthetic.
 - **Budget:** owner-approved ceiling $40, stop at $25 attributable spend.
+- **Status (2026-11-29):** ADR 0030 is Accepted. The runs are done (Run A
+  2026-11-27; B, C, D and P 2026-11-28; 1M and 100M telemetry exercises) and
+  `launch_check` shows 0 resources. Open: 17.7 results document, 17.9 Cost
+  Explorer read, 17.10 Well-Architected pass (ADR 0033).
 - **Done when:** the runs are recorded, `launch-check` shows 0 resources, every
   published number traces to a run record or gold query, and the article is
   published.
 - **Artifact:** `docs/launch-day-results.md`, ADR 0030 and the article.
+
+### Phase 18 — Engagement E1: RTR participant readiness
+_Added 2026-11-29. The plan is `docs/plans/2026-11-27-fde-engagements.md`._
+
+- **Goal:** Deliver the first FDE-style engagement for a fictional federally
+  regulated digital bank: `rtr` payment data through bronze, silver and gold,
+  a rules fraud API and an incident-triage agent, each with a measured result.
+- **Budget:** E1-Core has a $20 ceiling. With the standing forecast of about $17 a month this does not fit inside a $20 month, so a month that goes above the guardrail needs the owner's explicit OK, as Phase 17 did; ADR 0031 records that policy. The Phase 17 exception is not extended automatically.
+- **Order change:** ADR 0031 (Accepted 2026-11-30) amends ADR 0025 decision 2 and the ADR 0021
+  amendment of 2026-11-12, by name, because 14.5 ships while 14.4 is deferred.
+- **Status (2026-11-29):** Planned. ADR 0031 is Accepted (2026-11-30); ADR 0032 is to come. E1-Core
+  starts about 2026-12-07, target 2026-12-20.
 
 ## Planned later work (no phase number yet)
 

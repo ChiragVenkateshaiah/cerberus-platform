@@ -42,7 +42,7 @@ a real batch through bronze, silver and gold. The page that was rejected on
 +--------------------------------------------------------------+
 | Cerberus: a payments data platform on AWS                    |
 | [100,008,511 events] [742.0 s] [$0.0037 per million, est.]   |
-| [15 of 17 runs succeeded]                                       |
+| [run status: recorded runs succeeded, 15 of 17]                 |
 +--------------------------------------------------------------+
 | Follow the batch        pick: ( 1M ) ( 10M ) (*100M*)        |
 |                                                              |
@@ -99,8 +99,8 @@ Out of scope for both: Phase 17 numbers and `history.json`.
 - The free text in a data check (`about`, `detail`) is never printed.
 - The ladder runs ran out of order (10M, then 100M, then 1M) on different silver
   sizes (`docs/scale-metrics.md`).
-- The 1M run's `RunDbt` time of 286.7 s includes 230.5 s of Athena queue time
-  (`docs/scale-metrics.md`).
+- The 1M run's `RunDbt` step took 286.7 s. Its queries spent 230.5 s in the Athena
+  queue, a sum over the queries, not a part of the 286.7 s (`docs/scale-metrics.md`).
 - The run cost is an estimate: a day-average rate times the run time, plus the
   run's own Athena queries. It excludes setup, the data generator, the data checks
   and teardown. The check suite is outside the run: $0.50 on the featured 100M

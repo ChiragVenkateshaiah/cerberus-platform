@@ -119,8 +119,8 @@ PIPELINE_QUERIES = (
     "latest_dq_errors",
     "latest_dq_warnings",
     "newest_finished_execution",
-    "run_success_share_90d",
-    "runs_90d",
+    "run_success_share_30d",
+    "runs_30d",
 )
 
 
@@ -164,7 +164,7 @@ def _pipeline_view(labels: dict, series: dict, now: datetime) -> tuple[dict, lis
     seconds, events = _first(series, "latest_run_seconds"), _first(series, "latest_events")
     dq = _first(series, "latest_dq_passed")
     errors, warnings = _first(series, "latest_dq_errors"), _first(series, "latest_dq_warnings")
-    share, runs = _first(series, "run_success_share_90d"), _first(series, "runs_90d")
+    share, runs = _first(series, "run_success_share_30d"), _first(series, "runs_30d")
     newest = next(
         (r["execution"] for r in series["newest_finished_execution"] if r.get("execution")), None
     )
@@ -195,8 +195,8 @@ def _pipeline_view(labels: dict, series: dict, now: datetime) -> tuple[dict, lis
     if warnings is not None:
         pairs.append((labels["latest_dq_warnings"], render.num(warnings)))
     pairs += [
-        (labels["run_success_share_90d"], "-" if share is None else f"{share * 100:.0f}%"),
-        (labels["runs_90d"], render.num(runs)),
+        (labels["run_success_share_30d"], "-" if share is None else f"{share * 100:.0f}%"),
+        (labels["runs_30d"], render.num(runs)),
         (labels["newest_finished_execution"], newest),
     ]
     width = max(len(k) for k, _ in pairs)
@@ -220,8 +220,8 @@ def _pipeline_view(labels: dict, series: dict, now: datetime) -> tuple[dict, lis
         "data_checks": None if dq is None else dq >= 0.5,
         "data_check_errors": errors,
         "data_check_warnings": warnings,
-        "success_share_90d": share,
-        "runs_90d": runs,
+        "success_share_30d": share,
+        "runs_30d": runs,
         "newest_finished_run": newest,
         "steps": [{"step": s, "seconds": v} for s, v in shown],
     }

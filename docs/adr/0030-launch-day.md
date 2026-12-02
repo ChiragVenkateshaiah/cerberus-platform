@@ -4,7 +4,9 @@ Date: 2026-11-25
 
 ## Status
 
-Proposed (2026-11-25). Amended 2026-11-26 (Decision 15), still Proposed.
+Accepted (2026-11-28). Proposed 2026-11-25; amended 2026-11-26 (Decision 15)
+and 2026-11-27 (Spot shutdown). Acceptance record:
+[adr-status.md](../adr-status.md#acceptance-record-0030-accepted-2026-11-28).
 This is the Phase 17.1 ADR. It amends
 [ADR 0011](0011-ci-cd-github-actions-oidc.md) (a fourth Terraform root,
 `dev-launch`) and [ADR 0018](0018-bulk-bronze-json-lines.md) (a second bulk
@@ -114,7 +116,7 @@ Where the two differ, the decision plan wins. The disagreements:
 - **The private key is never in AWS.** The launch plan stored it in SSM for
   the instance to read. See Decision 4.
 - **`/license*` also requires the key group.** Whether signature checks run
-  before the Function is unverified; Run A proves it.
+  before the Function is unverified (not tested in Run A).
 - **KVS:** Terraform writes `release_at`; there is no runtime KVS write. See
   Decision 4.
 - **Logging:** plain/JSON, not Parquet; client IP and similar fields
@@ -180,7 +182,7 @@ the design in seven places:
      Amendment 2026-11-27: EC2 refuses `instance_initiated_shutdown_behavior`
      on a Spot instance (Run A, first try), so the attribute is removed. A
      one-time Spot instance cannot be stopped, so the OS shutdown is expected
-     to terminate it (unverified; the Run A rerun checks it).
+     to terminate it (verified in the Run A rerun).
      `launch-destroy` also deletes a leftover parameter.
    - Amendment 2026-11-26: `launch-check` needs no new type for the S3 metrics
      configuration (Decision 15). It has no life outside the bucket.
@@ -413,26 +415,29 @@ Sunday noon IST, and the end of the Origin Shield comparison.
 - 17.10 (after the weekend) also rewords 13.5 and owns the bronze retention
   decision.
 
-## Unverified
+## Verified at launch
 
-- That signature checks run before the `/license*` Function (Run A).
-- The delete duration of the distribution and its dependents (allow 30 min).
+- The delete duration: stage 2 took about 4 min (2026-11-28 destroy).
+- An OS shutdown terminates the Spot instance (Run A rerun, state reason
+  `Client.InstanceInitiatedShutdown`, read-only describe, not in repo).
+- CloudFront does not split a 64 MiB GET (Run D: 8 GETs = 8 x 64 MiB).
+- In this setup, no regional tier lowers S3 GETs below edge Misses (Run D:
+  8 = 8).
+- The S3 metric reports in the same run when it is created at that apply
+  (Run A: 8 `GetRequests` on `patch/`, read in CloudWatch after the run, not in repo; the exact delay was not measured).
+- The $40 and $25 reading (owner confirmed 2026-11-28).
+
+## Still unverified
+
+- That signature checks run before the `/license*` Function.
+- That the nftables quota stops traffic (never reached: 357.5 of 390.4 GB).
 - Whether `Stack` is an active cost-allocation tag.
-- The exact free-tier account-pooling wording, and any discount for EC2
-  viewers (assume EC2 downloads count).
-- Whether a supported viewer option chooses an edge location.
-- WAF web ACL cost (about $5/month prorated).
-- Whether the provider needs `CancelSpotInstanceRequests` and
-  `DescribeSpotInstanceRequests`.
-- Silver storage size with the larger envelope.
-- The instance self-shutdown margin beyond `MINUTES` (set in 17.4).
-- That an OS shutdown terminates the one-time Spot instance (no
-  `instance_initiated_shutdown_behavior`; Run A rerun: `describe-instances`
-  shows `terminated`, not `stopped`).
-- The $40 and $25 reading (owner confirms on acceptance).
-- The $8 to $15 phase cost estimate.
-- Whether a regional edge cache sits between the edge and an S3 origin with
-  OAC (S3 GETs could be lower than edge Misses).
-- Whether CloudFront splits a 64 MiB full GET into several origin GETs.
-- The metric start delay after the configuration is created (Run A checks it).
-- The cost of the S3 metrics configuration (under $0.50).
+- The free-tier pooling wording.
+- Whether a viewer option chooses the edge.
+- WAF cost (moot: there is no WAF).
+- Whether the provider needs the two Spot-request actions (moot: the applies
+  succeeded under the pasted policy).
+- Silver storage size (17.10).
+- The value of the self-shutdown margin.
+- The $8 to $15 estimate (the ledger shows $6.63 so far; 17.9).
+- The S3 metrics cost (17.9).

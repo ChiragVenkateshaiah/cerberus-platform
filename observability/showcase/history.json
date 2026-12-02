@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-25T17:03:25Z",
+  "generated_at": "2026-11-28T22:57:42Z",
   "phases": [
     {
       "number": 0,
@@ -55,7 +55,7 @@
     {
       "number": 10,
       "title": "Pipeline status & alerting",
-      "status": "planned"
+      "status": "in progress"
     },
     {
       "number": 11,
@@ -90,6 +90,11 @@
     {
       "number": 17,
       "title": "Launch Day",
+      "status": "in progress"
+    },
+    {
+      "number": 18,
+      "title": "Engagement E1: RTR participant readiness",
       "status": "planned"
     }
   ],
@@ -1227,6 +1232,12 @@
             "title": "9.7 PR 2: two always-on console alarms (ADR 0026)",
             "date": "2026-11-20",
             "merge": "0f6fa0d"
+          },
+          {
+            "number": 187,
+            "title": "9.7: move DescribeAlarms into the orchestration policy",
+            "date": "2026-11-27",
+            "merge": "bac76fe"
           }
         ],
         "runs": []
@@ -1258,7 +1269,20 @@
         "plan": [
           "docs/plans/2026-11-20-pipeline-status-exporter.md"
         ],
-        "pr": [],
+        "pr": [
+          {
+            "number": 189,
+            "title": "10.2: build the AMP URL from workspaceId (smoke KeyError)",
+            "date": "2026-11-25",
+            "merge": "861f9d6"
+          },
+          {
+            "number": 211,
+            "title": "10.2d: the preflight simulates aps:RemoteWrite on a workspace ARN",
+            "date": "2026-11-27",
+            "merge": "fe5fb12"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -1286,7 +1310,20 @@
           "0021"
         ],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 176,
+            "title": "10.4b: Terraform and IAM that put the status alert rules into AMP",
+            "date": "2026-11-25",
+            "merge": "d1e25a8"
+          },
+          {
+            "number": 214,
+            "title": "10.4/10.5: ADR 0021 amendment, 30-day windows in AMP, SLO 1 from run records (Proposed)",
+            "date": "2026-11-28",
+            "merge": "1d86c8e"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -1297,14 +1334,28 @@
       "title": "Terminal status view (`make status`) from the named query set (same code as `cerberus status`)",
       "checked": false,
       "links": {
-        "adr": [],
+        "adr": [
+          "0021"
+        ],
         "plan": [],
         "pr": [
           {
-            "number": 176,
-            "title": "10.4b: Terraform and IAM that put the status alert rules into AMP",
+            "number": 191,
+            "title": "10.5c: the console reads pipeline status from AMP (security tier)",
             "date": "2026-11-25",
-            "merge": "d1e25a8"
+            "merge": "a6ce223"
+          },
+          {
+            "number": 213,
+            "title": "10.5: run the AMP status queries in parallel (status was Unavailable)",
+            "date": "2026-11-28",
+            "merge": "6240f90"
+          },
+          {
+            "number": 214,
+            "title": "10.4/10.5: ADR 0021 amendment, 30-day windows in AMP, SLO 1 from run records (Proposed)",
+            "date": "2026-11-28",
+            "merge": "1d86c8e"
           }
         ],
         "runs": []
@@ -1318,8 +1369,17 @@
       "checked": false,
       "links": {
         "adr": [],
-        "plan": [],
-        "pr": [],
+        "plan": [
+          "docs/plans/2026-11-25-10-6-live-check.md"
+        ],
+        "pr": [
+          {
+            "number": 193,
+            "title": "10.6: plan for the pipeline status live check",
+            "date": "2026-11-27",
+            "merge": "e407948"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -1699,7 +1759,7 @@
     {
       "id": "14.5",
       "phase": 14,
-      "title": "Failure triage: root cause with cited log lines and metric values; a draft issue or PR for human approval",
+      "title": "Failure triage: root cause with cited log lines and metric values; a draft issue or PR for human approval Delivered by 18.8 (Phase 18, E1)",
       "checked": false,
       "links": {
         "adr": [],
@@ -1725,7 +1785,7 @@
     {
       "id": "14.7",
       "phase": 14,
-      "title": "Live check: one passing and one deliberately failed exercise, reviewed and triaged correctly; AI cost recorded",
+      "title": "Live check: one passing and one deliberately failed exercise, reviewed and triaged correctly; AI cost recorded Delivered by 18.9 (Phase…",
       "checked": false,
       "links": {
         "adr": [],
@@ -1946,7 +2006,7 @@
       "id": "17.1",
       "phase": 17,
       "title": "ADR 0030: launch day, a second event family and a per-session delivery edge (via `/decision`)",
-      "checked": false,
+      "checked": true,
       "links": {
         "adr": [
           "0030"
@@ -1954,7 +2014,14 @@
         "plan": [
           "docs/plans/2026-11-26-origin-count.md"
         ],
-        "pr": [],
+        "pr": [
+          {
+            "number": 222,
+            "title": "ADR 0030: Proposed → Accepted, with the acceptance record",
+            "date": "2026-11-28",
+            "merge": "857532c"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -1983,7 +2050,7 @@
       "id": "17.3",
       "phase": 17,
       "title": "Terraform: `modules/launch_edge` and `envs/dev-launch` (buckets, distribution, key group, release function, logging, load generator)…",
-      "checked": false,
+      "checked": true,
       "links": {
         "adr": [],
         "plan": [],
@@ -2060,12 +2127,19 @@
     {
       "id": "17.6",
       "phase": 17,
-      "title": "Live runs (owner): smoke, then pre-load, release, probe and the 100M-event telemetry; `launch-check` shows 0 resources",
-      "checked": false,
+      "title": "Live runs (owner): smoke, then pre-load, release, probe and the 100M-event telemetry; `launch-check` shows 0 resources (Run A",
+      "checked": true,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 221,
+            "title": "17.6c: launch run records (Run A, B–D, Run D verdict, 1M/100M exercises)",
+            "date": "2026-11-28",
+            "merge": "8a35e80"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2073,7 +2147,7 @@
     {
       "id": "17.7",
       "phase": 17,
-      "title": "Results document and charts, every number traced to a run record",
+      "title": "Results document and charts, every number traced to a run record (results doc not written)",
       "checked": false,
       "links": {
         "adr": [],
@@ -2086,12 +2160,19 @@
     {
       "id": "17.8",
       "phase": 17,
-      "title": "LinkedIn article, owner publishes by Sun 2026-11-29",
-      "checked": false,
+      "title": "LinkedIn article, owner publishes by Sun 2026-11-29 (draft #205; article scheduled 2026-11-30 08:30 IST)",
+      "checked": true,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 205,
+            "title": "17.8: article draft and runbook update",
+            "date": "2026-11-26",
+            "merge": "f56fd94"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2099,7 +2180,7 @@
     {
       "id": "17.9",
       "phase": 17,
-      "title": "Teardown proof and Cost Explorer read (Mon 2026-11-30)",
+      "title": "Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer lags about a day.",
       "checked": false,
       "links": {
         "adr": [],
@@ -2112,6 +2193,175 @@
     {
       "id": "17.10",
       "phase": 17,
+      "title": "Well-Architected pass + ADR 0033",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.0",
+      "phase": 18,
+      "title": "Plan saved; Phases.md, docs/plan.md and README get Phase 18",
+      "checked": true,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [
+          {
+            "number": 232,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.1",
+      "phase": 18,
+      "title": "ADR 0031: the engagement program; amends ADR 0025 (via `/decision`)",
+      "checked": true,
+      "links": {
+        "adr": [
+          "0025",
+          "0031"
+        ],
+        "plan": [],
+        "pr": [
+          {
+            "number": 233,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.2",
+      "phase": 18,
+      "title": "ADR 0032: E1 design (via `/decision`)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.3",
+      "phase": 18,
+      "title": "Discovery brief `docs/engagements/e1-rtr/brief.md`",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.4",
+      "phase": 18,
+      "title": "`rtr` generator with injected fraud and incidents, sealed truth",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.5",
+      "phase": 18,
+      "title": "Customer root `envs/customer-laurentide` in `ca-central-1`",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.6",
+      "phase": 18,
+      "title": "Silver, gold, reconciliation, data quality and residency check",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.7",
+      "phase": 18,
+      "title": "Rules fraud API and k6 latency test",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.8",
+      "phase": 18,
+      "title": "Triage agent v0 and eval harness",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.9",
+      "phase": 18,
+      "title": "Live run (owner): traffic, live eval on 30 incidents, teardown",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.10",
+      "phase": 18,
+      "title": "Eval report, handoff pack, demo, engagement report",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "18.11",
+      "phase": 18,
       "title": "Well-Architected pass + ADR",
       "checked": false,
       "links": {
@@ -2389,9 +2639,18 @@
       "number": "0030",
       "file": "0030-launch-day.md",
       "title": "Launch day: a second event family and a per-session delivery edge",
-      "status": "Proposed",
-      "accepted": null,
+      "status": "Accepted",
+      "accepted": "2026-11-28",
       "plan": "docs/plans/2026-11-25-launch-day-decision.md",
+      "legacy": false
+    },
+    {
+      "number": "0031",
+      "file": "0031-fde-engagement-program.md",
+      "title": "The FDE engagement program",
+      "status": "Accepted",
+      "accepted": "2026-11-30",
+      "plan": "docs/plans/2026-11-27-fde-engagements.md",
       "legacy": false
     }
   ],
@@ -2577,16 +2836,40 @@
       "merge": "cb8003a"
     },
     {
+      "number": 187,
+      "title": "9.7: move DescribeAlarms into the orchestration policy",
+      "date": "2026-11-27",
+      "merge": "bac76fe"
+    },
+    {
       "number": 188,
       "title": "17.0: add Phase 17 (Launch Day) and its plan",
       "date": "2026-11-25",
       "merge": "d2f4c88"
     },
     {
+      "number": 189,
+      "title": "10.2: build the AMP URL from workspaceId (smoke KeyError)",
+      "date": "2026-11-25",
+      "merge": "861f9d6"
+    },
+    {
+      "number": 191,
+      "title": "10.5c: the console reads pipeline status from AMP (security tier)",
+      "date": "2026-11-25",
+      "merge": "a6ce223"
+    },
+    {
       "number": 192,
       "title": "17.3a: cerberus-admin-launch policy file",
       "date": "2026-11-25",
       "merge": "e4896cf"
+    },
+    {
+      "number": 193,
+      "title": "10.6: plan for the pipeline status live check",
+      "date": "2026-11-27",
+      "merge": "e407948"
     },
     {
       "number": 194,
@@ -2623,6 +2906,42 @@
       "title": "17.4: launch session tooling, byte guards, ledger and scenarios",
       "date": "2026-11-25",
       "merge": "85ada6f"
+    },
+    {
+      "number": 205,
+      "title": "17.8: article draft and runbook update",
+      "date": "2026-11-26",
+      "merge": "f56fd94"
+    },
+    {
+      "number": 211,
+      "title": "10.2d: the preflight simulates aps:RemoteWrite on a workspace ARN",
+      "date": "2026-11-27",
+      "merge": "fe5fb12"
+    },
+    {
+      "number": 213,
+      "title": "10.5: run the AMP status queries in parallel (status was Unavailable)",
+      "date": "2026-11-28",
+      "merge": "6240f90"
+    },
+    {
+      "number": 214,
+      "title": "10.4/10.5: ADR 0021 amendment, 30-day windows in AMP, SLO 1 from run records (Proposed)",
+      "date": "2026-11-28",
+      "merge": "1d86c8e"
+    },
+    {
+      "number": 221,
+      "title": "17.6c: launch run records (Run A, B–D, Run D verdict, 1M/100M exercises)",
+      "date": "2026-11-28",
+      "merge": "8a35e80"
+    },
+    {
+      "number": 222,
+      "title": "ADR 0030: Proposed → Accepted, with the acceptance record",
+      "date": "2026-11-28",
+      "merge": "857532c"
     }
   ]
 }
