@@ -354,10 +354,13 @@ _Parked under ADR 0031 (Accepted 2026-11-30). A Well-Architected pass lists it a
 
 - [ ] 13.1 ADR: streaming design (Kafka on start/stop EC2, bronze prefix,
       delivery guarantees, Airflow or not)
+      Note (ADR 0033): the Launch Day envelope and the silver-job question go
+      to ADR 0032 first, then to 13.1
 - [ ] 13.2 Terraform: start/stop Kafka (KRaft) instance, tagged, torn down to $0
 - [ ] 13.3 Go producer: synthetic payment events at a configurable rate
 - [ ] 13.4 Go consumer: batched JSON Lines into bronze, at-least-once
-- [ ] 13.5 Silver job and data-quality suite cover the streaming prefix
+- [ ] 13.5 Silver job and data-quality suite: one silver job across payments,
+      downloads and streaming (ADR 0033 hand-off; ADR 0032 decides first)
 - [ ] 13.6 Sustained-load test: throughput, consumer lag, cost per hour
 - [ ] 13.7 Well-Architected pass + ADR
 
@@ -510,6 +513,9 @@ $25 attributable spend. The plan is
       2026-12-02; its three alerts (75% and 100% actual, 100% forecast) are
       unchanged
 - [ ] 17.10 Well-Architected pass + ADR 0033
+      ADR 0033 Proposed 2026-12-02 (plan:
+      docs/plans/2026-12-02-adr-0033-phase-17-well-architected.md); the
+      milestone is saved after 17.7 merges
 
 ## Phase 18 — Engagement E1: RTR participant readiness ⬜
 
@@ -526,6 +532,8 @@ plan is
 - [x] 18.1 ADR 0031: the engagement program; amends ADR 0025 (via `/decision`)
       ADR 0031 Accepted 2026-11-30 (#233).
 - [ ] 18.2 ADR 0032: E1 design (via `/decision`)
+      Note (ADR 0033): decides the Launch Day envelope and the silver job
+      (a third separate job, or one shared job) first; then 13.1
 - [ ] 18.3 Discovery brief `docs/engagements/e1-rtr/brief.md`
 - [ ] 18.4 `rtr` generator with injected fraud and incidents, sealed truth
 - [ ] 18.5 Customer root `envs/customer-laurentide` in `ca-central-1`

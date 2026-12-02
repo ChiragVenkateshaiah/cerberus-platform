@@ -1641,10 +1641,12 @@
     {
       "id": "13.1",
       "phase": 13,
-      "title": "ADR: streaming design (Kafka on start/stop EC2, bronze prefix, delivery guarantees, Airflow or not)",
+      "title": "ADR: streaming design (Kafka on start/stop EC2, bronze prefix, delivery guarantees, Airflow or not) Note (ADR 0033): the Launch Day…",
       "checked": false,
       "links": {
-        "adr": [],
+        "adr": [
+          "0033"
+        ],
         "plan": [],
         "pr": [],
         "runs": []
@@ -1693,10 +1695,12 @@
     {
       "id": "13.5",
       "phase": 13,
-      "title": "Silver job and data-quality suite cover the streaming prefix",
+      "title": "Silver job and data-quality suite: one silver job across payments, downloads and streaming (ADR 0033 hand-off; ADR 0032 decides first)",
       "checked": false,
       "links": {
-        "adr": [],
+        "adr": [
+          "0033"
+        ],
         "plan": [],
         "pr": [],
         "runs": []
@@ -2271,11 +2275,15 @@
     {
       "id": "17.10",
       "phase": 17,
-      "title": "Well-Architected pass + ADR 0033",
+      "title": "Well-Architected pass + ADR 0033 ADR 0033 Proposed 2026-12-02 (plan: docs/plans/2026-12-02-adr-0033-phase-17-well-architected.md); the…",
       "checked": false,
       "links": {
-        "adr": [],
-        "plan": [],
+        "adr": [
+          "0033"
+        ],
+        "plan": [
+          "docs/plans/2026-12-02-adr-0033-phase-17-well-architected.md"
+        ],
         "pr": [],
         "runs": []
       },
@@ -2327,10 +2335,12 @@
     {
       "id": "18.2",
       "phase": 18,
-      "title": "ADR 0032: E1 design (via `/decision`)",
+      "title": "ADR 0032: E1 design (via `/decision`) Note (ADR 0033): decides the Launch Day envelope and the silver job (a third separate job, or one…",
       "checked": false,
       "links": {
-        "adr": [],
+        "adr": [
+          "0033"
+        ],
         "plan": [],
         "pr": [],
         "runs": []
@@ -2733,6 +2743,15 @@
       "status": "Accepted",
       "accepted": "2026-11-30",
       "plan": "docs/plans/2026-11-27-fde-engagements.md",
+      "legacy": false
+    },
+    {
+      "number": "0033",
+      "file": "0033-phase-17-well-architected-review.md",
+      "title": "Phase 17 Well-Architected review",
+      "status": "Proposed",
+      "accepted": null,
+      "plan": "docs/plans/2026-12-02-adr-0033-phase-17-well-architected.md",
       "legacy": false
     }
   ],
