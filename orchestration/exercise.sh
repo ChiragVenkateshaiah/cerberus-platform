@@ -9,7 +9,7 @@ set -euo pipefail
 #   orchestration/exercise.sh [--yes] [--generate EVENTS] [--generator-executors N]
 #                             [--executor-nodes N]
 #                             [--interrupt-spot] [--name PREFIX] [--keep]
-#                             [--no-annotate] [--no-status]
+#                             [--no-annotate] [--no-status] [--no-lineage]
 #   orchestration/exercise.sh --check
 #
 #   --check           preflight only: identity, empty dev-compute state, no
@@ -37,6 +37,11 @@ set -euo pipefail
 #   --no-status       do not publish the run's status series to AMP
 #                     (observability/status/publish.py --send, 10.2d; an AWS
 #                     write, fail-open: a failure is logged, never fatal).
+#   --no-lineage      do not collect the run's lineage events (orchestration/
+#                     lineage_collect.sh --send, 10.2 L2a: the saved Spark logs
+#                     and the dbt CloudWatch text go to the lineage bucket, from
+#                     env LINEAGE_BUCKET or dev-standing's lineage_bucket_name;
+#                     an S3 write, fail-open and skipped when no bucket is found).
 #   --keep            skip the destroy. For a debugging session only; the
 #                     cluster costs about $0.40/hour until
 #                     `make compute-destroy`.
@@ -83,6 +88,7 @@ TF="${TF_BIN:-terraform}"
 FLUSH_SECONDS="${FLUSH_SECONDS:-60}"
 
 STATUS_ENABLED=true
+LINEAGE_ENABLED=true
 YES=false CHECK=false KEEP=false GENERATE="" PREFIX="exercise" EXECUTOR_NODES=1
 GENERATOR_EXECUTORS=2
 INTERRUPT_SPOT=false
@@ -98,6 +104,7 @@ while [[ $# -gt 0 ]]; do
     --name) PREFIX="$2"; shift ;;
     --no-annotate) ANNOTATE_ENABLED=false ;;
     --no-status) STATUS_ENABLED=false ;;
+    --no-lineage) LINEAGE_ENABLED=false ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
   shift
@@ -119,6 +126,26 @@ status_publish() {
   timeout -k 5 60 uv run -q --no-project --python 3.12 --with boto3==1.43.67 \
     python "$REPO/observability/status/publish.py" "$@" --send \
     || log "status publish failed (fail-open)"
+}
+# 10.2 L2a: the lineage hook, after the Spark logs are saved. Fail-open like
+# status_publish: a failure or a missing bucket is logged, never fatal, and it
+# must not hold the destroy trap (at most about 4 minutes). The bucket is not printed.
+lineage_collect() {
+  $LINEAGE_ENABLED || return 0
+  local bucket="${LINEAGE_BUCKET:-}"
+  if [[ -z "$bucket" ]]; then
+    bucket="$(timeout -k 5 60 "$TF" -chdir="$REPO/terraform/envs/dev-standing" \
+      output -raw lineage_bucket_name 2>/dev/null)" || bucket=""
+  fi
+  if [[ -z "$bucket" ]]; then
+    log "lineage: no bucket (set LINEAGE_BUCKET or apply dev-standing) -- skipped"
+    return 0
+  fi
+  # A SIGKILL after the grace period skips the hook's EXIT trap: its temp dir (logs, events) can leak.
+  timeout -k 5 150 "$REPO/orchestration/lineage_collect.sh" --execution "$EXECUTION_NAME" \
+    --spark-dir "$LOG_DIR/$EXECUTION_NAME-spark" --bucket "$bucket" \
+    ${started_at:+--fetch-dbt --start-time "$started_at"} --send \
+    || log "lineage collect failed (fail-open)"
 }
 tf() { "$TF" -chdir="$COMPUTE_DIR" "$@"; }
 # Terraform re-enables SIGINT for itself (Go signal handling), so `trap ''` in
@@ -405,6 +432,7 @@ if [[ -n "$interrupt_pid" ]]; then
   wait "$interrupt_pid" 2>/dev/null || true
 fi
 capture_spark_logs
+lineage_collect || true
 
 log "collecting metrics"
 # Collected while the cluster is still up but no longer needed for it --
