@@ -18,7 +18,7 @@ In November 2026 I recreated a game launch (pre-load, midnight unlock, day-one p
 
 ## What is Cerberus
 
-Cerberus moves synthetic payments data through an S3 medallion (bronze, silver, gold), with Spark on EKS, dbt and Athena, on Apache Iceberg. Step Functions orchestrates the runs, Terraform provisions everything, and CloudWatch, Prometheus and Grafana observe it. Every non-obvious choice is an [architecture decision record](docs/adr/) (30 so far), and each phase closes with a Well-Architected review.
+Cerberus moves synthetic payments data through an S3 medallion (bronze, silver, gold), with Spark on EKS, dbt and Athena, on Apache Iceberg. Step Functions orchestrates the runs, Terraform provisions everything, and CloudWatch, Prometheus and Grafana observe it. Every non-obvious choice is an [architecture decision record](docs/adr/) (31 so far), and each phase closes with a Well-Architected review.
 
 ## Launch Day results (Phase 17, 2026-11-27 and 2026-11-28)
 
@@ -31,7 +31,7 @@ Cerberus moves synthetic payments data through an S3 medallion (bronze, silver, 
 | Licence checks | 1,000,001 checks, 0 failed | [c-0.json](observability/launch/runs/s1128094243-bcd/results/c-0.json) |
 | Stampede (Run D) | 400 requests, 8 trips to origin, collapse factor 50, PASS | [run-d-verdict.md](observability/launch/runs/s1128094243-bcd/run-d-verdict.md) |
 | Telemetry | 99,075,017 events in the 100M exercise, dbt build passed, data quality 10/10 | [run.json](observability/launch/runs/dl-100000000-20261128t115822z/run.json), [dq-rerun.json](observability/launch/runs/dl-100000000-20261128t115822z/dq-rerun.json) (`dbt_exit` 0) |
-| Cost | $6.63 against a $25 stop rule (ledger estimate; Cost Explorer read due 2026-12-01) | [ledger.jsonl](observability/launch/ledger.jsonl) |
+| Cost | $4.17 billed above the pre-launch baseline, against a $25 stop rule (Cost Explorer, 2026-11-25 to 2026-11-30; the ledger estimate was $6.63) | [cost.json](observability/launch/extracts/cost.json), [cost_baseline.json](launch/cost_baseline.json), [ledger.jsonl](observability/launch/ledger.jsonl) |
 | Left running | 0 resources | [destroy-2026-11-28.txt](observability/launch/runs/s1128094243-bcd/destroy-2026-11-28.txt) (`launch_check ok`) |
 
 This is a simulation: all players and telemetry are simulated, and the project is a personal one, not affiliated with Rockstar Games or AWS.
@@ -144,7 +144,7 @@ The clean 1M run costs more per event than the 100M runs for two reasons. Each r
 
 ## Observability for everyone
 
-Four Grafana dashboards tell the story of a run: Run Overview (progress, quality, cost, for anyone), Run Health, Spark and Cluster Diagnostics, and Pipeline Status (did the last run pass, in plain words). Grafana runs locally in Docker Compose against Amazon Managed Prometheus, so no standing server exists ([ADR 0022](docs/adr/0022-live-observability-for-a-recorded-run.md)). A CloudWatch dashboard and alarms feed an SNS topic, and [six SLOs](docs/slo.md) define the reliability targets. The Phase 10 status publisher and alert rules are applied to AMP, and a smoke alert arrived on 2026-11-25; the live check and the fix for AMP's 31-day window limit are still open ([ADR 0021](docs/adr/0021-pipeline-status-and-alerting.md)). Lineage is documented in [docs/lineage.md](docs/lineage.md), with a [dbt model DAG](https://chiragvenkateshaiah.github.io/cerberus-platform/dbt/) and a [runtime lineage graph](https://chiragvenkateshaiah.github.io/cerberus-platform/lineage/) on GitHub Pages.
+Four Grafana dashboards tell the story of a run: Run Overview (progress, quality, cost, for anyone), Run Health, Spark and Cluster Diagnostics, and Pipeline Status (did the last run pass, in plain words). Grafana runs locally in Docker Compose against Amazon Managed Prometheus, so no standing server exists ([ADR 0022](docs/adr/0022-live-observability-for-a-recorded-run.md)). A CloudWatch dashboard and alarms feed an SNS topic, and [six SLOs](docs/slo.md) define the reliability targets. The Phase 10 status publisher and alert rules are applied to AMP, and a smoke alert arrived on 2026-11-25; the status queries and alert rules now use 30-day windows because AMP refuses windows of 32 to 95 days, and the live check is still open ([ADR 0021](docs/adr/0021-pipeline-status-and-alerting.md)). Lineage is documented in [docs/lineage.md](docs/lineage.md), with a [dbt model DAG](https://chiragvenkateshaiah.github.io/cerberus-platform/dbt/) and a [runtime lineage graph](https://chiragvenkateshaiah.github.io/cerberus-platform/lineage/) on GitHub Pages.
 
 ## Data quality and reliability
 
@@ -167,7 +167,7 @@ Databricks is a complement, not a replacement. [ADR 0028](docs/adr/0028-databric
 
 ## Status and next
 
-Phase 17 runs are done. Open: 17.7 results document, 17.9 Cost Explorer read (2026-12-01) and 17.10 Well-Architected pass (ADR 0033). Next: the Phase 9 items (9.4 landing page, then 9.2, 9.6 and 9.7).
+Phase 17 runs are done. Open: 17.7 results document, 17.9 Cost Explorer read and 17.10 Well-Architected pass (ADR 0033). Next: the 9.4 interactive landing page, the Phase 10 live checks, and Phase 18 (engagement E1) under [ADR 0031](docs/adr/0031-fde-engagement-program.md), which parks the other open phases until an engagement needs them.
 
 ## How to read the evidence
 
@@ -189,16 +189,16 @@ Phase 17 runs are done. Open: 17.7 results document, 17.9 Cost Explorer read (20
 | 6 | Observability and data quality | Done | [0013](docs/adr/0013-lineage-openlineage-serverless-collector.md) |
 | 7 | End-to-end validation | Done | [0015](docs/adr/0015-phase-7-well-architected-review.md), [0016](docs/adr/0016-prometheus-for-eks-spark.md) |
 | 8 | Scale validation | Done | [0017](docs/adr/0017-iceberg-incremental-processing.md)-[0020](docs/adr/0020-dev-compute-node-autoscaling-and-spot.md), [0022](docs/adr/0022-live-observability-for-a-recorded-run.md), [0023](docs/adr/0023-phase-8-well-architected-review.md) |
-| 9 | Demo console | In progress: 9.1, 9.3 and 9.5 done; open: 9.2 close-out, 9.4 landing page, 9.6 live check, 9.7 Well-Architected pass | [0024](docs/adr/0024-demo-console.md), [0026](docs/adr/0026-phase-9-well-architected-review.md) |
-| 10 | Pipeline status and alerting | In progress: publisher, alert rules and terminal view merged and applied; the 30-day window switch and the 31-day guard are done (merged with this PR); `make slo`, `make alerts-health` (with the `aps:ListRules` grant), the live check and the Well-Architected pass are left | [0021](docs/adr/0021-pipeline-status-and-alerting.md) |
-| 11 | Databricks interoperability | Planned: ADR 0028 accepted, showcase builder merged | [0028](docs/adr/0028-databricks-free-edition.md) |
-| 12 | Platform tooling in Go | Planned | none yet |
-| 13 | Streaming ingestion | Planned | none yet |
-| 14 | AI operations agents | In progress: 14.1 and 14.2 done (review core, tool registry, stdio MCP server); 14.3 next. ADR 0025 accepted 2026-11-08 | [0025](docs/adr/0025-ai-operations-agents.md) |
-| 15 | Public showcase | Planned: ADR 0027 accepted | [0027](docs/adr/0027-public-showcase.md) |
-| 16 | Development traceability | In progress: 16.1 ADR and 16.2 generator done; 16.3 site view and 16.4 review left. ADR 0029 accepted | [0029](docs/adr/0029-platform-traceability.md) |
+| 9 | Demo console | In progress: 9.1, 9.3 and 9.5 done; 9.4 landing page in progress (journey data merged); 9.2 close-out open; 9.6 and 9.7 parked (ADR 0031) | [0024](docs/adr/0024-demo-console.md), [0026](docs/adr/0026-phase-9-well-architected-review.md) |
+| 10 | Pipeline status and alerting | In progress: publisher, alert rules and terminal view merged and applied; the 30-day window switch, the 31-day guard, `make slo` and `make alerts-health` (with the `aps:ListRules` grant) are done; lineage extractor and hook, the live check and the Well-Architected pass are left | [0021](docs/adr/0021-pipeline-status-and-alerting.md) |
+| 11 | Databricks interoperability | Planned: ADR 0028 accepted, showcase builder merged; the rest is parked (ADR 0031) | [0028](docs/adr/0028-databricks-free-edition.md) |
+| 12 | Platform tooling in Go | Planned, parked (ADR 0031) | none yet |
+| 13 | Streaming ingestion | Planned, parked (ADR 0031) | none yet |
+| 14 | AI operations agents | In progress: 14.1 and 14.2 done (review core, tool registry, stdio MCP server); 14.3 evaluation harness merged (replay scorer, threshold sweep, stored-answer scoring), live Bedrock sweep open. ADR 0025 accepted 2026-11-08; ADR 0031 moves triage into Phase 18 | [0025](docs/adr/0025-ai-operations-agents.md), [0031](docs/adr/0031-fde-engagement-program.md) |
+| 15 | Public showcase | Planned, parked (ADR 0031): ADR 0027 accepted | [0027](docs/adr/0027-public-showcase.md) |
+| 16 | Development traceability | In progress: 16.1 ADR and 16.2 generator done; 16.3 site view and 16.4 review parked (ADR 0031). ADR 0029 accepted | [0029](docs/adr/0029-platform-traceability.md) |
 | 17 | Launch Day | Runs done (2026-11-27 and 2026-11-28): a 1/8,000-scale game-launch recreation on CloudFront plus 100M simulated telemetry events; open: results doc, Cost Explorer read, Well-Architected pass | [0030](docs/adr/0030-launch-day.md) (Accepted) |
-| 18 | Engagement E1: RTR participant readiness | Planned: plan reviewed, ADR 0031 accepted, ADR 0032 to come | none yet |
+| 18 | Engagement E1: RTR participant readiness | Planned: plan reviewed, ADR 0031 accepted, ADR 0032 (E1 design) to come | [0031](docs/adr/0031-fde-engagement-program.md) |
 
 Subtask-level progress is in [Phases.md](Phases.md), and the full plan is in [docs/plan.md](docs/plan.md).
 
