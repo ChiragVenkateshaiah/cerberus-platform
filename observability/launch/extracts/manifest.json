@@ -1,0 +1,39 @@
+{
+  "exercise_run_id": "dl-100000000-20261128t115822z",
+  "pull_date": "2026-12-02",
+  "queries": {
+    "cdn_class": {
+      "rows": 10,
+      "sha256": "7a5290f458e1f8764568f01d1fcf04c670315622905a0e3f7a04006a36faf364"
+    },
+    "cdn_minute": {
+      "rows": 56,
+      "sha256": "39fc176b51a51560303e5441c3d22cf639ce0e914c1c055118e4086c1e29af72"
+    },
+    "cdn_run": {
+      "rows": 6,
+      "sha256": "7131badb2ce110acc36ccdc4d4e8546d3364a9975521c0d634dbf9f48902c134"
+    },
+    "cdn_subrun": {
+      "rows": 5,
+      "sha256": "965ba54eeb055138f586c66cd9a756f12240ed86146098ef081d3047b8f4a6a2"
+    },
+    "isp_hour": {
+      "rows": 10640,
+      "sha256": "30483866affec0f7855b26037247a843120b7ffd247d535659b84cf8024a7cdb"
+    },
+    "isp_peak": {
+      "rows": 1,
+      "sha256": "3b2b2c8effeb1a045eda2fa23a11871e986a37fdc95f1e53d632793d669c9076"
+    },
+    "release_window": {
+      "rows": 9468,
+      "sha256": "2d75a07e851a353b706c1580459be5c94f18d484dd245b090c15e1571f671884"
+    }
+  },
+  "session_run_ids": [
+    "s1127092135-a",
+    "s1127100843-a",
+    "s1128094243-bcd"
+  ]
+}

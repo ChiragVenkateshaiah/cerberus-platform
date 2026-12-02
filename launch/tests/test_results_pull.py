@@ -47,7 +47,8 @@ class FakeAthena:
             ("cdn_class", "as uri_class"),
             ("cdn_minute", "fct_cdn_requests"),
             ("release_window", "fct_release_window"),
-            ("isp_minute", "fct_isp_minute"),
+            ("isp_peak", "as total_gbps"),  # before isp_hour: both read fct_isp_minute
+            ("isp_hour", "fct_isp_minute"),
             ("cdn_run", "fct_cdn_run"),
         ):
             if marker in sql:
@@ -104,15 +105,17 @@ def good_rows():
                 "1",
             ],
         ],
-        "isp_minute": [
+        "isp_hour": [
+            ["synthetic-exercise", "synthetic-isp-a", "2026-11-19 00:00:00.000", "0.500000"]
+        ],
+        "isp_peak": [
             [
                 "synthetic-exercise",
                 "synthetic-isp-a",
                 "2026-11-19 00:00:00.000",
-                "3",
-                "1",
-                "0.5",
-                "0.3",
+                "0.500000",
+                "2026-11-19 00:00:00.000",
+                "0.700000",
             ]
         ],
         "cdn_run": [
@@ -189,20 +192,34 @@ def test_run_id_check_before_substitution(tmp_path):
 
 def test_row_cap_refused_and_nothing_written(tmp_path):
     rows = good_rows()
-    rows["isp_minute"] = [
-        ["r", "i", f"m{n:06d}", "1", "0", "0.1", "0.0"] for n in range(rp.MAX_ROWS + 1)
-    ]
+    rows["isp_hour"] = [["r", "i", f"h{n:06d}", "0.1"] for n in range(rp.MAX_ROWS + 1)]
     with pytest.raises(rp.PullError, match="more than"):
         pull(tmp_path / "o", FakeAthena(rows))
     assert not (tmp_path / "o").exists()
 
 
 def test_row_cap_allows_the_limit():
-    data = [["r", "i", f"m{n:06d}", "1", "0", "0.1", "0.0"] for n in range(rp.MAX_ROWS)]
-    assert (
-        len(rp.check_rows("isp_minute", [rp.QUERIES["isp_minute"][1].split(), *data]))
-        == rp.MAX_ROWS
-    )
+    data = [["r", "i", f"h{n:06d}", "0.1"] for n in range(rp.MAX_ROWS)]
+    assert len(rp.check_rows("isp_hour", [rp.QUERIES["isp_hour"][1].split(), *data])) == rp.MAX_ROWS
+
+
+ISPS, HOURS, MINUTES = 48, 233, 13_961  # the modelled data of 2026-11-10 to 2026-11-19
+
+
+def test_isp_hour_real_shape_is_under_the_cap():
+    data = [["r", f"isp-{i:02d}", f"h{n:03d}", "0.1"] for i in range(ISPS) for n in range(HOURS)]
+    checked = rp.check_rows("isp_hour", [rp.QUERIES["isp_hour"][1].split(), *data])
+    assert len(checked) == ISPS * HOURS == 11_184 < rp.MAX_ROWS
+
+
+def test_isp_hour_sql_groups_by_hour_and_isp():
+    text = rp.sql_text("isp_hour").lower()
+    assert "date_trunc('hour'" in text and "date_trunc('minute'" not in text
+    assert "group by run_id, isp, date_trunc('hour', minute_at)" in text
+
+
+def test_the_old_minute_grain_would_exceed_the_cap():
+    assert ISPS * MINUTES == 670_128 > rp.MAX_ROWS
 
 
 def test_twelve_digit_value_refused_without_printing_it(tmp_path, capsys):

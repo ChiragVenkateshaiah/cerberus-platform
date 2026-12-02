@@ -237,3 +237,151 @@ def test_null_cloudwatch_and_no_summaries_are_not_measured(fx, tmp_path):
     )
     assert brow.rstrip().endswith("| not measured |")
     assert "`synthetic-a`: nftables quota comparison not measured" in doc
+
+
+def test_isp_peak_facts_read_the_fixture_row(fx):
+    rows = rr.load_extracts(fx / "extracts")["rows"]
+    peak = rr.isp_peak_facts(rows["isp_peak"])
+    assert peak == {
+        "top": "synthetic-isp-a",
+        "top_peak": 2.5,
+        "top_minute": "2026-11-19 00:20",
+        "total_peak": 5.7,
+        "total_minute": "2026-11-19 00:20",
+    }
+    assert rr.isp_peak_facts(None) is None and rr.isp_peak_facts([]) is None
+    assert rr.isp_peak_facts([{**rows["isp_peak"][0], "top_gbps": "x"}]) is None
+
+
+def test_doc_prints_the_exact_busiest_isp_and_minute(fx, tmp_path):
+    doc = render(fx, tmp_path)["launch-day-results.md"].read_text()
+    assert "Busiest ISP: synthetic-isp-a at 2.50 Gbps, 2026-11-19 00:20 UTC" in doc
+    assert "all ISPs together peak at 5.70 Gbps [extracts/isp_peak.csv]" in doc
+    assert "The heatmap shows the highest minute of each hour [extracts/isp_hour.csv]." in doc
+
+
+def test_hourly_peaks_agree_with_the_exact_peak(fx):
+    rows = rr.load_extracts(fx / "extracts")["rows"]
+    hourly = rr.isp_facts(rows["isp_hour"])
+    peak = rr.isp_peak_facts(rows["isp_peak"])
+    assert max(hourly["peaks"].values()) == peak["top_peak"]
+    assert max(hourly["peaks"], key=hourly["peaks"].get) == peak["top"]
+
+
+def test_missing_isp_peak_reads_not_measured_and_heatmap_renders(fx, tmp_path):
+    (fx / "extracts" / "isp_peak.csv").unlink()
+    out = render(fx, tmp_path)
+    doc = out["launch-day-results.md"].read_text()
+    assert "Busiest ISP: not measured" in doc
+    svg = out["isp-heatmap.svg"].read_text()
+    assert "Modelled: hourly peak Gbps per ISP" in svg and "modelled" in svg
+
+
+def doc_of(fx, tmp_path):
+    return render(fx, tmp_path)["launch-day-results.md"].read_text()
+
+
+def test_scale_prints_one_minute_and_ten_second_peaks_with_their_labels(fx, tmp_path):
+    doc = doc_of(fx, tmp_path)
+    assert "highest one-minute average 0.17 Gbps (synthetic-bcd at 2026-11-28 10:09 UTC)" in doc
+    assert "highest 10-second average 1.5 Gbps from T0 [release-window.json]" in doc
+
+
+def test_missing_release_window_reads_not_measured_and_renders(fx, tmp_path):
+    (fx / "runs" / "synthetic-bcd" / "release-window.json").unlink()
+    doc = doc_of(fx, tmp_path)
+    assert "highest 10-second average not measured Gbps" in doc
+    assert "edge hit ratio not measured [release-window.json]" in doc
+    assert "highest one-minute average 0.17 Gbps" in doc
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        '["peak_gbps", 1]',
+        '{"peak_gbps": "15.3", "edge_hit_pct": "96"}',
+        '{"peak_gbps": -1, "edge_hit_pct": -5}',
+        '{"peak_gbps": NaN, "edge_hit_pct": NaN}',
+        '{"peak_gbps": true, "edge_hit_pct": 150}',
+        "{not json",
+    ],
+)
+def test_hostile_release_window_reads_not_measured(fx, tmp_path, body):
+    (fx / "runs" / "synthetic-bcd" / "release-window.json").write_text(body)
+    doc = doc_of(fx, tmp_path)
+    assert "highest 10-second average not measured Gbps" in doc
+    assert "edge hit ratio not measured [release-window.json]" in doc
+
+
+def test_release_window_prints_no_free_text(fx, tmp_path):
+    (fx / "runs" / "synthetic-bcd" / "release-window.json").write_text(
+        '{"peak_gbps": 2, "edge_hit_pct": 50, "note": "HOSTILE-TEXT"}'
+    )
+    assert "HOSTILE-TEXT" not in doc_of(fx, tmp_path)
+
+
+def test_function_answered_count_is_derived_from_the_subrun_extract(fx, tmp_path):
+    doc = doc_of(fx, tmp_path)
+    # c-0 row: 1100 requests, 80 hits, 0 refresh hits, 20 misses
+    assert (
+        "Run C: about 1,000 of its requests are licence checks answered by the edge Function "
+        "[extracts/cdn_subrun.csv]; the ratio above covers only its chunk requests (Hit, RefreshHit, Miss). "
+        "Whole session, all chunk requests: edge hit ratio 96.5% [release-window.json]." in doc
+    )
+    (fx / "extracts" / "cdn_subrun.csv").unlink()
+    assert "Run C: about not measured of its requests" in doc_of(fx, tmp_path / "x")
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        {"requests": "10", "hits": "8", "refresh_hits": "0", "origin_misses": "5"},
+        {"requests": "abc", "hits": "1", "refresh_hits": "0", "origin_misses": "1"},
+        {"requests": "-5", "hits": "1", "refresh_hits": "0", "origin_misses": "0"},
+    ],
+)
+def test_function_answered_guards_bad_c0_rows(fx, tmp_path, row):
+    runs = rr.load_runs(fx / "runs")
+    rows = [{"run_id": "synthetic-bcd", "sub_run": "c-0", **row}]
+    assert rr.function_answered(rows, runs) is None
+    assert "Run C: about not measured of its requests" in rr.licence_note(None, 96.5)
+
+
+def test_scale_says_modelled_peak_vs_target_and_names_source(fx, tmp_path):
+    doc = doc_of(fx, tmp_path)
+    modelled = rr.isp_peak_facts(rr.load_extracts(fx / "extracts")["rows"]["isp_peak"])[
+        "total_peak"
+    ]
+    over = (modelled / rr.TARGET_GBPS - 1) * 100
+    word = "over" if over > 0 else "under"
+    assert (
+        f"The synthetic model peaks about {abs(over):.1f}% {word} the target figure and is not a measurement."
+        in doc
+    )
+    assert "[docs/plans/2026-11-25-launch-day.md, section 2, R2]" in doc
+    assert "launch plan figure" not in doc
+
+
+def test_ttfb_note_names_the_summary_picked(fx, tmp_path):
+    runs = rr.load_runs(fx / "runs")
+    facts = rr.ttfb_facts(runs, [])
+    picked = {c["run"]: c["from"] for c in facts["client"]}
+    doc = doc_of(fx, tmp_path)
+    for run, name in picked.items():
+        assert f"`{run}`: {name}" in doc
+
+
+def test_cost_day_is_counted_from_the_ledger(fx, tmp_path):
+    entries = rr.load_ledger(fx / "ledger.jsonl")
+    assert entries["synthetic-bcd"]["at"] == "2026-11-28T09:50:00Z"
+    dated = {k: {**v, "date": rr.ledger_day(v)} for k, v in entries.items()}
+    read = rr.cost_read(dated, {"daily": []}, None)
+    notes = {r["run_id"]: (r["date"], r["ce_day_note"]) for r in read["per_run"]}
+    assert notes["synthetic-bcd"] == ("2026-11-28", "not separable (2 runs that day)")
+    assert notes["synthetic-a"][1] == "no Cost Explorer row yet"
+
+
+def test_unit_costs_print_three_decimals(fx, tmp_path):
+    doc = doc_of(fx, tmp_path)
+    assert re.search(r"\| Per GB \| \$\d+\.\d{3} \|", doc)
+    assert re.search(r"\| Per million events \| \$\d+\.\d{3} \|", doc)
