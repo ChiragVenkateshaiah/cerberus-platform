@@ -1,0 +1,28 @@
+# make launch-destroy, 2026-11-28 (after s1128094243-bcd). Copied from the operator's log; status lines only.
+[2026-11-28T11:37:14Z] STAGE 1: terminate any launch instance, delete a leftover cookie parameter
+[2026-11-28T11:37:18Z] cookie parameter: none present
+[2026-11-28T11:37:18Z] STAGE 2: terraform destroy of dev-launch (allow 30 minutes; the delete duration is unverified)
+Destroy complete! Resources: 22 destroyed.
+[2026-11-28T11:41:09Z] final account check (launch_check.sh):
+    distributions_beyond_standing 0
+    distributions_tagged 0
+    cloudfront_functions 0
+    key_value_stores 0
+    public_keys 0
+    key_groups 0
+    cache_policies 0
+    origin_access_controls 0
+    log_delivery_sources 0
+    log_delivery_destinations 0
+    log_deliveries 0
+    launch_instances 0
+    launch_volumes 0
+    launch_spot_requests 0
+    security_group 0
+    iam_role 0
+    iam_instance_profile 0
+    cookie_parameter 0
+    build_bucket 0
+    log_bucket 0
+    dev_launch_state 0
+    launch_check ok

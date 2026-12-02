@@ -19,13 +19,25 @@ NAME_MAX = 64
 MEANING_MAX = 120
 LABEL_MAX = 60
 SCOPES = ("latest", "detail", "execution")
-# Function -> the only window it may use around a catalogue selector. The 90d
-# exception is for the 10.4 error budget (ADR 0021 amendment, 2026-11-20).
+# Function -> the only window it may use around a catalogue selector. Every
+# window is 30d: AMP refuses 32d to 95d (ADR 0021 amendment, 2026-11-28).
 ALLOWED_WINDOWS = {
     "last_over_time": "30d",
-    "avg_over_time": "90d",
-    "count_over_time": "90d",
+    "avg_over_time": "30d",
+    "count_over_time": "30d",
 }
+# Cap for ANY range selector or subquery range in AMP PromQL, whatever the metric.
+MAX_WINDOW_SECONDS = 31 * 86400
+_UNIT_SECONDS = {
+    "ms": 0.001,
+    "s": 1,
+    "m": 60,
+    "h": 3600,
+    "d": 86400,
+    "w": 7 * 86400,
+    "y": 365 * 86400,
+}
+_DURATION_PART = re.compile(r"(\d+)(ms|s|m|h|d|w|y)")
 QUOTES = ('"', "'", "`")
 _NAME_START = "abcdefghijklmnopqrstuvwxyz"
 _NAME_REST = _NAME_START + "0123456789_"
@@ -245,7 +257,7 @@ def check_windows(expr: str, names: list[str]) -> list[str]:
     """Every catalogue selector must be the direct argument of a window function.
 
     `last_over_time(<sel>[30d])`, or `avg_over_time` / `count_over_time` with
-    `[90d]`. A selector may carry `{...}` matchers. A bare selector, a wrong
+    `[30d]`. A selector may carry `{...}` matchers. A bare selector, a wrong
     window, a wrong function or a subquery (`[30d:1m]`) all fail.
     """
     errors = []
@@ -273,7 +285,7 @@ def check_windows(expr: str, names: list[str]) -> list[str]:
         if not (shape_ok and func_ok):
             errors.append(
                 f"window: {name} must sit directly inside last_over_time(<selector>[30d]) "
-                f"(or avg_over_time/count_over_time with [90d]) in: {expr}"
+                f"(or avg_over_time/count_over_time with [30d]) in: {expr}"
             )
             continue
         func, window = toks[i - 2][1], toks[j + 1][1]
@@ -282,6 +294,67 @@ def check_windows(expr: str, names: list[str]) -> list[str]:
                 f"window: {name} inside {func} must use [{ALLOWED_WINDOWS[func]}], "
                 f"not [{window}] in: {expr}"
             )
+    return errors
+
+
+def duration_seconds(text: str) -> float | None:
+    """Seconds in a PromQL duration such as `30d`, `4w` or `1h30m`; None if not one."""
+    pos = 0
+    total = 0.0
+    while pos < len(text):
+        m = _DURATION_PART.match(text, pos)
+        if not m:
+            return None
+        total += int(m.group(1)) * _UNIT_SECONDS[m.group(2)]
+        pos = m.end()
+    return total if text else None
+
+
+_DURATION_LIKE = re.compile(r"\d+(\.\d+)?[a-z]+")
+
+
+def _cap_errors(part: str, label: str, where: str, expr: str) -> list[str]:
+    """One error if `part` is a duration over the cap or looks like one but is not."""
+    seconds = duration_seconds(part)
+    if seconds is None:
+        if _DURATION_LIKE.fullmatch(part):
+            return [f"window cap: {where}: {label} [{part}] is not a valid duration in: {expr}"]
+        return []
+    if seconds > MAX_WINDOW_SECONDS:
+        return [
+            f"window cap: {where}: {label} {part} is over the 31d limit; "
+            f"AMP refuses every window from 32d to 95d (HTTP 422) in: {expr}"
+        ]
+    return []
+
+
+def check_window_cap(expr: str, where: str) -> list[str]:
+    """Fail any `[range]`, subquery `[range:step]` or `offset` over 31 days, on any metric.
+
+    AMP answers HTTP 422 for every window from 32d to 95d (measured 2026-11-28).
+    Text that looks like a number and a unit but is not a duration (`1.5y`) fails.
+    Other text (a Grafana `$__range`, an empty subquery step) is skipped.
+    """
+    toks = tokenize(expr)
+    errors = []
+    i = 0
+    while i < len(toks):
+        if toks[i] == ("punct", "["):
+            j = i + 1
+            inner = []
+            while j < len(toks) and toks[j] != ("punct", "]"):
+                inner.append(toks[j][1])
+                j += 1
+            for part in "".join(inner).split(":"):
+                errors.extend(_cap_errors(part, "range", where, expr))
+            i = j
+        elif toks[i] == ("ident", "offset"):
+            j = i + 1
+            if j < len(toks) and toks[j] == ("punct", "-"):
+                j += 1
+            if j < len(toks) and toks[j][0] == "num":
+                errors.extend(_cap_errors(toks[j][1], "offset", where, expr))
+        i += 1
     return errors
 
 
@@ -348,6 +421,7 @@ def lint(doc: dict) -> list[str]:
             if ident not in seen_metrics:
                 errors.append(f"queries: {name}: {ident} is not in the metrics catalogue")
         errors.extend(f"queries: {name}: {e}" for e in check_windows(expr, names))
+        errors.extend(check_window_cap(expr, f"query {name}"))
     return errors
 
 
@@ -434,6 +508,7 @@ def check_dashboard(dashboard: dict, doc: dict) -> list[str]:
                 for e in forbidden(text)
                 if e != NAME_MATCHER_MSG or name_matcher_may_hit(text, names)
             )
+            errors.extend(check_window_cap(text, f"dashboard panel {title!r}"))
             used = mentioned(text, names)
             if used and normalise(text) not in known:
                 errors.append(
@@ -474,6 +549,7 @@ def _remove_entry(text: str, entry: str) -> str:
 def check_rule_expr(expr: str, doc: dict) -> list[str]:
     """Remove every entry the rule contains verbatim; no catalogue metric may remain."""
     errors = [f"rule: {e} in: {expr}" for e in forbidden(expr)]
+    errors.extend(check_window_cap(expr, "rule"))
     names = metric_names(doc)
     left = normalise(expr)
     entries = sorted(

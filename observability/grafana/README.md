@@ -47,7 +47,7 @@ posts the annotations of a finished run again.
 
 | Row | For | What it shows |
 |---|---|---|
-| Right now, in plain words | everyone | Last run, What broke, Data checks, Last good data, Runs that passed (90 days), and a short "How to read this page" guide |
+| Right now, in plain words | everyone | Last run, What broke, Data checks, Last good data, Runs that passed (30 days), and a short "How to read this page" guide |
 | The last run, step by step | operations | Time per step, run duration, events handled, data-check errors and warnings, start and finish time |
 | History | operations | Run result over time (Passed and Failed bands), and the pass share against the 95% goal |
 | Runs, and how to look closer | operations | A table of recent runs. Each row links to `1 · Run Overview` for that run |

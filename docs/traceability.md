@@ -142,18 +142,18 @@ never fail the check. Only PRs named in Phases.md appear here.
 | 9.4 The UI outline: a landing page (architecture, phase status, the latest run), Grafana and Prometheus panels, a terminal panel Builder… |  | - | - | #131 9.4 step 8a: the landing page builder (2026-11-09)<br>#142 9.4 step 8b: publish the landing page to the console edge (2026-11-12) | - |
 | 9.5 The terminal panel wired to the command set in the browser, with a session time limit (a 60-minute token and a 15-minute idle drop) Plan… | x | [0024](adr/0024-demo-console.md) Demo console: a serverless read-only terminal and landing page, live Grafana per session | none (before traceability) | #149 9.5: ADR 0024 amendment (Proposed), a plain DOM terminal (2026-11-12)<br>#151 9.5 PR B: register the terminal logout URL (2026-11-12)<br>#152 9.5 PR C: the browser terminal page (2026-11-12) | none (before traceability) |
 | 9.6 Safety and live check: escape and injection tests for the command set in CI; a demo from a clean browser; torn down to $0 |  | - | - | - | - |
-| 9.7 Well-Architected pass + ADR ADR 0026 Proposed 2026-11-14, Accepted 2026-11-20 (plan… |  | [0026](adr/0026-phase-9-well-architected-review.md) Phase 9 Well-Architected review | [2026-11-13-phase-9-well-architected-review.md](plans/2026-11-13-phase-9-well-architected-review.md) | #163 9.7 PR 2: two always-on console alarms (ADR 0026) (2026-11-20) | - |
+| 9.7 Well-Architected pass + ADR ADR 0026 Proposed 2026-11-14, Accepted 2026-11-20 (plan… |  | [0026](adr/0026-phase-9-well-architected-review.md) Phase 9 Well-Architected review | [2026-11-13-phase-9-well-architected-review.md](plans/2026-11-13-phase-9-well-architected-review.md) | #163 9.7 PR 2: two always-on console alarms (ADR 0026) (2026-11-20)<br>#187 9.7: move DescribeAlarms into the orchestration policy (2026-11-27) | - |
 
 ## Phase 10 — Pipeline status & alerting
 
 | Subtask | Done | ADR | Plan | PR | Runs |
 | --- | --- | --- | --- | --- | --- |
 | 10.1 ADR: where pipeline status lives while `dev-compute` is down (local stack, AMP, or Grafana Cloud free tier), dashboard tooling, no new… | x | none (before traceability) | none (before traceability) | none (before traceability) | none (before traceability) |
-| 10.2 Pipeline status exporter: per-run status, failed step, step durations, events, data-quality result, last-success timestamps; per-execution… |  | [0021](adr/0021-pipeline-status-and-alerting.md) Pipeline status and alerting: AMP as the store and the alert evaluator, run-end remote-write, local Grafana | [2026-11-20-pipeline-status-exporter.md](plans/2026-11-20-pipeline-status-exporter.md) | - | - |
+| 10.2 Pipeline status exporter: per-run status, failed step, step durations, events, data-quality result, last-success timestamps; per-execution… |  | [0021](adr/0021-pipeline-status-and-alerting.md) Pipeline status and alerting: AMP as the store and the alert evaluator, run-end remote-write, local Grafana | [2026-11-20-pipeline-status-exporter.md](plans/2026-11-20-pipeline-status-exporter.md) | #189 10.2: build the AMP URL from workspaceId (smoke KeyError) (2026-11-25)<br>#211 10.2d: the preflight simulates aps:RemoteWrite on a workspace ARN (2026-11-27) | - |
 | 10.3 Grafana pipeline-status dashboard, provisioned as code, with a reserved "AI review" panel (tag `cerberus-ai`) |  | - | - | - | - |
-| 10.4 Alerting as code: failed run, DQ errors, never reported, error budget over runs (ADR 0021); alerts carry `execution`; `promtool test… |  | [0021](adr/0021-pipeline-status-and-alerting.md) Pipeline status and alerting: AMP as the store and the alert evaluator, run-end remote-write, local Grafana | - | - | - |
-| 10.5 Terminal status view (`make status`) from the named query set (same code as `cerberus status`) |  | - | - | #176 10.4b: Terraform and IAM that put the status alert rules into AMP (2026-11-25) | - |
-| 10.6 Live check: one passing and one deliberately failed exercise, shown correctly on the dashboard, in the terminal and as an alert |  | - | - | - | - |
+| 10.4 Alerting as code: failed run, DQ errors, never reported, error budget over runs (ADR 0021); alerts carry `execution`; `promtool test… |  | [0021](adr/0021-pipeline-status-and-alerting.md) Pipeline status and alerting: AMP as the store and the alert evaluator, run-end remote-write, local Grafana | - | #176 10.4b: Terraform and IAM that put the status alert rules into AMP (2026-11-25)<br>#214 10.4/10.5: ADR 0021 amendment, 30-day windows in AMP, SLO 1 from run records (Proposed) (2026-11-28) | - |
+| 10.5 Terminal status view (`make status`) from the named query set (same code as `cerberus status`) |  | [0021](adr/0021-pipeline-status-and-alerting.md) Pipeline status and alerting: AMP as the store and the alert evaluator, run-end remote-write, local Grafana | - | #191 10.5c: the console reads pipeline status from AMP (security tier) (2026-11-25)<br>#213 10.5: run the AMP status queries in parallel (status was Unavailable) (2026-11-28)<br>#214 10.4/10.5: ADR 0021 amendment, 30-day windows in AMP, SLO 1 from run records (Proposed) (2026-11-28) | - |
+| 10.6 Live check: one passing and one deliberately failed exercise, shown correctly on the dashboard, in the terminal and as an alert |  | - | [2026-11-25-10-6-live-check.md](plans/2026-11-25-10-6-live-check.md) | #193 10.6: plan for the pipeline status live check (2026-11-27) | - |
 | 10.7 Well-Architected pass + ADR |  | - | - | - | - |
 
 ## Phase 11 — Databricks interoperability
@@ -200,9 +200,9 @@ never fail the check. Only PRs named in Phases.md appear here.
 | 14.2 Deterministic review core and the agent tool registry on the 9.3 command set: masking, size caps, a local stdio MCP server _Done… | x | - | - | #181 14.2a: the model-free review core for the AI operations agents (2026-11-22)<br>#182 14.2b: the agent tool registry on the 9.3 command set (2026-11-22)<br>#183 14.2c: the local stdio MCP server for the nine review tools (2026-11-22) | - |
 | 14.3 Evaluation: labelled replay set from past runs (failed runs, Glue timeouts, Spot interruption, Athena queue time, clean runs) and a scored… |  | - | - | - | - |
 | 14.4 Run reviewer (first agent, report only): review file, Grafana annotation and an "AI review" panel on the Phase 10 run-status dashboard |  | - | - | - | - |
-| 14.5 Failure triage: root cause with cited log lines and metric values; a draft issue or PR for human approval |  | - | - | - | - |
+| 14.5 Failure triage: root cause with cited log lines and metric values; a draft issue or PR for human approval Delivered by 18.8 (Phase 18, E1) |  | - | - | - | - |
 | 14.6 Pre-flight rules (Athena headroom, budget, Spot quota, CloudWatch SEARCH index), cost guardian and data-quality analyst |  | - | - | - | - |
-| 14.7 Live check: one passing and one deliberately failed exercise, reviewed and triaged correctly; AI cost recorded |  | - | - | - | - |
+| 14.7 Live check: one passing and one deliberately failed exercise, reviewed and triaged correctly; AI cost recorded Delivered by 18.9 (Phase… |  | - | - | - | - |
 | 14.8 Well-Architected pass + ADR |  | - | - | - | - |
 
 ## Phase 15 — Public showcase
@@ -231,16 +231,33 @@ never fail the check. Only PRs named in Phases.md appear here.
 | Subtask | Done | ADR | Plan | PR | Runs |
 | --- | --- | --- | --- | --- | --- |
 | 17.0 Phases.md, docs/plan.md and README get Phase 17; the plan is saved in `docs/plans/` (done 2026-11-25, #188) | x | - | - | #188 17.0: add Phase 17 (Launch Day) and its plan (2026-11-25) | - |
-| 17.1 ADR 0030: launch day, a second event family and a per-session delivery edge (via `/decision`) |  | [0030](adr/0030-launch-day.md) Launch day: a second event family and a per-session delivery edge | [2026-11-26-origin-count.md](plans/2026-11-26-origin-count.md) | - | - |
+| 17.1 ADR 0030: launch day, a second event family and a per-session delivery edge (via `/decision`) | x | [0030](adr/0030-launch-day.md) Launch day: a second event family and a per-session delivery edge | [2026-11-26-origin-count.md](plans/2026-11-26-origin-count.md) | #222 ADR 0030: Proposed → Accepted, with the acceptance record (2026-11-28) | - |
 | 17.2 Generator `generate_bulk_downloads.py`: deterministic, two-pass congestion, unit tests, 10k-event sample (built 2026-11-25, #194) | x | - | - | #194 17.2: deterministic downloads generator (2026-11-25) | - |
-| 17.3 Terraform: `modules/launch_edge` and `envs/dev-launch` (buckets, distribution, key group, release function, logging, load generator)… |  | - | - | #192 17.3a: cerberus-admin-launch policy file (2026-11-25)<br>#195 17.3a: README fixes from the Opus security review (2026-11-25)<br>#196 17.3b: the launch edge Terraform root and module (2026-11-25) | - |
+| 17.3 Terraform: `modules/launch_edge` and `envs/dev-launch` (buckets, distribution, key group, release function, logging, load generator)… | x | - | - | #192 17.3a: cerberus-admin-launch policy file (2026-11-25)<br>#195 17.3a: README fixes from the Opus security review (2026-11-25)<br>#196 17.3b: the launch edge Terraform root and module (2026-11-25) | - |
 | 17.4 Session tooling: scenarios, k6 scripts, byte guard, `launch-*` Make targets (built 2026-11-25, #199; proven live only in 17.6) | x | - | - | #199 17.4: launch session tooling, byte guards, ledger and scenarios (2026-11-25) | - |
 | 17.5 Silver job `promote_downloads_spark.py`, `launch-exercise`, dbt `marts/downloads/` and the data-quality suite (built 2026-11-25, #197 and… | x | - | - | #197 17.5a: downloads catalog tables and grants (2026-11-25)<br>#198 17.5b: downloads silver, launch exercise, marts and data quality (2026-11-25) | - |
-| 17.6 Live runs (owner): smoke, then pre-load, release, probe and the 100M-event telemetry; `launch-check` shows 0 resources |  | - | - | - | - |
-| 17.7 Results document and charts, every number traced to a run record |  | - | - | - | - |
-| 17.8 LinkedIn article, owner publishes by Sun 2026-11-29 |  | - | - | - | - |
-| 17.9 Teardown proof and Cost Explorer read (Mon 2026-11-30) |  | - | - | - | - |
-| 17.10 Well-Architected pass + ADR |  | - | - | - | - |
+| 17.6 Live runs (owner): smoke, then pre-load, release, probe and the 100M-event telemetry; `launch-check` shows 0 resources (Run A | x | - | - | #221 17.6c: launch run records (Run A, B–D, Run D verdict, 1M/100M exercises) (2026-11-28) | - |
+| 17.7 Results document and charts, every number traced to a run record (results doc not written) |  | - | - | - | - |
+| 17.8 LinkedIn article, owner publishes by Sun 2026-11-29 (draft #205; article scheduled 2026-11-30 08:30 IST) | x | - | - | #205 17.8: article draft and runbook update (2026-11-26) | - |
+| 17.9 Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer lags about a day. |  | - | - | - | - |
+| 17.10 Well-Architected pass + ADR 0033 |  | - | - | - | - |
+
+## Phase 18 — Engagement E1: RTR participant readiness
+
+| Subtask | Done | ADR | Plan | PR | Runs |
+| --- | --- | --- | --- | --- | --- |
+| 18.0 Plan saved; Phases.md, docs/plan.md and README get Phase 18 | x | - | - | #232 (pending) | - |
+| 18.1 ADR 0031: the engagement program; amends ADR 0025 (via `/decision`) | x | [0025](adr/0025-ai-operations-agents.md) AI operations agents: rules detect, Claude on Bedrock explains, a human approves<br>[0031](adr/0031-fde-engagement-program.md) The FDE engagement program | - | #233 (pending) | - |
+| 18.2 ADR 0032: E1 design (via `/decision`) |  | - | - | - | - |
+| 18.3 Discovery brief `docs/engagements/e1-rtr/brief.md` |  | - | - | - | - |
+| 18.4 `rtr` generator with injected fraud and incidents, sealed truth |  | - | - | - | - |
+| 18.5 Customer root `envs/customer-laurentide` in `ca-central-1` |  | - | - | - | - |
+| 18.6 Silver, gold, reconciliation, data quality and residency check |  | - | - | - | - |
+| 18.7 Rules fraud API and k6 latency test |  | - | - | - | - |
+| 18.8 Triage agent v0 and eval harness |  | - | - | - | - |
+| 18.9 Live run (owner): traffic, live eval on 30 incidents, teardown |  | - | - | - | - |
+| 18.10 Eval report, handoff pack, demo, engagement report |  | - | - | - | - |
+| 18.11 Well-Architected pass + ADR |  | - | - | - | - |
 
 ## ADRs
 
@@ -275,4 +292,5 @@ never fail the check. Only PRs named in Phases.md appear here.
 | [0027](adr/0027-public-showcase.md) Public showcase: a published metrics snapshot on the standing edge, with Databricks as a partner column | Accepted | 2026-11-20 | [2026-11-20-public-showcase.md](plans/2026-11-20-public-showcase.md) |
 | [0028](adr/0028-databricks-free-edition.md) Databricks Free Edition as the partner workspace and presentation layer | Accepted | 2026-11-20 | [2026-11-20-databricks-free-edition-showcase.md](plans/2026-11-20-databricks-free-edition-showcase.md) |
 | [0029](adr/0029-platform-traceability.md) Platform-development traceability | Accepted | 2026-11-20 | [2026-11-20-databricks-free-edition-showcase.md](plans/2026-11-20-databricks-free-edition-showcase.md) |
-| [0030](adr/0030-launch-day.md) Launch day: a second event family and a per-session delivery edge | Proposed | - | [2026-11-25-launch-day-decision.md](plans/2026-11-25-launch-day-decision.md) |
+| [0030](adr/0030-launch-day.md) Launch day: a second event family and a per-session delivery edge | Accepted | 2026-11-28 | [2026-11-25-launch-day-decision.md](plans/2026-11-25-launch-day-decision.md) |
+| [0031](adr/0031-fde-engagement-program.md) The FDE engagement program | Accepted | 2026-11-30 | [2026-11-27-fde-engagements.md](plans/2026-11-27-fde-engagements.md) |

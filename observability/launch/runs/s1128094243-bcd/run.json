@@ -1,0 +1,23 @@
+{
+  "run_id": "s1128094243-bcd",
+  "scenario": "bcd",
+  "minutes": 90,
+  "hold": true,
+  "window_start_ms": 1795859612933,
+  "window_end_ms": 1795863548618,
+  "planned_gb": "356.902",
+  "budget_bytes": 390377540153,
+  "release_at_epoch": 1795862824,
+  "k6_requests": 1005321,
+  "k6_requests_by_type": {
+    "build": 4510,
+    "patch": 808,
+    "licence": 1000002,
+    "manifest": 1
+  },
+  "k6_complete": true,
+  "curl_requests": 4,
+  "cloudwatch_bytes_downloaded": 330146601092,
+  "cloudwatch_bytes_last": 330146601092,
+  "cdn_logs_collected": true
+}

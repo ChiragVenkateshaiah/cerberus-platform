@@ -24,7 +24,7 @@ called from `dev-standing` (PR 10.4b).
 | `CerberusRunFailed` | the newest run did not succeed | `page` | 2m |
 | `CerberusDataQualityErrors` | the newest run had data-quality errors above 0 | `ticket` | 2m |
 | `CerberusRunNeverReported` | a run started more than 1 hour ago and no run has finished since | `page` | 0s |
-| `CerberusErrorBudgetBurn` | more than 5% of runs in 90 days failed, with at least 5 runs | `ticket` | 0s |
+| `CerberusErrorBudgetBurn` | at least 2 runs failed in the last 30 days and more than 5% of runs failed | `ticket` | 0s |
 | `CerberusAlertPathCheck` | `make status-smoke ARGS=--send` wrote a smoke sample in the last 10 minutes | `info` | 0s |
 
 - Each expression contains query-set entries from
@@ -55,6 +55,22 @@ It needs Docker and nothing else: no AWS, no network (the containers run with
 `amtool check-config` from images pinned by digest. CI runs the same checks in
 the job `alert-rules` of `.github/workflows/code-ci.yml`. The Python checks are
 in `console/tests/test_alert_rules.py`.
+
+## Check that the rules evaluate (owner)
+
+```
+make alerts-health
+```
+
+Run it after each `make standing-apply` that changes the rules, and when an
+alert you expected did not come. It is read-only. It signs two GETs to AMP
+(`api/v1/rules`, `api/v1/alerts`) and prints each rule with `health`, `state` and
+`lastError`, then the firing alerts. Exit 0 and "all rules ok" mean every rule
+in `status.rules.yaml` is loaded and evaluates. A non-zero exit means a rule is
+not `ok`, has a `lastError`, is missing or extra, or no rule group is loaded.
+It needs the root paste of `aps:ListRules` and `aps:ListAlerts`
+([iam/cerberus-admin/README.md](../../iam/cerberus-admin/README.md)); before
+the paste it stops with HTTP 403.
 
 ## The email
 
