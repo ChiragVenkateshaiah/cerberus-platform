@@ -159,6 +159,15 @@ entries. That was a deliberate constraint from the 2026-08-03 re-scope.
   settings on and `BucketOwnerEnforced` object ownership.
 - **Immutable bronze:** append-only and versioned, so silver and gold can
   always be rebuilt (ADR 0002). This is the platform's recovery story.
+  Note (2026-12-03): the raw `payments/` prefix is unchanged. Under the
+  rebuildable generated prefixes (`payments_bulk/`, `downloads_bulk/`) a
+  lifecycle rule now expires non-current versions after 7 days
+  (ADR 0018, ADR 0030 Decision 10). Current objects are never expired.
+  The recovery backstop for old versions on these two prefixes is now 7
+  days; before, they were kept until removed by hand. The deletion on
+  apply is permanent and happens by S3 lifecycle within about 1 to 2 days
+  of the CI apply. Measured on 2026-12-02 under `payments_bulk/`: 4,721
+  non-current versions (300.97 GiB) and 27,068 delete markers.
 - **Synthetic data only.** No real PII or card data ever enters the
   platform (ADR 0003). That bounds the impact of every residual risk
   below.
