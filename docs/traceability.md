@@ -237,10 +237,10 @@ never fail the check. Only PRs named in Phases.md appear here.
 | 17.4 Session tooling: scenarios, k6 scripts, byte guard, `launch-*` Make targets (built 2026-11-25, #199; proven live only in 17.6) | x | - | - | #199 17.4: launch session tooling, byte guards, ledger and scenarios (2026-11-25) | - |
 | 17.5 Silver job `promote_downloads_spark.py`, `launch-exercise`, dbt `marts/downloads/` and the data-quality suite (built 2026-11-25, #197 and… | x | - | - | #197 17.5a: downloads catalog tables and grants (2026-11-25)<br>#198 17.5b: downloads silver, launch exercise, marts and data quality (2026-11-25) | - |
 | 17.6 Live runs (owner): smoke, then pre-load, release, probe and the 100M-event telemetry; `launch-check` shows 0 resources (Run A | x | - | - | #221 17.6c: launch run records (Run A, B–D, Run D verdict, 1M/100M exercises) (2026-11-28) | - |
-| 17.7 Results document and charts, every number traced to a run record (results doc not written). |  | - | - | - | - |
+| 17.7 Results document and charts, every number traced to a run record | x | - | - | #242 17.7: the Launch Day results document, real extracts, and a pull that fits the row cap (2026-12-02) | - |
 | 17.8 LinkedIn article, owner publishes by Sun 2026-11-29 (draft #205; article scheduled 2026-11-30 08:30 IST) | x | - | - | #205 17.8: article draft and runbook update (2026-11-26) | - |
 | 17.9 Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer lags about a day. | x | - | - | #240 End of day 2026-12-02: 9.4, 10.2 lineage, 14.3, and the 17.9 Cost Explorer read (2026-12-02) | - |
-| 17.10 Well-Architected pass + ADR 0033 ADR 0033 Proposed 2026-12-02 (plan: docs/plans/2026-12-02-adr-0033-phase-17-well-architected.md); the… |  | [0033](adr/0033-phase-17-well-architected-review.md) Phase 17 Well-Architected review | [2026-12-02-adr-0033-phase-17-well-architected.md](plans/2026-12-02-adr-0033-phase-17-well-architected.md) | - | - |
+| 17.10 Well-Architected pass + ADR 0033 ADR 0033 filed Proposed in #241 (plan: docs/plans/2026-12-02-adr-0033-phase-17-well-architected.md) and | x | [0033](adr/0033-phase-17-well-architected-review.md) Phase 17 Well-Architected review | [2026-12-02-adr-0033-phase-17-well-architected.md](plans/2026-12-02-adr-0033-phase-17-well-architected.md) | #241 ADR 0033: Phase 17 (Launch Day) Well-Architected review, Proposed (stacks on #240) (2026-12-02) | - |
 
 ## Phase 18 — Engagement E1: RTR participant readiness
 
@@ -295,4 +295,4 @@ never fail the check. Only PRs named in Phases.md appear here.
 | [0030](adr/0030-launch-day.md) Launch day: a second event family and a per-session delivery edge | Accepted | 2026-11-28 | [2026-11-25-launch-day-decision.md](plans/2026-11-25-launch-day-decision.md) |
 | [0031](adr/0031-fde-engagement-program.md) The FDE engagement program | Accepted | 2026-11-30 | [2026-11-27-fde-engagements.md](plans/2026-11-27-fde-engagements.md) |
 | [0032](adr/0032-e1-rtr-participant-readiness.md) E1: RTR participant readiness for Kelvora Digital Bank (fictional) | Proposed | - | [2026-12-02-e1-rtr-design-adr.md](plans/2026-12-02-e1-rtr-design-adr.md) |
-| [0033](adr/0033-phase-17-well-architected-review.md) Phase 17 Well-Architected review | Proposed | - | [2026-12-02-adr-0033-phase-17-well-architected.md](plans/2026-12-02-adr-0033-phase-17-well-architected.md) |
+| [0033](adr/0033-phase-17-well-architected-review.md) Phase 17 Well-Architected review | Accepted | - | [2026-12-02-adr-0033-phase-17-well-architected.md](plans/2026-12-02-adr-0033-phase-17-well-architected.md) |

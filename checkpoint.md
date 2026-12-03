@@ -8,23 +8,20 @@ pointer._
 
 ## Current phase
 
-**As of 2026-12-02:** Phase 17 (Launch Day) runs are done and ADR 0030 is
-Accepted (#222). Open in Phase 17: 17.7 (the results document; the renderer
-`launch/results_render.py` works, but 20 figures read "not measured" until the
-owner runs the read-only Athena pull `make launch-pull-results`; the cost pull
-`make launch-pull-cost` ran on 2026-12-02) and 17.10 (Well-Architected pass +
-ADR 0033). 17.9 is done: Cost Explorer shows $4.17 above the pre-launch
-baseline (November total $15.38) against the $25 stop rule. ADR 0031 (Accepted 2026-11-30)
-set the engagement selection rule: Phase 18 (E1, RTR participant readiness)
-is the next build line; 9.6, 9.7, 11.2b onward, 12, 13, 15, 16.3 and 16.4 are
-parked; 9.4 continues. Phase 9: 9.4b merged (#218); 9.4c (#219, draft) and
-its finish (#238) wait for the owner's desktop and phone preview. Phase 10:
-the 30-day switch, `make slo` and `make alerts-health` merged 2026-11-29
-(#226, #228, #229); the L1 extractor (#237) and L2a hook (#239) are open PRs;
-the root paste for the new AMP actions, the live checks (10.6) and L2b are
-left. Phase 14: 14.3a, 14.3b-1 and 14.3c merged; 14.3b-2 and 14.3b-3 are open
-PRs (#234, #235). ADRs 0001-0031 are Accepted. See
-[Phases.md](Phases.md) for the checklist.
+**As of 2026-12-02 (close-out):** Phase 17 (Launch Day) is complete. 17.7
+merged (#242), 17.9 merged (#240) and ADR 0033 is Accepted in the close-out PR
+(filed Proposed in #241). Milestone 9 `phase-17-launch-day-complete` is saved:
+18 HIGH, 18 MEDIUM, 16 NONE, 5 N/A, identical to milestone 8. ADR 0031
+(Accepted 2026-11-30) set the engagement selection rule: Phase 18 (E1, RTR
+participant readiness) is the next build line; 9.6, 9.7, 11.2b onward, 12, 13,
+15, 16.3 and 16.4 are parked; 9.4 continues. Phase 9: 9.4b merged (#218); 9.4c
+(#219, draft) and its finish (#238) wait for the owner's desktop and phone
+preview. Phase 10: the 30-day switch, `make slo` and `make alerts-health`
+merged 2026-11-29 (#226, #228, #229); the L1 extractor (#237) and L2a hook
+(#239) are open PRs; the root paste for the new AMP actions, the live checks
+(10.6) and L2b are left. Phase 14: 14.3a, 14.3b-1 and 14.3c merged; 14.3b-2
+and 14.3b-3 are open PRs (#234, #235). ADRs 0001-0031 and 0033 are Accepted.
+See [Phases.md](Phases.md) for the checklist.
 
 **Phases 1–8 are all ✅ complete.** Phases 1–7 close the original roadmap;
 Phase 8 was added 2026-10-06 (see [Phases.md](Phases.md) for the subtask
@@ -265,21 +262,15 @@ numbers.
 
 Run `git fetch && git switch main && git pull` first; check `gh pr list`.
 
-1. **Owner, when back at the workstation (nothing here is agent work):**
+1. **Owner, when back at the workstation (nothing here is agent work).**
+   Eight PRs are open:
    - Preview PR #219 (and #238, stacked on it) on a desktop and a phone, then
      merge #238 into `9.4c-journey-page`, then #219 into `main`. A merge of
      #219 publishes the landing page (`console-site.yml`, AWS OIDC).
-   - 17.7: run `make launch-pull-results SESSION="s1127092135-a
-     s1127100843-a s1128041638-bcd s1128094243-bcd"
-     EXERCISE=dl-100000000-20261128t115822z` and `make launch-pull-cost`.
-     Both need the `cerberus-transform` and `cerberus-admin` AWS profiles on
-     that machine (the 2026-12-02 attempt failed with `ProfileNotFound`).
-     `s1128041638-bcd` has a ledger line but no run directory; drop it if it
-     has no gold data. Then the agent runs `make launch-results-render`,
-     sends the result to the reviewer and opens the PR.
-   - 17.9 is done and the AWS Budgets limit is back at $20 (see 2026-12-02).
-   - Review and merge #234, #235, #236 and #237, then retarget #239 to `main`
-     once #237 merges.
+   - Review and merge #237 and #239 (retarget #239 to `main` once #237
+     merges), then #234, #235 and #236.
+   - Review ADR 0034 (#243) and run the Databricks Free Edition one-hour spike.
+   - Phase 17 needs nothing more from the owner (17.7, 17.9 and 17.10 done).
    - Before the 10.6 live runs: `aws iam simulate-principal-policy` for
      `cerberus-admin` on `logs:FilterLogEvents`, `s3:PutObject` and
      `s3:ListBucket` (the L2a hook needs them); a missing grant needs a root
@@ -292,10 +283,8 @@ Run `git fetch && git switch main && git pull` first; check `gh pr list`.
    - 10.2 L2b: remove `OPENLINEAGE_URL` from the orchestration runner task
      definitions in `dev-standing` (a Terraform change; Sonnet review; CI
      applies it). It can start from `main`.
-   - Phase 18: 18.2 ADR 0032 (E1 design, via `/decision`), then 18.3 the
-     discovery brief. E1-Core starts about 2026-12-07.
-   - 17.10: Well-Architected pass via `/decision` (ADR 0033) and milestone
-     `phase-17-launch-day-complete`, after 17.7 and 17.9.
+   - Phase 18: 18.2 ADR 0032 (E1 design, via `/decision`) is next, then 18.3
+     the discovery brief. E1-Core starts about 2026-12-07.
    - 9.2 close-out and the 9.4d tick (after the live check of the new page).
    - Generator profile (owner request, scratchpad only, no repo writes): the
      100M generator took 41 min for 99M events.
@@ -3524,8 +3513,48 @@ Bedrock access check. PRs #176, #186-#213 (merged since 2026-11-22);
   earlier sessions (loops of `until ! pgrep -f "make verify"`, which match
   their own command line and never end) were stopped.
 
+### 2026-12-02 (close-out)
+
+- **Phase 17 closed.** 17.7 merged (#242); ADR 0033 is Accepted in the
+  close-out PR. The order was the owner's: Tool answers, read-back, milestone,
+  then acceptance (the ADR 0030 pattern). ADR 0033 Decision 5 and Consequence 2
+  first said the answers come after acceptance; both were corrected while the
+  ADR was still Proposed.
+- **Retention delete (owner-approved, permanent).** All 2,175 object versions
+  (145.28 GiB; 1,717 non-current, 108.96 GiB) and 9,841 delete markers (12,016
+  deletions) under `downloads_bulk/` in bronze were removed, with a
+  dry-run-by-default script (one-off, not committed). `list-object-versions`
+  shows 0 versions and 0 markers. Unchanged: `downloads_cdn/` 40 current
+  objects, `payments_bulk/` 1,299, `payments/` 287; silver `download_events`
+  100,065,793 rows (Athena count).
+- **Correction to ADR 0033.** The 36.3 GiB (458 objects) figure was current
+  objects only; all versions were 145.28 GiB. At the S3 Standard list price
+  (about $0.023 per GB-month, from memory, unverified) that is about $3.3 a
+  month, nearly all of the roughly $3 headroom (somewhat less, since objects
+  older than 30 days moved to Standard-IA; unverified). The verification
+  changed from "0 objects by `ls`" to "0 versions and 0 delete markers by
+  `list-object-versions`".
+- **Tool.** Five answers got an appended Phase 17 note (owner-approved
+  writes): tracking-change-management, adapt-to-changes, monitor-usage,
+  govern-usage, sus_data. Existing notes, selected choices and risk are
+  unchanged (read back); no selected choice changed, because the candidates
+  were already selected or are not provable from Phase 17 evidence. Milestone 9
+  `phase-17-launch-day-complete` saved 19:06 IST: 18 / 18 / 16 / 5, identical
+  to milestone 8. Before the write the workload also read 18 / 18 / 16 / 5 with
+  last update 2026-11-12, so the Phase 9 (ADR 0026) answers were never written
+  to the Tool. The Run C evidence in the notes is `c-0.json`: 1,001,681 k6
+  requests, 0 failed requests, 0 failed checks.
+- **Lesson (traceability).** The generated traceability record goes stale when
+  PRs merge; regenerate it after merging `main` (`make traceability`), and run
+  `python3 tools/traceability/generate.py --check` before the PR.
+
 ## Notes / blockers
 
+- **Bronze is versioned with no non-current expiry rule (noted 2026-12-02).**
+  A delete under any prefix leaves non-current versions and delete markers, so
+  it needs a version purge (`list-object-versions`, then delete each version
+  and marker). `payments_bulk/` (100.3 GiB current) may carry non-current
+  versions too: unmeasured.
 - **Open as of 2026-12-02:** the Phase 17 launch data is committed (#221).
   `terraform/spikes/` is untracked in the main checkout (ask the owner). The
   `console-edge` root paste is still not done (PR #236 fixes the policy

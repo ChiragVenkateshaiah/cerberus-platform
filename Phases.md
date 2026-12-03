@@ -463,13 +463,14 @@ _Parked under ADR 0031 (Accepted 2026-11-30): 16.3 and 16.4._
       acceptance date
 - [ ] 16.4 Well-Architected pass + ADR
 
-## Phase 17 — Launch Day 🔨
+## Phase 17 — Launch Day ✅
 
 _Added 2026-11-25, numbered 17 so 10–16 keep their numbers; runs ahead of
 9.4/9.6/9.7 by owner decision. Phase 9's open items (9.2 close-out, 9.4, 9.6,
 9.7) pause until Mon 2026-11-30. Budget: owner-approved ceiling $40, stop at
 $25 attributable spend. The plan is
-[docs/plans/2026-11-25-launch-day.md](docs/plans/2026-11-25-launch-day.md)._
+[docs/plans/2026-11-25-launch-day.md](docs/plans/2026-11-25-launch-day.md).
+Complete 2026-12-02._
 
 - [x] 17.0 Phases.md, docs/plan.md and README get Phase 17; the plan is saved
       in `docs/plans/` (done 2026-11-25, #188)
@@ -492,11 +493,8 @@ $25 attributable spend. The plan is
       100M-event telemetry; `launch-check` shows 0 resources (Run A
       2026-11-27; B, C, D and P 2026-11-28; 1M and 100M exercises;
       `launch_check ok`; #221)
-- [ ] 17.7 Results document and charts, every number traced to a run record
-      (results doc not written). The renderer exists (`make
-      launch-results-render`); it needs the owner-run read-only pulls
-      (`make launch-pull-results`, `make launch-pull-cost`) first, and
-      without them 20 figures read "not measured"
+- [x] 17.7 Results document and charts, every number traced to a run record
+      (#242; the document, six charts and the real extracts are merged)
 - [x] 17.8 LinkedIn article, owner publishes by Sun 2026-11-29
       (draft #205; article scheduled 2026-11-30 08:30 IST)
 - [x] 17.9 Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer
@@ -512,10 +510,12 @@ $25 attributable spend. The plan is
       Budgets limit (`My Monthly Cost Budget`) was set back from $40 to $20 on
       2026-12-02; its three alerts (75% and 100% actual, 100% forecast) are
       unchanged
-- [ ] 17.10 Well-Architected pass + ADR 0033
-      ADR 0033 Proposed 2026-12-02 (plan:
-      docs/plans/2026-12-02-adr-0033-phase-17-well-architected.md); the
-      milestone is saved after 17.7 merges
+- [x] 17.10 Well-Architected pass + ADR 0033
+      ADR 0033 filed Proposed in #241 (plan:
+      docs/plans/2026-12-02-adr-0033-phase-17-well-architected.md) and
+      Accepted 2026-12-02 in the Phase 17 close-out PR; milestone 9
+      `phase-17-launch-day-complete` saved 2026-12-02, counts 18 / 18 / 16 / 5
+      unchanged
 
 ## Phase 18 — Engagement E1: RTR participant readiness ⬜
 
