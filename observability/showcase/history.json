@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-30T08:46:26Z",
+  "generated_at": "2026-12-02T02:53:02Z",
   "phases": [
     {
       "number": 0,
@@ -90,7 +90,7 @@
     {
       "number": 17,
       "title": "Launch Day",
-      "status": "in progress"
+      "status": "complete"
     },
     {
       "number": 18,
@@ -1161,6 +1161,20 @@
             "title": "9.4 step 8b: publish the landing page to the console edge",
             "date": "2026-11-12",
             "merge": "8666cde"
+          },
+          {
+            "number": 218,
+            "title": "9.4b: journey data for the three featured runs",
+            "date": "2026-12-02",
+            "merge": "ff395b2"
+          },
+          {
+            "number": 219,
+            "pending": true
+          },
+          {
+            "number": 238,
+            "pending": true
           }
         ],
         "runs": []
@@ -1281,6 +1295,14 @@
             "title": "10.2d: the preflight simulates aps:RemoteWrite on a workspace ARN",
             "date": "2026-11-27",
             "merge": "fe5fb12"
+          },
+          {
+            "number": 237,
+            "pending": true
+          },
+          {
+            "number": 239,
+            "pending": true
           }
         ],
         "runs": []
@@ -1322,6 +1344,24 @@
             "title": "10.4/10.5: ADR 0021 amendment, 30-day windows in AMP, SLO 1 from run records (Proposed)",
             "date": "2026-11-28",
             "merge": "1d86c8e"
+          },
+          {
+            "number": 226,
+            "title": "10.4/10.5: 30-day windows in AMP and a 31-day cap guard (ADR 0021 amendment, step 1)",
+            "date": "2026-11-29",
+            "merge": "70a5808"
+          },
+          {
+            "number": 228,
+            "title": "10.4: make slo, SLO 1 from the run records (ADR 0021 amendment, step 3)",
+            "date": "2026-11-29",
+            "merge": "37122fd"
+          },
+          {
+            "number": 229,
+            "title": "10.4: make alerts-health and the aps:ListRules grant (ADR 0021 amendment, step 4)",
+            "date": "2026-11-29",
+            "merge": "7a19c38"
           }
         ],
         "runs": []
@@ -1334,9 +1374,7 @@
       "title": "Terminal status view (`make status`) from the named query set (same code as `cerberus status`)",
       "checked": false,
       "links": {
-        "adr": [
-          "0021"
-        ],
+        "adr": [],
         "plan": [],
         "pr": [
           {
@@ -1352,10 +1390,10 @@
             "merge": "6240f90"
           },
           {
-            "number": 214,
-            "title": "10.4/10.5: ADR 0021 amendment, 30-day windows in AMP, SLO 1 from run records (Proposed)",
-            "date": "2026-11-28",
-            "merge": "1d86c8e"
+            "number": 226,
+            "title": "10.4/10.5: 30-day windows in AMP and a 31-day cap guard (ADR 0021 amendment, step 1)",
+            "date": "2026-11-29",
+            "merge": "70a5808"
           }
         ],
         "runs": []
@@ -1378,6 +1416,14 @@
             "title": "10.6: plan for the pipeline status live check",
             "date": "2026-11-27",
             "merge": "e407948"
+          },
+          {
+            "number": 237,
+            "pending": true
+          },
+          {
+            "number": 239,
+            "pending": true
           }
         ],
         "runs": []
@@ -1596,10 +1642,12 @@
     {
       "id": "13.1",
       "phase": 13,
-      "title": "ADR: streaming design (Kafka on start/stop EC2, bronze prefix, delivery guarantees, Airflow or not)",
+      "title": "ADR: streaming design (Kafka on start/stop EC2, bronze prefix, delivery guarantees, Airflow or not) Note (ADR 0033): the Launch Day…",
       "checked": false,
       "links": {
-        "adr": [],
+        "adr": [
+          "0033"
+        ],
         "plan": [],
         "pr": [],
         "runs": []
@@ -1648,10 +1696,12 @@
     {
       "id": "13.5",
       "phase": 13,
-      "title": "Silver job and data-quality suite cover the streaming prefix",
+      "title": "Silver job and data-quality suite: one silver job across payments, downloads and streaming (ADR 0033 hand-off; ADR 0032 decides first)",
       "checked": false,
       "links": {
-        "adr": [],
+        "adr": [
+          "0033"
+        ],
         "plan": [],
         "pr": [],
         "runs": []
@@ -1739,7 +1789,34 @@
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 227,
+            "title": "14.3a: fail-closed replay scorer, three-way split, circularity note",
+            "date": "2026-11-29",
+            "merge": "3c700c3"
+          },
+          {
+            "number": 230,
+            "title": "14.3b-1: the offline threshold sweep for the replay evaluation",
+            "date": "2026-11-29",
+            "merge": "2558314"
+          },
+          {
+            "number": 231,
+            "title": "14.3c: make agent-eval, stored-answer scoring and the verify and CI check",
+            "date": "2026-11-29",
+            "merge": "7772745"
+          },
+          {
+            "number": 234,
+            "pending": true
+          },
+          {
+            "number": 235,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2148,12 +2225,17 @@
     {
       "id": "17.7",
       "phase": 17,
-      "title": "Results document and charts, every number traced to a run record (results doc not written)",
-      "checked": false,
+      "title": "Results document and charts, every number traced to a run record",
+      "checked": true,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 242,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2182,11 +2264,16 @@
       "id": "17.9",
       "phase": 17,
       "title": "Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer lags about a day.",
-      "checked": false,
+      "checked": true,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 240,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2194,12 +2281,21 @@
     {
       "id": "17.10",
       "phase": 17,
-      "title": "Well-Architected pass + ADR 0033",
-      "checked": false,
+      "title": "Well-Architected pass + ADR 0033 ADR 0033 filed Proposed in #241 (plan: docs/plans/2026-12-02-adr-0033-phase-17-well-architected.md) and",
+      "checked": true,
       "links": {
-        "adr": [],
-        "plan": [],
-        "pr": [],
+        "adr": [
+          "0033"
+        ],
+        "plan": [
+          "docs/plans/2026-12-02-adr-0033-phase-17-well-architected.md"
+        ],
+        "pr": [
+          {
+            "number": 241,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2250,10 +2346,12 @@
     {
       "id": "18.2",
       "phase": 18,
-      "title": "ADR 0032: E1 design (via `/decision`)",
+      "title": "ADR 0032: E1 design (via `/decision`) Note (ADR 0033): decides the Launch Day envelope and the silver job (a third separate job, or one…",
       "checked": false,
       "links": {
-        "adr": [],
+        "adr": [
+          "0033"
+        ],
         "plan": [],
         "pr": [],
         "runs": []
@@ -2659,6 +2757,15 @@
       "legacy": false
     },
     {
+      "number": "0033",
+      "file": "0033-phase-17-well-architected-review.md",
+      "title": "Phase 17 Well-Architected review",
+      "status": "Accepted",
+      "accepted": null,
+      "plan": "docs/plans/2026-12-02-adr-0033-phase-17-well-architected.md",
+      "legacy": false
+    },
+    {
       "number": "0034",
       "file": "0034-databricks-platform-evaluation.md",
       "title": "Where the Databricks platform earns its place: a scored Free Edition evaluation",
@@ -2946,6 +3053,12 @@
       "merge": "1d86c8e"
     },
     {
+      "number": 218,
+      "title": "9.4b: journey data for the three featured runs",
+      "date": "2026-12-02",
+      "merge": "ff395b2"
+    },
+    {
       "number": 221,
       "title": "17.6c: launch run records (Run A, B–D, Run D verdict, 1M/100M exercises)",
       "date": "2026-11-28",
@@ -2956,6 +3069,42 @@
       "title": "ADR 0030: Proposed → Accepted, with the acceptance record",
       "date": "2026-11-28",
       "merge": "857532c"
+    },
+    {
+      "number": 226,
+      "title": "10.4/10.5: 30-day windows in AMP and a 31-day cap guard (ADR 0021 amendment, step 1)",
+      "date": "2026-11-29",
+      "merge": "70a5808"
+    },
+    {
+      "number": 227,
+      "title": "14.3a: fail-closed replay scorer, three-way split, circularity note",
+      "date": "2026-11-29",
+      "merge": "3c700c3"
+    },
+    {
+      "number": 228,
+      "title": "10.4: make slo, SLO 1 from the run records (ADR 0021 amendment, step 3)",
+      "date": "2026-11-29",
+      "merge": "37122fd"
+    },
+    {
+      "number": 229,
+      "title": "10.4: make alerts-health and the aps:ListRules grant (ADR 0021 amendment, step 4)",
+      "date": "2026-11-29",
+      "merge": "7a19c38"
+    },
+    {
+      "number": 230,
+      "title": "14.3b-1: the offline threshold sweep for the replay evaluation",
+      "date": "2026-11-29",
+      "merge": "2558314"
+    },
+    {
+      "number": 231,
+      "title": "14.3c: make agent-eval, stored-answer scoring and the verify and CI check",
+      "date": "2026-11-29",
+      "merge": "7772745"
     },
     {
       "number": 232,

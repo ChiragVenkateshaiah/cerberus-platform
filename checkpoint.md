@@ -8,21 +8,20 @@ pointer._
 
 ## Current phase
 
-**As of 2026-11-29:** Phase 17 (Launch Day) runs are done and ADR 0030 is
-Accepted (#222). Phase 17: 17.0 to 17.6 and 17.8 are ticked; open are 17.7
-(results document, not written), 17.9 (Cost Explorer read, Tue 2026-12-01,
-then the budget alert back from $40 to $20) and 17.10 (Well-Architected
-pass + ADR 0033). Run A `s1127100843-a` passed 2026-11-27; B, C, D and the
-probe P passed 2026-11-28 (`s1128094243-bcd`, Run D PASS on both meters);
-the 1M and 100M telemetry exercises passed data quality after #212 and #220;
-`launch_check ok`; ledger $6.63 of the $25 stop rule. The article is
-scheduled on LinkedIn for Mon 2026-11-30 08:30 IST; README and the GitHub
-profile card were refreshed for it (#223, profile PR #1). Phase 9's open
-items (9.2 close-out, 9.4, 9.6, 9.7) resume from Mon 2026-11-30. Phase 10:
-the ADR 0021 30-day-window amendment is Accepted (#214) but not built;
-10.6 live runs not done. Phase 14: 14.2 merged, 14.3a branch not merged,
-Bedrock access confirmed. ADRs 0001-0030 are Accepted. See
-[Phases.md](Phases.md) for the checklist.
+**As of 2026-12-02 (close-out):** Phase 17 (Launch Day) is complete. 17.7
+merged (#242), 17.9 merged (#240) and ADR 0033 is Accepted in the close-out PR
+(filed Proposed in #241). Milestone 9 `phase-17-launch-day-complete` is saved:
+18 HIGH, 18 MEDIUM, 16 NONE, 5 N/A, identical to milestone 8. ADR 0031
+(Accepted 2026-11-30) set the engagement selection rule: Phase 18 (E1, RTR
+participant readiness) is the next build line; 9.6, 9.7, 11.2b onward, 12, 13,
+15, 16.3 and 16.4 are parked; 9.4 continues. Phase 9: 9.4b merged (#218); 9.4c
+(#219, draft) and its finish (#238) wait for the owner's desktop and phone
+preview. Phase 10: the 30-day switch, `make slo` and `make alerts-health`
+merged 2026-11-29 (#226, #228, #229); the L1 extractor (#237) and L2a hook
+(#239) are open PRs; the root paste for the new AMP actions, the live checks
+(10.6) and L2b are left. Phase 14: 14.3a, 14.3b-1 and 14.3c merged; 14.3b-2
+and 14.3b-3 are open PRs (#234, #235). ADRs 0001-0031 and 0033 are Accepted.
+See [Phases.md](Phases.md) for the checklist.
 
 **Phases 1–8 are all ✅ complete.** Phases 1–7 close the original roadmap;
 Phase 8 was added 2026-10-06 (see [Phases.md](Phases.md) for the subtask
@@ -263,64 +262,43 @@ numbers.
 
 Run `git fetch && git switch main && git pull` first; check `gh pr list`.
 
-1. **Phase 17 close-out:**
-   - After the article is live (Mon 2026-11-30 08:30 IST): the owner sends
-     the LinkedIn URL; replace the `<!-- TODO -->` comment in README.md
-     (line 17) with the link, and add the link to Phases.md 17.8.
-   - 17.7 results document (`docs/launch-day-results.md`): every number
-     traced to a run record. Sources: `observability/launch/runs/*`,
-     `release-window.json`, `run-d-verdict.md`, `ledger.jsonl`. Not built
-     yet: `results_pull` `origin_subrun.csv`, `cdn_pops.sql`, the "Two
-     meters" table in `results_render`. The rendered charts go in
-     `docs/img/launch/`.
-   - 17.9 (Tue 2026-12-01): the owner reads Cost Explorer for the launch
-     days; record the billed figure against the ledger's $6.63; the owner
-     sets the AWS Budgets alert back from $40 to $20.
-   - 17.10 after 17.9: Well-Architected pass via `/decision` (ADR 0033)
-     and milestone `phase-17-launch-day-complete`; then mark Phase 17 ✅ in
-     Phases.md, docs/plan.md, README and here.
-   - Generator profile (owner request, week of 2026-11-30, scratchpad
-     only, no repo writes): the 100M generator took 41 min for 99M events.
+1. **Owner, when back at the workstation (nothing here is agent work).**
+   Eight PRs are open:
+   - Preview PR #219 (and #238, stacked on it) on a desktop and a phone, then
+     merge #238 into `9.4c-journey-page`, then #219 into `main`. A merge of
+     #219 publishes the landing page (`console-site.yml`, AWS OIDC).
+   - Review and merge #237 and #239 (retarget #239 to `main` once #237
+     merges), then #234, #235 and #236.
+   - Review ADR 0034 (#243) and run the Databricks Free Edition one-hour spike.
+   - Phase 17 needs nothing more from the owner (17.7, 17.9 and 17.10 done).
+   - Before the 10.6 live runs: `aws iam simulate-principal-policy` for
+     `cerberus-admin` on `logs:FilterLogEvents`, `s3:PutObject` and
+     `s3:ListBucket` (the L2a hook needs them); a missing grant needs a root
+     paste. Also the root paste for the new AMP actions, then `make
+     alerts-health` and `make status`.
+   - Disable the visitor account that `make console-check` reports
+     (`enabled_users 1`) within 7 days of its invite.
    - Untracked `terraform/spikes/` in the main checkout: ask the owner.
-2. **Phase 10 (agent work, now unblocked: owner accepted the ADR 0021 amendment, #214):**
-   - Owner accepted the ADR 0021 amendment 2026-11-28 (merged, #214): SLO 1 shown
-     as breached (15 of 17 = 88.2%, trailing 20 runs; failed runs
-     `exercise-20261008T085728Z` and `exercise-20261009T101830Z`), all runs
-     collected, budget alert = at least 2 failed runs and a share over 5%
-     on 30 days. Plan: `docs/plans/2026-11-28-amp-30-day-windows.md`.
-   - Build steps: (1) the 30-day switch and a 31-day cap guard (`queries.py`,
-     `status.json`, rules, dashboard, tests); (2) `make slo`; (3)
-     `aps:ListRules` and `aps:ListAlerts` plus `make alerts-health`.
-   - Later in Phase 10: lineage L1 (extractor) and L2 (hook) for 10.2, then
-     10.6, then 10.7.
-   - Open question: `console-edge` was not root-pasted (the console refused
-     it: "The policy failed legacy parsing", caused by `ApiGatewayStageTags`
-     using `apigateway:TagResource`/`UntagResource`, which are not valid IAM
-     actions). Fix the policy file, then paste.
-   - Do not touch `cerberus status` labels: the local-time/UTC fix is done
-     and tested (`console/tests/test_timezones.py`).
-   - **Owner, Phase 10 (in order, after step 1 is merged):** root paste for
-     the new AMP actions; local apply of the rule group; `make
-     alerts-health`; `make status`; then the 10.6 live runs: first the
-     failed run, then `make exercise ARGS="--generate 1000000
-     --executor-nodes 1 --name live10-6"` (plan: about $0.30-0.60 in
-     total).
-3. **Phase 14 (after Phase 10, ADR 0021 amendment order):**
-   - Bedrock access is confirmed (see 2026-11-28). Still open in ADR 0025:
-     whether Bedrock offers Haiku 5.5 and Sonnet 5.5 in us-east-1, Bedrock
-     prices, and whether AWS credits cover Bedrock spend.
-   - Each Claude model has its own Marketplace product; a new model starts a
-     new subscription on its first call (owner step).
-   - Use `us.` inference profiles, not `global.` (the `global.` call on
-     2026-10-02 ran in ap-southeast-4).
-   - Branch `14.3a-eval-harness` (cca1078): apply the four Sonnet review
-     changes (rename `agents/eval` to `agents/agent_eval` by hand, split
-     "5 of 6", circularity note, harden the scorer), then 14.3b and 14.3c.
-   - The `cerberus-ops-agent` role (Terraform plus the owner's first local
-     apply) comes before any live eval mode. No more Root console calls.
-4. **Phase 9 (resumes Mon 2026-11-30):** 9.4 interactive page rebuild
-   (separate session), the 9.2 live session (disable `console-check` first),
-   9.6 clean-browser live check, 9.7 Tool answers and milestone 9.
+2. **Agent work, no AWS needed:**
+   - 10.2 L2b: remove `OPENLINEAGE_URL` from the orchestration runner task
+     definitions in `dev-standing` (a Terraform change; Sonnet review; CI
+     applies it). It can start from `main`.
+   - Phase 18: 18.2 ADR 0032 (E1 design, via `/decision`) is next, then 18.3
+     the discovery brief. E1-Core starts about 2026-12-07.
+   - 9.2 close-out and the 9.4d tick (after the live check of the new page).
+   - Generator profile (owner request, scratchpad only, no repo writes): the
+     100M generator took 41 min for 99M events.
+3. **Phase 14 (engagement rule, ADR 0031):** 14.3b-2 and 14.3b-3 wait for
+   owner review (#234, #235). The `cerberus-ops-agent` role needs the owner's
+   first local apply before any live eval mode. Still open in ADR 0025:
+   whether Bedrock offers Haiku 5.5 and Sonnet 5.5 in us-east-1, Bedrock
+   prices, and whether AWS credits cover Bedrock spend. Use `us.` inference
+   profiles, not `global.`. Each Claude model has its own Marketplace
+   product. No more Root console calls.
+4. **Parked (ADR 0031):** 9.6, 9.7, 11.2b onward, 12, 13, 15, 16.3 and 16.4.
+   The 2026-12-02 plan for 11.2b (workspace as code in
+   `databricks/showcase/`) is complete in the session notes and can be
+   reused if the owner un-parks it; do not start it without that decision.
 5. **Owner, carried over:** Databricks Free Edition sign-up and the one-hour
    spike (11.2b); worktree cleanup
    (many merged worktrees under `.claude/worktrees/`, ask first). Use tmux
@@ -3483,14 +3461,106 @@ Bedrock access check. PRs #176, #186-#213 (merged since 2026-11-22);
   (1,000,004 licence rows). The pre-load payload is 214.7 GB (50 × 64 ×
   64 MiB); k6 received 215.3 GB with overhead.
 
+### 2026-12-02
+
+- **9.4 (landing page):** 9.4b merged (#218, journey data for the three
+  featured runs). Sonnet review found the file-size guard in `journey.py`
+  untested (the "too-large" case was blank text, so `json.loads` refused it
+  first); the test now uses valid JSON padded past the limit and fails when
+  the guard is removed. 9.4c finish (#238, stacked on #219): the 100M
+  demo-take row is dropped from the run-time chart; the 230.5 s Athena queue
+  time is described as a sum over overlapping queries, not a part of the
+  286.7 s `RunDbt` step; the unsupported "RunDbt would have taken 145-150 s"
+  sentence is removed from `docs/scale-metrics.md` (the record has no
+  per-query timing); the page stat reads "run status: recorded runs
+  succeeded, 15 of 17". 1413 console tests, 85 node tests and the offline
+  `make console-site` build (83 KB) pass. Not verified: the headless
+  browser check and a real phone.
+- **10.2 lineage:** L2a built (#239, stacked on #237): `orchestration/
+  lineage_collect.sh` (dry run by default; `--send` uploads exactly the
+  extractor's keys as `cerberus-admin`) and a fail-open call in
+  `exercise.sh` bounded by `timeout`, so it cannot skip the destroy trap.
+  Review fixes: an account-ID leak in AWS error text (all 12-digit numbers
+  are masked), a key guard pinned to the collector's `_object_key` layout,
+  and ten untested guards now each fail a test when removed. L2b and the live
+  check are not built.
+- **17.7:** the renderer runs but needs the Athena extracts (see Next up).
+- **17.9 (Cost Explorer read, run from the agent session with the owner's
+  OK):** `make launch-pull-cost` wrote
+  `observability/launch/extracts/cost.json` (Usage, credits excluded, 29
+  daily rows). November total $15.38; the pre-launch baseline through
+  2026-11-24 is $11.21 (`launch/cost_baseline.json`), so $4.17 is above it,
+  against the $25 stop rule and the $40 ceiling. The six days 2026-11-25 to
+  2026-11-30 add to $4.167: 0.35, 0.33, 0.74 (Run A day), 1.86 (B, C, D, P
+  and the 100M exercise day), 0.44, 0.44. The standing days cost $0.33 to
+  $0.44, so some of the $4.17 is standing cost, not launch. Run-day
+  drivers: 11-27 S3 $0.32 and EC2-Other $0.22; 11-28 EC2-Other $0.51,
+  Athena $0.47, S3 $0.38. The ledger estimate of $6.63 was higher than the
+  billed figure. Not read: December days (Cost Explorer lags about a day).
+- **Budget reset (owner-approved AWS write):** `My Monthly Cost Budget` was
+  changed from $40 to $20 with `aws budgets update-budget` (only the amount;
+  the three alerts, 75% and 100% actual and 100% forecast, are percentages and
+  follow the limit). The previous definition is not in git; to raise it again
+  for an exception, update the amount the same way.
+- **Decisions and findings:** 11.2b was offered as the next task and found
+  parked by ADR 0031; it was not built. The 9.4c finish runs through a
+  stacked PR because its branch is checked out in the `9.4-showcase-page`
+  worktree.
+- **Environment:** `/tmp` is a 3.6 GB tmpfs. It filled up (a 2.7 GB stale
+  scratchpad from a session of 2026-11-29) and every shell command failed with
+  "Disk quota exceeded"; the owner approved deleting the stale scratchpad
+  contents of two old sessions, which freed it. Thirteen watcher shells from
+  earlier sessions (loops of `until ! pgrep -f "make verify"`, which match
+  their own command line and never end) were stopped.
+
+### 2026-12-02 (close-out)
+
+- **Phase 17 closed.** 17.7 merged (#242); ADR 0033 is Accepted in the
+  close-out PR. The order was the owner's: Tool answers, read-back, milestone,
+  then acceptance (the ADR 0030 pattern). ADR 0033 Decision 5 and Consequence 2
+  first said the answers come after acceptance; both were corrected while the
+  ADR was still Proposed.
+- **Retention delete (owner-approved, permanent).** All 2,175 object versions
+  (145.28 GiB; 1,717 non-current, 108.96 GiB) and 9,841 delete markers (12,016
+  deletions) under `downloads_bulk/` in bronze were removed, with a
+  dry-run-by-default script (one-off, not committed). `list-object-versions`
+  shows 0 versions and 0 markers. Unchanged: `downloads_cdn/` 40 current
+  objects, `payments_bulk/` 1,299, `payments/` 287; silver `download_events`
+  100,065,793 rows (Athena count).
+- **Correction to ADR 0033.** The 36.3 GiB (458 objects) figure was current
+  objects only; all versions were 145.28 GiB. At the S3 Standard list price
+  (about $0.023 per GB-month, from memory, unverified) that is about $3.3 a
+  month, nearly all of the roughly $3 headroom (somewhat less, since objects
+  older than 30 days moved to Standard-IA; unverified). The verification
+  changed from "0 objects by `ls`" to "0 versions and 0 delete markers by
+  `list-object-versions`".
+- **Tool.** Five answers got an appended Phase 17 note (owner-approved
+  writes): tracking-change-management, adapt-to-changes, monitor-usage,
+  govern-usage, sus_data. Existing notes, selected choices and risk are
+  unchanged (read back); no selected choice changed, because the candidates
+  were already selected or are not provable from Phase 17 evidence. Milestone 9
+  `phase-17-launch-day-complete` saved 19:06 IST: 18 / 18 / 16 / 5, identical
+  to milestone 8. Before the write the workload also read 18 / 18 / 16 / 5 with
+  last update 2026-11-12, so the Phase 9 (ADR 0026) answers were never written
+  to the Tool. The Run C evidence in the notes is `c-0.json`: 1,001,681 k6
+  requests, 0 failed requests, 0 failed checks.
+- **Lesson (traceability).** The generated traceability record goes stale when
+  PRs merge; regenerate it after merging `main` (`make traceability`), and run
+  `python3 tools/traceability/generate.py --check` before the PR.
+
 ## Notes / blockers
 
-- **Open as of 2026-11-28:** the Phase 17 launch data in the main
-  checkout is not committed (`observability/launch/ledger.jsonl` and the
-  run directories under `observability/launch/runs/`), and
-  `terraform/spikes/` is untracked. Branch
-  `14.3a-eval-harness` is open (#214 is merged). #176 merged 2026-11-25 (was open on
-  2026-11-22). Not fixed: the standing edge still accepts TLS 1.0 and 1.1.
+- **Bronze is versioned with no non-current expiry rule (noted 2026-12-02).**
+  A delete under any prefix leaves non-current versions and delete markers, so
+  it needs a version purge (`list-object-versions`, then delete each version
+  and marker). `payments_bulk/` (100.3 GiB current) may carry non-current
+  versions too: unmeasured.
+- **Open as of 2026-12-02:** the Phase 17 launch data is committed (#221).
+  `terraform/spikes/` is untracked in the main checkout (ask the owner). The
+  `console-edge` root paste is still not done (PR #236 fixes the policy
+  file). Not fixed: the standing edge still accepts TLS 1.0 and 1.1. The
+  tmpfs `/tmp` can fill from old session scratch directories; check `df -h
+  /tmp` when shell commands fail with "Disk quota exceeded".
 - **Resolved 2026-10-05 (was: open, noted 2026-10-03):** branch
   `phase-7-prometheus-dev-compute` *had* been pushed. PR #47 merged it to
   `main`. The checkout was found on `main` at the start of 2026-10-06.

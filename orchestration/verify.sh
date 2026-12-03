@@ -122,9 +122,9 @@ if [ -d terraform/envs/dev-launch ]; then
     skip "terraform validate (dev-launch)" "terraform not installed"
   fi
   if command -v node >/dev/null 2>&1; then
-    check "launch edge node tests" node --test terraform/modules/launch_edge/function/license.test.mjs terraform/modules/launch_edge/static.test.mjs
+    check "terraform module node tests" node --test terraform/modules/launch_edge/function/license.test.mjs terraform/modules/launch_edge/static.test.mjs terraform/modules/s3_medallion/static.test.mjs
   else
-    skip "launch edge node tests" "node not installed"
+    skip "terraform module node tests" "node not installed"
   fi
 fi
 

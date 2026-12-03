@@ -1,0 +1,2 @@
+run_id,top_isp,top_minute_at,top_gbps,total_minute_at,total_gbps
+synthetic-exercise,synthetic-isp-a,2026-11-19 00:20:00.000,2.500000,2026-11-19 00:20:00.000,5.700000
