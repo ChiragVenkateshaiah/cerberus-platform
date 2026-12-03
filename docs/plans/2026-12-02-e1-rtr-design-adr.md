@@ -114,15 +114,15 @@ standing S3 cost. Removing the old versions raises the headroom.
 
 **C. Agent identity.** C1: reuse `cerberus-ops-agent` in `dev-standing` (Canada
 grants on a standing role, and residue after teardown). C2: a new read-only
-`kelvora-triage-agent` in the customer root, destroyed with the root; this
+`cerberus-kelvora-triage-agent` in the customer root, destroyed with the root; this
 amends ADR 0025 Decision 6 for E1.
 
 ## Recommendation: A3 + B1 + C2
 
 A3 keeps processing in Canada at $0 idle with no new compute, and leaves the
 13.5 debt at two jobs. C2 makes the teardown complete and gives a clear "their
-account" story. The cost is one owner-applied IAM role (S tier, plus the
-escalation question on IAM).
+account" story. The cost is one owner-applied IAM role and one dedicated policy
+(S tier; the IAM escalation question was answered on 2026-12-03, see below).
 
 ## ADR outline
 
@@ -186,6 +186,43 @@ Decisions in short:
    merge, and S3 then expires the existing old versions itself. Sonnet reviews
    it. It must land before the December exception is recorded.
 
+## Owner answers 2026-12-03 (IAM escalation)
+
+1. **Names.** E1 IAM roles live under the existing `cerberus-` namespace: the
+   triage agent is `cerberus-kelvora-triage-agent` (was `kelvora-triage-agent`),
+   the fraud-API execution role and the Lambda function are both
+   `cerberus-kelvora-fraud-api`, and the log groups are
+   `/aws/lambda/cerberus-kelvora-*`. Reason: the admin policy's IamRoleMgmt
+   (create, attach, delete, tag), IamPassRole (to `lambda.amazonaws.com` among
+   others) and Sts AssumeRole statements already match `role/cerberus-*`, so E1
+   adds no new IAM power. The `kelvora-*` alternative would widen role creation
+   to a second prefix. The Glue database stays `kelvora`, the S3 buckets become
+   `cerberus-kelvora-<layer>-<account id>`, and the Athena workgroup is
+   `cerberus_kelvora`.
+2. **Grants.** A dedicated policy `cerberus-admin-e1`, scoped to `ca-central-1`,
+   to the E1 resource names and, where the action supports it, to the tag
+   `engagement=e1`. It is detached from the admin user at teardown (evidence:
+   `aws iam list-attached-user-policies --user-name cerberus-admin` no longer
+   lists it). Its JSON lives under `iam/cerberus-admin/policies/` while E1 runs
+   and is removed at teardown. Measured 2026-12-03 (read-only): the admin user
+   has 9 of 10 managed policies attached (the default quota), so the new policy
+   is the 10th. Owner step before 18.5: request the Service Quotas raise of
+   "Managed policies per user" from 10 to 20 (free); it is not requested yet. No
+   existing policy is above 5,139 of 6,144 characters, so folding in was
+   possible but rejected: it mixes E1 grants into standing policies and leaves
+   them after teardown.
+3. **Review path for 18.5.** A Sonnet security review of the policy JSON,
+   `iam simulate-principal-policy` before and after (the 2026-11-25 pattern), one
+   Opus security pass on the final policy JSON and the agent role (cost accepted
+   by the owner), then the owner pastes at root (auto mode blocks IAM edits).
+   `bedrock:InvokeModel` is granted only to the agent role, on the named
+   inference profile and its destination model ARNs, never to the admin user.
+   `make triage` reaches the role through the existing Sts statement. The policy
+   does not exist yet.
+
+The ADR records these in "IAM answers (2026-12-03)", with two new actions
+(policy detached at teardown; quota raise before 18.5).
+
 ## Amendment to ADR 0025 (to add at acceptance)
 
 ADR 0032 amends ADR 0025 decisions 5 and 6, in part, for E1 only. ADR 0025 is
@@ -195,9 +232,10 @@ line to the Status section of
 
 > Amended by [ADR 0032](../adr/0032-e1-rtr-participant-readiness.md) (Accepted <date>),
 > for E1 only: decision 5 (the trigger is a detector finding through `make
-> triage`, still local) and decision 6 (the identity is `kelvora-triage-agent` in
-> the customer root `envs/customer-kelvora`, not `cerberus-ops-agent`). Decisions
-> 1-4 and 7-10 and the $2 cap are not changed by this ADR.
+> triage`, still local) and decision 6 (the identity is
+> `cerberus-kelvora-triage-agent` in the customer root `envs/customer-kelvora`,
+> not `cerberus-ops-agent`). Decisions 1-4 and 7-10 and the $2 cap are not
+> changed by this ADR.
 
 ADR 0031 already amended decisions 2 and 10. No other ADR changes. The 13.5 and 13.1
 notes are `Phases.md` edits under the ADR 0033 hand-off, already in `main`.
@@ -211,7 +249,8 @@ notes are `Phases.md` edits under the ADR 0033 hand-off, already in `main`.
 - 18.3: brief with a sources table.
 - 18.4: `rtr` generator, sealed truth, dev seed (a determinism test; no truth path
   under the repository).
-- 18.5: customer root and role (S tier; the IAM escalation question; owner O2 first
+- 18.5: customer root, role and `cerberus-admin-e1` policy (S tier; the IAM
+  answers of 2026-12-03 and the review path; quota raise first; owner O2 first
   apply; the plan shows only `ca-central-1`; the `dev-standing` plan has no diff).
 - 18.6: dbt silver and gold, reconciliation, data quality, `residency_check.py`.
 - 18.7: fraud API and k6 script (live in O3).
@@ -231,7 +270,7 @@ plan's Gate 1 needs the rules API and agent v0 to answer one incident. Gate 1 on
 2026-12-12 holds only if, by about 12-06, ADR 0032 design acceptance, the
 precondition PR and the #234 and #235 merges are done. Before 12-12 the owner
 also needs O1 and O2. Acceptance has two stages: design acceptance before 18.5
-(precondition landed, December exception recorded, IAM escalation answered) and
+(precondition landed, December exception recorded, IAM escalation answered on 2026-12-03) and
 outcome evidence at 18.11. The exception is recorded after the precondition
 lands and before the first E1 apply.
 

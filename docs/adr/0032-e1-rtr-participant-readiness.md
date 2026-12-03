@@ -198,21 +198,35 @@ Sustainability touches retention (Decision 5).
   Terraform state metadata is not.
 - Its own bucket resources; the `s3_medallion` module is unchanged, so the
   `dev-standing` plan shows no diff. Buckets: bronze, silver, gold and athena
-  results. All are versioned with SSE-S3 and `force_destroy = true`, with
+  results, named `cerberus-kelvora-<layer>-<account id>`. All are versioned with SSE-S3 and `force_destroy = true`, with
   non-current expiry after 1 day, expired-delete-marker removal, and abort of
   incomplete multipart uploads after 1 day. So a destroy leaves no non-current
   versions.
-- A Glue database `kelvora`. An Athena workgroup with a bytes-scanned cutoff and
-  `force_destroy`, so a destroy removes the workgroup and its query history.
-- Lambda and API log groups are managed in Terraform with 7-day retention. The
+- A Glue database `kelvora`. An Athena workgroup `cerberus_kelvora` with a
+  bytes-scanned cutoff and `force_destroy`, so a destroy removes the workgroup
+  and its query history.
+- The Lambda function and its execution role are both named
+  `cerberus-kelvora-fraud-api`. Lambda and API log groups
+  (`/aws/lambda/cerberus-kelvora-*`) are managed in Terraform with 7-day
+  retention. The
   Lambda uses the Terraform-managed log group, so no log group is auto-created
   and none survives teardown.
 - Every resource is tagged `engagement=e1`.
-- The agent identity is a new read-only role `kelvora-triage-agent` in this
-  root, destroyed with it (option C2). Option C1, reusing `cerberus-ops-agent`,
-  is rejected: Canada grants on a standing role leave residue after teardown.
-  The role is one owner-applied IAM change: S tier, with the escalation question
-  on IAM before 18.5 merges.
+- The agent identity is a new read-only role `cerberus-kelvora-triage-agent` in
+  this root, destroyed with it (option C2). Option C1, reusing
+  `cerberus-ops-agent`, is rejected: Canada grants on a standing role leave
+  residue after teardown. The IAM escalation question was answered by the owner
+  on 2026-12-03 (see "IAM answers (2026-12-03)"):
+  1. Names. The E1 roles, the Lambda function and the log groups live under the
+     existing `cerberus-` namespace, so E1 adds no new IAM power. The `kelvora-*`
+     alternative would widen role creation to a second prefix.
+  2. Grants. A dedicated policy `cerberus-admin-e1`, scoped to `ca-central-1`, to
+     the E1 resource names and, where the action supports it, to the tag
+     `engagement=e1`. It is detached from the admin user at teardown.
+  3. Review. A Sonnet security review, `iam simulate-principal-policy` before and
+     after, one Opus security pass on the final JSON and the agent role, then the
+     owner pastes at root.
+  Evidence: the read-only measurements in "IAM answers (2026-12-03)".
 
 **Decision 6: the residency check.** `residency_check.py` asserts all of these:
 
@@ -264,7 +278,9 @@ Sustainability touches retention (Decision 5).
   write); logs read; `bedrock:InvokeModel` on the named profile and its
   destination model ARNs.
 - Trust: assumed by `cerberus-admin` only, with no CI trust (as ADR 0025
-  Decision 6).
+  Decision 6). `make triage` reaches the role through the existing Sts statement.
+  `bedrock:InvokeModel` is granted only to the agent role, never to the admin
+  user.
 - Trigger: `make triage FINDING=<id>`, local and fail-open.
 
 **Decision 9: the eval (the bar is fixed here, before any live call).**
@@ -336,7 +352,7 @@ Agents; a public endpoint; and 14.4 and 14.6.
 ADR 0032 amends [ADR 0025](0025-ai-operations-agents.md) decisions 5 and 6, in
 part and for E1 only:
 
-- Decision 6 (identity): the E1 identity is `kelvora-triage-agent`, in the
+- Decision 6 (identity): the E1 identity is `cerberus-kelvora-triage-agent`, in the
   customer root, not `cerberus-ops-agent` in `dev-standing`.
 - Decision 5 (trigger): the E1 trigger is a detector finding through
   `make triage`. It is still local and fail-open.
@@ -349,9 +365,51 @@ under the ADR 0033 hand-off.
 
 > Amended by [ADR 0032](0032-e1-rtr-participant-readiness.md) (Accepted <date>),
 > for E1 only: decision 5 (the trigger is a detector finding through `make
-> triage`, still local) and decision 6 (the identity is `kelvora-triage-agent` in
-> the customer root `envs/customer-kelvora`, not `cerberus-ops-agent`). Decisions
-> 1-4 and 7-10 and the $2 cap are not changed by this ADR.
+> triage`, still local) and decision 6 (the identity is
+> `cerberus-kelvora-triage-agent` in the customer root `envs/customer-kelvora`,
+> not `cerberus-ops-agent`). Decisions 1-4 and 7-10 and the $2 cap are not
+> changed by this ADR.
+
+## IAM answers (2026-12-03)
+
+The owner answered the IAM escalation question on 2026-12-03. The policy and the
+role do not exist yet, and the quota raise is not requested yet.
+
+**What the admin policy allowed on 2026-12-03 (read-only measurement).** Every
+statement is scoped to `us-east-1` and to `cerberus-*` names.
+
+- Blocked for E1: S3 buckets (explicit ARNs), Lambda, API Gateway, Glue, Athena
+  and log groups (`us-east-1` ARNs), and `kelvora-*` roles.
+- Allowed for E1: IamRoleMgmt (create, attach, delete, tag), IamPassRole (to
+  `lambda.amazonaws.com` among others) and Sts AssumeRole, all on
+  `role/cerberus-*`.
+
+**What the new policy `cerberus-admin-e1` must cover.** S3 on the E1 buckets, the
+Glue database `kelvora`, the Athena workgroup `cerberus_kelvora`, the Lambda
+function `cerberus-kelvora-fraud-api`, the API Gateway HTTP API, the log groups
+`/aws/lambda/cerberus-kelvora-*`, and tagging read. The exact action list is
+derived in 18.5 from the Terraform and proved by simulation; it is not listed
+here.
+
+**Policy count and size (measured 2026-12-03, read-only).** The admin user has 9
+of 10 managed policies attached (the default quota), so the new policy is the
+10th. Before 18.5 the owner requests a Service Quotas raise of "Managed policies
+per user" from 10 to 20 (free), so no future work is blocked. No existing policy
+is above 5,139 of 6,144 characters, so folding the grants into a standing policy
+was possible. It was rejected: it mixes E1 grants into standing policies and
+leaves them after teardown.
+
+**Teardown.** The policy is detached from the admin user at teardown. The policy
+JSON lives under `iam/cerberus-admin/policies/` while E1 runs and is removed
+from the repository at teardown (not archived).
+
+**Review path for the 18.5 policy and role.**
+
+1. A Sonnet security review of the policy JSON.
+2. `iam simulate-principal-policy` before and after (the 2026-11-25 pattern).
+3. One Opus security pass on the final policy JSON and the agent role (cost
+   accepted by the owner).
+4. The owner pastes the policy at root, because auto mode blocks IAM edits.
 
 ## Consequences
 
@@ -403,6 +461,11 @@ Each action names an owner phase and a trigger.
    action 1. Phase 18. *Trigger:* the PR in action 1 lands.
 9. *Fallback.* If the agent stalls by day 10, the agent and the eval move to
    E1-Plus (the fallback in the ADR 0031 plan). Phase 18.8. *Trigger:* day 10.
+10. *E1 policy detached at teardown.* Owner, with the 18.9 teardown proof: detach
+    `cerberus-admin-e1` from the admin user and remove its JSON from
+    `iam/cerberus-admin/policies/`. *Trigger:* teardown.
+11. *Service Quotas raise 10 to 20.* Owner: request the raise of "Managed
+    policies per user" (free). Not requested yet. *Trigger:* before 18.5.
 
 ## Acceptance evidence (to complete at acceptance)
 
@@ -411,7 +474,7 @@ Acceptance has two stages.
 - **Design acceptance, before 18.5.** Evidence: the precondition PR (bronze
   non-current expiry) has landed; the December exception is recorded in
   [adr-status.md](../adr-status.md); the IAM escalation question for 18.5 is
-  answered. 18.5 builds the role that the ADR 0025 amendment allows, so design
+  answered (2026-12-03). 18.5 builds the role that the ADR 0025 amendment allows, so design
   acceptance must come first.
 - **Outcome evidence, at 18.11.** The rows below close at the 18.11 Well-Architected
   ADR.
@@ -427,6 +490,8 @@ For [adr-status.md](../adr-status.md):
 | Claim | Evidence | State on 2026-12-02 |
 |---|---|---|
 | Design accepted before 18.5 | precondition PR merged; exception recorded in `adr-status.md`; IAM escalation answered | not done |
+| IAM escalation answered | owner answers in "IAM answers (2026-12-03)" | answered 2026-12-03 (decision recorded); the policy review itself happens in 18.5 (Sonnet review, simulation, one Opus pass, owner paste) |
+| E1 policy detached at teardown | `aws iam list-attached-user-policies --user-name cerberus-admin` no longer lists `cerberus-admin-e1`; its JSON is removed from `iam/cerberus-admin/policies/` | not tested |
 | No truth in the data | 18.4 test: bronze keys equal the allowed set (envelope v1 plus pacs subset); `_manifest.json` has no seed or salt | not tested |
 | Resident in Canada | `residency_check.py` output | not tested |
 | Silver and gold correct | dbt and data-quality runs; reconciliation with breaks explained | not tested |
@@ -434,7 +499,7 @@ For [adr-status.md](../adr-status.md):
 | Eval bar | eval report; git order: prompt-freeze commit, owner salt chosen, sealed run, truth hash commit, eval report; bar scored on the first pass | not tested |
 | Spend under the stop | the ledger and the Cost Explorer read | not tested |
 | Old versions expired | `list-object-versions` on `payments_bulk/` after the PR | size measured (300.97 GiB); removal not done |
-| Teardown leaves nothing | `terraform state list` empty; `head-bucket` 404 for each bucket; no `engagement=e1` resource in the tagging API; IAM `get-role` `NoSuchEntity`; `glue get-database kelvora` returns `EntityNotFound`; `athena get-work-group` returns not found; no `/aws/lambda/kelvora*` log groups | not tested |
+| Teardown leaves nothing | `terraform state list` empty; `head-bucket` 404 for each bucket; no `engagement=e1` resource in the tagging API; IAM `get-role` `NoSuchEntity` for `cerberus-kelvora-triage-agent` and `cerberus-kelvora-fraud-api`; `glue get-database kelvora` returns `EntityNotFound`; `athena get-work-group` returns not found for `cerberus_kelvora`; no `/aws/lambda/cerberus-kelvora*` log groups | not tested |
 
 ## Well-Architected
 
