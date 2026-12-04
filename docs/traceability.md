@@ -161,7 +161,7 @@ never fail the check. Only PRs named in Phases.md appear here.
 | Subtask | Done | ADR | Plan | PR | Runs |
 | --- | --- | --- | --- | --- | --- |
 | 11.1 ADR: Databricks Free Edition as the partner workspace and presentation layer; trial and Glue federation re-verified by an amendment before… | x | [0028](adr/0028-databricks-free-edition.md) Databricks Free Edition as the partner workspace and presentation layer | - | #170 ADR 0028 and 0029 (Proposed): Databricks Free Edition, platform traceability (2026-11-20) | - |
-| 11.2 Free Edition |  | [0026](adr/0026-phase-9-well-architected-review.md) Phase 9 Well-Architected review | - | - | - |
+| 11.2 Free Edition |  | [0026](adr/0026-phase-9-well-architected-review.md) Phase 9 Well-Architected review<br>[0034](adr/0034-databricks-platform-evaluation.md) Where the Databricks platform earns its place: a scored Free Edition evaluation | - | - | - |
 | 11.3 Trial preparation: IAM role in `dev-standing`; Terraform for the service credential, connection, external location, foreign catalog and… |  | - | - | - | - |
 | 11.4 Trial: Glue federation live; Databricks SQL reads Cerberus's Iceberg gold with no copy |  | - | - | - | - |
 | 11.5 Measured comparison: same input on both engines, run time and cost per million events. |  | [0027](adr/0027-public-showcase.md) Public showcase: a published metrics snapshot on the standing edge, with Databricks as a partner column | - | - | - |
@@ -237,10 +237,10 @@ never fail the check. Only PRs named in Phases.md appear here.
 | 17.4 Session tooling: scenarios, k6 scripts, byte guard, `launch-*` Make targets (built 2026-11-25, #199; proven live only in 17.6) | x | - | - | #199 17.4: launch session tooling, byte guards, ledger and scenarios (2026-11-25) | - |
 | 17.5 Silver job `promote_downloads_spark.py`, `launch-exercise`, dbt `marts/downloads/` and the data-quality suite (built 2026-11-25, #197 and… | x | - | - | #197 17.5a: downloads catalog tables and grants (2026-11-25)<br>#198 17.5b: downloads silver, launch exercise, marts and data quality (2026-11-25) | - |
 | 17.6 Live runs (owner): smoke, then pre-load, release, probe and the 100M-event telemetry; `launch-check` shows 0 resources (Run A | x | - | - | #221 17.6c: launch run records (Run A, B–D, Run D verdict, 1M/100M exercises) (2026-11-28) | - |
-| 17.7 Results document and charts, every number traced to a run record | x | - | - | #242 17.7: the Launch Day results document, real extracts, and a pull that fits the row cap (2026-12-02) | - |
+| 17.7 Results document and charts, every number traced to a run record | x | - | - | #242 (pending) | - |
 | 17.8 LinkedIn article, owner publishes by Sun 2026-11-29 (draft #205; article scheduled 2026-11-30 08:30 IST) | x | - | - | #205 17.8: article draft and runbook update (2026-11-26) | - |
-| 17.9 Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer lags about a day. | x | - | - | #240 End of day 2026-12-02: 9.4, 10.2 lineage, 14.3, and the 17.9 Cost Explorer read (2026-12-02) | - |
-| 17.10 Well-Architected pass + ADR 0033 ADR 0033 filed Proposed in #241 (plan: docs/plans/2026-12-02-adr-0033-phase-17-well-architected.md) and | x | [0033](adr/0033-phase-17-well-architected-review.md) Phase 17 Well-Architected review | [2026-12-02-adr-0033-phase-17-well-architected.md](plans/2026-12-02-adr-0033-phase-17-well-architected.md) | #241 ADR 0033: Phase 17 (Launch Day) Well-Architected review, Proposed (stacks on #240) (2026-12-02) | - |
+| 17.9 Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer lags about a day. | x | - | - | #240 (pending) | - |
+| 17.10 Well-Architected pass + ADR 0033 ADR 0033 filed Proposed in #241 (plan: docs/plans/2026-12-02-adr-0033-phase-17-well-architected.md) and | x | [0033](adr/0033-phase-17-well-architected-review.md) Phase 17 Well-Architected review | [2026-12-02-adr-0033-phase-17-well-architected.md](plans/2026-12-02-adr-0033-phase-17-well-architected.md) | #241 (pending) | - |
 
 ## Phase 18 — Engagement E1: RTR participant readiness
 
@@ -296,3 +296,4 @@ never fail the check. Only PRs named in Phases.md appear here.
 | [0031](adr/0031-fde-engagement-program.md) The FDE engagement program | Accepted | 2026-11-30 | [2026-11-27-fde-engagements.md](plans/2026-11-27-fde-engagements.md) |
 | [0032](adr/0032-e1-rtr-participant-readiness.md) E1: RTR participant readiness for Kelvora Digital Bank (fictional) | Proposed | - | [2026-12-02-e1-rtr-design-adr.md](plans/2026-12-02-e1-rtr-design-adr.md) |
 | [0033](adr/0033-phase-17-well-architected-review.md) Phase 17 Well-Architected review | Accepted | - | [2026-12-02-adr-0033-phase-17-well-architected.md](plans/2026-12-02-adr-0033-phase-17-well-architected.md) |
+| [0034](adr/0034-databricks-platform-evaluation.md) Where the Databricks platform earns its place: a scored Free Edition evaluation | Proposed | - | [2026-12-02-databricks-platform-evaluation.md](plans/2026-12-02-databricks-platform-evaluation.md) |
