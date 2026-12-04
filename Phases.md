@@ -538,9 +538,10 @@ plan is
 - [ ] 18.2 ADR 0032: E1 design (via `/decision`)
       Note (ADR 0033): decides the Launch Day envelope and the silver job
       (a third separate job, or one shared job) first; then 13.1
+      ADR 0032 Proposed 2026-12-02 (plan: docs/plans/2026-12-02-e1-rtr-design-adr.md)
 - [ ] 18.3 Discovery brief `docs/engagements/e1-rtr/brief.md`
 - [ ] 18.4 `rtr` generator with injected fraud and incidents, sealed truth
-- [ ] 18.5 Customer root `envs/customer-laurentide` in `ca-central-1`
+- [ ] 18.5 Customer root `envs/customer-kelvora` in `ca-central-1`
 - [ ] 18.6 Silver, gold, reconciliation, data quality and residency check
 - [ ] 18.7 Rules fraud API and k6 latency test
 - [ ] 18.8 Triage agent v0 and eval harness
