@@ -13,7 +13,6 @@ from pathlib import Path
 
 import baselines as b
 import generate_rtr as g
-import pytest
 
 CAL = g.HERE.parents[1] / "docs" / "engagements" / "e1-rtr" / "calibration.json"
 FORBIDDEN = ("seed", "salt", "truth")
@@ -46,7 +45,14 @@ def test_calibration_hashes_match_the_current_files():
 def test_calibration_holds_no_seed_salt_or_truth_detail():
     cal = load()
     assert not [k for k in keys(cal) if any(w in k.lower() for w in FORBIDDEN)]
-    assert set(cal) == {"payments", "generator_sha256", "baselines_sha256", "runs", "b0_high_rate"}
+    assert set(cal) == {
+        "payments",
+        "generator_sha256",
+        "baselines_sha256",
+        "runs",
+        "b0_high_rate",
+        "preregistered_met",
+    }
     assert cal["payments"] == g.DEFAULT_PAYMENTS
     counts = {
         "incidents", "clean_windows", "b0_correct", "b1_correct", "high_incidents",
@@ -60,24 +66,41 @@ def test_calibration_holds_no_seed_salt_or_truth_detail():
             assert set(by_reason) == {"no_finding", "wrong_issuer", "start_off"}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="calibration after 3 iterations is outside the ranges (see the plan note); "
-    "strict: this turns into a failure the day the ranges are met, so remove the mark then",
-)
-def test_scores_are_inside_the_ranges_fixed_before_the_first_run():
-    cal = load()
+def recompute_flags(cal):
+    """The pre-registered ranges of the plan note, applied to the recorded scores."""
     runs = cal["runs"]
-    assert set(runs) == {"dev", "cal-1", "cal-2", "cal-3"}
-    assert runs["dev"]["incidents"] == 10 and 3 <= runs["dev"]["b0_correct"] <= 7
+    flags = {"dev_b0_in_3_7": 3 <= runs["dev"]["b0_correct"] <= 7}
+    for name in ("cal-1", "cal-2", "cal-3"):
+        r = runs[name]
+        flags[f"{name}_b0_in_12_21"] = 12 <= r["b0_correct"] <= 21
+        flags[f"{name}_b0_false_at_least_2"] = r["b0_false_findings"] >= 2
+        flags[f"{name}_b1_at_least_24"] = r["b1_correct"] >= 24
+        flags[f"{name}_b1_false_at_most_1"] = r["b1_false_findings"] <= 1
+    flags["b0_high_at_least_90_percent"] = cal["b0_high_rate"] >= 0.9
+    return flags
+
+
+def test_stored_preregistered_flags_equal_the_recomputed_flags():
+    cal = load()
+    assert cal["preregistered_met"] == recompute_flags(cal)
+    assert set(runs_of(cal)) == {"dev", "cal-1", "cal-2", "cal-3"}
+
+
+def runs_of(cal):
+    return cal["runs"]
+
+
+def test_recorded_scores_lie_in_the_observed_envelope():
+    """Recorded results, not acceptance ranges. A regenerated file with other numbers
+    fails here and the change must be explained in the plan note."""
+    runs = load()["runs"]
+    assert runs["dev"]["incidents"] == 10 and runs["dev"]["b0_correct"] == 4
+    assert runs["dev"]["b1_correct"] == 5
     for name in ("cal-1", "cal-2", "cal-3"):
         r = runs[name]
         assert r["incidents"] == 30 and r["clean_windows"] == 5
-        assert 12 <= r["b0_correct"] <= 21, name
-        assert r["b0_false_findings"] >= 2, name
-        assert r["b1_correct"] >= 24, name
-        assert r["b1_false_findings"] <= 1, name
-    assert cal["b0_high_rate"] >= 0.90
+        assert 7 <= r["b0_correct"] <= 13, name
+        assert 18 <= r["b1_correct"] <= 20, name
 
 
 # --- the baselines themselves, on synthetic counts ---------------------------

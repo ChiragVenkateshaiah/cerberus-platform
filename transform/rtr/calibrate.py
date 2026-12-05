@@ -145,6 +145,20 @@ def run_one(name, mode, salt, work: Path, payments: int) -> dict:
     return result
 
 
+def preregistered_flags(report: dict) -> dict:
+    """Whether each pre-registered range of the plan note was met (True or False)."""
+    runs = report["runs"]
+    flags = {"dev_b0_in_3_7": 3 <= runs["dev"]["b0_correct"] <= 7}
+    for name in ("cal-1", "cal-2", "cal-3"):
+        r = runs[name]
+        flags[f"{name}_b0_in_12_21"] = 12 <= r["b0_correct"] <= 21
+        flags[f"{name}_b0_false_at_least_2"] = r["b0_false_findings"] >= 2
+        flags[f"{name}_b1_at_least_24"] = r["b1_correct"] >= 24
+        flags[f"{name}_b1_false_at_most_1"] = r["b1_false_findings"] <= 1
+    flags["b0_high_at_least_90_percent"] = (report["b0_high_rate"] or 0) >= 0.9
+    return flags
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Calibrate the rtr baselines.")
     parser.add_argument("--work", default=str(DEFAULT_WORK))
@@ -169,6 +183,7 @@ def main(argv=None) -> int:
         "runs": runs,
         "b0_high_rate": (sum(r["b0_high_correct"] for r in cal) / high) if high else None,
     }
+    report["preregistered_met"] = preregistered_flags(report)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")

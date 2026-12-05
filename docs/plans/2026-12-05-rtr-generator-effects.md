@@ -124,7 +124,7 @@ Pass 4 against the ranges: dev B0 4 (3-7, met). B0 7, 13, 13 (12-21: cal-1 misse
 false findings 2, 2, 2 (at least 2, met). B1 18, 20, 20 (floor 24: all three miss). B1
 false findings 4, 4, 1 (at most 1: two miss). B0 on high 62.5% (at least 90%: miss). B0 is
 above 21 on no seed. STOP RULE: B1 is below 24 on every cal seed, so pass 4 stops here. No
-tuning was done after it. The strict xfail stays and the hashes are not frozen.
+tuning was done after it. The hashes in `calibration.json` are those of the final files.
 
 Miss reasons (count of incidents; "grade" and "period" each add up to the reason total;
 period = day or night start; median start error in minutes over answers with the right
@@ -177,8 +177,35 @@ for the owner and the design agent. It does not show that an LLM beats well-buil
 or how either performs on real traffic.
 
 
+## Outcome (2026-12-05)
+
+The pre-registered ranges were NOT met on pass 4. Every miss:
+- B1 correct: 18, 20 and 20 of 30 against a floor of 24 (all three cal seeds).
+- B1 false findings: 4, 4 and 1 against at most 1 (cal-1 and cal-2 miss).
+- B0 on cal-1: 7 of 30 against 12-21.
+- B0 on high grade: 15 of 24 = 62.5% against at least 90%.
+Met: dev B0 4 (3-7); B0 cal-2 13 and cal-3 13 (12-21); B0 false findings 2, 2, 2 (at
+least 2); B1 false findings on cal-3 (1). The stop rule fired. The owner decided on
+2026-12-05: record the outcome, keep the ADR 0032 bar, tune no more, change no generator
+code.
+
+- The ADR bar, 24 of 30 and at most 1 false finding, is unchanged. The agent may also miss
+  it.
+- The measured numbers are RECORDED RESULTS, not acceptance ranges. Nothing was re-tuned
+  after seeing them.
+- The E1 claim is: "No rule we built reaches the bar; the eval tests whether the agent
+  beats our best rule (B1 18-20 of 30) and the shipped detector (B0). A published miss is
+  allowed (ADR 0032 Consequences 7)."
+- `calibration.json` stores `preregistered_met` flags (false for each miss above). A test
+  recomputes them from the scores and compares, and another test holds the scores to the
+  observed envelope (B0 cal 7-13, B1 cal 18-20, dev B0 4, dev B1 5). A regenerated file
+  with other numbers fails and must be explained here.
+
 ## Open items
 
-- 18.6 must give the agent named tools for an all-issuer comparison, distinct creditor
-  accounts and a 1-minute series, before the prompt freeze. Without them the decoys D1
-  and D2 cannot be told apart from incidents.
+- For 18.6: the agent needs named tools for an all-issuer comparison, distinct creditor
+  accounts and a 1-minute series, before the prompt freeze. Without them the decoys D1 and
+  D2 cannot be told apart from incidents.
+- For the 18.8 report: publish B0, B1 and the agent on the same 35 investigations (30
+  incidents and 5 clean windows); publish `calibration.json`; include the circularity
+  paragraph above.

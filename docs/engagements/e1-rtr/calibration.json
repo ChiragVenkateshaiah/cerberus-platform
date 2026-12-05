@@ -3,6 +3,22 @@
   "baselines_sha256": "4b5361a9151ff044f6cd93c0f0689b6759706977bdee9fb77a7df8ebf4edb38d",
   "generator_sha256": "57ccc034bbaad81c088d9a508d9825f4a01cb7d58ab73dd156a0532dd0f39eb3",
   "payments": 2000000,
+  "preregistered_met": {
+    "b0_high_at_least_90_percent": false,
+    "cal-1_b0_false_at_least_2": true,
+    "cal-1_b0_in_12_21": false,
+    "cal-1_b1_at_least_24": false,
+    "cal-1_b1_false_at_most_1": false,
+    "cal-2_b0_false_at_least_2": true,
+    "cal-2_b0_in_12_21": true,
+    "cal-2_b1_at_least_24": false,
+    "cal-2_b1_false_at_most_1": false,
+    "cal-3_b0_false_at_least_2": true,
+    "cal-3_b0_in_12_21": true,
+    "cal-3_b1_at_least_24": false,
+    "cal-3_b1_false_at_most_1": true,
+    "dev_b0_in_3_7": true
+  },
   "runs": {
     "cal-1": {
       "b0_correct": 7,
