@@ -2388,12 +2388,17 @@
     {
       "id": "18.3",
       "phase": 18,
-      "title": "Discovery brief `docs/engagements/e1-rtr/brief.md`",
-      "checked": false,
+      "title": "Discovery brief `docs/engagements/e1-rtr/brief.md`.",
+      "checked": true,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 250,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
