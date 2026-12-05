@@ -249,7 +249,7 @@ never fail the check. Only PRs named in Phases.md appear here.
 | 18.0 Plan saved; Phases.md, docs/plan.md and README get Phase 18 | x | - | - | #232 18.0: the FDE engagements plan and the Phase 18 stub (E1, RTR participant readiness) (2026-11-29) | - |
 | 18.1 ADR 0031: the engagement program; amends ADR 0025 (via `/decision`) | x | [0025](adr/0025-ai-operations-agents.md) AI operations agents: rules detect, Claude on Bedrock explains, a human approves<br>[0031](adr/0031-fde-engagement-program.md) The FDE engagement program | - | #233 18.1: ADR 0031, the FDE engagement program (Accepted 2026-11-30) (2026-11-30) | - |
 | 18.2 ADR 0032: E1 design (via `/decision`) Design accepted 2026-12-05 (outcome evidence closes at 18.11). | x | [0032](adr/0032-e1-rtr-participant-readiness.md) E1: RTR participant readiness for Kelvora Digital Bank (fictional)<br>[0033](adr/0033-phase-17-well-architected-review.md) Phase 17 Well-Architected review | [2026-12-02-e1-rtr-design-adr.md](plans/2026-12-02-e1-rtr-design-adr.md) | #245 ADR 0032: E1, RTR participant readiness for Kelvora Digital Bank (fictional), Proposed (2026-12-04)<br>#246 Bronze: expire non-current versions under the generated prefixes only (precondition for ADR 0032) (2026-12-03) | - |
-| 18.3 Discovery brief `docs/engagements/e1-rtr/brief.md`. | x | - | - | - | - |
+| 18.3 Discovery brief `docs/engagements/e1-rtr/brief.md`. | x | - | - | #250 (pending) | - |
 | 18.4 `rtr` generator with injected fraud and incidents, sealed truth |  | - | - | - | - |
 | 18.5 Customer root `envs/customer-kelvora` in `ca-central-1` |  | - | - | - | - |
 | 18.6 Silver, gold, reconciliation, data quality and residency check |  | - | - | - | - |

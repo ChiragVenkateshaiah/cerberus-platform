@@ -2393,7 +2393,12 @@
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 250,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false

@@ -552,7 +552,7 @@ plan is
       `docs/adr-status.md`; the owner raises the Budgets alert to $40 by hand
       on 2026-12-07. The Service Quotas raise (10 to 20 managed policies) is
       not requested yet and is needed before 18.5.
-- [x] 18.3 Discovery brief `docs/engagements/e1-rtr/brief.md`. Brief written 2026-12-05 (#PR pending)
+- [x] 18.3 Discovery brief `docs/engagements/e1-rtr/brief.md`. Brief written 2026-12-05 (#250)
 - [ ] 18.4 `rtr` generator with injected fraud and incidents, sealed truth
 - [ ] 18.5 Customer root `envs/customer-kelvora` in `ca-central-1`
 - [ ] 18.6 Silver, gold, reconciliation, data quality and residency check
