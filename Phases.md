@@ -553,7 +553,10 @@ plan is
       on 2026-12-07. The Service Quotas raise (10 to 20 managed policies) is
       not requested yet and is needed before 18.5.
 - [ ] 18.3 Discovery brief `docs/engagements/e1-rtr/brief.md`
-- [ ] 18.4 `rtr` generator with injected fraud and incidents, sealed truth
+- [x] 18.4 `rtr` generator with injected fraud and incidents, sealed truth
+      Built 2026-12-05 (#251; plan: docs/plans/2026-12-05-rtr-generator-effects.md).
+      The pre-registered calibration ranges were not met after 4 passes; the owner
+      chose to record that and keep the ADR 0032 bar
 - [ ] 18.5 Customer root `envs/customer-kelvora` in `ca-central-1`
 - [ ] 18.6 Silver, gold, reconciliation, data quality and residency check
 - [ ] 18.7 Rules fraud API and k6 latency test
