@@ -1,0 +1,5 @@
+# Same pins as transform/dbt/requirements.txt (checked 2026-12-05: dbt-core 1.12.0 and
+# dbt-athena 1.11.0 in both, so they do not differ). No openlineage-dbt: the owner runs
+# this project from the laptop (make rtr-silver, rtr-gold), not the scheduled pipeline.
+dbt-core==1.12.0
+dbt-athena==1.11.0

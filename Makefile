@@ -312,6 +312,16 @@ rtr-sealed: ## OWNER-RUN, OFFLINE: sealed rtr set; needs E1_SALT in the environm
 	@test -n "$$E1_SALT" -o -f "$$HOME/.cerberus/e1-salt" || { echo "rtr-sealed: set E1_SALT in the environment or write ~/.cerberus/e1-salt"; exit 1; }
 	python3 transform/rtr/generate_rtr.py --mode sealed --run-id "$(RUN_ID)" --out "$(OUT)" --payments $(or $(PAYMENTS),2000000)
 
+# 18.6 (ADR 0032 Decision 4): the E1 silver and gold, a separate dbt project in
+# transform/dbt_rtr. These two targets are offline (no AWS, no credentials). The
+# owner-run AWS targets (rtr-load, rtr-silver, rtr-gold) arrive in PR B and PR C.
+.PHONY: rtr-dbt-parse rtr-dbt-test
+rtr-dbt-parse: ## OFFLINE, no AWS: dbt parse of transform/dbt_rtr with the CI profile, then check the models, tests and silver config in the manifest
+	DBT="uv run --no-project --python 3.12 --with-requirements requirements.txt dbt" transform/dbt_rtr/check_parse.sh
+
+rtr-dbt-test: ## OFFLINE, no AWS: render every transform/dbt_rtr model (is_incremental on and off), parse with sqlglot, and run the Python reference of silver, gold and the data-quality rules on a small generator sample
+	uv run --no-project --python 3.10 --with pytest==9.1.1 --with sqlglot==30.35.0 --with jinja2==3.1.6 --with PyYAML==6.0.3 python -m pytest -q transform/rtr/tests/test_dbt_rtr.py
+
 # 18.5 (ADR 0032 Decision 5): the E1 customer root, human-run, never CI. The
 # root is in ca-central-1; only its state backend is in us-east-1. The plan needs
 # TF_VAR_alert_email, TF_VAR_inference_profile_id, TF_VAR_bedrock_source_region and

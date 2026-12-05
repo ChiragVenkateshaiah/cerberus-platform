@@ -35,6 +35,11 @@ transform/dbt/dbt_packages/
 transform/dbt/logs/
 transform/dbt/.user.yml
 transform/dbt/ci_profiles/.user.yml
+transform/dbt_rtr/target/
+transform/dbt_rtr/dbt_packages/
+transform/dbt_rtr/logs/
+transform/dbt_rtr/.user.yml
+transform/dbt_rtr/ci_profiles/.user.yml
 # profiles.yml is intentionally NOT ignored here -- 1.9 commits it since it
 # holds no secrets, only region/workgroup/bucket/profile-name references
 # (credentials live in the cerberus-transform AWS CLI profile instead).

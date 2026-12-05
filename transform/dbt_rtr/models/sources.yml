@@ -1,0 +1,37 @@
+version: 2
+
+sources:
+  - name: kelvora
+    database: awsdatacatalog
+    schema: kelvora
+    tables:
+      - name: bronze_rtr_events
+        description: >
+          The rtr bronze JSON Lines (ADR 0032 Decision 2) as an external Glue table
+          over s3://<bronze>/rtr_bulk/, partitions run_id and dt (partition
+          projection). The table is Terraform in the customer root and arrives in
+          18.6 PR B (U: not applied yet; these column names are the contract PR B
+          must meet). payload is a struct with the ADR 0032 keys, including the
+          Amendment keys uetr, interbank_settlement_date and purpose_code. The
+          pacs.002 keys status and reason_code are null on a pacs.008.
+          PR B contract (U, not applied yet). Types: event_id, event_family,
+          event_type, run_id and dt are strings. occurred_at and ingested_at are
+          strings in ISO form with Z and 3 fractional digits (2026-11-23T00:00:00.123Z).
+          dt is YYYY-MM-DD. schema_version is an integer. payload is a struct, read with
+          dot access; payload.amount is a string such as '12.34' that silver casts to
+          decimal. status and reason_code exist in the struct and are null on a
+          pacs.008, so the Glue JSON SerDe must tolerate missing struct keys. The
+          run_id and dt partition projection must be satisfied by an in-list of
+          literals (run_id in ('...')). Engine: Athena v3.
+          rtr_load.py checks the files against the manifest before any run_id is
+          passed to dbt, so this model never reads a run that failed the gate.
+        columns:
+          - name: event_id
+          - name: event_family
+          - name: event_type
+          - name: occurred_at
+          - name: ingested_at
+          - name: schema_version
+          - name: payload
+          - name: run_id
+          - name: dt
