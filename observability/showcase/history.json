@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-04T01:20:35Z",
+  "generated_at": "2026-12-05T03:31:28Z",
   "phases": [
     {
       "number": 0,
@@ -1812,11 +1812,15 @@
           },
           {
             "number": 234,
-            "pending": true
+            "title": "14.3b-2: the cerberus-ops-agent role for Bedrock (disabled until the owner sets the profile)",
+            "date": "2026-12-05",
+            "merge": "12f52fc"
           },
           {
             "number": 235,
-            "pending": true
+            "title": "14.3b-3: the capped live Bedrock sweep for the replay evaluation (dry run by default)",
+            "date": "2026-12-05",
+            "merge": "10a11d1"
           }
         ],
         "runs": []
@@ -3150,6 +3154,18 @@
       "title": "18.1: ADR 0031, the FDE engagement program (Accepted 2026-11-30)",
       "date": "2026-11-30",
       "merge": "13bc654"
+    },
+    {
+      "number": 234,
+      "title": "14.3b-2: the cerberus-ops-agent role for Bedrock (disabled until the owner sets the profile)",
+      "date": "2026-12-05",
+      "merge": "12f52fc"
+    },
+    {
+      "number": 235,
+      "title": "14.3b-3: the capped live Bedrock sweep for the replay evaluation (dry run by default)",
+      "date": "2026-12-05",
+      "merge": "10a11d1"
     },
     {
       "number": 240,
