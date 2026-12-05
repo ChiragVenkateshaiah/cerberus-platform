@@ -1,0 +1,110 @@
+{
+  "raw_answer": {
+    "finding": true,
+    "issuer": "p03",
+    "note": "p03 reject rate is 0.083 and rises at the start.",
+    "numbers": [
+      {
+        "cite": "t1:rows.2.reject_rate",
+        "label": "p03 reject rate",
+        "value": 0.083
+      },
+      {
+        "cite": "t2:rows.1.reject_rate",
+        "label": "reject rate at start",
+        "value": 0.09
+      }
+    ],
+    "start": "2026-11-25T09:30Z",
+    "type": "reject_surge"
+  },
+  "schema": 1,
+  "status": "answered",
+  "stop_reason": null,
+  "transcript": [
+    {
+      "args": {},
+      "id": "t1",
+      "name": "window_overview",
+      "result": {
+        "rows": [
+          {
+            "issuer": "p01",
+            "reject_rate": 0.011,
+            "volume": 1200
+          },
+          {
+            "issuer": "p02",
+            "reject_rate": 0.011,
+            "volume": 1200
+          },
+          {
+            "issuer": "p03",
+            "reject_rate": 0.083,
+            "volume": 1200
+          },
+          {
+            "issuer": "p04",
+            "reject_rate": 0.011,
+            "volume": 1200
+          },
+          {
+            "issuer": "p05",
+            "reject_rate": 0.011,
+            "volume": 1200
+          },
+          {
+            "issuer": "p06",
+            "reject_rate": 0.011,
+            "volume": 1200
+          },
+          {
+            "issuer": "p07",
+            "reject_rate": 0.011,
+            "volume": 1200
+          },
+          {
+            "issuer": "p08",
+            "reject_rate": 0.011,
+            "volume": 1200
+          }
+        ]
+      }
+    },
+    {
+      "args": {
+        "issuer": "p03"
+      },
+      "id": "t2",
+      "name": "series",
+      "result": {
+        "issuer": "p03",
+        "rows": [
+          {
+            "minute": "2026-11-25T09:25Z",
+            "reject_rate": 0.011
+          },
+          {
+            "minute": "2026-11-25T09:30Z",
+            "reject_rate": 0.09
+          },
+          {
+            "minute": "2026-11-25T09:35Z",
+            "reject_rate": 0.09
+          },
+          {
+            "minute": "2026-11-25T09:40Z",
+            "reject_rate": 0.09
+          }
+        ]
+      }
+    }
+  ],
+  "usage": {
+    "calls": 3,
+    "cost_usd": 0.0112,
+    "input_tokens": 9100,
+    "output_tokens": 420
+  },
+  "window_id": "w03"
+}

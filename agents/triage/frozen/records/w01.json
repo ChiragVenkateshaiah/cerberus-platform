@@ -1,0 +1,105 @@
+{
+  "raw_answer": {
+    "finding": true,
+    "issuer": "p07",
+    "note": "Effect on p07.",
+    "numbers": [
+      {
+        "cite": "t1:rows.6.reject_rate",
+        "label": "p07 reject rate",
+        "value": 0.064
+      }
+    ],
+    "start": "2026-11-26T13:12Z",
+    "type": "amount_burst"
+  },
+  "schema": 1,
+  "status": "answered",
+  "stop_reason": null,
+  "transcript": [
+    {
+      "args": {},
+      "id": "t1",
+      "name": "window_overview",
+      "result": {
+        "rows": [
+          {
+            "issuer": "p01",
+            "reject_rate": 0.011,
+            "volume": 1200
+          },
+          {
+            "issuer": "p02",
+            "reject_rate": 0.011,
+            "volume": 1200
+          },
+          {
+            "issuer": "p03",
+            "reject_rate": 0.011,
+            "volume": 1200
+          },
+          {
+            "issuer": "p04",
+            "reject_rate": 0.011,
+            "volume": 1200
+          },
+          {
+            "issuer": "p05",
+            "reject_rate": 0.011,
+            "volume": 1200
+          },
+          {
+            "issuer": "p06",
+            "reject_rate": 0.011,
+            "volume": 1200
+          },
+          {
+            "issuer": "p07",
+            "reject_rate": 0.064,
+            "volume": 1200
+          },
+          {
+            "issuer": "p08",
+            "reject_rate": 0.011,
+            "volume": 1200
+          }
+        ]
+      }
+    },
+    {
+      "args": {
+        "issuer": "p07"
+      },
+      "id": "t2",
+      "name": "series",
+      "result": {
+        "issuer": "p07",
+        "rows": [
+          {
+            "minute": "2026-11-26T12:55Z",
+            "reject_rate": 0.011
+          },
+          {
+            "minute": "2026-11-26T13:00Z",
+            "reject_rate": 0.07
+          },
+          {
+            "minute": "2026-11-26T13:12Z",
+            "reject_rate": 0.07
+          },
+          {
+            "minute": "2026-11-26T13:20Z",
+            "reject_rate": 0.07
+          }
+        ]
+      }
+    }
+  ],
+  "usage": {
+    "calls": 3,
+    "cost_usd": 0.0112,
+    "input_tokens": 9100,
+    "output_tokens": 420
+  },
+  "window_id": "w01"
+}

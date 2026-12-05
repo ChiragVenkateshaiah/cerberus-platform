@@ -117,6 +117,21 @@ agent-eval: ## OFFLINE, no AWS: score the agent replay set (14.3), write docs/ev
 	@PYTHONPATH=agents:console uv run --no-project --python 3.12 python -m agent_eval.sweep --write
 	@echo "agent-eval: bar met; wrote docs/eval/report.{md,json} and sweep-report.{md,json}"
 
+# 18.8 (ADR 0032 Decisions 8 to 10): the E1 triage agent, offline core (PR A).
+.PHONY: triage triage-eval-frozen triage-run rtr-windows
+triage: ## LOCAL, fail-open, no AWS in PR A: triage one finding, FINDING=<id> (the Athena tools arrive in 18.8 PR B; see agents/README.md)
+	@PYTHONPATH=agents:console uv run --no-project --python 3.12 python -m triage.triage_cli "$(FINDING)"
+
+triage-eval-frozen: ## OFFLINE, no AWS, no model: replay the 8 synthetic frozen triage fixtures and write docs/eval/triage-frozen-report.{md,json} (byte-stable; CI checks a fresh run equals the committed report)
+	@PYTHONPATH=agents:console uv run --no-project --python 3.12 python -m triage.frozen --write
+
+triage-run: ## DRY RUN by default, no AWS: plan the capped triage run for RUN_ID=<id> (windows from ~/.cerberus/e1-windows); live needs ARGS="--live --max-usd N --profile-id <id> --region <r>", owner only
+	@PYTHONPATH=agents:console uv run --no-project --python 3.12 python -m triage.triage_run --run-id "$(RUN_ID)" $(ARGS)
+
+rtr-windows: ## OFFLINE, no AWS: write the investigation windows (ids and times, no labels) of RUN_ID=<id> from its truth to ~/.cerberus/e1-windows (TRUTH=<file> overrides the truth path)
+	@test -n "$(RUN_ID)" || { echo "rtr-windows: set RUN_ID=<id>"; exit 1; }
+	python3 transform/rtr/rtr_windows.py --run-id "$(RUN_ID)" $(if $(TRUTH),--truth "$(TRUTH)")
+
 .PHONY: status-e2e
 status-e2e: ## OFFLINE, Docker only: push run records to a throwaway Prometheus on 127.0.0.1:9099 and check every status query (10.2c; no AWS)
 	observability/status/e2e.sh

@@ -52,6 +52,14 @@ if [ -d agents/agent_eval ]; then
 else
   skip "agents eval" "not on this branch"
 fi
+# 18.8 (ADR 0032 Decision 9): the triage frozen-sample replay. The fresh report must equal
+# the committed one. Offline: no model, no AWS, no boto3.
+if [ -d agents/triage/frozen ]; then
+  check "triage eval (frozen sample)" bash -c 'export PYTHONPATH=agents:console
+    uv run --no-project --python 3.12 python -m triage.frozen >/dev/null'
+else
+  skip "triage eval (frozen sample)" "not on this branch"
+fi
 check "status tests" uv run --no-project --python 3.12 \
   --with pytest==9.1.1 --with boto3==1.43.67 python -m pytest -q observability/status
 check "slo report tests" uv run --no-project --python 3.12 \
