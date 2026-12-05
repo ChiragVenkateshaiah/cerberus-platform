@@ -94,6 +94,18 @@ def test_agent_policy_has_no_wildcard_action_and_no_bronze():
     assert '"bronze"' not in text
 
 
+def test_agent_results_access_is_prefixed():
+    # Opus security pass 2026-12-05: the agent reads and writes under agent/ only.
+    text = tf_text()["agent.tf"]
+    assert '"${aws_s3_bucket.this["athena_results"].arn}/*"' not in text
+    assert '"${aws_s3_bucket.this["athena_results"].arn}/agent/*"' in text
+    assert '"s3:prefix" = ["agent/*"]' in text
+    # The bucket ARN alone is allowed only in the prefix-conditioned ListBucket
+    # statement, never next to the silver and gold list.
+    silver = re.search(r'Sid\s*=\s*"S3ListSilverGoldResults"(.*?)\n      \},', text, re.S).group(1)
+    assert "athena_results" not in silver
+
+
 def test_agent_trust_is_the_admin_user_only():
     text = tf_text()["agent.tf"]
     trust = re.search(r'resource "aws_iam_role" "triage_agent" \{(.*?)\n\}', text, re.S).group(1)

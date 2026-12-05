@@ -24,9 +24,9 @@ Model risk is framed on OSFI Guideline E-23 (effective 2027-05-01).
 
 ## Constraints
 
-- Data at rest is in `ca-central-1`. Inference runs in US Regions through a
-  cross-Region `us.` profile (Claude Haiku 4.5; no `ca.` profile is known).
-  Prompts are masked. Terraform state metadata for the customer root stays in
+- Data at rest is in `ca-central-1`. Inference runs in a Region that AWS
+  picks from us-east-1, us-east-2, us-west-2 and ca-central-1; it cannot be pinned to
+  Canada (Claude Haiku 4.5, `us.` profile). Inputs are masked aggregates. Terraform state metadata for the customer root stays in
   `us-east-1` (a stated limit).
 - Same AWS account, separate Terraform root `envs/customer-kelvora` and a
   separate read-only agent role. A second account is E2.
@@ -91,7 +91,7 @@ All open. None is ticked.
 | OSFI E-23 effective 2027-05-01 | V | https://www.osfi-bsif.gc.ca/en/guidance/guidance-library/guideline-e-23-model-risk-management-2027 |
 | Bedrock cross-Region inference serves requests from other Regions | V | https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html |
 | Haiku 4.5 `us.` and `global.` profiles used from Canada | V (blog) | https://aws.amazon.com/blogs/machine-learning/accelerate-generative-ai-innovation-in-canada-with-amazon-bedrock-cross-region-inference |
-| No `ca.` Haiku 4.5 profile | U (until the day-1 call) | none |
+| Haiku 4.5 inference Region is picked by AWS from us-east-1, us-east-2, us-west-2 and ca-central-1; it cannot be pinned to Canada | V (AWS Bedrock Haiku 4.5 model card; live `get-inference-profile` denied for `cerberus-admin`, so the day-1 check stays open) | AWS Bedrock Haiku 4.5 model card |
 | RTR ISO 20022 message set used by RTR (payload follows public pacs.008 and pacs.002 only) | U (not read) | none |
 | Kelvora is not a real company name | U (web search of real bank names 2026-12-02; CIPO, OSFI, Payments Canada not reachable) | ADR 0032 Context |
 | AWS and AI token prices; the $17 a month standing forecast | U (not read; forecast) | none |

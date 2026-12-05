@@ -57,7 +57,8 @@
       ],
       "Condition": {
         "StringEquals": {
-          "aws:RequestedRegion": "ca-central-1"
+          "aws:RequestedRegion": "ca-central-1",
+          "aws:ResourceAccount": "<ACCOUNT_ID>"
         }
       }
     },
@@ -88,7 +89,10 @@
         "glue:BatchDeletePartition",
         "glue:GetUserDefinedFunctions",
         "glue:GetPartitionIndexes",
-        "glue:BatchUpdatePartition"
+        "glue:BatchUpdatePartition",
+        "glue:GetDatabases",
+        "glue:GetTableVersions",
+        "glue:DeleteTableVersion"
       ],
       "Resource": [
         "arn:aws:glue:ca-central-1:<ACCOUNT_ID>:catalog",
@@ -116,7 +120,6 @@
         "athena:StartQueryExecution",
         "athena:GetQueryExecution",
         "athena:GetQueryResults",
-        "athena:GetQueryResultsStream",
         "athena:StopQueryExecution",
         "athena:ListQueryExecutions",
         "athena:BatchGetQueryExecution",

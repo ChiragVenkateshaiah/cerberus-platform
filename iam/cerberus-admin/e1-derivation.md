@@ -45,9 +45,9 @@ Each row: what Terraform does, the IAM actions, the ARN shape in the policy.
 | `aws_s3_bucket_lifecycle_configuration` (4) | PutLifecycleConfiguration, GetLifecycleConfiguration; delete uses the Put action | `s3:PutLifecycleConfiguration`, `s3:GetLifecycleConfiguration` | bucket | precedent |
 | data plane (18.6 to 18.9) | object put and get, Athena result writes, dbt table files | `s3:GetObject`, `GetObjectVersion`, `PutObject`, `DeleteObject`, `DeleteObjectVersion`, `AbortMultipartUpload`, `ListMultipartUploadParts`, `ListBucketMultipartUploads` | `arn:aws:s3:::cerberus-kelvora-*-<ACCOUNT_ID>/*` | S3 API docs (U) |
 | `aws_glue_catalog_database` (1) | CreateDatabase (with tags), GetDatabase, GetTags, UpdateDatabase, DeleteDatabase | `glue:CreateDatabase`, `GetDatabase`, `GetTags`, `TagResource`, `UntagResource`, `UpdateDatabase`, `DeleteDatabase` (E1Glue) | `catalog`, `database/kelvora`, `table/kelvora/*`, `userDefinedFunction/kelvora/*` | (U) |
-| Glue DML for dbt (18.6 to 18.9) | Athena DDL and dbt call table and partition APIs with the caller's credentials | `glue:CreateTable`, `GetTable`, `GetTables`, `UpdateTable`, `DeleteTable`, `BatchDeleteTable`, `GetPartition(s)`, `GetPartitionIndexes`, `BatchUpdatePartition`, `BatchGetPartition`, `CreatePartition`, `BatchCreatePartition`, `UpdatePartition`, `DeletePartition`, `BatchDeletePartition`, `GetUserDefinedFunctions` | as above | (U) |
+| Glue DML for dbt (18.6 to 18.9) | Athena DDL and dbt call table and partition APIs with the caller's credentials | `glue:CreateTable`, `GetTable`, `GetTables`, `UpdateTable`, `DeleteTable`, `BatchDeleteTable`, `GetPartition(s)`, `GetPartitionIndexes`, `BatchUpdatePartition`, `GetDatabases`, `GetTableVersions`, `DeleteTableVersion` (added 2026-12-05: dbt-athena may list schemas and Iceberg MERGE uses table versions; all three support the catalog and database ARNs of the reference, so no `*`), `BatchGetPartition`, `CreatePartition`, `BatchCreatePartition`, `UpdatePartition`, `DeletePartition`, `BatchDeletePartition`, `GetUserDefinedFunctions` | as above | (U) |
 | `aws_athena_workgroup` (1) | CreateWorkGroup (with tags), GetWorkGroup, ListTagsForResource, UpdateWorkGroup, DeleteWorkGroup (`force_destroy` sets RecursiveDeleteOption) | `athena:CreateWorkGroup`, `GetWorkGroup`, `UpdateWorkGroup`, `DeleteWorkGroup`, `TagResource`, `UntagResource`, `ListTagsForResource` (E1Athena) | `workgroup/cerberus_kelvora` | (U) whether a recursive delete needs more than `DeleteWorkGroup` |
-| Athena DML (18.6 to 18.9) | StartQueryExecution, GetQueryExecution, GetQueryResults(Stream), StopQueryExecution, ListQueryExecutions, BatchGetQueryExecution, catalog reads | `athena:StartQueryExecution` ... `athena:GetDataCatalog` | `workgroup/cerberus_kelvora`, `datacatalog/AwsDataCatalog` | (U) which catalog reads dbt-athena makes |
+| Athena DML (18.6 to 18.9) | StartQueryExecution, GetQueryExecution, GetQueryResults, StopQueryExecution, ListQueryExecutions, BatchGetQueryExecution, catalog reads | `athena:StartQueryExecution` ... `athena:GetDataCatalog` | `workgroup/cerberus_kelvora`, `datacatalog/AwsDataCatalog` | (U) which catalog reads dbt-athena makes. `GetQueryResultsStream` was dropped for size (owner decision 2026-12-05) (U): dbt-athena is assumed to read results with `GetQueryResults`. If the first run shows AccessDenied, the fix is a reviewed re-paste. |
 | `aws_lambda_function` (1) | CreateFunction, GetFunction, GetFunctionCodeSigningConfig, ListVersionsByFunction, GetRuntimeManagementConfig, ListTags, UpdateFunctionConfiguration, UpdateFunctionCode, TagResource, UntagResource, DeleteFunction | `lambda:CreateFunction` (E1LambdaCreate); the others in E1Lambda; `lambda:GetFunctionConfiguration`, `lambda:GetPolicy`, `lambda:InvokeFunction` for 18.6 to 18.9 | `function:cerberus-kelvora-*` | (U) which of the read calls 5.100.0 makes |
 | `aws_lambda_permission` (1) | AddPermission, GetPolicy, RemovePermission | `lambda:AddPermission` (E1LambdaPermissionApiGateway, pinned to the principal); `lambda:RemovePermission` (in E1Lambda: a remove request has no principal) | same function ARN | (U) |
 | `aws_iam_role` (2), `aws_iam_role_policy` (2) | CreateRole, GetRole, PutRolePolicy, GetRolePolicy, ListRolePolicies, ListAttachedRolePolicies, ListInstanceProfilesForRole, DeleteRolePolicy, DeleteRole; TagRole; PassRole to Lambda at CreateFunction | `IamRoleMgmt`, `IamPassRole` and `Sts` already cover `role/cerberus-*`. New (owner answer 2026-12-05, E1RoleTags): `iam:UntagRole`, `iam:ListRoleTags` on `role/cerberus-kelvora-*` (the reference lists both, resource type `role`) | `arn:aws:iam::<ACCOUNT_ID>:role/cerberus-kelvora-*` (global, no Region) | read from `iam-and-governance.json` |
@@ -71,7 +71,8 @@ Tagging read (`tag:GetResources`) is already in `TagCoverageRead`.
 |---|---|---|
 | `aws:RequestedRegion` = `ca-central-1` | every statement except E1ExecuteApiScore, E1BudgetTags and E1RoleTags (global services, or an ARN with the Region) | Owner answer. S3 needs it most: its ARNs hold no Region. |
 | `s3:LocationConstraint` = `ca-central-1` | E1S3CreateBucket only | Owner answer. The reference lists the key (`s3:locationconstraint`) for CreateBucket. |
-| `aws:RequestTag/engagement` = `e1` | E1LambdaCreate only | The reference supports it for CreateFunction, and `default_tags` send the tag on the create call (U). It is the one create that starts code, so it got the tag condition. |
+| `aws:RequestTag/engagement` = `e1` | E1LambdaCreate only | The reference supports it for CreateFunction, and `default_tags` send the tag on the create call (U). It is the one create that starts code, so it got the tag condition. It is a create-time guard, not an invariant: `lambda:UntagResource` is not conditioned, so the tag can be removed later. |
+| `aws:ResourceAccount` = `<ACCOUNT_ID>` | E1S3Buckets | Opus security pass 2026-12-05. Closes bucket-name squatting at the IAM layer: a bucket with an E1 name that another account owns is not reachable. |
 | `lambda:Principal` = `apigateway.amazonaws.com` | E1LambdaPermissionApiGateway (`AddPermission` only) | Limits `AddPermission` to the one principal the Terraform needs. `RemovePermission` has no principal in its request, so it sits in E1Lambda. |
 
 Where tag conditions are NOT used, and why. Resource tags (`aws:ResourceTag/...`) are
@@ -310,7 +311,7 @@ and expected results are in `README.md` ("E1 policy").
 
 ## Security review (Sonnet) and the Opus questions
 
-Size after the review: 6,064 of 6,144 counted characters (80 spare).
+Size after the review: 6,064 of 6,144 counted characters (80 spare). After the Opus pass (`aws:ResourceAccount` on E1S3Buckets): 6,140 (4 spare) after adding three Glue actions and dropping `athena:GetQueryResultsStream`. `athena:ListWorkGroups` was not added: the standing `AthenaAccount` grant covers it (it has no resource type, so it would need `*`).
 
 Settled by the Sonnet review:
 
@@ -350,3 +351,18 @@ Questions that remain for the Opus pass:
    `CreateBucket` grant here, so it should not.)
 4. Is the `CreateFunction` tag condition worth keeping, given that the tag is not a
    control and a wrong tag blocks a create (U)?
+
+## Opus security pass (2026-12-05): conclusions
+
+Result: CHANGES, no BLOCK.
+
+- No new escalation path. The admin ceiling is already account-admin through
+  `IamRoleMgmt` plus `Sts`; E1 adds nothing to it.
+- Keep the `apigateway:TagResource` and `UntagResource` names (E1ApiGatewayTags).
+  console-edge carries the same names and is live. See the README pre-paste step.
+- No Terraform change for the policy.
+- The four Regions (`us-east-1`, `us-east-2`, `us-west-2`, `ca-central-1`) are
+  granted to the agent as one set: the inference Region cannot be pinned.
+- Applied from the pass: `aws:ResourceAccount` on E1S3Buckets; the standing Sids
+  listed in "Dependencies on standing policies" are frozen by a test
+  (`test_standing_sids_that_e1_depends_on_are_still_present`).

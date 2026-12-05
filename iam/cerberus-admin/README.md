@@ -281,7 +281,7 @@ Lambda `UpdateFunctionCode` and `InvokeFunction`, and `execute-api:Invoke` on
 `s3:*` and no `*` action; the agent role, not the admin, calls Bedrock. Role create
 and `PassRole` for `cerberus-kelvora-*` come from `IamRoleMgmt` and `IamPassRole`
 (`role/cerberus-*`). The derivation, every (U) and the simulation output are in
-[`e1-derivation.md`](e1-derivation.md). Counted size: 6,064 of 6,144 characters.
+[`e1-derivation.md`](e1-derivation.md). Counted size: 6,140 of 6,144 characters.
 A split would need the quota raise of ADR 0032 Action 11, so the policy fits in one.
 `orchestration/verify.sh` runs `tests/test_e1_policy.py` on it.
 
@@ -300,10 +300,22 @@ access key is used:
 ACCT=$(aws sts get-caller-identity --query Account --output text)
 F=$(mktemp)
 sed "s/<ACCOUNT_ID>/${ACCT}/g" iam/cerberus-admin/policies/cerberus-admin-e1.json > "$F"
-jq -c . "$F" | tr -d ' \n\t' | wc -c        # expect 6064, limit 6144
+jq -c . "$F" | tr -d ' \n\t' | wc -c        # expect 6140, limit 6144
 cat "$F"
 ```
 
+0a. Read-only validation, as `cerberus-admin`, on the rendered JSON. Fix every
+   ERROR finding before the paste:
+
+   ```
+   aws accessanalyzer validate-policy --policy-type IDENTITY_POLICY --policy-document file://"$F" --region ca-central-1
+   ```
+
+   If the root console editor refuses the `apigateway:TagResource` and
+   `UntagResource` names, create the policy as root with `aws iam create-policy`
+   in CloudShell instead (`--policy-name cerberus-admin-e1 --policy-document file://...`).
+   Unverified: that only the console editor validates these names. console-edge
+   carries the same names and is live.
 0. Pre-paste check (do this first). Sign in as root, open IAM, Policies, Create
    policy, JSON, paste the printed JSON and read the validation panel. The editor
    once refused `apigateway:TagResource` and `UntagResource` ("The policy failed
@@ -319,6 +331,13 @@ cat "$F"
 3. Open Users, `cerberus-admin`, Add permissions, Attach policies directly.
    Attach `cerberus-admin-e1`.
 4. Sign out of root. In the shell, run `rm -f "$F"`.
+
+Every E1 AWS CLI call must pass `--region ca-central-1`. Without it the call goes to
+the profile Region and `aws:RequestedRegion` denies it.
+
+For the O1 day-1 step: the first Anthropic model call in a new source Region may need
+an account-level model access or an AWS Marketplace subscription. The admin has no
+`aws-marketplace:*`. This affects the agent, not the apply.
 
 Then check, as `cerberus-admin`, in the same shell (so `ACCT` is set). Define a helper
 once, then run the lines. Every line of the first block must print `allowed`:

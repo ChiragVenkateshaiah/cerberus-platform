@@ -142,6 +142,26 @@ def test_actions_per_sid_are_frozen():
     assert got == FROZEN_ACTIONS
 
 
+def test_s3_buckets_statement_pins_the_resource_account():
+    # Opus security pass 2026-12-05: closes bucket-name squatting at the IAM layer.
+    s = next(s for s in statements() if s["Sid"] == "E1S3Buckets")
+    assert s["Condition"]["StringEquals"]["aws:ResourceAccount"] == "<ACCOUNT_ID>"
+
+
+STANDING_SIDS = {
+    "cerberus-admin-console-edge.json": {"HttpApiLogDelivery"},
+    "cerberus-admin-orchestration.json": {"LogsAccount", "CloudwatchAccount"},
+    "cerberus-admin-iam-and-governance.json": {"IamRoleMgmt", "IamPassRole", "Sts", "Budgets"},
+}
+
+
+def test_standing_sids_that_e1_depends_on_are_still_present():
+    # e1-derivation.md lists these. Narrowing one would break E1 without warning.
+    for name, sids in STANDING_SIDS.items():
+        found = {s["Sid"] for s in json.loads((POLICY.parent / name).read_text())["Statement"]}
+        assert sids <= found, (name, sids - found)
+
+
 def test_no_bucket_policy_or_user_policy_actions():
     for s in statements():
         for a in as_list(s["Action"]):
@@ -224,6 +244,9 @@ FROZEN_ACTIONS = {
             "glue:GetUserDefinedFunctions",
             "glue:GetPartitionIndexes",
             "glue:BatchUpdatePartition",
+            "glue:GetDatabases",
+            "glue:GetTableVersions",
+            "glue:DeleteTableVersion",
         }
     ),
     "E1Athena": frozenset(
@@ -238,7 +261,6 @@ FROZEN_ACTIONS = {
             "athena:StartQueryExecution",
             "athena:GetQueryExecution",
             "athena:GetQueryResults",
-            "athena:GetQueryResultsStream",
             "athena:StopQueryExecution",
             "athena:ListQueryExecutions",
             "athena:BatchGetQueryExecution",

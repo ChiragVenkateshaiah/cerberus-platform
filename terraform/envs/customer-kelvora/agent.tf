@@ -86,8 +86,18 @@ resource "aws_iam_role_policy" "triage_agent" {
         Resource = [
           aws_s3_bucket.this["silver"].arn,
           aws_s3_bucket.this["gold"].arn,
-          aws_s3_bucket.this["athena_results"].arn,
         ]
+      },
+      {
+        # The results bucket is listed only under agent/ (Opus security pass
+        # 2026-12-05). The agent client sets OutputLocation to s3://<results>/agent/.
+        Sid      = "S3ListResultsAgentPrefix"
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = [aws_s3_bucket.this["athena_results"].arn]
+        Condition = {
+          StringLike = { "s3:prefix" = ["agent/*"] }
+        }
       },
       {
         Sid    = "S3ReadSilverGold"
@@ -99,12 +109,12 @@ resource "aws_iam_role_policy" "triage_agent" {
         ]
       },
       {
-        # The one write: Athena writes its query results here.
+        # The one write: Athena writes its query results here, under agent/ only.
         Sid    = "S3ResultsReadWrite"
         Effect = "Allow"
         Action = ["s3:GetObject", "s3:PutObject"]
         Resource = [
-          "${aws_s3_bucket.this["athena_results"].arn}/*",
+          "${aws_s3_bucket.this["athena_results"].arn}/agent/*",
         ]
       },
       {
