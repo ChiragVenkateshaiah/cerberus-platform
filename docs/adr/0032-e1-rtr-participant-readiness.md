@@ -19,6 +19,9 @@ design acceptance only: the outcome rows in "Acceptance evidence" stay "not
 tested" and close at the 18.11 Well-Architected ADR. Marks: (V) verified from a
 file in the repository or a read-only AWS read; (U) unverified.
 
+Amendment Proposed 2026-12-05: three payload keys in Decision 2, see the
+Amendment section.
+
 ## Context
 
 E1 is the first engagement of the program in ADR 0031: a fictional federally
@@ -412,6 +415,90 @@ from the repository at teardown (not archived).
 3. One Opus security pass on the final policy JSON and the agent role (cost
    accepted by the owner).
 4. The owner pastes the policy at root, because auto mode blocks IAM edits.
+
+## Amendment (2026-12-05, Proposed): three ISO 20022 payload keys
+
+Status: Proposed (2026-12-05). The plan is
+[2026-12-05-rtr-payload-amendment.md](../plans/2026-12-05-rtr-payload-amendment.md).
+It changes the payload list in Decision 2 and one sentence in Decision 3. The
+original text stays as written until the owner accepts this amendment. The
+distribution-realism fixes (participant skew, weekend dip, baseline order
+handling) are a separate pass 5, to be pre-registered in its own plan note before any change (plan section 8) and are not
+part of this amendment. Marks: (V) verified from a file in the repository; (U)
+unverified.
+
+### Context
+
+- Owner, 2026-12-05: "We should have a quality data generated to make the event
+  look production level." 18.6 (silver, data quality) builds its columns from
+  this contract, and the 18.9 sealed run freezes it.
+- (V) The payload keys are `message_id, end_to_end_id, amount, currency,
+  debtor_agent, creditor_agent, debtor_account, creditor_account,
+  remittance_text`. pacs.002 adds `status, reason_code`
+  (`transform/rtr/generate_rtr.py`, `_PACS_KEYS`).
+- (V) The bronze key test compares rows with `g.ALLOWED_PAYLOAD_KEYS`, the
+  generator's own set. A code change alone widens the contract and the test
+  still passes.
+- (V) The baselines read only `event_type, occurred_at, end_to_end_id,
+  debtor_agent, creditor_account, amount, status`. A new key with a fresh hash
+  label changes none of these values.
+- (V) The calibration stop rule fired (PR #251). `calibration.json` stores the
+  generator SHA-256, and a test holds the scores to the observed envelope.
+
+### Decision
+
+Add three keys to both message types. pacs.002 copies the pacs.008 values, as
+the existing keys do. Envelope v1 (7 keys) and the `event_id` inputs do not
+change.
+
+| Key | Format | Rule | Leak safety |
+|---|---|---|---|
+| `uetr` | lowercase UUIDv4, 36 chars, `^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$` | `hex_of(base, i, "uetr", 32)` with version and variant bits set | Depends on the run seed and `i` only. Unique per payment (test). Not an `event_id` input. |
+| `interbank_settlement_date` | ISODate `YYYY-MM-DD` | Toronto calendar date of the pacs.008 `occurred_at`, fixed offset -05:00 (V: Python zoneinfo America/Toronto, checked 2026-12-05, gives -04:00 at 2026-11-01T05:59Z and -05:00 at 06:01Z, so the offset is fixed in the window; the window 2026-11-23T00:00Z to 2026-12-07T00:00Z is 2026-11-22 19:00 to 2026-12-06 19:00 Toronto time, so settlement dates run 2026-11-22 to 2026-12-06). No rollover cutoff (the RTR cutoff is unverified, U). | A pure function of a visible field. |
+| `purpose_code` | 4 uppercase letters from a fixed list, for example `SUPP, GDDS, SALA, RENT, BEXP, TRAD, OTHR` (weights per amount bucket) | Pick the code by the amount bucket that holds the final visible amount (amounts above the top bucket, up to 60,000, go in the top bucket), with a fresh `u(base, i, "purpose")` draw. | The code adds no information beyond the visible amount. A code tied to the pre-override bucket would leak the label, because fraud and pattern overrides replace the amount after the bucket draw. Chi-square test inside each final-amount bucket. |
+
+Per-type key sets:
+
+- pacs.008 (12 keys): `message_id, end_to_end_id, amount, currency,
+  debtor_agent, creditor_agent, debtor_account, creditor_account,
+  remittance_text, uetr, interbank_settlement_date, purpose_code`.
+- pacs.002 (14 keys): the 12 pacs.008 keys plus `status, reason_code`.
+
+(U) ISO 20022 types (UETR as `UUIDv4Identifier`, purpose as
+`ExternalPurpose1Code`, `IntrBkSttlmDt` as `ISODate`) come from standard
+knowledge, not from the Payments Canada RTR usage guide. Whether RTR makes UETR
+mandatory is unverified. (U) The size estimate is about +100 bytes a row, about
++0.4 GB uncompressed per 4M-row run.
+
+Decision 3: the sentence "envelope v1 plus the pacs subset and nothing else"
+reads "envelope v1 plus the amended pacs subset and nothing else" once this
+amendment is Accepted. The bronze key test then pins a literal key list copied
+from this ADR, not the generator's own set.
+
+Rejected, one line each:
+
+- `instruction_id`: no consumer in 18.6 to 18.8.
+- `charge_bearer`: a constant (`SLEV`) on a domestic rail.
+- `debtor_name` and `creditor_name`: they need a new masking rule (an ADR 0025
+  Decision 7 amendment), carry a real-person risk, and no tool may select them
+  (Decision 8).
+- `acceptance_datetime` on pacs.002: it equals the pacs.002 `occurred_at` and
+  tempts a later delay effect in a second column.
+- Option A, no amendment: gives up a settlement date for 18.6 reconciliation
+  and the tracking id a bank analyst expects.
+
+### Consequences
+
+- 18.6 gets three more silver columns and three more data quality checks:
+  `not_null` on all three, `unique` on `uetr` per `event_type`,
+  `accepted_values` on `purpose_code`, and a settlement date range check.
+- 18.7 and 18.8 inputs are unchanged. The rules do not use `purpose_code`. The
+  agent tools stay aggregate-only and never return `uetr`.
+- Baseline scores stay byte-identical and `calibration.json` gets a new generator
+  hash and nothing else (expected; tested in the generator PR, see adr-status.md).
+- Cost: cents of S3, $0 idle (U). ADR 0025 and the Decision 11 envelope are
+  unchanged.
+- Given up: instruction id, charge bearer, names and acceptance time.
 
 ## Consequences
 

@@ -291,3 +291,8 @@ written. The reviewer checks the silver-method wording of Decision 4 against ADR
 0017. Note for that check: ADR 0017 sets the silver watermark as an Iceberg
 snapshot property written by Spark. A dbt-athena model cannot write that
 property, so the `rtr` incremental filter is a different mechanism (U until 18.6).
+
+## Amendment pointer
+
+2026-12-05: the payload amendment (three ISO 20022 keys, Proposed) is planned in
+[2026-12-05-rtr-payload-amendment.md](2026-12-05-rtr-payload-amendment.md).
