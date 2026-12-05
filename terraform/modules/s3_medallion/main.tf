@@ -78,9 +78,17 @@ resource "aws_s3_bucket_ownership_controls" "this" {
   }
 }
 
-# Bronze only: 30-day (default) transition to Standard-IA. Not a
-# retention/expiration policy -- bronze stays append-only and immutable
-# per ADR 0002, this only ages storage class down.
+# Bronze only. Two kinds of rule:
+#  - transition-to-ia ages the storage class down for ALL of bronze
+#    (30 days by default). It never deletes anything.
+#  - expire-noncurrent-<prefix> expires NON-CURRENT versions and orphan
+#    delete markers ONLY under the generated prefixes (payments_bulk/,
+#    downloads_bulk/). Those are rebuildable from deterministic generators,
+#    and ADR 0018 and ADR 0030 Decision 10 already allow deletes on them.
+# The raw payments/ prefix stays append-only (ADR 0002) and downloads_cdn/
+# holds real edge logs; neither is listed. Current objects are never
+# expired by these rules: only old versions and delete markers with no
+# remaining versions.
 resource "aws_s3_bucket_lifecycle_configuration" "bronze" {
   for_each = { for k, v in local.layers : k => v if v.enable_lifecycle }
 
@@ -97,4 +105,27 @@ resource "aws_s3_bucket_lifecycle_configuration" "bronze" {
       storage_class = "STANDARD_IA"
     }
   }
+
+  dynamic "rule" {
+    for_each = toset(var.bronze_generated_prefixes)
+
+    content {
+      id     = "expire-noncurrent-${replace(trimsuffix(rule.value, "/"), "_", "-")}"
+      status = "Enabled"
+
+      filter {
+        prefix = rule.value
+      }
+
+      noncurrent_version_expiration {
+        noncurrent_days = var.bronze_noncurrent_expiry_days
+      }
+
+      expiration {
+        expired_object_delete_marker = true
+      }
+    }
+  }
+
+  depends_on = [aws_s3_bucket_versioning.this]
 }

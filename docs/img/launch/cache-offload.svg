@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="364" viewBox="0 0 760 364" role="img" aria-label="94.8% of requests were answered by the edge cache">
+<title>94.8% of requests were answered by the edge cache</title>
+<style>
+  .surface { fill: #fcfcfb; }
+  .ink { fill: #0b0b0b; }
+  .ink2 { fill: #52514e; }
+  .muted { fill: #898781; }
+  .grid { stroke: #e1e0d9; }
+  .axis { stroke: #c3c2b7; }
+  .s1 { fill: #2a78d6; } .s2 { fill: #eb6834; } .s3 { fill: #1baf7a; } .s4 { fill: #eda100; }
+  .gap { stroke: #fcfcfb; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #1a1a19; }
+    .ink { fill: #f0efec; }
+    .ink2 { fill: #c3c2b7; }
+    .grid { stroke: #2c2c2a; }
+    .axis { stroke: #383835; }
+    .s1 { fill: #3987e5; } .s2 { fill: #d95926; } .s3 { fill: #199e70; } .s4 { fill: #c98500; }
+    .gap { stroke: #1a1a19; }
+  }
+  text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .t { font-size: 15px; font-weight: 600; }
+  .st { font-size: 12px; }
+  .l { font-size: 12px; }
+  .tick { font-size: 11px; font-variant-numeric: tabular-nums; }
+
+  .ln1 { stroke: #2a78d6; fill: none; stroke-width: 1.5; }
+  .ln2 { stroke: #eb6834; fill: none; stroke-width: 1.5; }
+  .t0 { stroke: #898781; stroke-dasharray: 3 3; }
+  @media (prefers-color-scheme: dark) {
+    .ln1 { stroke: #3987e5; }
+    .ln2 { stroke: #d95926; }
+  }
+</style>
+<rect class="surface" fill="#fcfcfb" width="760" height="364" rx="8"/>
+<text class="t ink" fill="#0b0b0b" x="20" y="28">94.8% of requests were answered by the edge cache</text>
+<text class="st ink2" fill="#52514e" x="20" y="47">Request-based offload: hits / (hits + refresh hits + misses), by URI class. Single metro, 50 virtual clients. HOLD run only.</text>
+<text class="ink t" fill="#0b0b0b" x="20" y="82">BLR</text>
+<text class="ink2 st" fill="#52514e" x="60" y="112">build</text>
+<rect class="s1" fill="#2a78d6" x="120.0" y="100" width="0.5" height="16"/>
+<text class="ink st" fill="#0b0b0b" x="128.0" y="113">0.0%</text>
+<text class="ink2 st" fill="#52514e" x="60" y="134">patch</text>
+<text class="muted st" fill="#898781" x="120" y="134">not measured</text>
+<text class="ink2 st" fill="#52514e" x="60" y="156">other</text>
+<text class="muted st" fill="#898781" x="120" y="156">not measured</text>
+<text class="ink t" fill="#0b0b0b" x="20" y="178">IAD</text>
+<text class="ink2 st" fill="#52514e" x="60" y="208">build</text>
+<path class="s1" fill="#2a78d6" d="M120.0,196 h494.0 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-494.0 z"/>
+<text class="ink st" fill="#0b0b0b" x="626.0281690140845" y="209">95.8%</text>
+<text class="ink2 st" fill="#52514e" x="60" y="230">patch</text>
+<path class="s2" fill="#eb6834" d="M120.0,218 h500.7 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-500.7 z"/>
+<text class="ink st" fill="#0b0b0b" x="632.7058823529412" y="231">97.1%</text>
+<text class="ink2 st" fill="#52514e" x="60" y="252">other</text>
+<text class="muted st" fill="#898781" x="120" y="252">not measured</text>
+<text class="ink t" fill="#0b0b0b" x="20" y="274">Run D patch: cold vs warm</text>
+<text class="ink2 st" fill="#52514e" x="60" y="304">cold (d-0)</text>
+<path class="s2" fill="#eb6834" d="M150.0,292 h476.2 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-476.2 z"/>
+<text class="ink st" fill="#0b0b0b" x="638.2" y="305">98.0%</text>
+<text class="ink2 st" fill="#52514e" x="60" y="326">warm (d-1)</text>
+<path class="s1" fill="#2a78d6" d="M150.0,314 h486.0 a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-486.0 z"/>
+<text class="ink st" fill="#0b0b0b" x="648.0" y="327">100.0%</text></svg>

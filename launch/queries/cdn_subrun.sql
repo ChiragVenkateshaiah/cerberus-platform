@@ -3,8 +3,10 @@
 -- ('session run id', 'sub-run name', start_ms, end_ms). results_pull.py builds it
 -- from the window.json files the instance wrote, after checking each run id and
 -- name against a pattern and each time as a whole number of epoch milliseconds.
--- The time is added to the epoch as a plain timestamp (UTC), the same clock as
--- requested_at. Hit ratio is request-based, the same rule as cdn_class.
+-- requested_at is compared with the window as milliseconds since the epoch (UTC,
+-- a plain timestamp, the same clock as requested_at). date_add('millisecond', ...)
+-- is not used: Athena fails it with "integer overflow" for epoch milliseconds
+-- (2026-12-02). Hit ratio is request-based, the same rule as cdn_class.
 with windows (run_id, sub_run, start_ms, end_ms) as (
     values {windows}
 )
@@ -23,7 +25,7 @@ select
 from windows as w
 left join cerberus_platform.fct_cdn_requests as r
     on r.run_id = w.run_id
-    and r.requested_at >= date_add('millisecond', w.start_ms, timestamp '1970-01-01 00:00:00')
-    and r.requested_at <= date_add('millisecond', w.end_ms, timestamp '1970-01-01 00:00:00')
+    and date_diff('millisecond', timestamp '1970-01-01 00:00:00', r.requested_at) >= w.start_ms
+    and date_diff('millisecond', timestamp '1970-01-01 00:00:00', r.requested_at) <= w.end_ms
 group by w.run_id, w.sub_run
 order by w.run_id, w.sub_run
