@@ -168,7 +168,7 @@ Databricks is a complement, not a replacement. [ADR 0028](docs/adr/0028-databric
 
 ## Status and next
 
-Phase 17 (Launch Day) is complete: the runs, the results document, the Cost Explorer read and the Well-Architected pass ([ADR 0033](docs/adr/0033-phase-17-well-architected-review.md), milestone 9, counts unchanged at 18 HIGH, 18 MEDIUM, 16 NONE, 5 N/A). Next: Phase 18 (engagement E1, a fictional bank preparing for Canada's Real-Time Rail) under [ADR 0031](docs/adr/0031-fde-engagement-program.md), which parks the other open phases until an engagement needs them. Its design, [ADR 0032](docs/adr/0032-e1-rtr-participant-readiness.md), is Proposed. Also open: the 9.4 interactive landing page and the Phase 10 live checks.
+Phase 17 (Launch Day) is complete: the runs, the results document, the Cost Explorer read and the Well-Architected pass ([ADR 0033](docs/adr/0033-phase-17-well-architected-review.md), milestone 9, counts unchanged at 18 HIGH, 18 MEDIUM, 16 NONE, 5 N/A). Next: Phase 18 (engagement E1, a fictional bank preparing for Canada's Real-Time Rail) under [ADR 0031](docs/adr/0031-fde-engagement-program.md), which parks the other open phases until an engagement needs them. Its design, [ADR 0032](docs/adr/0032-e1-rtr-participant-readiness.md), was accepted on 2026-12-05 at the design stage (the outcome evidence closes at the end of the phase). The discovery brief, a deterministic `rtr` generator with sealed truth, and the Terraform for the customer root in `ca-central-1` are merged; nothing is applied yet. Also open: the 9.4 interactive landing page and the Phase 10 live checks.
 
 ## How to read the evidence
 
@@ -195,11 +195,11 @@ Phase 17 (Launch Day) is complete: the runs, the results document, the Cost Expl
 | 11 | Databricks interoperability | Planned: ADR 0028 accepted, showcase builder merged; ADR 0034 (Proposed) plans a scored evaluation; the rest is parked (ADR 0031) | [0028](docs/adr/0028-databricks-free-edition.md), [0034](docs/adr/0034-databricks-platform-evaluation.md) (Proposed) |
 | 12 | Platform tooling in Go | Planned, parked (ADR 0031) | none yet |
 | 13 | Streaming ingestion | Planned, parked (ADR 0031) | none yet |
-| 14 | AI operations agents | In progress: 14.1 and 14.2 done (review core, tool registry, stdio MCP server); 14.3 evaluation harness merged (replay scorer, threshold sweep, stored-answer scoring), live Bedrock sweep open. ADR 0025 accepted 2026-11-08; ADR 0031 moves triage into Phase 18 | [0025](docs/adr/0025-ai-operations-agents.md), [0031](docs/adr/0031-fde-engagement-program.md) |
+| 14 | AI operations agents | In progress: 14.1 and 14.2 done (review core, tool registry, stdio MCP server); 14.3 evaluation harness merged (replay scorer, threshold sweep, stored-answer scoring), plus the Bedrock role module and a capped live sweep that are merged but not applied or run. ADR 0025 accepted 2026-11-08; ADR 0031 moves triage into Phase 18 | [0025](docs/adr/0025-ai-operations-agents.md), [0031](docs/adr/0031-fde-engagement-program.md) |
 | 15 | Public showcase | Planned, parked (ADR 0031): ADR 0027 accepted | [0027](docs/adr/0027-public-showcase.md) |
 | 16 | Development traceability | In progress: 16.1 ADR and 16.2 generator done; 16.3 site view and 16.4 review parked (ADR 0031). ADR 0029 accepted | [0029](docs/adr/0029-platform-traceability.md) |
 | 17 | Launch Day | Done (2026-12-02): a 1/8,000-scale game-launch recreation on CloudFront plus 100M simulated telemetry events, with results document, Cost Explorer read and Well-Architected pass | [0030](docs/adr/0030-launch-day.md) (Accepted), [0033](docs/adr/0033-phase-17-well-architected-review.md) (Accepted) |
-| 18 | Engagement E1: RTR participant readiness | Planned: plan reviewed, ADR 0031 accepted, ADR 0032 (E1 design) Proposed | [0031](docs/adr/0031-fde-engagement-program.md), [0032](docs/adr/0032-e1-rtr-participant-readiness.md) (Proposed) |
+| 18 | Engagement E1: RTR participant readiness | In progress: ADR 0032 accepted at the design stage, discovery brief and the `rtr` generator with sealed truth done; customer-root Terraform merged, its admin policy in review and nothing applied; silver and gold, the fraud API and the triage agent are next | [0031](docs/adr/0031-fde-engagement-program.md), [0032](docs/adr/0032-e1-rtr-participant-readiness.md) (Accepted, design stage) |
 
 Subtask-level progress is in [Phases.md](Phases.md), and the full plan is in [docs/plan.md](docs/plan.md).
 
