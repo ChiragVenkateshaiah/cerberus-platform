@@ -151,9 +151,20 @@
       "Sid": "ServiceQuotas",
       "Effect": "Allow",
       "Action": [
-        "servicequotas:GetServiceQuota"
+        "servicequotas:GetServiceQuota",
+        "servicequotas:GetAWSDefaultServiceQuota",
+        "servicequotas:ListServiceQuotas",
+        "servicequotas:ListRequestedServiceQuotaChangeHistoryByQuota"
       ],
       "Resource": "*"
+    },
+    {
+      "Sid": "ServiceQuotasIamIncrease",
+      "Effect": "Allow",
+      "Action": [
+        "servicequotas:RequestServiceQuotaIncrease"
+      ],
+      "Resource": "arn:aws:servicequotas:*:<ACCOUNT_ID>:iam/*"
     },
     {
       "Sid": "AutoScalingRead",

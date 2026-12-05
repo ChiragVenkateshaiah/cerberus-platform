@@ -79,15 +79,16 @@ across all three roots (`bootstrap`, `dev-standing`, `dev-compute`) with
 | `cerberus-admin-compute.json` | Lambda, ECR, ECS, EKS, one scoped KMS key |
 | `cerberus-admin-orchestration.json` | Step Functions, EventBridge Scheduler, SNS, CloudWatch, Logs |
 | `cerberus-admin-network.json` | EC2/VPC (`Resource: "*"` — most EC2 actions have no resource-level permission support) |
-| `cerberus-admin-iam-and-governance.json` | IAM role management (`role/cerberus-*` only), `PassRole`, Well-Architected Tool, budgets/cost anomaly detection, read-only Cost Explorer + tag inventory (added 7.5), CloudTrail self-audit, API Gateway |
+| `cerberus-admin-iam-and-governance.json` | IAM role management (`role/cerberus-*` only), `PassRole`, Well-Architected Tool, budgets/cost anomaly detection, read-only Cost Explorer + tag inventory (added 7.5), Service Quotas (read, plus a raise request on `iam/*` quotas only), CloudTrail self-audit, API Gateway |
 | `cerberus-admin-console-edge.json` | Demo console, standing edge (9.2): site bucket, workgroup `cerberus_platform_console`, `cerberus-console-*` Lambda, CloudFront (create and change only with the `Project` tag), Cognito user pools |
 | `cerberus-admin-console-host.json` | Demo console, session host (9.2): EC2 describe, tag-scoped terminate, security group ingress, AMI alias, Session Manager, instance profile and `PassRole` to EC2 for `cerberus-console-grafana*`, and `policy/cerberus-ci-apply-*` management |
 | `cerberus-admin-launch.json` | Launch day (17.3a, [ADR 0030](../../docs/adr/0030-launch-day.md) Decision 14), the `dev-launch` root: CloudFront public key, key group, Function and KeyValueStore, KVS data plane, vended log delivery, CloudWatch Logs v2 delivery, `cerberus-platform-launch-*` buckets, `parameter/cerberus/launch/*`, instance profile and `PassRole` to EC2 for `cerberus-launch-*`, Spot cancel. Temporary: detach after 17.9 |
 
 ### Placeholder and size
 
-The two console files hold `<ACCOUNT_ID>` instead of the account ID, because
-this repo is public. Render a file before the root paste:
+The two console files, and the `ServiceQuotasIamIncrease` statement in
+`cerberus-admin-iam-and-governance.json`, hold `<ACCOUNT_ID>` instead of the
+account ID, because this repo is public. Render a file before the root paste:
 
 ```
 ACCT=$(AWS_PROFILE=cerberus-admin aws sts get-caller-identity --query Account --output text)
@@ -123,6 +124,11 @@ jq -c . "$F" | tr -d ' \n\t' | wc -c        # expect 5139, limit 6144
 cat "$F"
 ```
 
+0. A managed policy keeps at most 5 versions. If `create-policy-version` or the
+   console save fails with LimitExceeded, list them with
+   `aws iam list-policy-versions --policy-arn <policy ARN>` and delete the oldest
+   non-default one with `aws iam delete-policy-version --policy-arn <policy ARN> --version-id vN`.
+   The default version cannot be deleted.
 1. Sign in to the console as root. Open IAM, Policies, Create policy, JSON.
 2. Paste the printed JSON. Name the policy `cerberus-admin-launch`.
 3. Open Users, `cerberus-admin`, Add permissions, Attach policies directly.
@@ -200,6 +206,67 @@ For `simulate-custom-policy`, pass one statement per input; an input over
 Two limits of the checks. `simulate-principal-policy` does not model the
 request tags on `CreateDistribution`. The KeyValueStore ARN uses an ID, not
 the name, so that statement uses `key-value-store/*`.
+
+### Service Quotas (ADR 0032 action 11): root paste
+
+Why: the E1 policy needs a tenth managed-policy slot on `cerberus-admin`
+(9 of 10 used). The quota "Managed policies per user" is 10 by default and
+adjustable. The change is in `cerberus-admin-iam-and-governance.json`, not a
+new policy file, because a new file would use the tenth slot itself. This PR
+does not apply anything. The owner pastes as root.
+
+What changed: statement `ServiceQuotas` (on `*`) now holds
+`servicequotas:GetServiceQuota`, `GetAWSDefaultServiceQuota`,
+`ListServiceQuotas` and `ListRequestedServiceQuotaChangeHistoryByQuota`. New
+statement `ServiceQuotasIamIncrease` holds `servicequotas:RequestServiceQuotaIncrease`
+on `arn:aws:servicequotas:*:<ACCOUNT_ID>:iam/*`. The Service Authorization
+Reference gives a `quota` resource type for it
+(`arn:${Partition}:servicequotas:${Region}:${Account}:${ServiceCode}/${QuotaCode}`),
+so the write is scoped to IAM quotas (all of them, not only the per-user one:
+role, group and policy-size counts too). The region part is `*` because the IAM
+quota ARN is expected to have an empty region (`arn:aws:servicequotas::<ACCOUNT_ID>:iam/L-...`;
+unverified, no source in the repo), and `*` matches an empty or a real region.
+The simulator uses a made-up ARN, so only the real raise request proves the
+pattern. If that request is denied, widen the resource; do not retry. A raise request only asks AWS for more; AWS approves or not.
+The four read actions stay on `*`: two of them have no resource type, and
+the other two are read-only. Counted size: 4,544 before, 4,845 after, of 6,144.
+
+Quota code: `L-0DA4ABF3` is "Managed policies per ROLE" (value 20, read live
+with the existing `GetServiceQuota` grant), not the per-user quota. The code
+for "Managed policies per user" is unverified (U): `ListServiceQuotas` is
+denied until the paste. The steps below find it.
+
+Root paste (render as `cerberus-admin`, then create the new default version in the root console; no root access key):
+
+```
+export AWS_PROFILE=cerberus-admin
+ACCT=$(aws sts get-caller-identity --query Account --output text)
+F=$(mktemp)
+sed "s/<ACCOUNT_ID>/${ACCT}/g" iam/cerberus-admin/policies/cerberus-admin-iam-and-governance.json > "$F"
+jq -c . "$F" | tr -d ' \n\t' | wc -c        # expect 4845, limit 6144
+cat "$F"
+```
+
+1. Sign in to the console as root. Open IAM, Policies, `cerberus-admin-iam-and-governance`.
+2. Open Edit, JSON. Replace the text with the printed JSON. Save as a new default version.
+   (A CLI paste as root is the same: `aws iam create-policy-version --policy-arn <policy ARN> --policy-document file://"$F" --set-as-default`.)
+3. Sign out of root. In the shell, run `rm -f "$F"`.
+
+Then check, as `cerberus-admin`, in the same shell. The first two simulate lines must print `allowed`, and the third
+must print `implicitDeny` (the scope holds). The last two lines print quota data:
+
+```
+P="arn:aws:iam::${ACCT}:user/cerberus-admin"
+aws iam simulate-principal-policy --policy-source-arn $P --action-names servicequotas:GetServiceQuota servicequotas:GetAWSDefaultServiceQuota servicequotas:ListServiceQuotas servicequotas:ListRequestedServiceQuotaChangeHistoryByQuota --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text
+aws iam simulate-principal-policy --policy-source-arn $P --action-names servicequotas:RequestServiceQuotaIncrease --resource-arns "arn:aws:servicequotas:us-east-1:${ACCT}:iam/L-0DA4ABF3" --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text
+aws iam simulate-principal-policy --policy-source-arn $P --action-names servicequotas:RequestServiceQuotaIncrease --resource-arns "arn:aws:servicequotas:us-east-1:${ACCT}:ec2/L-EXAMPLE" --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text
+aws service-quotas get-service-quota --service-code iam --quota-code L-0DA4ABF3 --region us-east-1
+aws service-quotas list-service-quotas --service-code iam --region us-east-1 --query "Quotas[?contains(QuotaName,'user')].[QuotaCode,QuotaName,Value,Adjustable]" --output text
+```
+
+The last command prints the per-user quota code. Read the "Managed policies per
+user" row, then (the owner, or a later task) request the raise to 20 with
+`aws service-quotas request-service-quota-increase --service-code iam --quota-code <that code> --desired-value 20 --region us-east-1`.
 
 ## Changes since 7.3
 
@@ -370,3 +437,10 @@ the name, so that statement uses `key-value-store/*`.
   resource-less simulation reports `implicitDeny`. Until then
   `make alerts-health` stops with "needs the aps:ListRules grant: root paste
   pending". This line is updated when the paste is done.
+- **2026-12-05 (ADR 0032 action 11):** `cerberus-admin-iam-and-governance` gains
+  `servicequotas:GetAWSDefaultServiceQuota`, `ListServiceQuotas` and
+  `ListRequestedServiceQuotaChangeHistoryByQuota` in `ServiceQuotas`, and a new
+  statement `ServiceQuotasIamIncrease` (`RequestServiceQuotaIncrease` on IAM
+  quotas only). Counted size after the change: 4,845 of 6,144 characters. The
+  paste is pending; see "Service Quotas (ADR 0032 action 11): root paste". This
+  line is updated when the paste is done.
