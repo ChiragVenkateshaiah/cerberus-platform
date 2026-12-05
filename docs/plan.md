@@ -158,7 +158,7 @@ layered on top of a platform that already works.
 | 15 | Public showcase | A sanitised metrics snapshot on the standing edge (S3 + CloudFront), an interactive run explorer, a Databricks partner column from Phase 11 | _(CloudFront docs)_ | ⬜ Planned |
 | 16 | Development traceability | A generated record linking each subtask to its ADR, plan, PR and run record (`history.json`), shown on the site and as a Databricks AI/BI dashboard | _(Git documentation, merge commits; ADR 0029)_ | ⬜ Planned |
 | 17 | Launch Day | A modelled game-launch download surge: CloudFront delivery per session, a second synthetic event family through bronze, silver and gold | _(CloudFront docs; ADR 0030 (Accepted))_ | ✅ Complete |
-| 18 | Engagement E1: RTR participant readiness | A fictional federally regulated digital bank on Canada's Real-Time Rail: an `rtr` event family, a rules fraud API and a triage agent with a measured eval in `ca-central-1` | _(Amazon Bedrock docs; AWS Lambda and API Gateway docs)_ | ⬜ Planned |
+| 18 | Engagement E1: RTR participant readiness | A fictional federally regulated digital bank on Canada's Real-Time Rail: an `rtr` event family, a rules fraud API and a triage agent with a measured eval in `ca-central-1` | _(Amazon Bedrock docs; AWS Lambda and API Gateway docs)_ | 🔨 In progress |
 
 🎯 **MVP is complete at the end of Phase 1.**
 

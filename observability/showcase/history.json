@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-05T10:32:17Z",
+  "generated_at": "2026-12-05T12:52:56Z",
   "phases": [
     {
       "number": 0,
@@ -95,7 +95,7 @@
     {
       "number": 18,
       "title": "Engagement E1: RTR participant readiness",
-      "status": "planned"
+      "status": "in progress"
     }
   ],
   "subtasks": [
@@ -2415,7 +2415,8 @@
           "0032"
         ],
         "plan": [
-          "docs/plans/2026-12-05-rtr-generator-effects.md"
+          "docs/plans/2026-12-05-rtr-generator-effects.md",
+          "docs/plans/2026-12-05-rtr-pass5-skew-weekend.md"
         ],
         "pr": [
           {
@@ -2429,6 +2430,18 @@
             "title": "ADR 0032 amendment (Accepted): uetr, settlement date, purpose code in the rtr payload",
             "date": "2026-12-05",
             "merge": "df2d3c4"
+          },
+          {
+            "number": 253,
+            "title": "rtr generator v3: three payload keys, crash-safe truth write, ingested_at lag",
+            "date": "2026-12-05",
+            "merge": "5731deb"
+          },
+          {
+            "number": 255,
+            "title": "rtr pass 5: pre-registration (participant skew, weekend dip), plan only",
+            "date": "2026-12-05",
+            "merge": "fed133a"
           }
         ],
         "runs": []
@@ -2438,12 +2451,29 @@
     {
       "id": "18.5",
       "phase": 18,
-      "title": "Customer root `envs/customer-kelvora` in `ca-central-1`",
+      "title": "Customer root `envs/customer-kelvora` in `ca-central-1` PR1 merged 2026-12-05 (#256, Terraform only, nothing applied).",
       "checked": false,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 254,
+            "title": "cerberus-admin: Service Quotas grant for the E1 policy slot (root paste, nothing applied)",
+            "date": "2026-12-05",
+            "merge": "00d7187"
+          },
+          {
+            "number": 256,
+            "title": "18.5 PR1: E1 customer root (customer-kelvora, ca-central-1), Terraform only, nothing applied",
+            "date": "2026-12-05",
+            "merge": "3587ef9"
+          },
+          {
+            "number": 257,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2451,7 +2481,7 @@
     {
       "id": "18.6",
       "phase": 18,
-      "title": "Silver, gold, reconciliation, data quality and residency check",
+      "title": "Silver, gold, reconciliation, data quality and residency check Plan card and owner answers 2026-12-05 (project memory `e1-18-6-plan-card`)",
       "checked": false,
       "links": {
         "adr": [],
@@ -2464,7 +2494,7 @@
     {
       "id": "18.7",
       "phase": 18,
-      "title": "Rules fraud API and k6 latency test",
+      "title": "Rules fraud API and k6 latency test Plan card and owner answers 2026-12-05 (project memory `e1-18-7-plan-card`)",
       "checked": false,
       "links": {
         "adr": [],
@@ -2477,7 +2507,7 @@
     {
       "id": "18.8",
       "phase": 18,
-      "title": "Triage agent v0 and eval harness",
+      "title": "Triage agent v0 and eval harness Plan card and owner answers 2026-12-05 (project memory `e1-18-8-plan-card`)",
       "checked": false,
       "links": {
         "adr": [],
@@ -3237,6 +3267,30 @@
       "title": "ADR 0032 amendment (Accepted): uetr, settlement date, purpose code in the rtr payload",
       "date": "2026-12-05",
       "merge": "df2d3c4"
+    },
+    {
+      "number": 253,
+      "title": "rtr generator v3: three payload keys, crash-safe truth write, ingested_at lag",
+      "date": "2026-12-05",
+      "merge": "5731deb"
+    },
+    {
+      "number": 254,
+      "title": "cerberus-admin: Service Quotas grant for the E1 policy slot (root paste, nothing applied)",
+      "date": "2026-12-05",
+      "merge": "00d7187"
+    },
+    {
+      "number": 255,
+      "title": "rtr pass 5: pre-registration (participant skew, weekend dip), plan only",
+      "date": "2026-12-05",
+      "merge": "fed133a"
+    },
+    {
+      "number": 256,
+      "title": "18.5 PR1: E1 customer root (customer-kelvora, ca-central-1), Terraform only, nothing applied",
+      "date": "2026-12-05",
+      "merge": "3587ef9"
     }
   ]
 }

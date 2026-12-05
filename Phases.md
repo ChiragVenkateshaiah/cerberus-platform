@@ -192,8 +192,9 @@ _Predates the per-phase Well-Architected pass. Its deliberate shortcut —
       rebuilt as an interactive showcase in a separate session
       9.4b (journey data for the three featured runs) merged 2026-12-02
       (#218). 9.4c (the interactive page, #219, draft) and its finish (#238)
-      are open; the owner previews the page on a desktop and a phone before
-      #219 merges, because a merge publishes it
+      are open; a Playwright preview on 2026-12-05 (1440 and 390 pixels, all four
+      stations) found no blockers. The owner merges #238 then #219, because a merge
+      publishes the page
 - [x] 9.5 The terminal panel wired to the command set in the browser,
       with a session time limit (a 60-minute token and a 15-minute idle
       drop)
@@ -246,7 +247,8 @@ _Parked under ADR 0031 (Accepted 2026-11-30): 9.6 and 9.7. 9.6 returns before an
       - L1 (the offline extractor, #237) and L2a (the offline hook,
         `orchestration/lineage_collect.sh`, #239) are built and open as PRs,
         stacked in that order. L2b (`OPENLINEAGE_URL` out of the task
-        definitions) and the live lineage check (10.6) are not built.
+        definitions) was built 2026-12-05 in a worktree and has no PR yet; the live
+        lineage check (10.6) is not built.
 - [ ] 10.3 Grafana pipeline-status dashboard, provisioned as code, with a
       reserved "AI review" panel (tag `cerberus-ai`)
       - 10.3a built 2026-11-20 (dashboard JSON and static checks).
@@ -394,7 +396,8 @@ deferred; revisit per ADR 0031._
       note); 14.3b-1 (offline threshold sweep, #230) and 14.3c (stored-answer
       scoring, `make agent-eval`, verify and CI check, #231) merged
       2026-11-29. 14.3b-2 (the `cerberus-ops-agent` role, #234) and 14.3b-3
-      (the capped live Bedrock sweep, #235) are open PRs._ Bedrock access
+      (the capped live Bedrock sweep, #235) merged 2026-12-05; neither is applied
+      or run live._ Bedrock access
       confirmed 2026-11-28: Claude Haiku 4.5 Marketplace agreement Active,
       one console call in us-east-1 through the `us.` profile succeeded
       (CloudTrail). The `cerberus-ops-agent` role is not applied yet
@@ -525,7 +528,7 @@ Complete 2026-12-02._
       `phase-17-launch-day-complete` saved 2026-12-02, counts 18 / 18 / 16 / 5
       unchanged
 
-## Phase 18 — Engagement E1: RTR participant readiness ⬜
+## Phase 18 — Engagement E1: RTR participant readiness 🔨
 
 _Added 2026-11-29. A fictional federally regulated digital bank joins
 Canada's Real-Time Rail: an `rtr` event family, a rules fraud API and an
@@ -557,11 +560,22 @@ plan is
       Built 2026-12-05 (#251; plan: docs/plans/2026-12-05-rtr-generator-effects.md).
       The pre-registered calibration ranges were not met after 4 passes; the owner
       chose to record that and keep the ADR 0032 bar
-      Payload amendment accepted 2026-12-05 (#252); generator batch (three keys, crash-safe truth write) and pass 5 follow
+      Payload amendment accepted 2026-12-05 (#252); generator v3 (three keys,
+      crash-safe truth write, `ingested_at` lag) merged (#253). Pass 5 (participant
+      skew and weekend dip) is pre-registered (#255; plan:
+      docs/plans/2026-12-05-rtr-pass5-skew-weekend.md) and built; its PR is not open yet
 - [ ] 18.5 Customer root `envs/customer-kelvora` in `ca-central-1`
+      PR1 merged 2026-12-05 (#256, Terraform only, nothing applied). PR2, the
+      `cerberus-admin-e1` policy, is open as #257 (Opus security pass applied,
+      6,140 of 6,144 characters); the owner's root paste, the first apply (O2) and
+      the post-apply residency check are pending. #254 (Service Quotas grant, only
+      needed if the policy must be split) merged
 - [ ] 18.6 Silver, gold, reconciliation, data quality and residency check
+      Plan card and owner answers 2026-12-05 (project memory `e1-18-6-plan-card`)
 - [ ] 18.7 Rules fraud API and k6 latency test
+      Plan card and owner answers 2026-12-05 (project memory `e1-18-7-plan-card`)
 - [ ] 18.8 Triage agent v0 and eval harness
+      Plan card and owner answers 2026-12-05 (project memory `e1-18-8-plan-card`)
 - [ ] 18.9 Live run (owner): traffic, live eval on 30 incidents, teardown
 - [ ] 18.10 Eval report, handoff pack, demo, engagement report
 - [ ] 18.11 Well-Architected pass + ADR
