@@ -85,6 +85,10 @@ jobs:
       - name: pytest spark generator
         run: pytest transform/spark/tests
 
+      # 18.4: the rtr generator (pure standard library, no AWS).
+      - name: pytest rtr generator
+        run: pytest transform/rtr/tests
+
       # 17.5: the downloads data-quality suite (fake boto3 clients) and its
       # queries parsed as Trino. No AWS.
       - name: pytest launch data quality

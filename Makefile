@@ -294,3 +294,19 @@ launch-function-test: ## offline: node tests of the /license Function and the la
 .PHONY: launch-exercise
 launch-exercise: ## OWNER-RUN, AWS: apply dev-compute -> generate downloads events -> silver -> destroy -> dbt marts -> data quality (orchestration/launch_exercise.sh; ARGS="--generate 1000000"; fails closed without the spend guard)
 	orchestration/launch_exercise.sh $(ARGS)
+
+# 18.4 (ADR 0032 Decisions 2, 3 and 8): the E1 rtr generator, laptop only, no AWS.
+# The salt is read by the script from E1_SALT or ~/.cerberus/e1-salt. It is never
+# a Makefile variable and never on a command line.
+.PHONY: rtr-dev rtr-sealed rtr-calibrate
+rtr-calibrate: ## SLOW (about 20 min), local, no AWS: dev + 3 throwaway sealed-shaped sets at 2M, score baselines B0/B1, write docs/engagements/e1-rtr/calibration.json (work dir ~/.cache/cerberus-rtr-cal, needs about 3 GB disk)
+	python3 transform/rtr/calibrate.py
+
+rtr-dev: ## OFFLINE, no AWS: dev rtr set (committed dev seed, run id e1-dev-001) in /tmp/cerberus-rtr-dev, deleted first; its truth goes under ~/.cerberus (PAYMENTS=20000)
+	rm -rf /tmp/cerberus-rtr-dev
+	python3 transform/rtr/generate_rtr.py --mode dev --out /tmp/cerberus-rtr-dev --payments $(or $(PAYMENTS),20000)
+
+rtr-sealed: ## OWNER-RUN, OFFLINE: sealed rtr set; needs E1_SALT in the environment or ~/.cerberus/e1-salt, RUN_ID=<id> and OUT=<dir> (PAYMENTS=2000000)
+	@test -n "$(RUN_ID)" -a -n "$(OUT)" || { echo "rtr-sealed: set RUN_ID=<id> and OUT=<dir>"; exit 1; }
+	@test -n "$$E1_SALT" -o -f "$$HOME/.cerberus/e1-salt" || { echo "rtr-sealed: set E1_SALT in the environment or write ~/.cerberus/e1-salt"; exit 1; }
+	python3 transform/rtr/generate_rtr.py --mode sealed --run-id "$(RUN_ID)" --out "$(OUT)" --payments $(or $(PAYMENTS),2000000)

@@ -62,6 +62,9 @@ check "grafana module tests (py3.9)" uv run --no-project --python 3.9 \
 # runs on the Spark image's Python 3.10.
 check "spark generator tests (py3.10)" uv run --no-project --python 3.10 \
   --with pytest==9.1.1 python -m pytest -q transform/spark/tests
+# 18.4: the rtr generator is pure standard-library Python (laptop only), py3.10 safe.
+check "rtr generator tests (py3.10)" uv run --no-project --python 3.10 \
+  --with pytest==9.1.1 python -m pytest -q transform/rtr/tests
 # 17.5: the downloads data-quality suite (fake boto3 clients; sqlglot parses every
 # query as Trino) and launch_exercise.sh against stubs on PATH. No AWS.
 check "launch data-quality tests (py3.10)" uv run --no-project --python 3.10 \
