@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-05T10:14:32Z",
+  "generated_at": "2026-12-05T10:32:17Z",
   "phases": [
     {
       "number": 0,
@@ -2426,7 +2426,9 @@
           },
           {
             "number": 252,
-            "pending": true
+            "title": "ADR 0032 amendment (Accepted): uetr, settlement date, purpose code in the rtr payload",
+            "date": "2026-12-05",
+            "merge": "df2d3c4"
           }
         ],
         "runs": []
@@ -3229,6 +3231,12 @@
       "title": "18.4: rtr generator with sealed truth, baselines and recorded calibration",
       "date": "2026-12-05",
       "merge": "72e7a5f"
+    },
+    {
+      "number": 252,
+      "title": "ADR 0032 amendment (Accepted): uetr, settlement date, purpose code in the rtr payload",
+      "date": "2026-12-05",
+      "merge": "df2d3c4"
     }
   ]
 }
