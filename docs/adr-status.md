@@ -10,6 +10,7 @@ tracks what is open and why each newly Accepted ADR was accepted.
 |---|---|
 | 0001–0030 | Accepted |
 | 0031 | Accepted (2026-11-30): the FDE engagement program |
+| 0032 | Accepted (2026-12-05), design stage: E1 RTR participant readiness. The outcome rows close at 18.11 |
 | 0033 | Accepted (2026-12-02): the Phase 17 Well-Architected review |
 
 0030 accepted 2026-11-28 after Run A (s1127100843-a) passed, by owner answer
@@ -25,6 +26,8 @@ Tool answers, the read-back and milestone 9 (owner's chosen order).
   marked "not tested".
 - The change to Accepted is its own PR with that record in it. The owner's
   "merge #N" is the final gate.
+- ADR 0032 has two stages: design acceptance (2026-12-05, before 18.5) and
+  outcome evidence at 18.11.
 - The 17.10 Well-Architected ADR took 0033 (Accepted 2026-12-02).
 - 0001–0029 were accepted before this rule and are not back-filled. Some of
   them (0027, 0028) were accepted as designs before they were built.
@@ -37,6 +40,7 @@ An ADR's goal is reached when the ADR is Accepted under this rule.
 |---|---|---|
 | 0030 | Cerberus Launch Day | `phase-17-launch-day-complete` (saved 2026-12-02, milestone 9) |
 | 0033 | Phase 17 Well-Architected review | `phase-17-launch-day-complete` (the same milestone) |
+| 0032 | E1 RTR participant readiness (design stage only) | not yet; closes at 18.11 |
 
 ## Acceptance record: 0030 (Accepted 2026-11-28)
 
@@ -109,3 +113,59 @@ Each line says what the decision gave up.
 | Silver rerun adds nothing on EKS | — | not tested (trigger: the silver job next runs on EKS) |
 | Rebuild determinism on EKS | — | not tested |
 | Edge collapse beyond one POP | — | not tested |
+
+## Acceptance record: 0032 (Accepted 2026-12-05, design stage)
+
+Design acceptance only. The outcome claims close at 18.11.
+
+### Design decisions
+
+Each line says what the decision gave up.
+
+- `rtr` uses envelope v1 and a dbt incremental Iceberg silver model on Athena in
+  `ca-central-1`, with no third Spark job. Gave up: no Spark story in E1; the
+  dbt `merge` and the incremental filter are untested until 18.6.
+- Customer root `envs/customer-kelvora` in `ca-central-1`, applied locally by the
+  owner. Gave up: Terraform state metadata stays in `us-east-1`; CI never applies
+  it.
+- Sealed truth kept on the laptop, never in AWS. Gave up: the laptop holds the
+  generator output and the truth.
+- Triage agent identity `cerberus-kelvora-triage-agent` in the customer root, and
+  a detachable policy `cerberus-admin-e1`. Gave up: a new role and policy to
+  review in 18.5, and the 10th managed policy on the admin user.
+- Haiku 4.5 through the `us.` profile. Gave up: inference may run in US Regions,
+  on masked aggregates only.
+- Eval bar fixed before any live call: 24 of 30, n = 30. Gave up: one miss moves
+  the score by 3.3 points; rules and labels share an author.
+- December exception (below). Gave up: a higher alert level for 25 days.
+
+### December exception (Decision 11, as the owner approved it on 2026-12-02)
+
+> December 2026: Budget alert $40 from 2026-12-07 to 2026-12-31; E1-Core
+> attributable stop $20 via the 17.6 ledger; AI $2 inside it; destroy never
+> refused; alert back to $20 after the read that closes December; no carry-over. If
+> E1 runs into January, a new dated OK is needed.
+
+This PR does not change the AWS Budgets limit. Budgets is kept out of Terraform
+on purpose. The owner changes the limit by hand on 2026-12-07. Until then the
+limit is what `describe-budgets` shows.
+
+### Evidence
+
+| Claim | Evidence | State |
+|---|---|---|
+| Precondition PR #246 merged | `git log origin/main`: merge of #246 (e216301). `aws s3api get-bucket-lifecycle-configuration` on the bronze bucket, 2026-12-05: `expire-noncurrent-downloads-bulk` and `expire-noncurrent-payments-bulk`, each with 7 non-current days and expired-delete-marker removal; `transition-to-ia` unchanged; no rule on `payments/` | tested (read-only) |
+| Old versions expired | `list-object-versions --prefix payments_bulk/ --max-items 1000` on 2026-12-05: the first page held 14 non-current versions and 7,803 delete markers, and more pages exist. Cleanup is not complete. Only the first page was read, so this is not a total | not tested (cleanup still running; closes at 18.11) |
+| IAM escalation answered | ADR section "IAM answers (2026-12-03)": names, grants, review path | answered (decision recorded); the policy review happens in 18.5 |
+| Service Quotas raise (managed policies per user, 10 to 20) | not requested. Not needed for design acceptance; needed before 18.5 | not requested |
+| Budgets limit raised to $40 | not changed by this PR; owner does it by hand on 2026-12-07 | not done |
+| E1 policy detached at teardown | `list-attached-user-policies` after teardown | not tested |
+| No truth in the data | 18.4 test of bronze keys and manifest | not tested |
+| Resident in Canada | `residency_check.py` output | not tested |
+| Silver and gold correct | dbt and data-quality runs | not tested |
+| Warm server p99 under 50 ms | k6 summary and CloudWatch p99 query | not tested |
+| Eval bar | eval report, sealed run | not tested |
+| Spend under the stop | the ledger and the Cost Explorer read | not tested |
+| Teardown leaves nothing | the teardown proof in 18.9 | not tested |
+| Day-1 `get-inference-profile` from `ca-central-1` | O1 check | not tested |
+| dbt-athena `merge` for silver | 18.6 first silver build | not tested |

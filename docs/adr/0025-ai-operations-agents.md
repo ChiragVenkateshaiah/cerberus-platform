@@ -4,7 +4,12 @@ Date: 2026-11-08
 
 ## Status
 
-Accepted (2026-11-08). This ADR takes 0025. The 9.7 Well-Architected ADR, planned as 0025
+Accepted (2026-11-08). Amended by [ADR 0032](0032-e1-rtr-participant-readiness.md)
+(Accepted 2026-12-05), for E1 only: decision 5 (the trigger is a detector
+finding through `make triage`, still local) and decision 6 (the identity is
+`cerberus-kelvora-triage-agent` in the customer root `envs/customer-kelvora`,
+not `cerberus-ops-agent`). Decisions 1-4 and 7-10 and the $2 cap are not
+changed by ADR 0032. This ADR takes 0025. The 9.7 Well-Architected ADR, planned as 0025
 in [ADR 0024](0024-demo-console.md) build step 13, takes the next free number
 when it is written (the precedent is [ADR 0022](0022-live-observability-for-a-recorded-run.md),
 which took 0022 and moved the planned 8.11 Well-Architected ADR to 0023).
