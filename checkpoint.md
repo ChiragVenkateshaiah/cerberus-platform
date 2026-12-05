@@ -8,20 +8,23 @@ pointer._
 
 ## Current phase
 
-**As of 2026-12-02 (close-out):** Phase 17 (Launch Day) is complete. 17.7
-merged (#242), 17.9 merged (#240) and ADR 0033 is Accepted in the close-out PR
-(filed Proposed in #241). Milestone 9 `phase-17-launch-day-complete` is saved:
-18 HIGH, 18 MEDIUM, 16 NONE, 5 N/A, identical to milestone 8. ADR 0031
-(Accepted 2026-11-30) set the engagement selection rule: Phase 18 (E1, RTR
-participant readiness) is the next build line; 9.6, 9.7, 11.2b onward, 12, 13,
-15, 16.3 and 16.4 are parked; 9.4 continues. Phase 9: 9.4b merged (#218); 9.4c
-(#219, draft) and its finish (#238) wait for the owner's desktop and phone
-preview. Phase 10: the 30-day switch, `make slo` and `make alerts-health`
-merged 2026-11-29 (#226, #228, #229); the L1 extractor (#237) and L2a hook
-(#239) are open PRs; the root paste for the new AMP actions, the live checks
-(10.6) and L2b are left. Phase 14: 14.3a, 14.3b-1 and 14.3c merged; 14.3b-2
-and 14.3b-3 are open PRs (#234, #235). ADRs 0001-0031 and 0033 are Accepted.
-See [Phases.md](Phases.md) for the checklist.
+**As of 2026-12-05:** Phase 17 (Launch Day) is complete: it closed on
+2026-12-03 in #244 (ADR 0033 Accepted; milestone 9 saved at 18 HIGH, 18 MEDIUM,
+16 NONE, 5 N/A, identical to milestone 8). Phase 18 (engagement E1, RTR
+participant readiness, for the fictional Kelvora Digital Bank) is the next build
+line. ADR 0032, the E1 design, is filed Proposed in #245 (2026-12-04). Its IAM
+escalation was answered on 2026-12-03, and its precondition, the bronze
+non-current expiry rule, is merged and applied (#246). Design acceptance, which
+must come before 18.5, still needs the December exception recorded in
+`docs/adr-status.md` (the owner approved the wording). ADR 0034, a scored
+Databricks Free Edition evaluation, is filed Proposed in #243 (2026-12-04) and
+starts after E1-Core is published. ADR 0031 (Accepted 2026-11-30) parks 9.6, 9.7,
+11.2b onward, 12, 13, 15, 16.3 and 16.4; 9.4 continues. Seven PRs are open: #219
+and #238 (the landing page, waiting for the owner's desktop and phone preview),
+#237 and #239 (lineage), #234 and #235 (the Bedrock role and the capped sweep)
+and #236 (the `console-edge` policy file). ADRs 0001-0031 and 0033 are
+Accepted; 0032 and 0034 are Proposed. See [Phases.md](Phases.md) for the
+checklist.
 
 **Phases 1–8 are all ✅ complete.** Phases 1–7 close the original roadmap;
 Phase 8 was added 2026-10-06 (see [Phases.md](Phases.md) for the subtask
@@ -262,15 +265,33 @@ numbers.
 
 Run `git fetch && git switch main && git pull` first; check `gh pr list`.
 
-1. **Owner, when back at the workstation (nothing here is agent work).**
-   Eight PRs are open:
+1. **Owner (E1-Core starts about 2026-12-07; Gate 1 about 2026-12-12 holds
+   only if the first three items are done by about 2026-12-06):**
+   - Review and merge #234 and #235 (the Bedrock role and the capped sweep).
+     The triage agent cannot go live without them.
+   - Request the Service Quotas raise "Managed policies per user" from 10 to 20
+     (free). The admin user has 9 of 10 attached (measured 2026-12-03); the E1
+     policy `cerberus-admin-e1` is the 10th. Not requested yet.
+   - Approve recording the December exception in `docs/adr-status.md`
+     (design acceptance of ADR 0032, before 18.5). The agent prepares that PR;
+     the wording is already approved: alert $40 from 2026-12-07 to 2026-12-31,
+     E1-Core stop $20, AI $2 inside it, destroy never refused, alert back to
+     $20 after the read that closes December, no carry-over.
+   - Day-one name check (O1) for Kelvora: a CIPO wordmark search (Kelvora,
+     Kelvera, Kelvara, Velora), the OSFI list, the Payments Canada member list,
+     and a GitHub and domain search. The agent's web searches found no match, but
+     they could not reach those lists.
+   - Read the bronze lifecycle result about 1 to 2 days after 2026-12-03: the
+     old versions under `payments_bulk/` (4,721 non-current versions, 300.97
+     GiB and 27,068 delete markers on 2026-12-02) should be gone or going.
+     Not read yet.
    - Preview PR #219 (and #238, stacked on it) on a desktop and a phone, then
      merge #238 into `9.4c-journey-page`, then #219 into `main`. A merge of
      #219 publishes the landing page (`console-site.yml`, AWS OIDC).
    - Review and merge #237 and #239 (retarget #239 to `main` once #237
-     merges), then #234, #235 and #236.
-   - Review ADR 0034 (#243) and run the Databricks Free Edition one-hour spike.
-   - Phase 17 needs nothing more from the owner (17.7, 17.9 and 17.10 done).
+     merges), and #236.
+   - Run the Databricks Free Edition spike (ADR 0034, S1 to S9, about 90
+     minutes, $0) in a gap between E1 sessions.
    - Before the 10.6 live runs: `aws iam simulate-principal-policy` for
      `cerberus-admin` on `logs:FilterLogEvents`, `s3:PutObject` and
      `s3:ListBucket` (the L2a hook needs them); a missing grant needs a root
@@ -279,30 +300,35 @@ Run `git fetch && git switch main && git pull` first; check `gh pr list`.
    - Disable the visitor account that `make console-check` reports
      (`enabled_users 1`) within 7 days of its invite.
    - Untracked `terraform/spikes/` in the main checkout: ask the owner.
-2. **Agent work, no AWS needed:**
+2. **Agent work, no AWS writes:**
+   - Prepare the PR that records the December exception and design acceptance
+     for ADR 0032 (needs the owner's "merge").
+   - 18.3 the discovery brief, then 18.4 the `rtr` generator with sealed truth
+     (both can start once ADR 0032 is merged, which it is).
+   - 18.5 the customer root `envs/customer-kelvora` and the `cerberus-admin-e1`
+     policy: derive the action list from the Terraform, then a Sonnet security
+     review, `iam simulate-principal-policy` before and after, one Opus
+     security pass, and the owner's root paste. No E1 apply runs before design
+     acceptance and the exception record.
    - 10.2 L2b: remove `OPENLINEAGE_URL` from the orchestration runner task
      definitions in `dev-standing` (a Terraform change; Sonnet review; CI
      applies it). It can start from `main`.
-   - Phase 18: 18.2 ADR 0032 (E1 design, via `/decision`) is next, then 18.3
-     the discovery brief. E1-Core starts about 2026-12-07.
    - 9.2 close-out and the 9.4d tick (after the live check of the new page).
    - Generator profile (owner request, scratchpad only, no repo writes): the
      100M generator took 41 min for 99M events.
-3. **Phase 14 (engagement rule, ADR 0031):** 14.3b-2 and 14.3b-3 wait for
-   owner review (#234, #235). The `cerberus-ops-agent` role needs the owner's
-   first local apply before any live eval mode. Still open in ADR 0025:
-   whether Bedrock offers Haiku 5.5 and Sonnet 5.5 in us-east-1, Bedrock
-   prices, and whether AWS credits cover Bedrock spend. Use `us.` inference
-   profiles, not `global.`. Each Claude model has its own Marketplace
-   product. No more Root console calls.
+3. **Phase 14 (engagement rule, ADR 0031):** #234 and #235 must merge before
+   18.8 goes live. The `cerberus-ops-agent` role needs the owner's first local
+   apply before any live eval mode. Model for E1: Claude Haiku 4.5, pinned in
+   the report (owner answer 2026-12-03). Still open: the `us.` or `ca.`
+   inference-profile check from `ca-central-1` on day 1, Bedrock prices (the
+   $1 and $5 per million tokens in #235 are unverified), and whether AWS
+   credits cover Bedrock spend. Use `us.` inference profiles, not `global.`.
+   No more Root console calls.
 4. **Parked (ADR 0031):** 9.6, 9.7, 11.2b onward, 12, 13, 15, 16.3 and 16.4.
-   The 2026-12-02 plan for 11.2b (workspace as code in
-   `databricks/showcase/`) is complete in the session notes and can be
-   reused if the owner un-parks it; do not start it without that decision.
-5. **Owner, carried over:** Databricks Free Edition sign-up and the one-hour
-   spike (11.2b); worktree cleanup
-   (many merged worktrees under `.claude/worktrees/`, ask first). Use tmux
-   for long remote runs.
+   ADR 0034 (Proposed) would return 11.2b to 11.2d and a new 11.2f after
+   E1-Core is published; do not start any of it before ADR 0034 is Accepted.
+5. **Owner, carried over:** worktree cleanup (many merged worktrees under
+   `.claude/worktrees/`, ask first). Use tmux for long remote runs.
 
 **Open from the 2026-10-15 review (Phase 8 follow-ups)** (listed in 8.10's
 "What was not isolated"): bytes written are not measured; Athena computed
@@ -3548,19 +3574,107 @@ Bedrock access check. PRs #176, #186-#213 (merged since 2026-11-22);
   PRs merge; regenerate it after merging `main` (`make traceability`), and run
   `python3 tools/traceability/generate.py --check` before the PR.
 
+### 2026-12-05
+
+_2026-12-03 to 2026-12-05. PRs #244, #246, #245 and #243 merged, in that
+order. The 2026-12-05 session itself added no merged work._
+
+- **Phase 17 closed (#244, 2026-12-03).** ADR 0033 is Accepted. The retention
+  delete, the five Tool notes and milestone 9 are in the 2026-12-02 (close-out)
+  entry above.
+- **Bronze expiry rule (#246, merged and applied 2026-12-03).** The bronze
+  lifecycle gained one rule per generated prefix, `payments_bulk/` and
+  `downloads_bulk/`: non-current versions expire after 7 days and orphan delete
+  markers are removed. The existing `transition-to-ia` rule is unchanged;
+  current objects are never expired by these rules. The prefix list is an
+  allowlist enforced by variable validation, so `payments/` and `downloads_cdn/`
+  (and any sub-prefix of them) cannot be listed. Seven offline node tests guard
+  each condition (each proved by mutation). The CI plan showed only the two
+  added rules plus the known Faker layer churn; the apply succeeded, and a
+  read-only `get-bucket-lifecycle-configuration` shows the three rules live.
+  Measured before the rule (2026-12-02): `payments_bulk/` 100.32 GiB current,
+  4,721 non-current versions (300.97 GiB) and 27,068 delete markers;
+  `payments/` and `downloads_cdn/` had no old versions. About $7.4 a month at
+  most at the S3 list price (unverified). S3 lifecycle deletes the old versions
+  by policy within about 1 to 2 days; this is permanent, and the owner approved
+  it (ADR 0032 precondition, Q4). The remaining size was not read yet.
+- **ADR 0032 (E1 design, filed Proposed in #245).** Opus plan, four owner
+  answers (December exception wording approved; Terraform state stays in the
+  us-east-1 bucket, a stated residency limit; Claude Haiku 4.5; the precondition
+  PR), Opus review (CHANGES, 15 findings, all applied). Decisions: a SQL silver
+  step for the `rtr` family on Athena in `ca-central-1` and no third Spark job
+  (the 13.5 debt stays at two jobs; the ADR names the two departures from ADR
+  0017, the engine and the watermark source, and keeps it unverified until
+  18.6); the customer root `envs/customer-kelvora` that destroys to nothing,
+  including non-current versions; a sealed truth that never reaches AWS, with
+  bronze limited to envelope v1 plus the pacs subset and a fixed git order
+  (prompt freeze, salt, sealed run, hash commit, eval report); an eval bar of 24
+  of 30 incidents (issuer and start time within 5 minutes) written before any
+  live call, with a published miss; live AI cost $1.10 at unverified prices
+  ($0.0275 per investigation), inside the $1.25 cap and the $2 month;
+  acceptance in two stages (design acceptance before 18.5, outcome evidence at
+  18.11). It amends ADR 0025 decisions 5 and 6 for E1 only, applied at
+  acceptance.
+- **The customer name.** The draft name was too close to the real Laurentian
+  Bank of Canada, so the fictional customer is Kelvora Digital Bank (slug
+  `kelvora`; three invented candidates were searched, none matched in the
+  searches that ran; the OSFI list, the Payments Canada list and a direct CIPO
+  search were not reachable). The owner's day-one check (O1) is open.
+- **IAM escalation answered (2026-12-03).** Read from the admin policies: every
+  statement is scoped to `us-east-1` and `cerberus-*` names; for E1 the S3,
+  Lambda, API Gateway, Glue, Athena and log-group grants are blocked, and
+  `kelvora-*` roles would be blocked; `sts:AssumeRole`, role management and
+  `PassRole` already match `role/cerberus-*`. The admin user has 9 of 10 managed
+  policies (the default quota); no policy is above 5,139 of 6,144 characters.
+  Owner answers: the roles live under the `cerberus-` prefix
+  (`cerberus-kelvora-triage-agent`, `cerberus-kelvora-fraud-api`), so E1 adds no
+  new IAM power; the new `ca-central-1` grants are one dedicated policy
+  `cerberus-admin-e1`, detached at teardown (it is the 10th policy, so the
+  Service Quotas raise to 20 comes first, not requested yet); the review path is
+  a Sonnet security review, simulation before and after, one Opus security
+  pass, and the owner's root paste. Bedrock `InvokeModel` goes only to the agent
+  role. The action list does not exist yet; 18.5 derives it.
+- **ADR 0034 (Databricks evaluation, filed Proposed in #243).** Opus plan, four
+  owner answers (spike early and build after E1-Core; an owner exception dated
+  2026-12-02 for the Canada test of ADR 0031 Decision 2; DuckDB in CI for the
+  Cerberus side of the data-quality row; 11.2e, 11.3 to 11.7 and Phase 15 stay
+  parked), Opus review (CHANGES, 9 findings, applied). Five rows (AI/BI
+  dashboards against Grafana; Genie, scored on its own question set; Lakeflow
+  expectations against the check logic; Unity Catalog lineage against
+  OpenLineage; the SQL engine, recorded as "could not test on Free Edition: no
+  billing data"). Five verdict words (`adds`, `equal`, `no better`, `not
+  compared`, `could not test on Free Edition`); `not compared` was chosen
+  instead of the reviewer's `adds` so no verdict exists before its test. The
+  words "beats", "faster than", "outperforms", "more powerful" and "better than"
+  are rejected in the record. Only the Free Edition limits page was verified;
+  Genie, expectations, lineage, Photon, the CLI and bundles stay unverified until
+  the owner's spike.
+- **Traceability.** Every merge changed the generated record; merging `main`
+  conflicted in `docs/traceability.md` and `observability/showcase/history.json`
+  each time. Resolve by running `make traceability` and checking with
+  `python3 tools/traceability/generate.py --check`.
+- **Environment.** On 2026-12-02 thirteen watcher shells from past sessions
+  (and one more later that day) were stopped, and the `/tmp` quota was freed;
+  both are in the memory note `env-tmp-and-watchers`.
+- **Not done:** the Service Quotas raise; the December exception record; the O1
+  name check; the Free Edition spike; reading the bronze lifecycle result; the
+  landing-page preview (#219, #238); the review of #234 to #237 and #239.
+
 ## Notes / blockers
 
-- **Bronze is versioned with no non-current expiry rule (noted 2026-12-02).**
-  A delete under any prefix leaves non-current versions and delete markers, so
-  it needs a version purge (`list-object-versions`, then delete each version
-  and marker). `payments_bulk/` (100.3 GiB current) may carry non-current
-  versions too: unmeasured.
-- **Open as of 2026-12-02:** the Phase 17 launch data is committed (#221).
-  `terraform/spikes/` is untracked in the main checkout (ask the owner). The
-  `console-edge` root paste is still not done (PR #236 fixes the policy
-  file). Not fixed: the standing edge still accepts TLS 1.0 and 1.1. The
-  tmpfs `/tmp` can fill from old session scratch directories; check `df -h
-  /tmp` when shell commands fail with "Disk quota exceeded".
+- **Bronze is versioned (noted 2026-12-02; generated prefixes fixed
+  2026-12-03).** A delete under any prefix leaves non-current versions and
+  delete markers, so a manual purge needs `list-object-versions` and a delete of
+  each version and marker. Since #246, non-current versions under
+  `payments_bulk/` and `downloads_bulk/` expire after 7 days. `payments/` and
+  `downloads_cdn/` had no old versions on 2026-12-02 and have no expiry rule by
+  design. Any new generated prefix must be added to the allowlist in
+  `terraform/modules/s3_medallion/variables.tf`.
+- **Open as of 2026-12-05:** `terraform/spikes/` is untracked in the main
+  checkout (ask the owner). The `console-edge` root paste is still not done (PR
+  #236 fixes the policy file). Not fixed: the standing edge still accepts TLS
+  1.0 and 1.1. The tmpfs `/tmp` can fill from old session scratch directories;
+  check `df -h /tmp` when shell commands fail with "Disk quota exceeded".
 - **Resolved 2026-10-05 (was: open, noted 2026-10-03):** branch
   `phase-7-prometheus-dev-compute` *had* been pushed. PR #47 merged it to
   `main`. The checkout was found on `main` at the start of 2026-10-06.
