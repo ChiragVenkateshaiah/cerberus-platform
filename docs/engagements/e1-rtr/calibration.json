@@ -1,7 +1,7 @@
 {
   "b0_high_rate": 0.625,
   "baselines_sha256": "4b5361a9151ff044f6cd93c0f0689b6759706977bdee9fb77a7df8ebf4edb38d",
-  "generator_sha256": "57ccc034bbaad81c088d9a508d9825f4a01cb7d58ab73dd156a0532dd0f39eb3",
+  "generator_sha256": "c46b9a4bbcdd80b075662f2b2df5e468e1de9d98d898ab688dd087fd813daccb",
   "payments": 2000000,
   "preregistered_met": {
     "b0_high_at_least_90_percent": false,
