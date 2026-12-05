@@ -364,7 +364,8 @@ _Parked under ADR 0031 (Accepted 2026-11-30). A Well-Architected pass lists it a
 - [ ] 13.3 Go producer: synthetic payment events at a configurable rate
 - [ ] 13.4 Go consumer: batched JSON Lines into bronze, at-least-once
 - [ ] 13.5 Silver job and data-quality suite: one silver job across payments,
-      downloads and streaming (ADR 0033 hand-off; ADR 0032 decides first)
+      downloads and streaming; `rtr` excluded, SQL silver in the customer root
+      (ADR 0032)
 - [ ] 13.6 Sustained-load test: throughput, consumer lag, cost per hour
 - [ ] 13.7 Well-Architected pass + ADR
 
@@ -538,7 +539,8 @@ plan is
       Done 2026-11-29 (#232).
 - [x] 18.1 ADR 0031: the engagement program; amends ADR 0025 (via `/decision`)
       ADR 0031 Accepted 2026-11-30 (#233).
-- [ ] 18.2 ADR 0032: E1 design (via `/decision`)
+- [x] 18.2 ADR 0032: E1 design (via `/decision`)
+      Design accepted 2026-12-05 (outcome evidence closes at 18.11).
       Note (ADR 0033): decides the Launch Day envelope and the silver job
       (a third separate job, or one shared job) first; then 13.1
       ADR 0032 filed Proposed 2026-12-04 (#245; plan:
@@ -546,9 +548,10 @@ plan is
       answered 2026-12-03 (roles under the `cerberus-` prefix, a dedicated
       detachable policy `cerberus-admin-e1`, one Opus security pass at 18.5).
       Its precondition, the bronze non-current expiry rule, is merged and
-      applied (#246, 2026-12-03). Design acceptance, before 18.5, still needs
-      the December exception recorded in `docs/adr-status.md`; the Service
-      Quotas raise (10 to 20 managed policies) is not requested yet
+      applied (#246, 2026-12-03). The December exception is recorded in
+      `docs/adr-status.md`; the owner raises the Budgets alert to $40 by hand
+      on 2026-12-07. The Service Quotas raise (10 to 20 managed policies) is
+      not requested yet and is needed before 18.5.
 - [ ] 18.3 Discovery brief `docs/engagements/e1-rtr/brief.md`
 - [ ] 18.4 `rtr` generator with injected fraud and incidents, sealed truth
 - [ ] 18.5 Customer root `envs/customer-kelvora` in `ca-central-1`

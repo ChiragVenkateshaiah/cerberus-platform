@@ -4,18 +4,20 @@ Date: 2026-12-02
 
 ## Status
 
-Proposed. This is the Phase 18.2 ADR, the number that
-[ADR 0031](0031-fde-engagement-program.md) reserved. The owner decides
-acceptance. It amends [ADR 0025](0025-ai-operations-agents.md) decisions 5 and 6,
-in part and for E1 only, by name (see "Amendment to ADR 0025"). ADR 0025 is not
-edited while this ADR is Proposed. It follows the hand-off in Decision 4 of
-[ADR 0033](0033-phase-17-well-architected-review.md) (Proposed; Phase 17
-close-out PR #244 pending) and records the December
-spend exception that ADR 0031 left to this ADR. It keeps ADR 0002, 0017, 0018 and
-0030 unchanged. The facts, the options and the build steps are in
-[the plan](../plans/2026-12-02-e1-rtr-design-adr.md). The owner answered the four
-open questions on 2026-12-02; they are folded into the Decision. Marks: (V)
-verified from a file in the repository or a read-only AWS read; (U) unverified.
+Accepted 2026-12-05 (design acceptance, before 18.5). This is the Phase 18.2
+ADR, the number that [ADR 0031](0031-fde-engagement-program.md) reserved. It
+amends [ADR 0025](0025-ai-operations-agents.md) decisions 5 and 6, in part and
+for E1 only, by name (see "Amendment to ADR 0025"); the status line is now added
+to ADR 0025. It follows the hand-off in Decision 4 of
+[ADR 0033](0033-phase-17-well-architected-review.md) (Accepted 2026-12-02) and
+records the December spend exception that ADR 0031 left to this ADR. It keeps
+ADR 0002, 0017, 0018 and 0030 unchanged. The facts, the options and the build
+steps are in [the plan](../plans/2026-12-02-e1-rtr-design-adr.md). The owner
+answered the four open questions on 2026-12-02; they are folded into the
+Decision. The acceptance record is in [adr-status.md](../adr-status.md). This is
+design acceptance only: the outcome rows in "Acceptance evidence" stay "not
+tested" and close at the 18.11 Well-Architected ADR. Marks: (V) verified from a
+file in the repository or a read-only AWS read; (U) unverified.
 
 ## Context
 
@@ -489,7 +491,7 @@ For [adr-status.md](../adr-status.md):
 
 | Claim | Evidence | State on 2026-12-02 |
 |---|---|---|
-| Design accepted before 18.5 | precondition PR merged; exception recorded in `adr-status.md`; IAM escalation answered | not done |
+| Design accepted before 18.5 | precondition PR merged; exception recorded in `adr-status.md`; IAM escalation answered | done 2026-12-05: PR #246 merged, lifecycle rules read back; exception and evidence in `adr-status.md` (acceptance record 0032); IAM answered 2026-12-03. The Budgets limit is changed by hand on 2026-12-07 |
 | IAM escalation answered | owner answers in "IAM answers (2026-12-03)" | answered 2026-12-03 (decision recorded); the policy review itself happens in 18.5 (Sonnet review, simulation, one Opus pass, owner paste) |
 | E1 policy detached at teardown | `aws iam list-attached-user-policies --user-name cerberus-admin` no longer lists `cerberus-admin-e1`; its JSON is removed from `iam/cerberus-admin/policies/` | not tested |
 | No truth in the data | 18.4 test: bronze keys equal the allowed set (envelope v1 plus pacs subset); `_manifest.json` has no seed or salt | not tested |
