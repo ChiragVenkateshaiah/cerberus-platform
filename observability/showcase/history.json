@@ -2407,11 +2407,20 @@
       "id": "18.4",
       "phase": 18,
       "title": "`rtr` generator with injected fraud and incidents, sealed truth",
-      "checked": false,
+      "checked": true,
       "links": {
-        "adr": [],
-        "plan": [],
-        "pr": [],
+        "adr": [
+          "0032"
+        ],
+        "plan": [
+          "docs/plans/2026-12-05-rtr-generator-effects.md"
+        ],
+        "pr": [
+          {
+            "number": 251,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
