@@ -83,6 +83,7 @@ across all three roots (`bootstrap`, `dev-standing`, `dev-compute`) with
 | `cerberus-admin-console-edge.json` | Demo console, standing edge (9.2): site bucket, workgroup `cerberus_platform_console`, `cerberus-console-*` Lambda, CloudFront (create and change only with the `Project` tag), Cognito user pools |
 | `cerberus-admin-console-host.json` | Demo console, session host (9.2): EC2 describe, tag-scoped terminate, security group ingress, AMI alias, Session Manager, instance profile and `PassRole` to EC2 for `cerberus-console-grafana*`, and `policy/cerberus-ci-apply-*` management |
 | `cerberus-admin-launch.json` | Launch day (17.3a, [ADR 0030](../../docs/adr/0030-launch-day.md) Decision 14), the `dev-launch` root: CloudFront public key, key group, Function and KeyValueStore, KVS data plane, vended log delivery, CloudWatch Logs v2 delivery, `cerberus-platform-launch-*` buckets, `parameter/cerberus/launch/*`, instance profile and `PassRole` to EC2 for `cerberus-launch-*`, Spot cancel. Temporary: detach after 17.9 |
+| `cerberus-admin-e1.json` | E1 customer root (18.5 PR2, [ADR 0032](../../docs/adr/0032-e1-rtr-participant-readiness.md) Action 10): S3 `cerberus-kelvora-*`, Glue `kelvora`, Athena `cerberus_kelvora`, Lambda `cerberus-kelvora-*`, HTTP API, `/aws/lambda/cerberus-kelvora-*` logs, alarms, budget tags, `execute-api:Invoke` on `POST /score`, all `ca-central-1`. Temporary: detach and delete at E1 teardown. Derivation in `e1-derivation.md` |
 
 ### Placeholder and size
 
@@ -267,6 +268,164 @@ aws service-quotas list-service-quotas --service-code iam --region us-east-1 --q
 The last command prints the per-user quota code. Read the "Managed policies per
 user" row, then (the owner, or a later task) request the raise to 20 with
 `aws service-quotas request-service-quota-increase --service-code iam --quota-code <that code> --desired-value 20 --region us-east-1`.
+
+### E1 policy (18.5 PR2, ADR 0032 Action 10): root paste and detach
+
+`cerberus-admin-e1.json` is a new tenth policy. Nothing in an existing file changes.
+It covers the Terraform control plane of `terraform/envs/customer-kelvora` and the
+data-plane use of E1 in 18.6 to 18.9: S3 objects, Athena and Glue DML for dbt,
+Lambda `UpdateFunctionCode` and `InvokeFunction`, and `execute-api:Invoke` on
+`POST /score`. Every ARN is `ca-central-1` and an E1 name (`cerberus-kelvora-*`,
+`cerberus_kelvora`, `kelvora`). It holds two `iam:` actions only (`iam:UntagRole` and `iam:ListRoleTags` on
+`role/cerberus-kelvora-*`, owner answer 2026-12-05), no `bedrock:` action, no
+`s3:*` and no `*` action; the agent role, not the admin, calls Bedrock. Role create
+and `PassRole` for `cerberus-kelvora-*` come from `IamRoleMgmt` and `IamPassRole`
+(`role/cerberus-*`). The derivation, every (U) and the simulation output are in
+[`e1-derivation.md`](e1-derivation.md). Counted size: 6,064 of 6,144 characters.
+A split would need the quota raise of ADR 0032 Action 11, so the policy fits in one.
+`orchestration/verify.sh` runs `tests/test_e1_policy.py` on it.
+
+The user has 9 of 10 managed-policy slots used, so this is the last free slot.
+Check before the paste (expect 9):
+
+```
+export AWS_PROFILE=cerberus-admin
+aws iam list-attached-user-policies --user-name cerberus-admin --query 'length(AttachedPolicies)'
+```
+
+Render as `cerberus-admin`, then create and attach in the root console. No root
+access key is used:
+
+```
+ACCT=$(aws sts get-caller-identity --query Account --output text)
+F=$(mktemp)
+sed "s/<ACCOUNT_ID>/${ACCT}/g" iam/cerberus-admin/policies/cerberus-admin-e1.json > "$F"
+jq -c . "$F" | tr -d ' \n\t' | wc -c        # expect 6064, limit 6144
+cat "$F"
+```
+
+0. Pre-paste check (do this first). Sign in as root, open IAM, Policies, Create
+   policy, JSON, paste the printed JSON and read the validation panel. The editor
+   once refused `apigateway:TagResource` and `UntagResource` ("The policy failed
+   legacy parsing", 2026-11-25, see Changes below), and both are in the statement
+   `E1ApiGatewayTags`. If the editor refuses them, STOP before saving and tell
+   the owner. Do not widen to a wildcard. The fallback is a Terraform change so
+   the API stage carries no tags (for example `tags_all` stripped on that
+   resource, or a stage without `default_tags`), decided and merged before the
+   paste. Then the two actions are removed from the policy and the size is
+   recounted.
+1. In the same editor (or Create policy, JSON again), paste the printed JSON.
+2. Name the policy `cerberus-admin-e1`.
+3. Open Users, `cerberus-admin`, Add permissions, Attach policies directly.
+   Attach `cerberus-admin-e1`.
+4. Sign out of root. In the shell, run `rm -f "$F"`.
+
+Then check, as `cerberus-admin`, in the same shell (so `ACCT` is set). Define a helper
+once, then run the lines. Every line of the first block must print `allowed`:
+
+```
+P="arn:aws:iam::${ACCT}:user/cerberus-admin"
+R=ca-central-1
+sim() { aws iam simulate-principal-policy --policy-source-arn $P --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text "$@"; }
+B="arn:aws:s3:::cerberus-kelvora-gold-${ACCT}"
+FN="arn:aws:lambda:${R}:${ACCT}:function:cerberus-kelvora-fraud-api"
+RG="ContextKeyName=aws:RequestedRegion,ContextKeyValues=$R,ContextKeyType=string"
+sim --action-names s3:CreateBucket --resource-arns $B --context-entries $RG ContextKeyName=s3:LocationConstraint,ContextKeyValues=$R,ContextKeyType=string
+sim --action-names s3:ListBucket s3:PutBucketVersioning s3:PutLifecycleConfiguration s3:PutBucketPublicAccessBlock s3:DeleteBucket --resource-arns $B --context-entries $RG
+sim --action-names s3:GetObject s3:PutObject s3:DeleteObjectVersion --resource-arns $B/k --context-entries $RG
+sim --action-names glue:CreateDatabase glue:DeleteDatabase --resource-arns arn:aws:glue:$R:${ACCT}:catalog arn:aws:glue:$R:${ACCT}:database/kelvora --context-entries $RG
+sim --action-names glue:CreateTable glue:UpdateTable glue:BatchCreatePartition --resource-arns arn:aws:glue:$R:${ACCT}:table/kelvora/t --context-entries $RG
+sim --action-names athena:CreateWorkGroup athena:StartQueryExecution athena:GetQueryResults --resource-arns arn:aws:athena:$R:${ACCT}:workgroup/cerberus_kelvora --context-entries $RG
+sim --action-names lambda:CreateFunction --resource-arns $FN --context-entries $RG ContextKeyName=aws:RequestTag/engagement,ContextKeyValues=e1,ContextKeyType=string
+sim --action-names lambda:UpdateFunctionCode lambda:InvokeFunction lambda:DeleteFunction lambda:RemovePermission --resource-arns $FN --context-entries $RG
+sim --action-names lambda:AddPermission --resource-arns $FN --context-entries $RG ContextKeyName=lambda:Principal,ContextKeyValues=apigateway.amazonaws.com,ContextKeyType=string
+sim --action-names apigateway:POST apigateway:PATCH apigateway:DELETE --resource-arns arn:aws:apigateway:$R::/apis arn:aws:apigateway:$R::/apis/x/routes/y --context-entries $RG
+sim --action-names apigateway:TagResource apigateway:UntagResource --resource-arns arn:aws:apigateway:$R::/apis/x/stages --context-entries $RG
+sim --action-names iam:UntagRole iam:ListRoleTags --resource-arns arn:aws:iam::${ACCT}:role/cerberus-kelvora-fraud-api
+sim --action-names execute-api:Invoke --resource-arns 'arn:aws:execute-api:'$R':'${ACCT}':abc/$default/POST/score'
+sim --action-names logs:CreateLogGroup logs:PutRetentionPolicy --resource-arns arn:aws:logs:$R:${ACCT}:log-group:/aws/lambda/cerberus-kelvora-fraud-api --context-entries $RG
+sim --action-names cloudwatch:PutMetricAlarm --resource-arns arn:aws:cloudwatch:$R:${ACCT}:alarm:cerberus-kelvora-fraud-api-api-5xx --context-entries $RG
+sim --action-names budgets:TagResource --resource-arns arn:aws:budgets::${ACCT}:budget/cerberus-kelvora-e1
+```
+
+Every line of the second block must print `implicitDeny`:
+
+```
+sim --action-names s3:CreateBucket s3:PutObject --resource-arns arn:aws:s3:::cerberus-other-x arn:aws:s3:::cerberus-other-x/k --context-entries $RG
+sim --action-names s3:PutObject --resource-arns arn:aws:s3:::cerberus-kelvora-gold-x/k --context-entries $RG
+sim --action-names s3:PutBucketPolicy --resource-arns $B --context-entries $RG
+sim --action-names s3:CreateBucket --resource-arns $B --context-entries ContextKeyName=aws:RequestedRegion,ContextKeyValues=us-east-1,ContextKeyType=string ContextKeyName=s3:LocationConstraint,ContextKeyValues=us-east-1,ContextKeyType=string
+sim --action-names s3:PutObject --resource-arns $B/k --context-entries ContextKeyName=aws:RequestedRegion,ContextKeyValues=us-east-1,ContextKeyType=string
+sim --action-names iam:UntagRole --resource-arns arn:aws:iam::${ACCT}:role/cerberus-other-x
+sim --action-names glue:CreateTable --resource-arns arn:aws:glue:us-east-1:${ACCT}:table/kelvora/t --context-entries ContextKeyName=aws:RequestedRegion,ContextKeyValues=us-east-1,ContextKeyType=string
+sim --action-names athena:StartQueryExecution --resource-arns arn:aws:athena:us-east-1:${ACCT}:workgroup/cerberus_kelvora --context-entries ContextKeyName=aws:RequestedRegion,ContextKeyValues=us-east-1,ContextKeyType=string
+sim --action-names lambda:CreateFunction --resource-arns $FN --context-entries $RG
+sim --action-names lambda:AddPermission --resource-arns $FN --context-entries $RG ContextKeyName=lambda:Principal,ContextKeyValues=s3.amazonaws.com,ContextKeyType=string
+sim --action-names iam:CreateUser iam:CreateAccessKey iam:PutUserPolicy --resource-arns arn:aws:iam::${ACCT}:user/cerberus-admin
+sim --action-names iam:AttachUserPolicy --resource-arns $P
+sim --action-names iam:CreatePolicyVersion iam:SetDefaultPolicyVersion --resource-arns arn:aws:iam::${ACCT}:policy/cerberus-admin-e1
+sim --action-names bedrock:InvokeModel --resource-arns arn:aws:bedrock:$R:${ACCT}:inference-profile/x
+sim --action-names cloudwatch:PutMetricAlarm --resource-arns arn:aws:cloudwatch:$R:${ACCT}:alarm:other --context-entries $RG
+```
+
+Not in the deny list on purpose: a `us-east-1` `lambda:CreateFunction`,
+`apigateway:POST` or `logs:CreateLogDelivery` is allowed today by the standing
+`cerberus-*` grants (compute, `ApiGatewayLineage`, `HttpApiLogDelivery`), before and
+after the paste. The E1 policy adds nothing there.
+
+`simulate-principal-policy` was run before the paste (every E1 line `implicitDeny`,
+except `logs:*LogDelivery`, which console-edge grants); the output is in `e1-derivation.md`. A custom-policy run
+of each statement, one per call (2,000 character limit), is in the same file.
+
+The paste is also the first test of every (U) in `e1-derivation.md`. If
+`make customer-apply` fails with `AccessDenied`, read the action in the message (or
+`cloudtrail:LookupEvents`), do not retry with a wildcard, and report it.
+
+Teardown (ADR 0032 Action 10), after `make customer-destroy` and `make customer-check`
+print 0. Detach in the root console (Users, `cerberus-admin`, remove
+`cerberus-admin-e1`), then delete the policy:
+
+```
+aws iam list-attached-user-policies --user-name cerberus-admin   # must not list cerberus-admin-e1
+aws iam delete-policy --policy-arn arn:aws:iam::${ACCT}:policy/cerberus-admin-e1   # root, after the detach
+```
+
+Then, in one PR, delete `policies/cerberus-admin-e1.json`, `e1-derivation.md`,
+`tests/test_e1_policy.py` and the check block in `orchestration/verify.sh` (this
+policy is not archived). The detach and `delete-policy` are root actions, because
+`cerberus-admin` holds no `iam:DetachUserPolicy` or `iam:DeletePolicy`.
+
+Why some grants are wide:
+
+- `logs:*LogDelivery` (the stage access log) are NOT in this policy: they have no
+  resource type, and the standing `HttpApiLogDelivery` statement of
+  `cerberus-admin-console-edge` already grants them on `*`. A simulation on
+  2026-12-05 showed all five `allowed` for the live user. E1 depends on that
+  standing policy: if it is detached or edited, the stage create fails with
+  `AccessDenied`.
+- `apigateway` GET, POST, PATCH and DELETE on `/apis/*` and `/tags/*`, and
+  `TagResource` and `UntagResource` on `/apis/*` (HTTP API tags are written with
+  `POST /tags/{arn}`, and `PUT /apis/{id}` is ReimportApi, so `PUT` is not granted): the API ID does not exist before
+  the create. The scope is HTTP APIs in `ca-central-1`; domain names, VPC links and
+  REST APIs are outside it.
+- `execute-api:Invoke` on `*/*/POST/score`: the API ID is generated. Only `POST /score`
+  in this account and Region.
+- Glue actions on `catalog`: the catalog ARN has no name. The database, table and
+  function ARNs stay `kelvora`.
+- `lambda:AddPermission` is limited to the principal `apigateway.amazonaws.com`, but
+  the policy cannot force the `SourceArn`. `lambda:RemovePermission` is in the
+  general Lambda statement, because a remove request carries no principal.
+
+Accepted residual risks (owner, 2026-12-05). Both stay open on purpose:
+
+- `AddPermission` cannot force the `SourceArn`, so another API in the account could
+  use a permission on an E1 function. Reason: only the admin can act, the Lambda is
+  a stub, and only `cerberus-kelvora-*` functions in `ca-central-1` are reachable.
+- `apigateway` POST and PATCH on `/apis/*` could create an open route (no
+  authorisation) on an E1 API. Reason: only the admin can act, the Lambda is a stub,
+  and the Terraform sets `AWS_IAM` on `POST /score`. A check of the route's
+  authorisation type (`aws apigatewayv2 get-routes`) can verify it; `make
+  customer-check` does not do that today (it counts leftovers only).
 
 ## Changes since 7.3
 
