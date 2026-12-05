@@ -74,6 +74,14 @@ check "launch_exercise tests (stubs)" uv run --no-project --python 3.12 \
 # 18.5: the customer root, read as text, and its plan checker. No terraform, no AWS.
 check "customer root tests" uv run --no-project --python 3.12 \
   --with pytest==9.1.1 python -m pytest -q orchestration/test_customer_root.py
+# 18.5 PR2: the temporary E1 admin policy (ADR 0032 Action 10), read as JSON. No AWS.
+# Remove this check with the policy at teardown.
+if [ -f iam/cerberus-admin/policies/cerberus-admin-e1.json ]; then
+  check "e1 admin policy tests" uv run --no-project --python 3.12 \
+    --with pytest==9.1.1 python -m pytest -q iam/cerberus-admin/tests
+else
+  skip "e1 admin policy tests" "policy not on this branch"
+fi
 
 # 17.4: the launch tooling. Pure Python and shell, with stubs for aws, terraform,
 # openssl, k6 and curl on PATH: no AWS and no network.
