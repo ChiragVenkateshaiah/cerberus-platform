@@ -165,7 +165,7 @@ limit is what `describe-budgets` shows.
 | Service Quotas raise (managed policies per user, 10 to 20) | not requested. Not needed for design acceptance; needed before 18.5 | not requested |
 | Budgets limit raised to $40 | not changed by this PR; owner does it by hand on 2026-12-07 | not done |
 | E1 policy detached at teardown | `list-attached-user-policies` after teardown | not tested |
-| No truth in the data | 18.4 test of bronze keys and manifest | not tested |
+| No truth in the data | 18.4 test of bronze keys and manifest | tested offline (#251: key-set, manifest, truth-path and leak tests, 71 pass); sealed run not yet done |
 | Resident in Canada | `residency_check.py` output | not tested |
 | Silver and gold correct | dbt and data-quality runs | not tested |
 | Warm server p99 under 50 ms | k6 summary and CloudWatch p99 query | not tested |
