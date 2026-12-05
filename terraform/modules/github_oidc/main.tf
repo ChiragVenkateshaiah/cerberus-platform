@@ -610,9 +610,10 @@ resource "aws_iam_policy" "ci_apply_console" {
         ]
       },
       {
-        # Exactly the two standing console roles, not a prefix: the session
-        # roles (cerberus-console-grafana*) belong to envs/dev-console and
-        # are created by hand, not by CI. Same actions as
+        # Exactly the two standing console roles plus cerberus-ops-agent
+        # (14.3b-2, ADR 0025), not a prefix: the session roles
+        # (cerberus-console-grafana*) belong to envs/dev-console and are
+        # created by hand, not by CI. Same actions as
         # ManageStandingIamRoles, without iam:PassRole (see below).
         Sid    = "ManageConsoleIamRoles"
         Effect = "Allow"
@@ -625,6 +626,7 @@ resource "aws_iam_policy" "ci_apply_console" {
         Resource = [
           "arn:aws:iam::${var.account_id}:role/cerberus-console-cli",
           "arn:aws:iam::${var.account_id}:role/cerberus-grafana-read",
+          "arn:aws:iam::${var.account_id}:role/cerberus-ops-agent",
         ]
       },
       {

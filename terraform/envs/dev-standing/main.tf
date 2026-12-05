@@ -202,6 +202,22 @@ module "console_roles" {
   glue_database_name        = module.glue_catalog.database_name
 }
 
+module "ops_agent_role" {
+  source = "../../modules/ops_agent_role"
+
+  # 14.3b-2 (ADR 0025, decision 6): the Bedrock-only role for the AI
+  # operations agents. Off until the owner sets the profile id and the routed
+  # regions from the Bedrock console and flips `enabled`
+  # (terraform/modules/ops_agent_role/README.md). Standing, $0 idle.
+  enabled = false
+
+  account_id            = data.aws_caller_identity.current.account_id
+  trusted_principal_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:user/cerberus-admin"
+
+  inference_profile_id = ""
+  routed_regions       = []
+}
+
 module "console_edge" {
   source = "../../modules/console_edge"
 

@@ -397,6 +397,9 @@ deferred; revisit per ADR 0031._
       confirmed 2026-11-28: Claude Haiku 4.5 Marketplace agreement Active,
       one console call in us-east-1 through the `us.` profile succeeded
       (CloudTrail). The `cerberus-ops-agent` role is not applied yet
+      - 14.3b-2 (2026-11-30): Terraform module for `cerberus-ops-agent`
+        (Bedrock only, disabled until the owner sets the profile id and routed
+        regions) built 2026-11-30; the owner applies it; no tick.
 - [ ] 14.4 Run reviewer (first agent, report only): review file, Grafana
       annotation and an "AI review" panel on the Phase 10 run-status dashboard
 - [ ] 14.5 Failure triage: root cause with cited log lines and metric
