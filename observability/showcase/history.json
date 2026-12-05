@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-02T02:53:02Z",
+  "generated_at": "2026-12-04T01:20:35Z",
   "phases": [
     {
       "number": 0,
@@ -2235,7 +2235,9 @@
         "pr": [
           {
             "number": 242,
-            "pending": true
+            "title": "17.7: the Launch Day results document, real extracts, and a pull that fits the row cap",
+            "date": "2026-12-02",
+            "merge": "08b0a12"
           }
         ],
         "runs": []
@@ -2273,7 +2275,9 @@
         "pr": [
           {
             "number": 240,
-            "pending": true
+            "title": "End of day 2026-12-02: 9.4, 10.2 lineage, 14.3, and the 17.9 Cost Explorer read",
+            "date": "2026-12-02",
+            "merge": "b3cf5f2"
           }
         ],
         "runs": []
@@ -2295,7 +2299,9 @@
         "pr": [
           {
             "number": 241,
-            "pending": true
+            "title": "ADR 0033: Phase 17 (Launch Day) Well-Architected review, Proposed (stacks on #240)",
+            "date": "2026-12-02",
+            "merge": "b164589"
           }
         ],
         "runs": []
@@ -2358,7 +2364,20 @@
         "plan": [
           "docs/plans/2026-12-02-e1-rtr-design-adr.md"
         ],
-        "pr": [],
+        "pr": [
+          {
+            "number": 245,
+            "title": "ADR 0032: E1, RTR participant readiness for Kelvora Digital Bank (fictional), Proposed",
+            "date": "2026-12-04",
+            "merge": "34d1472"
+          },
+          {
+            "number": 246,
+            "title": "Bronze: expire non-current versions under the generated prefixes only (precondition for ADR 0032)",
+            "date": "2026-12-03",
+            "merge": "e216301"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -3131,6 +3150,36 @@
       "title": "18.1: ADR 0031, the FDE engagement program (Accepted 2026-11-30)",
       "date": "2026-11-30",
       "merge": "13bc654"
+    },
+    {
+      "number": 240,
+      "title": "End of day 2026-12-02: 9.4, 10.2 lineage, 14.3, and the 17.9 Cost Explorer read",
+      "date": "2026-12-02",
+      "merge": "b3cf5f2"
+    },
+    {
+      "number": 241,
+      "title": "ADR 0033: Phase 17 (Launch Day) Well-Architected review, Proposed (stacks on #240)",
+      "date": "2026-12-02",
+      "merge": "b164589"
+    },
+    {
+      "number": 242,
+      "title": "17.7: the Launch Day results document, real extracts, and a pull that fits the row cap",
+      "date": "2026-12-02",
+      "merge": "08b0a12"
+    },
+    {
+      "number": 245,
+      "title": "ADR 0032: E1, RTR participant readiness for Kelvora Digital Bank (fictional), Proposed",
+      "date": "2026-12-04",
+      "merge": "34d1472"
+    },
+    {
+      "number": 246,
+      "title": "Bronze: expire non-current versions under the generated prefixes only (precondition for ADR 0032)",
+      "date": "2026-12-03",
+      "merge": "e216301"
     }
   ]
 }

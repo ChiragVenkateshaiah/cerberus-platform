@@ -18,7 +18,7 @@ In November 2026 I recreated a game launch (pre-load, midnight unlock, day-one p
 
 ## What is Cerberus
 
-Cerberus moves synthetic payments data through an S3 medallion (bronze, silver, gold), with Spark on EKS, dbt and Athena, on Apache Iceberg. Step Functions orchestrates the runs, Terraform provisions everything, and CloudWatch, Prometheus and Grafana observe it. Every non-obvious choice is an [architecture decision record](docs/adr/) (32 so far), and each phase closes with a Well-Architected review.
+Cerberus moves synthetic payments data through an S3 medallion (bronze, silver, gold), with Spark on EKS, dbt and Athena, on Apache Iceberg. Step Functions orchestrates the runs, Terraform provisions everything, and CloudWatch, Prometheus and Grafana observe it. Every non-obvious choice is an [architecture decision record](docs/adr/) (34 so far), and each phase closes with a Well-Architected review.
 
 ## Launch Day results (Phase 17, 2026-11-27 and 2026-11-28)
 
@@ -156,6 +156,7 @@ Four Grafana dashboards tell the story of a run: Run Overview (progress, quality
 
 - The budget is $20 a month, with alerts at $15 and $20. Phase 17 (Launch Day) is the one owner-approved exception: a $40 ceiling with a stop rule at $25 attributable spend ([ADR 0030](docs/adr/0030-launch-day.md), [docs/plan.md](docs/plan.md)).
 - Between runs nothing billed by the hour exists. The standing layer is pay-per-request services plus S3 storage.
+- Bronze is versioned, so old versions of overwritten generated data cost storage. Since 2026-12-03 ([#246](https://github.com/ChiragVenkateshaiah/cerberus-platform/pull/246)) old versions and orphan delete markers under the two generated prefixes expire after 7 days. The raw `payments/` prefix stays append-only ([ADR 0002](docs/adr/0002-medallion-layout.md)).
 - CI has no long-lived keys: GitHub Actions authenticates through OIDC ([ADR 0011](docs/adr/0011-ci-cd-github-actions-oidc.md)), and it applies only the standing layer.
 - The admin user runs on least-privilege policies instead of AdministratorAccess: six built from its CloudTrail history, plus two added for the demo console and one for Launch Day ([iam/cerberus-admin/](iam/cerberus-admin/)).
 - A Well-Architected review after Phase 8 cut high-risk findings from 23 to 18, between the Phase 7 and Phase 8 milestones ([ADR 0023](docs/adr/0023-phase-8-well-architected-review.md)).
@@ -163,11 +164,11 @@ Four Grafana dashboards tell the story of a run: Run Overview (progress, quality
 
 ## Where Databricks fits
 
-Databricks is a complement, not a replacement. [ADR 0028](docs/adr/0028-databricks-free-edition.md) (accepted, not built yet) makes Databricks Free Edition the partner presentation workspace: sanitised run and scale data loads from git into AI/BI dashboards, with exported images on the public page and live access by invitation. Free Edition offers no anonymous dashboards or public apps, so the public page stays a static snapshot on CloudFront ([ADR 0027](docs/adr/0027-public-showcase.md)). The git-only snapshot builder for that data is merged (`make showcase-snapshot`). Separately, in Phase 11 (planned), Databricks SQL reads Cerberus's Iceberg gold tables through Unity Catalog's AWS Glue federation, with no copy, managed in Terraform. The same workload is then measured on both engines. Cerberus stays the system of record and the only writer (see "Not a migration" in [docs/plan.md](docs/plan.md)).
+Databricks is a complement, not a replacement. [ADR 0028](docs/adr/0028-databricks-free-edition.md) (accepted, not built yet) makes Databricks Free Edition the partner presentation workspace: sanitised run and scale data loads from git into AI/BI dashboards, with exported images on the public page and live access by invitation. Free Edition offers no anonymous dashboards or public apps, so the public page stays a static snapshot on CloudFront ([ADR 0027](docs/adr/0027-public-showcase.md)). The git-only snapshot builder for that data is merged (`make showcase-snapshot`). Separately, in Phase 11 (planned), Databricks SQL reads Cerberus's Iceberg gold tables through Unity Catalog's AWS Glue federation, with no copy, managed in Terraform. The same workload is then measured on both engines. [ADR 0034](docs/adr/0034-databricks-platform-evaluation.md) (Proposed) plans a scored Free Edition evaluation of where Databricks adds value, with every result recorded and no benchmark claims. Cerberus stays the system of record and the only writer (see "Not a migration" in [docs/plan.md](docs/plan.md)).
 
 ## Status and next
 
-Phase 17 (Launch Day) is complete: the runs, the results document, the Cost Explorer read and the Well-Architected pass ([ADR 0033](docs/adr/0033-phase-17-well-architected-review.md), milestone 9, counts unchanged at 18 HIGH, 18 MEDIUM, 16 NONE, 5 N/A). Next: the 9.4 interactive landing page, the Phase 10 live checks, and Phase 18 (engagement E1) under [ADR 0031](docs/adr/0031-fde-engagement-program.md), which parks the other open phases until an engagement needs them.
+Phase 17 (Launch Day) is complete: the runs, the results document, the Cost Explorer read and the Well-Architected pass ([ADR 0033](docs/adr/0033-phase-17-well-architected-review.md), milestone 9, counts unchanged at 18 HIGH, 18 MEDIUM, 16 NONE, 5 N/A). Next: Phase 18 (engagement E1, a fictional bank preparing for Canada's Real-Time Rail) under [ADR 0031](docs/adr/0031-fde-engagement-program.md), which parks the other open phases until an engagement needs them. Its design, [ADR 0032](docs/adr/0032-e1-rtr-participant-readiness.md), is Proposed. Also open: the 9.4 interactive landing page and the Phase 10 live checks.
 
 ## How to read the evidence
 
@@ -191,14 +192,14 @@ Phase 17 (Launch Day) is complete: the runs, the results document, the Cost Expl
 | 8 | Scale validation | Done | [0017](docs/adr/0017-iceberg-incremental-processing.md)-[0020](docs/adr/0020-dev-compute-node-autoscaling-and-spot.md), [0022](docs/adr/0022-live-observability-for-a-recorded-run.md), [0023](docs/adr/0023-phase-8-well-architected-review.md) |
 | 9 | Demo console | In progress: 9.1, 9.3 and 9.5 done; 9.4 landing page in progress (journey data merged); 9.2 close-out open; 9.6 and 9.7 parked (ADR 0031) | [0024](docs/adr/0024-demo-console.md), [0026](docs/adr/0026-phase-9-well-architected-review.md) |
 | 10 | Pipeline status and alerting | In progress: publisher, alert rules and terminal view merged and applied; the 30-day window switch, the 31-day guard, `make slo` and `make alerts-health` (with the `aps:ListRules` grant) are done; lineage extractor and hook, the live check and the Well-Architected pass are left | [0021](docs/adr/0021-pipeline-status-and-alerting.md) |
-| 11 | Databricks interoperability | Planned: ADR 0028 accepted, showcase builder merged; the rest is parked (ADR 0031) | [0028](docs/adr/0028-databricks-free-edition.md) |
+| 11 | Databricks interoperability | Planned: ADR 0028 accepted, showcase builder merged; ADR 0034 (Proposed) plans a scored evaluation; the rest is parked (ADR 0031) | [0028](docs/adr/0028-databricks-free-edition.md), [0034](docs/adr/0034-databricks-platform-evaluation.md) (Proposed) |
 | 12 | Platform tooling in Go | Planned, parked (ADR 0031) | none yet |
 | 13 | Streaming ingestion | Planned, parked (ADR 0031) | none yet |
 | 14 | AI operations agents | In progress: 14.1 and 14.2 done (review core, tool registry, stdio MCP server); 14.3 evaluation harness merged (replay scorer, threshold sweep, stored-answer scoring), live Bedrock sweep open. ADR 0025 accepted 2026-11-08; ADR 0031 moves triage into Phase 18 | [0025](docs/adr/0025-ai-operations-agents.md), [0031](docs/adr/0031-fde-engagement-program.md) |
 | 15 | Public showcase | Planned, parked (ADR 0031): ADR 0027 accepted | [0027](docs/adr/0027-public-showcase.md) |
 | 16 | Development traceability | In progress: 16.1 ADR and 16.2 generator done; 16.3 site view and 16.4 review parked (ADR 0031). ADR 0029 accepted | [0029](docs/adr/0029-platform-traceability.md) |
 | 17 | Launch Day | Done (2026-12-02): a 1/8,000-scale game-launch recreation on CloudFront plus 100M simulated telemetry events, with results document, Cost Explorer read and Well-Architected pass | [0030](docs/adr/0030-launch-day.md) (Accepted), [0033](docs/adr/0033-phase-17-well-architected-review.md) (Accepted) |
-| 18 | Engagement E1: RTR participant readiness | Planned: plan reviewed, ADR 0031 accepted, ADR 0032 (E1 design) to come | [0031](docs/adr/0031-fde-engagement-program.md) |
+| 18 | Engagement E1: RTR participant readiness | Planned: plan reviewed, ADR 0031 accepted, ADR 0032 (E1 design) Proposed | [0031](docs/adr/0031-fde-engagement-program.md), [0032](docs/adr/0032-e1-rtr-participant-readiness.md) (Proposed) |
 
 Subtask-level progress is in [Phases.md](Phases.md), and the full plan is in [docs/plan.md](docs/plan.md).
 
@@ -254,6 +255,7 @@ articles/        weekly engineering write-ups
 - [docs/lineage.md](docs/lineage.md): data lineage at table and column granularity
 - [docs/cost-security-summary.md](docs/cost-security-summary.md): what the build cost, how every caller authenticates, and the accepted residual risks
 - [docs/demo-recording.md](docs/demo-recording.md): the runbook for recording the 100M take
+- [docs/launch-day-results.md](docs/launch-day-results.md): the Launch Day results, six charts and every number with its source
 - [docs/architecture.md](docs/architecture.md): Phase 1 MVP architecture write-up
 - [articles/README.md](articles/README.md): index of the published articles
 

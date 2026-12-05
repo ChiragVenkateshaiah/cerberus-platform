@@ -293,7 +293,7 @@ _Parked under ADR 0031 (Accepted 2026-11-30): 9.6 and 9.7. 9.6 returns before an
 
 _Parked under ADR 0031 (Accepted 2026-11-30): 11.2b onward. It returns if an engagement needs a partner engine (ADR 0028 holds)._
 
-_ADR 0034 (Proposed 2026-12-02; plan: docs/plans/2026-12-02-databricks-platform-evaluation.md) would return 11.2b to 11.2d and a new 11.2f after E1-Core is published; they stay parked until it is Accepted._
+_ADR 0034 (filed Proposed 2026-12-04, #243; plan: docs/plans/2026-12-02-databricks-platform-evaluation.md) would return 11.2b to 11.2d and a new 11.2f after E1-Core is published; they stay parked until it is Accepted._
 
 _Steps 11.2a-c (Free Edition: the showcase builder, the workspace as code,
 the AI/BI dashboards) run right after Phase 10 (10.7), before 14.2 (owner
@@ -538,7 +538,14 @@ plan is
 - [ ] 18.2 ADR 0032: E1 design (via `/decision`)
       Note (ADR 0033): decides the Launch Day envelope and the silver job
       (a third separate job, or one shared job) first; then 13.1
-      ADR 0032 Proposed 2026-12-02 (plan: docs/plans/2026-12-02-e1-rtr-design-adr.md)
+      ADR 0032 filed Proposed 2026-12-04 (#245; plan:
+      docs/plans/2026-12-02-e1-rtr-design-adr.md). The IAM escalation was
+      answered 2026-12-03 (roles under the `cerberus-` prefix, a dedicated
+      detachable policy `cerberus-admin-e1`, one Opus security pass at 18.5).
+      Its precondition, the bronze non-current expiry rule, is merged and
+      applied (#246, 2026-12-03). Design acceptance, before 18.5, still needs
+      the December exception recorded in `docs/adr-status.md`; the Service
+      Quotas raise (10 to 20 managed policies) is not requested yet
 - [ ] 18.3 Discovery brief `docs/engagements/e1-rtr/brief.md`
 - [ ] 18.4 `rtr` generator with injected fraud and incidents, sealed truth
 - [ ] 18.5 Customer root `envs/customer-kelvora` in `ca-central-1`
