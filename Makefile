@@ -312,6 +312,19 @@ rtr-sealed: ## OWNER-RUN, OFFLINE: sealed rtr set; needs E1_SALT in the environm
 	@test -n "$$E1_SALT" -o -f "$$HOME/.cerberus/e1-salt" || { echo "rtr-sealed: set E1_SALT in the environment or write ~/.cerberus/e1-salt"; exit 1; }
 	python3 transform/rtr/generate_rtr.py --mode sealed --run-id "$(RUN_ID)" --out "$(OUT)" --payments $(or $(PAYMENTS),2000000)
 
+# 18.7 (ADR 0032 Decision 7): the rules API package. Copies handler.py, rules.py and the
+# snapshot into the customer root's .build/package/ (git-ignored). The snapshot comes
+# from SNAPSHOT=<path> (default ~/.cerberus/e1-snapshot/snapshot.json.gz, built by
+# build_snapshot.py) and is never committed. Offline, no AWS.
+.PHONY: fraud-package
+fraud-package: ## OFFLINE, no AWS: copy the rules API (handler.py, rules.py, snapshot.json.gz) into terraform/envs/customer-kelvora/.build/package/ (SNAPSHOT=<path>)
+	@snap="$(or $(SNAPSHOT),$$HOME/.cerberus/e1-snapshot/snapshot.json.gz)"; \
+	test -f "$$snap" || { echo "fraud-package: no snapshot at $$snap; run transform/rtr/fraud_api/build_snapshot.py first"; exit 1; }; \
+	rm -rf $(TF_CUSTOMER_DIR)/.build/package && mkdir -p $(TF_CUSTOMER_DIR)/.build/package && \
+	cp transform/rtr/fraud_api/handler.py transform/rtr/fraud_api/rules.py $(TF_CUSTOMER_DIR)/.build/package/ && \
+	cp "$$snap" $(TF_CUSTOMER_DIR)/.build/package/snapshot.json.gz && \
+	ls -l $(TF_CUSTOMER_DIR)/.build/package
+
 # 18.5 (ADR 0032 Decision 5): the E1 customer root, human-run, never CI. The
 # root is in ca-central-1; only its state backend is in us-east-1. The plan needs
 # TF_VAR_alert_email, TF_VAR_inference_profile_id, TF_VAR_bedrock_source_region and
