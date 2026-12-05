@@ -7,6 +7,7 @@ The read-only tools of the AI operations agents (ADR 0025, plan
 - `registry.py`, `tools.py`: the tool registry (14.2b).
 - `mcp_server.py`: a local stdio MCP server over that registry (14.2c).
 - `agent_eval/`: the offline replay harness that scores the reviewer (14.3a): cases, scorer, answerers.
+  `live.py`, `bedrock.py`, `model_answerer.py` and `prompt.py` are the capped live model sweep (14.3b-3).
 
 ## The server
 
@@ -114,9 +115,84 @@ and the exit code stays 0.
 Circularity: a pass here means the rules still behave as tuned. It is regression safety, not
 accuracy and not a recall estimate (see "Circularity" above). Do not quote it as accuracy.
 
+## Live model sweep (14.3b-3, owner laptop only)
+
+`PYTHONPATH=agents:console python -m agent_eval.live` plans a sweep of a model answerer on the
+same answerer interface. It is a DRY RUN by default: it prints the planned calls (17 cases x 3
+repeats = 51), the token estimate and the cost estimate, and calls nothing (no client, no
+boto3, no STS). CI never runs it and never gets AWS credentials.
+
+To run it live, after the owner has applied the `cerberus-ops-agent` role (PR 3) and set the
+profile id:
+
+```
+PYTHONPATH=agents:console python -m agent_eval.live --live --max-usd 0.25 --profile-id <profile id>
+```
+
+- `--live` and `--max-usd N` are both needed. A cap above $0.25 also needs `--allow-higher-cap`.
+  The monthly ceiling of $2 (ADR 0025 decision 7) still applies.
+- `--profile-id` has no default. The code assumes the role `cerberus-ops-agent` through STS with
+  your own session. The role ARN is built at run time and is never stored or printed.
+- Converse, region us-east-1, temperature 0, maxTokens 600, botocore
+  `total_max_attempts=1` (one try in all, no hidden retry that bills; the STS and Bedrock
+  clients both use it). The STS session lasts 900 s and the read timeout is 30 s, so in a bad run
+  51 calls could outlast the session; an expired session shows as a `client_error`, booked at
+  the worst-case cost, which is safe.
+- Only the review object (findings and evidence) goes to the model, as data, never the run
+  record or log text. A test checks that the prompt of all 17 cases has no 12-digit number,
+  no `arn:` and no `@`.
+- Before every call: the kill switch (a `.ai-off` file in `~/.cerberus/`, or the environment
+  variable `CERBERUS_AI_OFF` set to any value), the per-sweep cap and the monthly ceiling, each
+  with the worst-case cost of the next call. The first breach stops the run. Ctrl-C stops it
+  cleanly. A partial sweep is saved with `"incomplete": true` and the scorer refuses it (exit 2).
+- The ledger is `~/.cerberus/ai-spend.jsonl`, one place outside every checkout, so all git
+  worktrees share the $2 ceiling and the kill file. Tests set the directory with
+  `CERBERUS_AI_HOME`. `--init-ledger` (live run only) creates the directory with mode 0700. Each
+  call books a worst-case "reserve" row before it and a "settle" row after it (actual minus
+  reserved), so a crash leaves at most one call booked at the worst case. The sweep stops on the
+  first `client_error` or `internal_error`. Cost comes from the `usage` token counts.
+- Output: `docs/eval/answers/<YYYYMMDD-NN>.json` with parsed claims and metadata only (profile
+  id, date, repeat, tokens, cost, `incomplete`). No raw reply, no account id. A malformed reply
+  (not JSON claims, an unknown rule, an id that is not `e<digits>`) is an error for that case and
+  the scorer fails closed on the sweep.
+- Score a stored sweep with `python -m agent_eval --answers docs/eval/answers/<id>.json`. It
+  scores each repeat separately and prints min, max and mean of the incident sum, the false
+  findings and the cited validity. The three-way split is listed per repeat, never averaged.
+
+UNVERIFIED (the owner checks before the first live run):
+
+- the profile id (the exact `us.` Haiku 4.5 id from the console);
+- the prices. The defaults ($1 per million input tokens, $5 per million output, +10% Bedrock
+  premium) are the planner's assumptions, not a price page. Override with `--price-in`,
+  `--price-out` and `--premium`;
+- whether credits cover Bedrock (the spend counts against the $20 gross budget);
+- the token estimate (2.5 characters per token) and the 150 output tokens per case.
+
+What it tests: faithfulness. The rules already detect; the model only restates their findings
+as cited claims. The sweep shows whether it cites real ids, invents a finding on a clean run,
+or drops one. It does not test detection. It is also circular (see "Circularity" above): do
+not quote it as accuracy. With 17 cases the spread is noisy.
+
 ## Known limit
 
 Output text is allowlisted by shape, not by meaning. A short token that fits an
 allowed shape (an execution name, a known check name) can still carry words.
 This is accepted: the tools are read-only and take named input, and a human
 approves each action. 14.4 builds the model loop and the validator on top.
+
+### Owner checklist before the first live run
+
+1. Check the Haiku 4.5 `us.` profile price in us-east-1 on the Bedrock pricing page. Pass
+   `--price-in`, `--price-out` and `--premium` if it is not $1/$5 per million tokens + 10%.
+2. Copy the exact `us.` profile id from the console (`--profile-id`).
+3. Apply PR #234 (the role). Confirm with `aws iam get-role-policy` that it allows only
+   `bedrock:InvokeModel` on that profile and its model ARNs.
+4. Run the dry run once. The worst case must be at most $0.25 and the monthly spend shown $0.
+5. Make sure no `~/.cerberus/.ai-off` file is present and `CERBERUS_AI_OFF` is not set. Use
+   `--init-ledger` only on the first run.
+6. 24 to 48 hours later, compare the booked total with Cost Explorer or the Bedrock invocation
+   metrics.
+
+If a crash happens, at most one call is unbooked beyond its reserve (reserve-then-settle books the
+worst case before each call). Deleting the ledger and running `--init-ledger` again resets the
+month to $0 and defeats the $2 ceiling: do not do that.

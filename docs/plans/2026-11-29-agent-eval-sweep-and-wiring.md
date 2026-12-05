@@ -44,15 +44,15 @@ Leave out: tools, a tool loop, log text, record text (14.4, 14.5).
   2026-11-28 checkpoint). Profile: the `us.` inference profile, region
   us-east-1, not `global.`. Use the exact profile ID from the console; the
   version suffix is UNVERIFIED.
-- API: Converse, temperature 0, `maxTokens` 600, botocore `max_attempts=1` (no
-  hidden retries that bill).
+- API: Converse, temperature 0, `maxTokens` 600, botocore
+  `total_max_attempts=1` (one try in all; no hidden retries that bill).
 - Estimate (to be measured): about 1k tokens in and 150 out per case; one sweep
   about 51k in and 8k out. At an assumed $1 per M input and $5 per M output plus
   a 10% Bedrock premium, one sweep is about $0.10. All prices are UNVERIFIED:
   the owner checks the Bedrock price page.
 - Caps: a hard $0.25 per sweep and the monthly $2 ceiling of ADR 0025 decision
   7, both enforced in code from the `usage` fields. A git-ignored local ledger
-  (for example `observability/scale/ai-spend.jsonl`) holds the month total. The
+  (`~/.cerberus/ai-spend.jsonl`, one place for all worktrees; changed 2026-11-30) holds the month total. The
   cap is checked before each call, and the run stops at the first breach.
   Default is a dry run that prints the planned calls and the token estimate and
   calls nothing. Live needs `--live --max-usd 0.25`.
@@ -176,6 +176,7 @@ case ids instead).
    PR, security review, the owner applies it).
 3. Name of the make target: `make agent-eval`.
 4. Store raw model replies in git: no. Parsed claims only in git; raw replies
-   stay in a git-ignored local file.
+   stay in a git-ignored local file. (2026-11-30 note: the code stores no raw replies at all,
+   stricter than this answer.)
 5. Per-sweep cap $0.25 with the $2 monthly ledger: yes (the planner's default,
    not changed by the owner).
