@@ -19,7 +19,7 @@ design acceptance only: the outcome rows in "Acceptance evidence" stay "not
 tested" and close at the 18.11 Well-Architected ADR. Marks: (V) verified from a
 file in the repository or a read-only AWS read; (U) unverified.
 
-Amendment Proposed 2026-12-05: three payload keys in Decision 2, see the
+Amended 2026-12-05 (Accepted 2026-12-05): three payload keys in Decision 2, see the
 Amendment section.
 
 ## Context
@@ -416,12 +416,12 @@ from the repository at teardown (not archived).
    accepted by the owner).
 4. The owner pastes the policy at root, because auto mode blocks IAM edits.
 
-## Amendment (2026-12-05, Proposed): three ISO 20022 payload keys
+## Amendment (2026-12-05, Accepted): three ISO 20022 payload keys
 
-Status: Proposed (2026-12-05). The plan is
+Status: Accepted (2026-12-05). The plan is
 [2026-12-05-rtr-payload-amendment.md](../plans/2026-12-05-rtr-payload-amendment.md).
 It changes the payload list in Decision 2 and one sentence in Decision 3. The
-original text stays as written until the owner accepts this amendment. The
+original text above is amended by it; the owner accepted it on 2026-12-05. The
 distribution-realism fixes (participant skew, weekend dip, baseline order
 handling) are a separate pass 5, to be pre-registered in its own plan note before any change (plan section 8) and are not
 part of this amendment. Marks: (V) verified from a file in the repository; (U)
@@ -471,8 +471,7 @@ mandatory is unverified. (U) The size estimate is about +100 bytes a row, about
 +0.4 GB uncompressed per 4M-row run.
 
 Decision 3: the sentence "envelope v1 plus the pacs subset and nothing else"
-reads "envelope v1 plus the amended pacs subset and nothing else" once this
-amendment is Accepted. The bronze key test then pins a literal key list copied
+reads "envelope v1 plus the amended pacs subset and nothing else". The bronze key test then pins a literal key list copied
 from this ADR, not the generator's own set.
 
 Rejected, one line each:

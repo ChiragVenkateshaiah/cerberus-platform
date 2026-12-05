@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-05T03:31:28Z",
+  "generated_at": "2026-12-05T10:14:32Z",
   "phases": [
     {
       "number": 0,
@@ -2396,7 +2396,9 @@
         "pr": [
           {
             "number": 250,
-            "pending": true
+            "title": "18.3: E1 discovery brief",
+            "date": "2026-12-05",
+            "merge": "087b417"
           }
         ],
         "runs": []
@@ -2418,6 +2420,12 @@
         "pr": [
           {
             "number": 251,
+            "title": "18.4: rtr generator with sealed truth, baselines and recorded calibration",
+            "date": "2026-12-05",
+            "merge": "72e7a5f"
+          },
+          {
+            "number": 252,
             "pending": true
           }
         ],
@@ -3209,6 +3217,18 @@
       "title": "Bronze: expire non-current versions under the generated prefixes only (precondition for ADR 0032)",
       "date": "2026-12-03",
       "merge": "e216301"
+    },
+    {
+      "number": 250,
+      "title": "18.3: E1 discovery brief",
+      "date": "2026-12-05",
+      "merge": "087b417"
+    },
+    {
+      "number": 251,
+      "title": "18.4: rtr generator with sealed truth, baselines and recorded calibration",
+      "date": "2026-12-05",
+      "merge": "72e7a5f"
     }
   ]
 }

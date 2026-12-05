@@ -10,7 +10,7 @@ tracks what is open and why each newly Accepted ADR was accepted.
 |---|---|
 | 0001–0030 | Accepted |
 | 0031 | Accepted (2026-11-30): the FDE engagement program |
-| 0032 | Accepted (2026-12-05), design stage: E1 RTR participant readiness. The outcome rows close at 18.11; amendment Proposed 2026-12-05 (three payload keys) |
+| 0032 | Accepted (2026-12-05), design stage: E1 RTR participant readiness. The outcome rows close at 18.11; amendment Accepted 2026-12-05 (three payload keys) |
 | 0033 | Accepted (2026-12-02): the Phase 17 Well-Architected review |
 
 0030 accepted 2026-11-28 after Run A (s1127100843-a) passed, by owner answer
@@ -138,7 +138,7 @@ Each line says what the decision gave up.
 - Eval bar fixed before any live call: 24 of 30, n = 30. Gave up: one miss moves
   the score by 3.3 points; rules and labels share an author.
 - December exception (below). Gave up: a higher alert level for 25 days.
-- Amendment, Proposed 2026-12-05 (not Accepted): three ISO 20022 payload keys
+- Amendment, Accepted 2026-12-05 as a design before the generator PR, as 0027 and 0028 were: three ISO 20022 payload keys
   (`uetr`, `interbank_settlement_date`, `purpose_code`) in Decision 2. Gave up:
   instruction id, charge bearer, names and acceptance time; the generator and
   `calibration.json` hash change; the RTR usage guide is still unread (U). The
@@ -172,8 +172,8 @@ limit is what `describe-budgets` shows.
 | Eval bar | eval report, sealed run | not tested |
 | Spend under the stop | the ledger and the Cost Explorer read | not tested |
 | Teardown leaves nothing | the teardown proof in 18.9 | not tested |
-| Amended keys carry no label signal (amendment Proposed) | chi-square of `purpose_code` inside each final-amount bucket, fraud against non-fraud and inside against outside incident windows, p = 0.01. The code is picked by the bucket of the final visible amount, so it adds no information beyond the amount | not tested |
-| Baseline scores byte-identical after the amendment (amendment Proposed) | `calibrate.py` re-run for the keys alone | not tested |
-| Only the generator hash changes in `calibration.json` (amendment Proposed) | diff of `calibration.json` | not tested |
+| Amended keys carry no label signal (amendment Accepted as a design; nothing built yet) | chi-square of `purpose_code` inside each final-amount bucket, fraud against non-fraud and inside against outside incident windows, p = 0.01. The code is picked by the bucket of the final visible amount, so it adds no information beyond the amount | not tested |
+| Baseline scores byte-identical after the amendment (amendment Accepted as a design; nothing built yet) | `calibrate.py` re-run for the keys alone | not tested |
+| Only the generator hash changes in `calibration.json` (amendment Accepted as a design; nothing built yet) | diff of `calibration.json` | not tested |
 | Day-1 `get-inference-profile` from `ca-central-1` | O1 check | not tested |
 | dbt-athena `merge` for silver | 18.6 first silver build | not tested |

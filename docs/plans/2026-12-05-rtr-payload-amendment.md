@@ -1,6 +1,6 @@
 # Plan: amend ADR 0032 Decision 2, extra pacs fields in the `rtr` payload
 
-Date: 2026-12-05. Status: plan for an amendment in ADR 0032 (Proposed).
+Date: 2026-12-05. Status: Accepted 2026-12-05 (amendment in ADR 0032).
 Mode: plan by the Opus decision agent, saved by the main session.
 
 ## 1. Question
