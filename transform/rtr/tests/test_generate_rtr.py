@@ -13,6 +13,7 @@ import subprocess
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import generate_rtr as g
 import pytest
@@ -22,6 +23,30 @@ N = 30000
 BIG_N = 150000
 NOW = g.DEFAULT_NOW
 TEST_SALT = "test-salt-value-for-unit-tests"
+NOW_TEXT = "2026-12-07T00:00:00.000Z"
+
+# The payload key sets, copied from ADR 0032 (Amendment 2026-12-05), NOT from the
+# generator's own constants: a change of the contract must change this test too.
+_ADR_PACS008_KEYS = frozenset(
+    {
+        "message_id",
+        "end_to_end_id",
+        "amount",
+        "currency",
+        "debtor_agent",
+        "creditor_agent",
+        "debtor_account",
+        "creditor_account",
+        "remittance_text",
+        "uetr",
+        "interbank_settlement_date",
+        "purpose_code",
+    }
+)
+LITERAL_PAYLOAD_KEYS = {
+    "pacs.008": _ADR_PACS008_KEYS,
+    "pacs.002": _ADR_PACS008_KEYS | {"status", "reason_code"},
+}
 
 
 def run_gen(out, truth, run_id="t1", seed="seed-a", n=N, spec=None, **kw):
@@ -139,8 +164,9 @@ def test_key_sets_equal_allowed_sets(dev):
     for r in dev["rows"]:
         assert set(r) == g.ALLOWED_ENVELOPE_KEYS
         assert r["event_family"] == "rtr" and r["schema_version"] == 1
-        assert r["ingested_at"] == "2026-12-07T00:00:00.000Z"
-        assert set(r["payload"]) == g.ALLOWED_PAYLOAD_KEYS[r["event_type"]]
+        assert when(r["occurred_at"]) <= when(r["ingested_at"]) <= when(NOW_TEXT)
+        assert set(r["payload"]) == LITERAL_PAYLOAD_KEYS[r["event_type"]]
+        assert g.ALLOWED_PAYLOAD_KEYS[r["event_type"]] == LITERAL_PAYLOAD_KEYS[r["event_type"]]
         assert r["payload"]["currency"] == "CAD"
         kinds.add(r["event_type"])
     assert kinds == {"pacs.008", "pacs.002"}
@@ -945,3 +971,201 @@ def test_same_arguments_give_identical_bytes_across_tz_locale_and_hash_seed(tmp_
 def test_no_12_digit_runs_in_the_code():
     for path in list(SCRIPT.parent.glob("*.py")) + list((SCRIPT.parent / "tests").glob("*.py")):
         assert not re.search(r"\d{12}", path.read_text(encoding="utf-8")), path
+
+
+# (9) the amendment: three payload keys, the ingest lag, the crash-safe truth write -----
+UETR_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+PURPOSE_RE = re.compile(r"^[A-Z]{4}$")
+
+
+def test_literal_key_counts():
+    assert len(LITERAL_PAYLOAD_KEYS["pacs.008"]) == 12
+    assert len(LITERAL_PAYLOAD_KEYS["pacs.002"]) == 14
+
+
+def test_new_key_formats_and_pacs002_copies_pacs008(dev):
+    first = {}
+    for r in dev["rows"]:
+        p = r["payload"]
+        assert UETR_RE.fullmatch(p["uetr"]) and len(p["uetr"]) == 36
+        assert DATE_RE.fullmatch(p["interbank_settlement_date"])
+        assert PURPOSE_RE.fullmatch(p["purpose_code"])
+        assert p["purpose_code"] in g.PURPOSE_CODES
+        if r["event_type"] == "pacs.008":
+            first[p["end_to_end_id"]] = p
+    for r in dev["rows"]:
+        if r["event_type"] == "pacs.002":
+            p, q = r["payload"], first[r["payload"]["end_to_end_id"]]
+            for k in ("uetr", "interbank_settlement_date", "purpose_code"):
+                assert p[k] == q[k]
+
+
+def test_uetr_is_unique_across_a_dev_run(dev):
+    ids = [r["payload"]["uetr"] for r in dev["rows"] if r["event_type"] == "pacs.008"]
+    assert len(ids) == N and len(set(ids)) == N
+
+
+def test_uetr_depends_on_seed_and_index_only():
+    assert g.make_uetr("a|b", 7) == g.make_uetr("a|b", 7)
+    assert g.make_uetr("a|b", 7) != g.make_uetr("a|b", 8)
+    assert g.make_uetr("a|b", 7) != g.make_uetr("c|b", 7)
+
+
+def test_settlement_date_is_the_toronto_date_of_the_pacs008_time(dev):
+    toronto = ZoneInfo("America/Toronto")
+    seen = set()
+    for r in dev["rows"]:
+        if r["event_type"] != "pacs.008":
+            continue
+        utc = when(r["occurred_at"]).replace(tzinfo=ZoneInfo("UTC"))
+        want = utc.astimezone(toronto).date().isoformat()
+        assert r["payload"]["interbank_settlement_date"] == want
+        seen.add(want)
+    assert min(seen) == "2026-11-22" and max(seen) == "2026-12-06"
+
+
+def chi_square_table(rows: list) -> tuple:
+    """Pearson chi-square of a 2 x codes table, with pooling. Return (chi, df, crit).
+
+    Pooling: while the smallest column has an expected count under 5 in any row, it is
+    merged into the next smallest column (until two columns remain). The critical value
+    at p = 0.01 is the Wilson-Hilferty approximation (z = 2.3263)."""
+    cols = [list(c) for c in zip(*rows, strict=True)]
+    while len(cols) > 2:
+        total = sum(sum(c) for c in cols)
+        cols.sort(key=sum)
+        if min(sum(r) for r in rows) * sum(cols[0]) / total >= 5:
+            break
+        cols = [[a + b for a, b in zip(cols[0], cols[1], strict=True)], *cols[2:]]
+    total = sum(sum(c) for c in cols)
+    row_sums = [sum(c[i] for c in cols) for i in range(len(rows))]
+    chi = 0.0
+    for c in cols:
+        for i, obs in enumerate(c):
+            e = row_sums[i] * sum(c) / total
+            chi += (obs - e) ** 2 / e
+    df = (len(rows) - 1) * (len(cols) - 1)
+    t = 2 / (9 * df)
+    return chi, df, df * (1 - t + 2.3263 * t**0.5) ** 3
+
+
+def purpose_tables(split):
+    """Per final-amount bucket, the purpose-code counts of two groups (split gives p, 0 or 1)."""
+    cuts = [b[1] for b in g.AMOUNT_BUCKETS[:-1]]
+    tables = {}
+    for p, group in split:
+        k = sum(int(p["amount"].replace(".", "")) >= c for c in cuts)
+        row = tables.setdefault(k, [[0] * len(g.PURPOSE_CODES), [0] * len(g.PURPOSE_CODES)])
+        row[group][g.PURPOSE_CODES.index(p["purpose_code"])] += 1
+    return tables
+
+
+@pytest.mark.parametrize("kind", ["fraud", "incident"])
+def test_purpose_code_has_no_label_signal_inside_each_amount_bucket(big, kind):
+    """Chi-square at p = 0.01 inside each final-amount bucket: fraud vs not, and inside vs
+    outside an incident window. A bucket where either group has under 30 payments is
+    skipped (too small); in the rest, rare codes are pooled (see chi_square_table)."""
+    if kind == "fraud":
+        bad = {f["end_to_end_id"] for f in big["truth"]["fraud"]}
+        split = [
+            (r["payload"], int(r["payload"]["end_to_end_id"] in bad))
+            for r in big["rows"]
+            if r["event_type"] == "pacs.008"
+        ]
+    else:
+        groups = classify(big)
+        split = [(p8, 1) for p8, _p2, _ms in groups["incident"]]
+        split += [(p8, 0) for n in ("clean", "outside", "decoy") for p8, _p2, _ms in groups[n]]
+    tested = 0
+    for k, (a, b) in sorted(purpose_tables(split).items()):
+        if sum(a) < 30 or sum(b) < 30:
+            continue
+        chi, df, crit = chi_square_table([a, b])
+        assert chi < crit, (kind, k, chi, df, crit)
+        tested += 1
+    assert tested >= (1 if kind == "fraud" else 3)
+
+
+def test_purpose_bucket_uses_the_final_amount():
+    base = "x|y"
+    assert g.purpose_for(base, 1, "9999.00") in g.PURPOSE_CODES
+    # an amount above the top bucket uses the top bucket
+    assert g.purpose_for(base, 1, "60000.00") == g.purpose_for(base, 1, "50000.00")
+
+
+def test_manifest_has_no_new_payload_key(dev):
+    text = (g.run_dir_of(dev["out"], g.DEV_RUN_ID) / "_manifest.json").read_text(encoding="utf-8")
+    for k in ("uetr", "interbank_settlement_date", "purpose_code"):
+        assert k not in text
+
+
+def test_ingested_at_lag_is_small(dev):
+    lags = sorted(
+        (when(r["ingested_at"]) - when(r["occurred_at"])).total_seconds() for r in dev["rows"]
+    )
+    n = len(lags)
+    assert lags[0] >= 0
+    assert 0.5 <= lags[n // 2] <= 5
+    assert 0.001 <= sum(x > 60 for x in lags) / n <= 0.015
+
+
+def test_ingested_at_is_capped_at_now():
+    base, model = dev_model()
+    p, _f = g.build_payment(base, 5, g.window_end_ms() - 1, 0, g.DAYS - 1, 22, model, [])
+    p["lag008"] = p["lag002"] = 10_000_000_000  # a huge lag
+    for _ms, _etype, line in g.event_lines("r1", NOW_TEXT, p):
+        assert json.loads(line)["ingested_at"] == NOW_TEXT
+
+
+def test_read_truth_pair_states(tmp_path):
+    t = tmp_path / "t"
+    t.mkdir()
+    assert g.read_truth_pair(t)[1] is False  # nothing there
+    (t / "truth.json").write_bytes(b"abc")
+    assert g.read_truth_pair(t)[1] is False  # no sha file
+    digest = hashlib.sha256(b"abc").hexdigest()
+    (t / "truth.sha256").write_text("junk", encoding="utf-8")
+    assert g.read_truth_pair(t)[1] is False  # does not match
+    (t / "truth.sha256").write_text("", encoding="utf-8")
+    assert g.read_truth_pair(t)[1] is False  # does not parse
+    (t / "truth.sha256").write_text(f"{digest}  truth.json\n", encoding="utf-8")
+    assert g.read_truth_pair(t) == (digest, True)
+
+
+def test_crash_between_the_two_truth_replaces_is_repaired(tmp_path, monkeypatch):
+    out, truth = tmp_path / "o", tmp_path / "t"
+    kw = {"protect_truth": True, "n": 600}
+    real = os.replace
+    calls = []
+
+    def flaky(src, dst):
+        calls.append(dst)
+        if len(calls) >= 2:
+            raise OSError("simulated crash")
+        real(src, dst)
+
+    monkeypatch.setattr(g.os, "replace", flaky)
+    with pytest.raises(OSError):
+        run_gen(out, truth, seed="s1", **kw)
+    assert g.read_truth_pair(truth)[1] is False  # truth.json is new, truth.sha256 is missing
+    monkeypatch.setattr(g.os, "replace", real)
+    digest = run_gen(out, truth, seed="s1", **kw)  # a rerun repairs
+    assert g.read_truth_pair(truth) == (digest, True)
+    # a crash over an old valid pair leaves a mismatched pair, which is also repairable
+    calls.clear()
+    monkeypatch.setattr(g.os, "replace", flaky)
+    with pytest.raises(OSError):
+        run_gen(out, truth, seed="s2", protect_truth=False, n=600)
+    assert g.read_truth_pair(truth)[1] is False
+    monkeypatch.setattr(g.os, "replace", real)
+    new = run_gen(out, truth, seed="s2", **kw)
+    assert new != digest and g.read_truth_pair(truth) == (new, True)
+
+
+def test_valid_pair_with_a_different_digest_still_refuses(tmp_path):
+    run_gen(tmp_path / "o", tmp_path / "t", seed="s1", protect_truth=True, n=600)
+    before = tree(tmp_path / "t")
+    with pytest.raises(RuntimeError):
+        run_gen(tmp_path / "o", tmp_path / "t", seed="s2", protect_truth=True, n=600)
+    assert tree(tmp_path / "t") == before

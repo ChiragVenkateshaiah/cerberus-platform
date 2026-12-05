@@ -202,6 +202,8 @@ code.
   observed envelope (B0 cal 7-13, B1 cal 18-20, dev B0 4, dev B1 5). A regenerated file
   with other numbers fails and must be explained here.
 
+Generator changed 2026-12-05 for the three payload keys, the crash-safe truth write and the ingested_at lag only; scores re-run and identical; only the generator hash changed.
+
 ## Open items
 
 - For 18.6: the agent needs named tools for an all-issuer comparison, distinct creditor

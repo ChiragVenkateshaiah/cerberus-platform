@@ -46,7 +46,7 @@ import time
 from pathlib import Path
 
 SOURCE = "generate_rtr.py"
-GENERATOR_VERSION = "2"
+GENERATOR_VERSION = "3"
 SCHEMA_VERSION = 1
 BULK_PREFIX = "rtr_bulk/"
 HERE = Path(__file__).resolve().parent
@@ -75,6 +75,9 @@ _PACS_KEYS = {
     "debtor_account",
     "creditor_account",
     "remittance_text",
+    "uetr",
+    "interbank_settlement_date",
+    "purpose_code",
 }
 ALLOWED_PAYLOAD_KEYS = {
     "pacs.008": frozenset(_PACS_KEYS),
@@ -203,6 +206,29 @@ AMOUNT_BUCKETS = (
     (200000, 1000000, 2),
     (1000000, 5000000, 1),
 )
+# purpose_code (ADR 0032 Amendment). The code is picked by the bucket that holds the FINAL
+# visible amount (above the top bucket, up to 60,000, the top bucket), with its own hash
+# label, so it carries no information beyond the visible amount. Weights per bucket, in
+# the order of PURPOSE_CODES.
+PURPOSE_CODES = ("SUPP", "GDDS", "SALA", "RENT", "BEXP", "TRAD", "OTHR")
+PURPOSE_WEIGHTS = (
+    (10, 30, 2, 3, 15, 5, 35),  # 1.00-20.00: small shop and misc
+    (15, 28, 5, 8, 14, 6, 24),  # 20.00-100.00
+    (22, 20, 12, 18, 12, 6, 10),  # 100.00-500.00
+    (25, 12, 25, 20, 8, 5, 5),  # 500.00-2,000.00: pay and rent
+    (35, 10, 15, 10, 10, 15, 5),  # 2,000.00-10,000.00
+    (35, 5, 5, 5, 15, 30, 5),  # 10,000.00 and above
+)
+SETTLEMENT_OFFSET_MS = -5 * HOUR_MS  # Toronto, fixed -05:00 for the whole window
+# ingested_at lag after occurred_at: a log-normal body (median 2 s) plus a rare slow tail
+# that is log-uniform from 60 s up to about 1.6 h (about 10% of it is over one hour).
+LAG_MEDIAN_MS = 2000
+LAG_SIGMA = 0.7
+P_LAG_TAIL = 0.005
+LAG_TAIL_FLOOR_MS = 60_000
+LAG_TAIL_LN_SPAN = 4.094345  # ln(60), so the tail runs 60 s to 1 h at u = 0.9
+LAG_TAIL_U_AT_SPAN = 0.9
+
 REMITTANCE = (
     "Invoice payment",
     "Rent",
@@ -293,6 +319,7 @@ def pick(cum: list, x: float) -> int:
 
 _BUCKET_CUM = cumulative([b[2] for b in AMOUNT_BUCKETS])
 _REASON_CUM = cumulative(REASON_WEIGHTS)
+_PURPOSE_CUM = [cumulative(w) for w in PURPOSE_WEIGHTS]
 
 
 def exp_series(x: float) -> float:
@@ -302,6 +329,37 @@ def exp_series(x: float) -> float:
         term = term * x / n
         total += term
     return total
+
+
+def lag_ms(base: str, i: int, label: str) -> int:
+    """The ingested_at lag of one event. Only + - * / and exp_series, so no libm call."""
+    if u(base, i, label + "|tail") < P_LAG_TAIL:
+        x = LAG_TAIL_LN_SPAN * u(base, i, label + "|tv") / LAG_TAIL_U_AT_SPAN
+        return int(LAG_TAIL_FLOOR_MS * exp_series(x))
+    digest = hashlib.sha256(f"{base}|{i}|{label}".encode()).digest()
+    z = sum(int.from_bytes(digest[2 * j : 2 * j + 2], "big") for j in range(12)) / 65536 - 6
+    return int(LAG_MEDIAN_MS * exp_series(LAG_SIGMA * z))
+
+
+def make_uetr(base: str, i: int) -> str:
+    """A lowercase UUIDv4: version nibble 4, variant nibble one of 8 9 a b."""
+    h = hex_of(base, i, "uetr", 32)
+    variant = "89ab"[int(h[16], 16) & 3]
+    return f"{h[:8]}-{h[8:12]}-4{h[13:16]}-{variant}{h[17:20]}-{h[20:32]}"
+
+
+def settlement_date(ms: int) -> str:
+    return time.strftime("%Y-%m-%d", time.gmtime((ms + SETTLEMENT_OFFSET_MS) // 1000))
+
+
+def purpose_for(base: str, i: int, amount: str) -> str:
+    cents = int(amount.replace(".", ""))
+    idx = len(AMOUNT_BUCKETS) - 1
+    for k, b in enumerate(AMOUNT_BUCKETS):
+        if cents < b[1]:
+            idx = k
+            break
+    return PURPOSE_CODES[pick(_PURPOSE_CUM[idx], u(base, i, "purpose"))]
 
 
 def noise_factor(base: str, key) -> float:
@@ -791,6 +849,11 @@ def build_payment(base: str, i: int, ms: int, d: int, day: int, hour: int, model
         ),
         "creditor_account": creditor_account,
         "remittance_text": text,
+        "uetr": make_uetr(base, i),
+        "interbank_settlement_date": settlement_date(ms),
+        "purpose_code": purpose_for(base, i, amount),
+        "lag008": lag_ms(base, i, "lag008"),
+        "lag002": lag_ms(base, i, "lag002"),
         "status": status,
         "reason_code": reason,
     }
@@ -800,9 +863,10 @@ def build_payment(base: str, i: int, ms: int, d: int, day: int, hour: int, model
 def event_lines(run_id: str, now_iso: str, p: dict):
     """The two (occurred ms, bronze line) pairs of one payment."""
     out = []
-    for etype, ms, mid in (
-        ("pacs.008", p["ms"], p["message_id"]),
-        ("pacs.002", p["ms"] + p["latency"], p["message_id_status"]),
+    now_ms = parse_ms(now_iso)
+    for etype, ms, mid, lag in (
+        ("pacs.008", p["ms"], p["message_id"], p["lag008"]),
+        ("pacs.002", p["ms"] + p["latency"], p["message_id_status"], p["lag002"]),
     ):
         payload = {
             "message_id": mid,
@@ -814,6 +878,9 @@ def event_lines(run_id: str, now_iso: str, p: dict):
             "debtor_account": p["debtor_account"],
             "creditor_account": p["creditor_account"],
             "remittance_text": p["remittance_text"],
+            "uetr": p["uetr"],
+            "interbank_settlement_date": p["interbank_settlement_date"],
+            "purpose_code": p["purpose_code"],
         }
         if etype == "pacs.002":
             payload["status"] = p["status"]
@@ -823,7 +890,7 @@ def event_lines(run_id: str, now_iso: str, p: dict):
             "event_family": "rtr",
             "event_type": etype,
             "occurred_at": iso(ms),
-            "ingested_at": now_iso,
+            "ingested_at": iso(min(ms + lag, now_ms)),
             "schema_version": SCHEMA_VERSION,
             "payload": payload,
         }
@@ -904,6 +971,18 @@ def truth_bytes(run_id: str, payments: int, layout: dict, fraud: list) -> bytes:
     return (json.dumps(body, sort_keys=True, indent=2) + "\n").encode("utf-8")
 
 
+def read_truth_pair(truth_dir) -> tuple:
+    """Return (digest, ok). ok only if truth.sha256 exists, parses and equals the hash of
+    the bytes of truth.json. A missing or mismatched pair is no valid truth."""
+    truth_dir = Path(truth_dir)
+    try:
+        digest = (truth_dir / "truth.sha256").read_text(encoding="utf-8").split()[0]
+        actual = hashlib.sha256((truth_dir / "truth.json").read_bytes()).hexdigest()
+    except (OSError, IndexError, UnicodeDecodeError):
+        return None, False
+    return digest, digest == actual
+
+
 def generate(
     out,
     run_id: str,
@@ -972,8 +1051,8 @@ def generate(
         data = truth_bytes(run_id, payments, layout, fraud)
         digest = hashlib.sha256(data).hexdigest()
         truth_dir = Path(truth_dir)
-        old = truth_dir / "truth.sha256"
-        if protect_truth and old.exists() and old.read_text(encoding="utf-8").split()[0] != digest:
+        old_digest, old_ok = read_truth_pair(truth_dir)
+        if protect_truth and old_ok and old_digest != digest:
             raise RuntimeError(
                 "a different sealed truth exists for this run_id (the truth covers the seed, "
                 "the plan and --payments); refusing to replace it"
@@ -997,8 +1076,12 @@ def generate(
         shutil.rmtree(tmp_dir, ignore_errors=True)
         raise
     truth_dir.mkdir(parents=True, exist_ok=True)
-    (truth_dir / "truth.json").write_bytes(data)
-    (truth_dir / "truth.sha256").write_text(f"{digest}  truth.json\n", encoding="utf-8")
+    # Crash safe: both files go to .tmp first, then truth.json, then truth.sha256 replace.
+    # A crash between the two leaves a pair that read_truth_pair calls not valid.
+    (truth_dir / "truth.json.tmp").write_bytes(data)
+    (truth_dir / "truth.sha256.tmp").write_text(f"{digest}  truth.json\n", encoding="utf-8")
+    os.replace(truth_dir / "truth.json.tmp", truth_dir / "truth.json")
+    os.replace(truth_dir / "truth.sha256.tmp", truth_dir / "truth.sha256")
     if run_dir.exists():
         shutil.rmtree(run_dir)  # a re-run replaces its own run dir, so no old part survives
     tmp_dir.rename(run_dir)
