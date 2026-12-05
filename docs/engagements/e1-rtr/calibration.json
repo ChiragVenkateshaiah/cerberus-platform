@@ -1,7 +1,7 @@
 {
-  "b0_high_rate": 0.625,
+  "b0_high_rate": 0.5833333333333334,
   "baselines_sha256": "4b5361a9151ff044f6cd93c0f0689b6759706977bdee9fb77a7df8ebf4edb38d",
-  "generator_sha256": "c46b9a4bbcdd80b075662f2b2df5e468e1de9d98d898ab688dd087fd813daccb",
+  "generator_sha256": "e97c5912f54523707ff38fd1f2cf55cf716d566892392b796e337d85cd493411",
   "payments": 2000000,
   "preregistered_met": {
     "b0_high_at_least_90_percent": false,
@@ -16,133 +16,103 @@
     "cal-3_b0_false_at_least_2": true,
     "cal-3_b0_in_12_21": true,
     "cal-3_b1_at_least_24": false,
-    "cal-3_b1_false_at_most_1": true,
+    "cal-3_b1_false_at_most_1": false,
     "dev_b0_in_3_7": true
   },
   "runs": {
     "cal-1": {
-      "b0_correct": 7,
+      "b0_correct": 6,
       "b0_false_findings": 2,
       "b0_high_correct": 3,
       "b1_correct": 18,
-      "b1_false_findings": 4,
-      "b1_high_correct": 6,
+      "b1_false_findings": 3,
+      "b1_high_correct": 5,
       "clean_windows": 5,
       "high_incidents": 8,
       "incidents": 30,
+      "incidents_by": {
+        "tercile": {
+          "large": 11,
+          "middle": 8,
+          "small": 11
+        },
+        "weekend": {
+          "weekday": 24,
+          "weekend": 6
+        }
+      },
       "median_start_error_min": {
-        "b0": 13.0,
-        "b1": 2.0
+        "b0": 54.0,
+        "b1": 3.0
       },
       "misses": {
         "b0": {
           "no_finding": {
             "by_grade": {
-              "low": 8,
-              "medium": 4
+              "high": 2,
+              "low": 6,
+              "medium": 3
             },
             "by_period": {
-              "day": 12
+              "day": 9,
+              "night": 2
+            },
+            "by_tercile": {
+              "large": 4,
+              "middle": 3,
+              "small": 4
+            },
+            "by_weekend": {
+              "weekday": 9,
+              "weekend": 2
             }
           },
           "start_off": {
             "by_grade": {
-              "high": 5,
-              "medium": 6
+              "high": 3,
+              "low": 2,
+              "medium": 8
             },
             "by_period": {
-              "day": 7,
-              "night": 4
+              "day": 11,
+              "night": 2
+            },
+            "by_tercile": {
+              "large": 3,
+              "middle": 3,
+              "small": 7
+            },
+            "by_weekend": {
+              "weekday": 11,
+              "weekend": 2
             }
           },
           "wrong_issuer": {
             "by_grade": {},
-            "by_period": {}
+            "by_period": {},
+            "by_tercile": {},
+            "by_weekend": {}
           }
         },
         "b1": {
           "no_finding": {
-            "by_grade": {
-              "high": 1,
-              "low": 1
-            },
-            "by_period": {
-              "day": 1,
-              "night": 1
-            }
-          },
-          "start_off": {
-            "by_grade": {
-              "low": 4,
-              "medium": 2
-            },
-            "by_period": {
-              "day": 6
-            }
-          },
-          "wrong_issuer": {
-            "by_grade": {
-              "high": 1,
-              "medium": 3
-            },
-            "by_period": {
-              "day": 4
-            }
-          }
-        }
-      }
-    },
-    "cal-2": {
-      "b0_correct": 13,
-      "b0_false_findings": 2,
-      "b0_high_correct": 6,
-      "b1_correct": 20,
-      "b1_false_findings": 4,
-      "b1_high_correct": 6,
-      "clean_windows": 5,
-      "high_incidents": 8,
-      "incidents": 30,
-      "median_start_error_min": {
-        "b0": 3.0,
-        "b1": 2.0
-      },
-      "misses": {
-        "b0": {
-          "no_finding": {
-            "by_grade": {
-              "high": 1,
-              "low": 5,
-              "medium": 3
-            },
-            "by_period": {
-              "day": 8,
-              "night": 1
-            }
-          },
-          "start_off": {
             "by_grade": {
               "high": 1,
               "low": 1,
-              "medium": 5
+              "medium": 3
             },
             "by_period": {
-              "day": 6,
-              "night": 1
-            }
-          },
-          "wrong_issuer": {
-            "by_grade": {
-              "low": 1
+              "day": 5
             },
-            "by_period": {
-              "day": 1
+            "by_tercile": {
+              "large": 1,
+              "middle": 2,
+              "small": 2
+            },
+            "by_weekend": {
+              "weekday": 4,
+              "weekend": 1
             }
-          }
-        },
-        "b1": {
-          "no_finding": {
-            "by_grade": {},
-            "by_period": {}
           },
           "start_off": {
             "by_grade": {
@@ -153,15 +123,162 @@
             "by_period": {
               "day": 4,
               "night": 2
+            },
+            "by_tercile": {
+              "large": 2,
+              "small": 4
+            },
+            "by_weekend": {
+              "weekday": 6
             }
           },
           "wrong_issuer": {
             "by_grade": {
-              "low": 2,
+              "medium": 1
+            },
+            "by_period": {
+              "day": 1
+            },
+            "by_tercile": {
+              "small": 1
+            },
+            "by_weekend": {
+              "weekday": 1
+            }
+          }
+        }
+      }
+    },
+    "cal-2": {
+      "b0_correct": 14,
+      "b0_false_findings": 2,
+      "b0_high_correct": 5,
+      "b1_correct": 19,
+      "b1_false_findings": 2,
+      "b1_high_correct": 6,
+      "clean_windows": 5,
+      "high_incidents": 8,
+      "incidents": 30,
+      "incidents_by": {
+        "tercile": {
+          "large": 12,
+          "middle": 7,
+          "small": 11
+        },
+        "weekend": {
+          "weekday": 22,
+          "weekend": 8
+        }
+      },
+      "median_start_error_min": {
+        "b0": 2.0,
+        "b1": 2.0
+      },
+      "misses": {
+        "b0": {
+          "no_finding": {
+            "by_grade": {
+              "high": 1,
+              "low": 5,
+              "medium": 1
+            },
+            "by_period": {
+              "day": 6,
+              "night": 1
+            },
+            "by_tercile": {
+              "large": 1,
+              "middle": 2,
+              "small": 4
+            },
+            "by_weekend": {
+              "weekday": 5,
+              "weekend": 2
+            }
+          },
+          "start_off": {
+            "by_grade": {
+              "high": 2,
+              "low": 1,
+              "medium": 5
+            },
+            "by_period": {
+              "day": 6,
+              "night": 2
+            },
+            "by_tercile": {
+              "large": 4,
+              "middle": 1,
+              "small": 3
+            },
+            "by_weekend": {
+              "weekday": 7,
+              "weekend": 1
+            }
+          },
+          "wrong_issuer": {
+            "by_grade": {
+              "low": 1
+            },
+            "by_period": {
+              "day": 1
+            },
+            "by_tercile": {
+              "large": 1
+            },
+            "by_weekend": {
+              "weekday": 1
+            }
+          }
+        },
+        "b1": {
+          "no_finding": {
+            "by_grade": {
+              "low": 1,
+              "medium": 1
+            },
+            "by_period": {
+              "day": 2
+            },
+            "by_tercile": {
+              "large": 2
+            },
+            "by_weekend": {
+              "weekday": 1,
+              "weekend": 1
+            }
+          },
+          "start_off": {
+            "by_grade": {
+              "high": 2,
+              "low": 4,
               "medium": 2
             },
             "by_period": {
-              "day": 4
+              "day": 6,
+              "night": 2
+            },
+            "by_tercile": {
+              "large": 2,
+              "small": 6
+            },
+            "by_weekend": {
+              "weekday": 7,
+              "weekend": 1
+            }
+          },
+          "wrong_issuer": {
+            "by_grade": {
+              "medium": 1
+            },
+            "by_period": {
+              "day": 1
+            },
+            "by_tercile": {
+              "middle": 1
+            },
+            "by_weekend": {
+              "weekday": 1
             }
           }
         }
@@ -171,36 +288,61 @@
       "b0_correct": 13,
       "b0_false_findings": 2,
       "b0_high_correct": 6,
-      "b1_correct": 20,
-      "b1_false_findings": 1,
+      "b1_correct": 17,
+      "b1_false_findings": 2,
       "b1_high_correct": 6,
       "clean_windows": 5,
       "high_incidents": 8,
       "incidents": 30,
+      "incidents_by": {
+        "tercile": {
+          "large": 10,
+          "middle": 8,
+          "small": 12
+        },
+        "weekend": {
+          "weekday": 22,
+          "weekend": 8
+        }
+      },
       "median_start_error_min": {
-        "b0": 2.0,
-        "b1": 3.0
+        "b0": 1.0,
+        "b1": 1.0
       },
       "misses": {
         "b0": {
           "no_finding": {
             "by_grade": {
               "high": 1,
-              "low": 6,
-              "medium": 3
+              "low": 7,
+              "medium": 6
             },
             "by_period": {
-              "day": 9,
+              "day": 13,
               "night": 1
+            },
+            "by_tercile": {
+              "large": 1,
+              "middle": 5,
+              "small": 8
+            },
+            "by_weekend": {
+              "weekday": 9,
+              "weekend": 5
             }
           },
           "start_off": {
             "by_grade": {
-              "low": 1,
-              "medium": 4
+              "medium": 1
             },
             "by_period": {
-              "day": 5
+              "day": 1
+            },
+            "by_tercile": {
+              "middle": 1
+            },
+            "by_weekend": {
+              "weekday": 1
             }
           },
           "wrong_issuer": {
@@ -211,55 +353,91 @@
             "by_period": {
               "day": 1,
               "night": 1
+            },
+            "by_tercile": {
+              "small": 2
+            },
+            "by_weekend": {
+              "weekday": 2
             }
           }
         },
         "b1": {
           "no_finding": {
             "by_grade": {
-              "low": 3
+              "low": 1
             },
             "by_period": {
-              "day": 3
+              "day": 1
+            },
+            "by_tercile": {
+              "small": 1
+            },
+            "by_weekend": {
+              "weekday": 1
             }
           },
           "start_off": {
             "by_grade": {
-              "high": 1,
+              "high": 2,
               "low": 2,
-              "medium": 2
+              "medium": 5
             },
             "by_period": {
-              "day": 4,
-              "night": 1
+              "day": 7,
+              "night": 2
+            },
+            "by_tercile": {
+              "middle": 3,
+              "small": 6
+            },
+            "by_weekend": {
+              "weekday": 6,
+              "weekend": 3
             }
           },
           "wrong_issuer": {
             "by_grade": {
-              "high": 1,
-              "low": 1
+              "low": 3
             },
             "by_period": {
-              "day": 1,
-              "night": 1
+              "day": 3
+            },
+            "by_tercile": {
+              "large": 1,
+              "middle": 2
+            },
+            "by_weekend": {
+              "weekday": 3
             }
           }
         }
       }
     },
     "dev": {
-      "b0_correct": 4,
+      "b0_correct": 3,
       "b0_false_findings": 1,
       "b0_high_correct": 2,
-      "b1_correct": 5,
+      "b1_correct": 7,
       "b1_false_findings": 2,
-      "b1_high_correct": 3,
+      "b1_high_correct": 2,
       "clean_windows": 2,
       "high_incidents": 3,
       "incidents": 10,
+      "incidents_by": {
+        "tercile": {
+          "large": 4,
+          "middle": 2,
+          "small": 4
+        },
+        "weekend": {
+          "weekday": 7,
+          "weekend": 3
+        }
+      },
       "median_start_error_min": {
-        "b0": 4.0,
-        "b1": 3.0
+        "b0": 5.5,
+        "b1": 1.0
       },
       "misses": {
         "b0": {
@@ -270,6 +448,15 @@
             },
             "by_period": {
               "day": 3
+            },
+            "by_tercile": {
+              "large": 1,
+              "middle": 1,
+              "small": 1
+            },
+            "by_weekend": {
+              "weekday": 2,
+              "weekend": 1
             }
           },
           "start_off": {
@@ -280,37 +467,66 @@
             "by_period": {
               "day": 2,
               "night": 1
+            },
+            "by_tercile": {
+              "large": 1,
+              "middle": 1,
+              "small": 1
+            },
+            "by_weekend": {
+              "weekday": 3
             }
           },
           "wrong_issuer": {
-            "by_grade": {},
-            "by_period": {}
+            "by_grade": {
+              "low": 1
+            },
+            "by_period": {
+              "day": 1
+            },
+            "by_tercile": {
+              "large": 1
+            },
+            "by_weekend": {
+              "weekday": 1
+            }
           }
         },
         "b1": {
           "no_finding": {
-            "by_grade": {
-              "medium": 1
-            },
-            "by_period": {
-              "day": 1
-            }
+            "by_grade": {},
+            "by_period": {},
+            "by_tercile": {},
+            "by_weekend": {}
           },
           "start_off": {
             "by_grade": {
-              "low": 1,
-              "medium": 1
+              "high": 1,
+              "low": 1
             },
             "by_period": {
-              "day": 2
+              "day": 1,
+              "night": 1
+            },
+            "by_tercile": {
+              "large": 2
+            },
+            "by_weekend": {
+              "weekday": 2
             }
           },
           "wrong_issuer": {
             "by_grade": {
-              "low": 2
+              "low": 1
             },
             "by_period": {
-              "day": 2
+              "day": 1
+            },
+            "by_tercile": {
+              "small": 1
+            },
+            "by_weekend": {
+              "weekday": 1
             }
           }
         }

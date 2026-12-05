@@ -120,12 +120,13 @@ names, now low, medium and high.
 | 2 | grades x4-6, x8-14, x20-50; B1 batch window = onset to peak | 3 / 8 | 8 / 16 | 10 / 16 | 6 / 20 | 3, 2, 3 | 1, 1, 4 | 15 of 24 (63%) |
 | 3 | high also starts in the day; D2 volume x6; B1 onset back-extrapolated | 3 / 4 | 9 / 15 | 12 / 18 | 10 / 17 | 3, 2, 3 | 2, 2, 1 | 22 of 24 (92%) |
 | 4 | layout (28 day + 14 night slots, 4 high at night); Page onset; B1 floor 24 | 4 / 5 | 7 / 18 | 13 / 20 | 13 / 20 | 2, 2, 2 | 4, 4, 1 | 15 of 24 (62.5%) |
+| 5 | participant skew 21..7 (debtor), creditor weights, weekend dip with pay-day lifts (realism only; [pass 5 note](2026-12-05-rtr-pass5-skew-weekend.md)) | 3 / 7 | 6 / 18 | 14 / 19 | 13 / 17 | 2, 2, 2 | 3, 2, 2 | 14 of 24 (58.3%) |
 
 Pass 4 against the ranges: dev B0 4 (3-7, met). B0 7, 13, 13 (12-21: cal-1 misses). B0
 false findings 2, 2, 2 (at least 2, met). B1 18, 20, 20 (floor 24: all three miss). B1
 false findings 4, 4, 1 (at most 1: two miss). B0 on high 62.5% (at least 90%: miss). B0 is
 above 21 on no seed. STOP RULE: B1 is below 24 on every cal seed, so pass 4 stops here. No
-tuning was done after it. The hashes in `calibration.json` are those of the final files.
+tuning was done after it. The hashes in `calibration.json` are those of the final files (pass 4).
 
 Miss reasons (count of incidents; "grade" and "period" each add up to the reason total;
 period = day or night start; median start error in minutes over answers with the right
@@ -177,6 +178,10 @@ be solvable at the ADR bar by a tuned statistical method, and that question stay
 for the owner and the design agent. It does not show that an LLM beats well-built rules,
 or how either performs on real traffic.
 
+Pass 5 changes realism, not difficulty: it added a participant skew and a weekend dip with
+pay-day lifts and nothing else, and it was run once with no tuning (see the pass 5 note).
+The pass 4 numbers stay published in `calibration-pass4.json`.
+
 
 ## Outcome (2026-12-05)
 
@@ -188,7 +193,7 @@ The pre-registered ranges were NOT met on pass 4. Every miss:
 Met: dev B0 4 (3-7); B0 cal-2 13 and cal-3 13 (12-21); B0 false findings 2, 2, 2 (at
 least 2); B1 false findings on cal-3 (1). The stop rule fired. The owner decided on
 2026-12-05: record the outcome, keep the ADR 0032 bar, tune no more, change no generator
-code.
+code (pass 4).
 
 - The ADR bar, 24 of 30 and at most 1 false finding, is unchanged. The agent may also miss
   it.
@@ -199,7 +204,9 @@ code.
   allowed (ADR 0032 Consequences 7)."
 - `calibration.json` stores `preregistered_met` flags (false for each miss above). A test
   recomputes them from the scores and compares, and another test holds the scores to the
-  observed envelope (B0 cal 7-13, B1 cal 18-20, dev B0 4, dev B1 5). A regenerated file
+  observed envelope. This is the PASS 4 envelope: B0 cal 7-13, B1 cal 18-20, dev B0 4,
+  dev B1 5. The pass 5 envelope (B0 cal 6-14, B1 cal 17-19, dev B0 3, dev B1 7) is in the
+  [pass 5 note](2026-12-05-rtr-pass5-skew-weekend.md). A regenerated file
   with other numbers fails and must be explained here.
 
 Generator changed 2026-12-05 for the three payload keys, the crash-safe truth write and the ingested_at lag only; scores re-run and identical; only the generator hash changed.
