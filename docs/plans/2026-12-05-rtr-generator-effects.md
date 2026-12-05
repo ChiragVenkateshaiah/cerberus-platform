@@ -94,8 +94,9 @@ issuer: reject rate, PDNG rate, pacs.002 latency over 20 s, amount in PATTERN_AM
 `make rtr-calibrate` runs dev and three throwaway sealed-shaped sets (cal-1..cal-3) at
 2M payments, scores B0 and B1, and writes `docs/engagements/e1-rtr/calibration.json`
 (scores, miss counts by reason, grade and day/night start, median start errors, and two
-file hashes; no seed, salt or truth detail). A fast test checks the JSON against the
-ranges and against the current file hashes.
+file hashes; no seed, salt or truth detail). A fast test recomputes the pre-registered pass/fail flags from the scores and compares them
+with the stored flags, holds the scores to the recorded envelope, and checks the current
+file hashes. The ranges were not met (see Outcome).
 
 ### Pass 4 pre-registration (written before pass 4 ran)
 

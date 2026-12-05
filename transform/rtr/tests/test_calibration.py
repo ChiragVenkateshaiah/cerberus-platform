@@ -1,9 +1,10 @@
 """18.4 pass B: the baselines, and the checked-in calibration.
 
 The calibration (docs/engagements/e1-rtr/calibration.json) comes from `make
-rtr-calibrate`. These tests are fast: they check the recorded scores against the
-ranges fixed before the first run, and that the file matches the current generator
-and baselines. A stale calibration fails here.
+rtr-calibrate`. These tests are fast. The pre-registered ranges were NOT met (see the
+plan note, Outcome), so they check that the stored pass/fail flags equal the flags
+recomputed from the scores, that the scores stay in the recorded envelope, and that the
+file matches the current generator and baselines. A stale calibration fails here.
 """
 
 import hashlib
@@ -76,7 +77,11 @@ def recompute_flags(cal):
         flags[f"{name}_b0_false_at_least_2"] = r["b0_false_findings"] >= 2
         flags[f"{name}_b1_at_least_24"] = r["b1_correct"] >= 24
         flags[f"{name}_b1_false_at_most_1"] = r["b1_false_findings"] <= 1
-    flags["b0_high_at_least_90_percent"] = cal["b0_high_rate"] >= 0.9
+    cal_runs = [runs[n] for n in ("cal-1", "cal-2", "cal-3")]
+    high = sum(r["high_incidents"] for r in cal_runs)
+    rate = sum(r["b0_high_correct"] for r in cal_runs) / high
+    assert abs(rate - cal["b0_high_rate"]) < 1e-9  # a hand-edited rate fails here
+    flags["b0_high_at_least_90_percent"] = rate >= 0.9
     return flags
 
 

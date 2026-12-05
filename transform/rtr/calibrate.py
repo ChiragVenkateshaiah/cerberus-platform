@@ -123,25 +123,30 @@ def run_one(name, mode, salt, work: Path, payments: int) -> dict:
     root = work / name
     if root.exists():
         shutil.rmtree(root)
-    started = time.time()
-    if mode == "dev":
-        seed, run_id = g.DEV_SEED, g.DEV_RUN_ID
-    else:
-        run_id = name
-        seed = g.sealed_seed(salt, run_id)
-    g.generate(root / "bronze", run_id, seed, g.DEFAULT_NOW, payments, root / "truth", g.PLAN[mode])
-    made = time.time()
-    size = sum(f.stat().st_size for f in (root / "bronze").rglob("*") if f.is_file())
-    data = b.ingest(g.run_dir_of(root / "bronze", run_id))
-    found = b.b0_findings(data)
-    survivors = b.b1_exclusions(data, b.b1_excursions(data))
-    result = score(root / "truth" / "truth.json", found, survivors)
-    shutil.rmtree(root)
-    print(
-        f"[calibrate] {name}: generate {made - started:.0f}s, baselines {time.time() - made:.0f}s,"
-        f" bronze {size / 1e9:.2f} GB, {result}",
-        flush=True,
-    )
+    try:
+        started = time.time()
+        if mode == "dev":
+            seed, run_id = g.DEV_SEED, g.DEV_RUN_ID
+        else:
+            run_id = name
+            seed = g.sealed_seed(salt, run_id)
+        g.generate(
+            root / "bronze", run_id, seed, g.DEFAULT_NOW, payments, root / "truth", g.PLAN[mode]
+        )
+        made = time.time()
+        size = sum(f.stat().st_size for f in (root / "bronze").rglob("*") if f.is_file())
+        data = b.ingest(g.run_dir_of(root / "bronze", run_id))
+        found = b.b0_findings(data)
+        survivors = b.b1_exclusions(data, b.b1_excursions(data))
+        result = score(root / "truth" / "truth.json", found, survivors)
+        print(
+            f"[calibrate] {name}: generate {made - started:.0f}s,"
+            f" baselines {time.time() - made:.0f}s,"
+            f" bronze {size / 1e9:.2f} GB, {result}",
+            flush=True,
+        )
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
     return result
 
 
