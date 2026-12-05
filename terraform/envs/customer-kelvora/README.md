@@ -1,0 +1,117 @@
+# customer-kelvora
+
+The E1 customer root of [ADR 0032](../../../docs/adr/0032-e1-rtr-participant-readiness.md)
+(Decision 5): the AWS side of Kelvora Digital Bank (fictional), an engagement of
+[ADR 0031](../../../docs/adr/0031-fde-engagement-program.md). It is human-run, like
+`dev-launch`. CI never plans or applies it. Task 18.5, PR 1: this root is built and
+validated offline. Nothing here is applied.
+
+Everything is in `ca-central-1`. The provider is one literal Region with no alias.
+The one exception is the state backend, in the existing `us-east-1` state bucket
+under `envs/customer-kelvora/terraform.tfstate`. The state holds metadata only: the
+data is in Canada, the Terraform state metadata is not (ADR 0032 Decision 5).
+
+## What it contains
+
+| File | Resources |
+|---|---|
+| `storage.tf` | 4 S3 buckets (bronze, silver, gold, athena-results) with versioning, SSE-S3, public access block, ownership controls and lifecycle |
+| `analytics.tf` | Glue database `kelvora`; Athena workgroup `cerberus_kelvora` |
+| `fraud_api.tf` | Lambda `cerberus-kelvora-fraud-api` (python3.12, arm64, 128 MB, stub), its role and logs policy, 2 log groups (7 days), an HTTP API with `POST /score` (AWS_IAM), the `$default` stage (throttle 100, burst 200), the invoke permission, 2 alarms with no actions |
+| `agent.tf` | Role `cerberus-kelvora-triage-agent` and its inline policy: read-only, trust only `cerberus-admin`, 1 hour, no bronze read |
+| `budget.tf` | Budget `cerberus-kelvora-e1`, $20 a month, tag filter `engagement=e1`, alerts at 80% and 100% actual |
+
+Bucket names are `cerberus-kelvora-<layer>-<account id>`. The account ID comes from
+`aws_caller_identity`, never from a file. A destroy leaves nothing: `force_destroy`
+on buckets and the workgroup, non-current versions expire after 1 day, the results
+bucket also expires current objects after 7 days.
+
+## Tags
+
+Every taggable resource gets `Project=cerberus-platform`, `Stack=customer-kelvora`
+and `engagement=e1` from the provider's `default_tags`. The teardown proof asks the
+tagging API for `engagement=e1` in every Region.
+
+## Usage (owner)
+
+```
+export AWS_PROFILE=cerberus-admin
+export TF_VAR_alert_email=<your address>            # never commit it
+export TF_VAR_inference_profile_id=<us. profile id> # (U), no default
+export TF_VAR_bedrock_source_region=<Region>        # (U), no default
+export TF_VAR_routed_regions='["<Region>", "..."]'  # (U), no default
+make customer-plan      # READ-ONLY: init, plan, then orchestration/customer_plan_check.py
+make customer-apply     # AWS WRITE, owner-run only: applies the saved, checked plan
+make customer-clean     # deletes the saved plan; run it if you do not apply
+make customer-destroy   # AWS WRITE, owner-run only: the teardown to $0
+make customer-check     # READ-ONLY: leftovers (see below); run it after a destroy
+```
+
+`customer-plan` writes `.build/plan.out` and, only when the plan check passes,
+`.build/plan.ok`. `customer-apply` refuses without both, and refuses when a `.tf` or
+`.py` file of the root is newer than the marker. It applies that saved plan and
+deletes both files afterwards. `plan.out` holds the alert email in plaintext, under
+the gitignored `.build/`: delete it after use (`make customer-clean`).
+
+`customer-destroy` also needs the four `TF_VAR` values, because the variables have no
+default and their validations run. Destroy should not depend on the values, so the
+target fills any unset one with a placeholder and a teardown needs no export. That
+reasoning is not tested (U); a real destroy plan has not been run.
+
+`customer-check` counts 0 only for these: no `engagement=e1` resource in the tagging
+API of every enabled Region, no role named `cerberus-kelvora-*`, no budget
+`cerberus-kelvora-e1`, no workgroup `cerberus_kelvora`, no database `kelvora`. For the
+last three, 0 means AWS answered NotFound; any other error prints `error` and fails.
+The tagging API lags after a delete, so a false leftover can appear: it fails closed,
+so run the check again later.
+
+`customer_plan_check.py` fails on a second provider, on an alias, on a Region other
+than `ca-central-1`, and on an ARN in another Region. The only exceptions are the
+budget and IAM roles (global services) and Bedrock ARNs in the agent policy, each with
+its reason in the code. It reads `planned_values` only, and computed strings (such as
+an ARN built from a resource ID) are unknown at plan time. So it is a guard, not a
+proof. The proof is the post-apply residency check (ADR 0032 Decision 6).
+`make verify` also runs `terraform validate` and an offline test that reads these
+`.tf` files (one provider, a literal Region, no `us-east-1` outside the backend
+comment, `engagement=e1` in `default_tags`, no 12-digit run, no email address).
+
+## Unverified (U)
+
+- The inference profile id, its source Region and its routed Regions. O1 (the day-1
+  `GetInferenceProfile` call from `ca-central-1`) is not done, so the variables have
+  no default.
+- The 5 GiB Athena cutoff is a guard, not a measurement.
+- `engagement` must be activated as a cost allocation tag before the budget filter
+  sees spend, and activation is not retroactive.
+- The 5xx alarm dimensions (`ApiId` and `Stage`) for an HTTP API `$default` stage.
+- The API access log group name `/aws/lambda/cerberus-kelvora-fraud-api-access` fits
+  the ADR's `/aws/lambda/cerberus-kelvora-*` pattern. Whether API Gateway needs
+  more than the log group's resource policy to write there is untested.
+- Prices (ADR 0032 Decision 11).
+
+## Known limits
+
+- The HTTP API default endpoint answers on the internet, but `POST /score` needs a
+  SigV4 signature (AWS_IAM) and any other route returns 404.
+  `disable_execute_api_endpoint` stays false (the default) on purpose: there is no
+  custom domain, and an IAM-authorised call reaches the API only through that
+  endpoint (check on first apply, U).
+- No bucket policy forces TLS-only access. This is a known gap that matches the
+  other roots, which have none either (a review finding, skipped on purpose).
+
+## Owner-only steps
+
+- Activate `engagement` as a cost allocation tag in Billing.
+- Paste the `cerberus-admin-e1` policy at root (PR 2, after the Sonnet review, the
+  simulation and the Opus security pass). Until then an apply fails closed.
+- PR 2 checklist for the `cerberus-admin-e1` policy: delivery of the API access log
+  needs caller permissions beyond the log group itself (`logs:CreateLogDelivery`,
+  `logs:PutResourcePolicy` and similar; the exact list is derived and simulated in
+  PR 2). Lambda, the Lambda permission, the role policies, Glue and Athena also
+  need grants; their leftovers are covered by `customer-check`.
+- Record the December exception in `docs/adr-status.md` and land the bronze
+  expiry PR first (ADR 0032 Actions 1 and 2).
+- Run `make customer-apply`, and later `make customer-destroy` then
+  `make customer-check`.
+- At teardown, detach `cerberus-admin-e1` from the admin user and remove its JSON
+  (ADR 0032 Action 10).

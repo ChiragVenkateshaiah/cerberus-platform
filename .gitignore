@@ -94,3 +94,6 @@ observability/launch/exercises/
 # 14.3b-3 live agent sweep: the local spend ledger and the kill switch. Never commit these.
 observability/scale/ai-spend.jsonl
 .ai-off
+
+# 18.5: the customer root build output (Lambda zip, plan file)
+terraform/envs/customer-kelvora/.build/

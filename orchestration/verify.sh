@@ -71,6 +71,9 @@ check "launch data-quality tests (py3.10)" uv run --no-project --python 3.10 \
   --with pytest==9.1.1 --with sqlglot==30.35.0 python -m pytest -q observability/launch
 check "launch_exercise tests (stubs)" uv run --no-project --python 3.12 \
   --with pytest==9.1.1 python -m pytest -q orchestration/test_launch_exercise.py
+# 18.5: the customer root, read as text, and its plan checker. No terraform, no AWS.
+check "customer root tests" uv run --no-project --python 3.12 \
+  --with pytest==9.1.1 python -m pytest -q orchestration/test_customer_root.py
 
 # 17.4: the launch tooling. Pure Python and shell, with stubs for aws, terraform,
 # openssl, k6 and curl on PATH: no AWS and no network.
@@ -128,6 +131,19 @@ if [ -d terraform/envs/dev-launch ]; then
     check "terraform module node tests" node --test terraform/modules/launch_edge/function/license.test.mjs terraform/modules/launch_edge/static.test.mjs terraform/modules/s3_medallion/static.test.mjs
   else
     skip "terraform module node tests" "node not installed"
+  fi
+fi
+
+# 18.5 (ADR 0032): the E1 customer root. Same pattern and skip rules as dev-launch.
+if [ -d terraform/envs/customer-kelvora ]; then
+  if command -v terraform >/dev/null 2>&1; then
+    if terraform -chdir=terraform/envs/customer-kelvora init -backend=false -input=false >"$LOG" 2>&1; then
+      check "terraform validate (customer-kelvora)" terraform -chdir=terraform/envs/customer-kelvora validate
+    else
+      skip "terraform validate (customer-kelvora)" "init failed: registry unavailable?"
+    fi
+  else
+    skip "terraform validate (customer-kelvora)" "terraform not installed"
   fi
 fi
 

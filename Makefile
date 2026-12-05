@@ -13,6 +13,7 @@ TF_STANDING_DIR := terraform/envs/dev-standing
 TF_COMPUTE_DIR := terraform/envs/dev-compute
 TF_CONSOLE_DIR := terraform/envs/dev-console
 TF_LAUNCH_DIR := terraform/envs/dev-launch
+TF_CUSTOMER_DIR := terraform/envs/customer-kelvora
 TF_BOOTSTRAP_DIR := terraform/bootstrap
 
 .PHONY: help
@@ -310,3 +311,49 @@ rtr-sealed: ## OWNER-RUN, OFFLINE: sealed rtr set; needs E1_SALT in the environm
 	@test -n "$(RUN_ID)" -a -n "$(OUT)" || { echo "rtr-sealed: set RUN_ID=<id> and OUT=<dir>"; exit 1; }
 	@test -n "$$E1_SALT" -o -f "$$HOME/.cerberus/e1-salt" || { echo "rtr-sealed: set E1_SALT in the environment or write ~/.cerberus/e1-salt"; exit 1; }
 	python3 transform/rtr/generate_rtr.py --mode sealed --run-id "$(RUN_ID)" --out "$(OUT)" --payments $(or $(PAYMENTS),2000000)
+
+# 18.5 (ADR 0032 Decision 5): the E1 customer root, human-run, never CI. The
+# root is in ca-central-1; only its state backend is in us-east-1. The plan needs
+# TF_VAR_alert_email, TF_VAR_inference_profile_id, TF_VAR_bedrock_source_region and
+# TF_VAR_routed_regions (a JSON list) in the environment; none has a default.
+# customer-plan writes .build/plan.out (it holds the alert email in plaintext;
+# .build/ is gitignored) and, only when customer_plan_check.py passes, the marker
+# .build/plan.ok. customer-apply applies that saved plan and nothing else, and
+# refuses when the marker is missing or older than a .tf or .py file of the root.
+# customer-clean deletes both files; apply deletes them after it succeeds.
+# customer-destroy needs the four TF_VAR values too (the variables have no
+# defaults and the validations run). Destroy does not depend on their values
+# (reasoned from how Terraform destroys, not tested: unverified), so it fills any
+# unset one with a placeholder: nothing needs exporting for a teardown.
+.PHONY: customer-plan customer-apply customer-destroy customer-check customer-clean
+customer-plan: ## READ-ONLY, owner-run: init customer-kelvora, plan, then fail on any resource or provider outside ca-central-1 (applies nothing)
+	@rm -f $(TF_CUSTOMER_DIR)/.build/plan.ok && \
+	TF_BIN=$(TF_BIN) orchestration/customer_init.sh && \
+	mkdir -p $(TF_CUSTOMER_DIR)/.build && \
+	$(TF_BIN) -chdir=$(TF_CUSTOMER_DIR) plan -out=.build/plan.out && \
+	$(TF_BIN) -chdir=$(TF_CUSTOMER_DIR) show -json .build/plan.out | python3 orchestration/customer_plan_check.py && \
+	touch $(TF_CUSTOMER_DIR)/.build/plan.ok
+
+# The next two WRITE to AWS. Owner-run only, and only after the E1 policy
+# (PR2) is pasted at root and the December exception is recorded (ADR 0032
+# Actions 1 and 2). No agent runs them.
+customer-apply: ## AWS WRITE, owner-run only: apply the saved customer-kelvora plan (run customer-plan first; refuses a stale or unchecked plan)
+	@test -f $(TF_CUSTOMER_DIR)/.build/plan.out -a -f $(TF_CUSTOMER_DIR)/.build/plan.ok || { echo "customer-apply: run make customer-plan first (no checked plan)"; exit 1; }
+	@test -z "$$(find $(TF_CUSTOMER_DIR) -path '*/.build' -prune -o -type f \( -name '*.tf' -o -name '*.py' \) -newer $(TF_CUSTOMER_DIR)/.build/plan.ok -print)" || { echo "customer-apply: a file changed after the plan; run make customer-plan again"; exit 1; }
+	@TF_BIN=$(TF_BIN) orchestration/customer_init.sh && \
+	$(TF_BIN) -chdir=$(TF_CUSTOMER_DIR) apply .build/plan.out && \
+	rm -f $(TF_CUSTOMER_DIR)/.build/plan.out $(TF_CUSTOMER_DIR)/.build/plan.ok
+
+customer-destroy: ## AWS WRITE, owner-run only: destroy customer-kelvora (the teardown to $0); run customer-check after it
+	@TF_BIN=$(TF_BIN) orchestration/customer_init.sh && \
+	TF_VAR_alert_email="$${TF_VAR_alert_email:-destroy-placeholder}" \
+	TF_VAR_inference_profile_id="$${TF_VAR_inference_profile_id:-us.destroy-placeholder}" \
+	TF_VAR_bedrock_source_region="$${TF_VAR_bedrock_source_region:-ca-central-1}" \
+	TF_VAR_routed_regions="$${TF_VAR_routed_regions:-[\"us-east-1\"]}" \
+	$(TF_BIN) -chdir=$(TF_CUSTOMER_DIR) destroy
+
+customer-clean: ## OFFLINE: delete the saved customer-kelvora plan and its marker (the plan holds the alert email in plaintext)
+	rm -f $(TF_CUSTOMER_DIR)/.build/plan.out $(TF_CUSTOMER_DIR)/.build/plan.ok
+
+customer-check: ## READ-ONLY: 0 resources tagged engagement=e1 in every Region and 0 roles named cerberus-kelvora-*; exit 1 on any leftover or unreadable value
+	@orchestration/customer_check.sh
