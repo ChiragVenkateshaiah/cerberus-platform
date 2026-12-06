@@ -1297,11 +1297,21 @@
             "merge": "fe5fb12"
           },
           {
+            "number": 234,
+            "title": "14.3b-2: the cerberus-ops-agent role for Bedrock (disabled until the owner sets the profile)",
+            "date": "2026-12-05",
+            "merge": "12f52fc"
+          },
+          {
             "number": 237,
             "pending": true
           },
           {
             "number": 239,
+            "pending": true
+          },
+          {
+            "number": 260,
             "pending": true
           }
         ],
@@ -2442,6 +2452,10 @@
             "title": "rtr pass 5: pre-registration (participant skew, weekend dip), plan only",
             "date": "2026-12-05",
             "merge": "fed133a"
+          },
+          {
+            "number": 261,
+            "pending": true
           }
         ],
         "runs": []
@@ -2472,6 +2486,10 @@
           {
             "number": 257,
             "pending": true
+          },
+          {
+            "number": 259,
+            "pending": true
           }
         ],
         "runs": []
@@ -2481,12 +2499,17 @@
     {
       "id": "18.6",
       "phase": 18,
-      "title": "Silver, gold, reconciliation, data quality and residency check Plan card and owner answers 2026-12-05 (project memory `e1-18-6-plan-card`)",
+      "title": "Silver, gold, reconciliation, data quality and residency check Plan card and owner answers 2026-12-05 (project memory `e1-18-6-plan-card`).",
       "checked": false,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 264,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2494,12 +2517,17 @@
     {
       "id": "18.7",
       "phase": 18,
-      "title": "Rules fraud API and k6 latency test Plan card and owner answers 2026-12-05 (project memory `e1-18-7-plan-card`)",
+      "title": "Rules fraud API and k6 latency test Plan card and owner answers 2026-12-05 (project memory `e1-18-7-plan-card`).",
       "checked": false,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 262,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2507,12 +2535,17 @@
     {
       "id": "18.8",
       "phase": 18,
-      "title": "Triage agent v0 and eval harness Plan card and owner answers 2026-12-05 (project memory `e1-18-8-plan-card`)",
+      "title": "Triage agent v0 and eval harness Plan card and owner answers 2026-12-05 (project memory `e1-18-8-plan-card`).",
       "checked": false,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 263,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
