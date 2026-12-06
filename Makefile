@@ -300,7 +300,7 @@ launch-exercise: ## OWNER-RUN, AWS: apply dev-compute -> generate downloads even
 # The salt is read by the script from E1_SALT or ~/.cerberus/e1-salt. It is never
 # a Makefile variable and never on a command line.
 .PHONY: rtr-dev rtr-sealed rtr-calibrate
-rtr-calibrate: ## SLOW (about 20 min), local, no AWS: dev + 3 throwaway sealed-shaped sets at 2M, score baselines B0/B1, write docs/engagements/e1-rtr/calibration.json (work dir ~/.cache/cerberus-rtr-cal, needs about 3 GB disk)
+rtr-calibrate: ## SLOW (about 25 to 30 min; about 6 min a 2M set), local, no AWS: dev + 3 throwaway sealed-shaped sets at 2M, score baselines B0/B1, write docs/engagements/e1-rtr/calibration.json (work dir ~/.cache/cerberus-rtr-cal, needs about 3 GB disk)
 	python3 transform/rtr/calibrate.py
 
 rtr-dev: ## OFFLINE, no AWS: dev rtr set (committed dev seed, run id e1-dev-001) in /tmp/cerberus-rtr-dev, deleted first; its truth goes under ~/.cerberus (PAYMENTS=20000)

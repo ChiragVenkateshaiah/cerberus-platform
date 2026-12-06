@@ -46,7 +46,7 @@ import time
 from pathlib import Path
 
 SOURCE = "generate_rtr.py"
-GENERATOR_VERSION = "3"
+GENERATOR_VERSION = "4"
 SCHEMA_VERSION = 1
 BULK_PREFIX = "rtr_bulk/"
 HERE = Path(__file__).resolve().parent
@@ -197,6 +197,12 @@ PATTERN_AMOUNTS = ("999.00", "4999.00", "9999.00")
 REASON_CODES = ("AC01", "AC04", "AM04", "RR04", "NARR")
 REASON_WEIGHTS = (30, 10, 40, 5, 15)
 HOUR_WEIGHTS = (1, 1, 1, 1, 1, 2, 4, 6, 8, 9, 9, 9, 9, 9, 9, 8, 8, 8, 7, 6, 4, 3, 2, 1)
+# Pass 5 (docs/plans/2026-12-05-rtr-pass5-skew-weekend.md): public integer constants.
+DEBTOR_WEIGHTS = (21, 16, 14, 12, 11, 10, 9, 7)  # p01..p08, sum 100
+CREDITOR_WEIGHTS = (17, 19, 10, 14, 8, 12, 7, 13)  # p01..p08, sum 100; debtor removed per draw
+# Days 0-13 in hundredths: Mon-Thu 100, Fri 110 (x1.20 on the pay Fridays), Sat 70, Sun 65,
+# month end Mon 30 Nov and Tue 1 Dec x1.15.
+DAY_WEIGHTS = (100, 100, 100, 100, 132, 70, 65, 115, 115, 100, 100, 132, 70, 65)
 # (low, high, weight) in cents.
 AMOUNT_BUCKETS = (
     (100, 2000, 35),
@@ -718,7 +724,7 @@ class Model:
             h = minute // 60
             t = day_start + minute * MINUTE_MS
             for d in range(8):
-                w = HOUR_WEIGHTS[h] * self.vol[d][day][h]
+                w = HOUR_WEIGHTS[h] * self.vol[d][day][h] * DEBTOR_WEIGHTS[d]
                 for di, s, e in self.bulk:
                     if di == d and s <= t < e:
                         w *= D2_VOLUME_X
@@ -784,9 +790,20 @@ def account_token(base: str, participant: str, slot: int) -> str:
     return "acct_" + hex_of(base, f"{participant}|{slot}", "acct", 16)
 
 
+_CREDITOR_CUM = [
+    cumulative([w for j, w in enumerate(CREDITOR_WEIGHTS) if j != d]) for d in range(8)
+]
+
+
+def creditor_index(d: int, x: float) -> int:
+    """The creditor for debtor d: a weighted pick among the other 7 participants."""
+    k = pick(_CREDITOR_CUM[d], x)
+    return k if k < d else k + 1
+
+
 def build_payment(base: str, i: int, ms: int, d: int, day: int, hour: int, model, mules: list):
     """Return (payment dict, fraud type or None)."""
-    c = (d + 1 + int(u(base, i, "creditor") * 7)) % 8
+    c = creditor_index(d, u(base, i, "creditor"))
     debtor, creditor = PARTICIPANTS[d], PARTICIPANTS[c]
     r = model.rates(d, day, hour, ms)
 
@@ -904,7 +921,13 @@ def run_dir_of(out: Path, run_id: str) -> Path:
 
 
 def day_counts(total: int) -> list:
-    return [total // DAYS + (1 if d < total % DAYS else 0) for d in range(DAYS)]
+    """Largest-remainder split of total by DAY_WEIGHTS; sum is exactly total."""
+    whole = sum(DAY_WEIGHTS)
+    counts = [total * w // whole for w in DAY_WEIGHTS]
+    order = sorted(range(DAYS), key=lambda d: (-(total * DAY_WEIGHTS[d] % whole), d))
+    for d in order[: total - sum(counts)]:
+        counts[d] += 1
+    return counts
 
 
 def write_parts(day_dir: Path, rows: list, part_rows: int) -> list:

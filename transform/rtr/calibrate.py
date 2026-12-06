@@ -6,8 +6,9 @@ truth of that run, and writes docs/engagements/e1-rtr/calibration.json. The thro
 salts below are literals made for this tool; they are not the owner's salt. The JSON
 holds scores and two file hashes only, no truth detail.
 
-Slow (about 4 minutes a run), local, no AWS. A run's bronze goes to a work dir on
-disk and is deleted after it is scored. The scorer reads the truth from a path.
+Slow (about 6 minutes a 2M set, 25 to 30 minutes for the whole run), local, no AWS. A
+run's bronze goes to a work dir on disk and is deleted after it is scored. The scorer
+reads the truth from a path.
 
     python3 transform/rtr/calibrate.py [--work DIR] [--out FILE] [--payments N]
 """
@@ -47,6 +48,13 @@ def minute_of(text: str) -> int:
 REASONS = ("no_finding", "wrong_issuer", "start_off")
 HIGH = ("high", "G3")
 DAY_MINUTES = (7 * 60, 19 * 60)  # an incident starting 07:00-19:00 is a day start
+# Pass 5 splits (the plan note, Reporting): issuer-share tercile by DEBTOR_WEIGHTS (3 largest,
+# 2 middle, 3 smallest) and a Saturday or Sunday start against a weekday start.
+TERCILES = {
+    "large": ("p01", "p02", "p03"),
+    "middle": ("p04", "p05"),
+    "small": ("p06", "p07", "p08"),
+}
 
 
 def miss_reason(answer, want):
@@ -82,14 +90,22 @@ def score(truth_path, b0_findings: list, survivors: list) -> dict:
         "b0_false_findings": 0,
         "b1_false_findings": 0,
         "misses": {"b0": {r: {"by_grade": {}, "by_period": {}} for r in REASONS}, "b1": {}},
+        "incidents_by": {"tercile": {}, "weekend": {}},
         "median_start_error_min": {},
     }
     out["misses"]["b1"] = {r: {"by_grade": {}, "by_period": {}} for r in REASONS}
+    for name in ("b0", "b1"):
+        for slot in out["misses"][name].values():
+            slot["by_tercile"], slot["by_weekend"] = {}, {}
     errors = {"b0": [], "b1": []}
     for inc in truth["incidents"]:
         start, end = minute_of(inc["start"]), minute_of(inc["end"])
         want = (inc["issuer"], start * b.MINUTE)
         period = "day" if DAY_MINUTES[0] <= start % 1440 < DAY_MINUTES[1] else "night"
+        tercile = next(t for t, issuers in TERCILES.items() if inc["issuer"] in issuers)
+        weekend = "weekend" if (start // 1440) % 7 in (5, 6) else "weekday"  # day 0 is a Monday
+        for key, label in (("tercile", tercile), ("weekend", weekend)):
+            out["incidents_by"][key][label] = out["incidents_by"][key].get(label, 0) + 1
         answers = {
             "b0": b.b0_answer(b0_findings, start, end),
             "b1": b.b1_answer(survivors, start, end),
@@ -104,6 +120,8 @@ def score(truth_path, b0_findings: list, survivors: list) -> dict:
                 slot = out["misses"][name][reason]
                 slot["by_grade"][inc["grade"]] = slot["by_grade"].get(inc["grade"], 0) + 1
                 slot["by_period"][period] = slot["by_period"].get(period, 0) + 1
+                slot["by_tercile"][tercile] = slot["by_tercile"].get(tercile, 0) + 1
+                slot["by_weekend"][weekend] = slot["by_weekend"].get(weekend, 0) + 1
         out["b0_correct"] += ok["b0"]
         out["b1_correct"] += ok["b1"]
         if inc["grade"] in HIGH:

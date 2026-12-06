@@ -1,0 +1,321 @@
+{
+  "b0_high_rate": 0.625,
+  "baselines_sha256": "4b5361a9151ff044f6cd93c0f0689b6759706977bdee9fb77a7df8ebf4edb38d",
+  "frozen_note": "Frozen pass 4 record (generator version 3), copied from calibration.json before the pass 5 run. generator_sha256 is a recorded historical hash: it does NOT match the live generate_rtr.py (version 4) and is not checked against it. baselines_sha256 still matches baselines.py, which pass 5 did not change. Do not edit or regenerate this file.",
+  "generator_sha256": "c46b9a4bbcdd80b075662f2b2df5e468e1de9d98d898ab688dd087fd813daccb",
+  "payments": 2000000,
+  "preregistered_met": {
+    "b0_high_at_least_90_percent": false,
+    "cal-1_b0_false_at_least_2": true,
+    "cal-1_b0_in_12_21": false,
+    "cal-1_b1_at_least_24": false,
+    "cal-1_b1_false_at_most_1": false,
+    "cal-2_b0_false_at_least_2": true,
+    "cal-2_b0_in_12_21": true,
+    "cal-2_b1_at_least_24": false,
+    "cal-2_b1_false_at_most_1": false,
+    "cal-3_b0_false_at_least_2": true,
+    "cal-3_b0_in_12_21": true,
+    "cal-3_b1_at_least_24": false,
+    "cal-3_b1_false_at_most_1": true,
+    "dev_b0_in_3_7": true
+  },
+  "runs": {
+    "cal-1": {
+      "b0_correct": 7,
+      "b0_false_findings": 2,
+      "b0_high_correct": 3,
+      "b1_correct": 18,
+      "b1_false_findings": 4,
+      "b1_high_correct": 6,
+      "clean_windows": 5,
+      "high_incidents": 8,
+      "incidents": 30,
+      "median_start_error_min": {
+        "b0": 13.0,
+        "b1": 2.0
+      },
+      "misses": {
+        "b0": {
+          "no_finding": {
+            "by_grade": {
+              "low": 8,
+              "medium": 4
+            },
+            "by_period": {
+              "day": 12
+            }
+          },
+          "start_off": {
+            "by_grade": {
+              "high": 5,
+              "medium": 6
+            },
+            "by_period": {
+              "day": 7,
+              "night": 4
+            }
+          },
+          "wrong_issuer": {
+            "by_grade": {},
+            "by_period": {}
+          }
+        },
+        "b1": {
+          "no_finding": {
+            "by_grade": {
+              "high": 1,
+              "low": 1
+            },
+            "by_period": {
+              "day": 1,
+              "night": 1
+            }
+          },
+          "start_off": {
+            "by_grade": {
+              "low": 4,
+              "medium": 2
+            },
+            "by_period": {
+              "day": 6
+            }
+          },
+          "wrong_issuer": {
+            "by_grade": {
+              "high": 1,
+              "medium": 3
+            },
+            "by_period": {
+              "day": 4
+            }
+          }
+        }
+      }
+    },
+    "cal-2": {
+      "b0_correct": 13,
+      "b0_false_findings": 2,
+      "b0_high_correct": 6,
+      "b1_correct": 20,
+      "b1_false_findings": 4,
+      "b1_high_correct": 6,
+      "clean_windows": 5,
+      "high_incidents": 8,
+      "incidents": 30,
+      "median_start_error_min": {
+        "b0": 3.0,
+        "b1": 2.0
+      },
+      "misses": {
+        "b0": {
+          "no_finding": {
+            "by_grade": {
+              "high": 1,
+              "low": 5,
+              "medium": 3
+            },
+            "by_period": {
+              "day": 8,
+              "night": 1
+            }
+          },
+          "start_off": {
+            "by_grade": {
+              "high": 1,
+              "low": 1,
+              "medium": 5
+            },
+            "by_period": {
+              "day": 6,
+              "night": 1
+            }
+          },
+          "wrong_issuer": {
+            "by_grade": {
+              "low": 1
+            },
+            "by_period": {
+              "day": 1
+            }
+          }
+        },
+        "b1": {
+          "no_finding": {
+            "by_grade": {},
+            "by_period": {}
+          },
+          "start_off": {
+            "by_grade": {
+              "high": 2,
+              "low": 2,
+              "medium": 2
+            },
+            "by_period": {
+              "day": 4,
+              "night": 2
+            }
+          },
+          "wrong_issuer": {
+            "by_grade": {
+              "low": 2,
+              "medium": 2
+            },
+            "by_period": {
+              "day": 4
+            }
+          }
+        }
+      }
+    },
+    "cal-3": {
+      "b0_correct": 13,
+      "b0_false_findings": 2,
+      "b0_high_correct": 6,
+      "b1_correct": 20,
+      "b1_false_findings": 1,
+      "b1_high_correct": 6,
+      "clean_windows": 5,
+      "high_incidents": 8,
+      "incidents": 30,
+      "median_start_error_min": {
+        "b0": 2.0,
+        "b1": 3.0
+      },
+      "misses": {
+        "b0": {
+          "no_finding": {
+            "by_grade": {
+              "high": 1,
+              "low": 6,
+              "medium": 3
+            },
+            "by_period": {
+              "day": 9,
+              "night": 1
+            }
+          },
+          "start_off": {
+            "by_grade": {
+              "low": 1,
+              "medium": 4
+            },
+            "by_period": {
+              "day": 5
+            }
+          },
+          "wrong_issuer": {
+            "by_grade": {
+              "high": 1,
+              "low": 1
+            },
+            "by_period": {
+              "day": 1,
+              "night": 1
+            }
+          }
+        },
+        "b1": {
+          "no_finding": {
+            "by_grade": {
+              "low": 3
+            },
+            "by_period": {
+              "day": 3
+            }
+          },
+          "start_off": {
+            "by_grade": {
+              "high": 1,
+              "low": 2,
+              "medium": 2
+            },
+            "by_period": {
+              "day": 4,
+              "night": 1
+            }
+          },
+          "wrong_issuer": {
+            "by_grade": {
+              "high": 1,
+              "low": 1
+            },
+            "by_period": {
+              "day": 1,
+              "night": 1
+            }
+          }
+        }
+      }
+    },
+    "dev": {
+      "b0_correct": 4,
+      "b0_false_findings": 1,
+      "b0_high_correct": 2,
+      "b1_correct": 5,
+      "b1_false_findings": 2,
+      "b1_high_correct": 3,
+      "clean_windows": 2,
+      "high_incidents": 3,
+      "incidents": 10,
+      "median_start_error_min": {
+        "b0": 4.0,
+        "b1": 3.0
+      },
+      "misses": {
+        "b0": {
+          "no_finding": {
+            "by_grade": {
+              "low": 2,
+              "medium": 1
+            },
+            "by_period": {
+              "day": 3
+            }
+          },
+          "start_off": {
+            "by_grade": {
+              "high": 1,
+              "medium": 2
+            },
+            "by_period": {
+              "day": 2,
+              "night": 1
+            }
+          },
+          "wrong_issuer": {
+            "by_grade": {},
+            "by_period": {}
+          }
+        },
+        "b1": {
+          "no_finding": {
+            "by_grade": {
+              "medium": 1
+            },
+            "by_period": {
+              "day": 1
+            }
+          },
+          "start_off": {
+            "by_grade": {
+              "low": 1,
+              "medium": 1
+            },
+            "by_period": {
+              "day": 2
+            }
+          },
+          "wrong_issuer": {
+            "by_grade": {
+              "low": 2
+            },
+            "by_period": {
+              "day": 2
+            }
+          }
+        }
+      }
+    }
+  }
+}
