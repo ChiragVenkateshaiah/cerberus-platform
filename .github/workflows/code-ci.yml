@@ -316,7 +316,7 @@ jobs:
       - name: pytest customer root
         run: |
           pip install --quiet pytest==9.1.1
-          python -m pytest -q orchestration/test_customer_root.py
+          python -m pytest -q orchestration/test_customer_root.py iam/cerberus-admin/tests/test_e1_policy.py
 
   # 16.2 (ADR 0029): the traceability record. Full history (fetch-depth: 0) is
   # needed because the generator reads the PR merge commits from `git log`; it
