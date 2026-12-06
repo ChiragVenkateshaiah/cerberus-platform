@@ -10,6 +10,10 @@ PKG = Path(__file__).resolve().parents[1] / "cerberus_agents"
 EVAL_PKG = Path(__file__).resolve().parents[1] / "agent_eval"
 FILES = sorted(PKG.glob("*.py"))
 EVAL_FILES = sorted(EVAL_PKG.glob("*.py"))
+# 18.8: the triage package. PR A has NO boto3 at all; PR B adds athena_reader.py to the allowlist.
+TRIAGE_PKG = Path(__file__).resolve().parents[1] / "triage"
+TRIAGE_FILES = sorted(TRIAGE_PKG.glob("*.py"))
+TRIAGE_BOTO_FILES = frozenset()
 # 14.3b-3: the one file that may use boto3 (a lazy import inside a function only).
 BOTO_FILE = "bedrock.py"
 BOTO_MODULES = {"boto3", "botocore"}
@@ -66,10 +70,28 @@ def test_eval_package_files_found_and_bedrock_uses_boto3():
     assert _boto_imports(ast.parse(bedrock.read_text()))
 
 
-@pytest.mark.parametrize("path", [*FILES, *EVAL_FILES], ids=lambda p: f"{p.parent.name}/{p.name}")
+def test_triage_package_files_found_and_free_of_boto3():
+    assert {p.name for p in TRIAGE_FILES} >= {
+        "triage_answer.py",
+        "triage_loop.py",
+        "triage_prompt.py",
+        "triage_run.py",
+        "triage_score.py",
+        "triage_windows.py",
+    }
+    for path in TRIAGE_FILES:
+        if path.name not in TRIAGE_BOTO_FILES:
+            assert _boto_imports(ast.parse(path.read_text())) == [], path.name
+
+
+@pytest.mark.parametrize(
+    "path", [*FILES, *EVAL_FILES, *TRIAGE_FILES], ids=lambda p: f"{p.parent.name}/{p.name}"
+)
 def test_no_banned_calls_or_imports(path):
     tree = ast.parse(path.read_text())
-    allow_boto = path.parent == EVAL_PKG and path.name == BOTO_FILE
+    allow_boto = (path.parent == EVAL_PKG and path.name == BOTO_FILE) or (
+        path.parent == TRIAGE_PKG and path.name in TRIAGE_BOTO_FILES
+    )
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             assert node.func.id not in BANNED_CALLS, (path.name, node.lineno)

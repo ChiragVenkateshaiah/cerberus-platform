@@ -1,0 +1,68 @@
+{
+  "clean_windows": [
+    {
+      "end": "2026-11-26T23:00:00.000Z",
+      "id": "clean-s1",
+      "issuer": "p06",
+      "start": "2026-11-26T20:00:00.000Z"
+    },
+    {
+      "end": "2026-11-28T12:00:00.000Z",
+      "id": "clean-s2",
+      "issuer": "p08",
+      "start": "2026-11-28T10:00:00.000Z"
+    }
+  ],
+  "incidents": [
+    {
+      "end": "2026-11-25T11:30:00.000Z",
+      "grade": "high",
+      "id": "inc-s1",
+      "issuer": "p03",
+      "start": "2026-11-25T09:30:00.000Z",
+      "type": "reject_surge"
+    },
+    {
+      "end": "2026-11-25T16:00:00.000Z",
+      "grade": "medium",
+      "id": "inc-s2",
+      "issuer": "p05",
+      "start": "2026-11-25T14:00:00.000Z",
+      "type": "pacs002_delay"
+    },
+    {
+      "end": "2026-11-26T10:00:00.000Z",
+      "grade": "low",
+      "id": "inc-s3",
+      "issuer": "p02",
+      "start": "2026-11-26T08:00:00.000Z",
+      "type": "stuck_pending"
+    },
+    {
+      "end": "2026-11-26T15:00:00.000Z",
+      "grade": "medium",
+      "id": "inc-s4",
+      "issuer": "p07",
+      "start": "2026-11-26T13:00:00.000Z",
+      "type": "amount_burst"
+    },
+    {
+      "end": "2026-11-27T11:00:00.000Z",
+      "grade": "high",
+      "id": "inc-s5",
+      "issuer": "p01",
+      "start": "2026-11-27T09:00:00.000Z",
+      "type": "reject_surge"
+    },
+    {
+      "end": "2026-11-27T17:00:00.000Z",
+      "grade": "low",
+      "id": "inc-s6",
+      "issuer": "p04",
+      "start": "2026-11-27T14:00:00.000Z",
+      "type": "pacs002_delay"
+    }
+  ],
+  "run_id": "frozen-synthetic",
+  "synthetic": true
+}

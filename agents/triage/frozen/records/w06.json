@@ -1,0 +1,101 @@
+{
+  "raw_answer": {
+    "finding": true,
+    "issuer": "p08",
+    "note": "p08 reject rate is 0.04.",
+    "numbers": [
+      {
+        "cite": "t1:rows.7.reject_rate",
+        "label": "p08 reject rate",
+        "value": 0.04
+      }
+    ],
+    "start": "2026-11-28T10:40Z",
+    "type": "reject_surge"
+  },
+  "schema": 1,
+  "status": "answered",
+  "stop_reason": null,
+  "transcript": [
+    {
+      "args": {},
+      "id": "t1",
+      "name": "window_overview",
+      "result": {
+        "rows": [
+          {
+            "issuer": "p01",
+            "reject_rate": 0.011,
+            "volume": 1200
+          },
+          {
+            "issuer": "p02",
+            "reject_rate": 0.011,
+            "volume": 1200
+          },
+          {
+            "issuer": "p03",
+            "reject_rate": 0.011,
+            "volume": 1200
+          },
+          {
+            "issuer": "p04",
+            "reject_rate": 0.011,
+            "volume": 1200
+          },
+          {
+            "issuer": "p05",
+            "reject_rate": 0.011,
+            "volume": 1200
+          },
+          {
+            "issuer": "p06",
+            "reject_rate": 0.011,
+            "volume": 1200
+          },
+          {
+            "issuer": "p07",
+            "reject_rate": 0.011,
+            "volume": 1200
+          },
+          {
+            "issuer": "p08",
+            "reject_rate": 0.04,
+            "volume": 1200
+          }
+        ]
+      }
+    },
+    {
+      "args": {
+        "issuer": "p08"
+      },
+      "id": "t2",
+      "name": "series",
+      "result": {
+        "issuer": "p08",
+        "rows": [
+          {
+            "minute": "2026-11-28T10:40Z",
+            "reject_rate": 0.05
+          },
+          {
+            "minute": "2026-11-28T10:45Z",
+            "reject_rate": 0.05
+          },
+          {
+            "minute": "2026-11-28T10:50Z",
+            "reject_rate": 0.05
+          }
+        ]
+      }
+    }
+  ],
+  "usage": {
+    "calls": 3,
+    "cost_usd": 0.0112,
+    "input_tokens": 9100,
+    "output_tokens": 420
+  },
+  "window_id": "w06"
+}

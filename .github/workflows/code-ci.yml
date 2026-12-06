@@ -227,6 +227,11 @@ jobs:
           PYTHONPATH=agents:console python -m agent_eval > /dev/null
           PYTHONPATH=agents:console python -m agent_eval.sweep > /dev/null
 
+      # 18.8 (ADR 0032 Decision 9): replay the 8 synthetic triage fixtures. The fresh
+      # report must equal the committed one. No model, no AWS, no boto3.
+      - name: triage eval (frozen sample, offline)
+        run: PYTHONPATH=agents:console python -m triage.frozen > /dev/null
+
       # 10.5: the SLO 1 report from the run records (stdlib only, offline).
       - name: pytest slo report
         run: pytest observability/scale

@@ -196,3 +196,25 @@ approves each action. 14.4 builds the model loop and the validator on top.
 If a crash happens, at most one call is unbooked beyond its reserve (reserve-then-settle books the
 worst case before each call). Deleting the ledger and running `--init-ledger` again resets the
 month to $0 and defeats the $2 ceiling: do not do that.
+
+## The triage agent v0 (18.8 PR A, offline core)
+
+`agents/triage/` is the E1 triage agent of ADR 0032 Decisions 8 to 10 (plan
+`docs/plans/2026-12-05-18-8-triage-agent-eval.md`). PR A has no AWS and no model call. It holds:
+
+- `triage_answer.py`: the strict answer schema and the fail-closed citation validator.
+- `triage_loop.py`: the Converse tool loop (temperature 0, one attempt, 6 calls at most, a
+  cumulative budget of 20,000 tokens in and 1,500 out, `run_id` bound in the tool closure,
+  results cut to 2,000 characters and tagged as data).
+- `triage_prompt.py`, `triage_windows.py`, `triage_score.py`, `triage_report.py`.
+- `triage_run.py`: DRY RUN by default; `--live` needs `--max-usd`, `--profile-id`, `--region`.
+  It reuses the ledger, kill switch and prices of `agent_eval/live.py`. A live run refuses to
+  start until PR B adds the Athena tools.
+- `triage_cli.py`: `make triage FINDING=<id>`, local and fail-open.
+- `frozen/` and `make triage-eval-frozen`: 8 hand-made synthetic investigations replayed
+  through the real validator and scorer. CI checks the fresh report equals
+  `docs/eval/triage-frozen-report.{md,json}`.
+
+`make rtr-windows RUN_ID=<id>` writes the window file (ids and times, no label) from the truth.
+`agent_eval/bedrock.py` now takes the region, role name and session seconds as arguments (the
+defaults keep the 14.3b-3 sweep unchanged) and has `converse_turn` for tool use.
