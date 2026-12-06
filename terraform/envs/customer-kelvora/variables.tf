@@ -44,3 +44,14 @@ variable "routed_regions" {
     error_message = "routed_regions needs at least one Region, and each must be a Region name such as ca-central-1. No wildcard, no empty value."
   }
 }
+
+variable "cold_nonce" {
+  description = "Value of the COLD_NONCE environment variable of the fraud function. No code reads it. The k6 cold run changes it outside Terraform (lifecycle ignore_changes) to force a cold start."
+  type        = string
+  default     = "0"
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_-]{1,32}$", var.cold_nonce))
+    error_message = "cold_nonce must be 1 to 32 letters, digits, underscore or hyphen."
+  }
+}

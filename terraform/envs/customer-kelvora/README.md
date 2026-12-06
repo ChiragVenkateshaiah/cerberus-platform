@@ -18,7 +18,7 @@ data is in Canada, the Terraform state metadata is not (ADR 0032 Decision 5).
 | `storage.tf` | 4 S3 buckets (bronze, silver, gold, athena-results) with versioning, SSE-S3, public access block, ownership controls and lifecycle |
 | `analytics.tf` | Glue database `kelvora`; Athena workgroup `cerberus_kelvora` |
 | `bronze_tables.tf` | Glue external table `bronze_rtr_events` (JSON, partition projection on `run_id` and `dt`) over `rtr_bulk/` in the bronze bucket (18.6 PR B; not applied) |
-| `fraud_api.tf` | Lambda `cerberus-kelvora-fraud-api` (python3.12, arm64, 128 MB, stub), its role and logs policy, 2 log groups (7 days), an HTTP API with `POST /score` (AWS_IAM), the `$default` stage (throttle 100, burst 200), the invoke permission, 2 alarms with no actions |
+| `fraud_api.tf` | Lambda `cerberus-kelvora-fraud-api` (python3.12, arm64, 128 MB, rules scorer from `.build/package`, one env var `COLD_NONCE` with `ignore_changes`), its role and logs policy, 2 log groups (7 days), an HTTP API with `POST /score` (AWS_IAM), the `$default` stage (throttle 100, burst 200), the invoke permission, 2 alarms with no actions |
 | `agent.tf` | Role `cerberus-kelvora-triage-agent` and its inline policy: read-only, trust only `cerberus-admin`, 1 hour, no bronze read |
 | `budget.tf` | Budget `cerberus-kelvora-e1`, $20 a month, tag filter `engagement=e1`, alerts at 80% and 100% actual |
 
@@ -41,6 +41,7 @@ export TF_VAR_alert_email=<your address>            # never commit it
 export TF_VAR_inference_profile_id=<us. profile id> # (U), no default
 export TF_VAR_bedrock_source_region=<Region>        # (U), no default
 export TF_VAR_routed_regions='["<Region>", "..."]'  # (U), no default
+make fraud-package      # OFFLINE: build .build/package first; plan and apply fail without it
 make customer-plan      # READ-ONLY: init, plan, then orchestration/customer_plan_check.py
 make customer-apply     # AWS WRITE, owner-run only: applies the saved, checked plan
 make customer-clean     # deletes the saved plan; run it if you do not apply
