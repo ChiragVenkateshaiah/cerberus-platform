@@ -328,14 +328,43 @@ rtr-sealed: ## OWNER-RUN, OFFLINE: sealed rtr set; needs E1_SALT in the environm
 	python3 transform/rtr/generate_rtr.py --mode sealed --run-id "$(RUN_ID)" --out "$(OUT)" --payments $(or $(PAYMENTS),2000000)
 
 # 18.6 (ADR 0032 Decision 4): the E1 silver and gold, a separate dbt project in
-# transform/dbt_rtr. These two targets are offline (no AWS, no credentials). The
-# owner-run AWS targets (rtr-load, rtr-silver, rtr-gold) arrive in PR B and PR C.
-.PHONY: rtr-dbt-parse rtr-dbt-test
+# transform/dbt_rtr. rtr-dbt-parse and rtr-dbt-test are offline (no AWS, no
+# credentials). PR B adds the owner-run targets rtr-upload, rtr-load, rtr-silver and
+# rtr-gold; none is called from verify.sh or any workflow. They need
+# KELVORA_BRONZE_BUCKET (and the silver and gold bucket variables for dbt) in the
+# environment, and AWS credentials. Order: rtr-upload, rtr-load, rtr-silver, rtr-gold.
+.PHONY: rtr-dbt-parse rtr-dbt-test rtr-upload rtr-load rtr-silver rtr-gold
 rtr-dbt-parse: ## OFFLINE, no AWS: dbt parse of transform/dbt_rtr with the CI profile, then check the models, tests and silver config in the manifest
 	DBT="uv run --no-project --python 3.12 --with-requirements requirements.txt dbt" transform/dbt_rtr/check_parse.sh
 
 rtr-dbt-test: ## OFFLINE, no AWS: render every transform/dbt_rtr model (is_incremental on and off), parse with sqlglot, and run the Python reference of silver, gold and the data-quality rules on a small generator sample
 	uv run --no-project --python 3.10 --with pytest==9.1.1 --with sqlglot==30.35.0 --with jinja2==3.1.6 --with PyYAML==6.0.3 python -m pytest -q transform/rtr/tests/test_dbt_rtr.py
+
+RTR_VARS ?= /tmp/rtr_run_ids.json
+RTR_DBT = uv run --no-project --python 3.12 --with-requirements transform/dbt_rtr/requirements.txt dbt
+
+rtr-upload: ## OWNER-RUN, AWS WRITE (S3): sync the part files of OUT=<dir> to the bronze bucket (KELVORA_BRONZE_BUCKET, ca-central-1), then upload _manifest.json last; needs RUN_ID and OUT
+	@test -n "$(RUN_ID)" -a -n "$(OUT)" || { echo "rtr-upload: set RUN_ID=<id> and OUT=<dir>"; exit 1; }
+	@echo "$(RUN_ID)" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$$' || { echo "bad RUN_ID (letters, digits, _ and -, max 64)"; exit 1; }
+	@test -n "$$KELVORA_BRONZE_BUCKET" || { echo "rtr-upload: set KELVORA_BRONZE_BUCKET"; exit 1; }
+	@test -f "$(OUT)/rtr_bulk/run_id=$(RUN_ID)/_manifest.json" || { echo "rtr-upload: no manifest under OUT for this RUN_ID"; exit 1; }
+	aws s3 sync "$(OUT)/rtr_bulk/run_id=$(RUN_ID)/" "s3://$$KELVORA_BRONZE_BUCKET/rtr_bulk/run_id=$(RUN_ID)/" --region ca-central-1 --exclude "*" --include "dt=*/part-*.json"
+	aws s3 cp "$(OUT)/rtr_bulk/run_id=$(RUN_ID)/_manifest.json" "s3://$$KELVORA_BRONZE_BUCKET/rtr_bulk/run_id=$(RUN_ID)/_manifest.json" --region ca-central-1
+
+rtr-load: ## OWNER-RUN, READ-ONLY (S3): check the bronze files of RUN_ID=<id> against their manifest (count, size, bytes, events) and write $(RTR_VARS) only on a pass; needs KELVORA_BRONZE_BUCKET
+	@test -n "$(RUN_ID)" || { echo "rtr-load: set RUN_ID=<id>"; exit 1; }
+	@echo "$(RUN_ID)" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$$' || { echo "bad RUN_ID (letters, digits, _ and -, max 64)"; exit 1; }
+	@test -n "$$KELVORA_BRONZE_BUCKET" || { echo "rtr-load: set KELVORA_BRONZE_BUCKET"; exit 1; }
+	uv run --no-project --python 3.10 --with boto3 python transform/rtr/rtr_load.py --run-id "$(RUN_ID)" --region ca-central-1 --vars-out "$(RTR_VARS)"
+
+rtr-silver: ## OWNER-RUN, AWS WRITE (Athena, S3): dbt build of the rtr_events silver model for the run ids in $(RTR_VARS); refuses unless rtr-load wrote that file
+	@test -f "$(RTR_VARS)" || { echo "rtr-silver: no $(RTR_VARS); run make rtr-load first"; exit 1; }
+	$(RTR_DBT) build --select rtr_events --vars "$$(cat $(RTR_VARS))" --project-dir transform/dbt_rtr --profiles-dir transform/dbt_rtr
+
+# Order matters: rtr-gold reads the silver table that rtr-silver builds; run rtr-silver first.
+rtr-gold: ## OWNER-RUN, AWS WRITE (Athena, S3): dbt build of the rtr gold marts for the run ids in $(RTR_VARS); refuses unless rtr-load wrote that file
+	@test -f "$(RTR_VARS)" || { echo "rtr-gold: no $(RTR_VARS); run make rtr-load first"; exit 1; }
+	$(RTR_DBT) build --select marts --vars "$$(cat $(RTR_VARS))" --project-dir transform/dbt_rtr --profiles-dir transform/dbt_rtr
 
 # 18.7 (ADR 0032 Decision 7): the rules API package. Copies handler.py, rules.py and the
 # snapshot into the customer root's .build/package/ (git-ignored). The snapshot comes

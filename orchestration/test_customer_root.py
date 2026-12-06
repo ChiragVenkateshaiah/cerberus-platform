@@ -246,3 +246,84 @@ def test_checker_fails_a_non_bedrock_arn_in_the_agent_policy():
 def test_checker_allows_global_types():
     ok = plan([res("aws_budgets_budget", {"name": "cerberus-kelvora-e1"})])
     assert checker.check(ok) == []
+
+
+# --- 18.6 PR B: the bronze rtr table and the owner-run targets --------------------
+DBT_RTR = REPO / "transform" / "dbt_rtr"
+STRUCT_KEYS = (
+    "message_id end_to_end_id amount currency debtor_agent creditor_agent debtor_account "
+    "creditor_account uetr interbank_settlement_date purpose_code status reason_code"
+).split()
+
+
+def bronze_table() -> str:
+    text = tf_text()["bronze_tables.tf"]
+    m = re.search(r'resource "aws_glue_catalog_table" "bronze_rtr_events" \{', text)
+    assert m
+    return text[m.start() :]
+
+
+def table_columns(text: str) -> list[tuple[str, str]]:
+    return re.findall(r'columns \{\s*name\s*=\s*"(\w+)"\s*type\s*=\s*"([^"]+)"', text)
+
+
+def test_bronze_table_serde_and_projection():
+    t = bronze_table()
+    assert 'serialization_library = "org.openx.data.jsonserde.JsonSerDe"' in t
+    assert re.search(r'"ignore.malformed.json"\s*=\s*"false"', t)
+    assert re.search(r'table_type\s*=\s*"EXTERNAL_TABLE"', t)
+    assert "database_name = aws_glue_catalog_database.kelvora.name" in t
+    assert re.search(r'"projection.enabled"\s*=\s*"true"', t)
+    assert re.search(r'"projection.run_id.type"\s*=\s*"injected"', t)
+    assert re.search(r'"projection.dt.type"\s*=\s*"date"', t)
+    assert re.search(r'"projection.dt.format"\s*=\s*"yyyy-MM-dd"', t)
+    assert re.search(r'"projection.dt.range"\s*=\s*"2026-11-01,2027-01-31"', t)
+    assert re.search(r'partition_keys\s*\{\s*name\s*=\s*"run_id"\s*type\s*=\s*"string"', t)
+    assert re.search(r'partition_keys\s*\{\s*name\s*=\s*"dt"\s*type\s*=\s*"string"', t)
+
+
+def test_bronze_table_location_references_the_bucket_resource():
+    t = bronze_table()
+    assert 's3://${aws_s3_bucket.this["bronze"].bucket}/rtr_bulk/"' in t
+    assert "/rtr_bulk/run_id=$${run_id}/dt=$${dt}/" in t
+    assert "cerberus-kelvora" not in t
+
+
+def test_bronze_table_columns_and_struct_match_the_contract():
+    cols = table_columns(bronze_table())
+    assert [c for c, _ in cols] == [
+        "event_id",
+        "event_family",
+        "event_type",
+        "occurred_at",
+        "ingested_at",
+        "schema_version",
+        "payload",
+    ]
+    types = dict(cols)
+    assert types["schema_version"] == "int"
+    assert types["payload"] == "struct<" + ",".join(f"{k}:string" for k in STRUCT_KEYS) + ">"
+    assert "remittance_text" not in bronze_table()
+
+
+def test_bronze_columns_equal_sources_yml_and_models_use_only_struct_keys():
+    sources = (DBT_RTR / "models" / "sources.yml").read_text(encoding="utf-8")
+    declared = re.findall(r"- name:\s*(\w+)", sources.split("columns:", 1)[1])
+    tf_cols = [c for c, _ in table_columns(bronze_table())]
+    partitions = re.findall(r'partition_keys\s*\{\s*name\s*=\s*"(\w+)"', bronze_table())
+    assert declared == tf_cols + partitions
+    used = set()
+    for sql in (DBT_RTR / "models").rglob("*.sql"):
+        used |= set(re.findall(r"\bb\.payload\.(\w+)", sql.read_text(encoding="utf-8")))
+    assert used and used <= set(STRUCT_KEYS), used - set(STRUCT_KEYS)
+
+
+def test_owner_run_rtr_targets_are_not_called_by_verify_or_workflows():
+    names = re.compile(r"\brtr-(upload|load|silver|gold)\b")
+    files = [REPO / "orchestration" / "verify.sh"]
+    files += sorted((REPO / ".github" / "workflows").glob("*"))
+    for path in files:
+        if not path.is_file():
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            assert not names.search(line), (path.name, line)
