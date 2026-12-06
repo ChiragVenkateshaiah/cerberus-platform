@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-05T12:52:56Z",
+  "generated_at": "2026-12-06T06:34:53Z",
   "phases": [
     {
       "number": 0,
@@ -2455,7 +2455,9 @@
           },
           {
             "number": 261,
-            "pending": true
+            "title": "rtr generator v4 (pass 5): participant skew and weekend dip, pre-registered; pass 4 and pass 5 both published",
+            "date": "2026-12-06",
+            "merge": "e8af6c1"
           }
         ],
         "runs": []
@@ -2485,11 +2487,15 @@
           },
           {
             "number": 257,
-            "pending": true
+            "title": "18.5 PR2: cerberus-admin-e1 policy (Opus pass applied; ready for your review and root paste)",
+            "date": "2026-12-06",
+            "merge": "6fba2de"
           },
           {
             "number": 259,
-            "pending": true
+            "title": "CI: run the E1 customer-root checks and watch its paths",
+            "date": "2026-12-06",
+            "merge": "2b19865"
           }
         ],
         "runs": []
@@ -2525,7 +2531,9 @@
         "pr": [
           {
             "number": 262,
-            "pending": true
+            "title": "18.7 PR1: rules scoring API for E1 (rules r1, handler, snapshot builder, counts-only eval, 64 tests)",
+            "date": "2026-12-06",
+            "merge": "3833e8f"
           }
         ],
         "runs": []
@@ -2543,7 +2551,9 @@
         "pr": [
           {
             "number": 263,
-            "pending": true
+            "title": "18.8 PR A: E1 triage agent offline core (Converse tool loop, citation validator, scorer, report, frozen-sample CI)",
+            "date": "2026-12-06",
+            "merge": "805ce16"
           }
         ],
         "runs": []
@@ -3324,6 +3334,36 @@
       "title": "18.5 PR1: E1 customer root (customer-kelvora, ca-central-1), Terraform only, nothing applied",
       "date": "2026-12-05",
       "merge": "3587ef9"
+    },
+    {
+      "number": 257,
+      "title": "18.5 PR2: cerberus-admin-e1 policy (Opus pass applied; ready for your review and root paste)",
+      "date": "2026-12-06",
+      "merge": "6fba2de"
+    },
+    {
+      "number": 259,
+      "title": "CI: run the E1 customer-root checks and watch its paths",
+      "date": "2026-12-06",
+      "merge": "2b19865"
+    },
+    {
+      "number": 261,
+      "title": "rtr generator v4 (pass 5): participant skew and weekend dip, pre-registered; pass 4 and pass 5 both published",
+      "date": "2026-12-06",
+      "merge": "e8af6c1"
+    },
+    {
+      "number": 262,
+      "title": "18.7 PR1: rules scoring API for E1 (rules r1, handler, snapshot builder, counts-only eval, 64 tests)",
+      "date": "2026-12-06",
+      "merge": "3833e8f"
+    },
+    {
+      "number": 263,
+      "title": "18.8 PR A: E1 triage agent offline core (Converse tool loop, citation validator, scorer, report, frozen-sample CI)",
+      "date": "2026-12-06",
+      "merge": "805ce16"
     }
   ]
 }
