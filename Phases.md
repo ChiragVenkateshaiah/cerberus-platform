@@ -577,7 +577,8 @@ plan is
       Plan card and owner answers 2026-12-05 (project memory `e1-18-6-plan-card`).
       PR A (the offline `transform/dbt_rtr/` project and tests) is open as #264; PR B
       (bronze Glue table and loader) and PR C (live data quality, reconciliation
-      classes, residency check) are next
+      classes, residency check) are next. PR C built (text only: offline, not run on AWS)
+      PR C also adds `rtr-reconcile` and `rtr-checks-test`, beyond the plan's list of make targets
 - [ ] 18.7 Rules fraud API and k6 latency test
       Plan card and owner answers 2026-12-05 (project memory `e1-18-7-plan-card`).
       PR1 (rules, handler, snapshot builder, counts-only eval) is open as #262; PR2

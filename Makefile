@@ -117,6 +117,17 @@ agent-eval: ## OFFLINE, no AWS: score the agent replay set (14.3), write docs/ev
 	@PYTHONPATH=agents:console uv run --no-project --python 3.12 python -m agent_eval.sweep --write
 	@echo "agent-eval: bar met; wrote docs/eval/report.{md,json} and sweep-report.{md,json}"
 
+# Shell-injection guard for the rtr targets: a recipe reads RUN_ID, OUT, RTR_VARS, TRUTH and
+# PAYMENTS only as "$$RUN_ID" and so on (Make exports command-line variables), never as
+# $(RUN_ID) inside shell text. The guard uses `case`, not grep, because grep -q on a value
+# with a newline passes when any one line matches.
+define RTR_RUN_ID_GUARD
+test -n "$$RUN_ID" || { echo "$(1): set RUN_ID=<id>"; exit 1; }; case "$$RUN_ID" in [!A-Za-z0-9]*|*[!A-Za-z0-9_-]*) echo "$(1): invalid RUN_ID (letters, digits, _ and -, max 64)"; exit 1;; esac; test $${#RUN_ID} -le 64 || { echo "$(1): invalid RUN_ID (letters, digits, _ and -, max 64)"; exit 1; }
+endef
+define RTR_DIGITS_GUARD
+case "$$PAYMENTS" in ""|*[!0-9]*) echo "$(1): PAYMENTS must be digits"; exit 1;; esac
+endef
+
 # 18.8 (ADR 0032 Decisions 8 to 10): the E1 triage agent, offline core (PR A).
 .PHONY: triage triage-eval-frozen triage-run rtr-windows
 triage: ## LOCAL, fail-open, no AWS in PR A: triage one finding, FINDING=<id> (the Athena tools arrive in 18.8 PR B; see agents/README.md)
@@ -126,11 +137,11 @@ triage-eval-frozen: ## OFFLINE, no AWS, no model: replay the 8 synthetic frozen 
 	@PYTHONPATH=agents:console uv run --no-project --python 3.12 python -m triage.frozen --write
 
 triage-run: ## DRY RUN by default, no AWS: plan the capped triage run for RUN_ID=<id> (windows from ~/.cerberus/e1-windows); live needs ARGS="--live --max-usd N --profile-id <id> --region <r>", owner only
-	@PYTHONPATH=agents:console uv run --no-project --python 3.12 python -m triage.triage_run --run-id "$(RUN_ID)" $(ARGS)
+	@PYTHONPATH=agents:console uv run --no-project --python 3.12 python -m triage.triage_run --run-id "$$RUN_ID" $(ARGS)
 
 rtr-windows: ## OFFLINE, no AWS: write the investigation windows (ids and times, no labels) of RUN_ID=<id> from its truth to ~/.cerberus/e1-windows (TRUTH=<file> overrides the truth path)
-	@test -n "$(RUN_ID)" || { echo "rtr-windows: set RUN_ID=<id>"; exit 1; }
-	python3 transform/rtr/rtr_windows.py --run-id "$(RUN_ID)" $(if $(TRUTH),--truth "$(TRUTH)")
+	@$(call RTR_RUN_ID_GUARD,rtr-windows)
+	python3 transform/rtr/rtr_windows.py --run-id "$$RUN_ID" $${TRUTH:+--truth "$$TRUTH"}
 
 .PHONY: status-e2e
 status-e2e: ## OFFLINE, Docker only: push run records to a throwaway Prometheus on 127.0.0.1:9099 and check every status query (10.2c; no AWS)
@@ -319,13 +330,13 @@ rtr-calibrate: ## SLOW (about 25 to 30 min; about 6 min a 2M set), local, no AWS
 	python3 transform/rtr/calibrate.py
 
 rtr-dev: ## OFFLINE, no AWS: dev rtr set (committed dev seed, run id e1-dev-001) in /tmp/cerberus-rtr-dev, deleted first; its truth goes under ~/.cerberus (PAYMENTS=20000)
-	rm -rf /tmp/cerberus-rtr-dev
-	python3 transform/rtr/generate_rtr.py --mode dev --out /tmp/cerberus-rtr-dev --payments $(or $(PAYMENTS),20000)
+	@PAYMENTS="$${PAYMENTS:-20000}"; $(call RTR_DIGITS_GUARD,rtr-dev) && rm -rf /tmp/cerberus-rtr-dev && python3 transform/rtr/generate_rtr.py --mode dev --out /tmp/cerberus-rtr-dev --payments "$$PAYMENTS"
 
 rtr-sealed: ## OWNER-RUN, OFFLINE: sealed rtr set; needs E1_SALT in the environment or ~/.cerberus/e1-salt, RUN_ID=<id> and OUT=<dir> (PAYMENTS=2000000)
-	@test -n "$(RUN_ID)" -a -n "$(OUT)" || { echo "rtr-sealed: set RUN_ID=<id> and OUT=<dir>"; exit 1; }
+	@$(call RTR_RUN_ID_GUARD,rtr-sealed)
+	@test -n "$$OUT" || { echo "rtr-sealed: set OUT=<dir>"; exit 1; }
 	@test -n "$$E1_SALT" -o -f "$$HOME/.cerberus/e1-salt" || { echo "rtr-sealed: set E1_SALT in the environment or write ~/.cerberus/e1-salt"; exit 1; }
-	python3 transform/rtr/generate_rtr.py --mode sealed --run-id "$(RUN_ID)" --out "$(OUT)" --payments $(or $(PAYMENTS),2000000)
+	@PAYMENTS="$${PAYMENTS:-2000000}"; $(call RTR_DIGITS_GUARD,rtr-sealed) && python3 transform/rtr/generate_rtr.py --mode sealed --run-id "$$RUN_ID" --out "$$OUT" --payments "$$PAYMENTS"
 
 # 18.6 (ADR 0032 Decision 4): the E1 silver and gold, a separate dbt project in
 # transform/dbt_rtr. rtr-dbt-parse and rtr-dbt-test are offline (no AWS, no
@@ -333,7 +344,11 @@ rtr-sealed: ## OWNER-RUN, OFFLINE: sealed rtr set; needs E1_SALT in the environm
 # rtr-gold; none is called from verify.sh or any workflow. They need
 # KELVORA_BRONZE_BUCKET (and the silver and gold bucket variables for dbt) in the
 # environment, and AWS credentials. Order: rtr-upload, rtr-load, rtr-silver, rtr-gold.
-.PHONY: rtr-dbt-parse rtr-dbt-test rtr-upload rtr-load rtr-silver rtr-gold
+# PR C adds the owner-run, read-only targets rtr-dq, rtr-reconcile and rtr-residency (also
+# not in verify.sh or any workflow) and the offline rtr-checks-test. Owner order after
+# rtr-gold: rtr-dq, rtr-reconcile, rtr-residency. rtr-residency needs KELVORA_BRONZE_BUCKET,
+# KELVORA_SILVER_BUCKET and KELVORA_GOLD_BUCKET.
+.PHONY: rtr-dbt-parse rtr-dbt-test rtr-upload rtr-load rtr-silver rtr-gold rtr-dq rtr-reconcile rtr-residency rtr-checks-test
 rtr-dbt-parse: ## OFFLINE, no AWS: dbt parse of transform/dbt_rtr with the CI profile, then check the models, tests and silver config in the manifest
 	DBT="uv run --no-project --python 3.12 --with-requirements requirements.txt dbt" transform/dbt_rtr/check_parse.sh
 
@@ -341,30 +356,46 @@ rtr-dbt-test: ## OFFLINE, no AWS: render every transform/dbt_rtr model (is_incre
 	uv run --no-project --python 3.10 --with pytest==9.1.1 --with sqlglot==30.35.0 --with jinja2==3.1.6 --with PyYAML==6.0.3 python -m pytest -q transform/rtr/tests/test_dbt_rtr.py
 
 RTR_VARS ?= /tmp/rtr_run_ids.json
+export RTR_VARS
 RTR_DBT = uv run --no-project --python 3.12 --with-requirements transform/dbt_rtr/requirements.txt dbt
 
 rtr-upload: ## OWNER-RUN, AWS WRITE (S3): sync the part files of OUT=<dir> to the bronze bucket (KELVORA_BRONZE_BUCKET, ca-central-1), then upload _manifest.json last; needs RUN_ID and OUT
-	@test -n "$(RUN_ID)" -a -n "$(OUT)" || { echo "rtr-upload: set RUN_ID=<id> and OUT=<dir>"; exit 1; }
-	@echo "$(RUN_ID)" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$$' || { echo "bad RUN_ID (letters, digits, _ and -, max 64)"; exit 1; }
+	@$(call RTR_RUN_ID_GUARD,rtr-upload)
+	@test -n "$$OUT" || { echo "rtr-upload: set OUT=<dir>"; exit 1; }
 	@test -n "$$KELVORA_BRONZE_BUCKET" || { echo "rtr-upload: set KELVORA_BRONZE_BUCKET"; exit 1; }
-	@test -f "$(OUT)/rtr_bulk/run_id=$(RUN_ID)/_manifest.json" || { echo "rtr-upload: no manifest under OUT for this RUN_ID"; exit 1; }
-	aws s3 sync "$(OUT)/rtr_bulk/run_id=$(RUN_ID)/" "s3://$$KELVORA_BRONZE_BUCKET/rtr_bulk/run_id=$(RUN_ID)/" --region ca-central-1 --exclude "*" --include "dt=*/part-*.json"
-	aws s3 cp "$(OUT)/rtr_bulk/run_id=$(RUN_ID)/_manifest.json" "s3://$$KELVORA_BRONZE_BUCKET/rtr_bulk/run_id=$(RUN_ID)/_manifest.json" --region ca-central-1
+	@test -f "$$OUT/rtr_bulk/run_id=$$RUN_ID/_manifest.json" || { echo "rtr-upload: no manifest under OUT for this RUN_ID"; exit 1; }
+	aws s3 sync "$$OUT/rtr_bulk/run_id=$$RUN_ID/" "s3://$$KELVORA_BRONZE_BUCKET/rtr_bulk/run_id=$$RUN_ID/" --region ca-central-1 --exclude "*" --include "dt=*/part-*.json"
+	aws s3 cp "$$OUT/rtr_bulk/run_id=$$RUN_ID/_manifest.json" "s3://$$KELVORA_BRONZE_BUCKET/rtr_bulk/run_id=$$RUN_ID/_manifest.json" --region ca-central-1
 
 rtr-load: ## OWNER-RUN, READ-ONLY (S3): check the bronze files of RUN_ID=<id> against their manifest (count, size, bytes, events) and write $(RTR_VARS) only on a pass; needs KELVORA_BRONZE_BUCKET
-	@test -n "$(RUN_ID)" || { echo "rtr-load: set RUN_ID=<id>"; exit 1; }
-	@echo "$(RUN_ID)" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$$' || { echo "bad RUN_ID (letters, digits, _ and -, max 64)"; exit 1; }
+	@$(call RTR_RUN_ID_GUARD,rtr-load)
 	@test -n "$$KELVORA_BRONZE_BUCKET" || { echo "rtr-load: set KELVORA_BRONZE_BUCKET"; exit 1; }
-	uv run --no-project --python 3.10 --with boto3 python transform/rtr/rtr_load.py --run-id "$(RUN_ID)" --region ca-central-1 --vars-out "$(RTR_VARS)"
+	uv run --no-project --python 3.10 --with boto3 python transform/rtr/rtr_load.py --run-id "$$RUN_ID" --region ca-central-1 --vars-out "$$RTR_VARS"
 
 rtr-silver: ## OWNER-RUN, AWS WRITE (Athena, S3): dbt build of the rtr_events silver model for the run ids in $(RTR_VARS); refuses unless rtr-load wrote that file
-	@test -f "$(RTR_VARS)" || { echo "rtr-silver: no $(RTR_VARS); run make rtr-load first"; exit 1; }
-	$(RTR_DBT) build --select rtr_events --vars "$$(cat $(RTR_VARS))" --project-dir transform/dbt_rtr --profiles-dir transform/dbt_rtr
+	@test -f "$$RTR_VARS" || { echo "rtr-silver: no vars file at RTR_VARS; run make rtr-load first"; exit 1; }
+	$(RTR_DBT) build --select rtr_events --vars "$$(cat "$$RTR_VARS")" --project-dir transform/dbt_rtr --profiles-dir transform/dbt_rtr
+
+rtr-checks-test: ## OFFLINE, no AWS, no boto3: fake-client tests of rtr_athena, rtr_data_quality, reconcile and residency_check, and sqlglot parse of their queries
+	uv run --no-project --python 3.10 --with pytest==9.1.1 --with sqlglot==30.35.0 python -m pytest -q transform/rtr/tests/test_rtr_athena_checks.py
 
 # Order matters: rtr-gold reads the silver table that rtr-silver builds; run rtr-silver first.
 rtr-gold: ## OWNER-RUN, AWS WRITE (Athena, S3): dbt build of the rtr gold marts for the run ids in $(RTR_VARS); refuses unless rtr-load wrote that file
-	@test -f "$(RTR_VARS)" || { echo "rtr-gold: no $(RTR_VARS); run make rtr-load first"; exit 1; }
-	$(RTR_DBT) build --select marts --vars "$$(cat $(RTR_VARS))" --project-dir transform/dbt_rtr --profiles-dir transform/dbt_rtr
+	@test -f "$$RTR_VARS" || { echo "rtr-gold: no vars file at RTR_VARS; run make rtr-load first"; exit 1; }
+	$(RTR_DBT) build --select marts --vars "$$(cat "$$RTR_VARS")" --project-dir transform/dbt_rtr --profiles-dir transform/dbt_rtr
+
+rtr-dq: ## OWNER-RUN, READ-ONLY (Athena): the live data-quality checks on the rtr silver and gold for RUN_ID=<id>; counts only, exit 3 on any violation
+	@$(call RTR_RUN_ID_GUARD,rtr-dq)
+	uv run --no-project --python 3.10 --with boto3 python transform/rtr/rtr_data_quality.py --run-id "$$RUN_ID" --region ca-central-1
+
+rtr-reconcile: ## OWNER-RUN, READ-ONLY (S3 get and list, Athena): reconcile manifest, bronze, silver and gold for RUN_ID=<id>; writes docs/engagements/e1-rtr/reconciliation-<id>.json (counts only); needs KELVORA_BRONZE_BUCKET
+	@$(call RTR_RUN_ID_GUARD,rtr-reconcile)
+	@test -n "$$KELVORA_BRONZE_BUCKET" || { echo "rtr-reconcile: set KELVORA_BRONZE_BUCKET"; exit 1; }
+	uv run --no-project --python 3.10 --with boto3 python transform/rtr/reconcile.py --run-id "$$RUN_ID" --region ca-central-1
+
+rtr-residency: ## OWNER-RUN, READ-ONLY (S3, Glue, Athena, Lambda, API Gateway, tagging): check the E1 data stays in ca-central-1; needs KELVORA_BRONZE_BUCKET, KELVORA_SILVER_BUCKET, KELVORA_GOLD_BUCKET; no RUN_ID
+	@test -n "$$KELVORA_BRONZE_BUCKET" -a -n "$$KELVORA_SILVER_BUCKET" -a -n "$$KELVORA_GOLD_BUCKET" || { echo "rtr-residency: set KELVORA_BRONZE_BUCKET, KELVORA_SILVER_BUCKET and KELVORA_GOLD_BUCKET"; exit 1; }
+	uv run --no-project --python 3.10 --with boto3 python transform/rtr/residency_check.py --region ca-central-1
 
 # 18.7 (ADR 0032 Decision 7): the rules API package. Copies handler.py, rules.py and the
 # snapshot into the customer root's .build/package/ (git-ignored). The snapshot comes

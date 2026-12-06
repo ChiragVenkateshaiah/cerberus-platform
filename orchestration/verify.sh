@@ -72,12 +72,15 @@ check "spark generator tests (py3.10)" uv run --no-project --python 3.10 \
   --with pytest==9.1.1 python -m pytest -q transform/spark/tests
 # 18.4: the rtr generator is pure standard-library Python (laptop only), py3.10 safe.
 check "rtr generator tests (py3.10)" uv run --no-project --python 3.10 \
-  --with pytest==9.1.1 python -m pytest -q transform/rtr/tests --ignore=transform/rtr/tests/test_dbt_rtr.py
+  --with pytest==9.1.1 python -m pytest -q transform/rtr/tests --ignore=transform/rtr/tests/test_dbt_rtr.py \
+  --ignore=transform/rtr/tests/test_rtr_athena_checks.py
 # 18.6: the E1 silver and gold project. Models rendered and parsed with sqlglot, a
 # Python reference run on a small generator sample, then the real dbt parse (CI profile).
 if [ -d transform/dbt_rtr ]; then
   check "rtr dbt tests (py3.10)" make rtr-dbt-test
   check "rtr dbt parse (CI profile)" make rtr-dbt-parse
+  # 18.6 PR C: fake-client tests of the live checks, no boto3 installed (sqlglot parses the SQL).
+  check "rtr live-check tests (py3.10, no boto3)" make rtr-checks-test
 else
   skip "rtr dbt" "not on this branch"
 fi
