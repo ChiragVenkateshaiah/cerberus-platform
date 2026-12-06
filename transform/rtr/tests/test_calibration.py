@@ -5,6 +5,10 @@ rtr-calibrate`. These tests are fast. The pre-registered ranges were NOT met (se
 plan note, Outcome), so they check that the stored pass/fail flags equal the flags
 recomputed from the scores, that the scores stay in the recorded envelope, and that the
 file matches the current generator and baselines. A stale calibration fails here.
+
+Pass 5: calibration.json is the pass 5 record (generator version 4). The frozen pass 4
+record is calibration-pass4.json; its generator hash is historical and is NOT checked
+against the live generator, only the file itself and the baselines hash are.
 """
 
 import hashlib
@@ -16,6 +20,18 @@ import baselines as b
 import generate_rtr as g
 
 CAL = g.HERE.parents[1] / "docs" / "engagements" / "e1-rtr" / "calibration.json"
+CAL4 = CAL.with_name("calibration-pass4.json")
+# sha256 of the committed calibration-pass4.json (the frozen pass 4 record).
+# in 16-character parts: a long hex string can hold a 12-digit run (a repo test bans those)
+CAL4_SHA256 = "".join(
+    [
+        "db5ab30827f64f15",
+        "1d3968fcf4710242",
+        "022da9aca6240948",
+        "48914f643a9cfaaa",
+    ]
+)
+CAL4_GENERATOR_SHA256 = "c46b9a4bbcdd80b075662f2b2df5e468e1de9d98d898ab688dd087fd813daccb"
 FORBIDDEN = ("seed", "salt", "truth")
 
 
@@ -43,6 +59,19 @@ def test_calibration_hashes_match_the_current_files():
         assert cal[field] == digest, f"{name} changed since the calibration; run make rtr-calibrate"
 
 
+def test_frozen_pass4_record_is_unchanged_and_its_hash_is_historical():
+    assert hashlib.sha256(CAL4.read_bytes()).hexdigest() == CAL4_SHA256
+    cal4 = json.loads(CAL4.read_text(encoding="utf-8"))
+    assert cal4["generator_sha256"] == CAL4_GENERATOR_SHA256
+    assert "historical" in cal4["frozen_note"]
+    live = hashlib.sha256((g.HERE / "generate_rtr.py").read_bytes()).hexdigest()
+    assert cal4["generator_sha256"] != live  # pass 4 was generator version 3
+    base = hashlib.sha256((g.HERE / "baselines.py").read_bytes()).hexdigest()
+    assert cal4["baselines_sha256"] == base  # pass 5 did not touch baselines.py
+    assert not [k for k in keys(cal4) if any(w in k.lower() for w in FORBIDDEN)]
+    assert cal4["runs"]["dev"]["b0_correct"] == 4 and cal4["runs"]["dev"]["b1_correct"] == 5
+
+
 def test_calibration_holds_no_seed_salt_or_truth_detail():
     cal = load()
     assert not [k for k in keys(cal) if any(w in k.lower() for w in FORBIDDEN)]
@@ -60,7 +89,10 @@ def test_calibration_holds_no_seed_salt_or_truth_detail():
         "b0_high_correct", "b1_high_correct", "b0_false_findings", "b1_false_findings",
     }  # fmt: skip
     for run in cal["runs"].values():
-        assert set(run) == counts | {"misses", "median_start_error_min"}
+        assert set(run) == counts | {"misses", "median_start_error_min", "incidents_by"}
+        assert set(run["incidents_by"]) == {"tercile", "weekend"}
+        assert sum(run["incidents_by"]["tercile"].values()) == run["incidents"]
+        assert sum(run["incidents_by"]["weekend"].values()) == run["incidents"]
         assert all(isinstance(run[k], int) for k in counts)
         assert set(run["misses"]) == {"b0", "b1"}
         for by_reason in run["misses"].values():
@@ -99,13 +131,13 @@ def test_recorded_scores_lie_in_the_observed_envelope():
     """Recorded results, not acceptance ranges. A regenerated file with other numbers
     fails here and the change must be explained in the plan note."""
     runs = load()["runs"]
-    assert runs["dev"]["incidents"] == 10 and runs["dev"]["b0_correct"] == 4
-    assert runs["dev"]["b1_correct"] == 5
+    assert runs["dev"]["incidents"] == 10 and runs["dev"]["b0_correct"] == 3
+    assert runs["dev"]["b1_correct"] == 7
     for name in ("cal-1", "cal-2", "cal-3"):
         r = runs[name]
         assert r["incidents"] == 30 and r["clean_windows"] == 5
-        assert 7 <= r["b0_correct"] <= 13, name
-        assert 18 <= r["b1_correct"] <= 20, name
+        assert 6 <= r["b0_correct"] <= 14, name
+        assert 17 <= r["b1_correct"] <= 19, name
 
 
 # --- the baselines themselves, on synthetic counts ---------------------------

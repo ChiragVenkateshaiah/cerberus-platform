@@ -22,6 +22,10 @@ file in the repository or a read-only AWS read; (U) unverified.
 Amended 2026-12-05 (Accepted 2026-12-05): three payload keys in Decision 2, see the
 Amendment section.
 
+Wording corrected 2026-12-05 after the Opus security pass: the inference Region lines
+in Decision 8, "Given up" and "Honest limits" (source: AWS Bedrock Haiku 4.5 model
+card; the live `get-inference-profile` call was denied for `cerberus-admin`).
+
 ## Context
 
 E1 is the first engagement of the program in ADR 0031: a fictional federally
@@ -73,8 +77,8 @@ Facts this ADR relies on:
 - (V) Bedrock: the Haiku 4.5 agreement is Active, and one `us.` call succeeded
   from `us-east-1` on 2026-11-28. AWS says to check the destinations with
   `GetInferenceProfile` from each source Region. An AWS blog shows `us.` and
-  `global.` Haiku 4.5 profiles used from Canada. A `ca.` profile is not shown
-  (U until the day-1 call).
+  `global.` Haiku 4.5 profiles used from Canada. Inference runs in a Region that AWS picks from us-east-1, us-east-2, us-west-2 and ca-central-1; it cannot be pinned to Canada. Inputs are masked aggregates. (V, AWS Bedrock Haiku 4.5
+  model card; the live call is still open, O1.)
 - (V) OSFI Guideline E-23 takes effect on 2027-05-01.
 - (U) The RTR ISO 20022 usage guidelines were not read. The payload is modelled
   on the public pacs.008 and pacs.002 structure only.
@@ -103,7 +107,7 @@ standing S3 cost, and removing the old versions raises the headroom. This is a
 measured size with an unverified price. Decision 11 makes the removal a
 precondition.
 
-Tensions: residency against inference in US Regions; honesty against a
+Tensions: residency against inference in a Region AWS picks; honesty against a
 real-sounding bank; a $20 ceiling against a standing cost near $17.
 
 The decision drivers are Security, Cost Optimization and Operational Excellence.
@@ -513,11 +517,11 @@ Each action names an owner phase and a trigger.
 **Given up**
 
 - No Spark in E1.
-- Inference runs in US Regions.
+- Inference runs in a Region that AWS picks from us-east-1, us-east-2, us-west-2 and ca-central-1; it cannot be pinned to Canada..
 
 **Honest limits**
 
-- Inference runs in US Regions on masked aggregates.
+- Inference runs in a Region that AWS picks from us-east-1, us-east-2, us-west-2 and ca-central-1; it cannot be pinned to Canada. Inputs are masked aggregates.
 - Terraform state metadata for the customer root is in `us-east-1`.
 - The laptop holds the generator output and the truth.
 - All data is synthetic, and the rules and the labels share an author.

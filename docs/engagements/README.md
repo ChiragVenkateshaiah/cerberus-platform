@@ -19,7 +19,8 @@ closes.
 - [ ] **Sources table.** Every engagement document ends with a table of claim,
       status and source.
 - [ ] **Residency wording.** Data at rest is in `ca-central-1`. Inference runs
-      in US Regions through a cross-Region profile. Prompts are masked.
+      in a Region that AWS picks from us-east-1, us-east-2, us-west-2 and ca-central-1;
+      it cannot be pinned to Canada. Inputs are masked aggregates.
 - [ ] **AI output.** Committed AI outputs are masked and cite evidence
       (ADR 0025 decision 7).
 - [ ] **Ceiling and ledger.** The engagement ADR sets a ceiling for

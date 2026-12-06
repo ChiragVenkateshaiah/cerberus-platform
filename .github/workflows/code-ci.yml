@@ -35,6 +35,10 @@ on:
       - "terraform/modules/s3_medallion/**"
       - "orchestration/launch_init.sh"
       - "orchestration/launch_*.sh"
+      - "terraform/envs/customer-kelvora/**"
+      - "orchestration/customer_*"
+      - "orchestration/test_customer_root.py"
+      - "iam/cerberus-admin/**"
       - "launch/**"
       - "pyproject.toml"
       - "requirements-dev.txt"
@@ -227,6 +231,11 @@ jobs:
           PYTHONPATH=agents:console python -m agent_eval > /dev/null
           PYTHONPATH=agents:console python -m agent_eval.sweep > /dev/null
 
+      # 18.8 (ADR 0032 Decision 9): replay the 8 synthetic triage fixtures. The fresh
+      # report must equal the committed one. No model, no AWS, no boto3.
+      - name: triage eval (frozen sample, offline)
+        run: PYTHONPATH=agents:console python -m triage.frozen > /dev/null
+
       # 10.5: the SLO 1 report from the run records (stdlib only, offline).
       - name: pytest slo report
         run: pytest observability/scale
@@ -279,6 +288,35 @@ jobs:
         run: |
           pip install --quiet pytest==9.1.1
           python -m pytest -q launch/tests
+
+  # 18.5 (ADR 0032): the E1 customer root. No AWS: the tests read the .tf files as
+  # text, and validate runs after init -backend=false. The root is never planned or
+  # applied by CI; the owner applies it locally.
+  customer-root:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: terraform fmt (customer-kelvora)
+        run: terraform fmt -check -recursive terraform/envs/customer-kelvora
+
+      - name: terraform validate (customer-kelvora)
+        run: |
+          terraform -chdir=terraform/envs/customer-kelvora init -backend=false -input=false
+          terraform -chdir=terraform/envs/customer-kelvora validate
+
+      - name: pytest customer root
+        run: |
+          pip install --quiet pytest==9.1.1
+          python -m pytest -q orchestration/test_customer_root.py
 
   # 16.2 (ADR 0029): the traceability record. Full history (fetch-depth: 0) is
   # needed because the generator reads the PR merge commits from `git log`; it

@@ -108,3 +108,76 @@ The grade and day/night split is in the effects plan "Pass 4 (final)" table.
 - Weights, table and lifts equal this note. Sums are 100, 100 and 1364.
 - `truth.json` hash equal; key sets equal; ADR 0032 text unchanged.
 - One calibration run. No tuning. Reported tables match `calibration.json`.
+
+## Result (pass 5)
+
+Recorded 2026-12-05 from one `make rtr-calibrate` run on generator version 4. No tuning, no
+second run, no generator change after the numbers. The numbers are in `calibration.json`
+(pass 5); the frozen pass 4 record is `calibration-pass4.json`. (V)
+
+Correct of 30 per cal seed (dev of 10). False = clean windows with a finding (5; dev 2).
+
+| Run | B0 correct (4 / 5) | B1 correct (4 / 5) | B0 false (4 / 5) | B1 false (4 / 5) |
+|---|---|---|---|---|
+| dev | 4 / 3 | 5 / 7 | 1 / 1 | 2 / 2 |
+| cal-1 | 7 / 6 | 18 / 18 | 2 / 2 | 4 / 3 |
+| cal-2 | 13 / 14 | 20 / 19 | 2 / 2 | 4 / 2 |
+| cal-3 | 13 / 13 | 20 / 17 | 2 / 2 | 1 / 2 |
+
+B0 on high grade: 14 of 24 (58.3%) against 15 of 24 (62.5%) in pass 4.
+
+Misses as no_finding / wrong_issuer / start_off (B0 then B1). Pass 4 is from the section
+above. Grades are for pass 5 (misses by grade: high / medium / low).
+
+| Run | Pass 4 B0 | Pass 5 B0 (grade) | Pass 4 B1 | Pass 5 B1 (grade) |
+|---|---|---|---|---|
+| dev | 3/0/3 | 3/1/3 (1/3/3) | 1/2/2 | 0/1/2 (1/0/2) |
+| cal-1 | 12/0/11 | 11/0/13 (5/11/8) | 2/4/6 | 5/1/6 (3/6/3) |
+| cal-2 | 9/1/7 | 7/1/8 (3/6/7) | 0/4/6 | 2/1/8 (2/4/5) |
+| cal-3 | 10/2/5 | 14/2/1 (2/7/8) | 3/2/5 | 1/3/9 (2/5/6) |
+
+Tercile split, cal-1..3 together (90 incidents). Terciles by debtor weight: large p01-p03
+(21, 16, 14), middle p04-p05, small p06-p08 (10, 9, 7). Pass 4 has no split: the fields were
+added to `calibrate.py` for pass 5 and pass 4 was not re-run. Misses are no_finding /
+wrong_issuer / start_off.
+
+| Tercile | Incidents | B0 misses | B0 miss rate | B1 misses | B1 miss rate |
+|---|---|---|---|---|---|
+| large | 33 | 14 (6/1/7) | 42% | 8 (3/1/4) | 24% |
+| middle | 23 | 15 (10/0/5) | 65% | 8 (2/3/3) | 35% |
+| small | 34 | 28 (16/2/10) | 82% | 20 (3/1/16) | 59% |
+
+Weekday against weekend start (Sat or Sun UTC day), cal-1..3 together:
+
+| Start | Incidents | B0 misses | B0 miss rate | B1 misses | B1 miss rate |
+|---|---|---|---|---|---|
+| weekday | 68 | 45 (23/3/19) | 66% | 30 (6/5/19) | 44% |
+| weekend | 22 | 12 (9/0/3) | 55% | 6 (2/0/4) | 27% |
+
+Dev (10 incidents) is in `calibration.json`; its split is too small to read.
+
+Pre-registered flags (recorded, not tuned). Met: dev B0 3 (3-7); B0 cal-2 14 and cal-3 13
+(12-21); B0 false findings 2, 2, 2 (at least 2). Missed: B0 cal-1 6 (12-21); B1 at least
+24 on all three cal seeds (18, 19, 17); B1 false findings at most 1 on all three (3, 2, 2);
+B0 on high at least 90% (58.3%). The ADR 0032 bar (24 of 30, at most 1 false finding) is
+not met by B1; unchanged from pass 4.
+
+### What the realism cost (plain reading)
+
+- The totals barely moved. B0 correct on the cal seeds: 33 in pass 4, 33 in pass 5. B1:
+  58 in pass 4, 54 in pass 5 (4 fewer, all on cal-2 and cal-3). B1 false findings on the cal
+  seeds: 9 in pass 4, 7 in pass 5. With 30 incidents a seed, a change of 1 to 3 is inside the
+  noise we have not measured (U). No claim of an effect either way.
+- The expectation "false findings may rise" did not show: B0 false is 2, 2, 2 in both passes,
+  and B1 false fell from 9 to 7.
+- The skew shows where it was expected. Small issuers (7-10% of debtor volume) are missed far
+  more than large ones: B0 82% against 42%, B1 59% against 24%. B1 misses on small issuers
+  are mostly start_off (16 of 20): the CUSUM sees the issuer but dates it late.
+- The weekend did not make things worse in this run: miss rates are lower for weekend
+  starts (B0 55%, B1 27%) than for weekday starts (66%, 44%). Only 22 incidents started on a
+  weekend, so this is a small count (U).
+- Timing (U, observed in the build sandbox, not in any repo file): about 350 s to generate each
+  2M set (344-361 s) and 33-36 s to score it; the whole `make rtr-calibrate` took about 27
+  minutes. The pass 4 time was not recorded in the
+  repo; the `calibrate.py` header says "about 4 minutes a run" (V), so generation is slower
+  than that figure, but the pass 4 figure was not measured here (U).

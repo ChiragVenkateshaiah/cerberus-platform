@@ -568,7 +568,7 @@ def test_debtor_volume_is_flat_inside_and_outside_windows(dev):
             first[r["payload"]["end_to_end_id"]] = (when(r["occurred_at"]), r["payload"])
     skip = [(when(d["start"]), when(d["end"])) for d in t["decoys"]]  # a bulk file moves volume
     for name, wins in (("incident", t["incidents"]), ("clean", t["clean_windows"])):
-        own = total = 0
+        own = total = want = 0
         for w in wins:
             a, b = when(w["start"]), when(w["end"])
             inside = [
@@ -578,11 +578,15 @@ def test_debtor_volume_is_flat_inside_and_outside_windows(dev):
             ]
             total += len(inside)
             own += sum(p["debtor_agent"] == w["issuer"] for p in inside)
-        assert total > 150 and abs(own / total - 1 / 8) < 0.08, (name, own, total)
+            want += len(inside) * g.DEBTOR_WEIGHTS[g.PARTICIPANTS.index(w["issuer"])] / 100
+        assert total > 150 and abs((own - want) / total) < 0.08, (name, own, want, total)
     shares = [0] * 8
     for _ts, p in first.values():
         shares[g.PARTICIPANTS.index(p["debtor_agent"])] += 1
-    assert all(0.10 < x / len(first) < 0.15 for x in shares)
+    # pass 5: the share follows DEBTOR_WEIGHTS (was equal shares before)
+    assert all(
+        abs(x / len(first) - w / 100) < 0.03 for x, w in zip(shares, g.DEBTOR_WEIGHTS, strict=True)
+    )
 
 
 def test_no_id_contains_an_incident_id_or_a_hint(dev):
@@ -637,7 +641,10 @@ def test_per_day_counts_follow_n_not_the_incident_plan(dev):
     for f in manifest["files"]:
         per_dt[f["path"][:13]] = per_dt.get(f["path"][:13], 0) + f["events"]
     assert len(per_dt) == g.DAYS
-    assert max(per_dt.values()) - min(per_dt.values()) < 0.03 * (2 * N / g.DAYS)
+    # pass 5: the per-day totals follow DAY_WEIGHTS (a function of N), not the incident plan
+    want = g.day_counts(N)
+    for d, (_dt, events) in enumerate(sorted(per_dt.items())):
+        assert abs(events - 2 * want[d]) <= 2 * 0.002 * N, (d, events, want[d])
 
 
 # (9) the effect model ---------------------------------------------------------
@@ -1169,3 +1176,129 @@ def test_valid_pair_with_a_different_digest_still_refuses(tmp_path):
     with pytest.raises(RuntimeError):
         run_gen(tmp_path / "o", tmp_path / "t", seed="s2", protect_truth=True, n=600)
     assert tree(tmp_path / "t") == before
+
+
+# (11) pass 5: participant skew and the weekend dip --------------------------------
+# The expected numbers come from the pre-registered note, not from a run.
+PASS5_DAY_WEIGHTS = (100, 100, 100, 100, 132, 70, 65, 115, 115, 100, 100, 132, 70, 65)
+# sha256(truth.json) for the dev seed, run id and N=30000, as the v3 generator wrote it.
+V3_DEV_TRUTH_SHA = "81de6272728bd61b90bf4e89d54dd28299bce32dbcbc08895fae385700be975d"
+
+
+def test_pass5_constants_equal_the_note():
+    assert g.DEBTOR_WEIGHTS == (21, 16, 14, 12, 11, 10, 9, 7) and sum(g.DEBTOR_WEIGHTS) == 100
+    assert g.CREDITOR_WEIGHTS == (17, 19, 10, 14, 8, 12, 7, 13) and sum(g.CREDITOR_WEIGHTS) == 100
+    assert g.DAY_WEIGHTS == PASS5_DAY_WEIGHTS and sum(g.DAY_WEIGHTS) == 1364
+    assert g.GENERATOR_VERSION == "4"
+
+
+@pytest.mark.parametrize("n", [0, 1, 13, 14, 97, 1009, 30000, 100000, 150001, 2000000])
+def test_day_counts_sum_to_n_and_follow_the_weights(n):
+    counts = g.day_counts(n)
+    assert len(counts) == g.DAYS and sum(counts) == n and min(counts) >= 0
+    assert counts == g.day_counts(n)
+    for c, w in zip(counts, PASS5_DAY_WEIGHTS, strict=True):
+        assert abs(c - n * w / 1364) < 1
+
+
+def test_day_counts_at_100k_match_the_hand_arithmetic():
+    counts = g.day_counts(100000)
+    # the note says "about"; the exact values are the floor plus the largest-remainder payment
+    for d, want in ((0, 7331), (4, 9677), (5, 5132), (6, 4765)):
+        assert want <= counts[d] <= want + 1
+
+
+def test_day_counts_give_leftovers_to_the_largest_fraction_then_the_lower_day():
+    # n = 14: every floor is 0 or 1; the 14 payments always sum exactly
+    assert sum(g.day_counts(14)) == 14
+    # n = 5 has no whole payment per day; the largest fractions are 132, 115 (x2 each), then
+    # a tie among the weight-100 days that goes to the lowest day
+    counts = g.day_counts(5)
+    assert counts == [1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0]
+
+
+def test_creditor_is_never_the_debtor_and_follows_the_weights():
+    n = 100000
+    base = "skew-test|x"
+    seen = [[0] * 8 for _ in range(8)]
+    for i in range(n):
+        d = int(g.u(base, i, "cell") * 8)
+        c = g.creditor_index(d, g.u(base, i, "creditor"))
+        assert c != d and 0 <= c < 8
+        seen[d][c] += 1
+    for d in range(8):
+        rest = sum(w for j, w in enumerate(g.CREDITOR_WEIGHTS) if j != d)
+        tot = sum(seen[d])
+        for c in range(8):
+            if c != d:
+                assert abs(seen[d][c] / tot - g.CREDITOR_WEIGHTS[c] / rest) < 0.02
+
+
+def test_debtor_and_creditor_shares_follow_the_weights(big):
+    first = [r["payload"] for r in big["rows"] if r["event_type"] == "pacs.008"]
+    assert len(first) == BIG_N
+    for field, weights in (
+        ("debtor_agent", g.DEBTOR_WEIGHTS),
+        ("creditor_agent", g.CREDITOR_WEIGHTS),
+    ):
+        counts = [0] * 8
+        for p in first:
+            counts[g.PARTICIPANTS.index(p[field])] += 1
+        shares = [100 * c / len(first) for c in counts]
+        if field == "debtor_agent":
+            want = list(weights)
+            assert 2.6 < max(shares) / min(shares) < 3.4
+        else:
+            # the creditor is drawn without the debtor, so the marginal share differs a little
+            want = [
+                sum(
+                    g.DEBTOR_WEIGHTS[d] * weights[c] / (100 - weights[d])
+                    for d in range(8)
+                    if d != c
+                )
+                for c in range(8)
+            ]
+            assert 2.3 < max(shares) / min(shares) < 3.1
+        for got, w in zip(shares, want, strict=True):
+            assert abs(got - w) < 1.5, (field, shares, want)
+    assert all(p["debtor_agent"] != p["creditor_agent"] for p in first)
+
+
+def test_weekday_ratios_at_the_day_level(big):
+    per = [0] * g.DAYS
+    for r in big["rows"]:
+        if r["event_type"] == "pacs.008":
+            per[(when(r["occurred_at"]) - at(g.window_start_ms())).days] += 1
+    assert sum(per) == BIG_N
+    plain = [per[d] for d in (0, 1, 2, 3, 9, 10)]
+    mean = sum(plain) / len(plain)
+    weekend = [per[d] for d in (5, 6, 12, 13)]
+    assert 0.6 < (sum(weekend) / 4) / mean < 0.8
+    assert abs(per[5] / mean - 0.70) < 0.03 and abs(per[6] / mean - 0.65) < 0.03
+    assert abs(per[4] / mean - 1.32) < 0.03 and abs(per[11] / mean - 1.32) < 0.03
+    assert abs(per[7] / mean - 1.15) < 0.03 and abs(per[8] / mean - 1.15) < 0.03
+    assert 1.05 < (per[4] / 1.2) / mean < 1.15  # an ordinary Friday would be about 1.1
+
+
+def test_truth_json_is_unchanged_from_v3(tmp_path):
+    digest = run_gen(tmp_path / "o", tmp_path / "t", run_id=g.DEV_RUN_ID, seed=g.DEV_SEED, n=30000)
+    assert digest == V3_DEV_TRUTH_SHA
+
+
+V3_HASH_LABELS = {
+    "bagent", "bpick", "bslot", "bucket", "burst", "cell", "cents", "creditor", "cslot", "day",
+    "dslot", "dur", "e2e", "famt", "fraud", "ftype", "id", "inj", "injt", "issuer", "lat",
+    "metric", "ms", "msg002", "msg008", "mule", "mult", "off", "pamt", "pattern", "purpose",
+    "ramp", "reason", "ref", "refno", "rem", "slow", "st", "uetr", "|tail", "|tv",
+}  # fmt: skip
+
+
+def test_pass5_adds_no_hash_label_and_no_manifest_field(tmp_path):
+    text = SCRIPT.read_text(encoding="utf-8")
+    labels = set(re.findall(r'(?:\bu|hex_of)\([^"\n]*?"([A-Za-z0-9_|]+)"', text))
+    assert labels == V3_HASH_LABELS
+    run_gen(tmp_path / "o", tmp_path / "t", n=300)
+    m = json.loads((g.run_dir_of(tmp_path / "o", "t1") / "_manifest.json").read_text())
+    assert set(m) == {
+        "run_id", "now", "schema_version", "generator", "events", "payments", "bytes", "files",
+    }  # fmt: skip

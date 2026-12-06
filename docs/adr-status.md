@@ -133,8 +133,9 @@ Each line says what the decision gave up.
 - Triage agent identity `cerberus-kelvora-triage-agent` in the customer root, and
   a detachable policy `cerberus-admin-e1`. Gave up: a new role and policy to
   review in 18.5, and the 10th managed policy on the admin user.
-- Haiku 4.5 through the `us.` profile. Gave up: inference may run in US Regions,
-  on masked aggregates only.
+- Haiku 4.5 through the `us.` profile. Gave up: inference runs in a Region AWS picks from
+  us-east-1, us-east-2, us-west-2 and ca-central-1 (not pinned to Canada), on masked
+  aggregates only.
 - Eval bar fixed before any live call: 24 of 30, n = 30. Gave up: one miss moves
   the score by 3.3 points; rules and labels share an author.
 - December exception (below). Gave up: a higher alert level for 25 days.
@@ -175,5 +176,6 @@ limit is what `describe-budgets` shows.
 | Amended keys carry no label signal (amendment Accepted as a design; nothing built yet) | chi-square of `purpose_code` inside each final-amount bucket, fraud against non-fraud and inside against outside incident windows, p = 0.01. The code is picked by the bucket of the final visible amount, so it adds no information beyond the amount | not tested |
 | Baseline scores byte-identical after the amendment (amendment Accepted as a design; nothing built yet) | `calibrate.py` re-run for the keys alone | not tested |
 | Only the generator hash changes in `calibration.json` (amendment Accepted as a design; nothing built yet) | diff of `calibration.json` | not tested |
-| Day-1 `get-inference-profile` from `ca-central-1` | O1 check | not tested |
+| Day-1 `get-inference-profile` from `ca-central-1` | O1 check | documented (model card), live call denied |
+| Opus security pass (E1 policy, agent role) | `cerberus-admin-e1` and the agent role reviewed | done 2026-12-05, CHANGES, no BLOCK |
 | dbt-athena `merge` for silver | 18.6 first silver build | not tested |

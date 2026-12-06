@@ -75,6 +75,18 @@ proof. The proof is the post-apply residency check (ADR 0032 Decision 6).
 `.tf` files (one provider, a literal Region, no `us-east-1` outside the backend
 comment, `engagement=e1` in `default_tags`, no 12-digit run, no email address).
 
+## Agent results prefix (Opus security pass 2026-12-05)
+
+The agent role reads and writes the results bucket under the prefix `agent/` only
+(`S3ResultsReadWrite` on `<results bucket>/agent/*`; `s3:ListBucket` on the bucket
+with `s3:prefix` `agent/*`). The agent client must set
+`ResultConfiguration.OutputLocation = s3://<results bucket>/agent/`.
+`enforce_workgroup_configuration` stays false in `analytics.tf`, so the client value
+applies.
+
+Note for 18.7: the fraud-api handler must not log request bodies. The agent can read
+the function log group.
+
 ## Unverified (U)
 
 - The inference profile id, its source Region and its routed Regions. O1 (the day-1

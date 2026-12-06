@@ -117,6 +117,21 @@ agent-eval: ## OFFLINE, no AWS: score the agent replay set (14.3), write docs/ev
 	@PYTHONPATH=agents:console uv run --no-project --python 3.12 python -m agent_eval.sweep --write
 	@echo "agent-eval: bar met; wrote docs/eval/report.{md,json} and sweep-report.{md,json}"
 
+# 18.8 (ADR 0032 Decisions 8 to 10): the E1 triage agent, offline core (PR A).
+.PHONY: triage triage-eval-frozen triage-run rtr-windows
+triage: ## LOCAL, fail-open, no AWS in PR A: triage one finding, FINDING=<id> (the Athena tools arrive in 18.8 PR B; see agents/README.md)
+	@PYTHONPATH=agents:console uv run --no-project --python 3.12 python -m triage.triage_cli "$(FINDING)"
+
+triage-eval-frozen: ## OFFLINE, no AWS, no model: replay the 8 synthetic frozen triage fixtures and write docs/eval/triage-frozen-report.{md,json} (byte-stable; CI checks a fresh run equals the committed report)
+	@PYTHONPATH=agents:console uv run --no-project --python 3.12 python -m triage.frozen --write
+
+triage-run: ## DRY RUN by default, no AWS: plan the capped triage run for RUN_ID=<id> (windows from ~/.cerberus/e1-windows); live needs ARGS="--live --max-usd N --profile-id <id> --region <r>", owner only
+	@PYTHONPATH=agents:console uv run --no-project --python 3.12 python -m triage.triage_run --run-id "$(RUN_ID)" $(ARGS)
+
+rtr-windows: ## OFFLINE, no AWS: write the investigation windows (ids and times, no labels) of RUN_ID=<id> from its truth to ~/.cerberus/e1-windows (TRUTH=<file> overrides the truth path)
+	@test -n "$(RUN_ID)" || { echo "rtr-windows: set RUN_ID=<id>"; exit 1; }
+	python3 transform/rtr/rtr_windows.py --run-id "$(RUN_ID)" $(if $(TRUTH),--truth "$(TRUTH)")
+
 .PHONY: status-e2e
 status-e2e: ## OFFLINE, Docker only: push run records to a throwaway Prometheus on 127.0.0.1:9099 and check every status query (10.2c; no AWS)
 	observability/status/e2e.sh
@@ -300,7 +315,7 @@ launch-exercise: ## OWNER-RUN, AWS: apply dev-compute -> generate downloads even
 # The salt is read by the script from E1_SALT or ~/.cerberus/e1-salt. It is never
 # a Makefile variable and never on a command line.
 .PHONY: rtr-dev rtr-sealed rtr-calibrate
-rtr-calibrate: ## SLOW (about 20 min), local, no AWS: dev + 3 throwaway sealed-shaped sets at 2M, score baselines B0/B1, write docs/engagements/e1-rtr/calibration.json (work dir ~/.cache/cerberus-rtr-cal, needs about 3 GB disk)
+rtr-calibrate: ## SLOW (about 25 to 30 min; about 6 min a 2M set), local, no AWS: dev + 3 throwaway sealed-shaped sets at 2M, score baselines B0/B1, write docs/engagements/e1-rtr/calibration.json (work dir ~/.cache/cerberus-rtr-cal, needs about 3 GB disk)
 	python3 transform/rtr/calibrate.py
 
 rtr-dev: ## OFFLINE, no AWS: dev rtr set (committed dev seed, run id e1-dev-001) in /tmp/cerberus-rtr-dev, deleted first; its truth goes under ~/.cerberus (PAYMENTS=20000)
@@ -321,6 +336,19 @@ rtr-dbt-parse: ## OFFLINE, no AWS: dbt parse of transform/dbt_rtr with the CI pr
 
 rtr-dbt-test: ## OFFLINE, no AWS: render every transform/dbt_rtr model (is_incremental on and off), parse with sqlglot, and run the Python reference of silver, gold and the data-quality rules on a small generator sample
 	uv run --no-project --python 3.10 --with pytest==9.1.1 --with sqlglot==30.35.0 --with jinja2==3.1.6 --with PyYAML==6.0.3 python -m pytest -q transform/rtr/tests/test_dbt_rtr.py
+
+# 18.7 (ADR 0032 Decision 7): the rules API package. Copies handler.py, rules.py and the
+# snapshot into the customer root's .build/package/ (git-ignored). The snapshot comes
+# from SNAPSHOT=<path> (default ~/.cerberus/e1-snapshot/snapshot.json.gz, built by
+# build_snapshot.py) and is never committed. Offline, no AWS.
+.PHONY: fraud-package
+fraud-package: ## OFFLINE, no AWS: copy the rules API (handler.py, rules.py, snapshot.json.gz) into terraform/envs/customer-kelvora/.build/package/ (SNAPSHOT=<path>)
+	@snap="$(or $(SNAPSHOT),$$HOME/.cerberus/e1-snapshot/snapshot.json.gz)"; \
+	test -f "$$snap" || { echo "fraud-package: no snapshot at $$snap; run transform/rtr/fraud_api/build_snapshot.py first"; exit 1; }; \
+	rm -rf $(TF_CUSTOMER_DIR)/.build/package && mkdir -p $(TF_CUSTOMER_DIR)/.build/package && \
+	cp transform/rtr/fraud_api/handler.py transform/rtr/fraud_api/rules.py $(TF_CUSTOMER_DIR)/.build/package/ && \
+	cp "$$snap" $(TF_CUSTOMER_DIR)/.build/package/snapshot.json.gz && \
+	ls -l $(TF_CUSTOMER_DIR)/.build/package
 
 # 18.5 (ADR 0032 Decision 5): the E1 customer root, human-run, never CI. The
 # root is in ca-central-1; only its state backend is in us-east-1. The plan needs

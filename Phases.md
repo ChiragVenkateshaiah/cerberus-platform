@@ -247,8 +247,9 @@ _Parked under ADR 0031 (Accepted 2026-11-30): 9.6 and 9.7. 9.6 returns before an
       - L1 (the offline extractor, #237) and L2a (the offline hook,
         `orchestration/lineage_collect.sh`, #239) are built and open as PRs,
         stacked in that order. L2b (`OPENLINEAGE_URL` out of the task
-        definitions) was built 2026-12-05 in a worktree and has no PR yet; the live
-        lineage check (10.6) is not built.
+        definitions) is open as #260, blocked until the owner's local dev-standing
+        apply (the CI apply after #234 failed); the live lineage check (10.6) is
+        not built.
 - [ ] 10.3 Grafana pipeline-status dashboard, provisioned as code, with a
       reserved "AI review" panel (tag `cerberus-ai`)
       - 10.3a built 2026-11-20 (dashboard JSON and static checks).
@@ -563,19 +564,29 @@ plan is
       Payload amendment accepted 2026-12-05 (#252); generator v3 (three keys,
       crash-safe truth write, `ingested_at` lag) merged (#253). Pass 5 (participant
       skew and weekend dip) is pre-registered (#255; plan:
-      docs/plans/2026-12-05-rtr-pass5-skew-weekend.md) and built; its PR is not open yet
+      docs/plans/2026-12-05-rtr-pass5-skew-weekend.md) and built; open as #261 (one run,
+      ranges missed again, the ADR bar unchanged)
 - [ ] 18.5 Customer root `envs/customer-kelvora` in `ca-central-1`
       PR1 merged 2026-12-05 (#256, Terraform only, nothing applied). PR2, the
       `cerberus-admin-e1` policy, is open as #257 (Opus security pass applied,
       6,140 of 6,144 characters); the owner's root paste, the first apply (O2) and
       the post-apply residency check are pending. #254 (Service Quotas grant, only
-      needed if the policy must be split) merged
+      needed if the policy must be split) merged. CI path filters and a `customer-root`
+      job for the root are open as #259
 - [ ] 18.6 Silver, gold, reconciliation, data quality and residency check
-      Plan card and owner answers 2026-12-05 (project memory `e1-18-6-plan-card`)
+      Plan card and owner answers 2026-12-05 (project memory `e1-18-6-plan-card`).
+      PR A (the offline `transform/dbt_rtr/` project and tests) is open as #264; PR B
+      (bronze Glue table and loader) and PR C (live data quality, reconciliation
+      classes, residency check) are next
 - [ ] 18.7 Rules fraud API and k6 latency test
-      Plan card and owner answers 2026-12-05 (project memory `e1-18-7-plan-card`)
+      Plan card and owner answers 2026-12-05 (project memory `e1-18-7-plan-card`).
+      PR1 (rules, handler, snapshot builder, counts-only eval) is open as #262; PR2
+      (k6 with SigV4, Terraform `source_dir`, O3 runbook) is next
 - [ ] 18.8 Triage agent v0 and eval harness
-      Plan card and owner answers 2026-12-05 (project memory `e1-18-8-plan-card`)
+      Plan card and owner answers 2026-12-05 (project memory `e1-18-8-plan-card`).
+      PR A (the offline core, no Bedrock call possible) is open as #263; PR B (tools
+      and Athena reader) waits for the 18.6 gold columns; the eval window pad
+      decision is open before PR C
 - [ ] 18.9 Live run (owner): traffic, live eval on 30 incidents, teardown
 - [ ] 18.10 Eval report, handoff pack, demo, engagement report
 - [ ] 18.11 Well-Architected pass + ADR

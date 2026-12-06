@@ -12,6 +12,11 @@ Settings: region us-east-1, temperature 0, maxTokens 600, botocore `total_max_at
 try in all, no hidden retry that bills; `max_attempts` would count retries AFTER the first try,
 so it is not used), short timeouts. The STS and Bedrock clients share these settings.
 The model/profile id is passed in; there is no default.
+
+18.8 PR A: `make_runtime` takes the region, the role name and the session seconds as arguments.
+The defaults are the 14.3b-3 values, so the sweep is unchanged. `BedrockClient.converse_turn`
+is the multi-turn call of the triage tool loop (toolConfig in, the assistant message out), and
+`tool_result_message` builds the user message that returns a tool result.
 """
 
 import re
@@ -25,6 +30,7 @@ SESSION_SECONDS = 900  # the shortest an STS session may last
 CONNECT_TIMEOUT = 5
 READ_TIMEOUT = 30
 # An id such as "us.<vendor>.<model>-v1:0". An ARN (it holds an account id) does not fit.
+REGION_RE = re.compile(r"[a-z]{2}-[a-z]+-[0-9]")
 PROFILE_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9.\-]{2,120}(:[0-9]{1,3})?")
 
 
@@ -40,6 +46,20 @@ def check_profile_id(profile_id):
     if re.search(r"\d{12}", profile_id):
         raise BedrockError("the profile id must not hold an account number")
     return profile_id
+
+
+def check_region(region):
+    if not isinstance(region, str) or not REGION_RE.fullmatch(region):
+        raise BedrockError("the region must look like us-east-1")
+    return region
+
+
+def tool_result_message(tool_use_id, text):
+    """The user message that returns one tool result to the model (Converse shape)."""
+    return {
+        "role": "user",
+        "content": [{"toolResult": {"toolUseId": tool_use_id, "content": [{"text": text}]}}],
+    }
 
 
 class BedrockClient:
@@ -60,6 +80,36 @@ class BedrockClient:
         except Exception as exc:  # fixed text only: the message may hold an ARN
             raise BedrockError(f"the Converse call failed: {type(exc).__name__}") from exc
         return _unpack(response)
+
+    def converse_turn(self, system, messages, tool_config, max_tokens):
+        """One turn of a tool conversation.
+
+        Returns {"message", "stop_reason", "input_tokens", "output_tokens"}. The message is the
+        assistant message (text and toolUse blocks) to append to the conversation.
+        """
+        try:
+            response = self._runtime.converse(
+                modelId=self.profile_id,
+                system=[{"text": system}],
+                messages=messages,
+                toolConfig=tool_config,
+                inferenceConfig={"temperature": 0, "maxTokens": max_tokens},
+            )
+        except Exception as exc:  # fixed text only: the message may hold an ARN
+            raise BedrockError(f"the Converse call failed: {type(exc).__name__}") from exc
+        try:
+            message = response["output"]["message"]
+            usage = response["usage"]
+            if message["role"] != "assistant" or not isinstance(message["content"], list):
+                raise TypeError
+            return {
+                "message": message,
+                "stop_reason": str(response["stopReason"]),
+                "input_tokens": _count(usage["inputTokens"]),
+                "output_tokens": _count(usage["outputTokens"]),
+            }
+        except (KeyError, TypeError) as exc:
+            raise BedrockError("the reply has an unexpected shape") from exc
 
 
 def _count(value):
@@ -83,26 +133,38 @@ def retry_settings():
     return {"total_max_attempts": 1, "mode": "standard"}
 
 
-def make_runtime():  # pragma: no cover - needs AWS; the live sweep only
-    """The real bedrock-runtime client, with credentials from the assumed role."""
+def make_runtime(
+    region=REGION, role_name=ROLE_NAME, session_seconds=SESSION_SECONDS
+):  # pragma: no cover - needs AWS; the live sweep only
+    """The real bedrock-runtime client, with credentials from the assumed role.
+
+    The defaults are the 14.3b-3 sweep values. The triage run passes its own region and role.
+    """
+    check_region(region)
+    if not isinstance(role_name, str) or not re.fullmatch(r"[A-Za-z0-9+=,.@_-]{1,64}", role_name):
+        raise BedrockError("the role name is not valid")
+    if isinstance(session_seconds, bool) or not isinstance(session_seconds, int):
+        raise BedrockError("the session seconds must be a whole number")
+    if not SESSION_SECONDS <= session_seconds <= 3600:
+        raise BedrockError("the session seconds must be from 900 to 3600")
     import boto3  # lazy: the only boto3 import in the package
     from botocore.config import Config
 
     cfg = Config(
-        region_name=REGION,
+        region_name=region,
         retries=retry_settings(),
         connect_timeout=CONNECT_TIMEOUT,
         read_timeout=READ_TIMEOUT,
     )
     try:
-        session = boto3.Session(region_name=REGION)
+        session = boto3.Session(region_name=region)
         sts = session.client("sts", config=cfg)
         account = sts.get_caller_identity()["Account"]
-        role_arn = f"arn:aws:iam::{account}:role/{ROLE_NAME}"
+        role_arn = f"arn:aws:iam::{account}:role/{role_name}"
         creds = sts.assume_role(
             RoleArn=role_arn,
             RoleSessionName=SESSION_NAME,
-            DurationSeconds=SESSION_SECONDS,
+            DurationSeconds=session_seconds,
         )["Credentials"]
         return session.client(
             "bedrock-runtime",
