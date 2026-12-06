@@ -179,7 +179,11 @@ def test_runs_match_the_approved_design():
 
 
 def test_k6_scripts_use_fixed_iterations_only():
-    scripts = list((LAUNCH / "k6").glob("*.js"))
+    # The 18.7 fraud API test (fraud_score.js, sigv4.js) is a timed arrival-rate test by
+    # design; test_fraud_tools.py scans those two sources instead.
+    scripts = [
+        p for p in (LAUNCH / "k6").glob("*.js") if p.name not in {"fraud_score.js", "sigv4.js"}
+    ]
     assert scripts
     for path in scripts:
         text = path.read_text()

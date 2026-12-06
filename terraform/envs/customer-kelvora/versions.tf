@@ -6,7 +6,7 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 5.0"
     }
-    # Local only: zips lambda/handler.py. It has no Region and makes no AWS call.
+    # Local only: zips .build/package (make fraud-package). It has no Region and makes no AWS call.
     archive = {
       source  = "hashicorp/archive"
       version = "~> 2.0"

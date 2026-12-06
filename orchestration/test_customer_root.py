@@ -327,3 +327,71 @@ def test_owner_run_rtr_targets_are_not_called_by_verify_or_workflows():
             continue
         for line in path.read_text(encoding="utf-8").splitlines():
             assert not names.search(line), (path.name, line)
+
+
+# 18.7 PR2: the fraud API package, the cold-start variable and the stub's removal.
+def function_block() -> str:
+    text = tf_text()["fraud_api.tf"]
+    return re.search(r'resource "aws_lambda_function" "fraud_api" \{(.*?)\n\}\n', text, re.S).group(
+        1
+    )
+
+
+def test_fraud_archive_reads_the_package_directory():
+    text = tf_text()["fraud_api.tf"]
+    block = re.search(r'data "archive_file" "fraud_api" \{(.*?)\n\}', text, re.S).group(1)
+    assert re.search(r'source_dir\s*=\s*"\$\{path\.module\}/\.build/package"', block)
+    assert re.search(r'output_path\s*=\s*"\$\{path\.module\}/\.build/fraud_api\.zip"', block)
+    assert "__pycache__" in block
+    assert "source_file" not in text
+
+
+def test_the_lambda_stub_is_gone():
+    assert not (ROOT / "lambda" / "handler.py").exists()
+    for name, text in tf_text().items():
+        assert "lambda/handler.py" not in text, name
+
+
+def test_ignore_changes_environment_only_on_the_fraud_function():
+    hits = [
+        (name, m.start())
+        for name, text in tf_text().items()
+        for m in re.finditer(r"ignore_changes\s*=", text)
+    ]
+    assert len(hits) == 1 and hits[0][0] == "fraud_api.tf"
+    assert re.search(
+        r"lifecycle\s*\{\s*ignore_changes\s*=\s*\[environment\]\s*\}", function_block()
+    )
+
+
+def test_cold_nonce_is_the_only_environment_key_and_no_snapshot_path():
+    block = function_block()
+    env = re.search(r"environment\s*\{\s*variables\s*=\s*\{(.*?)\}\s*\}", block, re.S).group(1)
+    assert re.findall(r"^\s*(\w+)\s*=", env, re.M) == ["COLD_NONCE"]
+    assert "var.cold_nonce" in env
+    assert "SNAPSHOT_PATH" not in "".join(tf_text().values())
+    assert re.search(r"memory_size\s*=\s*128\b", block)
+    handler = (REPO / "transform" / "rtr" / "fraud_api" / "handler.py").read_text(encoding="utf-8")
+    assert "COLD_NONCE" not in handler
+
+
+def test_cold_nonce_validation():
+    block = re.search(r'variable "cold_nonce" \{(.*?)\n\}', tf_text()["variables.tf"], re.S).group(
+        1
+    )
+    assert re.search(r'default\s*=\s*"0"', block) and "type        = string" in block
+    pattern = re.search(r'regex\("(.*?)", var\.cold_nonce\)', block).group(1)
+    assert pattern == "^[A-Za-z0-9_-]{1,32}$"
+    rx = re.compile(pattern)
+    assert rx.match("0") and rx.match("a_B-9" * 6)
+    for bad in ("", "x" * 33, "a b", "a;b", "a$(x)", "é"):
+        assert not rx.match(bad), bad
+
+
+def test_readme_and_comments_no_longer_say_stub_for_the_fraud_function():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    row = next(ln for ln in readme.splitlines() if ln.startswith("| `fraud_api.tf`"))
+    assert "stub" not in row.lower()
+    assert "make fraud-package" in readme
+    assert "stub" not in tf_text()["fraud_api.tf"].lower()
+    assert "lambda/handler.py" not in tf_text()["versions.tf"]

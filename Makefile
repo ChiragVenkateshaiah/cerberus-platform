@@ -379,6 +379,38 @@ fraud-package: ## OFFLINE, no AWS: copy the rules API (handler.py, rules.py, sna
 	cp "$$snap" $(TF_CUSTOMER_DIR)/.build/package/snapshot.json.gz && \
 	ls -l $(TF_CUSTOMER_DIR)/.build/package
 
+# 18.7 PR2: the k6 latency test of the rules API (runbook docs/engagements/e1-rtr/o3-fraud-api-runbook.md).
+# These targets read their inputs from the environment ($$VAR), never as text in the
+# shell line. fraud-k6-test and fraud-latency are offline. The other two are owner-run,
+# are not called by verify.sh or any workflow, and need AWS_PROFILE (cerberus-admin).
+# Credentials come from `aws configure export-credentials`, evaluated in the shell.
+.PHONY: fraud-k6-test fraud-k6-warm fraud-k6-cold fraud-latency
+fraud-k6-test: ## OFFLINE, no AWS: the k6 SigV4 signer and fraud_score.js against a local stub server, plus the payload and latency tools (needs k6)
+	uv run --no-project --python 3.12 --with pytest==9.1.1 python -m pytest -q launch/tests/test_fraud_k6.py launch/tests/test_fraud_tools.py
+
+fraud-k6-warm: ## OWNER-RUN, AWS CALLS (signed requests to the API, about 18000 in 6 minutes): k6 warm run, 60 s warm-up then 5 min at RATE=50; needs API_URL=<https://host> CONFIRM=yes and AWS_PROFILE
+	@test "$$CONFIRM" = yes || { echo "fraud-k6-warm: set CONFIRM=yes"; exit 1; }
+	@echo "$$API_URL" | grep -Eq '^https://[A-Za-z0-9.-]+/?$$' || { echo "fraud-k6-warm: set API_URL=https://<host> (no path)"; exit 1; }
+	@echo "$${RATE:-50}" | grep -Eq '^[0-9]{1,3}$$' || { echo "fraud-k6-warm: bad RATE"; exit 1; }
+	@tmp="$$(mktemp -d)" && trap 'rm -rf "$$tmp"' EXIT && \
+	python3 launch/fraud_payloads.py --count 5000 --seed 1 --out "$$tmp/payloads.json" && \
+	eval "$$(aws configure export-credentials --format env)" && \
+	PHASE=warm PAYLOADS_FILE="$$tmp/payloads.json" AWS_REGION=ca-central-1 k6 run --quiet launch/k6/fraud_score.js
+
+fraud-k6-cold: ## OWNER-RUN, AWS WRITE (Lambda configuration): N=20 forced cold starts (changes COLD_NONCE, waits, one signed request each; N is 1 to 50); needs API_URL=<https://host> CONFIRM=yes and AWS_PROFILE
+	@echo "$${N:-20}" | grep -Eq '^[0-9]{1,2}$$' || { echo "fraud-k6-cold: N must be 1 to 50"; exit 1; }
+	@echo "$$API_URL" | grep -Eq '^https://[A-Za-z0-9.-]+/?$$' || { echo "fraud-k6-cold: set API_URL=https://<host> (no path)"; exit 1; }
+	N="$${N:-20}" launch/fraud_cold.sh
+
+fraud-latency: ## OFFLINE, no AWS: server p50/p95/p99 from an access-log JSON-lines file, EVENTS=<file> (optional REPORTS=<file>, WINDOW_START=<ms>, WINDOW_END=<ms>; INIT=1 reads REPORT lines and counts Init Duration)
+	@test -n "$$EVENTS" || { echo "fraud-latency: set EVENTS=<file>"; exit 1; }
+	@echo "$$EVENTS" | grep -Eq '^[A-Za-z0-9_./~-]+$$' || { echo "fraud-latency: bad EVENTS path"; exit 1; }
+	@test -f "$$EVENTS" || { echo "fraud-latency: no such file"; exit 1; }
+	@case "$$WINDOW_START$$WINDOW_END" in *[!0-9]*) echo "fraud-latency: WINDOW_START and WINDOW_END are epoch milliseconds (digits)"; exit 1;; esac
+	@test -z "$$REPORTS" || echo "$$REPORTS" | grep -Eq '^[A-Za-z0-9_./~-]+$$' || { echo "fraud-latency: bad REPORTS path"; exit 1; }
+	@if [ -n "$$INIT" ]; then python3 launch/fraud_latency.py "$$EVENTS" --init-count; else \
+	python3 launch/fraud_latency.py "$$EVENTS" $${REPORTS:+--reports "$$REPORTS"} $${WINDOW_START:+--window-start "$$WINDOW_START"} $${WINDOW_END:+--window-end "$$WINDOW_END"}; fi
+
 # 18.5 (ADR 0032 Decision 5): the E1 customer root, human-run, never CI. The
 # root is in ca-central-1; only its state backend is in us-east-1. The plan needs
 # TF_VAR_alert_email, TF_VAR_inference_profile_id, TF_VAR_bedrock_source_region and

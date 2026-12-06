@@ -1,0 +1,60 @@
+{
+  "note": "Public AWS example credentials only. The expected values come from the pure-Python reference signer in test_fraud_k6.py, which also reproduces the AWS documentation vector aws_doc_vector.",
+  "cases": [
+    {
+      "name": "with_token",
+      "input": {
+        "method": "POST",
+        "host": "abc123.execute-api.ca-central-1.amazonaws.com",
+        "path": "/score",
+        "body": "{\"end_to_end_id\":\"E2E-1-000001\",\"amount\":\"9500.00\",\"currency\":\"CAD\"}",
+        "region": "ca-central-1",
+        "service": "execute-api",
+        "accessKey": "AKIDEXAMPLE",
+        "secretKey": "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
+        "sessionToken": "EXAMPLETOKEN",
+        "now": 1796558400000
+      },
+      "expected": {
+        "x-amz-date": "20261206T120000Z",
+        "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261206/ca-central-1/execute-api/aws4_request, SignedHeaders=content-type;host;x-amz-date;x-amz-security-token, Signature=c51b28b0d88d2fc93c6b0200c18de93ba4f36206913f668bfcd155dd0e4b1034"
+      }
+    },
+    {
+      "name": "no_token",
+      "input": {
+        "method": "POST",
+        "host": "abc123.execute-api.ca-central-1.amazonaws.com",
+        "path": "/score",
+        "body": "{\"end_to_end_id\":\"E2E-1-000001\",\"amount\":\"9500.00\",\"currency\":\"CAD\"}",
+        "region": "ca-central-1",
+        "service": "execute-api",
+        "accessKey": "AKIDEXAMPLE",
+        "secretKey": "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
+        "sessionToken": "",
+        "now": 1796558400000
+      },
+      "expected": {
+        "x-amz-date": "20261206T120000Z",
+        "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261206/ca-central-1/execute-api/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=f0e8eabc4e12272226b63802bb4145e65809c1bbbc2ca2d31d1426733048d086"
+      }
+    }
+  ],
+  "aws_doc_vector": {
+    "method": "GET",
+    "path": "/",
+    "query": "Action=ListUsers&Version=2010-05-08",
+    "headers": {
+      "content-type": "application/x-www-form-urlencoded; charset=utf-8",
+      "host": "iam.amazonaws.com",
+      "x-amz-date": "20150830T123600Z"
+    },
+    "body": "",
+    "amz_date": "20150830T123600Z",
+    "region": "us-east-1",
+    "service": "iam",
+    "access_key": "AKIDEXAMPLE",
+    "secret_key": "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
+    "signature": "5d672d79c15b13162d9279b0855cfba6789a8edb4c82c400e06b5924a6f2b5d7"
+  }
+}

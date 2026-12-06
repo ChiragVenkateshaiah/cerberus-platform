@@ -1,7 +1,10 @@
 # The rules fraud API of ADR 0032 Decision 7: one Lambda function behind an HTTP
-# API with IAM (SigV4) authorisation, so nothing is public. This PR holds the
-# stub only (lambda/handler.py); the rules come with 18.7. No provisioned or
-# reserved concurrency, no layer, no environment variable, no KMS key: $0 idle.
+# API with IAM (SigV4) authorisation, so nothing is public. The code is the rules
+# scorer of 18.7 (transform/rtr/fraud_api), packaged by `make fraud-package` into
+# .build/package/ (handler.py, rules.py, snapshot.json.gz). Run that first: a plan
+# or apply without the directory fails. No provisioned or reserved concurrency, no
+# layer, no KMS key: $0 idle. The one environment variable, COLD_NONCE, is read by no
+# code; the k6 cold run changes it to force a cold start.
 
 locals {
   function_name = "cerberus-kelvora-fraud-api"
@@ -9,8 +12,9 @@ locals {
 
 data "archive_file" "fraud_api" {
   type        = "zip"
-  source_file = "${path.module}/lambda/handler.py"
+  source_dir  = "${path.module}/.build/package"
   output_path = "${path.module}/.build/fraud_api.zip"
+  excludes    = ["__pycache__"]
 }
 
 # The log groups are managed here, so the function does not auto-create one and
@@ -66,11 +70,26 @@ resource "aws_lambda_function" "fraud_api" {
 
   runtime       = "python3.12"
   architectures = ["arm64"]
-  memory_size   = 128
-  handler       = "handler.handler"
+  # 128 MB. Raising it to 256 is a one-line change, made only if the warm server p99
+  # misses 50 ms (plan 18.7, owner answer 2); report both sizes.
+  memory_size = 128
+  handler     = "handler.handler"
 
   filename         = data.archive_file.fraud_api.output_path
   source_code_hash = data.archive_file.fraud_api.output_base64sha256
+
+  # COLD_NONCE is read by no code. The k6 cold run changes it with
+  # update-function-configuration to force a new execution environment, so the
+  # changes are outside Terraform.
+  environment {
+    variables = {
+      COLD_NONCE = var.cold_nonce
+    }
+  }
+
+  lifecycle {
+    ignore_changes = [environment]
+  }
 
   depends_on = [
     aws_cloudwatch_log_group.fraud_api,
