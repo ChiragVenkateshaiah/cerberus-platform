@@ -10,6 +10,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 HERE = Path(__file__).resolve().parent
 LAUNCH = HERE.parent
 REPO = LAUNCH.parent
@@ -248,3 +250,71 @@ def test_runbook_covers_steps_a_to_i_and_marks_unverified():
     for letter in "abcdefghi":
         assert re.search(rf"^### {letter}\. ", text, re.M), letter
     assert "(U)" in text
+
+
+# --- fraud_latency: bad numbers and bad bytes -----------------------------------
+
+
+@pytest.mark.parametrize("bad", ["NaN", "Infinity", "-Infinity", "-5", "true", "false", "1e999"])
+def test_a_non_finite_negative_or_bool_latency_is_an_unparsed_line(tmp_path, bad):
+    lines = [ev(i) for i in range(1, 11)]
+    lines.append('{"status":200,"integrationLatency":' + bad + "}")
+    res, err = fraud_latency.latency(write_lines(tmp_path / "e.jsonl", lines))
+    assert err is None
+    assert res["n"] == 10 and res["unparsed_lines"] == 1 and res["skipped_no_latency"] == 0
+    assert res["p99_ms"] == 10
+    json.dumps(res, allow_nan=False)
+
+
+def test_cli_output_is_strict_json_with_bad_numbers(tmp_path, capsys):
+    path = write_lines(tmp_path / "e.jsonl", [ev(5), '{"status":200,"integrationLatency":NaN}'])
+    assert fraud_latency.main([str(path)]) == 0
+    out = capsys.readouterr().out
+    assert "NaN" not in out and "Infinity" not in out
+    assert json.loads(out)["unparsed_lines"] == 1
+
+
+def test_only_bad_numbers_leaves_no_values(tmp_path, capsys):
+    path = write_lines(tmp_path / "e.jsonl", ['{"status":200,"integrationLatency":Infinity}'])
+    assert fraud_latency.main([str(path)]) == 1
+    assert "no 200 line" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("flag", [None, "--reports", "--init-count"])
+def test_a_non_utf8_file_exits_2_without_a_traceback(tmp_path, capsys, flag):
+    bad = tmp_path / "bad.bin"
+    bad.write_bytes(b"\xff\xfe\x00{")
+    good = write_lines(tmp_path / "e.jsonl", [ev(5)])
+    if flag is None:
+        argv = [str(bad)]
+    elif flag == "--reports":
+        argv = [str(good), "--reports", str(bad)]
+    else:
+        argv = [str(bad), "--init-count"]
+    assert fraud_latency.main(argv) == 2
+    assert "UTF-8" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("ts", ["-5", "NaN", "Infinity", None])
+def test_window_with_a_bad_or_missing_timestamp_on_a_200_line_exits_1(tmp_path, capsys, ts):
+    """The window cannot apply to a 200 line without a finite, non-negative timestamp.
+
+    The documented behaviour is a failure (exit 1), not a skipped line.
+    """
+    good = json.dumps(ev(10, ts=2000))
+    if ts is None:
+        bad = json.dumps(ev(20))  # no timestamp field
+    else:
+        bad = '{"status":200,"integrationLatency":20,"timestamp":' + ts + "}"
+    path = write_lines(tmp_path / "e.jsonl", [good, bad])
+    res, err = fraud_latency.latency(path, 1000, 3000)
+    assert res is None and "timestamp" in err
+    assert fraud_latency.main([str(path), "--window-start", "1000", "--window-end", "3000"]) == 1
+    captured = capsys.readouterr()
+    assert "timestamp" in captured.err and captured.out == ""
+
+
+def test_window_skips_a_non_200_line_without_a_timestamp(tmp_path):
+    path = write_lines(tmp_path / "e.jsonl", [ev(10, ts=2000), ev(99, status="500")])
+    res, err = fraud_latency.latency(path, 1000, 3000)
+    assert err is None and res["n"] == 1 and res["skipped_non_200"] == 1

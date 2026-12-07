@@ -256,3 +256,83 @@ def test_output_holds_no_bucket_account_or_arn(s3, tmp_path, capsys):
     assert BUCKET_NAME not in text
     assert "arn:" not in text
     assert not re.search(r"(?<!\d)\d{12}(?!\d)", text)
+
+
+def test_empty_run_fails_closed(s3, tmp_path):
+    """No files and all-zero counts used to pass and write the vars file."""
+    m = manifest_of(s3)
+    m["files"] = []
+    m["bytes"] = 0
+    m["payments"] = 0
+    m["events"] = {"total": 0, "pacs.008": 0, "pacs.002": 0}
+    set_manifest(s3, m)
+    for key in parts(s3):
+        del s3.objects[key]
+    fail_case(s3, tmp_path)
+
+
+def test_zero_payments_fails(s3, tmp_path):
+    m = manifest_of(s3)
+    m["payments"] = 0
+    set_manifest(s3, m)
+    fail_case(s3, tmp_path)
+
+
+@pytest.mark.parametrize(
+    "where", ["bytes", "events", "payments", "total", "file_bytes", "file_events"]
+)
+@pytest.mark.parametrize("bad", [123.5, 123.0, True, "5", float("nan"), -1])
+def test_non_integer_counts_fail(s3, tmp_path, where, bad):
+    """A float must not be truncated by int(); a bool is not a count."""
+    m = manifest_of(s3)
+    if where == "bytes":
+        m["bytes"] = bad
+    elif where == "events":
+        m["events"]["pacs.008"] = bad
+    elif where == "payments":
+        m["payments"] = bad
+    elif where == "total":
+        m["events"]["total"] = bad
+    elif where == "file_bytes":
+        m["files"][0]["bytes"] = bad
+    else:
+        m["files"][0]["events"] = bad
+    set_manifest(s3, m)
+    fail_case(s3, tmp_path)
+
+
+class SizedS3(FakeS3):
+    """Lists the sizes given in `sizes` for a key, so a test can report huge objects."""
+
+    def __init__(self, objects, sizes):
+        super().__init__(objects)
+        self.sizes = sizes
+
+    def list_objects_v2(self, **kwargs):
+        page = super().list_objects_v2(**kwargs)
+        for item in page["Contents"]:
+            item["Size"] = self.sizes.get(item["Key"], item["Size"])
+        return page
+
+
+def test_large_integer_sizes_pass(tmp_path):
+    """Sizes above 2**40 are plain ints: no float rounding, no overflow, and the gate passes."""
+    p0, p1 = "dt=2026-11-23/part-00000.json", "dt=2026-11-24/part-00000.json"
+    b0, b1 = 2**41, 2**41 + 7
+    manifest = {
+        "run_id": RUN_ID,
+        "files": [{"path": p0, "bytes": b0, "events": 2}, {"path": p1, "bytes": b1, "events": 2}],
+        "bytes": b0 + b1,
+        "payments": 2,
+        "events": {"total": 4, "pacs.008": 2, "pacs.002": 2},
+    }
+    objects = {
+        prefix() + "_manifest.json": json.dumps(manifest).encode(),
+        prefix() + p0: b"{}\n",
+        prefix() + p1: b"{}\n",
+    }
+    fake = SizedS3(objects, {prefix() + p0: b0, prefix() + p1: b1})
+    code, out = run(fake, tmp_path)
+    assert code == 0
+    assert json.loads(out.read_text()) == {"rtr_run_ids": [RUN_ID]}
+    assert_clean_calls(fake)

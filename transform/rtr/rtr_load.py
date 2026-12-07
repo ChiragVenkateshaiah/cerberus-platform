@@ -6,6 +6,9 @@ count, every file's size, the byte sum and the event counts. Any difference stop
 the load. Only after every run_id passes does it write the vars file that
 `make rtr-silver` hands to dbt ({"rtr_run_ids": [...]}).
 
+An empty run (no files, zero events or zero payments) and a count that is not a
+non-negative integer (a float, a bool, a string) fail the gate.
+
 Read-only S3: one get on _manifest.json and a list per run_id. It never reads a part
 file. The bucket comes from the environment (KELVORA_BRONZE_BUCKET) and is never
 printed. The output is counts only.
@@ -32,6 +35,13 @@ class GateFailure(Exception):
     pass
 
 
+def _count(v):
+    """A manifest count: a non-negative int. Not a bool, float, string or NaN."""
+    if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+        raise TypeError("not a non-negative integer")
+    return v
+
+
 def check_run(s3, bucket: str, run_id: str) -> dict:
     """Return {run_id, files, bytes, events} or raise GateFailure."""
     prefix = f"{PREFIX}run_id={run_id}/"
@@ -46,14 +56,17 @@ def check_run(s3, bucket: str, run_id: str) -> dict:
         raise GateFailure(f"{run_id}: manifest run_id differs from the requested id")
 
     try:
-        expected = {f["path"]: (int(f["bytes"]), int(f["events"])) for f in manifest["files"]}
+        expected = {f["path"]: (_count(f["bytes"]), _count(f["events"])) for f in manifest["files"]}
         events = manifest["events"]
-        total, n008, n002 = events["total"], events["pacs.008"], events["pacs.002"]
-        payments, mbytes = manifest["payments"], manifest["bytes"]
+        total, n008, n002 = (_count(events[k]) for k in ("total", "pacs.008", "pacs.002"))
+        payments, mbytes = _count(manifest["payments"]), _count(manifest["bytes"])
     except (KeyError, TypeError, ValueError):
         raise GateFailure(f"{run_id}: manifest is missing a field or has a wrong type") from None
     if len(expected) != len(manifest["files"]):
         raise GateFailure(f"{run_id}: manifest lists a path twice")
+    # Fail closed: an empty run (no files, no events, no payments) is not a pass.
+    if not expected or total == 0 or payments == 0:
+        raise GateFailure(f"{run_id}: manifest describes an empty run")
 
     actual = {}
     token = None
