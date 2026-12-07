@@ -112,6 +112,7 @@ if [[ ! -f "$LEDGER" ]]; then
   die "REFUSED: launch/ledger.py is missing (17.4 builds the spend guard). Nothing was applied."
 fi
 
+PLAN_DIR="" DQ_JSON="" # temp paths; on_exit removes them
 CLUSTER_UP="" RECORDED=false FINAL_STATUS="" DQ_RC="" DBT_RC="" PROMOTE_LINE="" CDN="false"
 LOG_DIR="$REPO/observability/launch/exercises"
 RUN_DIR="$REPO/observability/launch/runs"
@@ -217,6 +218,10 @@ on_exit() {
   trap - EXIT
   trap '' INT TERM PIPE HUP
   set +e
+  # Temp files first: rm -rf on a path that is not there cannot fail the destroy.
+  # Nothing here is printed to the owner; the saved plan carries an EKS token.
+  [[ -z "${PLAN_DIR:-}" ]] || rm -rf "${PLAN_DIR:?}" 2>/dev/null
+  [[ -z "${DQ_JSON:-}" ]] || rm -f "$DQ_JSON" 2>/dev/null
   if [[ -n "$CLUSTER_UP" ]]; then
     CLUSTER_TOTAL=$((CLUSTER_TOTAL + SECONDS - CLUSTER_STARTED))
     CLUSTER_STARTED=""
@@ -259,14 +264,14 @@ wait_for_app() { # wait_for_app NAME: poll the SparkApplication, give up after t
 }
 
 run_generator() {
-  local now manifest
+  local now
   now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   log "generator: $GENERATE events, run_id $RUN_ID, now $now"
   aws s3 cp "$SPARK_DIR/generate_bulk_downloads.py" \
     "s3://$SILVER/_spark_jobs/generate_bulk_downloads.py" \
     --profile "$TRANSFORM_PROFILE" --region "$REGION" >/dev/null
   kubectl delete sparkapplication cerberus-generate-bulk-downloads -n "$NAMESPACE" --ignore-not-found
-  manifest="$(mktemp)"
+  # The manifest goes to kubectl on stdin: no temp file to leak.
   sed -e "s|__RUN_ID__|${RUN_ID}|" \
     -e "s|__EVENTS__|${GENERATE}|" \
     -e "s|__NOW__|${now}|" \
@@ -274,24 +279,21 @@ run_generator() {
     -e "s|__CONGESTION__|${CONGESTION}|" \
     -e "s|__OUTPUT__|s3a://${BRONZE}/downloads_bulk/|" \
     -e "s|__SILVER_BUCKET__|${SILVER}|" \
-    "$SPARK_DIR/spark-application-generate-downloads.yaml" >"$manifest"
-  kubectl apply -f "$manifest"
+    "$SPARK_DIR/spark-application-generate-downloads.yaml" |
+    kubectl apply -f -
   wait_for_app cerberus-generate-bulk-downloads
   kubectl logs cerberus-generate-bulk-downloads-driver -n "$NAMESPACE" | grep '^\[generate\]' || true
 }
 
 run_promote() {
-  local out
-  out="$(mktemp)"
   log "promote: downloads silver job"
   APP_NAME="cerberus-promote-downloads" \
     SCRIPT_NAME="promote_downloads_spark.py" \
     MANIFEST_YAML="spark-application-promote-downloads.yaml" \
     EXTRA_SED="s|__SILVER_BUCKET__|${SILVER}|g;s|__BRONZE_ROOT__|s3a://${BRONZE}/|g;s|__WAREHOUSE__|s3://${SILVER}/iceberg/|g" \
-    timeout -k 30 "$APP_TIMEOUT_SECONDS" "$SPARK_DIR/submit_job.sh" | tee "$out"
-  kubectl logs cerberus-promote-downloads-driver -n "$NAMESPACE" 2>/dev/null \
-    | grep 'appended .* new events' >"$out.line" || true
-  PROMOTE_LINE="$(head -1 "$out.line" 2>/dev/null || true)"
+    timeout -k 30 "$APP_TIMEOUT_SECONDS" "$SPARK_DIR/submit_job.sh"
+  PROMOTE_LINE="$(kubectl logs cerberus-promote-downloads-driver -n "$NAMESPACE" 2>/dev/null \
+    | grep 'appended .* new events' | head -1 || true)"
   log "promote: ${PROMOTE_LINE:-no 'appended' line in the driver log}"
 }
 
@@ -333,7 +335,8 @@ RECORDED=true
 
 # Plan and apply back to back: a saved dev-compute plan carries an EKS token
 # that expires after about 15 minutes (see exercise.sh).
-PLAN="$(mktemp -d)/dev-compute.tfplan"
+PLAN_DIR="$(mktemp -d)"
+PLAN="$PLAN_DIR/dev-compute.tfplan"
 CLUSTER_UP=$SECONDS
 CLUSTER_STARTED=$SECONDS
 log "spot executor nodes: $EXECUTOR_NODES"
