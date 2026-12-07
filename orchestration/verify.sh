@@ -62,6 +62,22 @@ if [ -d agents/triage/frozen ]; then
 else
   skip "triage eval (frozen sample)" "not on this branch"
 fi
+# 18.8 PR C: FROZEN.json equals a fresh hash of the prompt, tools, loop, scorer, params and models.
+# Offline: no AWS, no model, no boto3.
+if [ -f agents/triage/FROZEN.json ]; then
+  check "triage freeze (FROZEN.json)" env PYTHONPATH=agents:console:transform/rtr \
+    uv run --no-project --python 3.12 python -m triage.freeze --check
+else
+  skip "triage freeze (FROZEN.json)" "not on this branch"
+fi
+# 18.8 PR C: the tag script and the make guards of the dev run (a throwaway git repo in a tmp
+# folder; each make case stops at a guard). No AWS.
+if [ -f orchestration/test_triage_freeze_shell.py ]; then
+  check "triage freeze shell tests" uv run --no-project --python 3.12 \
+    --with pytest==9.1.1 python -m pytest -q orchestration/test_triage_freeze_shell.py
+else
+  skip "triage freeze shell tests" "not on this branch"
+fi
 check "status tests" uv run --no-project --python 3.12 \
   --with pytest==9.1.1 --with boto3==1.43.67 python -m pytest -q observability/status
 check "slo report tests" uv run --no-project --python 3.12 \
