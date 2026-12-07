@@ -213,6 +213,9 @@ annotate_teardown_failed() { # TIME_MS
   return 0
 }
 
+# Leak note: this file is sourced, so it sets no EXIT trap (that would replace the
+# caller's trap). The caller must remove "$ANNOTATE_SEEN_FILE" in its own exit
+# path; exercise.sh does, in teardown. test_tmp_cleanup.py checks that.
 # Post each Step Functions state once: StateEntered as a point, StateExited as
 # a region from the entry to the exit. Event ids already posted are kept in a
 # temp file, so the 15 s poll can call this every time. Read-only AWS.

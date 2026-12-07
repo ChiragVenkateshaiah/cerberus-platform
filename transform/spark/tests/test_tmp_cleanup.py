@@ -17,20 +17,19 @@ SPARK_DIR = Path(__file__).resolve().parents[1]
 REPO = Path(__file__).resolve().parents[3]
 SKIP_DIRS = {".git", "node_modules", ".venv", "worktrees", "__pycache__"}
 
-# mktemp files that these scripts handle another way (mv into place, or a comment only).
+# mktemp files that these scripts handle another way. Each entry needs a precise reason.
 NO_TRAP_ALLOWED = {
-    "observability/grafana/token.sh",  # mktemp then mv over .env
-    "orchestration/annotate.sh",  # sourced helper; its seen-file lives for the session
+    # Sourced helper: an EXIT trap here would replace the caller's trap. The seen-file
+    # is removed by the caller (exercise.sh teardown); a test below checks every caller.
+    "orchestration/annotate.sh",
     "orchestration/lib/launch_common.sh",  # the word appears in a comment only
 }
 
-# Found by the stricter scan (the trap must remove the variable). Not fixed in this PR:
-# each is a separate script change. Do not add to this set; fix the script instead.
+# Found by the stricter scan (the trap must remove the variable). Do not add to this
+# set; fix the script instead.
 KNOWN_UNFIXED = {
-    "observability/grafana/console/stage_artifacts.sh",  # DIR is under WORK (removed)
-    "orchestration/exercise.sh",  # PLAN dir and gen_log are never removed
-    "orchestration/launch_exercise.sh",  # PLAN dir, manifest, out and DQ_JSON are never removed
-    "orchestration/launch_destroy.sh",  # removes dfile inline, no EXIT trap (signals are ignored)
+    # False positive: DIR is made under WORK, and the cleanup trap runs rm -rf on WORK.
+    "observability/grafana/console/stage_artifacts.sh",
 }
 
 STUB = """#!/usr/bin/env bash
@@ -119,3 +118,92 @@ def test_every_shell_script_with_mktemp_has_a_trap_that_removes_it():
 def test_the_scan_catches_a_trap_that_misses_the_variable():
     text = 'A="$(mktemp)"\nB="$(mktemp)"\n' + "trap 'rm -f \"$A\"' EXIT\n"
     assert _removes(text, "A") and not _removes(text, "B")
+
+
+def test_every_script_that_sources_annotate_removes_its_seen_file():
+    callers = []
+    for path in REPO.rglob("*.sh"):
+        rel = path.relative_to(REPO)
+        if SKIP_DIRS & set(rel.parts):
+            continue
+        text = path.read_text(errors="replace")
+        if re.search(r"^\s*source\s+.*annotate\.sh", text, re.M):
+            callers.append((rel.as_posix(), _removes(text, "ANNOTATE_SEEN_FILE")))
+    assert callers, "no caller of annotate.sh found: the scan is wrong"
+    assert [c for c, ok in callers if not ok] == []
+
+
+# observability/grafana/token.sh: a token-bearing temp file must not outlive a failure.
+TOKEN_SH = REPO / "observability" / "grafana" / "token.sh"
+CURL_STUB = """#!/usr/bin/env bash
+case "$*" in
+  *api/health*) ;;
+  *"-X GET"*serviceaccounts/search*)
+    echo '{"serviceAccounts":[{"name":"cerberus-exercise","id":7}]}' ;;
+  *"-X GET"*/tokens*) echo '[]' ;;
+  *"-X POST"*/tokens*) echo '{"key":"SECRETTOKEN"}' ;;
+esac
+"""
+# Records the mode of the temp file, then fails when STUB_FAIL names this command
+# (chmod: on the second call, after the token is in the file).
+WRAP_STUB = """#!/usr/bin/env bash
+name="$(basename "$0")"
+target="$2"; [[ "$name" == mv ]] && target="$1"
+echo "$name $(stat -c %a "$target")" >>"$STUB_LOG"
+if [[ "$STUB_FAIL" == "$name" ]]; then
+  n=$(($(cat "$STUB_LOG.$name" 2>/dev/null || echo 0) + 1)); echo "$n" >"$STUB_LOG.$name"
+  [[ "$name" == mv || "$n" -ge 2 ]] && exit 1
+fi
+PATH="$REAL_PATH" exec "$name" "$@"
+"""
+
+
+def run_token(tmp_path, fail):
+    grafana = tmp_path / "grafana"
+    grafana.mkdir()
+    (grafana / "token.sh").write_bytes(TOKEN_SH.read_bytes())
+    env_file = grafana / ".env"
+    env_file.write_text("GF_SECURITY_ADMIN_PASSWORD=pw\nOTHER=1\nGRAFANA_ANNOTATE_TOKEN=old\n")
+    env_file.chmod(0o600)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "curl").write_text(CURL_STUB)
+    for name in ("chmod", "mv"):
+        (bin_dir / name).write_text(WRAP_STUB)
+    for f in bin_dir.iterdir():
+        f.chmod(0o755)
+    env = {
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "REAL_PATH": os.environ["PATH"],
+        "HOME": str(tmp_path),
+        "STUB_LOG": str(tmp_path / "calls.log"),
+        "STUB_FAIL": fail,
+    }
+    done = subprocess.run(
+        ["bash", str(grafana / "token.sh")], env=env, capture_output=True, text=True
+    )
+    log = tmp_path / "calls.log"
+    modes = log.read_text().splitlines() if log.exists() else []
+    return done, grafana, modes
+
+
+def test_token_success_keeps_env_content_and_mode(tmp_path):
+    done, grafana, modes = run_token(tmp_path, "")
+    assert done.returncode == 0, done.stderr + done.stdout
+    assert (grafana / ".env").read_text() == (
+        "GF_SECURITY_ADMIN_PASSWORD=pw\nOTHER=1\nGRAFANA_ANNOTATE_TOKEN=SECRETTOKEN\n"
+    )
+    assert stat.S_IMODE((grafana / ".env").stat().st_mode) == 0o600
+    assert sorted(p.name for p in grafana.iterdir()) == [".env", "token.sh"]
+    assert "SECRETTOKEN" not in done.stdout + done.stderr
+
+
+@pytest.mark.parametrize("fail", ["chmod", "mv"])
+def test_token_failure_after_mktemp_leaves_no_temp_file(tmp_path, fail):
+    done, grafana, modes = run_token(tmp_path, fail)
+    assert done.returncode != 0
+    assert sorted(p.name for p in grafana.iterdir()) == [".env", "token.sh"]
+    assert "GRAFANA_ANNOTATE_TOKEN=old" in (grafana / ".env").read_text()
+    assert modes, "the stubs were not called"
+    assert {m.split()[1] for m in modes} == {"600"}  # never group- or world-readable
+    assert "SECRETTOKEN" not in done.stdout + done.stderr

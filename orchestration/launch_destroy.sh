@@ -43,6 +43,10 @@ source "$REPO/orchestration/lib/launch_common.sh"
 # Nothing may stop the destroy half-way (see console_session.sh).
 trap '' INT TERM PIPE HUP
 RC=0
+# Safety net for the destroy log: the inline rm below is the normal path. This
+# trap only runs rm, never fails and never changes the exit status.
+dfile=""
+trap '[[ -z "${dfile:-}" || "$dfile" == /dev/null ]] || rm -f "$dfile" 2>/dev/null; true' EXIT
 
 if ! $STAGE2_ONLY; then
   log "STAGE 1: terminate any launch instance, delete a leftover cookie parameter"

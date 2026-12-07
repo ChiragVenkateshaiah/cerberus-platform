@@ -108,6 +108,7 @@ LOG_DIR="$REPO/observability/scale/exercises"
 LOG="$LOG_DIR/$PREFIX-$STAMP.log"
 EXECUTION_NAME="$PREFIX-$STAMP"
 CLUSTER_UP=""
+PLAN_DIR="" gen_log="" # temp paths; teardown removes them
 annotate_init "$EXECUTION_NAME"
 
 aws_() { aws --profile "$PROFILE" --region "$REGION" "$@"; }
@@ -203,6 +204,12 @@ teardown() {
   trap - EXIT
   trap '' INT TERM PIPE HUP
   set +e
+  # Temp files first: rm on a path that is not there cannot fail the destroy.
+  # The saved plan carries an EKS token. The collector has read gen_log by now.
+  [[ -z "${PLAN_DIR:-}" ]] || rm -rf "${PLAN_DIR:?}" 2>/dev/null
+  [[ -z "${gen_log:-}" ]] || rm -f "$gen_log" 2>/dev/null
+  # annotate.sh is sourced and sets no trap; its seen-file is removed here.
+  [[ -z "${ANNOTATE_SEEN_FILE:-}" ]] || rm -f "$ANNOTATE_SEEN_FILE" 2>/dev/null
   if [[ -z "$CLUSTER_UP" ]]; then
     exit "$status"
   fi
@@ -305,7 +312,8 @@ trap 'exit 129' HUP
 
 # Plan and apply back to back: a saved dev-compute plan carries an EKS
 # token that expires after about 15 minutes (checkpoint Notes, 2026-10-06).
-PLAN="$(mktemp -d)/dev-compute.tfplan"
+PLAN_DIR="$(mktemp -d)"
+PLAN="$PLAN_DIR/dev-compute.tfplan"
 CLUSTER_UP=$SECONDS
 apply_start=$SECONDS
 apply_ms="$(annotate_now_ms)"
