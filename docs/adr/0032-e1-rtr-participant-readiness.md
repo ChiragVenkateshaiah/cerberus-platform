@@ -5,8 +5,8 @@ Date: 2026-12-02
 ## Status
 
 Accepted 2026-12-05 (design acceptance, before 18.5). Amended 2026-12-07
-(Proposed): a pre-registered second model row, Amazon Ergo (see "Amendment
-(2026-12-07, Proposed)"). This is the Phase 18.2
+(Accepted): a pre-registered second model row, Amazon Ergo (see "Amendment
+(2026-12-07, Accepted)"). This is the Phase 18.2
 ADR, the number that [ADR 0031](0031-fde-engagement-program.md) reserved. It
 amends [ADR 0025](0025-ai-operations-agents.md) decisions 5 and 6, in part and
 for E1 only, by name (see "Amendment to ADR 0025"); the status line is now added
@@ -507,9 +507,10 @@ Rejected, one line each:
   unchanged.
 - Given up: instruction id, charge bearer, names and acceptance time.
 
-## Amendment (2026-12-07, Proposed): a pre-registered second model row (Amazon Ergo)
+## Amendment (2026-12-07, Accepted): a pre-registered second model row (Amazon Ergo)
 
-Status: Proposed (2026-12-07). The plan is
+Status: Accepted (2026-12-07), as a design decision; the owner answered "Accept it now".
+The outcome evidence closes at 18.11, as for the ADR itself. Build steps follow. The plan is
 [2026-12-07-ergo-second-model-row.md](../plans/2026-12-07-ergo-second-model-row.md).
 It adds a second model row to the Decision 8 model line and the Decision 9 eval,
 and it raises the AI ceiling for 2026-12 only. It amends Decisions 10 and 11 and
@@ -672,8 +673,8 @@ second row. Decision 9 keeps its bar and its first-pass rule for both rows.
   the 10% premium; Ergo determinism at temperature 0; the Bedrock data terms for
   an Amazon first-party model.
 
-Status: Proposed (2026-12-07). Acceptance evidence is still to come (see
-[adr-status.md](../adr-status.md)).
+Status: Accepted (2026-12-07), as a design decision. The acceptance record is in
+[adr-status.md](../adr-status.md); build steps follow and the outcome evidence closes at 18.11.
 
 ## Consequences
 

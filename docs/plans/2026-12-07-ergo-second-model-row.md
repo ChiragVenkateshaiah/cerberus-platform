@@ -24,6 +24,11 @@ pre-registered.
 - (e) Q2 YES: Ergo runs the first pass only (35 windows), with no 5-window
   repeat.
 
+Accepted 2026-12-07: the owner answered "Accept it now" and the amendment to ADR 0032
+is Accepted as a design decision. The freeze is held until the amendment is decided,
+and it is now decided. Build steps in section 8 follow. The record is in
+[adr-status.md](../adr-status.md).
+
 ## 3. Facts
 
 Marks: (V) verified from a file in the repository; (U) unverified.
