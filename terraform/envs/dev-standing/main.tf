@@ -81,10 +81,6 @@ module "orchestration_runner" {
 
   silver_bucket_name = module.s3_medallion.bucket_names["silver"]
   cluster_name       = local.eks_cluster_name
-
-  # 6.4c: the transform + dbt tasks emit OpenLineage events to the 6.4b
-  # collector.
-  openlineage_url = module.lineage.collector_url
 }
 
 module "step_functions" {
