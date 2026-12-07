@@ -91,11 +91,15 @@ jobs:
 
       # 18.4: the rtr generator (pure standard library, no AWS).
       - name: pytest rtr generator
-        run: pytest transform/rtr/tests --ignore=transform/rtr/tests/test_dbt_rtr.py
+        run: pytest transform/rtr/tests --ignore=transform/rtr/tests/test_dbt_rtr.py --ignore=transform/rtr/tests/test_rtr_athena_checks.py
 
       # 18.6: the E1 rtr dbt project's offline tests (Jinja render, sqlglot, Python reference).
       - name: pytest rtr dbt project
         run: pip install --quiet sqlglot==30.35.0 jinja2==3.1.6 PyYAML==6.0.3 && pytest transform/rtr/tests/test_dbt_rtr.py
+
+      # 18.6 PR C: fake-client tests of the live rtr checks (no boto3, no AWS); sqlglot parses the SQL.
+      - name: pytest rtr live checks
+        run: pip install --quiet sqlglot==30.35.0 && pytest transform/rtr/tests/test_rtr_athena_checks.py
 
       # 17.5: the downloads data-quality suite (fake boto3 clients) and its
       # queries parsed as Trino. No AWS.
