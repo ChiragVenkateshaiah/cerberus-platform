@@ -86,6 +86,8 @@ with `s3:prefix` `agent/*`). The agent client must set
 `enforce_workgroup_configuration` stays false in `analytics.tf`, so the client value
 applies.
 
+Athena also gets `s3:GetBucketLocation` on the results bucket (`S3ResultsBucketMeta`, bucket ARN only; no prefix condition is possible) and `s3:AbortMultipartUpload` and `s3:ListMultipartUploadParts` on `agent/*`. These come from AmazonAthenaFullAccess (checked 2026-12-07), which does not mark them required. They are unproven until `make triage-tools-check` runs live. `s3:ListBucketMultipartUploads` is left out: it would show in-progress upload keys under all prefixes.
+
 Note for 18.7: the fraud-api handler must not log request bodies. The agent can read
 the function log group.
 

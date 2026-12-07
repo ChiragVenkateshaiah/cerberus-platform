@@ -106,6 +106,59 @@ def test_agent_results_access_is_prefixed():
     assert "athena_results" not in silver
 
 
+def _agent_statements(text: str) -> dict[str, str]:
+    body = re.search(
+        r'resource "aws_iam_role_policy" "triage_agent" \{(.*?)\n\}', text, re.S
+    ).group(1)
+    out = {}
+    for part in re.split(r"\n      \{\n", body)[1:]:
+        sid = re.search(r'Sid\s*=\s*"([^"]+)"', part)
+        if sid:
+            out[sid.group(1)] = part
+    return out
+
+
+def _actions(stmt: str) -> list[str]:
+    block = re.search(r"Action\s*=\s*\[(.*?)\]", stmt, re.S).group(1)
+    return re.findall(r'"([a-z0-9-]+:[A-Za-z*]+)"', block)
+
+
+def test_agent_athena_s3_meta_and_multipart_actions():
+    stmts = _agent_statements(tf_text()["agent.tf"])
+    meta = stmts["S3ResultsBucketMeta"]
+    assert 'Effect   = "Allow"' in meta
+    assert _actions(meta) == ["s3:GetBucketLocation"]
+    assert re.search(r'Resource\s*=\s*\[aws_s3_bucket\.this\["athena_results"\]\.arn\]', meta)
+    assert "Condition" not in meta
+    rw = stmts["S3ResultsReadWrite"]
+    assert sorted(_actions(rw)) == sorted(
+        ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"]
+    )
+    resource = re.search(r"Resource\s*=\s*\[(.*?)\n        \]", rw, re.S).group(1)
+    assert resource.strip().rstrip(",") == '"${aws_s3_bucket.this["athena_results"].arn}/agent/*"'
+    # ListBucket on the results bucket keeps its prefix condition.
+    assert '"s3:prefix" = ["agent/*"]' in stmts["S3ListResultsAgentPrefix"]
+
+
+def test_agent_s3_actions_are_in_an_allowlist_and_no_s3_star_resource():
+    allow = {
+        "s3:GetBucketLocation",
+        "s3:ListBucket",
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:AbortMultipartUpload",
+        "s3:ListMultipartUploadParts",
+    }
+    for sid, stmt in _agent_statements(tf_text()["agent.tf"]).items():
+        s3 = [a for a in _actions(stmt) if a.startswith("s3:")]
+        assert set(s3) <= allow, (sid, set(s3) - allow)
+        # Left out on purpose (Opus security review): it lists upload keys under all
+        # prefixes. Remove this guard only together with a reviewed policy change.
+        assert "s3:ListBucketMultipartUploads" not in s3, sid
+        if s3:
+            assert not re.search(r'Resource\s*=\s*(\[\s*)?"\*"', stmt), sid
+
+
 def test_agent_trust_is_the_admin_user_only():
     text = tf_text()["agent.tf"]
     trust = re.search(r'resource "aws_iam_role" "triage_agent" \{(.*?)\n\}', text, re.S).group(1)

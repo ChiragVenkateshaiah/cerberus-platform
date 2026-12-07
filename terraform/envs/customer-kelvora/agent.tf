@@ -100,6 +100,16 @@ resource "aws_iam_role_policy" "triage_agent" {
         }
       },
       {
+        # Athena checks the output bucket Region with the caller's credentials. Bucket-level,
+        # so no prefix condition. ListBucketMultipartUploads is left out on purpose: it would
+        # list in-progress upload keys under all prefixes (dbt and admin results at the root).
+        # Add it only if `make triage-tools-check` shows AccessDenied for it.
+        Sid      = "S3ResultsBucketMeta"
+        Effect   = "Allow"
+        Action   = ["s3:GetBucketLocation"]
+        Resource = [aws_s3_bucket.this["athena_results"].arn]
+      },
+      {
         Sid    = "S3ReadSilverGold"
         Effect = "Allow"
         Action = ["s3:GetObject"]
@@ -110,9 +120,16 @@ resource "aws_iam_role_policy" "triage_agent" {
       },
       {
         # The one write: Athena writes its query results here, under agent/ only.
+        # Abort/ListParts: multipart upload of large results (from AmazonAthenaFullAccess,
+        # 2026-12-07; not marked required; unproven until the live smoke).
         Sid    = "S3ResultsReadWrite"
         Effect = "Allow"
-        Action = ["s3:GetObject", "s3:PutObject"]
+        Action = [
+          "s3:GetObject",
+          "s3:PutObject",
+          "s3:AbortMultipartUpload",
+          "s3:ListMultipartUploadParts",
+        ]
         Resource = [
           "${aws_s3_bucket.this["athena_results"].arn}/agent/*",
         ]
