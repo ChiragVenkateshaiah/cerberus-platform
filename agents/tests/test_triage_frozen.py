@@ -146,5 +146,5 @@ def test_tool_result_message_shape():
 
 @pytest.mark.parametrize("argv", [[], ["inc-1"], ["bad id!"], ["x" * 200]])
 def test_the_cli_is_fail_open(argv, capsys):
-    assert triage_cli.main(argv) == 0
+    assert triage_cli.main(argv, env={}) == 0
     assert "Nothing was run" in capsys.readouterr().out

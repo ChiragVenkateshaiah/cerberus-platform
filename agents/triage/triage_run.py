@@ -5,8 +5,8 @@ calls NOTHING (no client, no STS, no boto3 import). A live run needs BOTH `--liv
 `--max-usd N`, plus `--profile-id` and `--region` (no defaults: the owner sets them). It is for
 the owner's laptop only. CI never runs it.
 
-    PYTHONPATH=agents:console python -m triage.triage_run --run-id <id>              # dry run
-    PYTHONPATH=agents:console python -m triage.triage_run --run-id <id> --live \\
+    PYTHONPATH=agents:console:transform/rtr python -m triage.triage_run --run-id <id>   # dry run
+    PYTHONPATH=agents:console:transform/rtr python -m triage.triage_run --run-id <id> --live \\
         --max-usd 1.25 --allow-higher-cap --profile-id <id> --region <region>
     ... --repeat                       # the temperature-0 repeat on 5 windows
 
@@ -20,8 +20,9 @@ settle per investigation), the kill switch (`.ai-off` or CERBERUS_AI_OFF), the m
 and the per-run cap. Each investigation is capped at 20,000 tokens in and 1,500 out (Decision
 10). The prices are UNVERIFIED planner assumptions (see agent_eval.live). The first client
 or internal error stops the run, and its window is saved as `stopped` (reason
-`client_error`) so a resume never runs it again. The Athena tools arrive in PR B: until then
-a live run refuses to start.
+`client_error`) so a resume never runs it again. The Athena tools (PR B) need the environment
+variable KELVORA_ATHENA_RESULTS_BUCKET and the role cerberus-kelvora-triage-agent; a live run
+without the bucket variable refuses to start (fail closed, before any AWS call).
 
 Exit code: 0 on a dry run or a complete live run, 1 when the run stopped early, 2 on a bad
 argument or setup (fail closed).
@@ -52,7 +53,7 @@ REPEAT_DIR = "repeat"
 
 
 class ToolsUnavailable(RuntimeError):
-    """The Athena tools are not built (PR B). A live run refuses to start."""
+    """The Athena tools cannot start (no bucket variable, no role). A live run refuses to start."""
 
 
 def answers_dir(run_id, env=None):
@@ -135,8 +136,25 @@ def parse_args(argv):
     return parser.parse_args(argv)
 
 
-def default_tools(run_id):
-    raise ToolsUnavailable("the Athena tools are not built yet (plan 18.8 PR B)")
+def default_tools(run_id, env=None, athena_factory=None):
+    """The five Athena tools bound to `run_id`. Fails closed before any AWS call.
+
+    The imports are lazy: a dry run and the frozen replay need neither transform/rtr nor boto3.
+    `athena_factory()` is a seam for tests; the default assumes the triage agent role.
+    """
+    try:
+        from . import athena_reader, rtr_tools
+    except ImportError:  # rtr_athena is in transform/rtr
+        raise ToolsUnavailable("put transform/rtr on PYTHONPATH (it holds rtr_athena)") from None
+
+    env = os.environ if env is None else env
+    try:
+        bucket = athena_reader.bucket_from_env(env)
+        client = (athena_factory or athena_reader.make_athena)()
+        reader = athena_reader.AthenaReader(client, bucket)
+    except athena_reader.ReaderError as exc:  # fixed text: no bucket, no ARN
+        raise ToolsUnavailable(str(exc)) from None
+    return triage_loop.bind_tools(run_id, rtr_tools.build_tools(reader))
 
 
 def default_client(profile_id, region, role_name):  # pragma: no cover - needs AWS
@@ -180,7 +198,7 @@ def main(argv=None, *, client_factory=None, tools_factory=None, env=None, now=No
             raise live.LiveError("the kill switch is on (.ai-off or CERBERUS_AI_OFF): no call made")
         if spent >= live.MONTHLY_CEILING_USD:
             raise live.LiveError("the monthly ceiling is already reached: no call made")
-        tools = (tools_factory or default_tools)(run_id)
+        tools = tools_factory(run_id) if tools_factory else default_tools(run_id, env)
         if not Path(ledger_path).exists():
             if not args.init_ledger:
                 raise live.LiveError("the spend ledger is missing: no call made (--init-ledger)")

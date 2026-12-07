@@ -197,10 +197,11 @@ If a crash happens, at most one call is unbooked beyond its reserve (reserve-the
 worst case before each call). Deleting the ledger and running `--init-ledger` again resets the
 month to $0 and defeats the $2 ceiling: do not do that.
 
-## The triage agent v0 (18.8 PR A, offline core)
+## The triage agent v0 (18.8 PR A offline core, PR B Athena tools)
 
 `agents/triage/` is the E1 triage agent of ADR 0032 Decisions 8 to 10 (plan
-`docs/plans/2026-12-05-18-8-triage-agent-eval.md`). PR A has no AWS and no model call. It holds:
+`docs/plans/2026-12-05-18-8-triage-agent-eval.md`). PR A has no AWS and no model call. PR B adds the
+five Athena tools (below). Both PRs are offline: the tools are tested against a fake Athena. It holds:
 
 - `triage_answer.py`: the strict answer schema and the fail-closed citation validator.
 - `triage_loop.py`: the Converse tool loop (temperature 0, one attempt, 6 calls at most, a
@@ -209,8 +210,11 @@ month to $0 and defeats the $2 ceiling: do not do that.
 - `triage_prompt.py`, `triage_windows.py`, `triage_score.py`, `triage_report.py`.
 - `triage_run.py`: DRY RUN by default; `--live` needs `--max-usd`, `--profile-id`, `--region`.
   It reuses the ledger, kill switch and prices of `agent_eval/live.py`. A live run refuses to
-  start until PR B adds the Athena tools.
-- `triage_cli.py`: `make triage FINDING=<id>`, local and fail-open.
+  start without `KELVORA_ATHENA_RESULTS_BUCKET` (fail closed, before any AWS call).
+- `triage_cli.py`: `make triage FINDING=<window id>`, local and fail-open. It runs ONE capped
+  investigation with the Athena tools (needs `RUN_ID`, `TRIAGE_PROFILE_ID`, `TRIAGE_REGION`,
+  `KELVORA_ATHENA_RESULTS_BUCKET` and an existing spend ledger), prints the validated answer
+  and the cost, and writes no answer record. Any problem prints one line and exits 0.
 - `frozen/` and `make triage-eval-frozen`: 8 hand-made synthetic investigations replayed
   through the real validator and scorer. CI checks the fresh report equals
   `docs/eval/triage-frozen-report.{md,json}`.
@@ -218,3 +222,29 @@ month to $0 and defeats the $2 ceiling: do not do that.
 `make rtr-windows RUN_ID=<id>` writes the window file (ids and times, no label) from the truth.
 `agent_eval/bedrock.py` now takes the region, role name and session seconds as arguments (the
 defaults keep the 14.3b-3 sweep unchanged) and has `converse_turn` for tool use.
+
+### The Athena tools (18.8 PR B)
+
+Five aggregate-only tools on the gold table `kelvora.fct_rtr_payments`, one Athena query per call:
+`window_overview`, `issuer_compare`, `series`, `creditor_spread`, `volume_profile`.
+
+- `rtr_tools.py`: `build_tools(reader)` gives the `impls` dict of `triage_loop.bind_tools`. It
+  checks every argument (issuers p01 to p08, metrics reject, pending, slow, pattern, buckets 5, 10,
+  15, 30 and 60 minutes, UTC minute times inside 2026-11-22 to 2026-12-06 and at most 12 hours
+  apart, at most 48 buckets) and rebuilds each result from an allowlist of keys: whole numbers,
+  rates rounded to 3 decimals, and only issuer names, metric names and times as strings. The run
+  id is bound in the closure; a `run_id` argument is refused.
+- `tool_sql.py`: the SQL builders. SELECT only, a `-- tool:<name>` marker, a hard LIMIT, whitelisted
+  literals inlined (Athena `ExecutionParameters` are unproven (U)). No model text reaches the SQL.
+  The final select never holds remittance text, uetr, end-to-end id, an account, a message id, an
+  amount, a sum or a creditor agent.
+- `athena_reader.py`: the only triage file with boto3 (a lazy import inside `make_athena`). It runs
+  one select through the shared guard and poll loop of `transform/rtr/rtr_athena.py` (so
+  `transform/rtr` must be on `PYTHONPATH`: `agents:console:transform/rtr`), with a 60 s timeout and a
+  stop of the open query. The agent role may write Athena results under `s3://<results>/agent/`
+  only, so every query passes that `OutputLocation`; the bucket comes from
+  `KELVORA_ATHENA_RESULTS_BUCKET`, is checked by a regex and is never printed.
+- `make triage-tools-test`: the offline tests (also run by `make verify`).
+- `make triage-tools-check RUN_ID=<id> FROM=<t> TO=<t>`: OWNER-RUN and READ-ONLY. It runs the five
+  tools once through the real role and prints only shapes and sizes. It is not in `make verify` or
+  any workflow. Run it before the dev run: it proves the SQL on Athena (the offline tests cannot).

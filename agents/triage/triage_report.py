@@ -15,8 +15,8 @@ CIRCULARITY = (
     "not show accuracy on real payment traffic. Do not quote it as accuracy. The truth start "
     "equals the core start (from + 60 min) in every window because the pad is fixed; an answer "
     "of from + 60 would match the start on every incident. A random asymmetric pad would remove "
-    "this but also changes the B0 and B1 cores and needs a calibration re-run; this is an owner "
-    "decision before the live run."
+    "this but also changes the B0 and B1 cores and needs a calibration re-run; owner decided: "
+    "fixed pad kept, disclosed."
 )
 DEVIATION = (
     "Deviation from ADR 0032 Decision 8: the Lambda log-statistics tool is not in v0. The "

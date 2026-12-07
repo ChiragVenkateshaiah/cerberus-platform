@@ -90,8 +90,12 @@ def run_queries(
     interval: float = POLL_SECONDS,
     sleep=time.sleep,
     clock=time.monotonic,
+    output_location=None,
 ) -> dict:
     """Start every query, poll them together, return {name: rows}. Fail closed.
+
+    `output_location` (an s3:// URI) is sent as ResultConfiguration.OutputLocation only when set.
+    The triage agent role may write results under s3://<results>/agent/ only (18.8 PR B).
 
     On a failure, a timeout or an error, the queries already started are stopped on a best
     effort basis (_stop_open). If a stop fails they finish and cost cents.
@@ -99,12 +103,16 @@ def run_queries(
     for sql in queries.values():
         assert_select_only(sql)
     ids = {}
+    extra = {}
+    if output_location is not None:
+        extra["ResultConfiguration"] = {"OutputLocation": output_location}
     try:
         for name, sql in queries.items():
             ids[name] = athena.start_query_execution(
                 QueryString=sql,
                 WorkGroup=WORKGROUP,
                 QueryExecutionContext={"Database": DATABASE},
+                **extra,
             )["QueryExecutionId"]
         deadline = clock() + timeout
         pending = set(ids)
