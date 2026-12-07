@@ -128,16 +128,29 @@ define RTR_DIGITS_GUARD
 case "$$PAYMENTS" in ""|*[!0-9]*) echo "$(1): PAYMENTS must be digits"; exit 1;; esac
 endef
 
-# 18.8 (ADR 0032 Decisions 8 to 10): the E1 triage agent, offline core (PR A).
-.PHONY: triage triage-eval-frozen triage-run rtr-windows
-triage: ## LOCAL, fail-open, no AWS in PR A: triage one finding, FINDING=<id> (the Athena tools arrive in 18.8 PR B; see agents/README.md)
-	@PYTHONPATH=agents:console uv run --no-project --python 3.12 python -m triage.triage_cli "$(FINDING)"
+# 18.8 (ADR 0032 Decisions 8 to 10): the E1 triage agent. PR A is the offline core, PR B adds the
+# five Athena tools (agents/triage/rtr_tools.py). The tools share transform/rtr/rtr_athena.py, so
+# the triage targets put transform/rtr on PYTHONPATH. triage-tools-check is OWNER-RUN and READ-ONLY
+# and is not called from verify.sh or any workflow.
+.PHONY: triage triage-eval-frozen triage-run rtr-windows triage-tools-test triage-tools-check
+triage: ## LOCAL, fail-open: triage one window id with the Athena tools and the capped model loop, FINDING=<window id>; needs RUN_ID, TRIAGE_PROFILE_ID, TRIAGE_REGION, KELVORA_ATHENA_RESULTS_BUCKET and an existing spend ledger (see agents/README.md); without them it prints what is missing and runs nothing
+	@PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 python -m triage.triage_cli "$$FINDING"
 
 triage-eval-frozen: ## OFFLINE, no AWS, no model: replay the 8 synthetic frozen triage fixtures and write docs/eval/triage-frozen-report.{md,json} (byte-stable; CI checks a fresh run equals the committed report)
-	@PYTHONPATH=agents:console uv run --no-project --python 3.12 python -m triage.frozen --write
+	@PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 python -m triage.frozen --write
 
-triage-run: ## DRY RUN by default, no AWS: plan the capped triage run for RUN_ID=<id> (windows from ~/.cerberus/e1-windows); live needs ARGS="--live --max-usd N --profile-id <id> --region <r>", owner only
-	@PYTHONPATH=agents:console uv run --no-project --python 3.12 python -m triage.triage_run --run-id "$$RUN_ID" $(ARGS)
+triage-run: ## DRY RUN by default, no AWS: plan the capped triage run for RUN_ID=<id> (windows from ~/.cerberus/e1-windows); live needs ARGS="--live --max-usd N --profile-id <id> --region <r>" and KELVORA_ATHENA_RESULTS_BUCKET, owner only
+	@PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 python -m triage.triage_run --run-id "$$RUN_ID" $(ARGS)
+
+triage-tools-test: ## OFFLINE, no AWS, no boto3: the 18.8 PR B tests (tool SQL and outputs against a fake Athena built from the generator, the reader, the CLI, banned calls); also run inside make verify
+	PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 --with pytest==9.1.1 --with sqlglot==30.35.0 python -m pytest -q agents/tests/test_rtr_tools.py agents/tests/test_athena_reader.py agents/tests/test_triage_cli.py agents/tests/test_banned_calls.py
+
+triage-tools-check: ## OWNER-RUN, READ-ONLY (STS assume-role, Athena): run the 5 triage tools once on RUN_ID=<id> FROM=<YYYY-MM-DDTHH:MMZ> TO=<same> and print only shapes and sizes; needs KELVORA_ATHENA_RESULTS_BUCKET
+	@$(call RTR_RUN_ID_GUARD,triage-tools-check)
+	@test -n "$$FROM" -a -n "$$TO" || { echo "triage-tools-check: set FROM and TO (YYYY-MM-DDTHH:MMZ)"; exit 1; }
+	@case "$$FROM$$TO" in *[!0-9TZ:-]*) echo "triage-tools-check: invalid FROM or TO"; exit 1;; esac
+	@test -n "$$KELVORA_ATHENA_RESULTS_BUCKET" || { echo "triage-tools-check: set KELVORA_ATHENA_RESULTS_BUCKET"; exit 1; }
+	PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 --with boto3 python -m triage.tools_check --run-id "$$RUN_ID" --from "$$FROM" --to "$$TO"
 
 rtr-windows: ## OFFLINE, no AWS: write the investigation windows (ids and times, no labels) of RUN_ID=<id> from its truth to ~/.cerberus/e1-windows (TRUTH=<file> overrides the truth path)
 	@$(call RTR_RUN_ID_GUARD,rtr-windows)

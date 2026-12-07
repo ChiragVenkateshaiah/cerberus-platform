@@ -85,17 +85,21 @@ class FakeAthena:
     def __init__(self, answer, states=None, page_size=1000):
         self.answer, self.states, self.page_size = answer, states or {}, page_size
         self.sql, self.polls, self.result_calls = {}, {}, 0
+        self.result_configs = {}
         self.stopped = []
 
     def _name(self, qid):
         m = re.search(r"-- check:(\w+)", self.sql[qid])
         return m.group(1) if m else "query"
 
-    def start_query_execution(self, QueryString, WorkGroup, QueryExecutionContext):
+    def start_query_execution(
+        self, QueryString, WorkGroup, QueryExecutionContext, ResultConfiguration=None
+    ):
         assert WorkGroup == "cerberus_kelvora"
         assert QueryExecutionContext == {"Database": "kelvora"}
         qid = f"q{len(self.sql)}"
         self.sql[qid] = QueryString
+        self.result_configs[qid] = ResultConfiguration
         return {"QueryExecutionId": qid}
 
     def get_query_execution(self, QueryExecutionId):
@@ -310,6 +314,17 @@ def test_athena_pages_are_followed_and_the_header_is_dropped():
     assert [r["a"] for r in got] == [str(i) for i in range(7)]
     assert got[3]["b"] is None and got[0]["b"] == "v0"
     assert fake.result_calls > 1
+
+
+def test_athena_sends_the_output_location_only_when_set():
+    fake = FakeAthena(one_row)
+    rtr_athena.run_query(fake, "select 1", sleep=lambda s: None)
+    assert fake.result_configs == {"q0": None}
+    fake = FakeAthena(one_row)
+    rtr_athena.run_query(
+        fake, "select 1", sleep=lambda s: None, output_location="s3://fake-bucket/agent/"
+    )
+    assert fake.result_configs == {"q0": {"OutputLocation": "s3://fake-bucket/agent/"}}
 
 
 def test_athena_runs_queries_together_then_polls():

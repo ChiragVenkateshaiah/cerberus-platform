@@ -97,9 +97,10 @@ def test_live_needs_max_usd_profile_region_and_a_higher_cap_flag(home, capsys):
     assert "--allow-higher-cap" in capsys.readouterr().err
 
 
-def test_live_refuses_without_the_tools_pr_b(home, capsys):
+def test_live_refuses_without_the_athena_bucket_variable(home, capsys):
     code, _ = run_main(home, *LIVE, "--init-ledger", turns=[], tools=False)
-    assert code == 2 and "PR B" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert code == 2 and "KELVORA_ATHENA_RESULTS_BUCKET" in err
     assert not (home / live.LEDGER_NAME).exists()
 
 

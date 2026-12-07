@@ -48,7 +48,7 @@ The start error is the detector lag: minutes between the stated start and the tr
 
 No repeat in this report.
 
-Circularity. One author wrote the generator, the two baselines and the agent prompt. The incident definition and the three decoy classes in the prompt are the generator's own design, and B0 and B1 were calibrated on the generator before the agent was built. A score here shows that the agent can read the planted effects that the generator makes. It does not show accuracy on real payment traffic. Do not quote it as accuracy. The truth start equals the core start (from + 60 min) in every window because the pad is fixed; an answer of from + 60 would match the start on every incident. A random asymmetric pad would remove this but also changes the B0 and B1 cores and needs a calibration re-run; this is an owner decision before the live run.
+Circularity. One author wrote the generator, the two baselines and the agent prompt. The incident definition and the three decoy classes in the prompt are the generator's own design, and B0 and B1 were calibrated on the generator before the agent was built. A score here shows that the agent can read the planted effects that the generator makes. It does not show accuracy on real payment traffic. Do not quote it as accuracy. The truth start equals the core start (from + 60 min) in every window because the pad is fixed; an answer of from + 60 would match the start on every incident. A random asymmetric pad would remove this but also changes the B0 and B1 cores and needs a calibration re-run; owner decided: fixed pad kept, disclosed.
 
 Deviation from ADR 0032 Decision 8: the Lambda log-statistics tool is not in v0. The agent has the Athena tools only (owner answer, 2026-12-05).
 

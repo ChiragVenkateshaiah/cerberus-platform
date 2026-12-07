@@ -41,8 +41,10 @@ check "console tests" bash -c 'cd console && uv run --no-project --python 3.12 \
   --with pytest==9.1.1 --with PyYAML==6.0.3 python -m pytest -q'
 check "verify_scan tests" uv run --no-project --python 3.12 \
   --with pytest==9.1.1 python -m pytest -q orchestration/test_verify_scan.py
-check "agents tests" env PYTHONPATH=agents:console uv run --no-project --python 3.12 \
-  --with pytest==9.1.1 python -m pytest -q agents/tests
+# 18.8 PR B: the triage tools share transform/rtr/rtr_athena.py (PYTHONPATH) and the tool SQL is
+# parsed with sqlglot. `make triage-tools-test` runs the PR B subset of these tests.
+check "agents tests" env PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 \
+  --with pytest==9.1.1 --with sqlglot==30.35.0 python -m pytest -q agents/tests
 # 14.3c (ADR 0025): the replay score. Fails when the bar fails or cited validity is
 # below 100%; sweep drift only warns (exit 0). Offline: no AWS, no boto3.
 if [ -d agents/agent_eval ]; then

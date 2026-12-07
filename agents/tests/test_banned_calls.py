@@ -10,10 +10,10 @@ PKG = Path(__file__).resolve().parents[1] / "cerberus_agents"
 EVAL_PKG = Path(__file__).resolve().parents[1] / "agent_eval"
 FILES = sorted(PKG.glob("*.py"))
 EVAL_FILES = sorted(EVAL_PKG.glob("*.py"))
-# 18.8: the triage package. PR A has NO boto3 at all; PR B adds athena_reader.py to the allowlist.
+# 18.8: the triage package. boto3 only in athena_reader.py (PR B), and only as a lazy import.
 TRIAGE_PKG = Path(__file__).resolve().parents[1] / "triage"
 TRIAGE_FILES = sorted(TRIAGE_PKG.glob("*.py"))
-TRIAGE_BOTO_FILES = frozenset()
+TRIAGE_BOTO_FILES = frozenset({"athena_reader.py"})
 # 14.3b-3: the one file that may use boto3 (a lazy import inside a function only).
 BOTO_FILE = "bedrock.py"
 BOTO_MODULES = {"boto3", "botocore"}
@@ -72,6 +72,9 @@ def test_eval_package_files_found_and_bedrock_uses_boto3():
 
 def test_triage_package_files_found_and_free_of_boto3():
     assert {p.name for p in TRIAGE_FILES} >= {
+        "athena_reader.py",
+        "rtr_tools.py",
+        "tool_sql.py",
         "triage_answer.py",
         "triage_loop.py",
         "triage_prompt.py",
@@ -82,6 +85,17 @@ def test_triage_package_files_found_and_free_of_boto3():
     for path in TRIAGE_FILES:
         if path.name not in TRIAGE_BOTO_FILES:
             assert _boto_imports(ast.parse(path.read_text())) == [], path.name
+
+
+def test_triage_boto3_is_only_in_athena_reader_and_lazy():
+    holders = set()
+    for path in TRIAGE_FILES:
+        imports = _boto_imports(ast.parse(path.read_text()))
+        if imports:
+            holders.add(path.name)
+        for node, lazy in imports:
+            assert lazy, (path.name, node.lineno, "the boto3 import must be inside a function")
+    assert holders == {"athena_reader.py"}
 
 
 @pytest.mark.parametrize(

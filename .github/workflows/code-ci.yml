@@ -225,8 +225,10 @@ jobs:
       # 14.2a (ADR 0025): the agents package imports cerberus_console, so both
       # directories go on PYTHONPATH. Run apart from console: both have a
       # test_banned_calls.py.
+      # 18.8 PR B: the triage tools share transform/rtr/rtr_athena.py, and sqlglot parses
+      # the tool SQL. No boto3, no AWS.
       - name: pytest agents
-        run: PYTHONPATH=agents:console pytest agents/tests
+        run: pip install --quiet sqlglot==30.35.0 && PYTHONPATH=agents:console:transform/rtr pytest agents/tests
 
       # 14.3c (ADR 0025): score the replay set offline. Fails when the bar fails or
       # cited validity is below 100%; sweep drift only warns. No AWS, no boto3.
