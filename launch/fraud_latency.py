@@ -38,10 +38,12 @@ def nearest_rank(sorted_values, p):
 
 
 def _number(v):
+    """A finite, non-negative number or a numeric string; else None (NaN, Infinity, bool)."""
     if isinstance(v, bool):
         return None
     if isinstance(v, (int, float)):
-        return float(v)
+        f = float(v)
+        return f if math.isfinite(f) and f >= 0 else None
     if isinstance(v, str):
         try:
             return float(v) if re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", v.strip()) else None
@@ -75,9 +77,15 @@ def latency(path, window_start=None, window_end=None):
         if str(ev.get("status")) != "200":
             skipped_status += 1
             continue
-        ms = _number(ev.get("integrationLatency"))
+        raw = ev.get("integrationLatency")
+        ms = _number(raw)
         if ms is None:
-            skipped_latency += 1
+            # A number that is not a valid latency (NaN, Infinity, negative, bool) is a
+            # bad line; a missing or non-numeric latency is a skipped line.
+            if isinstance(raw, (bool, int, float)):
+                unparsed += 1
+            else:
+                skipped_latency += 1
             continue
         if window_start is not None or window_end is not None:
             ts = _number(ev.get("timestamp"))
@@ -123,6 +131,9 @@ def main(argv=None) -> int:
                 )
                 return 1
         res, err = latency(args.file, args.window_start, args.window_end)
+    except UnicodeDecodeError:
+        print("fraud_latency: a file is not valid UTF-8", file=sys.stderr)
+        return 2
     except OSError as e:
         print(f"fraud_latency: cannot read a file ({type(e).__name__})", file=sys.stderr)
         return 2

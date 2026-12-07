@@ -67,6 +67,7 @@ kubectl delete sparkapplication "$APP_NAME" -n "$NAMESPACE" --ignore-not-found
 OPENLINEAGE_URL="${OPENLINEAGE_URL:-$(cd "$SCRIPT_DIR/../../terraform/envs/dev-standing" \
   && terraform output -raw lineage_collector_url 2>/dev/null || true)}"
 MANIFEST="$(mktemp)"
+trap 'rm -f "$MANIFEST"' EXIT
 if [[ -n "$OPENLINEAGE_URL" ]]; then
   log "lineage: OpenLineage events -> $OPENLINEAGE_URL"
   sed "s|__OPENLINEAGE_URL__|${OPENLINEAGE_URL}|" "$SCRIPT_DIR/$MANIFEST_YAML" >"$MANIFEST"

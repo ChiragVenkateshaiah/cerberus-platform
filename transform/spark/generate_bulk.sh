@@ -62,6 +62,7 @@ aws eks update-kubeconfig --name "$CLUSTER_NAME" --region "$AWS_REGION" --profil
 kubectl delete sparkapplication "$APP_NAME" -n "$NAMESPACE" --ignore-not-found
 
 MANIFEST="$(mktemp)"
+trap 'rm -f "$MANIFEST"' EXIT
 sed -e "s|__RUN_ID__|${RUN_ID}|" \
   -e "s|__EVENTS__|${EVENTS}|" \
   -e "s|__NOW__|${NOW}|" \
