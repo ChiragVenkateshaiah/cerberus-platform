@@ -11,6 +11,7 @@ tracks what is open and why each newly Accepted ADR was accepted.
 | 0001–0030 | Accepted |
 | 0031 | Accepted (2026-11-30): the FDE engagement program |
 | 0032 | Accepted (2026-12-05), design stage: E1 RTR participant readiness. The outcome rows close at 18.11; amendment Accepted 2026-12-05 (three payload keys) |
+| 0032 amendment | Proposed (2026-12-07): a pre-registered second model row (Amazon Ergo), with the AI ceiling at $3 for 2026-12 only. Acceptance evidence still to come |
 | 0033 | Accepted (2026-12-02): the Phase 17 Well-Architected review |
 
 0030 accepted 2026-11-28 after Run A (s1127100843-a) passed, by owner answer
