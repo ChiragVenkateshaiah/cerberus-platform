@@ -1,4 +1,4 @@
-/* Cerberus Console v0.1: the shell (plan 19.1b PR1; ADR 0035).
+/* Cerberus Console v0.1: the shell and the run explorer (plan 19.1b PR1 and PR2; ADR 0035).
    System fonts only, no import, no file reference, no font file: the edge CSP allows this site and nothing else.
    Light tokens are the base. Dark tokens apply when the system asks for dark and the reader has not
    chosen light, or when the reader chose dark (the theme button sets data-theme on the html element).
@@ -473,6 +473,173 @@ textarea {
   display: flex;
   gap: 8px;
   align-items: baseline;
+  color: var(--muted);
+}
+
+/* The run explorer. Status colours (--good, --warn, --bad) sit on --surface only; the word is always shown. */
+.runs .pill {
+  margin: 0 0 8px;
+}
+
+.runs .note {
+  margin: 0 0 10px;
+}
+
+.tabbar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.tabbtn {
+  min-height: 44px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 14px;
+}
+
+.tabbtn:hover {
+  background: var(--surface-2);
+}
+
+.tabbtn[aria-current="page"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.tablewrap {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.runs-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12.5px;
+}
+
+.runs-table caption {
+  text-align: left;
+  padding: 8px 10px;
+  color: var(--muted);
+}
+
+.runs-table th,
+.runs-table td {
+  text-align: left;
+  padding: 2px 10px;
+  border-top: 1px solid var(--line);
+  white-space: nowrap;
+  font-weight: 400;
+}
+
+.runs-table thead th {
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--surface);
+}
+
+.runs-table .pill {
+  margin: 0;
+}
+
+.rowbtn {
+  min-height: 44px;
+  min-width: 44px;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 4px 6px;
+  color: var(--accent-ink);
+}
+
+.rowbtn:hover {
+  background: var(--surface-2);
+}
+
+.runs-table tr.sel > th:first-child {
+  border-left: 3px solid var(--accent);
+  font-weight: 600;
+}
+
+.runs-table tr.sel .rowbtn {
+  font-weight: 600;
+}
+
+.clip {
+  display: inline-block;
+  max-width: 26ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.runtitle {
+  font-size: 14px;
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+  max-height: 4.5em;
+  overflow: hidden;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px 10px;
+  margin: 8px 0;
+  font-size: 12.5px;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.inspector h4 {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 12px 0 4px;
+  font-weight: 500;
+}
+
+.checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  font-size: 12.5px;
+}
+
+.checks li {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.st-ok {
+  color: var(--good);
+}
+
+.st-warn {
+  color: var(--warn);
+}
+
+.st-bad {
+  color: var(--bad);
+}
+
+.st-neutral {
   color: var(--muted);
 }
 

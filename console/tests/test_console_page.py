@@ -126,6 +126,18 @@ def test_the_evidence_card_starts_empty(page):
     assert "Select a citation in an answer to see the tool result behind it." in page
 
 
+def test_the_selected_run_card_sits_before_evidence_and_starts_empty(page):
+    section = re.search(
+        r'<section class="card" aria-labelledby="h-run">(.*?)</section>', page, re.S
+    )
+    body = section.group(1)
+    assert '<h2 id="h-run">Selected run</h2>' in body
+    assert '<div id="run-facts"><p class="empty">' + console_page.RUN_FACTS_EMPTY in body
+    assert page.index('id="h-run"') < page.index('id="h-evidence"')
+    assert console_page.RUN_FACTS_EMPTY == "Select a run in the table to see its facts."
+    assert '<div class="runs" id="runs-body"></div>' in page
+
+
 def test_the_composer_is_disabled_and_there_is_no_form_or_install_button(page):
     p = parse(page)
     ask = next(a for a in p.named("textarea"))
@@ -437,3 +449,32 @@ def test_the_phone_menu_and_tabs_show_only_when_the_script_has_run():
     assert ":root[data-js] .menu" in css and ":root[data-js] .tabs" in css
     assert re.search(r"\.menu \{\s*display: none;", css)
     assert re.search(r"\.tabs \{\s*display: none;", css)
+
+
+def _rule(selector: str) -> str:
+    found = re.findall(r"(?m)^" + re.escape(selector) + r" \{([^}]*)\}", _css())
+    assert found, selector
+    return "\n".join(found)
+
+
+def test_the_run_explorer_targets_clip_and_scroll_inside_the_table_only():
+    for selector in (".tabbtn", ".rowbtn"):
+        assert "min-height: 44px" in _rule(selector), selector
+    assert "min-width: 44px" in _rule(".rowbtn")
+    clip = _rule(".clip")
+    assert "text-overflow: ellipsis" in clip and "max-width: 26ch" in clip
+    assert "overflow: hidden" in clip and "white-space: nowrap" in clip
+    assert "overflow-x: auto" in _rule(".tablewrap")
+    assert "overflow-x" not in _rule("body")
+    assert "overflow-wrap: anywhere" in _rule(".runtitle")
+
+
+def test_the_status_colours_use_existing_tokens_and_set_no_background():
+    css = _css()
+    for name in ("st-ok", "st-warn", "st-bad", "st-neutral"):
+        assert re.search(
+            r"(?m)^\." + name + r" \{\s*color: var\(--(good|warn|bad|muted)\);\s*\}", css
+        )
+    tokens = set(re.findall(r"--([a-z0-9-]+):", css))
+    assert set(re.findall(r"var\(--([a-z0-9-]+)\)", css)) <= tokens
+    assert not re.search(r"url\(|@import|style=", css)

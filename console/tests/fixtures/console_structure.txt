@@ -94,6 +94,12 @@ html lang=en
               "Session limits"
             p
               "No model cost in this version. This is a replay."
+          section .card aria-labelledby=h-run
+            h2 id=h-run
+              "Selected run"
+            div id=run-facts
+              p .empty
+                "Select a run in the table to see its facts."
           section .card aria-labelledby=h-evidence
             h2 id=h-evidence
               "Evidence"

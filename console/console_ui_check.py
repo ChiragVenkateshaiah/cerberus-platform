@@ -1,9 +1,13 @@
-"""Browser check of the Cerberus Console shell (plan 19.1b PR1). Local only: not in CI or verify.
+"""Browser check of the Cerberus Console shell and run explorer (plan 19.1b PR1, PR2).
+
+Local only: not in CI or verify.
 
 Run `make console-ui-check`. It serves the built site on 127.0.0.1 with the edge CSP, opens
 /console/index.html in headless Chromium at 1280 and 390 px and checks that there is no
 console error, no CSP violation, no sideways scroll, every visible button is at least 44 px,
-the router moves the focus, the phone menu and tabs work, and the theme choice persists.
+the router moves the focus, the phone menu and tabs work, the run explorer shows its three
+groups (17, 5 and 8 rows) with working selection, focus and keyboard use, and the theme
+choice persists.
 It makes no request to any other host. Playwright is imported inside main only.
 """
 
@@ -30,6 +34,102 @@ BUTTONS_JS = """() => [...document.querySelectorAll('button')].filter((b) => {
   const r = b.getBoundingClientRect();
   return [b.id || b.textContent, r.width, r.height];
 })"""
+
+
+def small_targets(page, tag: str) -> list[str]:
+    return [
+        f"{tag}: small target {name!r} {w:.0f}x{h:.0f}"
+        for name, w, h in page.evaluate(BUTTONS_JS)
+        if h < MIN_TARGET or w < MIN_TARGET
+    ]
+
+
+def check_runs(page, tag: str, width: int) -> list[str]:
+    """The run explorer: groups, row counts, selection, focus, the E1 button and the keyboard."""
+    problems: list[str] = []
+    phone = width <= 600
+    rows = ".runs-table tbody tr"
+
+    def count(selector: str) -> int:
+        return page.locator(selector).count()
+
+    page.evaluate("location.hash = '#/runs'")
+    page.wait_for_selector(".tabbtn")
+    if count(".tabbtn") != 3:
+        problems.append(f"{tag}: expected 3 group tabs, found {count('.tabbtn')}")
+    if count(rows) != 17:
+        problems.append(f"{tag}: scale shows {count(rows)} rows, expected 17")
+
+    page.locator(".tabbtn").nth(1).click()
+    page.wait_for_selector(".tabbtn[aria-current='page']:has-text('Launch Day')")
+    if count(rows) != 5:
+        problems.append(f"{tag}: launch shows {count(rows)} rows, expected 5")
+    scroll_w, inner_w = page.evaluate("[document.documentElement.scrollWidth, innerWidth]")
+    if scroll_w > inner_w:
+        problems.append(f"{tag}: sideways page scroll on launch ({scroll_w} > {inner_w})")
+    if (
+        page.evaluate("document.activeElement.textContent")
+        != page.locator(".tabbtn").nth(1).inner_text()
+    ):
+        problems.append(f"{tag}: the focus did not stay on the Launch Day tab")
+
+    page.locator(".tabbtn").nth(0).click()
+    page.wait_for_selector(".tabbtn[aria-current='page']:has-text('Scale runs')")
+    first = page.locator(".rowbtn").first
+    run_id = first.inner_text()
+    first.click()
+    page.wait_for_selector(f".rowbtn[aria-current='true']:has-text('{run_id}')", state="attached")
+    if page.locator("#run-facts h3").inner_text() != run_id:
+        problems.append(f"{tag}: the facts do not show the selected run")
+    if phone:
+        if page.locator("#app").get_attribute("data-tab") != "evidence":
+            problems.append(f"{tag}: the evidence tab was not selected after a row click")
+        if page.evaluate("document.activeElement.id") != "tab-evidence":
+            problems.append(f"{tag}: the focus is lost after a row click on the phone")
+        page.click("#tab-chat")
+    else:
+        same = page.evaluate(
+            "document.activeElement.classList.contains('rowbtn')"
+            " && document.activeElement.textContent"
+        )
+        if same != run_id:
+            problems.append(f"{tag}: the focus is not on the selected row button")
+
+    page.locator(".tabbtn").nth(2).click()
+    page.wait_for_selector(".tabbtn[aria-current='page']:has-text('E1 replay')")
+    if count(rows) != 8:
+        problems.append(f"{tag}: e1 shows {count(rows)} rows, expected 8")
+    page.locator(".rowbtn").first.click()
+    page.wait_for_selector("#open-replay")
+    if not page.locator("#open-replay").is_disabled():
+        problems.append(f"{tag}: Open replay is not disabled")
+    if phone:
+        page.click("#tab-chat")
+
+    # The keyboard: Tab reaches the group tabs and the row buttons; Enter selects a row.
+    page.locator(".tabbtn").nth(0).click()
+    page.wait_for_selector(".tabbtn[aria-current='page']:has-text('Scale runs')")
+    page.locator(".tabbtn").nth(0).focus()
+    reached = set()
+    for _ in range(8):
+        page.keyboard.press("Tab")
+        reached.add(page.evaluate("document.activeElement.className"))
+        if "rowbtn" in reached:
+            break
+    if not {"tabbtn", "rowbtn"} <= reached:
+        problems.append(f"{tag}: Tab did not reach the group tabs and a row button ({reached})")
+    else:
+        target = page.evaluate("document.activeElement.textContent")
+        page.keyboard.press("Enter")
+        page.wait_for_selector(
+            f".rowbtn[aria-current='true']:has-text('{target}')", state="attached"
+        )
+        if page.locator("#run-facts h3").inner_text() != target:
+            problems.append(f"{tag}: Enter on a row button did not select it")
+        if phone:
+            page.click("#tab-chat")
+    problems += small_targets(page, tag)
+    return problems
 
 
 def check_width(browser, base: str, width: int) -> list[str]:
@@ -75,6 +175,8 @@ def check_width(browser, base: str, width: int) -> list[str]:
         if not page.locator("#panel-evidence").is_visible():
             problems.append(f"{tag}: the evidence tab shows nothing")
         page.click("#tab-chat")
+
+    problems += check_runs(page, tag, width)
 
     before = page.evaluate("document.documentElement.getAttribute('data-theme')")
     page.click("#theme")
