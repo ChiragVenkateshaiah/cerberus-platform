@@ -159,6 +159,7 @@ layered on top of a platform that already works.
 | 16 | Development traceability | A generated record linking each subtask to its ADR, plan, PR and run record (`history.json`), shown on the site and as a Databricks AI/BI dashboard | _(Git documentation, merge commits; ADR 0029)_ | ⬜ Planned |
 | 17 | Launch Day | A modelled game-launch download surge: CloudFront delivery per session, a second synthetic event family through bronze, silver and gold | _(CloudFront docs; ADR 0030 (Accepted))_ | ✅ Complete |
 | 18 | Engagement E1: RTR participant readiness | A fictional federally regulated digital bank on Canada's Real-Time Rail: an `rtr` event family, a rules fraud API and a triage agent with a measured eval in `ca-central-1` | _(Amazon Bedrock docs; AWS Lambda and API Gateway docs)_ | 🔨 In progress |
+| 19 | Cerberus Console v2 | An invite-only agent chat panel on the serverless console, installable as a PWA: a run explorer and E1 replay first, then a capped chat that keeps the evidence-or-silence rule | _(Amazon Cognito, API Gateway and DynamoDB docs; ADR 0035 (Accepted))_ | 🔨 In progress |
 
 🎯 **MVP is complete at the end of Phase 1.**
 
@@ -753,6 +754,30 @@ _Added 2026-11-29. The plan is `docs/plans/2026-11-27-fde-engagements.md`._
   amendment of 2026-11-12, by name, because 14.5 ships while 14.4 is deferred.
 - **Status (2026-11-29):** Planned. ADR 0031 is Accepted (2026-11-30); ADR 0032 is to come. E1-Core
   starts about 2026-12-07, target 2026-12-20.
+
+### Phase 19 — Cerberus Console v2
+_Added 2026-12-08. ADR 0035 Accepted 2026-12-08. The plan is `docs/plans/2026-12-08-console-v2.md`._
+
+- **Goal:** Add an invite-only agent chat panel to the existing serverless
+  console, installable as a PWA, without a new standing cost. Stage 1 is a
+  run explorer and an E1 replay (no model cost; it replaces parked 15.3).
+  Stage 2 is the chat, gated on a merged E1 live report.
+- **Stack:** the existing CloudFront, S3, Cognito and HTTP API with the JWT
+  authorizer; one `POST /api/chat` per model turn (no token streaming); a
+  server-side ledger in one DynamoDB table; a new package
+  `console/cerberus_chat` that imports no frozen E1 file (a CI test checks
+  this, transitively). Caps: $0.10 per session, $0.20 per user a day, $0.30
+  global a day and $1.00 a month, with two kill switches.
+- **Stages:** S0 the ADR; S1 the run explorer and E1 replay; S2 the chat; S3
+  PWA polish; S4 an optional native wrapper, which needs its own amendment.
+- **Budget:** the chat spends $0 until stage 2 is enabled. Enabling stage 2 in
+  a month where the caps sum passes the $20 guardrail needs a dated owner OK.
+- **Status (2026-12-08):** ADR 0035 is Accepted. Code starts with stage 1
+  (19.1a, the run-explorer data builder).
+- **Done when:** stage 1: the explorer from a clean browser lists the run
+  records and replays the published E1 trace, with the "(fictional)" and
+  "synthetic" labels on screen. Stage 2: the chat passes 20 scripted sessions,
+  the injection suite and every cap test, with logs that hold no text.
 
 ## Planned later work (no phase number yet)
 

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-08T04:19:14Z",
+  "generated_at": "2026-12-08T05:23:53Z",
   "phases": [
     {
       "number": 0,
@@ -95,6 +95,11 @@
     {
       "number": 18,
       "title": "Engagement E1: RTR participant readiness",
+      "status": "in progress"
+    },
+    {
+      "number": 19,
+      "title": "Cerberus Console v2",
       "status": "in progress"
     }
   ],
@@ -1301,12 +1306,6 @@
             "merge": "fe5fb12"
           },
           {
-            "number": 234,
-            "title": "14.3b-2: the cerberus-ops-agent role for Bedrock (disabled until the owner sets the profile)",
-            "date": "2026-12-05",
-            "merge": "12f52fc"
-          },
-          {
             "number": 237,
             "pending": true
           },
@@ -1319,6 +1318,12 @@
             "title": "10.2 L2b: remove OPENLINEAGE_URL from the orchestration runner task definitions",
             "date": "2026-12-07",
             "merge": "cf6af77"
+          },
+          {
+            "number": 275,
+            "title": "CI apply role: allow ecs:DeregisterTaskDefinition (region-limited); Opus security pass applied",
+            "date": "2026-12-07",
+            "merge": "f502c67"
           }
         ],
         "runs": []
@@ -1945,10 +1950,12 @@
     {
       "id": "15.3",
       "phase": 15,
-      "title": "The showcase view on the 9.4 page: run explorer, scale story and the Cerberus | Databricks (partner engine) columns with scope and source…",
+      "title": "_Replaced by 19.1 (ADR 0035, Accepted 2026-12-08); stays parked and unticked._ The showcase view on the 9.4 page: run explorer, scale…",
       "checked": false,
       "links": {
-        "adr": [],
+        "adr": [
+          "0035"
+        ],
         "plan": [],
         "pr": [],
         "runs": []
@@ -2377,6 +2384,8 @@
       "checked": true,
       "links": {
         "adr": [
+          "0025",
+          "0031",
           "0032",
           "0033"
         ],
@@ -2395,6 +2404,12 @@
             "title": "Bronze: expire non-current versions under the generated prefixes only (precondition for ADR 0032)",
             "date": "2026-12-03",
             "merge": "e216301"
+          },
+          {
+            "number": 274,
+            "title": "ADR 0032 amendment 2 (Accepted 2026-12-07): pre-registered second model row (Amazon Ergo)",
+            "date": "2026-12-08",
+            "merge": "626bb96"
           }
         ],
         "runs": []
@@ -2502,6 +2517,12 @@
             "title": "CI: run the E1 customer-root checks and watch its paths",
             "date": "2026-12-06",
             "merge": "2b19865"
+          },
+          {
+            "number": 266,
+            "title": "CI: run the E1 admin policy test in the customer-root job",
+            "date": "2026-12-06",
+            "merge": "6ccf47d"
           }
         ],
         "runs": []
@@ -2511,7 +2532,7 @@
     {
       "id": "18.6",
       "phase": 18,
-      "title": "Silver, gold, reconciliation, data quality and residency check Plan card and owner answers 2026-12-05 (project memory `e1-18-6-plan-card`).",
+      "title": "Silver, gold, reconciliation, data quality and residency check Plan card and owner answers 2026-12-05 (plan card in `docs/plans`).",
       "checked": false,
       "links": {
         "adr": [],
@@ -2522,6 +2543,18 @@
             "title": "18.6 PR A: E1 dbt_rtr (silver, gold, reconciliation, data-quality tests), offline",
             "date": "2026-12-06",
             "merge": "af261f8"
+          },
+          {
+            "number": 267,
+            "title": "18.6 PR B: E1 bronze Glue table, manifest-gated loader, owner-run upload/load/silver/gold targets (offline)",
+            "date": "2026-12-06",
+            "merge": "e0b5ee7"
+          },
+          {
+            "number": 269,
+            "title": "18.6 PR C: E1 live data quality, reconciliation, residency check (offline, owner-run); injection-safe rtr targets",
+            "date": "2026-12-07",
+            "merge": "7049bb7"
           }
         ],
         "runs": []
@@ -2531,7 +2564,7 @@
     {
       "id": "18.7",
       "phase": 18,
-      "title": "Rules fraud API and k6 latency test Plan card and owner answers 2026-12-05 (project memory `e1-18-7-plan-card`).",
+      "title": "Rules fraud API and k6 latency test Plan card and owner answers 2026-12-05 (plan card in `docs/plans`).",
       "checked": false,
       "links": {
         "adr": [],
@@ -2542,6 +2575,12 @@
             "title": "18.7 PR1: rules scoring API for E1 (rules r1, handler, snapshot builder, counts-only eval, 64 tests)",
             "date": "2026-12-06",
             "merge": "3833e8f"
+          },
+          {
+            "number": 268,
+            "title": "18.7 PR2: E1 fraud API k6 latency test (own SigV4), source_dir packaging, COLD_NONCE, O3 runbook (offline)",
+            "date": "2026-12-06",
+            "merge": "a1e26cc"
           }
         ],
         "runs": []
@@ -2551,7 +2590,7 @@
     {
       "id": "18.8",
       "phase": 18,
-      "title": "Triage agent v0 and eval harness Plan card and owner answers 2026-12-05 (project memory `e1-18-8-plan-card`).",
+      "title": "Triage agent v0 and eval harness Plan card and owner answers 2026-12-05 (plan card in `docs/plans`).",
       "checked": false,
       "links": {
         "adr": [],
@@ -2562,6 +2601,42 @@
             "title": "18.8 PR A: E1 triage agent offline core (Converse tool loop, citation validator, scorer, report, frozen-sample CI)",
             "date": "2026-12-06",
             "merge": "805ce16"
+          },
+          {
+            "number": 270,
+            "title": "Hardening: mktemp traps for Spark scripts, fraud_latency input checks, rtr_load empty and non-integer manifests",
+            "date": "2026-12-07",
+            "merge": "f2d6dbf"
+          },
+          {
+            "number": 271,
+            "title": "18.8 PR B: E1 triage tools, Athena reader, tool SQL, owner-run smoke target (offline)",
+            "date": "2026-12-07",
+            "merge": "895e584"
+          },
+          {
+            "number": 272,
+            "title": "Leak follow-up: temp-file cleanup traps (token.sh credential file, exercise, launch_exercise, launch_destroy)",
+            "date": "2026-12-07",
+            "merge": "dc5e683"
+          },
+          {
+            "number": 273,
+            "title": "agent.tf: S3 grants Athena may need on the results bucket (Opus security pass applied; unproven until the live smoke)",
+            "date": "2026-12-07",
+            "merge": "883214e"
+          },
+          {
+            "number": 276,
+            "title": "18.8 PR C1: E1 prompt freeze machinery (FROZEN.json, freeze gate, dev run tools), offline",
+            "date": "2026-12-08",
+            "merge": "40738ca"
+          },
+          {
+            "number": 277,
+            "title": "18.8 PR C step E: second model row (Ergo), December $3 ceiling, two-row report (offline)",
+            "date": "2026-12-08",
+            "merge": "345f729"
           }
         ],
         "runs": []
@@ -2597,6 +2672,93 @@
     {
       "id": "18.11",
       "phase": 18,
+      "title": "Well-Architected pass + ADR",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "19.0",
+      "phase": 19,
+      "title": "ADR 0035 and plan (#278)",
+      "checked": true,
+      "links": {
+        "adr": [
+          "0035"
+        ],
+        "plan": [],
+        "pr": [
+          {
+            "number": 278,
+            "title": "ADR 0035 (Accepted 2026-12-08): Cerberus Console v2, an invite-only agent chat panel, installable as a PWA",
+            "date": "2026-12-08",
+            "merge": "8870dae"
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "19.1",
+      "phase": 19,
+      "title": "Stage 1: run explorer and E1 replay (no model cost, no new AWS resource; replaces parked 15.3)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "19.2",
+      "phase": 19,
+      "title": "Stage 2: the agent chat, gated on a merged E1 live report",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "19.3",
+      "phase": 19,
+      "title": "PWA manifest, service worker, icons",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "19.4",
+      "phase": 19,
+      "title": "Optional native wrapper (needs its own amendment; not planned)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "19.5",
+      "phase": 19,
       "title": "Well-Architected pass + ADR",
       "checked": false,
       "links": {
@@ -3405,6 +3567,84 @@
       "title": "18.6 PR A: E1 dbt_rtr (silver, gold, reconciliation, data-quality tests), offline",
       "date": "2026-12-06",
       "merge": "af261f8"
+    },
+    {
+      "number": 266,
+      "title": "CI: run the E1 admin policy test in the customer-root job",
+      "date": "2026-12-06",
+      "merge": "6ccf47d"
+    },
+    {
+      "number": 267,
+      "title": "18.6 PR B: E1 bronze Glue table, manifest-gated loader, owner-run upload/load/silver/gold targets (offline)",
+      "date": "2026-12-06",
+      "merge": "e0b5ee7"
+    },
+    {
+      "number": 268,
+      "title": "18.7 PR2: E1 fraud API k6 latency test (own SigV4), source_dir packaging, COLD_NONCE, O3 runbook (offline)",
+      "date": "2026-12-06",
+      "merge": "a1e26cc"
+    },
+    {
+      "number": 269,
+      "title": "18.6 PR C: E1 live data quality, reconciliation, residency check (offline, owner-run); injection-safe rtr targets",
+      "date": "2026-12-07",
+      "merge": "7049bb7"
+    },
+    {
+      "number": 270,
+      "title": "Hardening: mktemp traps for Spark scripts, fraud_latency input checks, rtr_load empty and non-integer manifests",
+      "date": "2026-12-07",
+      "merge": "f2d6dbf"
+    },
+    {
+      "number": 271,
+      "title": "18.8 PR B: E1 triage tools, Athena reader, tool SQL, owner-run smoke target (offline)",
+      "date": "2026-12-07",
+      "merge": "895e584"
+    },
+    {
+      "number": 272,
+      "title": "Leak follow-up: temp-file cleanup traps (token.sh credential file, exercise, launch_exercise, launch_destroy)",
+      "date": "2026-12-07",
+      "merge": "dc5e683"
+    },
+    {
+      "number": 273,
+      "title": "agent.tf: S3 grants Athena may need on the results bucket (Opus security pass applied; unproven until the live smoke)",
+      "date": "2026-12-07",
+      "merge": "883214e"
+    },
+    {
+      "number": 274,
+      "title": "ADR 0032 amendment 2 (Accepted 2026-12-07): pre-registered second model row (Amazon Ergo)",
+      "date": "2026-12-08",
+      "merge": "626bb96"
+    },
+    {
+      "number": 275,
+      "title": "CI apply role: allow ecs:DeregisterTaskDefinition (region-limited); Opus security pass applied",
+      "date": "2026-12-07",
+      "merge": "f502c67"
+    },
+    {
+      "number": 276,
+      "title": "18.8 PR C1: E1 prompt freeze machinery (FROZEN.json, freeze gate, dev run tools), offline",
+      "date": "2026-12-08",
+      "merge": "40738ca"
+    },
+    {
+      "number": 277,
+      "title": "18.8 PR C step E: second model row (Ergo), December $3 ceiling, two-row report (offline)",
+      "date": "2026-12-08",
+      "merge": "345f729"
+    },
+    {
+      "number": 278,
+      "title": "ADR 0035 (Accepted 2026-12-08): Cerberus Console v2, an invite-only agent chat panel, installable as a PWA",
+      "date": "2026-12-08",
+      "merge": "8870dae"
     }
   ]
 }
