@@ -21,6 +21,10 @@ on:
       - "observability/scale/runs/**"
       - "docs/img/scale/**"
       - "observability/showcase/**"
+      - "agents/triage/frozen/**"
+      - "docs/eval/triage-frozen-report.json"
+      - "observability/launch/runs/**"
+      - "docs/engagements/e1-rtr/calibration*.json"
       - "console/publish_site.sh"
       - ".github/workflows/console-site.yml"
   workflow_dispatch:

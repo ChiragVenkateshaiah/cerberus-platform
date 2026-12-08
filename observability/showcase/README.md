@@ -24,6 +24,7 @@ builds of the same inputs give the same bytes.
 | `status.json` | The values of the 17 entries of `observability/queries/status.json` for the newest run, with each entry's `label`. |
 | `slo.json` | Objective 1 of `docs/slo.md` (pipeline success) over the newest 20 terminal runs: share succeeded and `error_budget_used`. |
 | `comparison.json` | Only when `comparison-input.json` exists (see below). |
+| `explorer.json` | The run explorer and E1 replay data (19.1a): scale and launch runs with their facts and checks, the frozen synthetic triage replay, the calibration results. Written by `console/cerberus_landing/explorer.py`, not by the showcase builder. See the next section. |
 | `history.json` | How the platform was built: each subtask linked to its ADR, plan, PR and run record. Written by `tools/traceability/generate.py` (Phase 16, ADR 0029), not by the showcase builder; its `generated_at` is also an ISO-8601 UTC timestamp. |
 | `traceability-baseline.json` | The subtasks and ADRs that were already done when traceability began (write-once, hash-pinned in the generator). Not part of the public contract. |
 
@@ -91,6 +92,50 @@ copies them:
 
 The engine layout is this step's reading of ADR 0027 Decision 7. Step 11.5 may
 amend it. If the input is removed, the next build removes `comparison.json`.
+
+## explorer.json (19.1a)
+
+The data for the run explorer and the E1 replay (ADR 0035 Decisions 6 and 9). It is
+**not published as a page until 19.1b**: no page or script reads it yet.
+`schema_version` 1. `generated_from` lists every input file (`path`, git blob `sha`),
+and `generated_at` is the newest run end, so there is no clock.
+
+- `labels`: `run`, `replay` (`synthetic`) and `persona` (`(fictional)`).
+- `runs`: newest first, ties by `id`. Each has `id`, `family` (`scale` or `launch`), `kind`,
+  `status`, `start`, `end`, `size_events`, `run_seconds`, `events_per_second`, `cost_usd`,
+  `cost_estimated`, `dq`, `steps` and `detail_ref`. A value that is unknown is `null`.
+- `detail`: per run id, `facts` (label, value, unit) and `checks` (name, status).
+- `replay`: the 8 frozen windows (truth, status, steps, the model answer with its numbers),
+  a `report` of numbers (`counts`, `agent`, `b0`, `b1`, `misses`) and the E1 `calibration`
+  results. Every window, miss and calibration item carries `synthetic` and `fictional`
+  set to `true`. The calibration hashes are not copied.
+- `e1_live`: `{"published": false}`. The published E1 live report does not exist yet; the
+  same file takes it later.
+- `dropped`: fixed reason words and counts, for records or fields that were not kept.
+
+Launch status words: a `dl-*` run is `FAILED` when its stage is `failed`, and `RECORDED` for
+the other stages the generator writes (`done`, `silver_done`; orchestration/launch_exercise.sh).
+`RECORDED` is neutral: it does not claim success. Any other stage word drops the run
+(`unknown_status`). An `s*` run is `COMPLETE` or `INCOMPLETE` from `k6_complete`.
+`explorer.py` writes with `prune_comparison=False`, so `explorer.json` never removes `comparison.json`.
+
+Launch runs (`dl-*` and `s*`, failed and held runs included) are read through a closed
+list of fields per record shape. Raw logs, `results/*.json`, `probe-p.json`, `curl.txt` and
+`*.txt` files are never read. The replay keeps at most 10 rows per tool result, from a
+per-tool field list. The model note and number labels pass one filter and are dropped,
+never repaired, on any rule hit.
+
+The redaction gate is fail-closed and runs in this order: the field allowlist, the
+`showcase._scan_doc` scan (same rules as above), then extra rules: UUID, local paths,
+token shapes (AWS key IDs, `ghp_`, `xox`, `Bearer `, JWT, a 32+ character token-like run),
+`.amazonaws`, `://` hosts and IPv4. A failure names the rule and the path, never the value.
+The optional `CERBERUS_ACCOUNT_ID` environment variable adds an exact-ID check and is never
+printed. Caps: 192 KiB, 100 runs, 8 windows, 40 steps a window, 200 checks a run.
+
+```
+make explorer-snapshot   # write observability/showcase/explorer.json
+make explorer-check      # fail if the committed file is stale or hand-edited
+```
 
 ## Regenerate
 

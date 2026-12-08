@@ -1,0 +1,1 @@
+{"finding": true, "issuer": "p07", "note": "ok", "numbers": [{"label": "<b>x</b>", "value": 1, "cite": "t1:rows.0.x"}, {"label": "fine", "value": 1e+30, "cite": "t1:rows.0.x"}, {"label": "fine", "value": 1, "cite": "not a cite"}, {"label": "p07 reject rate", "value": 0.5, "cite": "t1:rows.0.reject_rate"}], "start": null, "type": null}
