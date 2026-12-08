@@ -1,0 +1,22 @@
+{
+  "clean_windows": [
+    {
+      "end": "2026-11-26T23:00:00.000Z",
+      "id": "clean-s1",
+      "issuer": "p06",
+      "start": "2026-11-26T20:00:00.000Z"
+    }
+  ],
+  "incidents": [
+    {
+      "end": "2026-11-26T15:00:00.000Z",
+      "grade": "medium",
+      "id": "inc-s4",
+      "issuer": "p07",
+      "start": "2026-11-26T13:00:00.000Z",
+      "type": "amount_burst"
+    }
+  ],
+  "run_id": "frozen-synthetic",
+  "synthetic": true
+}

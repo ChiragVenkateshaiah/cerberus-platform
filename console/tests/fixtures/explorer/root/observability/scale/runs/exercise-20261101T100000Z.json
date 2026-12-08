@@ -1,0 +1,53 @@
+{
+  "execution": "exercise-20261101T100000Z",
+  "status": "SUCCEEDED",
+  "start": "2026-11-01T10:00:00+00:00",
+  "end": "2026-11-01T10:10:00+00:00",
+  "run_seconds": 600.0,
+  "events_processed": 5000,
+  "events_per_second": 8,
+  "states": [
+    {
+      "state": "RunDbt",
+      "seconds": 12.5
+    },
+    {
+      "state": "RunTransform",
+      "seconds": 30.0
+    }
+  ],
+  "cost": {
+    "run_usd": 0.1,
+    "usd_per_million_events": 1.5,
+    "estimated": true,
+    "complete": true
+  },
+  "data_quality": {
+    "passed": true,
+    "errors": 0,
+    "warnings": 1,
+    "checks": [
+      {
+        "name": "silver_key_nulls",
+        "severity": "error",
+        "passed": true,
+        "detail": "free text that is never read"
+      },
+      {
+        "name": "new_run[dt=2026-11-01]",
+        "severity": "error",
+        "passed": true
+      },
+      {
+        "name": "token_digit_runs",
+        "severity": "warn",
+        "passed": false
+      },
+      {
+        "name": "a_check_not_on_the_list",
+        "severity": "error",
+        "passed": true
+      }
+    ]
+  }
+}

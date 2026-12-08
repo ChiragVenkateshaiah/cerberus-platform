@@ -1,0 +1,28 @@
+{
+  "passed": true,
+  "errors": 0,
+  "warnings": 0,
+  "checks": [
+    {
+      "name": "event_id_unique",
+      "severity": "error",
+      "about": "free text",
+      "violations": 0,
+      "detail": "free text",
+      "status": "pass",
+      "passed": true
+    },
+    {
+      "name": "cdn_logs_complete",
+      "severity": "warning",
+      "about": "free text",
+      "violations": 0,
+      "detail": "free text",
+      "status": "complete",
+      "passed": false
+    }
+  ],
+  "run_id": "dl-1000000-20261127t125900z",
+  "bytes_scanned": 436038492,
+  "seconds": 20.7
+}

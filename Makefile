@@ -273,12 +273,18 @@ console-site-publish: console-site ## AWS WRITE, needs approval: publish console
 	  "$$($(TF_BIN) -chdir=$(TF_STANDING_DIR) output -raw console_distribution_id)" \
 	  "$$($(TF_BIN) -chdir=$(TF_STANDING_DIR) output -raw console_url)"
 
-.PHONY: showcase-snapshot showcase-check
+.PHONY: showcase-snapshot showcase-check explorer-snapshot explorer-check
 showcase-snapshot: ## OFFLINE, git only: write observability/showcase/*.json from the run records, with the fail-closed redaction gate (11.2a; no AWS)
 	PYTHONPATH=console uv run --no-project --python 3.12 python -m cerberus_landing.showcase --runs observability/scale/runs --out observability/showcase
 
 showcase-check: ## OFFLINE, git only: fail if the committed observability/showcase/*.json are stale (11.2a; no AWS)
 	PYTHONPATH=console uv run --no-project --python 3.12 python -m cerberus_landing.showcase --runs observability/scale/runs --out observability/showcase --check
+
+explorer-snapshot: ## OFFLINE, git only: write observability/showcase/explorer.json (run explorer and E1 replay data) with the fail-closed redaction gate (19.1a; no AWS)
+	PYTHONPATH=console uv run --no-project --python 3.12 python -m cerberus_landing.explorer
+
+explorer-check: ## OFFLINE, git only: fail if the committed observability/showcase/explorer.json is stale or hand-edited (19.1a; no AWS)
+	PYTHONPATH=console uv run --no-project --python 3.12 python -m cerberus_landing.explorer --check
 
 .PHONY: fmt
 fmt: ## terraform fmt across the whole terraform/ tree

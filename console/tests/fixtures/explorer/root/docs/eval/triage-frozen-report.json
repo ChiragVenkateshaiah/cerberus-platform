@@ -1,0 +1,61 @@
+{
+  "agent": {
+    "correct": 1,
+    "correct_high": 0,
+    "false_findings": 0,
+    "misses_by_reason": {
+      "stopped": 1
+    },
+    "start_error_min": {
+      "max": 12.0,
+      "median": 3.0,
+      "n": 1
+    }
+  },
+  "agent_extra": {
+    "answered": 1
+  },
+  "agent_misses": [
+    {
+      "grade": "medium",
+      "issuer": "p07",
+      "reason": "start_off",
+      "type": "amount_burst",
+      "window": "w01"
+    }
+  ],
+  "b0": {
+    "correct": 1,
+    "correct_high": 0,
+    "false_findings": 0,
+    "misses_by_reason": {
+      "stopped": 1
+    },
+    "start_error_min": {
+      "max": 12.0,
+      "median": 3.0,
+      "n": 1
+    }
+  },
+  "b1": {
+    "correct": 1,
+    "correct_high": 0,
+    "false_findings": 0,
+    "misses_by_reason": {
+      "stopped": 1
+    },
+    "start_error_min": {
+      "max": 12.0,
+      "median": 3.0,
+      "n": 1
+    }
+  },
+  "counts": {
+    "clean_windows": 1,
+    "high_incidents": 0,
+    "incidents": 1
+  },
+  "per_window": [],
+  "repeat": null,
+  "schema": 1
+}

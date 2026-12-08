@@ -143,6 +143,12 @@ else
   skip "showcase snapshot" "not on this branch"
 fi
 
+if [ -f console/cerberus_landing/explorer.py ]; then
+  check "explorer snapshot" make explorer-check
+else
+  skip "explorer snapshot" "not on this branch"
+fi
+
 if command -v terraform >/dev/null 2>&1; then
   check "terraform fmt" terraform fmt -check -recursive terraform
 else
