@@ -8,22 +8,29 @@ pointer._
 
 ## Current phase
 
-**As of 2026-12-05 (end of the E1 build day, part 2):** Phase 17 (Launch Day) is
-complete. Phase 18 (engagement E1, RTR participant readiness, for the fictional
-Kelvora Digital Bank) is in progress. Merged: ADR 0032 (Accepted at the design
-stage, with an Accepted payload amendment), the discovery brief, the `rtr`
-generator v3 with sealed truth and the recorded calibration, the pass 5
-pre-registration, and the customer root Terraform (#256, nothing applied). Open
-as green PRs, waiting for the owner: #257 (the `cerberus-admin-e1` policy, Opus
-pass applied), #259 (CI path filters and a `customer-root` job), #261 (generator
-v4, pass 5), #262 (18.7 PR1, the rules scoring API), #263 (18.8 PR A, the triage
-agent offline core), #264 (18.6 PR A, the `dbt_rtr` project). #260 (10.2 L2b) is
-blocked: the CI apply of dev-standing failed after #234 and the owner must apply
-locally first. Older open PRs: #219 and #238 (the landing page, preview found no
-blockers), #236, #237 and #239. ADR 0034 (Databricks evaluation) is Proposed and
-starts after E1-Core is published. ADR 0031 parks 9.6, 9.7, 11.2b onward, 12, 13,
-15, 16.3 and 16.4; 9.4 continues. ADRs 0001-0033 are Accepted (0032 with its
-amendment); 0034 is Proposed. See [Phases.md](Phases.md) for the checklist.
+**As of 2026-12-08 (end of the day):** Phase 17 (Launch Day) is complete. Phase 18
+(engagement E1, RTR participant readiness, for the fictional Kelvora Digital Bank)
+is in progress: the whole E1 build is merged (18.4 generator v4, 18.5 customer root
+and the `cerberus-admin-e1` policy file, 18.6 silver, gold, data quality and
+residency check, 18.7 rules fraud API and k6 test, 18.8 triage agent PRs A, B, C1
+and step E), but none of it has run on AWS. Phase 19 (Cerberus Console v2) was
+added: ADR 0035 is Accepted (2026-12-08) and code starts with stage 1, the run
+explorer. ADR 0032 amendment 2 is Accepted (2026-12-07): Amazon Ergo is a
+pre-registered second model row and the AI ceiling is $3 for 2026-12 only. The
+interactive landing page (9.4, #238 and #219) is published and its public check
+passed. Phase 10 L2b is applied (#260 merged and applied 2026-12-07); the
+lineage extractor and hook (#237, #239) and the API Gateway PR #236 stay open and
+parked.
+
+Open owner steps, in order (details in Next up): the E1 policy root paste, the
+account settings, the sealed data and snapshot, the O2 apply, the 18.6 live run,
+the 18.7 O3 run, `make triage-tools-check` and the triage dev run. PR C2 of 18.8
+(Haiku and Ergo fields, the freeze, the tag `e1-prompt-freeze`) waits for the dev
+run and the profile check. Parked under ADR 0031: 9.6, 9.7, 11.2b onward, 12, 13,
+15, 16.3 and 16.4; 15.3 is replaced by 19.1. ADR 0034 (Databricks evaluation) is
+Proposed and starts after E1-Core is published. ADRs 0001-0033 and 0035 are
+Accepted (0032 with two amendments); 0034 is Proposed. See [Phases.md](Phases.md)
+for the checklist.
 
 **Phases 1–8 are all ✅ complete.** Phases 1–7 close the original roadmap;
 Phase 8 was added 2026-10-06 (see [Phases.md](Phases.md) for the subtask
@@ -264,82 +271,76 @@ numbers.
 
 Run `git fetch && git switch main && git pull` first; check `gh pr list`.
 
-1. **Owner (E1-Core target about 2026-12-20):**
-   - **Terminal first, for #260:** update the main checkout (fetch origin, switch to
-     `main`, pull), then `make standing-init`, `make standing-plan` (expect
-     `ci_apply_console` updated in place, adding `role/cerberus-ops-agent`, plus the
-     known Faker layer churn; report anything else) and `make standing-apply`. The CI
-     apply for #234 failed because `cerberus-ci-apply` has no
-     `iam:CreatePolicyVersion` on `policy/cerberus-ci-apply-console`; every
-     `dev-standing` merge fails at that step until the policy change is applied
-     locally.
-   - **Merges (each needs "merge #N"; all CI green):** #257 (then the root paste of
-     the E1 policy: runbook in `iam/cerberus-admin/README.md`, "E1 policy"; the
-     console editor once rejected the `apigateway:TagResource` names, so use the
-     CloudShell fallback if it refuses), #259, #261, #262, #263, #264 (they touch
-     `orchestration/verify.sh`, `Makefile` and `code-ci.yml`, so expect small
-     conflicts after the first merge; resolve with a merge of `main` and
-     `make traceability`), then #260 after the local apply. Preview-checked landing
-     page: #238 into `9.4c-journey-page`, then #219 into `main` (a merge publishes
-     the page). #236, #237 and #239 are older reviews.
-   - **Decision before the live eval (18.8 PR C):** the eval window pad is fixed at
-     60 minutes, so the truth start always equals the core start (`from + 60`) and an
-     answer of `from + 60` matches every start. Today it is only disclosed in the
-     eval report. A random asymmetric pad removes it but changes the B0 and B1
-     cores and needs a calibration re-run.
-   - Activate the `engagement=e1` cost-allocation tag in Billing (about 24 hours).
-     Open checks: the CIPO trademark search (the site blocks automation; use a
-     browser); the employer-agreement check; the live `aws bedrock
-     get-inference-profile` check from `ca-central-1` (`cerberus-admin` has no
-     Bedrock list permission; the AWS docs say the profile is
-     `us.anthropic.claude-haiku-4-5-20251001-v1:0`, `ca-central-1` is a valid source,
-     and it routes to `us-east-1`, `us-east-2`, `us-west-2` and `ca-central-1`);
-     raise the Budgets alert to $40 by hand on 2026-12-07. The Service Quotas raise
-     is not a blocker (the admin holds 9 of 10 managed policies; #254 holds the
-     grant and runbook if the policy must be split; quota code `L-0DA4ABF3` is the
-     per-ROLE quota).
-   - Read the bronze lifecycle result; review #236, #237 and #239; untracked
-     `terraform/spikes/` in the main checkout: ask the owner; run the Databricks
-     Free Edition spike (ADR 0034); before the 10.6 live runs: simulate
-     `logs:FilterLogEvents`, `s3:PutObject` and `s3:ListBucket` for `cerberus-admin`,
-     do the AMP root paste, then `make alerts-health` and `make status`; disable the
-     visitor account `make console-check` reports within 7 days of its invite.
-2. **Agent work, no AWS writes (after the merges above):**
-   - **18.6:** PR B (the bronze Glue table in the customer root and the loader
-     `rtr_load.py`, meeting the column and type contract in
-     `docs/plans/2026-12-05-18-6-silver-gold-dq.md` section 4) and PR C
-     (`rtr_data_quality.py`, reconciliation break classes, `residency_check.py`,
-     and a count of rows the `event_family = 'rtr'` filter drops).
-   - **18.7:** PR2 (the k6 script with vendored SigV4, `archive_file` switched to
-     `source_dir` in `fraud_api.tf`, the `COLD_NONCE` forced-cold-start variable
-     with `ignore_changes`, and the O3 runbook).
-   - **18.8:** PR B (`rtr_tools.py`, `athena_reader.py`, tool SQL; waits for the
-     18.6 gold columns; tool output must round floats) and PR C (dev run, prompt
-     freeze, `FROZEN.json`; after the eval-pad decision).
-   - After #257 merges: add the E1 policy test (`iam/cerberus-admin/tests/
-     test_e1_policy.py`) to the `customer-root` CI job; remove the shipped lane
-     worktrees as their PRs merge (see Notes / blockers); tick Phases.md as items
-     merge. Before the first E1 apply (O2): #257 pasted, tag activated, the four
-     `TF_VAR` values set, a dated ledger line, then `make customer-plan`
-     (owner-run).
-   - 9.2 close-out and the 9.4d tick (after the live check of the new page).
-3. **Decisions already taken (do not reopen):** the MCP packaging for Claude Desktop
-   and Claude Code is read-only, owner-only and comes after E1-Core; a Slack path
-   (SNS alerts to a private Slack channel, then a read-only bot with its own ADR)
-   comes after that; no always-on live demo server (keep the standing edge; Grafana
-   only per demo; about $49 a month at list prices). Model for E1: Claude Haiku
-   4.5, pinned in the report. Use `us.` inference profiles, not `global.`. No more
-   Root console calls except the E1 policy paste. Phase 14 facts: #234 and #235
-   merged 2026-12-05; the `cerberus-ops-agent` role is not applied (it stays
-   disabled until the owner sets the profile id and routed regions); the Bedrock
-   prices ($1 and $5 per million tokens) and whether AWS credits cover Bedrock spend
-   are unverified.
-4. **Parked (ADR 0031):** 9.6, 9.7, 11.2b onward, 12, 13, 15, 16.3 and 16.4.
-   ADR 0034 (Proposed) would return 11.2b to 11.2d and a new 11.2f after
-   E1-Core is published; do not start any of it before ADR 0034 is Accepted.
-5. **Owner, carried over:** use tmux for long remote runs. The worktree cleanup was
-   done 2026-12-05 (21 merged worktrees removed); remove the shipped lane worktree
-   `agent-a362…` after #257 merges.
+1. **Owner terminal steps, in this order (E1-Core target about 2026-12-20).** Use tmux
+   for the long ones. Send back counts, errors, profile ids, routes and prices only:
+   no account ids, no ARNs and no transcripts.
+   1. **E1 policy root paste.** Policy file `iam/cerberus-admin/policies/cerberus-admin-e1.json`
+      (runbook: `iam/cerberus-admin/README.md`, "E1 policy"). Check first that 9
+      managed policies are attached to `cerberus-admin`; after the attach there are
+      10. Render the file with the account number as `cerberus-admin`; the counted
+      size must print `6140` (limit 6144). Copy the rendered JSON to the clipboard
+      with `\cat "$F"` (`cat` is an alias for `bat` here, so `\cat` gives the plain
+      file). Skip `access-analyzer:ValidatePolicy`: it is denied for `cerberus-admin`.
+      If the root console editor refuses the `apigateway:TagResource` and
+      `UntagResource` names, stop before saving and use the CloudShell fallback
+      (`aws iam create-policy --policy-name cerberus-admin-e1`); never widen to a
+      wildcard. Then attach the policy to the user.
+   2. **Account settings.** Activate the cost-allocation tag `engagement=e1` in
+      Billing (about 24 hours). Raise the Budgets alert to $40. Run the two
+      inference-profile checks from `ca-central-1` (`aws bedrock
+      get-inference-profile`, read-only): one for Claude Haiku 4.5 (a `us.`
+      profile) and one for Amazon Ergo. Send back the ids, the routed Regions, the
+      source Region and the prices. The visitor check is done: `make console-check`
+      reports `enabled_users` 0.
+   3. **Sealed data and snapshot.** `make rtr-sealed RUN_ID=<id> OUT=<dir>` with
+      `E1_SALT` set (the salt stays out of the repo); then build the snapshot with
+      `transform/rtr/fraud_api/build_snapshot.py` into
+      `~/.cerberus/e1-snapshot/snapshot.json.gz`. Neither is committed.
+   4. **O2 apply.** Set the four `TF_VAR` values and add a dated ledger line, then
+      `make customer-plan`, read it, then `make customer-apply`.
+   5. **18.6 live run.** `make rtr-upload`, `make rtr-load`, `make rtr-silver` (twice,
+      because the Iceberg MERGE is proved only by a double run), `make rtr-gold`,
+      `make rtr-dq`, `make rtr-reconcile`, `make rtr-residency` (each with its
+      `RUN_ID` and bucket variables; see the `Makefile` help). Send back counts and
+      exit codes.
+   6. **18.7 O3.** Follow `docs/engagements/e1-rtr/o3-fraud-api-runbook.md`: `make
+      fraud-package`, apply, then `make fraud-k6-warm` and `make fraud-k6-cold` (each
+      needs `API_URL` and `CONFIRM=yes`). Skip runbook step h (destroy) for now.
+   7. **`make triage-tools-check`** with `RUN_ID`, `FROM` and `TO` (shapes and sizes
+      only). This also proves the #273 agent policy change (it is not applied yet).
+   8. **Dev run.** `make triage-dev-run`: first the dry run, then a 2-window smoke,
+      then 8 windows capped at $0.30 (`MAX_USD`), then `make triage-dev-report`.
+      The Ergo smoke is `ROW=secondary`.
+2. **Agent work, no AWS writes (one PR at a time):**
+   - **Phase 19.1a first:** the run-explorer data builder (offline). It reads
+     `observability/scale/runs/*.json` and the published E1 report and writes
+     files with no account id and no ARN.
+   - **The Ergo IAM change** as its own Terraform PR with an Opus security pass,
+     after the owner sends the profile output (step 1.2).
+   - **18.8 PR C2** (Haiku and Ergo fields into `FROZEN.json`, `make
+     triage-freeze`, tag `e1-prompt-freeze`) after the dev run.
+   - Tick Phases.md as items merge. 9.2 close-out and the 9.4d tick after the
+     sign-in live check of the new page (needs a password; the public check is
+     done). The 10.6 live check stays open.
+3. **Decisions already taken (do not reopen):** Amazon Ergo is a second
+   pre-registered model row, with a $3 AI ceiling for 2026-12 only (ADR 0032
+   amendment 2). ADR 0035 (console v2) is Accepted with its money rule: the chat
+   spends $0 until stage 2 is enabled, and enabling it in a month where the caps
+   sum passes $20 needs a dated owner OK. The MCP packaging for Claude Desktop and
+   Claude Code is read-only, owner-only and comes after E1-Core. A Slack path (SNS
+   alerts, then a read-only bot with its own ADR) comes after that. No always-on
+   live demo server (keep the standing edge; Grafana only per demo). Claude Haiku
+   4.5 is the primary model, through a `us.` inference profile, not `global.`. The
+   Greenlight spike is queued after E1-Core. The name E2 is reserved for the
+   second-account engagement. No more Root console calls except the E1 policy paste.
+4. **Parked (ADR 0031):** 9.6, 9.7, 11.2b onward, 12, 13, 15 (15.3 is replaced by
+   19.1), 16.3 and 16.4. ADR 0034 (Proposed) would return 11.2b to 11.2d and a new
+   11.2f after E1-Core is published; do not start any of it before ADR 0034 is
+   Accepted. Parked PRs still open: #236 (API Gateway), #237 (lineage L1) and #239
+   (lineage L2a, stacked on #237).
+5. **Owner housekeeping, carried over:** use tmux for long runs. Point `TMPDIR` and
+   `CLAUDE_CODE_TMPDIR` at disk (the 3.6 GB tmpfs `/tmp` filled on 2026-12-07). Remove
+   the merged lane worktrees (`git worktree list`).
 
 **Open from the 2026-10-15 review (Phase 8 follow-ups)** (listed in 8.10's
 "What was not isolated"): bytes written are not measured; Athena computed
@@ -358,9 +359,15 @@ Planned later work); `use_lockfile` (needs a `.tflock` grant for the CI
 plan role and `init -reconfigure`); `BatchGetQueryExecution` is not in
 `cerberus-admin`'s policy.
 
-**Deadline:** the ingestion Lambda's `RETIRE_ON_OR_AFTER` is
-**2026-10-30** (PR #45). The scale generator does not depend on it, but
-the daily orchestrated path does.
+**Owner decision (found 2026-12-08):** the live ingestion Lambda still has
+`RETIRE_ON_OR_AFTER=2026-10-30` (PR #45), and that date has passed. By design
+(ADR 0005) the handler now returns `status: retired` and generates nothing, so
+the ingestion step of the daily orchestrated run writes no new payments and
+bronze freshness no longer moves (docs/slo.md). The scale and E1 generators do not
+depend on it. Decide: bump the date through the Terraform variable
+`retire_on_or_after` (a `dev-standing` change, CI-applied now that #275 is
+applied), or accept the retirement and say so in docs/slo.md. Verified read-only on
+2026-12-08 (`get-function-configuration`); no change was made.
 
 **Carried-over, not blocking (see Notes / blockers):**
 
@@ -3761,7 +3768,7 @@ _The second session of 2026-12-05. PRs #234, #235, #248, #249, #250, #251, #252,
 ### 2026-12-05 (E1 build day, part 2)
 
 _The first end-day record (#258) merged first. The rest of the day's work is open
-as PRs #257 and #259 to #264, all with CI green._
+as PRs #257 and #259 to #264, all with CI green (merged 2026-12-06 to 2026-12-08)._
 
 - **#257, the E1 admin policy.** 14 statements, 6,140 of 6,144 characters, derived
   from an offline plan of the customer root; Sonnet and Opus security reviews
@@ -3803,7 +3810,7 @@ as PRs #257 and #259 to #264, all with CI green._
   `role/cerberus-ops-agent`, which led to the discovery that the CI apply after the
   #234 merge failed at 03:31 UTC: `cerberus-ci-apply` may not update its own console
   policy (the admin user holds that grant). The apply had already replaced the Faker
-  layer and modified the ingestion Lambda. A local apply is the fix.
+  layer and modified the ingestion Lambda. A local apply is the fix. (merged and applied 2026-12-07)
 - **Eval-pad weakness found by review.** The fixed 60-minute window pad makes the
   truth start equal `from + 60` in every window (see Next up).
 - **Memory.** Plan cards for 18.6, 18.7 and 18.8 and the owner's answers are still in
@@ -3818,20 +3825,114 @@ as PRs #257 and #259 to #264, all with CI green._
   18.6 PRs B and C, 18.7 PR2, 18.8 PRs B and C; the landing page merge; the
   Databricks spike.
 
+### 2026-12-08
+
+_2026-12-06 to 2026-12-08. The E1 build merged, the decisions of the period were
+accepted, the landing page was published and the console v2 ADR was accepted. None
+of the E1 code has run on AWS._
+
+- **E1 build.** 18.5: the `cerberus-admin-e1` policy file (#257, 6,140 of 6,144
+  characters; the root paste and the O2 apply are pending) and CI for the customer
+  root with the E1 policy test (#259, #266). 18.4: generator v4, pass 5 (#261);
+  the ranges were missed again and the ADR bar is unchanged. 18.6: the `dbt_rtr`
+  project (#264); the bronze Glue table and the manifest-gated loader `rtr_load.py`
+  with the owner-run `rtr-upload`, `rtr-load`, `rtr-silver` and `rtr-gold` (#267);
+  live data quality, reconciliation, the residency check and injection-safe `rtr`
+  targets, with `rtr-reconcile` and `rtr-checks-test` beyond the plan list (#269).
+  18.7: the rules API, snapshot builder and counts-only eval (#262); the k6 latency
+  test with its own SigV4, `source_dir` packaging, `COLD_NONCE` and the O3 runbook
+  (#268). 18.8: the offline core (#263); five aggregate-only triage tools, the
+  Athena reader and the `triage-tools-check` smoke (#271); the `FROZEN.json` draft,
+  the freeze gate, the dev run tools and the CI tag check (#276); the second model
+  row `--row`, the December $3 ceiling through `live.ceiling_for`, prices and cap
+  from the `FROZEN.json` row and a two-row report (#277). PR C2 waits for the
+  owner's dev run and profile check.
+- **Hardening and the CI role.** #270: Spark script `mktemp` traps, `fraud_latency`
+  input checks, and `rtr_load` fails closed on empty and non-integer manifests.
+  #272: temp-file cleanup traps in `token.sh`, `exercise.sh`, `launch_exercise.sh`
+  and `launch_destroy.sh`. #273: the agent policy gets `s3:GetBucketLocation` on the
+  results bucket and `AbortMultipartUpload` and `ListMultipartUploadParts` on
+  `agent/*` (`ListBucketMultipartUploads` left out; Opus security pass; unproven
+  until `make triage-tools-check` runs live; not applied). 10.2 L2b: #260 merged
+  and was applied locally 2026-12-07 (no `OPENLINEAGE_URL` in either task
+  definition: dbt revision 3, transform revision 4; verified read-only). #275:
+  `cerberus-ci-apply` gets `ecs:DeregisterTaskDefinition` on `*`, limited to the
+  Region (Opus pass; applied locally), so a CI apply now works for task definition
+  changes.
+- **Decisions.** ADR 0032 amendment 2 Accepted 2026-12-07 (#274): Amazon Ergo is a
+  pre-registered second model row and the AI ceiling is $3 for 2026-12 only; it
+  amends ADR 0025 decision 7 and user decision 2, ADR 0031 Decision 5 and ADR 0032
+  Decisions 10 and 11. ADR 0035 Accepted 2026-12-08 (#278), below.
+- **Landing page.** #238 and #219 merged 2026-12-08 and the interactive page is
+  published. Public live check: the 6 headers match, 401 without a token, 0 CSP
+  violations on the landing page and the terminal; the L1 `live.json` 403 is the
+  expected idle state. The sign-in checks were skipped (no password). TLS 1.0 and
+  1.1 are accepted on the default certificate (the known ADR 0026 5a item).
+  `make console-check` on 2026-12-07: `console_check ok`, `enabled_users` 0, after
+  the owner disabled the `console-check` Cognito user (enabled since the
+  2026-11-12 live check).
+- **Console v2 (ADR 0035, plan `docs/plans/2026-12-08-console-v2.md`).** An
+  invite-only agent chat panel on the existing serverless console, installable as a
+  PWA. One `POST /api/chat` per model turn on the existing HTTP API and JWT
+  authorizer (no token streaming). A server-side ledger in one DynamoDB table (the
+  eval ledger is a local file). Caps: $0.10 per session, $0.20 per user a day,
+  $0.30 global a day, $1.00 a month as a separate console line; two kill switches.
+  A new package `console/cerberus_chat` imports no frozen E1 file (a CI test checks
+  it, transitively). It keeps ADR 0025's evidence-or-silence rule. Access: the owner
+  plus up to 5 named invitees in the Cognito group `console-chat`. Stages: S0 the
+  ADR (3 h); S1 run explorer and E1 replay (16 h, no model cost; it replaces parked
+  15.3 and changes the ADR 0031 parking of Phase 15); S2 the chat (24 h, gated on a
+  merged E1 live report, `docs/engagements/e1-rtr/eval-report.md`); S3 PWA polish
+  (8 h); S4 an optional native wrapper (needs its own amendment). Money rule (owner
+  answer 2026-12-08): the chat spends $0 until stage 2 is enabled. A normal month at
+  full caps is $20.20 against the $20 guardrail (the $17.2 standing forecast
+  excludes AI), so enabling stage 2 in a month where the caps sum passes $20 needs
+  a dated owner OK. It amends ADR 0024, ADR 0025 (decisions 2 and 7) and ADR 0027 by
+  one status line each. ADR 0032 Decision 12 (no UI for E1) is not changed.
+- **Housekeeping and the `/tmp` incident.** The 3.6 GB tmpfs `/tmp` filled and the
+  disk quota error blocked shell commands. About 3,200 leaked `tmp.*` Spark
+  manifests and old scratch were removed. The cause is fixed by #270. The owner
+  will point `TMPDIR` and `CLAUDE_CODE_TMPDIR` at disk. The untracked
+  `terraform/spikes/vpc-origin` folder (the 2026-10-27 VPC-origin spike, #124) was
+  deleted by the owner.
+- **Findings worth remembering.**
+  - A tester found a Makefile injection pattern in the `rtr` targets; #269 fixed
+    it. Check every new owner-run target for it.
+  - `cerberus-ci-apply` cannot update its own policy, which broke the CI apply
+    after #234. The owner applies a change to that policy locally (as in #275).
+  - The launch tests in `make verify` time out (60 s subprocess timeout) when two
+    verify runs overlap. One run alone passes.
+  - `access-analyzer:ValidatePolicy` is denied for `cerberus-admin`; skip policy
+    validation in the root paste runbook.
+  - Stale watcher shells (`pgrep` loops) never end; end them when a task finishes.
+- **Not done:** every owner step in Next up; the 9.4d tick (sign-in live check);
+  PR C2; the Ergo IAM PR; the 10.6 live check; the 9.2 close-out.
+
 ## Notes / blockers
 
-- **Lane worktrees (noted 2026-12-05; check `git worktree list`).** Their work is now in
-  open PRs, so remove each worktree after its PR merges (git refuses a dirty one;
-  compare with `main` before forcing): `agent-a0d8…` (#261), `agent-ad9a…` (#259),
-  `agent-ab88…` (#260), `agent-a27938…` (#262), `agent-adca49…` (#263),
-  `agent-a73b64…` (#264), `agent-a362…` (the E1 policy lane, #257). The worktrees
-  `cerberus-lane-lineage` (#237 and #239), `cerberus-lane-apigw` (#236) and
-  `.claude/worktrees/9.4-showcase-page` (#219 and #238) stay until those merge.
-- **dev-standing CI apply is blocked (noted 2026-12-05; project memory
-  `dev-standing-apply-pending`).** The failed apply after #234 left a pending change
-  to the `cerberus-ci-apply-console` policy. Until the owner runs `make
-  standing-apply` locally, the next apply from CI (for example after #260) fails at
-  the same step.
+- **Lane worktrees (noted 2026-12-05, updated 2026-12-08; check `git worktree list`).**
+  The PRs #257, #259 to #264 are merged, so remove their lane worktrees
+  (`agent-a0d8…`, `agent-ad9a…`, `agent-ab88…`, `agent-a27938…`, `agent-adca49…`,
+  `agent-a73b64…`, `agent-a362…`): git refuses a dirty one, so compare with `main`
+  before forcing. The worktrees `cerberus-lane-lineage` (#237 and #239) and
+  `cerberus-lane-apigw` (#236) stay until those PRs merge; the landing page
+  worktree `.claude/worktrees/9.4-showcase-page` can go (#219 and #238 merged).
+- **Owner steps pending (2026-12-08).** None of the E1 live steps has run: the
+  policy root paste, the account settings, the sealed data and snapshot, the O2
+  apply, the 18.6 live run, the O3 run, `make triage-tools-check` and the triage dev
+  run. See Next up. The #273 agent policy change is not applied.
+- **`make verify` launch tests time out when two runs overlap (noted 2026-12-08).**
+  The launch tests have a 60 s subprocess timeout. Two overlapping `make verify`
+  runs fail them; a single run alone passes. Do not run two at the same time.
+- **`/tmp` tmpfs capacity (noted 2026-12-07).** `/tmp` is a 3.6 GB tmpfs. It filled
+  and blocked shell commands (disk quota error). Leaked `tmp.*` Spark manifests were
+  the cause (fixed in #270). The owner will point `TMPDIR` and `CLAUDE_CODE_TMPDIR`
+  at disk; until then, check `df /tmp` and remove old scratch.
+- **Unverified for `rtr-residency`.** Whether the `ListAllMyBuckets` and
+  `tag:GetResources` actions the residency check needs are attached to the role
+  that runs it is not verified.
+- **AgentCore idle cost is unverified.** Console v2 stage 2 is not affected: it
+  uses the existing edge and not AgentCore.
 - **Sandbox quirks seen 2026-12-05.** In the agents' sandboxes the five launch signal
   tests (`test_signal_during_apply_stops_everything`, `test_sighup_also_cleans_up`)
   fail and pass when rerun alone, and `terraform init` can hit "Disk quota exceeded";
