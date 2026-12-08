@@ -24,6 +24,8 @@ Amended by [ADR 0031](0031-fde-engagement-program.md) (Accepted 2026-11-30): dec
 
 Amended by [ADR 0035](0035-cerberus-console-v2.md) (Accepted 2026-12-08): decisions 2 and 7. A second, server-side ledger with a separate $1 a month console line; chat answers are not "actions" under Decision 7, and evidence-or-silence still applies; the chat is a sixth, interactive use under Decision 2 and changes neither the roles nor their order; Bedrock Agents, AgentCore and Guardrails stay excluded.
 
+Amended by [ADR 0036](0036-cerberus-product-ops-packs-incident-lab.md) (Accepted 2026-12-08): decisions 2, 4, 8 and 9. Decision 2 adds role 6 (SRE incident triage, K8s and Docker) and groups the roles into the Data Ops and Platform Ops packs; decision 4 adds two connectors (K8s and captured Docker artefacts) with fixed named calls; decision 8 sends lab outputs to `lab/results/`; decision 9 adds a second eval set (the replay set). Decisions 3 and 7 do not change: the decision 7 safe-action list stays for roles 1 to 5, and role 6 writes only to `lab/results/`.
+
 ## Context
 
 On 2026-11-08 the user asked for agents that check every run's metrics and
