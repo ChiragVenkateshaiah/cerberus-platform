@@ -11,6 +11,8 @@ trigger and ADR 0024's "invites go beyond a handful" trigger as fired by this
 phase. The build steps and the facts behind this ADR are in
 [the plan](../plans/2026-11-20-public-showcase.md).
 
+Amended by [ADR 0035](0035-cerberus-console-v2.md) (Proposed 2026-12-08; takes effect when Accepted): chat is never anonymous; the snapshot does not change.
+
 Related: ADR 0028 (Databricks Free Edition as the partner workspace and
 presentation layer) extends this ADR; ADR 0029 (traceability) extends the
 data contract with `history.json`.
