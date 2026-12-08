@@ -93,6 +93,16 @@ DEFAULT_REPEATS = 3
 DEFAULT_CAP_USD = 0.25
 CAP_WITHOUT_FLAG_USD = 0.25
 MONTHLY_CEILING_USD = 2.0  # ADR 0025 decision 7
+# ADR 0032 amendment 2026-12-07 (second model row): the AI ceiling is $3 for 2026-12 only.
+DECEMBER_CEILING_MONTH = "2026-12"
+DECEMBER_CEILING_USD = 3.0
+
+
+def ceiling_for(month):
+    """The monthly AI ceiling in USD for a `YYYY-MM` month: $3 for 2026-12, $2 for any other."""
+    return DECEMBER_CEILING_USD if month == DECEMBER_CEILING_MONTH else MONTHLY_CEILING_USD
+
+
 EXPECTED_OUTPUT_TOKENS = 150  # per case; to be measured by the first live sweep
 CHARS_PER_TOKEN = 2.5  # a conservative guess (more tokens than the real count); unverified
 
@@ -173,7 +183,7 @@ def plan(cases, runs_dir, repeats, prices):
     }
 
 
-def plan_text(p, prices, cap, month_spent, ledger=None):
+def plan_text(p, prices, cap, month_spent, ledger=None, ceiling=MONTHLY_CEILING_USD):
     return "\n".join(
         [
             "agent_eval.live: DRY RUN (no call made, no boto3, no STS)",
@@ -186,7 +196,7 @@ def plan_text(p, prices, cap, month_spent, ledger=None):
             f"${p['worst_case_cost']:.4f} worst case",
             f"  prices (UNVERIFIED): ${prices.price_in:g} in and ${prices.price_out:g} out per "
             f"million tokens, +{prices.premium:.0%} Bedrock premium",
-            f"  per-sweep cap: ${cap:.2f}; monthly ceiling: ${MONTHLY_CEILING_USD:.2f}; "
+            f"  per-sweep cap: ${cap:.2f}; monthly ceiling: ${ceiling:.2f}; "
             f"spent this month (ledger): ${month_spent:.4f}",
             f"  ledger: {tilde(ledger) if ledger else tilde(default_ledger())}",
             f"  {UNVERIFIED_NOTE}",
@@ -327,11 +337,12 @@ def run_sweep(
                 cid = case["case_id"]
                 est_in = max(estimate_input_tokens(obj), measured.get(cid, 0))
                 est = round(prices.cost(est_in, MAX_OUTPUT_TOKENS), 6)
+                month_now = now().strftime("%Y-%m")
                 if kill_switch_on(kill_file, env):
                     stop = "kill_switch"
                 elif sweep_cost + est > cap_usd:
                     stop = "sweep_cap"
-                elif month_total(ledger_path, now().strftime("%Y-%m")) + est > MONTHLY_CEILING_USD:
+                elif month_total(ledger_path, month_now) + est > ceiling_for(month_now):
                     stop = "monthly_ceiling"
                 if stop:
                     break
@@ -581,7 +592,7 @@ def main(
         month = now().strftime("%Y-%m")
         spent = month_total(ledger_path, month)
         if not args.live:
-            print(plan_text(p, prices, cap, spent, ledger_path))
+            print(plan_text(p, prices, cap, spent, ledger_path, ceiling_for(month)))
             if not Path(ledger_path).exists():
                 print("  ledger missing: a live run needs --init-ledger (nothing created now)")
             return 0
@@ -590,7 +601,7 @@ def main(
         check_profile_id(args.profile_id)
         if kill_switch_on(kill_file, os.environ if env is None else env):
             raise LiveError("the kill switch is on (.ai-off or CERBERUS_AI_OFF): no call made")
-        if spent >= MONTHLY_CEILING_USD:
+        if spent >= ceiling_for(month):
             raise LiveError("the monthly ceiling is already reached: no call made")
         if not Path(ledger_path).exists():
             if not args.init_ledger:
@@ -606,7 +617,7 @@ def main(
     try:
         try:
             spent = month_total(ledger_path, month)  # again, now under the lock
-            if spent >= MONTHLY_CEILING_USD:
+            if spent >= ceiling_for(month):
                 raise LiveError("the monthly ceiling is already reached: no call made")
             factory = client_factory or (lambda pid: BedrockClient(make_runtime(), pid))
             client = factory(args.profile_id)
@@ -623,7 +634,8 @@ def main(
 def _live_run(
     args, cases, client, prices, p, cap, spent, ledger_path, kill_file, out_dir, env, now
 ):
-    print(plan_text(p, prices, cap, spent, ledger_path))
+    ceiling = ceiling_for(now().strftime("%Y-%m"))
+    print(plan_text(p, prices, cap, spent, ledger_path, ceiling))
     sweep_id = next_sweep_id(out_dir, now().strftime("%Y%m%d"))
     data = run_sweep(
         cases, config.RUNS_DIR, client, prices,

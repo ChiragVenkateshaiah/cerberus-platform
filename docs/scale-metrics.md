@@ -37,7 +37,7 @@ update adds it.
 | Run time | 581.2 s | 522.8 s | 742.0 s |
 | InvokeIngestion | 3.8 s | 4.3 s | 4.2 s |
 | RunTransform | 234.3 s | 323.3 s | 511.6 s |
-| RunDbt (of which Athena queue) | 286.7 s (230.5 s) | 132.8 s (2.5 s) | 167.9 s (2.7 s) |
+| RunDbt (Athena queue time, summed over queries) | 286.7 s (230.5 s) | 132.8 s (2.5 s) | 167.9 s (2.7 s) |
 | RunServingQuery (Athena engine) | 56.3 s (5.0 s) | 62.3 s (3.1 s) | 58.3 s (3.2 s) |
 | Silver job executors | up to 16 (dynamic) | 1 × 1 GB | up to 16 (dynamic) |
 | Run cost | $0.29 | $0.10 | $0.37 |
@@ -93,12 +93,14 @@ at most that number.
   cost Spot node time for little gain.
 - **RunDbt's engine work is flat; its time was not.** Athena engine time
   was 57.6 s at 10M and 57.9 s at 1M (92.1 s at 100M, the larger gold
-  merge). The 1M run's 286.7 s is 230.5 s of Athena queue time, almost all
-  on two small dbt source tests that gate the gold models (63.7 s and
+  merge). The 1M run's `RunDbt` step took 286.7 s. Its queries also
+  spent 230.5 s in the Athena queue, a sum over the queries (they overlap), not
+  a part of the 286.7 s. Almost all of it was on two small dbt source tests that gate the gold models (63.7 s and
   132.6 s waiting, under 1.5 s running). dbt runs two threads and the
   data-quality workgroup was idle, so this was Athena capacity in
-  us-east-1, not our load. Every other run queued 1.9–5.4 s. Without it,
-  RunDbt would have taken about 145–150 s and the run about 440 s.
+  us-east-1, not our load. Every other run queued 1.9–5.4 s. The record has no per-query
+  timing, so it cannot say how much shorter RunDbt would have been without these
+  waits.
 - **SLOs held at every step.** Run latency 523–742 s against 30 min;
   serving-query engine time 3.1–5.0 s against 30 s; data quality passed
   everywhere.
@@ -143,7 +145,7 @@ in [8.10: the recorded 100M take](#810-the-recorded-100m-take).
 | **Spark bytes read** | Sum over executors of each executor's peak `metrics_executor_totalInputBytes_bytes_total` inside the run window, per `spark_app` | AMP (Prometheus), SigV4 query API | `cerberus-admin` (`aps:QueryMetrics`) |
 | **Spark shuffle bytes** | Same method with `metrics_executor_totalShuffleWrite_bytes_total` | AMP | `cerberus-admin` |
 | **Bytes stored** | Object count and bytes under bronze `payments/`, bronze `payments_bulk/` (and one generator `run_id`), silver `payments/`, and gold | S3 `ListObjectsV2`, a snapshot at collection time | `cerberus-admin` |
-| **Athena bytes and time** | Per state: query count, bytes scanned, bytes billed (each query billed at least 10 MB, rounded up to the MB), and the summed engine time and queue time (`engine_seconds`, `queue_seconds`; since 2026-10-15, back-filled into every record). Queue time is Athena waiting for capacity before a query starts, so a state's seconds minus its queue time is the part our work controls | `GetQueryExecution` for each query in the `cerberus_platform` workgroup submitted inside the state's window | `cerberus-admin` |
+| **Athena bytes and time** | Per state: query count, bytes scanned, bytes billed (each query billed at least 10 MB, rounded up to the MB), and the summed engine time and queue time (`engine_seconds`, `queue_seconds`; since 2026-10-15, back-filled into every record). Queue time is Athena waiting for capacity before a query starts, and it is summed over queries that can overlap, so it is not a part of the state's seconds and can be larger than them | `GetQueryExecution` for each query in the `cerberus_platform` workgroup submitted inside the state's window | `cerberus-admin` |
 | **Peak active series** | The highest count of series with a sample at any 15 s step during the run | AMP: `max_over_time(count({__name__=~".+"})[<run>:15s])` | `cerberus-admin` |
 | **Cost per million events** | Run cost ÷ (events processed ÷ 1M), where run cost = the day's non-Athena platform cost per EKS cluster-hour × run hours + the run's Athena billed cost | Cost Explorer, one request (see the cost method below) | `cerberus-admin` |
 | **Data quality** | Pass/fail per check across bronze → silver → gold, including the bronze → silver reconciliation ADR 0017 requires (see [Data-quality suite](#data-quality-suite)) | [`data_quality.py`](../observability/scale/data_quality.py): one Athena query per check, run by the collector | `cerberus-transform` |

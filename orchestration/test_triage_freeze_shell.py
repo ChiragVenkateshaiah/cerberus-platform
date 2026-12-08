@@ -90,6 +90,8 @@ def dev_run(**over):
         {"RUN_ID": "e1-dev-"},
         {"RUN_ID": "e1-dev-a b"},
         {"RUN_ID": None},
+        {"ROW": "tertiary"},
+        {"ROW": "primary;x"},
         {"MAX_USD": "0.60"},
         {"MAX_USD": "1.25"},
         {"MAX_USD": "0.5x"},
