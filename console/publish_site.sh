@@ -58,16 +58,37 @@ for f in "$DIR"/favicon.*.svg "$DIR"/img/*.svg; do
     --content-type "image/svg+xml" --cache-control "$IMMUTABLE"
 done
 
-# 5. The page goes last, so it never points at a file that is not there yet.
+# 5. The console page (19.1b): its hashed files first, its page after them and before the
+# landing page, so the landing link never leads to a page that is not there yet.
+for f in "$DIR"/console/console.*.css; do
+  [ -f "$f" ] || fail "no console/console.*.css in $DIR"
+  aws s3 cp "$f" "s3://$BUCKET/console/$(basename "$f")" "${S3_FLAGS[@]}" \
+    --content-type "text/css; charset=utf-8" --cache-control "$IMMUTABLE"
+done
+for f in "$DIR"/console/console.*.js; do
+  [ -f "$f" ] || fail "no console/console.*.js in $DIR"
+  aws s3 cp "$f" "s3://$BUCKET/console/$(basename "$f")" "${S3_FLAGS[@]}" \
+    --content-type "text/javascript; charset=utf-8" --cache-control "$IMMUTABLE"
+done
+for f in "$DIR"/console/explorer.*.json; do
+  [ -f "$f" ] || fail "no console/explorer.*.json in $DIR"
+  aws s3 cp "$f" "s3://$BUCKET/console/$(basename "$f")" "${S3_FLAGS[@]}" \
+    --content-type "application/json; charset=utf-8" --cache-control "$IMMUTABLE"
+done
+[ -f "$DIR/console/index.html" ] || fail "$DIR/console/index.html is missing"
+aws s3 cp "$DIR/console/index.html" "s3://$BUCKET/console/index.html" "${S3_FLAGS[@]}" \
+  --content-type "text/html; charset=utf-8" --cache-control "no-cache"
+
+# 6. The page goes last, so it never points at a file that is not there yet.
 aws s3 cp "$DIR/index.html" "s3://$BUCKET/index.html" "${S3_FLAGS[@]}" \
   --content-type "text/html; charset=utf-8" --cache-control "no-cache"
 
-# 6. One wildcard path (free within 1,000 a month); wait until it is done.
+# 7. One wildcard path (free within 1,000 a month); wait until it is done.
 INV="$(aws cloudfront create-invalidation --distribution-id "$DIST" --paths '/*' \
   --query 'Invalidation.Id' --output text)"
 aws cloudfront wait invalidation-completed --distribution-id "$DIST" --id "$INV"
 
-# 7. Delete stale builder-owned keys, after the invalidation.
+# 8. Delete stale builder-owned keys, after the invalidation.
 REMOTE="$(aws s3api list-objects-v2 --bucket "$BUCKET" --query 'Contents[].Key' --output json)"
 HAD_LIVE=0
 if [[ "$REMOTE" == *'"live.json"'* ]]; then HAD_LIVE=1; fi
@@ -78,7 +99,7 @@ if [ -n "$STALE" ]; then
   done <<<"$STALE"
 fi
 
-# 8. Checks against the public URL.
+# 9. Checks against the public URL.
 HDR="$(mktemp)"
 BODY="$(mktemp)"
 trap 'rm -f "$HDR" "$BODY"' EXIT
@@ -101,6 +122,29 @@ JS="$(grep -o 'site\.[0-9a-f]\{10\}\.js' "$BODY" | head -n 1 || true)"
 curl -fsS -D "$HDR" -o /dev/null "$URL/$JS"
 grep -qi '^cache-control:.*immutable' "$HDR" || fail "$JS is not immutable"
 grep -qi '^content-type:.*text/javascript' "$HDR" || fail "$JS is not text/javascript"
+
+# The console page (19.1b): the build id, then each hashed file it names.
+curl -fsS -D "$HDR" -o "$BODY" "$URL/console/index.html"
+grep -qi '^cache-control:.*no-cache' "$HDR" || fail "no no-cache header on $URL/console/index.html"
+grep -q "content=\"$BUILD_ID\"" "$BODY" || fail "the live console page is not build ${BUILD_ID:0:12}"
+
+CCSS="$(grep -o 'console\.[0-9a-f]\{10\}\.css' "$BODY" | head -n 1 || true)"
+[ -n "$CCSS" ] || fail "console/index.html names no stylesheet"
+curl -fsS -D "$HDR" -o /dev/null "$URL/console/$CCSS"
+grep -qi '^cache-control:.*immutable' "$HDR" || fail "console/$CCSS is not immutable"
+grep -qi '^content-type:.*text/css' "$HDR" || fail "console/$CCSS is not text/css"
+
+CJS="$(grep -o 'console\.[0-9a-f]\{10\}\.js' "$BODY" | head -n 1 || true)"
+[ -n "$CJS" ] || fail "console/index.html names no script"
+curl -fsS -D "$HDR" -o /dev/null "$URL/console/$CJS"
+grep -qi '^cache-control:.*immutable' "$HDR" || fail "console/$CJS is not immutable"
+grep -qi '^content-type:.*text/javascript' "$HDR" || fail "console/$CJS is not text/javascript"
+
+CJSON="$(grep -o 'explorer\.[0-9a-f]\{10\}\.json' "$BODY" | head -n 1 || true)"
+[ -n "$CJSON" ] || fail "console/index.html names no data file"
+curl -fsS -D "$HDR" -o /dev/null "$URL/console/$CJSON"
+grep -qi '^cache-control:.*immutable' "$HDR" || fail "console/$CJSON is not immutable"
+grep -qi '^content-type:.*application/json' "$HDR" || fail "console/$CJSON is not application/json"
 
 if [ "$HAD_LIVE" -eq 1 ]; then
   aws s3api head-object --bucket "$BUCKET" --key live.json >/dev/null || fail "live.json is gone"
