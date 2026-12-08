@@ -10,6 +10,7 @@ the owner's laptop only. CI never runs it.
         --max-usd 1.25 --allow-higher-cap --profile-id <id> --region <region>
     ... --repeat                       # the temperature-0 repeat on 5 windows
     ... --limit 2                      # only the first 2 pending windows (1 to 8; dev runs only)
+    ... --row secondary                # the second model row (first pass only, see below)
 
 What is stored: one record per window in ~/.cerberus/e1-answers/<run_id>/<window_id>.json (the
 repeat in a `repeat/` folder): status, the parsed answer, the tool transcript and the token
@@ -27,11 +28,27 @@ without the bucket variable refuses to start (fail closed, before any AWS call).
 
 FREEZE GATE (18.8 PR C): run ids that start with `e1-dev-` are the dev runs: always allowed, the
 gate only prints the freeze status. Any other run id is the sealed run: a live call needs
-FROZEN.json in state `frozen`, a fresh recompute equal to it, and --profile-id and --region equal
-to the first model row. Otherwise the run exits 2 with fixed text, before any client call and
+FROZEN.json in state `frozen`, a fresh recompute equal to it, the chosen row (--row, default
+primary) listed in it, and --profile-id and --region equal to that row's entry. Otherwise the
+run exits 2 with fixed text, before any client call and
 before any ledger write. --repeat and --limit are for dev run ids only. A dry run only prints
 the status. The gate trusts the `state` field and does not check the git tag: the CI tag check
 (orchestration/check_freeze_tag.sh) is the lock, and it binds only after the tag exists.
+
+SECOND MODEL ROW (ADR 0032 amendment 2026-12-07): `--row primary|secondary` (default primary).
+The primary records stay in ~/.cerberus/e1-answers/<run_id>/. The secondary row writes to
+~/.cerberus/e1-answers/<run_id>/row-secondary/, so the two rows never share a record. The
+secondary row is the first pass only: --repeat is refused. Its run cap is at most $1.00 (a
+higher --max-usd is refused). The same prompt, tools, scorer and windows are used. A stopped
+secondary row keeps the rule above: a window with a stopped record, or with no record, is a miss
+(triage_report.fill_missing makes a stopped record, "not_run", for a window that never ran).
+The Ergo smoke on e1-dev-* windows before the freeze needs no listing in FROZEN.json. The monthly
+ceiling is live.ceiling_for(month): $3 for 2026-12 and $2 for any other month.
+PRICES AND CAP: a sealed run takes price_in, price_out and premium from the FROZEN.json row
+of --row, and its cap is the smaller of --max-usd and the row's max_usd (the run prints a
+clamp line). A --price-* flag that differs from the row is refused. A dev run keeps the
+Haiku defaults for the primary row; --row secondary on a dev id needs all three --price-*
+flags given (the Haiku defaults are refused).
 
 Exit code: 0 on a dry run or a complete live run, 1 when the run stopped early, 2 on a bad
 argument or setup (fail closed).
@@ -61,14 +78,17 @@ SCHEMA = 1
 REPEAT_DIR = "repeat"
 DEV_PREFIX = "e1-dev-"
 MAX_LIMIT = 8
+ROWS = ("primary", "secondary")
+ROW_DIR = {"secondary": "row-secondary"}  # the primary has no sub folder (its path is unchanged)
 
 
 class ToolsUnavailable(RuntimeError):
     """The Athena tools cannot start (no bucket variable, no role). A live run refuses to start."""
 
 
-def answers_dir(run_id, env=None):
-    return live.ai_home(env) / "e1-answers" / triage_windows.check_run_id(run_id)
+def answers_dir(run_id, env=None, row="primary"):
+    base = live.ai_home(env) / "e1-answers" / triage_windows.check_run_id(run_id)
+    return base / ROW_DIR[row] if row in ROW_DIR else base
 
 
 def is_dev(run_id):
@@ -98,7 +118,7 @@ def freeze_gate(run_id, args, root=None):
             return line, "the prompt is not frozen (state is not frozen)"
         if freeze.drift(doc, root):
             return line, "the frozen hashes do not match the files (drift)"
-        freeze.check_profile(doc, args.profile_id, args.region)
+        freeze.check_profile(doc, args.profile_id, args.region, args.row)
     except freeze.FreezeError as exc:
         return line, str(exc)
     return line, None
@@ -142,11 +162,13 @@ def make_record(window, outcome, cost):
     }
 
 
-def plan_text(todo, total, prices, cap, spent, ledger, repeat):
+def plan_text(todo, total, prices, cap, spent, ledger, repeat, ceiling=None, row="primary"):
+    ceiling = live.MONTHLY_CEILING_USD if ceiling is None else ceiling
     worst = worst_case_usd(prices)
     return "\n".join(
         [
             "triage_run: DRY RUN (no call made, no boto3, no STS)",
+            *([f"  row: {row} (first pass only; not the E1 result)"] if row != "primary" else []),
             f"  windows: {total}; to run now: {len(todo)}"
             f"{' (the repeat set)' if repeat else ''}; already recorded: {total - len(todo)}",
             f"  per window: at most {triage_loop.MAX_CALLS} model calls, "
@@ -154,7 +176,7 @@ def plan_text(todo, total, prices, cap, spent, ledger, repeat):
             f"  worst case: ${worst:.4f} each, ${worst * len(todo):.4f} for this run",
             f"  prices (UNVERIFIED): ${prices.price_in:g} in and ${prices.price_out:g} out per "
             f"million tokens, +{prices.premium:.0%} Bedrock premium",
-            f"  run cap: ${cap:.2f}; monthly ceiling: ${live.MONTHLY_CEILING_USD:.2f}; "
+            f"  run cap: ${cap:.2f}; monthly ceiling: ${ceiling:.2f}; "
             f"spent this month (ledger): ${spent:.4f}",
             f"  ledger: {live.tilde(ledger)}",
             f"  {live.UNVERIFIED_NOTE}",
@@ -174,13 +196,66 @@ def parse_args(argv):
     parser.add_argument(
         "--limit", type=int, default=None, help="dev runs: only the first N windows"
     )
+    parser.add_argument("--row", choices=ROWS, default="primary", help="the model row")
     parser.add_argument("--profile-id", default=None, help="the inference profile id")
     parser.add_argument("--region", default=None, help="the Bedrock source region")
     parser.add_argument("--role-name", default=ROLE_NAME)
-    parser.add_argument("--price-in", type=float, default=live.DEFAULT_PRICE_IN)
-    parser.add_argument("--price-out", type=float, default=live.DEFAULT_PRICE_OUT)
-    parser.add_argument("--premium", type=float, default=live.DEFAULT_PREMIUM)
+    # None means "not given": a sealed run takes the prices from the FROZEN.json row
+    parser.add_argument("--price-in", type=float, default=None)
+    parser.add_argument("--price-out", type=float, default=None)
+    parser.add_argument("--premium", type=float, default=None)
     return parser.parse_args(argv)
+
+
+def _freeze_module():
+    try:
+        from . import freeze
+    except ImportError:  # rtr_tools needs transform/rtr
+        raise live.LiveError(
+            "the freeze module is unavailable (put transform/rtr on PYTHONPATH)"
+        ) from None
+    return freeze
+
+
+def resolve_prices(args, run_id, cap, root=None, strict=True):
+    """(Prices, cap) of the run.
+
+    A sealed run (a run id that is not e1-dev-*) takes price_in, price_out, premium and the cap
+    from the FROZEN.json row chosen by --row: the cap is the smaller of --max-usd and the row's
+    max_usd, and a --price-* flag that differs from the row is refused. A dev run keeps the
+    Haiku planner defaults for the primary row; the secondary row needs all three prices given
+    (no Haiku defaults). `strict` False (a dry run) falls back to the flags and the defaults when
+    the row cannot be read.
+    """
+    given = (args.price_in, args.price_out, args.premium)
+    defaults = (live.DEFAULT_PRICE_IN, live.DEFAULT_PRICE_OUT, live.DEFAULT_PREMIUM)
+    if is_dev(run_id):
+        if args.row == "secondary" and None in given:
+            raise live.LiveError(
+                "--row secondary needs explicit --price-in, --price-out and --premium"
+                " (the Haiku defaults are refused)"
+            )
+        return live.Prices(
+            *(d if g is None else g for g, d in zip(given, defaults, strict=True))
+        ), cap
+    try:
+        freeze = _freeze_module()
+        root = freeze.ROOT if root is None else root
+        model = freeze.row_entry(freeze.load(root), args.row)
+        row = (model["price_in"], model["price_out"], model["premium"])
+        if None in row or model["max_usd"] is None:
+            raise freeze.FreezeError("this model row is not set")
+    except (live.LiveError, ValueError):  # FreezeError is a ValueError
+        if strict:
+            raise
+        return live.Prices(
+            *(d if g is None else g for g, d in zip(given, defaults, strict=True))
+        ), cap
+    if any(g is not None and g != r for g, r in zip(given, row, strict=True)):
+        raise live.LiveError(
+            "--price-in, --price-out and --premium must equal the FROZEN.json row (or be left out)"
+        )
+    return live.Prices(*row), min(cap, float(model["max_usd"]))
 
 
 def default_tools(run_id, env=None, athena_factory=None):
@@ -218,10 +293,13 @@ def main(argv=None, *, client_factory=None, tools_factory=None, env=None, now=No
         check_limit(args.limit)
         if not is_dev(run_id) and (args.repeat or args.limit is not None):
             raise live.LiveError("--repeat and --limit are for e1-dev-* run ids only")
+        if args.row == "secondary" and args.repeat:
+            raise live.LiveError("--repeat is refused for the secondary row (first pass only)")
         windows = triage_windows.load_windows(run_id, home=live.ai_home(env))
         cap = live.check_cap(args)
-        prices = live.Prices(args.price_in, args.price_out, args.premium)
-        directory = answers_dir(run_id, env)
+        if args.row == "secondary" and cap > _freeze_module().SECONDARY_MAX_USD:
+            raise live.LiveError("--max-usd above $1.00 is refused for the secondary row")
+        directory = answers_dir(run_id, env, args.row)
         if args.repeat:
             only = set(triage_windows.repeat_ids(windows))
             missing = [w for w in only if not (directory / f"{w}.json").exists()]
@@ -234,11 +312,13 @@ def main(argv=None, *, client_factory=None, tools_factory=None, env=None, now=No
         if args.limit is not None:
             todo = todo[: args.limit]
         month = now().strftime("%Y-%m")
+        ceiling = live.ceiling_for(month)
         spent = live.month_total(ledger_path, month)
+        total = len(only or windows)
         if not args.live:
-            print(
-                plan_text(todo, len(only or windows), prices, cap, spent, ledger_path, args.repeat)
-            )
+            prices, cap = resolve_prices(args, run_id, cap, root, strict=False)
+            shape = (todo, total, prices, cap, spent, ledger_path, args.repeat)
+            print(plan_text(*shape, ceiling, args.row))
             print("  " + freeze_gate(run_id, args, root)[0])
             if not Path(ledger_path).exists():
                 print("  ledger missing: a live run needs --init-ledger (nothing created now)")
@@ -249,11 +329,16 @@ def main(argv=None, *, client_factory=None, tools_factory=None, env=None, now=No
         print(status)
         if refusal:
             raise live.LiveError(refusal)
+        asked = cap
+        prices, cap = resolve_prices(args, run_id, cap, root)
+        if cap < asked:
+            print(f"run cap clamped to the row max_usd (${cap:.2f})")
+        shape = (todo, total, prices, cap, spent, ledger_path, args.repeat)
         check_profile_id(args.profile_id)
         check_region(args.region)
         if live.kill_switch_on(kill_file, env):
             raise live.LiveError("the kill switch is on (.ai-off or CERBERUS_AI_OFF): no call made")
-        if spent >= live.MONTHLY_CEILING_USD:
+        if spent >= ceiling:
             raise live.LiveError("the monthly ceiling is already reached: no call made")
         tools = tools_factory(run_id) if tools_factory else default_tools(run_id, env)
         if not Path(ledger_path).exists():
@@ -272,7 +357,7 @@ def main(argv=None, *, client_factory=None, tools_factory=None, env=None, now=No
         except BedrockError as exc:
             print(f"triage run refused: {exc}", file=sys.stderr)
             return 2
-        print(plan_text(todo, len(only or windows), prices, cap, spent, ledger_path, args.repeat))
+        print(plan_text(*shape, ceiling, args.row))
         return _live_run(todo, client, tools, prices, cap, ledger_path, kill_file, directory,
                          env, now, run_id)  # fmt: skip
     finally:
@@ -291,7 +376,7 @@ def _live_run(
             elif run_cost + worst > cap:
                 stop = "run_cap"
             elif live.month_total(ledger_path, now().strftime("%Y-%m")) + worst > (
-                live.MONTHLY_CEILING_USD
+                live.ceiling_for(now().strftime("%Y-%m"))
             ):
                 stop = "monthly_ceiling"
             if stop:

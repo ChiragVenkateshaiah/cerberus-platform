@@ -99,7 +99,7 @@ def test_the_gates_refuse_and_nothing_is_called(home, what, capsys):
                 "sweep_id": "x",
                 "case_id": "c",
                 "kind": "reserve",
-                "cost_usd": live.MONTHLY_CEILING_USD,
+                "cost_usd": live.ceiling_for("2026-12"),
             },  # fmt: skip
         )
     code, client, _ = run(home, finding, turns=[])

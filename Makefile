@@ -155,7 +155,7 @@ triage-tools-check: ## OWNER-RUN, READ-ONLY (STS assume-role, Athena): run the 5
 # 18.8 PR C: the prompt freeze (agents/triage/FROZEN.json) and the dev run. Only triage-freeze-check
 # runs in verify and CI. The others are owner-run. No shell text below uses make's dollar-paren
 # expansion (a test greps for it): the guards read the environment with case and test.
-.PHONY: triage-freeze-check triage-freeze-regen triage-freeze triage-dev-run triage-dev-report
+.PHONY: triage-freeze-check triage-freeze-regen triage-freeze triage-dev-run triage-dev-report triage-report
 triage-freeze-check: ## OFFLINE, no AWS: FROZEN.json equals a fresh hash of the prompt, tools, loop, scorer, params and models (exit 1 on drift); also run in make verify and CI
 	@PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 python -m triage.freeze --check
 
@@ -166,10 +166,11 @@ triage-freeze: ## OFFLINE, owner: set FROZEN.json to frozen after a clean check 
 	@test -z "$$(git status --porcelain)" || { echo "triage-freeze: the git tree is not clean (commit FROZEN.json first)"; exit 1; }
 	@PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 python -m triage.freeze --freeze
 
-triage-dev-run: ## OWNER-RUN (AWS Bedrock and Athena, costs money): the dev run of RUN_ID=e1-dev-<n>; dry run unless LIVE=1; needs LIMIT (1 to 8), MAX_USD (at most 0.50), TRIAGE_PROFILE_ID, TRIAGE_REGION, KELVORA_ATHENA_RESULTS_BUCKET; INIT_LEDGER=1 creates the ledger
+triage-dev-run: ## OWNER-RUN (AWS Bedrock and Athena, costs money): the dev run of RUN_ID=e1-dev-<n>; dry run unless LIVE=1; optional ROW=primary|secondary (default primary; the Ergo smoke is ROW=secondary), needs LIMIT (1 to 8), MAX_USD (at most 0.50), TRIAGE_PROFILE_ID, TRIAGE_REGION, KELVORA_ATHENA_RESULTS_BUCKET; INIT_LEDGER=1 creates the ledger
 	@case "$$RUN_ID" in e1-dev-?*) ;; *) echo "triage-dev-run: RUN_ID must start with e1-dev-"; exit 1;; esac
 	@case "$$RUN_ID" in *[!A-Za-z0-9_-]*) echo "triage-dev-run: invalid RUN_ID (letters, digits, _ and -, max 64)"; exit 1;; esac
 	@test $${#RUN_ID} -le 64 || { echo "triage-dev-run: invalid RUN_ID (letters, digits, _ and -, max 64)"; exit 1; }
+	@ROW="$${ROW:-primary}"; case "$$ROW" in primary|secondary) ;; *) echo "triage-dev-run: ROW must be primary or secondary"; exit 1;; esac
 	@case "$$LIMIT" in [1-8]) ;; *) echo "triage-dev-run: LIMIT must be one digit from 1 to 8"; exit 1;; esac
 	@case "$$MAX_USD" in 0.[0-9]*) ;; *) echo "triage-dev-run: MAX_USD must look like 0.25 (at most 0.50)"; exit 1;; esac
 	@case "$$MAX_USD" in *[!0-9.]*|*.*.*) echo "triage-dev-run: MAX_USD must be a plain number"; exit 1;; esac
@@ -177,7 +178,13 @@ triage-dev-run: ## OWNER-RUN (AWS Bedrock and Athena, costs money): the dev run 
 	@test -n "$$TRIAGE_PROFILE_ID" || { echo "triage-dev-run: set TRIAGE_PROFILE_ID"; exit 1; }
 	@test -n "$$TRIAGE_REGION" || { echo "triage-dev-run: set TRIAGE_REGION"; exit 1; }
 	@test -n "$$KELVORA_ATHENA_RESULTS_BUCKET" || { echo "triage-dev-run: set KELVORA_ATHENA_RESULTS_BUCKET"; exit 1; }
-	@FLAGS=""; test "$$LIVE" = 1 && FLAGS="--live"; test "$$INIT_LEDGER" = 1 && FLAGS="$$FLAGS --init-ledger"; awk -v m="$$MAX_USD" 'BEGIN { exit !(m + 0 > 0.25) }' && FLAGS="$$FLAGS --allow-higher-cap"; PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 --with boto3 python -m triage.triage_run --run-id "$$RUN_ID" --limit "$$LIMIT" --max-usd "$$MAX_USD" --profile-id "$$TRIAGE_PROFILE_ID" --region "$$TRIAGE_REGION" $$FLAGS
+	@FLAGS=""; test "$$LIVE" = 1 && FLAGS="--live"; test "$$INIT_LEDGER" = 1 && FLAGS="$$FLAGS --init-ledger"; awk -v m="$$MAX_USD" 'BEGIN { exit !(m + 0 > 0.25) }' && FLAGS="$$FLAGS --allow-higher-cap"; PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 --with boto3 python -m triage.triage_run --run-id "$$RUN_ID" --row "$${ROW:-primary}" --limit "$$LIMIT" --max-usd "$$MAX_USD" --profile-id "$$TRIAGE_PROFILE_ID" --region "$$TRIAGE_REGION" $$FLAGS
+
+triage-report: ## OFFLINE, no AWS, no model: score the records of RUN_ID=<id> against TRUTH=<its truth file> and print the report; a row-secondary/ records folder gives the two-row report (never-run windows are misses); BASELINES=<json> and OUT=<dir> are optional
+	@case "$$RUN_ID" in ""|*[!A-Za-z0-9._-]*) echo "triage-report: invalid RUN_ID (letters, digits, . _ and -, max 64)"; exit 1;; esac
+	@test $${#RUN_ID} -le 64 || { echo "triage-report: invalid RUN_ID (letters, digits, . _ and -, max 64)"; exit 1;; }
+	@test -f "$$TRUTH" || { echo "triage-report: set TRUTH=<an existing truth file>"; exit 1; }
+	@PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 python -m triage.triage_report --run-id "$$RUN_ID" --truth "$$TRUTH" $${BASELINES:+--baselines "$$BASELINES"} $${OUT:+--out-dir "$$OUT"}
 
 triage-dev-report: ## OFFLINE, no AWS: counts only (no transcript) of the dev run RUN_ID=e1-dev-<n> against TRUTH=<its truth file>; EXPORT=<dir> also copies the guarded dev sample
 	@case "$$RUN_ID" in e1-dev-?*) ;; *) echo "triage-dev-report: RUN_ID must start with e1-dev-"; exit 1;; esac
