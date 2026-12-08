@@ -115,7 +115,7 @@ def test_a_changed_model_field_changes_only_models_and_freeze_hash(tmp_path):
 
 def test_a_second_model_row_changes_only_models_and_freeze_hash(tmp_path):
     root, doc = base(tmp_path)
-    second = {**GOOD_MODEL, "row": "ergo", "profile_id": "us.vendor.other-v1:0"}
+    second = {**GOOD_MODEL, "row": "secondary", "profile_id": "us.vendor.other-v1:0"}
     fresh = freeze.compute(root, models=[GOOD_MODEL, second])
     assert changed(doc, fresh) == {"models", "freeze_hash"}
     assert fresh["files"] == doc["files"] and fresh["models"][0] == GOOD_MODEL
@@ -264,6 +264,7 @@ NEW_TARGETS = (
     "triage-freeze",
     "triage-dev-run",
     "triage-dev-report",
+    "triage-report",
 )
 
 

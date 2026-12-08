@@ -7,7 +7,8 @@ run (any run id that does not start with `e1-dev-`) refuses to start unless the 
 
 TRUST LIMIT: the local gate trusts the `state` field and does not look at the git tag. A hand-set
 `frozen` opens the gate only on a complete, consistent file (hashes equal a fresh recompute, no
-placeholder, profile and region equal to the first model row). The real lock is the CI tag check
+placeholder, profile and region equal to the entry of the chosen row). The real lock is the CI
+tag check
 (orchestration/check_freeze_tag.sh): it compares FROZEN.json with the `e1-prompt-freeze` tag, and
 it starts to bind only after that tag exists.
 
@@ -38,15 +39,34 @@ The `files` map (path -> file hash) is for diagnosis only; the hashes above deci
 model row changes only `hashes.models` and `freeze_hash`. `window_pad_min` (60 minutes, the
 disclosed and fixed window padding) is a top-level copy of the pad_min constant.
 
-A model row holds: row, profile_id, model_id, source_region, routed_regions, price_in,
-price_out, premium, max_usd. While a field still holds its placeholder (text "UNSET", an empty
-routed_regions list, a null number) `--freeze` refuses and the sealed gate refuses.
+Only the row names `primary` and `secondary` are allowed. A model row holds: row, profile_id,
+model_id, source_region, routed_regions, price_in, price_out, premium, max_usd.
+While a field still holds its placeholder (text "UNSET", an empty routed_regions list, a null
+number) `--freeze` refuses (in any row) and the sealed gate refuses.
+
+THE SECONDARY ROW (ADR 0032 amendment 2026-12-07, a second model row, Amazon Ergo). The owner adds
+it BY HAND to the `models` list of a draft FROZEN.json, as a second element after `primary`, then
+runs `make triage-freeze-regen`. No command adds it. Fields of the row `secondary`:
+- row: the text `secondary`.
+- profile_id: starts with `us.`; a `global.` id is refused.
+- model_id: the foundation-model id read from the profile's model ARNs (never derived).
+- source_region: `ca-central-1` or `us-east-1`.
+- routed_regions: a list; each entry matches ^(us|ca)-[a-z]+-[0-9]$; any other Region is refused.
+- price_in, price_out: USD per million tokens, from the Bedrock price list.
+- premium: the Bedrock premium as a fraction (0.1 is 10%).
+- max_usd: the run cap of the row, above 0 and at most 1.00.
+`check`, `regen` and `freeze` all enforce these rules, so a bad row stops the file from loading
+(exit 2). A file with only the row `primary` hashes exactly as before: the hashes cover the list as
+it is, so a second row changes only hashes.models and freeze_hash. If the profile is unknown at
+the freeze, leave the row out: a row is never added after the freeze.
 """
 
 import argparse
 import hashlib
 import json
+import math
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -77,6 +97,12 @@ MODEL_STR_KEYS = ("row", "profile_id", "model_id", "source_region")
 MODEL_NUM_KEYS = ("price_in", "price_out", "premium", "max_usd")
 MODEL_KEYS = {*MODEL_STR_KEYS, "routed_regions", *MODEL_NUM_KEYS}
 
+# The secondary row (ADR 0032 amendment 2026-12-07): the rules the file must keep.
+PRIMARY, SECONDARY = "primary", "secondary"
+SECONDARY_SOURCE_REGIONS = ("ca-central-1", "us-east-1")
+ROUTED_REGION_RE = re.compile(r"^(us|ca)-[a-z]+-[0-9]$")
+SECONDARY_MAX_USD = 1.00
+
 
 class FreezeError(ValueError):
     """FROZEN.json is missing or malformed, or an action is refused. The text is fixed."""
@@ -106,7 +132,7 @@ def _file_hashes(root, rels):
     return {rel: _file_hash(root, rel) for rel in rels}
 
 
-def placeholder_model(row="primary"):
+def placeholder_model(row=PRIMARY):
     """A model row with every field unset. `--freeze` refuses it."""
     return {
         "row": row,
@@ -130,6 +156,31 @@ def is_placeholder(model):
     return any(model.get(k) is None for k in MODEL_NUM_KEYS)
 
 
+def _num(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def check_secondary(model):
+    """FreezeError unless the row `secondary` keeps the amendment rules. A field that still holds
+    its placeholder is skipped here: `--freeze` and the sealed gate refuse a placeholder."""
+    pid = model["profile_id"]
+    if pid != PLACEHOLDER and not (isinstance(pid, str) and pid.startswith("us.")):
+        raise FreezeError("the secondary profile id must start with us. (global. is refused)")
+    if model["source_region"] not in (PLACEHOLDER, *SECONDARY_SOURCE_REGIONS):
+        raise FreezeError("the secondary source region must be ca-central-1 or us-east-1")
+    for region in model["routed_regions"]:
+        if not isinstance(region, str) or not ROUTED_REGION_RE.fullmatch(region):
+            raise FreezeError("a secondary routed region is not a us-* or ca-* region")
+    for key in MODEL_NUM_KEYS:
+        if model[key] is not None and not _num(model[key]):
+            raise FreezeError(f"the secondary {key} must be a number")
+    cap = model["max_usd"]
+    if cap is not None and not 0 < cap <= SECONDARY_MAX_USD:
+        raise FreezeError(
+            f"the secondary max_usd must be above 0 and at most {SECONDARY_MAX_USD:.2f}"
+        )
+
+
 def check_models(models):
     """The models list, or FreezeError when it is not a non-empty list of well-formed rows."""
     if not isinstance(models, list) or not models:
@@ -140,9 +191,19 @@ def check_models(models):
             raise FreezeError("a model row has the wrong keys")
         if not isinstance(model["routed_regions"], list):
             raise FreezeError("routed_regions must be a list")
+        if model["row"] not in (PRIMARY, SECONDARY):
+            raise FreezeError("a model row name must be primary or secondary")
         if model["row"] in rows:
             raise FreezeError("a model row name is repeated")
         rows.add(model["row"])
+        for key in MODEL_NUM_KEYS:
+            value = model[key]
+            if value is not None and not (_num(value) and math.isfinite(value) and value >= 0):
+                raise FreezeError(
+                    f"the {model['row']} row {key} must be null or a finite number of 0 or more"
+                )
+        if model["row"] == SECONDARY:
+            check_secondary(model)
     return models
 
 
@@ -284,11 +345,19 @@ def freeze(root=ROOT):
     return doc
 
 
-def check_profile(doc, profile_id, region):
-    """FreezeError unless `profile_id` and `region` are those of the first model row."""
-    model = doc["models"][0]
+def row_entry(doc, row=PRIMARY):
+    """The model dict of `row`. FreezeError when the row is not listed."""
+    model = next((m for m in doc["models"] if m["row"] == row), None)
+    if model is None:
+        raise FreezeError("this model row is not listed in FROZEN.json")
+    return model
+
+
+def check_profile(doc, profile_id, region, row=PRIMARY):
+    """FreezeError unless `row` is listed and `profile_id` and `region` are that row's entry."""
+    model = row_entry(doc, row)
     if is_placeholder(model):
-        raise FreezeError("the first model row is not set")
+        raise FreezeError("this model row is not set")
     if profile_id != model["profile_id"] or region != model["source_region"]:
         raise FreezeError("the profile id or region is not the frozen one")
 

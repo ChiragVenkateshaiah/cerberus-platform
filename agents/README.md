@@ -130,7 +130,8 @@ PYTHONPATH=agents:console python -m agent_eval.live --live --max-usd 0.25 --prof
 ```
 
 - `--live` and `--max-usd N` are both needed. A cap above $0.25 also needs `--allow-higher-cap`.
-  The monthly ceiling of $2 (ADR 0025 decision 7) still applies.
+  The monthly ceiling of $2 (ADR 0025 decision 7) still applies, except 2026-12, which has $3
+  (`live.ceiling_for(month)`, ADR 0032 amendment 2026-12-07). The $1.25 sweep cap is for Haiku only.
 - `--profile-id` has no default. The code assumes the role `cerberus-ops-agent` through STS with
   your own session. The role ARN is built at run time and is never stored or printed.
 - Converse, region us-east-1, temperature 0, maxTokens 600, botocore
@@ -248,3 +249,42 @@ Five aggregate-only tools on the gold table `kelvora.fct_rtr_payments`, one Athe
 - `make triage-tools-check RUN_ID=<id> FROM=<t> TO=<t>`: OWNER-RUN and READ-ONLY. It runs the five
   tools once through the real role and prints only shapes and sizes. It is not in `make verify` or
   any workflow. Run it before the dev run: it proves the SQL on Athena (the offline tests cannot).
+
+### The second model row (ADR 0032 amendment 2026-12-07, 18.8 PR C step E)
+
+A pre-registered second row (Amazon Ergo) beside the primary Haiku row. Haiku decides pass or miss;
+the second row is scored on the same bar and is "secondary, not the E1 result".
+
+- Add the row BY HAND to a draft `agents/triage/FROZEN.json`, as a second element of `models` after
+  `primary`, then run `make triage-freeze-regen`. No command adds it. Fields: `row` (`secondary`),
+  `profile_id` (starts with `us.`; `global.` is refused), `model_id` (read from the profile's model
+  ARNs, never derived), `source_region` (`ca-central-1` or `us-east-1`), `routed_regions` (each
+  matches `^(us|ca)-[a-z]+-[0-9]$`), `price_in`, `price_out`, `premium`, `max_usd` (at most 1.00).
+  `--check`, `--regen` and `--freeze` enforce these rules; `--freeze` refuses a placeholder in any
+  row. A primary-only file hashes as before; a second row changes only `hashes.models` and
+  `freeze_hash`. If the profile is unknown at the freeze, leave the row out (it is never added later).
+- `triage_run --row primary|secondary` (default `primary`). After the freeze a sealed run refuses a
+  row that is not in `FROZEN.json`, and a profile id or region that is not that row's entry (exit 2,
+  before any client call or ledger write). Dev run ids (`e1-dev-*`) are always allowed, so the Ergo
+  smoke works before the freeze: `make triage-dev-run ROW=secondary ...` (or `ARGS="--row
+  secondary ..."` on `make triage-run`).
+- The secondary row is the first pass only: `--repeat` is refused, and `--max-usd` above $1.00 is
+  refused. For a SEALED run (a run id that is not `e1-dev-*`) the prices and the cap come from the
+  `FROZEN.json` row of `--row`: `price_in`, `price_out` and `premium` are taken from it (a differing
+  `--price-*` flag is refused), and the cap is the smaller of `--max-usd` and the row's `max_usd`
+  (the run prints a clamp line). A dev run keeps the Haiku planner defaults for the primary row;
+  `--row secondary` on a dev id needs all three `--price-*` flags (the Haiku defaults are refused).
+  The primary row still needs `--allow-higher-cap` above $0.25. Only the row names `primary` and
+  `secondary` are allowed in the file.
+- Records: primary `~/.cerberus/e1-answers/<run_id>/` (unchanged); secondary
+  `~/.cerberus/e1-answers/<run_id>/row-secondary/`.
+- `triage_report.two_row_markdown` and `two_row_json` build the two-row report (new code; the
+  single-row report and `docs/eval/triage-frozen-report.{md,json}` are unchanged).
+  `python -m triage.triage_report --run-id <id> --truth <file>` (or `make triage-report RUN_ID=<id>
+  TRUTH=<file>`, offline, optional `BASELINES` and `OUT`) is the entry point: with no records in
+  `row-secondary/` it prints the single-row report (a missing primary record is an error); with
+  records there it prints the two-row report and fills a never-run window of either row as
+  stopped, a miss. Score only after both rows have run (ADR 0032 amendment).
+  `triage_report.fill_missing` turns a window with no record into a `stopped` record (`not_run`),
+  so a stopped row is published as stopped, each remaining window a miss.
+

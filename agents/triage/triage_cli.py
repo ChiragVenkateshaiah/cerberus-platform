@@ -49,7 +49,7 @@ def _investigate(finding, env, tools_factory, client_factory, now):
     prices = live.Prices()
     worst = round(triage_run.worst_case_usd(prices), 6)
     month = now().strftime("%Y-%m")
-    if live.month_total(ledger, month) + worst > live.MONTHLY_CEILING_USD:
+    if live.month_total(ledger, month) + worst > live.ceiling_for(month):
         return f"the monthly ceiling would break. {NOTHING}"
     tools = tools_factory(run_id) if tools_factory else triage_run.default_tools(run_id, env)
     client = (client_factory or triage_run.default_client)(profile_id, region, ROLE_NAME)
