@@ -270,6 +270,22 @@ never fail the check. Only PRs named in Phases.md appear here.
 | 19.4 Optional native wrapper (needs its own amendment; not planned) |  | - | - | - | - |
 | 19.5 Well-Architected pass + ADR |  | - | - | - | - |
 
+## Phase 20 — Cerberus Incident Replay Lab (Platform Ops pack)
+
+| Subtask | Done | ADR | Plan | PR | Runs |
+| --- | --- | --- | --- | --- | --- |
+| 20.0 ADR 0036 and plan (3 h) |  | [0036](adr/0036-cerberus-product-ops-packs-incident-lab.md) Cerberus as one product: two packs, agent roles with limits and an Incident Replay Lab | - | - | - |
+| 20.1 Source pass and scenario cards (3 h) |  | - | - | - | - |
+| 20.2 `cerberus_core` with parity and closure tests (6 h; Opus security pass on masking and validator) |  | - | - | - | - |
+| 20.3 Connectors and RBAC YAML (8 h; Opus pass; local `kubectl auth can-i` matrix) |  | - | - | - | - |
+| 20.4 Lab harness and scenario 1, drift (8 h; truth hash) |  | - | - | - | - |
+| 20.5 Scenarios 2 and 3 (10 h) |  | - | - | - | - |
+| 20.6 Role 6 loop offline and injection suite (8 h; Opus pass) |  | - | - | - | - |
+| 20.7 Pre-registration, freeze, owner live run, report with the miss (4 h) |  | - | - | - | - |
+| 20.8 Console L1: hero "Replay a real outage", incident library, one-mode player (12 h) |  | - | - | - | - |
+| 20.9 Console L2: side by side, after the L1 exit (8 h) |  | - | - | - | - |
+| 20.10 Well-Architected pass + ADR (3 h) |  | - | - | - | - |
+
 ## ADRs
 
 | ADR | Status | Accepted | Plan |

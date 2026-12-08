@@ -101,6 +101,11 @@
       "number": 19,
       "title": "Cerberus Console v2",
       "status": "in progress"
+    },
+    {
+      "number": 20,
+      "title": "Cerberus Incident Replay Lab (Platform Ops pack)",
+      "status": "planned"
     }
   ],
   "subtasks": [
@@ -2760,6 +2765,151 @@
       "id": "19.5",
       "phase": 19,
       "title": "Well-Architected pass + ADR",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.0",
+      "phase": 20,
+      "title": "ADR 0036 and plan (3 h)",
+      "checked": false,
+      "links": {
+        "adr": [
+          "0036"
+        ],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.1",
+      "phase": 20,
+      "title": "Source pass and scenario cards (3 h)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.2",
+      "phase": 20,
+      "title": "`cerberus_core` with parity and closure tests (6 h; Opus security pass on masking and validator)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.3",
+      "phase": 20,
+      "title": "Connectors and RBAC YAML (8 h; Opus pass; local `kubectl auth can-i` matrix)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.4",
+      "phase": 20,
+      "title": "Lab harness and scenario 1, drift (8 h; truth hash)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.5",
+      "phase": 20,
+      "title": "Scenarios 2 and 3 (10 h)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.6",
+      "phase": 20,
+      "title": "Role 6 loop offline and injection suite (8 h; Opus pass)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.7",
+      "phase": 20,
+      "title": "Pre-registration, freeze, owner live run, report with the miss (4 h)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.8",
+      "phase": 20,
+      "title": "Console L1: hero \"Replay a real outage\", incident library, one-mode player (12 h)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.9",
+      "phase": 20,
+      "title": "Console L2: side by side, after the L1 exit (8 h)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.10",
+      "phase": 20,
+      "title": "Well-Architected pass + ADR (3 h)",
       "checked": false,
       "links": {
         "adr": [],
