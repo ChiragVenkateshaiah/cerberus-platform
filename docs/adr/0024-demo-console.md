@@ -22,7 +22,7 @@ Amended by ADR 0027 (2026-11-20): a public, anonymous, static
 metrics and comparison view on the standing edge; the terminal and the live
 Grafana stay invite-only. See [ADR 0027](0027-public-showcase.md).
 
-Amended by [ADR 0035](0035-cerberus-console-v2.md) (Proposed 2026-12-08; takes effect when Accepted): a chat route, a role, a table and a group, plus the PWA files.
+Amended by [ADR 0035](0035-cerberus-console-v2.md) (Accepted 2026-12-08): a chat route, a role, a table and a group, plus the PWA files.
 
 ## Context
 

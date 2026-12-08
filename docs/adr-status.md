@@ -13,7 +13,7 @@ tracks what is open and why each newly Accepted ADR was accepted.
 | 0032 | Accepted (2026-12-05), design stage: E1 RTR participant readiness. The outcome rows close at 18.11; amendment Accepted 2026-12-05 (three payload keys) |
 | 0032 amendment | Accepted (2026-12-07), design stage: a pre-registered second model row (Amazon Ergo), with the AI ceiling at $3 for 2026-12 only. Build steps follow; outcome evidence closes at 18.11 |
 | 0033 | Accepted (2026-12-02): the Phase 17 Well-Architected review |
-| 0035 | Proposed (2026-12-08): Cerberus Console v2, an invite-only agent chat panel on the serverless console, installable as a PWA. Amends 0024, 0025 and 0027, and the ADR 0031 disposition of parked 15.3. Acceptance evidence still to come |
+| 0035 | Accepted (2026-12-08), design stage: Cerberus Console v2, an invite-only agent chat panel on the serverless console, installable as a PWA. Amends 0024, 0025 and 0027, and the ADR 0031 disposition of parked 15.3. Code starts with stage 1; stage 2 stays gated on a merged E1 live report |
 
 0030 accepted 2026-11-28 after Run A (s1127100843-a) passed, by owner answer
 of 2026-11-25. 0033 accepted 2026-12-02 in the Phase 17 close-out PR, after the
@@ -199,3 +199,58 @@ limit is what `describe-budgets` shows.
 | `live.py` December ceiling $3 | 18.8 PR C step E | not built |
 | Two-row report | 18.8 / 18.9 report output | not built |
 | dbt-athena `merge` for silver | 18.6 first silver build | not tested |
+
+## Acceptance record: 0035 (Accepted 2026-12-08, design stage)
+
+Design acceptance only (owner answer: "Accept: merge #278"). Code starts with
+stage 1. Stage 2 stays gated on a merged E1 live report.
+
+### Design decisions
+
+- A staged build: stage 1 (run explorer and E1 replay, no model cost) first, chat
+  later, with hard hour limits. Gave up: owner hours from coding practice (about 51
+  hours, 6.4 to 8.5 weeks at 6 to 8 hours a week).
+- Chat on the existing serverless console with a server-side ledger and four caps
+  (session, day, per-`sub`, month) and two kill switches. Gave up: a second ledger
+  to keep in line with the eval ledger.
+- Answers come as whole replies, not token streams (the HTTP API cannot stream).
+  Gave up: token streaming.
+- Money rule (owner answer 2026-12-08: a dated owner OK): the chat spends $0 until
+  stage 2 is enabled, and enabling it in a month where the caps sum passes $20
+  needs a dated owner OK like the December exception. Caps unchanged. Gave up: a
+  $0.20 normal-month overrun ($20.2 against $20), handled by a dated OK.
+
+### Why accepted
+
+- Cost is bounded by four caps and two kill switches, and stage 1 has no model
+  cost.
+- The chat code is isolated from the frozen E1 files, with a CI test planned.
+- Evidence-or-silence is kept: chat answers cite the run data or say nothing.
+- Each stage has a hard hour limit.
+
+### What was tested
+
+- Opus plan and Opus review: 11 findings, 3 blocking, all applied.
+- Cost arithmetic checked by hand: $0.068 a session; 51 hours is 6.4 to 8.5 weeks.
+- `make verify` passes.
+
+### Still unproven (U)
+
+- The Cognito access-token group claim and how the authorizer passes it.
+- Converse turn latency against the 25 s timeout.
+- The $0.07 session cost (prices U).
+- PWA install on the owner's browser.
+- The E1 report file path.
+- Whether the E1 $20 stop includes the $17.20 standing forecast.
+
+### Evidence
+
+| Claim | Evidence | State |
+|---|---|---|
+| ADR reviewed by Opus | 11 findings, 3 blocking, applied to the plan and ADR text | tested |
+| Cost arithmetic | $0.068 a session and 51 hours checked by hand from the plan figures; the model prices (U) | checked by hand; prices not tested |
+| Freeze-isolation test | CI test that chat code touches no frozen E1 file | not built (19.2a) |
+| Group claim parse test | test of the `console-chat` claim from the access token | not built (19.2a) |
+| Run explorer | stage 1 page on the console | not built (19.1) |
+| Chat caps tripped in tests | tests that each cap and kill switch refuses | not built (19.2a) |
+| PWA install | install on the owner's browser | not tested (19.3) |

@@ -4,11 +4,12 @@ Date: 2026-12-08
 
 ## Status
 
-Proposed (2026-12-08). The owner decides acceptance. This ADR amends
+Accepted (2026-12-08) as a design decision. Code starts with stage 1; stage 2
+stays gated on a merged E1 live report. This ADR amends
 [ADR 0024](0024-demo-console.md), [ADR 0025](0025-ai-operations-agents.md) and
 [ADR 0027](0027-public-showcase.md) by name, and the
 [ADR 0031](0031-fde-engagement-program.md) disposition of parked item 15.3. Those
-amendments apply only when this ADR is Accepted. One "Amended by" line is already
+amendments apply from the acceptance on 2026-12-08. One "Amended by" line is already
 in the Status of each of ADR 0024, 0025 and 0027, and no Decision text is
 rewritten. [ADR 0032](0032-e1-rtr-participant-readiness.md) does not change (see
 Decision 1). The facts, the options and the build steps are in
@@ -120,7 +121,7 @@ Tensions:
      the typical $0.07 (U) it holds about 14. The AI total is $3 a month in a normal
      month ($2 eval, $1 console) and $4 in December 2026 on paper. **Money rule:** the
      console line is $0 until stage 2 is enabled, and stage 2 is enabled only after
-     the E1 live report is published. Stage 1 has no model cost. So no console AI
+     the E1 live report is published (owner answer 2026-12-08: a dated owner OK). Stage 1 has no model cost. So no console AI
      spend happens in December unless the owner gives a dated OK like the December
      exception. In any month where the cap sum would pass the $20 guardrail (the
      normal-month sum is $20.2, see Context), enabling stage 2 needs the same dated

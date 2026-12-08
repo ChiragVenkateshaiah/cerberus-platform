@@ -2919,8 +2919,8 @@
       "number": "0035",
       "file": "0035-cerberus-console-v2.md",
       "title": "Cerberus Console v2: an invite-only agent chat panel on the serverless console, installable as a PWA",
-      "status": "Proposed",
-      "accepted": null,
+      "status": "Accepted",
+      "accepted": "2026-12-08",
       "plan": "docs/plans/2026-12-08-console-v2.md",
       "legacy": false
     }
