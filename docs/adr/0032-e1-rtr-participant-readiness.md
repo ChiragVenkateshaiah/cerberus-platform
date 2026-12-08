@@ -4,7 +4,9 @@ Date: 2026-12-02
 
 ## Status
 
-Accepted 2026-12-05 (design acceptance, before 18.5). This is the Phase 18.2
+Accepted 2026-12-05 (design acceptance, before 18.5). Amended 2026-12-07
+(Accepted): a pre-registered second model row, Amazon Ergo (see "Amendment
+(2026-12-07, Accepted)"). This is the Phase 18.2
 ADR, the number that [ADR 0031](0031-fde-engagement-program.md) reserved. It
 amends [ADR 0025](0025-ai-operations-agents.md) decisions 5 and 6, in part and
 for E1 only, by name (see "Amendment to ADR 0025"); the status line is now added
@@ -367,7 +369,8 @@ part and for E1 only:
   `make triage`. It is still local and fail-open.
 
 ADR 0031 already amended decisions 2 and 10. Decisions 1-4 and 7-10 and the $2
-cap are not changed by this ADR. No other ADR changes. The 13.5 and 13.1 notes are `Phases.md` edits
+cap are not changed by this ADR (the 2026-12-07 amendment, when Accepted,
+changes decision 7 and the $2 cap for 2026-12 only). No other ADR changes. The 13.5 and 13.1 notes are `Phases.md` edits
 under the ADR 0033 hand-off.
 
 **Status line to add to ADR 0025 at acceptance** (not added now):
@@ -377,7 +380,8 @@ under the ADR 0033 hand-off.
 > triage`, still local) and decision 6 (the identity is
 > `cerberus-kelvora-triage-agent` in the customer root `envs/customer-kelvora`,
 > not `cerberus-ops-agent`). Decisions 1-4 and 7-10 and the $2 cap are not
-> changed by this ADR.
+> changed by this ADR (the 2026-12-07 amendment, when Accepted, changes
+> decision 7 and the $2 cap for 2026-12 only).
 
 ## IAM answers (2026-12-03)
 
@@ -502,6 +506,175 @@ Rejected, one line each:
 - Cost: cents of S3, $0 idle (U). ADR 0025 and the Decision 11 envelope are
   unchanged.
 - Given up: instruction id, charge bearer, names and acceptance time.
+
+## Amendment (2026-12-07, Accepted): a pre-registered second model row (Amazon Ergo)
+
+Status: Accepted (2026-12-07), as a design decision; the owner answered "Accept it now".
+The outcome evidence closes at 18.11, as for the ADR itself. Build steps follow. The plan is
+[2026-12-07-ergo-second-model-row.md](../plans/2026-12-07-ergo-second-model-row.md).
+It adds a second model row to the Decision 8 model line and the Decision 9 eval,
+and it raises the AI ceiling for 2026-12 only. It amends Decisions 10 and 11 and
+[ADR 0025](0025-ai-operations-agents.md) decision 7 by name. The owner answered
+the open questions on 2026-12-07 and the answers are applied. The IAM change is
+stated here and is not made. Marks: (V) verified from a file in the repository;
+(U) unverified.
+
+### Context
+
+- The question: should the triage eval add Amazon Ergo on Bedrock as a second
+  row, with Claude Haiku 4.5 still primary? It must be settled now. 18.8 PR C
+  freezes `FROZEN.json`, and a row added after the freeze is not pre-registered.
+- (V) The model is Claude Haiku 4.5 through a `us.` profile, pinned in the report
+  (Decision 8). The bar is at least 24 of 30 plus at most 1 false finding on the 5
+  clean windows. The first pass is scored, the repeat covers 5 windows, and there
+  is no best-of-N (Decision 9).
+- (V) The cap is 20k tokens in and 1.5k out per investigation. The budget is
+  $1.10 live plus $0.50 dev, $1.60 a month (Decision 10).
+- (V) `agents/agent_eval/live.py` sets `MONTHLY_CEILING_USD = 2.0` (line 95, ADR
+  0025 decision 7) and `DEFAULT_PREMIUM = 0.10` (line 102, marked UNVERIFIED in
+  the code). (U) The premium is outside Decision 10's arithmetic.
+- (V) `triage_run` takes `--profile-id` and `--region` with no defaults. The run
+  code is model-agnostic. `FROZEN.json` is not built yet, so its model field can
+  still become a list.
+- (V) `terraform/envs/customer-kelvora/agent.tf` grants one profile: statements
+  `InvokeProfile` (line 130) and `InvokeFoundationModelViaProfile` (line 139),
+  the second with condition `bedrock:InferenceProfileArn`. `variables.tf` checks
+  the `us.` prefix (line 23), but `routed_regions` (lines 38 to 44) checks only
+  the Region-name pattern. It is not limited to US and CA.
+- (U, secondary sources only; the AWS primary page was not read) Ergo is an
+  open-weight mixture-of-experts model, 1.1T parameters and 55B active, at $1 in
+  and $3 out per million tokens, with US and Global cross-Region inference,
+  announced 2026-12-01. Unknown: whether a `us.` profile exists, its routed
+  Regions, the valid source Regions, Converse tool use, determinism at
+  temperature 0, and the Bedrock data terms. The Haiku price of $1 and $5 is also
+  unverified.
+- (U) Worst-case cost with the 10% premium (it uses unverified prices). Ergo per investigation:
+  (20,000 x $1 + 1,500 x $3) / 1,000,000 = $0.0245, times 1.1 = $0.027. For 35
+  windows: $0.94. A 2-window smoke adds about $0.05. Haiku live: 40 x $0.03025 =
+  $1.21. Haiku live plus Ergo is $2.20 before dev spend, which breaks the $2
+  month.
+- Owner answers, 2026-12-07: (a) a second row, not a replacement; (b) a `us.`
+  profile whose routing may include US Regions is acceptable for Ergo, as for
+  Haiku, because tool output is aggregate-only (issuer names p01 to p08 and
+  times), and `global.` profiles stay refused; (c) Greenlight is out of scope, and
+  a read-only spike is queued after E1-Core; (d) raise the AI ceiling from $2 to
+  $3 for 2026-12 only; (e) Ergo runs the first pass only, with no repeat.
+
+### Decision
+
+Options. A: same session, December ceiling $3, Ergo first pass only, run cap
+$1.00 (chosen). B: same session, ceiling kept at $2, Haiku dev cut to $0.20
+(rejected: the worst case, $1.21 + $0.20 + $0.94 + $0.05 = $2.40, still breaks
+the month by about $0.40, and the ledger
+could stop Ergo part way, so the row would be unfair). C: Ergo in January
+(rejected: it keeps gold and the windows alive after the 18.9 teardown, which
+breaks the $0-idle rule and delays publishing the truth and the salt). D: no Ergo
+row (rejected by the owner).
+
+1. **Pre-registration.** Before the `e1-prompt-freeze` tag, `FROZEN.json` holds
+   `models: [{row: primary, profile_id, model_id, source_region, routed_regions,
+   price_in, price_out, max_usd}, {row: secondary, ...}]`, and the hash covers the
+   list. Both rows use the same prompt v1, tool specs, scorer, token caps,
+   temperature 0, one attempt, the same 35 windows and the same bar. There is no
+   re-calibration and no per-model prompt. After the `e1-prompt-freeze` tag,
+   `triage_run` refuses a profile id that is not in `FROZEN.json` (dev and smoke
+   runs before the freeze are allowed). If the Ergo profile id is unknown at the freeze, the
+   row is dropped and is never added later.
+2. **Primary.** Haiku is the E1 agent, and only its row decides pass or miss
+   against the bar. The Ergo row is scored against the same bar and labelled
+   "secondary, not the E1 result". If Ergo scores higher, the report says so and
+   Haiku stays primary for E1. A model switch needs a new decision and a new
+   sealed set, because this set is spent. Both rows run before either is scored.
+   No model choice is made after scores are seen.
+3. **Profile check** (read-only, before the freeze). Run
+   `aws bedrock list-inference-profiles` and `get-inference-profile` from
+   `ca-central-1`, with `us-east-1` as the fallback. Record the Ergo `us.`
+   profile id, the source Region and each destination model ARN (the routed
+   Regions). Refuse the row if no `us.` profile exists, if only `global.` exists,
+   or if any route is outside `us-*` or `ca-*`.
+4. **Cost.** The Ergo price is read from the Bedrock price list before the freeze
+   and recorded in `FROZEN.json`. The Ergo run is the first pass only (35
+   windows) with `--max-usd 1.00`. The dev smoke is at most 2 dev windows and
+   $0.06. The AI ceiling is $3 for 2026-12 and $2 from 2027-01. This amends ADR
+   0025 decision 7 and Decisions 10 and 11 of this ADR by name. If the verified
+   worst case times 35 is above $1.00, the row drops. The Decision 10 abort rules
+   (first client error, `.ai-off`, the ledger refusal) apply to both rows. A
+   stopped Ergo row (ledger, `.ai-off` or a client error) is published as
+   stopped, with each remaining window a miss (the Decision 9 rule).
+
+   New numbers, (U) at unverified prices and with the 10% premium. Decision 10
+   worst case for the month: Haiku live $1.21 + Haiku dev $0.50 + Ergo smoke
+   $0.06 + Ergo run $1.00 = $2.77, under $3. The Ergo smoke sits outside the
+   $0.50 Haiku dev budget, as its own line. The $1.25 live-sweep cap stays for
+   Haiku only. Decision 11: Bedrock up to $3, so the E1 total is about $4
+   against the $20 stop. The dated December owner OK, recorded in
+   [adr-status.md](../adr-status.md) at acceptance and before the first E1 apply,
+   reads "AI $3 inside it" in place of "AI $2 inside it".
+5. **Smoke.** It runs during the PR C dev run, before the freeze. Its only
+   outcomes are keep or drop. It cannot change the prompt or the tools.
+6. **Disclosure in the E1 report.** Two rows, with Haiku named primary. Pinned
+   model ids, profile ids, source Region and routed Regions for each. Prompt v1
+   was tuned on the Haiku dev run, a known bias against Ergo. AWS benchmark claims
+   are self-reported and are not evidence. Both rows are published in full, with
+   misses and stops, and no cherry-picking. The salt and the truth are published
+   only after both rows are scored. A dropped row is reported with its reason.
+7. **IAM change (stated only, not made here).** A separate Terraform PR in
+   `agent.tf` and `variables.tf`, with an Opus security pass. New variables:
+   `secondary_inference_profile_id` (regex `^us\.`),
+   `secondary_bedrock_source_region` (must be `ca-central-1` or `us-east-1`, as
+   Decision 8), and `secondary_routed_regions` (each Region
+   must match `^(us|ca)-[a-z]+-[0-9]$`). Statement `InvokeSecondaryProfile`:
+   `bedrock:InvokeModel` on the Ergo inference-profile ARN in the source Region.
+   Statement `InvokeSecondaryModelViaProfile`: `bedrock:InvokeModel` on
+   `arn:...:bedrock:<r>::foundation-model/<ergo model id>` for each routed Region,
+   with `StringEquals bedrock:InferenceProfileArn` set to the Ergo profile ARN.
+   The model id is not derived with `trimprefix("us.")`; it is verified from the
+   profile's model ARNs. The Haiku statements do not change. No wildcard and no
+   admin grant. The E1 admin policy and the `cerberus-ops-agent` role are checked
+   for what they need (stated, not changed).
+
+Amended by name: ADR 0025 decision 7 (the $2 ceiling is $3 for 2026-12 only);
+ADR 0025 "User decisions (2026-11-08)" item 2 (the $2 monthly AI ceiling); ADR
+0031 Decision 5 ("E1-Core has $20, with the $2 AI cap inside it"); and Decisions
+10 and 11 above (the month total and the AI line). Decision 8 gains a
+second row. Decision 9 keeps its bar and its first-pass rule for both rows.
+
+### Consequences
+
+- About $1 more one-time AI spend, and one more IAM grant inside a destroyable
+  root.
+- A second, pre-registered comparison, with the prompt-bias limit stated.
+- Reversal triggers drop the row, not the eval: no US/CA-only `us.` profile; a
+  Converse tool-use failure in the smoke run; a verified price above the cap; the
+  Bedrock data terms allow use of prompts outside the request, or storage outside
+  US/CA.
+- Pillar view. Cost drives the $3 December ceiling. Security: a second scoped
+  grant, with US and CA routing enforced in variable validation. Reliability of
+  the evidence: pre-registration, no row cut by the budget, and both rows run
+  before scoring. Operational Excellence: one CLI with `--row`. Performance Efficiency
+  and Sustainability: nothing decisive. The tension is Cost (the $2 month)
+  against the reliability of the evidence (no row cut by the budget). The ceiling raise
+  settles it in favour of the evidence.
+- Given up: a $2 ceiling in December; a repeat run for Ergo (so its determinism
+  is not measured); a prompt that is fair to both models (prompt v1 was tuned on
+  Haiku).
+- Build steps after acceptance: (1) this docs PR; (2) the read-only profile and
+  price check, results recorded in the plan with the account id masked; (3) the
+  Terraform PR with an Opus security pass (the plan shows 2 statements and 3
+  variables; validation rejects a `global.` id and an `eu-` Region); (4) the 18.8
+  PR C additions (the `FROZEN.json` models list, a `--row` refusal, a records
+  directory per row, a two-row report, a dated December ceiling in `live.py` with
+  a test, the Ergo smoke; the Haiku frozen replay stays byte-identical and a test
+  shows an unlisted profile is refused); (5) 18.9: the Haiku pass and repeat, then
+  the Ergo pass, then score both, then publish (ledger total at most $3).
+- Open items: the `Phases.md` 18.8 and 18.9 sub-bullets and `checkpoint.md` are
+  updated by `/end-day`, not by this change. Unknowns (U): the Ergo `us.` profile,
+  routes and source Region; Ergo Converse tool use; the Ergo and Haiku prices and
+  the 10% premium; Ergo determinism at temperature 0; the Bedrock data terms for
+  an Amazon first-party model.
+
+Status: Accepted (2026-12-07), as a design decision. The acceptance record is in
+[adr-status.md](../adr-status.md); build steps follow and the outcome evidence closes at 18.11.
 
 ## Consequences
 
