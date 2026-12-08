@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-06T06:34:53Z",
+  "generated_at": "2026-12-08T04:19:14Z",
   "phases": [
     {
       "number": 0,
@@ -1170,11 +1170,15 @@
           },
           {
             "number": 219,
-            "pending": true
+            "title": "9.4c: interactive landing page that follows a real batch",
+            "date": "2026-12-08",
+            "merge": "6c5a603"
           },
           {
             "number": 238,
-            "pending": true
+            "title": "9.4c-finish: demo-take row, queue-time wording, run-status label (stacks on #219)",
+            "date": "2026-12-08",
+            "merge": "ab758ff"
           }
         ],
         "runs": []
@@ -1312,7 +1316,9 @@
           },
           {
             "number": 260,
-            "pending": true
+            "title": "10.2 L2b: remove OPENLINEAGE_URL from the orchestration runner task definitions",
+            "date": "2026-12-07",
+            "merge": "cf6af77"
           }
         ],
         "runs": []
@@ -2513,7 +2519,9 @@
         "pr": [
           {
             "number": 264,
-            "pending": true
+            "title": "18.6 PR A: E1 dbt_rtr (silver, gold, reconciliation, data-quality tests), offline",
+            "date": "2026-12-06",
+            "merge": "af261f8"
           }
         ],
         "runs": []
@@ -2906,6 +2914,15 @@
       "accepted": null,
       "plan": "docs/plans/2026-12-02-databricks-platform-evaluation.md",
       "legacy": false
+    },
+    {
+      "number": "0035",
+      "file": "0035-cerberus-console-v2.md",
+      "title": "Cerberus Console v2: an invite-only agent chat panel on the serverless console, installable as a PWA",
+      "status": "Accepted",
+      "accepted": "2026-12-08",
+      "plan": "docs/plans/2026-12-08-console-v2.md",
+      "legacy": false
     }
   ],
   "prs": [
@@ -3192,6 +3209,12 @@
       "merge": "ff395b2"
     },
     {
+      "number": 219,
+      "title": "9.4c: interactive landing page that follows a real batch",
+      "date": "2026-12-08",
+      "merge": "6c5a603"
+    },
+    {
       "number": 221,
       "title": "17.6c: launch run records (Run A, B–D, Run D verdict, 1M/100M exercises)",
       "date": "2026-11-28",
@@ -3262,6 +3285,12 @@
       "title": "14.3b-3: the capped live Bedrock sweep for the replay evaluation (dry run by default)",
       "date": "2026-12-05",
       "merge": "10a11d1"
+    },
+    {
+      "number": 238,
+      "title": "9.4c-finish: demo-take row, queue-time wording, run-status label (stacks on #219)",
+      "date": "2026-12-08",
+      "merge": "ab758ff"
     },
     {
       "number": 240,
@@ -3348,6 +3377,12 @@
       "merge": "2b19865"
     },
     {
+      "number": 260,
+      "title": "10.2 L2b: remove OPENLINEAGE_URL from the orchestration runner task definitions",
+      "date": "2026-12-07",
+      "merge": "cf6af77"
+    },
+    {
       "number": 261,
       "title": "rtr generator v4 (pass 5): participant skew and weekend dip, pre-registered; pass 4 and pass 5 both published",
       "date": "2026-12-06",
@@ -3364,6 +3399,12 @@
       "title": "18.8 PR A: E1 triage agent offline core (Converse tool loop, citation validator, scorer, report, frozen-sample CI)",
       "date": "2026-12-06",
       "merge": "805ce16"
+    },
+    {
+      "number": 264,
+      "title": "18.6 PR A: E1 dbt_rtr (silver, gold, reconciliation, data-quality tests), offline",
+      "date": "2026-12-06",
+      "merge": "af261f8"
     }
   ]
 }

@@ -22,6 +22,8 @@ Amended by [ADR 0021](0021-pipeline-status-and-alerting.md)'s amendment of 2026-
 
 Amended by [ADR 0031](0031-fde-engagement-program.md) (Accepted 2026-11-30): decision 2 (role 2, failure triage, is built first, as the E1 triage agent) and decision 10 (triage is placed in Phase 18).
 
+Amended by [ADR 0035](0035-cerberus-console-v2.md) (Accepted 2026-12-08): decisions 2 and 7. A second, server-side ledger with a separate $1 a month console line; chat answers are not "actions" under Decision 7, and evidence-or-silence still applies; the chat is a sixth, interactive use under Decision 2 and changes neither the roles nor their order; Bedrock Agents, AgentCore and Guardrails stay excluded.
+
 ## Context
 
 On 2026-11-08 the user asked for agents that check every run's metrics and
