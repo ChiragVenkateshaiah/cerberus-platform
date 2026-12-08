@@ -98,6 +98,7 @@ link = "How the dashboards tell the story"
 title = "Terminal"
 body = "Invited visitors can type read-only commands. The terminal cannot change anything."
 link = "Sign in to the terminal (invite only)"
+console_link = "Open the Cerberus Console (public, read-only demo)"
 
 [recorded]
 title = "Recorded metrics"

@@ -1,0 +1,109 @@
+html lang=en
+  head
+    meta
+    meta name=viewport content=<value>
+    title
+      "Cerberus Console"
+    meta name=description content=<value>
+    meta name=robots content=<value>
+    meta name=cerberus-build content=<value>
+    meta name=cerberus-data content=<value>
+    link href=../favicon.<hash>.svg type=image/svg+xml
+    link href=console.<hash>.css
+    script src=console.<hash>.js
+  body
+    a .skip
+      "Skip to the content"
+    noscript
+      p .banner
+        strong
+          "JavaScript is off."
+        "This page needs JavaScript to switch views and load data."
+    div .app id=app data-tab=chat
+      header .top
+        div .brand
+          svg .mark
+            circle
+            circle
+            circle
+            path
+          span
+            "Cerberus Console"
+        span .pill.accent
+          "Demo, synthetic data"
+        span .pill
+          "Public, read-only"
+        span .spacer
+        button .btn.menu id=menu type=button aria-expanded=false aria-controls=sessions
+          "Sessions"
+        button .btn id=theme type=button
+          "Theme"
+      div .banners
+        p .banner id=offline role=status hidden
+          strong
+            "You are offline."
+          "The page keeps working with what it has loaded."
+        p .banner id=load-failed role=alert hidden
+          strong
+            "The data did not load."
+          "The shell still works. Reload the page to try again."
+      nav .side aria-label=Console
+        div
+          p .label
+            "Views"
+          button .navbtn id=nav-chat type=button aria-current=page
+            "Chat"
+          button .navbtn id=nav-runs type=button
+            "Run explorer"
+        div .sessions id=sessions data-open=false
+          p .label
+            "Sessions"
+          p .empty
+            "No sessions in this version yet."
+        div .status
+          p
+            "Chat is off in this version"
+          p
+            "Data is synthetic, the bank is (fictional)"
+      main .main id=main
+        div .panel id=panel-chat role=tabpanel aria-labelledby=tab-chat
+          div .mainhead
+            h1 id=view-title tabindex=-1
+              "Chat"
+          section .view id=view-chat aria-label=Chat
+            div .scroll
+              p .pill
+                "Replay of a frozen synthetic sample, no model call"
+              div id=chat-body
+            div .composer
+              ul .suggest aria-label=Example questions, not active in this version
+                li .sugg
+                  "Which issuer drove the spike?"
+                li .sugg
+                  "What did the 100M take cost per million events?"
+              div .row
+                textarea id=ask aria-label=Message placeholder=Chat is off in this version disabled
+                button .btn.primary id=send type=button disabled
+                  "Send"
+          section .view id=view-runs aria-label=Run explorer hidden
+            div .runs id=runs-body
+      aside .inspector aria-label=Inspector
+        div .panel id=panel-evidence role=tabpanel aria-labelledby=tab-evidence
+          section .card aria-labelledby=h-limits
+            h2 id=h-limits
+              "Session limits"
+            p
+              "No model cost in this version. This is a replay."
+          section .card aria-labelledby=h-evidence
+            h2 id=h-evidence
+              "Evidence"
+            div id=evidence
+              p .empty
+                "Select a citation in an answer to see the tool result behind it."
+            p .empty
+              "Illustrative values / synthetic"
+      div .tabs role=tablist aria-label=Panels
+        button .tab id=tab-chat type=button role=tab aria-selected=true aria-controls=panel-chat
+          "Conversation"
+        button .tab id=tab-evidence type=button role=tab aria-selected=false aria-controls=panel-evidence tabindex=-1
+          "Evidence"

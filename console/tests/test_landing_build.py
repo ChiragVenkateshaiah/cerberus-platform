@@ -45,7 +45,10 @@ def test_build_id_and_the_name_change_when_the_script_changes(tmp_path, monkeypa
     (pkg / "static" / "site.js").write_text("// changed\n", encoding="utf-8")
     after, html = build_site(tmp_path / "b")
     assert before.build_id != after.build_id
-    old, new = (next(n for n in i.files if n.endswith(".js")) for i in (before, after))
+    old, new = (
+        next(n for n in i.files if n.startswith("site.") and n.endswith(".js"))
+        for i in (before, after)
+    )
     assert old != new and new in html and old not in html
 
 
@@ -82,7 +85,12 @@ def test_every_content_key_is_used():
 def test_asset_names_match_the_content_hash(tmp_path):
     out = tmp_path / "site"
     build_site(out, charts_dir=write_charts(tmp_path / "charts"))
-    assets = [p for p in out.rglob("*") if p.is_file() and p.name != "index.html"]
+    # The console files have their own checks (test_console_build.py).
+    assets = [
+        p
+        for p in out.rglob("*")
+        if p.is_file() and p.name != "index.html" and p.parent.name != "console"
+    ]
     assert len(assets) == 6  # css, js, favicon, three charts
     for p in assets:
         digest = hashlib.sha256(p.read_bytes()).hexdigest()[:10]
@@ -120,7 +128,15 @@ def test_links_resolve_and_externals_are_allowlisted(tmp_path):
 
 def test_total_size_is_small(tmp_path):
     info, _ = build_site(tmp_path / "site", charts_dir=write_charts(tmp_path / "charts"))
-    assert info.total_bytes < 150 * 1024
+    landing = sum(
+        len(p.read_bytes())
+        for p in (tmp_path / "site").rglob("*")
+        if p.is_file() and p.parent.name != "console"
+    )
+    assert landing < 150 * 1024
+    # The console copy of explorer.json stays under the 192 KiB cap that 19.1a sets.
+    copy = next(p for p in (tmp_path / "site" / "console").glob("explorer.*.json"))
+    assert copy.stat().st_size <= 192 * 1024
 
 
 def test_the_terminal_link_says_invite_only(tmp_path):
@@ -169,7 +185,7 @@ def test_cli_builds(tmp_path, capsys):
     rc = cli.main(["build", "--out", str(tmp_path / "site"), "--charts-dir", str(tmp_path / "x")])
     assert rc == 0
     assert (tmp_path / "site" / "index.html").is_file()
-    assert "built 4 files" in capsys.readouterr().out
+    assert "built 8 files" in capsys.readouterr().out
 
 
 def test_cli_reports_a_bad_phases_file(tmp_path, capsys):

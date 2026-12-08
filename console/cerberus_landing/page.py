@@ -33,6 +33,9 @@ def is_allowed_external(url: str) -> bool:
 # The 9.5 terminal page, published on its own by publish_terminal.sh. The sign-in
 # there is for invited users only.
 TERMINAL_HREF = "terminal/index.html"
+# The Cerberus Console v0.1 shell (19.1b), a public page without sign-in. A file name, not a
+# directory: the edge does not rewrite a directory to its index.html.
+CONSOLE_HREF = "console/index.html"
 
 ADR_DIR = f"{GITHUB}/tree/main/docs/adr"
 ADR_0022 = f"{GITHUB}/blob/main/docs/adr/0022-live-observability-for-a-recorded-run.md"
@@ -490,6 +493,7 @@ def _closer(c: dict, run: Run) -> str:
 <h3>{e(t["title"])}</h3>
 <p>{e(t["body"])}</p>
 <p><a class="link" href="{e(TERMINAL_HREF)}">{e(t["link"])}</a></p>
+<p><a class="link" href="{e(CONSOLE_HREF)}">{e(t["console_link"])}</a></p>
 </div>
 <div class="card" id="recorded">
 <h3>{e(rc["title"])}</h3>

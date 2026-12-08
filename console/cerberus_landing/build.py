@@ -6,19 +6,22 @@ hash of their content, so the publish step can mark them immutable.
 """
 
 import hashlib
+import json
 import re
 import tomllib
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 
-from cerberus_landing import journey, page, phases, runs
+from cerberus_landing import console_page, journey, page, phases, runs
 
 PKG = Path(__file__).resolve().parent
 EXPECTED_CHARTS = ("cost-per-million-events", "run-time-per-state", "transform-throughput")
 MAX_CHART_BYTES = 64 * 1024
 CONSOLE = PKG.parent / "cerberus_console"
 CONSOLE_FILES = ("records.py", "sanitize.py", "grammar.py", "config.py")
+# The run explorer data that 19.1a commits; the console page loads a hashed copy of it.
+EXPLORER = PKG.parents[1] / "observability" / "showcase" / "explorer.json"
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 _CTRL = re.compile(r"[\t\r\n]")
 # A flat file name: no scheme, no slash and no backslash, so it stays on this site.
@@ -202,7 +205,9 @@ def _read_charts(charts_dir: Path, c: dict):
     return charts, outputs, inputs
 
 
-def build(out: Path, runs_dir: Path, phases_file: Path, charts_dir: Path) -> BuildInfo:
+def build(
+    out: Path, runs_dir: Path, phases_file: Path, charts_dir: Path, explorer_file: Path = EXPLORER
+) -> BuildInfo:
     content_bytes = (PKG / "content.toml").read_bytes()
     c = tomllib.loads(content_bytes.decode("utf-8"))
     phases_bytes = phases_file.read_bytes()
@@ -228,10 +233,20 @@ def build(out: Path, runs_dir: Path, phases_file: Path, charts_dir: Path) -> Bui
     if problems:
         raise BuildError(f"architecture.svg: {', '.join(problems)}")
 
+    try:
+        explorer = Path(explorer_file).read_bytes()
+        if json.loads(explorer.decode("utf-8")).get("schema_version") != 1:
+            raise ValueError("schema_version is not 1")
+    except (OSError, ValueError, AttributeError) as exc:
+        raise BuildError(f"explorer.json: {exc}") from exc
+    console_css = (PKG / "static" / "console.css").read_bytes()
+    console_js = (PKG / "static" / "console.js").read_bytes()
+
     # The build id covers every input byte and the builder's own code.
     inputs = [("content", content_bytes), ("phases", phases_bytes), ("css", css), ("js", js)]
     inputs += [("favicon", favicon), ("architecture", arch.encode("utf-8"))]
     inputs += chart_inputs
+    inputs += [("console_css", console_css), ("console_js", console_js), ("explorer", explorer)]
     for path in sorted(Path(runs_dir).glob("*.json")):
         inputs.append((f"run/{path.name}", path.read_bytes()))
     for path in sorted(PKG.glob("*.py")):
@@ -265,8 +280,21 @@ def build(out: Path, runs_dir: Path, phases_file: Path, charts_dir: Path) -> Bui
     if problems:
         raise BuildError(f"index.html: {', '.join(sorted(set(problems)))}")
 
+    # The console page sits in console/ and names its files without a directory.
+    c_css = f"console.{_digest(console_css)}.css"
+    c_js = f"console.{_digest(console_js)}.js"
+    c_data = f"explorer.{_digest(explorer)}.json"
+    shell = console_page.render(c_css, c_js, c_data, f"../{icon_name}", build_id)
+    problems = csp_problems(shell)
+    if problems:
+        raise BuildError(f"console/index.html: {', '.join(sorted(set(problems)))}")
+
     files = [
         ("index.html", index.encode("utf-8")),
+        ("console/index.html", shell.encode("utf-8")),
+        (f"console/{c_css}", console_css),
+        (f"console/{c_js}", console_js),
+        (f"console/{c_data}", explorer),
         (css_name, css),
         (js_name, js),
         (icon_name, favicon),
