@@ -3910,6 +3910,14 @@ of the E1 code has run on AWS._
 
 ## Notes / blockers
 
+- **Adding a phase to `Phases.md` (learned 2026-12-08).** The landing page builder
+  parses `Phases.md` strictly and a test compares it with the phase list in
+  `console/cerberus_landing/content.toml`. A new phase therefore needs three
+  things together: top-level subtasks numbered `N.M` (letter steps such as `19.1a`
+  go as indented plain bullets under the numbered subtask, like `11.2a`), a
+  matching `pN` line in `content.toml` `[phases]`, and a regenerated
+  traceability record (`make traceability`). Run `make verify` once, alone,
+  before opening the end-of-day PR.
 - **Lane worktrees (noted 2026-12-05, updated 2026-12-08; check `git worktree list`).**
   The PRs #257, #259 to #264 are merged, so remove their lane worktrees
   (`agent-a0d8…`, `agent-ad9a…`, `agent-ab88…`, `agent-a27938…`, `agent-adca49…`,

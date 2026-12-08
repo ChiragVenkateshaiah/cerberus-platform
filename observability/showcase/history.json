@@ -2705,9 +2705,9 @@
       "legacy": false
     },
     {
-      "id": "19.1a",
+      "id": "19.1",
       "phase": 19,
-      "title": "Run-explorer data builder (offline)",
+      "title": "Stage 1: run explorer and E1 replay (no model cost, no new AWS resource; replaces parked 15.3)",
       "checked": false,
       "links": {
         "adr": [],
@@ -2718,61 +2718,9 @@
       "legacy": false
     },
     {
-      "id": "19.1b",
+      "id": "19.2",
       "phase": 19,
-      "title": "Explorer and replay page (replaces parked 15.3)",
-      "checked": false,
-      "links": {
-        "adr": [],
-        "plan": [],
-        "pr": [],
-        "runs": []
-      },
-      "legacy": false
-    },
-    {
-      "id": "19.2a",
-      "phase": 19,
-      "title": "Chat core, offline, with the freeze-isolation test (Opus security pass)",
-      "checked": false,
-      "links": {
-        "adr": [],
-        "plan": [],
-        "pr": [],
-        "runs": []
-      },
-      "legacy": false
-    },
-    {
-      "id": "19.2b",
-      "phase": 19,
-      "title": "IAM: the chat role and the CI apply statements (Opus pass)",
-      "checked": false,
-      "links": {
-        "adr": [],
-        "plan": [],
-        "pr": [],
-        "runs": []
-      },
-      "legacy": false
-    },
-    {
-      "id": "19.2c",
-      "phase": 19,
-      "title": "Terraform in `console_edge`: table, function, route, group, alarms, `chat_enabled = false`",
-      "checked": false,
-      "links": {
-        "adr": [],
-        "plan": [],
-        "pr": [],
-        "runs": []
-      },
-      "legacy": false
-    },
-    {
-      "id": "19.2d",
-      "phase": 19,
-      "title": "Chat panel UI and the gate flip after the E1 live report",
+      "title": "Stage 2: the agent chat, gated on a merged E1 live report",
       "checked": false,
       "links": {
         "adr": [],

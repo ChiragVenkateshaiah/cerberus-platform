@@ -143,3 +143,4 @@ p15 = "Planned: a public page of Cerberus metrics and performance, with Databric
 p16 = "Planned: a generated record that links each phase of the build to its decision, change, run and dashboard, so anyone can trace how the platform was built."
 p17 = "Planned: a model of a record-breaking game launch, with downloads delivered through a CDN and synthetic player telemetry analysed in the lakehouse, shown at honest scale."
 p18 = "Planned: a fictional bank joining Canada's Real-Time Rail, with its payments landed in Canada, fraud scored and an AI agent triaging incidents, every result measured."
+p19 = "Planned: an explorer for past runs on this console, then an invite-only chat assistant that answers from read-only evidence with strict cost limits, installable as an app."

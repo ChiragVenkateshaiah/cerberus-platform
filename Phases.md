@@ -636,13 +636,16 @@ Code starts with stage 1 (the run explorer and E1 replay). Stage 2 (the chat)
 stays gated on a merged E1 live report. Budget: 6 to 8 owner hours a week._
 
 - [x] 19.0 ADR 0035 and plan (#278)
-- [ ] 19.1a Run-explorer data builder (offline)
-- [ ] 19.1b Explorer and replay page (replaces parked 15.3)
-- [ ] 19.2a Chat core, offline, with the freeze-isolation test (Opus security pass)
-- [ ] 19.2b IAM: the chat role and the CI apply statements (Opus pass)
-- [ ] 19.2c Terraform in `console_edge`: table, function, route, group, alarms,
-      `chat_enabled = false`
-- [ ] 19.2d Chat panel UI and the gate flip after the E1 live report
+- [ ] 19.1 Stage 1: run explorer and E1 replay (no model cost, no new AWS
+      resource; replaces parked 15.3)
+      - 19.1a Run-explorer data builder (offline)
+      - 19.1b Explorer and replay page
+- [ ] 19.2 Stage 2: the agent chat, gated on a merged E1 live report
+      - 19.2a Chat core, offline, with the freeze-isolation test (Opus security pass)
+      - 19.2b IAM: the chat role and the CI apply statements (Opus pass)
+      - 19.2c Terraform in `console_edge`: table, function, route, group, alarms,
+        `chat_enabled = false`
+      - 19.2d Chat panel UI and the gate flip after the E1 live report
 - [ ] 19.3 PWA manifest, service worker, icons
 - [ ] 19.4 Optional native wrapper (needs its own amendment; not planned)
 - [ ] 19.5 Well-Architected pass + ADR
