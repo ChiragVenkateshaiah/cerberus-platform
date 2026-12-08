@@ -79,6 +79,9 @@ def test_the_only_attributes_written_are_state_attributes():
         '"data-tab"',
         '"data-js"',
         '"data-theme"',
+        '"scope"',
+        '"role"',
+        '"aria-label"',
     }
     assert names and set(names) <= allowed, names
     for name in names:
@@ -112,11 +115,17 @@ def test_the_address_is_only_read_and_written_as_a_hash():
     for match in re.finditer(r"\blocation\b", code):
         assert code[match.end() :].startswith(".hash"), code[match.start() : match.end() + 12]
     assert "location.assign" not in code and "location.replace" not in code
+    # An exact list, in source order: goRuns (the one runs-hash writer), the onHash fallback,
+    # the Chat button, the Run explorer button.
     assert re.findall(r"\.location\.hash\s*=\s*([^;]+);", code) == [
+        "target",
         "CHAT_HASH",
         "CHAT_HASH",
         '"#/runs"',
     ]
+    go = re.search(r"function goRuns\(.*?\n}\n", code, re.DOTALL).group()
+    assert "TABS.includes(tab)" in go and "ID_RE.test(id)" in go and "findRow(" in go
+    assert 'let target = "#/runs/" + tab;' in go
 
 
 def test_text_goes_in_with_textcontent_only():
@@ -139,3 +148,33 @@ def test_the_script_finds_only_ids_that_the_shell_has():
     ids = set(re.findall(r'\bid="([^"]+)"', console_page.PAGE.template))
     wanted = set(re.findall(r'get\("([a-z-]+)"\)', source()))
     assert wanted and wanted <= ids, wanted - ids
+
+
+def test_no_class_comes_from_data():
+    code = source()
+    # One className write, in el, from its cls argument; callers pass literals or map values.
+    assert re.findall(r"\.className\s*=\s*([^;]+);", code) == ["cls"]
+    for cls in re.findall(r"\bel\(app\.doc,\s*\"[a-z0-9]+\",\s*([^,)]+)[,)]", code):
+        assert re.fullmatch(
+            r'cls|null|"[a-z -]*"|(?:"pill " \+ )?(?:value|info)\.cls|selected \? "sel" : ""',
+            cls.strip(),
+        ), cls
+    for cls in re.findall(r'"pill " \+ ([\w.]+)', code):
+        assert cls in {"value.cls", "info.cls"}, cls
+    assert set(re.findall(r'cls: "([^"]+)"', code)) == {"st-ok", "st-warn", "st-bad", "st-neutral"}
+
+
+def test_only_fixed_properties_are_written_on_created_nodes():
+    code = source()
+    for name in re.findall(r"\b(?:node|btn|open|wrap)\.([A-Za-z]+)\s*=(?!=)", code):
+        assert name in {"type", "id", "disabled", "className", "textContent"}, name
+    assert re.findall(r"\.id\s*=(?!=)\s*([^;]+);", code) == ['"open-replay"']
+    assert re.findall(r"\.disabled\s*=(?!=)\s*([^;]+);", code) == ["true"]
+    assert re.findall(r"\.type\s*=(?!=)\s*([^;]+);", code) == ['"button"']
+
+
+def test_the_fixed_text_matches_the_shell():
+    from cerberus_landing import console_page
+
+    assert f'"{console_page.RUN_FACTS_EMPTY}"' in source()
+    assert f'"{console_page.LABEL_REPLAY}"' in source()

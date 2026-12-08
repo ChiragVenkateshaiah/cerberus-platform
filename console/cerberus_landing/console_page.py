@@ -1,4 +1,4 @@
-"""Renders console/index.html, the shell of Cerberus Console v0.1 (plan 19.1b PR1; ADR 0035).
+"""Renders console/index.html, the shell of Cerberus Console v0.1 (plan 19.1b PR1, PR2; ADR 0035).
 
 A string.Template with fixed text. Nothing from the data file goes into the HTML: the
 script reads the data file later and writes text only. The page has one deferred script
@@ -21,6 +21,7 @@ LABEL_CHAT_OFF = "Chat is off in this version"
 LIMITS_LINE = "No model cost in this version. This is a replay."
 EVIDENCE_EMPTY = "Select a citation in an answer to see the tool result behind it."
 SESSIONS_EMPTY = "No sessions in this version yet."
+RUN_FACTS_EMPTY = "Select a run in the table to see its facts."
 SUGGESTIONS = ("Which issuer drove the spike?", "What did the 100M take cost per million events?")
 DESCRIPTION = "A public, read-only demo console. Synthetic data, no model call."
 
@@ -109,6 +110,10 @@ aria-labelledby="tab-evidence">
 <h2 id="h-limits">Session limits</h2>
 <p>$limits</p>
 </section>
+<section class="card" aria-labelledby="h-run">
+<h2 id="h-run">Selected run</h2>
+<div id="run-facts"><p class="empty">$run_facts_empty</p></div>
+</section>
 <section class="card" aria-labelledby="h-evidence">
 <h2 id="h-evidence">Evidence</h2>
 <div id="evidence"><p class="empty">$evidence_empty</p></div>
@@ -146,5 +151,6 @@ def render(css: str, js: str, data: str, favicon: str, build_id: str) -> str:
         suggestions="\n".join(f'<li class="sugg">{e(s)}</li>' for s in SUGGESTIONS),
         limits=e(LIMITS_LINE),
         evidence_empty=e(EVIDENCE_EMPTY),
+        run_facts_empty=e(RUN_FACTS_EMPTY),
         illustrative=e(LABEL_ILLUSTRATIVE),
     )
