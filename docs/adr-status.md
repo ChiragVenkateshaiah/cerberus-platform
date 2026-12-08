@@ -8,11 +8,11 @@ tracks what is open and why each newly Accepted ADR was accepted.
 
 | ADRs | Status |
 |---|---|
-| 0001–0029 | Accepted |
-| [0030](adr/0030-launch-day.md) launch day | Proposed (2026-11-25). Becomes Accepted after Run A (Friday 2026-11-27) passes, by owner answer of 2026-11-25 |
+| 0001–0030 | Accepted |
+| 0031 | Accepted (2026-11-30): the FDE engagement program |
 
-Pending on 0030: one Status line each in 0011 and 0018 (amended) and 0017
-(extended) still says "Proposed". They change together with 0030.
+0030 accepted 2026-11-28 after Run A (s1127100843-a) passed, by owner answer
+of 2026-11-25.
 
 ## Rule from 2026-11-25
 
@@ -23,6 +23,7 @@ Pending on 0030: one Status line each in 0011 and 0018 (amended) and 0017
   marked "not tested".
 - The change to Accepted is its own PR with that record in it. The owner's
   "merge #N" is the final gate.
+- The 17.10 Well-Architected ADR takes 0033.
 - 0001–0029 were accepted before this rule and are not back-filled. Some of
   them (0027, 0028) were accepted as designs before they were built.
 
@@ -34,16 +35,36 @@ An ADR's goal is reached when the ADR is Accepted under this rule.
 |---|---|---|
 | 0030 | Cerberus Launch Day | `phase-17-launch-day-complete` |
 
-## Acceptance record: 0030 (open)
+## Acceptance record: 0030 (Accepted 2026-11-28)
 
-| Claim to prove | Evidence needed | State |
+### Design decisions
+
+Each line says what the decision gave up.
+
+- CloudFront edge with signed cookies and no WAF. Gave up: WAF protection.
+- One-time Spot k6 viewers. Gave up: one region and one source of load.
+- Byte guard plus nftables quota. Gave up: CloudWatch metrics only notify;
+  they do not control spend or traffic.
+- `dev-launch` root, where the destroy leaves nothing (bronze, silver and gold
+  excepted). Gave up: that data persists until 17.10.
+- Two-meter Run D (edge Misses against S3 GETs). Gave up: one POP only.
+
+### Evidence
+
+| Claim | Evidence | State |
 |---|---|---|
-| Admin permissions are sufficient and valid | policy validation and simulate check (17.3a) | partly tested: simulated before attach; not attached, no real apply |
-| Generator is deterministic; IDs unique within a run | 17.2 unit tests | tested offline: unit tests (#194); not run on EKS |
-| Byte guard refuses over budget; nftables quota stops traffic | 17.4 tests, Run A | guard tested offline (#199: 400 GB, 900 GB and $25 boundaries); nftables quota not tested |
-| No cookie gives 403; licence 403 then 200 | Run A | licence order tested with real k6 on a local stub (#199); not tested on CloudFront |
-| Signature checks run before the licence Function | Run A | not tested |
-| Destroy leaves nothing; stage 2 time | Run A, `launch-check` = 0 | failure paths tested with stubs (#199); no real destroy |
-| No client IP or account ID in bronze | `collect.sh` check, Run A | refusal tested offline (#199); no real logs |
-| Silver load is idempotent; a rerun adds nothing | 17.5 tests, Friday smoke | tested on local Spark 3.5.9 with the 9,885-event sample (#198); not run on EKS or Glue |
-| Spend stays under $25 attributable | ledger, then Cost Explorer (17.9) | ledger refusals tested offline (#199); no spend yet. Budget alert raised from $20 to $40 on 2026-11-25; return it to $20 after the 2026-12-01 read |
+| Admin permissions are sufficient | policy pasted and attached 2026-11-26; all launch applies and destroys succeeded under it | tested |
+| Generator deterministic; IDs unique | unit tests #194; EKS/Glue runs `runs/dl-1000000-…` (990,776 events) and `runs/dl-100000000-…` (99,075,017) | tested offline; ran on EKS (cross-run determinism not re-checked) |
+| Byte guard refuses over budget | #199 boundary tests; never fired live (357.5 of 390.4 GB used) | tested offline |
+| nftables quota stops traffic | quota never reached in bcd | not tested |
+| No cookie 403; signed cookie 200 | Run A, `runs/s1127100843-a/curl.txt` | tested |
+| Licence 403 before T0, then 200 | Run A k6 step `licence:403`, 144/0 checks, `licence_unexpected` = 0 | tested |
+| Signature checks run before the licence Function | — | not tested |
+| Destroy leaves nothing; stage 2 time | `runs/s1128094243-bcd/destroy-2026-11-28.txt`: stage 2 11:37:18–11:41:09Z, 22 destroyed, `launch_check` 0 for 21 types; Run A destroy ok (operator log, not in repo) | tested |
+| Spot instance terminates itself | Run A rerun, `Client.InstanceInitiatedShutdown` (read-only describe, not in repo); fix #210 | tested |
+| Edge collapses a launch-day surge | `run-d-verdict.md`: 8 Miss = 8 S3 GETs, P=1, PASS, collapse 50; Run C the same | tested (one POP) |
+| 1M-request load | bcd: 1,005,321 k6 requests (1,000,002 licence), 0 failed checks; 1,005,325 log lines = k6 + 4 curl | tested |
+| No client IP or account ID in bronze | collect allowlist; DQ check 10 passes in `dq-rerun.json` (#212, #220) | tested |
+| Silver load correct | silver 100,065,793 = the sum of both exercises; dbt PASS=35; DQ 10/10 (`run.json` stage "failed" was false positives; see `dq-rerun.json`) | tested |
+| Silver rerun adds nothing | local Spark only (#198) | not tested on EKS/Glue |
+| Spend under $25 attributable | `observability/launch/ledger.jsonl` $6.63 (estimates); Cost Explorer read in 17.9, 2026-12-01; $40/$25 reading confirmed by the owner 2026-11-28 | partly tested. The alert is at $40; return it to $20 after the 2026-12-01 read |

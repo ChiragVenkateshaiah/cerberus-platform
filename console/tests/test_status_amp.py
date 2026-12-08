@@ -39,8 +39,8 @@ def healthy(**over):
         "latest_dq_errors": [series(0.0)],
         "latest_dq_warnings": [series(2.0)],
         "newest_finished_execution": [series(EPOCH - 3600, execution="exercise-1")],
-        "run_success_share_90d": [series(0.75)],
-        "runs_90d": [series(8.0)],
+        "run_success_share_30d": [series(0.75)],
+        "runs_30d": [series(8.0)],
     }
     results.update(over)
     return results
@@ -77,8 +77,8 @@ def test_layout_rows_use_the_entry_labels(runs):
         "Data checks",
         "Data check errors",
         "Data check warnings",
-        "Runs that passed (90 days)",
-        "Runs in 90 days",
+        "Runs that passed (30 days)",
+        "Runs in 30 days",
         "Newest finished run",
         "Time per step",
     ):
@@ -185,7 +185,7 @@ def test_json_pipeline_data(runs):
     p = data["pipeline"]
     assert p["available"] is True and p["none"] is False
     assert p["seconds"] == 540.4 and p["events"] == 1_000_000.0
-    assert p["success_share_90d"] == 0.75 and p["runs_90d"] == 8.0
+    assert p["success_share_30d"] == 0.75 and p["runs_30d"] == 8.0
     assert p["newest_finished_run"] == "exercise-1"
     assert p["started"].startswith("2026-11-02T10:00")
     assert p["finished"].startswith("2026-11-02T11:00")

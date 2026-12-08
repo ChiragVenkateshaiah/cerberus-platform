@@ -208,6 +208,17 @@ jobs:
       - name: pytest agents
         run: PYTHONPATH=agents:console pytest agents/tests
 
+      # 14.3c (ADR 0025): score the replay set offline. Fails when the bar fails or
+      # cited validity is below 100%; sweep drift only warns. No AWS, no boto3.
+      - name: agent eval (replay score, offline)
+        run: |
+          PYTHONPATH=agents:console python -m agent_eval > /dev/null
+          PYTHONPATH=agents:console python -m agent_eval.sweep > /dev/null
+
+      # 10.5: the SLO 1 report from the run records (stdlib only, offline).
+      - name: pytest slo report
+        run: pytest observability/scale
+
       # 17.5: launch_exercise.sh against stubs of aws, kubectl, terraform and the
       # ledger on PATH. Nothing reaches AWS.
       - name: pytest launch_exercise (stubs)

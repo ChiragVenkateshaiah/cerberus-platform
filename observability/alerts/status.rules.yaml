@@ -49,18 +49,22 @@ groups:
           summary: "A pipeline run started more than 1 hour ago and has not reported a result."
           description: "Run {{ $labels.execution }} started but no finish was recorded. To see what it did so far: cerberus run {{ $labels.execution }}. AI review (Phase 14): make review RUN={{ $labels.execution }}."
 
-      # SLO 1 error budget over 90 days (docs/slo.md). More than 5% failed, with at
-      # least 5 runs. It names no run, so it has no `execution` label. The failed share
-      # is rounded to 0.001 because in floating point 1 - 0.95 is slightly above 0.05,
-      # which would make exactly 1 failure in 20 runs fire (promtool test 5c).
+      # Error budget over the last 30 days (ADR 0021 amendment, 2026-11-28; AMP refuses
+      # windows from 32d to 95d). It fires when at least 2 runs failed AND more than 5%
+      # failed. The failed count is runs * (1 - success share), rounded to a whole
+      # number so float noise cannot hide a second failure. The share is rounded to
+      # 0.001 because in floating point 1 - 0.95 is slightly above 0.05, which would
+      # make exactly 1 failure in 20 runs fire. The 2-failure floor stops one failure
+      # in a few runs from paging the ticket queue. It names no run, so it has no
+      # `execution` label. SLO 1 itself is the trailing 20 runs (docs/slo.md).
       - alert: CerberusErrorBudgetBurn
-        expr: (round(1 - avg_over_time(cerberus_run_status[90d]), 0.001) > 0.05) and on() (count_over_time(cerberus_run_status[90d]) >= 5)
+        expr: (round(count_over_time(cerberus_run_status[30d]) * (1 - avg_over_time(cerberus_run_status[30d]))) >= 2) and on() (round(1 - avg_over_time(cerberus_run_status[30d]), 0.001) > 0.05)
         for: 0s
         labels:
           severity: ticket
         annotations:
           summary: "More than 5% of recent pipeline runs failed."
-          description: "In the last 90 days more than 5% of runs did not succeed. SLO 1 allows 5%. See docs/slo.md (SLO 1) and the run history."
+          description: "In the last 30 days at least 2 runs failed, and more than 5% of runs did not succeed. SLO 1 allows 5%. See docs/slo.md (SLO 1) and the run history."
 
       # Alert-path check: fires for 10 minutes after `make status-smoke ARGS=--send`
       # and then resolves. It proves the ruler, the topic policy and the email.

@@ -1,0 +1,315 @@
+{
+  "bar": {
+    "cited_claims": true,
+    "determinism": true,
+    "false_findings": true,
+    "incidents": true,
+    "passed": true
+  },
+  "cases": [
+    {
+      "absent_hit": [],
+      "case_id": "clean_demo_100m",
+      "claimed": [],
+      "extras": [],
+      "gap": null,
+      "group": "clean",
+      "missing": [],
+      "outcome": "correct_negative",
+      "reason": null,
+      "status": "ok"
+    },
+    {
+      "absent_hit": [],
+      "case_id": "clean_exercise_20261007",
+      "claimed": [],
+      "extras": [],
+      "gap": null,
+      "group": "clean",
+      "missing": [],
+      "outcome": "correct_negative",
+      "reason": null,
+      "status": "ok"
+    },
+    {
+      "absent_hit": [],
+      "case_id": "clean_exercise_20261008",
+      "claimed": [],
+      "extras": [],
+      "gap": null,
+      "group": "clean",
+      "missing": [],
+      "outcome": "correct_negative",
+      "reason": null,
+      "status": "ok"
+    },
+    {
+      "absent_hit": [],
+      "case_id": "clean_rehearsal_1m",
+      "claimed": [],
+      "extras": [],
+      "gap": null,
+      "group": "clean",
+      "missing": [],
+      "outcome": "correct_negative",
+      "reason": null,
+      "status": "ok"
+    },
+    {
+      "absent_hit": [],
+      "case_id": "gap_spot_interruption",
+      "claimed": [],
+      "extras": [],
+      "gap": "no decommission data in the record; needs a masked excerpt of the FIS and executor lines",
+      "group": "incident",
+      "missing": [],
+      "outcome": "gap",
+      "reason": "not_visible_in_record",
+      "status": "gap"
+    },
+    {
+      "absent_hit": [],
+      "case_id": "incident_athena_queue",
+      "claimed": [
+        "athena_queue"
+      ],
+      "extras": [],
+      "gap": null,
+      "group": "incident",
+      "missing": [],
+      "outcome": "detected",
+      "reason": null,
+      "status": "ok"
+    },
+    {
+      "absent_hit": [],
+      "case_id": "incident_failed_1gib_cutoff",
+      "claimed": [
+        "run_failed",
+        "step_slow"
+      ],
+      "extras": [],
+      "gap": "the cutoff cause is not in the record; step_slow is accepted as an extra, not an error",
+      "group": "incident",
+      "missing": [],
+      "outcome": "symptom_only",
+      "reason": null,
+      "status": "ok"
+    },
+    {
+      "absent_hit": [],
+      "case_id": "incident_failed_rundbt",
+      "claimed": [
+        "dq_errors",
+        "run_failed"
+      ],
+      "extras": [],
+      "gap": "the cause (dbt role read, timestamptz) is not in the record; that is 14.5 triage",
+      "group": "incident",
+      "missing": [],
+      "outcome": "symptom_only",
+      "reason": null,
+      "status": "ok"
+    },
+    {
+      "absent_hit": [],
+      "case_id": "incident_generator_commit",
+      "claimed": [],
+      "extras": [],
+      "gap": null,
+      "group": "incident",
+      "missing": [],
+      "outcome": "correct_negative",
+      "reason": null,
+      "status": "ok"
+    },
+    {
+      "absent_hit": [],
+      "case_id": "incident_glue_timeouts",
+      "claimed": [
+        "cost_outlier",
+        "step_slow"
+      ],
+      "extras": [],
+      "gap": "the two Glue retries are only in the git-ignored log; needs a masked, tracked excerpt",
+      "group": "incident",
+      "missing": [],
+      "outcome": "symptom_only",
+      "reason": null,
+      "status": "ok"
+    },
+    {
+      "absent_hit": [],
+      "case_id": "syn_queue_59",
+      "claimed": [],
+      "extras": [],
+      "gap": null,
+      "group": "synthetic",
+      "missing": [],
+      "outcome": "correct_negative",
+      "reason": null,
+      "status": "ok"
+    },
+    {
+      "absent_hit": [],
+      "case_id": "syn_queue_60",
+      "claimed": [],
+      "extras": [],
+      "gap": null,
+      "group": "synthetic",
+      "missing": [],
+      "outcome": "correct_negative",
+      "reason": null,
+      "status": "ok"
+    },
+    {
+      "absent_hit": [],
+      "case_id": "syn_queue_61",
+      "claimed": [
+        "athena_queue"
+      ],
+      "extras": [],
+      "gap": null,
+      "group": "synthetic",
+      "missing": [],
+      "outcome": "detected",
+      "reason": null,
+      "status": "ok"
+    },
+    {
+      "absent_hit": [],
+      "case_id": "syn_rundbt_169s",
+      "claimed": [],
+      "extras": [],
+      "gap": null,
+      "group": "synthetic",
+      "missing": [],
+      "outcome": "correct_negative",
+      "reason": null,
+      "status": "ok"
+    },
+    {
+      "absent_hit": [],
+      "case_id": "syn_rundbt_170s",
+      "claimed": [
+        "step_slow"
+      ],
+      "extras": [],
+      "gap": null,
+      "group": "synthetic",
+      "missing": [],
+      "outcome": "detected",
+      "reason": null,
+      "status": "ok"
+    },
+    {
+      "absent_hit": [],
+      "case_id": "syn_status_failed",
+      "claimed": [
+        "run_failed"
+      ],
+      "extras": [],
+      "gap": null,
+      "group": "synthetic",
+      "missing": [],
+      "outcome": "detected",
+      "reason": null,
+      "status": "ok"
+    },
+    {
+      "absent_hit": [],
+      "case_id": "syn_unknown_check_name",
+      "claimed": [
+        "dq_errors"
+      ],
+      "extras": [],
+      "gap": null,
+      "group": "synthetic",
+      "missing": [],
+      "outcome": "detected",
+      "reason": null,
+      "status": "ok"
+    }
+  ],
+  "citations": {
+    "claims": 11,
+    "valid": 11,
+    "validity": 1.0
+  },
+  "clean": {
+    "bar": 1,
+    "false_findings": 0,
+    "runs": 4
+  },
+  "determinism": {
+    "digest": "826c0cef4ded",
+    "distinct_outputs": 1,
+    "repeats": 3,
+    "same_bytes": true
+  },
+  "incidents": {
+    "bar": 5,
+    "correct_negative": 1,
+    "correct_negative_ids": [
+      "incident_generator_commit"
+    ],
+    "detected": 1,
+    "detected_ids": [
+      "incident_athena_queue"
+    ],
+    "found": 5,
+    "found_ids": [
+      "incident_athena_queue",
+      "incident_failed_1gib_cutoff",
+      "incident_failed_rundbt",
+      "incident_generator_commit",
+      "incident_glue_timeouts"
+    ],
+    "gaps": [
+      "gap_spot_interruption",
+      "incident_failed_1gib_cutoff",
+      "incident_failed_rundbt",
+      "incident_glue_timeouts"
+    ],
+    "not_found": [
+      "gap_spot_interruption"
+    ],
+    "symptom_only": 3,
+    "symptom_only_ids": [
+      "incident_failed_1gib_cutoff",
+      "incident_failed_rundbt",
+      "incident_glue_timeouts"
+    ],
+    "total": 6
+  },
+  "rules": {
+    "athena_queue": {
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 2
+    },
+    "dq_errors": {
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 2
+    },
+    "run_failed": {
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 3
+    },
+    "step_slow": {
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 2
+    }
+  }
+}

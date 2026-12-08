@@ -110,6 +110,12 @@ verify-full: ## OFFLINE, Docker: verify plus the alert-rule, e2e and dashboard-r
 mcp: ## OFFLINE, no AWS: the local stdio MCP server for the review tools (14.2c); reads stdin, writes stdout; a client such as Claude Code starts it as a stdio command (see agents/README.md)
 	@PYTHONPATH=agents:console uv run --no-project --python 3.12 python -m cerberus_agents.mcp_server
 
+.PHONY: agent-eval
+agent-eval: ## OFFLINE, no AWS: score the agent replay set (14.3), write docs/eval/report.{md,json} and the sweep report; fails when the ADR 0025 bar fails, sweep drift only warns (see agents/README.md)
+	@PYTHONPATH=agents:console uv run --no-project --python 3.12 python -m agent_eval --write
+	@PYTHONPATH=agents:console uv run --no-project --python 3.12 python -m agent_eval.sweep --write
+	@echo "agent-eval: bar met; wrote docs/eval/report.{md,json} and sweep-report.{md,json}"
+
 .PHONY: status-e2e
 status-e2e: ## OFFLINE, Docker only: push run records to a throwaway Prometheus on 127.0.0.1:9099 and check every status query (10.2c; no AWS)
 	observability/status/e2e.sh
@@ -136,6 +142,11 @@ status-publish: ## AWS WRITE, owner-run: publish a run's status series; EXECUTIO
 status-smoke: ## AWS WRITE, owner-run: write one cerberus_publisher_smoke sample and read it back; dry run unless ARGS=--send
 	AWS_PROFILE=cerberus-admin uv run -q --no-project --python 3.12 --with boto3==1.43.67 \
 	  python observability/status/publish.py smoke $(ARGS)
+
+.PHONY: alerts-health
+alerts-health: ## READ-ONLY, owner-run: health of each alert rule in AMP (aps:ListRules, aps:ListAlerts; needs the root policy paste); fails on a rule that is not ok
+	AWS_PROFILE=cerberus-admin uv run -q --no-project --python 3.12 --with boto3==1.43.67 \
+	  python observability/alerts/alerts_health.py
 
 .PHONY: grafana-up grafana-down grafana-logs grafana-token
 # up.sh looks up the AMP endpoint and assumes cerberus-grafana-read (ADR 0024).
@@ -216,6 +227,10 @@ console-terminal-publish: console-terminal ## AWS WRITE, needs approval: publish
 console-artifacts: ## AWS WRITE, needs approval: stage the pinned Grafana tarball and AMP plugin in the private artifacts/ prefix of the site bucket (once per version)
 	observability/grafana/console/stage_artifacts.sh \
 	  "$$($(TF_BIN) -chdir=$(TF_STANDING_DIR) output -raw console_site_bucket_name)"
+
+.PHONY: slo
+slo: ## READ-ONLY, OFFLINE, no AWS: SLO 1 (trailing 20 runs) and the 90-day share from observability/scale/runs/*.json; fails closed on a bad record (10.5)
+	python3 observability/scale/slo_report.py
 
 .PHONY: traceability traceability-check
 traceability: ## Regenerate observability/showcase/history.json and docs/traceability.md (git only, no AWS)

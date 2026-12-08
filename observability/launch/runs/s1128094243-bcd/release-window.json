@@ -1,0 +1,428 @@
+{
+ "description": "Release-window figures derived after the run from the CloudFront standard logs (bronze downloads_cdn/run_id=s1128094243-bcd) and the k6 results in results/. T0 = release_at = 2026-11-28 10:47:04 UTC. gbps per 10 s bucket = log bytes / 10 s. first_200_s = first /license 200 after T0. patch_done_s = last /patch/ log line of the C patch clients after T0. edge_hit_pct = Hit / all chunk requests across the session (5,318 chunk requests, includes the 31 probe misses). Spend and session figures come from ledger.jsonl and nft.txt.",
+ "t0_utc": "2026-11-28T10:47:04Z",
+ "run_id": "s1128094243-bcd",
+ "scale_n": 8000,
+ "peak_gbps": 15.3,
+ "first_200_s": 0.8,
+ "run_c_seconds": 632,
+ "window": [
+  {
+   "t": 0,
+   "gbps": 11.612,
+   "licence_rps": 907.4,
+   "cum_gb": 231.52
+  },
+  {
+   "t": 10,
+   "gbps": 15.159,
+   "licence_rps": 936.7,
+   "cum_gb": 250.47
+  },
+  {
+   "t": 20,
+   "gbps": 15.267,
+   "licence_rps": 1085.8,
+   "cum_gb": 269.55
+  },
+  {
+   "t": 30,
+   "gbps": 14.837,
+   "licence_rps": 1215.6,
+   "cum_gb": 288.1
+  },
+  {
+   "t": 40,
+   "gbps": 14.945,
+   "licence_rps": 1237.4,
+   "cum_gb": 306.78
+  },
+  {
+   "t": 50,
+   "gbps": 14.945,
+   "licence_rps": 1248.4,
+   "cum_gb": 325.46
+  },
+  {
+   "t": 60,
+   "gbps": 3.551,
+   "licence_rps": 1611.6,
+   "cum_gb": 329.9
+  },
+  {
+   "t": 70,
+   "gbps": 0.004,
+   "licence_rps": 1636.8,
+   "cum_gb": 329.9
+  },
+  {
+   "t": 80,
+   "gbps": 0.004,
+   "licence_rps": 1631.7,
+   "cum_gb": 329.91
+  },
+  {
+   "t": 90,
+   "gbps": 0.004,
+   "licence_rps": 1637.7,
+   "cum_gb": 329.91
+  },
+  {
+   "t": 100,
+   "gbps": 0.004,
+   "licence_rps": 1636.7,
+   "cum_gb": 329.92
+  },
+  {
+   "t": 110,
+   "gbps": 0.004,
+   "licence_rps": 1634.1,
+   "cum_gb": 329.92
+  },
+  {
+   "t": 120,
+   "gbps": 0.004,
+   "licence_rps": 1629.7,
+   "cum_gb": 329.93
+  },
+  {
+   "t": 130,
+   "gbps": 0.004,
+   "licence_rps": 1628.2,
+   "cum_gb": 329.93
+  },
+  {
+   "t": 140,
+   "gbps": 0.004,
+   "licence_rps": 1637.4,
+   "cum_gb": 329.94
+  },
+  {
+   "t": 150,
+   "gbps": 0.004,
+   "licence_rps": 1637.5,
+   "cum_gb": 329.94
+  },
+  {
+   "t": 160,
+   "gbps": 0.004,
+   "licence_rps": 1627.9,
+   "cum_gb": 329.95
+  },
+  {
+   "t": 170,
+   "gbps": 0.004,
+   "licence_rps": 1625.6,
+   "cum_gb": 329.95
+  },
+  {
+   "t": 180,
+   "gbps": 0.004,
+   "licence_rps": 1647.2,
+   "cum_gb": 329.96
+  },
+  {
+   "t": 190,
+   "gbps": 0.004,
+   "licence_rps": 1627.4,
+   "cum_gb": 329.96
+  },
+  {
+   "t": 200,
+   "gbps": 0.004,
+   "licence_rps": 1629.4,
+   "cum_gb": 329.97
+  },
+  {
+   "t": 210,
+   "gbps": 0.004,
+   "licence_rps": 1636.8,
+   "cum_gb": 329.97
+  },
+  {
+   "t": 220,
+   "gbps": 0.004,
+   "licence_rps": 1637.9,
+   "cum_gb": 329.98
+  },
+  {
+   "t": 230,
+   "gbps": 0.004,
+   "licence_rps": 1628.9,
+   "cum_gb": 329.98
+  },
+  {
+   "t": 240,
+   "gbps": 0.004,
+   "licence_rps": 1629.1,
+   "cum_gb": 329.99
+  },
+  {
+   "t": 250,
+   "gbps": 0.004,
+   "licence_rps": 1635.2,
+   "cum_gb": 329.99
+  },
+  {
+   "t": 260,
+   "gbps": 0.004,
+   "licence_rps": 1639.6,
+   "cum_gb": 330.0
+  },
+  {
+   "t": 270,
+   "gbps": 0.004,
+   "licence_rps": 1632.0,
+   "cum_gb": 330.0
+  },
+  {
+   "t": 280,
+   "gbps": 0.004,
+   "licence_rps": 1632.4,
+   "cum_gb": 330.01
+  },
+  {
+   "t": 290,
+   "gbps": 0.004,
+   "licence_rps": 1627.2,
+   "cum_gb": 330.01
+  },
+  {
+   "t": 300,
+   "gbps": 0.004,
+   "licence_rps": 1633.9,
+   "cum_gb": 330.01
+  },
+  {
+   "t": 310,
+   "gbps": 0.004,
+   "licence_rps": 1641.1,
+   "cum_gb": 330.02
+  },
+  {
+   "t": 320,
+   "gbps": 0.004,
+   "licence_rps": 1633.0,
+   "cum_gb": 330.02
+  },
+  {
+   "t": 330,
+   "gbps": 0.004,
+   "licence_rps": 1631.9,
+   "cum_gb": 330.03
+  },
+  {
+   "t": 340,
+   "gbps": 0.004,
+   "licence_rps": 1631.4,
+   "cum_gb": 330.03
+  },
+  {
+   "t": 350,
+   "gbps": 0.004,
+   "licence_rps": 1642.1,
+   "cum_gb": 330.04
+  },
+  {
+   "t": 360,
+   "gbps": 0.004,
+   "licence_rps": 1629.7,
+   "cum_gb": 330.04
+  },
+  {
+   "t": 370,
+   "gbps": 0.004,
+   "licence_rps": 1635.8,
+   "cum_gb": 330.05
+  },
+  {
+   "t": 380,
+   "gbps": 0.004,
+   "licence_rps": 1627.5,
+   "cum_gb": 330.05
+  },
+  {
+   "t": 390,
+   "gbps": 0.004,
+   "licence_rps": 1641.4,
+   "cum_gb": 330.06
+  },
+  {
+   "t": 400,
+   "gbps": 0.004,
+   "licence_rps": 1633.3,
+   "cum_gb": 330.06
+  },
+  {
+   "t": 410,
+   "gbps": 0.004,
+   "licence_rps": 1633.0,
+   "cum_gb": 330.07
+  },
+  {
+   "t": 420,
+   "gbps": 0.004,
+   "licence_rps": 1641.8,
+   "cum_gb": 330.07
+  },
+  {
+   "t": 430,
+   "gbps": 0.004,
+   "licence_rps": 1626.3,
+   "cum_gb": 330.08
+  },
+  {
+   "t": 440,
+   "gbps": 0.004,
+   "licence_rps": 1639.9,
+   "cum_gb": 330.08
+  },
+  {
+   "t": 450,
+   "gbps": 0.004,
+   "licence_rps": 1634.1,
+   "cum_gb": 330.09
+  },
+  {
+   "t": 460,
+   "gbps": 0.004,
+   "licence_rps": 1632.8,
+   "cum_gb": 330.09
+  },
+  {
+   "t": 470,
+   "gbps": 0.004,
+   "licence_rps": 1633.5,
+   "cum_gb": 330.1
+  },
+  {
+   "t": 480,
+   "gbps": 0.004,
+   "licence_rps": 1637.3,
+   "cum_gb": 330.1
+  },
+  {
+   "t": 490,
+   "gbps": 0.004,
+   "licence_rps": 1637.5,
+   "cum_gb": 330.11
+  },
+  {
+   "t": 500,
+   "gbps": 0.004,
+   "licence_rps": 1629.7,
+   "cum_gb": 330.11
+  },
+  {
+   "t": 510,
+   "gbps": 0.004,
+   "licence_rps": 1636.8,
+   "cum_gb": 330.12
+  },
+  {
+   "t": 520,
+   "gbps": 0.004,
+   "licence_rps": 1634.5,
+   "cum_gb": 330.12
+  },
+  {
+   "t": 530,
+   "gbps": 0.004,
+   "licence_rps": 1632.7,
+   "cum_gb": 330.13
+  },
+  {
+   "t": 540,
+   "gbps": 0.004,
+   "licence_rps": 1632.2,
+   "cum_gb": 330.13
+  },
+  {
+   "t": 550,
+   "gbps": 0.004,
+   "licence_rps": 1642.4,
+   "cum_gb": 330.14
+  },
+  {
+   "t": 560,
+   "gbps": 0.004,
+   "licence_rps": 1628.0,
+   "cum_gb": 330.14
+  },
+  {
+   "t": 570,
+   "gbps": 0.004,
+   "licence_rps": 1631.7,
+   "cum_gb": 330.15
+  },
+  {
+   "t": 580,
+   "gbps": 0.004,
+   "licence_rps": 1642.4,
+   "cum_gb": 330.15
+  },
+  {
+   "t": 590,
+   "gbps": 0.004,
+   "licence_rps": 1632.2,
+   "cum_gb": 330.15
+  },
+  {
+   "t": 600,
+   "gbps": 0.004,
+   "licence_rps": 1633.9,
+   "cum_gb": 330.16
+  },
+  {
+   "t": 610,
+   "gbps": 0.004,
+   "licence_rps": 1634.3,
+   "cum_gb": 330.16
+  },
+  {
+   "t": 620,
+   "gbps": 0.004,
+   "licence_rps": 1631.8,
+   "cum_gb": 330.17
+  },
+  {
+   "t": 630,
+   "gbps": 0.001,
+   "licence_rps": 250.9,
+   "cum_gb": 330.17
+  }
+ ],
+ "licence_requests": 1000001,
+ "run_c": {
+  "requests": 1680,
+  "origin": 8,
+  "hit_pct": 99.5,
+  "miss_first_s": 4.0,
+  "miss_last_s": 12.8,
+  "patch_done_s": 37,
+  "all_done_s": 63
+ },
+ "run_d": {
+  "clients": 50,
+  "chunks": 8,
+  "requests": 400,
+  "origin_cdn_log": 8,
+  "origin_s3": 8,
+  "without_collapsing": 400,
+  "seconds": 14,
+  "per_chunk": 1.0,
+  "rule": 1.25,
+  "warm_requests": 8,
+  "warm_origin": 0
+ },
+ "edge_hit_pct": 96.7,
+ "error_pct": 0.0,
+ "session_gb": 357.5,
+ "quota_gb": 390.4,
+ "session_guard_gb": 400,
+ "session_usd": 1.72,
+ "stop_usd": 25,
+ "ceiling_usd": 40,
+ "spend_usd": 6.63,
+ "teardown_resources": 0
+}
