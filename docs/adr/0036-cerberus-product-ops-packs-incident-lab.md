@@ -4,15 +4,17 @@ Date: 2026-12-08
 
 ## Status
 
-Proposed (2026-12-08). It is not Accepted. When it is Accepted, the acceptance PR
-adds one "Amended by ADR 0036" line to the Status of ADR 0025, 0031 and 0035 by name
-(see Decision 9). Until then those three ADRs are not edited.
-[ADR 0032](0032-e1-rtr-participant-readiness.md) does not change. The facts, the
-options and the build steps are in
-[the plan](../plans/2026-12-08-cerberus-product.md). The owner answered the open
-questions on 2026-12-08; they are folded into the Decision. This is a design decision
-only: the outcome rows in "Acceptance evidence" stay "not tested". Marks: (V)
-verified from a file in the repository; (U) unverified.
+Accepted (2026-12-08) as a design decision (owner answer: accepted as written; the
+answers to Q1 to Q3 are folded into the Decision). This ADR amends
+[ADR 0025](0025-ai-operations-agents.md), [ADR 0031](0031-fde-engagement-program.md)
+and [ADR 0035](0035-cerberus-console-v2.md) by name and in part (see Decision 9).
+One "Amended by ADR 0036" line is in the Status of each of those three ADRs, and no
+Decision text is rewritten. [ADR 0032](0032-e1-rtr-participant-readiness.md) does not
+change. The facts, the options and the build steps are in
+[the plan](../plans/2026-12-08-cerberus-product.md). The acceptance record is in
+[adr-status.md](../adr-status.md). This is design acceptance only: the outcome rows in
+"Acceptance evidence" stay "not built" or "not tested" and close at the steps named
+there. Marks: (V) verified from a file in the repository; (U) unverified.
 
 ## Context
 
@@ -307,19 +309,40 @@ Sonnet reviews every code step. Opus reviews this ADR and the steps marked above
 ## Acceptance evidence
 
 For [adr-status.md](../adr-status.md). The owner takes status only. This is design
-acceptance. Outcome evidence closes at the steps named below.
+acceptance, checked on 2026-12-08. Outcome evidence closes at the steps named below.
 
 | Claim | Evidence | State on 2026-12-08 |
 |---|---|---|
-| Design reviewed | An Opus review of this ADR; a Sonnet review APPROVE; `make verify` green | not tested |
-| ADR 0032 unchanged | `git diff` shows no edit to ADR 0032 | not tested |
-| Amend lines present | One line each in the Status of ADR 0025, 0031 and 0035, added in the acceptance PR | not done (Proposed) |
+| Design reviewed | An Opus review of this ADR; a Sonnet review APPROVE; `make verify` green | `make verify` green on the acceptance branch (record below); the Opus and Sonnet review results are not re-checked here (U) |
+| ADR 0032 unchanged | a diff of ADR 0032 against `origin/main` | tested 2026-12-08: empty diff |
+| Amend lines present | One line each in the Status of ADR 0025, 0031 and 0035, added in the acceptance PR | done 2026-12-08 (`grep -n "Amended by \[ADR 0036" docs/adr/0025-*.md docs/adr/0031-*.md docs/adr/0035-*.md`) |
 | Core isolated from the freeze | Closure test and parity tests (20.2) | not built |
 | Connectors read-only | `kubectl auth can-i` matrix; env values absent (20.3) | not built |
 | Injection and masking pass | Canary suite (20.6) | not built |
 | Replay set scored | Pre-registered run and report with the miss (20.7) | not built |
 | Sources read in full | Source pass (20.1) | not tested |
 | Lab spend inside the $2 line | Ledger read after the live run | not tested |
+
+### Checks run on 2026-12-08 (acceptance PR)
+
+| Check | Command or file | Result |
+|---|---|---|
+| Frozen list has 8 files | `agents/triage/FROZEN.json`, key `files` | (V) 8 paths, the same as the ADR names: `bedrock.py`, `rtr_tools`, `tool_sql`, `triage_answer`, `triage_loop`, `triage_score`, `baselines.py`, `calibrate.py` |
+| Validator is `validate()` in the frozen file | `grep -n "def validate" agents/triage/triage_answer.py` | (V) line 173 |
+| Ledger: schema 2, `ceiling_for` | `agents/agent_eval/live.py` | (V) `LEDGER_HEADER` schema 2 at line 116; `fcntl` lock at lines 42 and 283; `ceiling_for` at line 101 returns the December ceiling for 2026-12 and the monthly ceiling otherwise |
+| `freeze.py` imports three frozen modules | `agents/triage/freeze.py` imports | (V) `rtr_tools`, `triage_loop`, `triage_score` (it also imports `triage_prompt` and `triage_windows`, which are not on the frozen list) |
+| 12-digit checks | `LONG_DIGITS` in `agents/agent_eval/cases.py`; `extra_rules` and `scan_text` | (V) `cases.py` line 29; `explorer.py` line 226; `showcase.py` line 86 |
+| `evidence.py` is an allow-list | `agents/cerberus_agents/evidence.py` docstring | (V) "only allowlisted tokens and numbers reach the review output" |
+| Set arithmetic | 15 variants + 6 clean + 3 controls | (V) 3 x 5 = 15; 15 + 6 + 3 = 24 |
+| Live cost | 24 x $0.0275 = $0.66; $0.66 + $0.50 dev = $1.16 | (V) arithmetic only; the $0.0275 and the prices are (U) |
+| Build hours | 3 + 3 + 6 + 8 + 8 + 10 + 8 + 4 + 12 + 8 + 3 | (V) 73 |
+| ADR 0032 unchanged | a diff of ADR 0032 against `origin/main` | (V) empty |
+| `make verify` | run in the acceptance PR | see adr-status.md |
+
+Not checked (U): the Opus review and the Sonnet APPROVE of this ADR (reported to the
+owner, not re-run here); the real-event sources (step 20.1); kind on the laptop and in
+CI; Bedrock prices; the `cerberus-ops-agent` state; whether a Cloudflare-style limit
+shows in logs and events without configmap reads; the E1 report date.
 
 ## Sources
 

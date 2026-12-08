@@ -15,6 +15,8 @@ the engagement it starts are in
 [the engagement plan](../plans/2026-11-27-fde-engagements.md). The decision
 record is in [the decision plan](../plans/2026-11-29-fde-engagement-program-adr.md).
 
+Amended by [ADR 0036](0036-cerberus-product-ops-packs-incident-lab.md) (Accepted 2026-12-08): decisions 1 and 2. Decision 1 (the eight-artifact template) applies to engagements only; the packs and the Incident Replay Lab are product work under decision 2; "E3" is reserved for an optional later lab engagement with its own ADR.
+
 ## Context
 
 The owner wants this repository to read as one story for Forward Deployed
