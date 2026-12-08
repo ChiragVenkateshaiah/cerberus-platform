@@ -81,3 +81,39 @@ def good_answer(**over):
 
 
 RESULT = {"issuer": "p03", "rows": [{"minute": "2026-11-25T09:30Z", "reject_rate": 0.09}]}
+
+
+# ---- the freeze (18.8 PR C) -----------------------------------------------------------------
+
+GOOD_MODEL = {
+    "row": "primary",
+    "profile_id": "us.vendor.model-v1:0",
+    "model_id": "vendor.model-v1:0",
+    "source_region": "ca-central-1",
+    "routed_regions": ["ca-central-1"],
+    "price_in": 1.0,
+    "price_out": 5.0,
+    "premium": 0.1,
+    "max_usd": 0.5,
+}
+
+
+def freeze_root(tmp_path, models=None, state="draft"):
+    """A tmp copy of the hashed repo files with a FROZEN.json written by freeze.write/freeze.
+
+    `models` None keeps the placeholder row. A `frozen` state needs real models.
+    """
+    import shutil
+    from pathlib import Path
+
+    from triage import freeze
+
+    for rel in (*freeze.TOOL_FILES, *freeze.LOOP_FILES, *freeze.SCORER_FILES):
+        target = Path(tmp_path) / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(freeze.ROOT / rel, target)
+    models = models or [freeze.placeholder_model()]
+    freeze.write(freeze.compute(tmp_path, models=models), tmp_path)
+    if state == freeze.FROZEN:
+        freeze.freeze(tmp_path)
+    return Path(tmp_path)

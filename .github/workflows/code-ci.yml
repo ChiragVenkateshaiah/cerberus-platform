@@ -16,6 +16,8 @@ on:
       - "console/**"
       - "agents/**"
       - "orchestration/test_launch_exercise.py"
+      - "orchestration/test_triage_freeze_shell.py"
+      - "orchestration/check_freeze_tag.sh"
       - "Phases.md"
       - "docs/adr/**"
       - "docs/plans/**"
@@ -241,6 +243,22 @@ jobs:
       # report must equal the committed one. No model, no AWS, no boto3.
       - name: triage eval (frozen sample, offline)
         run: PYTHONPATH=agents:console python -m triage.frozen > /dev/null
+
+      # 18.8 PR C: FROZEN.json equals a fresh hash of the prompt, tools, loop, scorer, params
+      # and models. Offline: no model, no AWS, no boto3.
+      - name: triage freeze (FROZEN.json, offline)
+        run: PYTHONPATH=agents:console:transform/rtr python -m triage.freeze --check
+
+      # 18.8 PR C: once the e1-prompt-freeze tag exists, FROZEN.json at HEAD must equal the
+      # tagged one. The fetch is harmless when the tag does not exist (the script then skips).
+      - name: triage freeze tag
+        run: |
+          git fetch --no-tags --depth=1 origin tag e1-prompt-freeze || true
+          orchestration/check_freeze_tag.sh
+
+      # 18.8 PR C: the tag script on a throwaway repo and the make guards of the dev run.
+      - name: pytest triage freeze shell
+        run: pytest orchestration/test_triage_freeze_shell.py
 
       # 10.5: the SLO 1 report from the run records (stdlib only, offline).
       - name: pytest slo report

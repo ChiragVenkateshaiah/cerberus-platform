@@ -9,6 +9,7 @@ the owner's laptop only. CI never runs it.
     PYTHONPATH=agents:console:transform/rtr python -m triage.triage_run --run-id <id> --live \\
         --max-usd 1.25 --allow-higher-cap --profile-id <id> --region <region>
     ... --repeat                       # the temperature-0 repeat on 5 windows
+    ... --limit 2                      # only the first 2 pending windows (1 to 8; dev runs only)
 
 What is stored: one record per window in ~/.cerberus/e1-answers/<run_id>/<window_id>.json (the
 repeat in a `repeat/` folder): status, the parsed answer, the tool transcript and the token
@@ -23,6 +24,14 @@ or internal error stops the run, and its window is saved as `stopped` (reason
 `client_error`) so a resume never runs it again. The Athena tools (PR B) need the environment
 variable KELVORA_ATHENA_RESULTS_BUCKET and the role cerberus-kelvora-triage-agent; a live run
 without the bucket variable refuses to start (fail closed, before any AWS call).
+
+FREEZE GATE (18.8 PR C): run ids that start with `e1-dev-` are the dev runs: always allowed, the
+gate only prints the freeze status. Any other run id is the sealed run: a live call needs
+FROZEN.json in state `frozen`, a fresh recompute equal to it, and --profile-id and --region equal
+to the first model row. Otherwise the run exits 2 with fixed text, before any client call and
+before any ledger write. --repeat and --limit are for dev run ids only. A dry run only prints
+the status. The gate trusts the `state` field and does not check the git tag: the CI tag check
+(orchestration/check_freeze_tag.sh) is the lock, and it binds only after the tag exists.
 
 Exit code: 0 on a dry run or a complete live run, 1 when the run stopped early, 2 on a bad
 argument or setup (fail closed).
@@ -50,6 +59,8 @@ from . import triage_loop, triage_windows
 
 SCHEMA = 1
 REPEAT_DIR = "repeat"
+DEV_PREFIX = "e1-dev-"
+MAX_LIMIT = 8
 
 
 class ToolsUnavailable(RuntimeError):
@@ -58,6 +69,39 @@ class ToolsUnavailable(RuntimeError):
 
 def answers_dir(run_id, env=None):
     return live.ai_home(env) / "e1-answers" / triage_windows.check_run_id(run_id)
+
+
+def is_dev(run_id):
+    return run_id.startswith(DEV_PREFIX)
+
+
+def check_limit(limit):
+    if limit is not None and not 1 <= limit <= MAX_LIMIT:
+        raise live.LiveError(f"--limit must be from 1 to {MAX_LIMIT}")
+    return limit
+
+
+def freeze_gate(run_id, args, root=None):
+    """(status line, refusal text or None) of the freeze gate. Imports freeze lazily."""
+    try:
+        from . import freeze
+    except ImportError:  # rtr_tools needs transform/rtr
+        line = "freeze: status unavailable (put transform/rtr on PYTHONPATH)"
+        return line, "the freeze status is unavailable"
+    root = freeze.ROOT if root is None else root
+    line = freeze.status_text(root)
+    if is_dev(run_id):
+        return line, None
+    try:
+        doc = freeze.load(root)
+        if doc["state"] != freeze.FROZEN:
+            return line, "the prompt is not frozen (state is not frozen)"
+        if freeze.drift(doc, root):
+            return line, "the frozen hashes do not match the files (drift)"
+        freeze.check_profile(doc, args.profile_id, args.region)
+    except freeze.FreezeError as exc:
+        return line, str(exc)
+    return line, None
 
 
 def worst_case_usd(prices):
@@ -127,6 +171,9 @@ def parse_args(argv):
     parser.add_argument("--init-ledger", action="store_true", help="with --live: create the ledger")
     parser.add_argument("--allow-higher-cap", action="store_true", help="allow a cap above $0.25")
     parser.add_argument("--repeat", action="store_true", help="run the 5-window repeat pass")
+    parser.add_argument(
+        "--limit", type=int, default=None, help="dev runs: only the first N windows"
+    )
     parser.add_argument("--profile-id", default=None, help="the inference profile id")
     parser.add_argument("--region", default=None, help="the Bedrock source region")
     parser.add_argument("--role-name", default=ROLE_NAME)
@@ -161,13 +208,16 @@ def default_client(profile_id, region, role_name):  # pragma: no cover - needs A
     return BedrockClient(make_runtime(region=region, role_name=role_name), profile_id)
 
 
-def main(argv=None, *, client_factory=None, tools_factory=None, env=None, now=None):
+def main(argv=None, *, client_factory=None, tools_factory=None, env=None, now=None, root=None):
     args = parse_args(argv)
     env = os.environ if env is None else env
     now = (lambda: datetime.now(UTC)) if now is None else now
     ledger_path, kill_file = live.default_ledger(env), live.default_kill_file(env)
     try:
         run_id = triage_windows.check_run_id(args.run_id)
+        check_limit(args.limit)
+        if not is_dev(run_id) and (args.repeat or args.limit is not None):
+            raise live.LiveError("--repeat and --limit are for e1-dev-* run ids only")
         windows = triage_windows.load_windows(run_id, home=live.ai_home(env))
         cap = live.check_cap(args)
         prices = live.Prices(args.price_in, args.price_out, args.premium)
@@ -181,17 +231,24 @@ def main(argv=None, *, client_factory=None, tools_factory=None, env=None, now=No
         else:
             only = None
         todo = pending(windows, directory, only)
+        if args.limit is not None:
+            todo = todo[: args.limit]
         month = now().strftime("%Y-%m")
         spent = live.month_total(ledger_path, month)
         if not args.live:
             print(
                 plan_text(todo, len(only or windows), prices, cap, spent, ledger_path, args.repeat)
             )
+            print("  " + freeze_gate(run_id, args, root)[0])
             if not Path(ledger_path).exists():
                 print("  ledger missing: a live run needs --init-ledger (nothing created now)")
             return 0
         if args.profile_id is None or args.region is None:
             raise live.LiveError("--live needs --profile-id and --region (no default)")
+        status, refusal = freeze_gate(run_id, args, root)
+        print(status)
+        if refusal:
+            raise live.LiveError(refusal)
         check_profile_id(args.profile_id)
         check_region(args.region)
         if live.kill_switch_on(kill_file, env):

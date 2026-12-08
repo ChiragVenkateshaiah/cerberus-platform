@@ -152,6 +152,39 @@ triage-tools-check: ## OWNER-RUN, READ-ONLY (STS assume-role, Athena): run the 5
 	@test -n "$$KELVORA_ATHENA_RESULTS_BUCKET" || { echo "triage-tools-check: set KELVORA_ATHENA_RESULTS_BUCKET"; exit 1; }
 	PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 --with boto3 python -m triage.tools_check --run-id "$$RUN_ID" --from "$$FROM" --to "$$TO"
 
+# 18.8 PR C: the prompt freeze (agents/triage/FROZEN.json) and the dev run. Only triage-freeze-check
+# runs in verify and CI. The others are owner-run. No shell text below uses make's dollar-paren
+# expansion (a test greps for it): the guards read the environment with case and test.
+.PHONY: triage-freeze-check triage-freeze-regen triage-freeze triage-dev-run triage-dev-report
+triage-freeze-check: ## OFFLINE, no AWS: FROZEN.json equals a fresh hash of the prompt, tools, loop, scorer, params and models (exit 1 on drift); also run in make verify and CI
+	@PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 python -m triage.freeze --check
+
+triage-freeze-regen: ## OFFLINE, owner: rewrite the hashes of FROZEN.json from the files; refuses once the state is frozen
+	@PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 python -m triage.freeze --regen
+
+triage-freeze: ## OFFLINE, owner: set FROZEN.json to frozen after a clean check and print the tag commands; needs a clean git tree; writes nothing to git
+	@test -z "$$(git status --porcelain)" || { echo "triage-freeze: the git tree is not clean (commit FROZEN.json first)"; exit 1; }
+	@PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 python -m triage.freeze --freeze
+
+triage-dev-run: ## OWNER-RUN (AWS Bedrock and Athena, costs money): the dev run of RUN_ID=e1-dev-<n>; dry run unless LIVE=1; needs LIMIT (1 to 8), MAX_USD (at most 0.50), TRIAGE_PROFILE_ID, TRIAGE_REGION, KELVORA_ATHENA_RESULTS_BUCKET; INIT_LEDGER=1 creates the ledger
+	@case "$$RUN_ID" in e1-dev-?*) ;; *) echo "triage-dev-run: RUN_ID must start with e1-dev-"; exit 1;; esac
+	@case "$$RUN_ID" in *[!A-Za-z0-9_-]*) echo "triage-dev-run: invalid RUN_ID (letters, digits, _ and -, max 64)"; exit 1;; esac
+	@test $${#RUN_ID} -le 64 || { echo "triage-dev-run: invalid RUN_ID (letters, digits, _ and -, max 64)"; exit 1; }
+	@case "$$LIMIT" in [1-8]) ;; *) echo "triage-dev-run: LIMIT must be one digit from 1 to 8"; exit 1;; esac
+	@case "$$MAX_USD" in 0.[0-9]*) ;; *) echo "triage-dev-run: MAX_USD must look like 0.25 (at most 0.50)"; exit 1;; esac
+	@case "$$MAX_USD" in *[!0-9.]*|*.*.*) echo "triage-dev-run: MAX_USD must be a plain number"; exit 1;; esac
+	@awk -v m="$$MAX_USD" 'BEGIN { exit !(m + 0 > 0 && m + 0 <= 0.50) }' || { echo "triage-dev-run: MAX_USD must be above 0 and at most 0.50"; exit 1; }
+	@test -n "$$TRIAGE_PROFILE_ID" || { echo "triage-dev-run: set TRIAGE_PROFILE_ID"; exit 1; }
+	@test -n "$$TRIAGE_REGION" || { echo "triage-dev-run: set TRIAGE_REGION"; exit 1; }
+	@test -n "$$KELVORA_ATHENA_RESULTS_BUCKET" || { echo "triage-dev-run: set KELVORA_ATHENA_RESULTS_BUCKET"; exit 1; }
+	@FLAGS=""; test "$$LIVE" = 1 && FLAGS="--live"; test "$$INIT_LEDGER" = 1 && FLAGS="$$FLAGS --init-ledger"; awk -v m="$$MAX_USD" 'BEGIN { exit !(m + 0 > 0.25) }' && FLAGS="$$FLAGS --allow-higher-cap"; PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 --with boto3 python -m triage.triage_run --run-id "$$RUN_ID" --limit "$$LIMIT" --max-usd "$$MAX_USD" --profile-id "$$TRIAGE_PROFILE_ID" --region "$$TRIAGE_REGION" $$FLAGS
+
+triage-dev-report: ## OFFLINE, no AWS: counts only (no transcript) of the dev run RUN_ID=e1-dev-<n> against TRUTH=<its truth file>; EXPORT=<dir> also copies the guarded dev sample
+	@case "$$RUN_ID" in e1-dev-?*) ;; *) echo "triage-dev-report: RUN_ID must start with e1-dev-"; exit 1;; esac
+	@case "$$RUN_ID" in *[!A-Za-z0-9_-]*) echo "triage-dev-report: invalid RUN_ID (letters, digits, _ and -, max 64)"; exit 1;; esac
+	@test -f "$$TRUTH" || { echo "triage-dev-report: set TRUTH=<an existing truth file>"; exit 1; }
+	@PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 python -m triage.triage_dev --run-id "$$RUN_ID" --truth "$$TRUTH" $${EXPORT:+--export "$$EXPORT"}
+
 rtr-windows: ## OFFLINE, no AWS: write the investigation windows (ids and times, no labels) of RUN_ID=<id> from its truth to ~/.cerberus/e1-windows (TRUTH=<file> overrides the truth path)
 	@$(call RTR_RUN_ID_GUARD,rtr-windows)
 	python3 transform/rtr/rtr_windows.py --run-id "$$RUN_ID" $${TRUTH:+--truth "$$TRUTH"}
