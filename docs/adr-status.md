@@ -14,6 +14,7 @@ tracks what is open and why each newly Accepted ADR was accepted.
 | 0032 amendment | Accepted (2026-12-07), design stage: a pre-registered second model row (Amazon Ergo), with the AI ceiling at $3 for 2026-12 only. Build steps follow; outcome evidence closes at 18.11 |
 | 0033 | Accepted (2026-12-02): the Phase 17 Well-Architected review |
 | 0035 | Accepted (2026-12-08), design stage: Cerberus Console v2, an invite-only agent chat panel on the serverless console, installable as a PWA. Amends 0024, 0025 and 0027, and the ADR 0031 disposition of parked 15.3. Code starts with stage 1; stage 2 stays gated on a merged E1 live report |
+| 0036 | Proposed (2026-12-08): Cerberus as one product (two packs, Data Ops and Platform Ops; agent roles with limits; an Incident Replay Lab of recreated real outages). Would amend 0025, 0031 and 0035 when Accepted; 0032 unchanged. Acceptance evidence still to come |
 
 0030 accepted 2026-11-28 after Run A (s1127100843-a) passed, by owner answer
 of 2026-11-25. 0033 accepted 2026-12-02 in the Phase 17 close-out PR, after the
