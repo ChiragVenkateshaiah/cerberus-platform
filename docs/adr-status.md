@@ -14,7 +14,7 @@ tracks what is open and why each newly Accepted ADR was accepted.
 | 0032 amendment | Accepted (2026-12-07), design stage: a pre-registered second model row (Amazon Ergo), with the AI ceiling at $3 for 2026-12 only. Build steps follow; outcome evidence closes at 18.11 |
 | 0033 | Accepted (2026-12-02): the Phase 17 Well-Architected review |
 | 0035 | Accepted (2026-12-08), design stage: Cerberus Console v2, an invite-only agent chat panel on the serverless console, installable as a PWA. Amends 0024, 0025 and 0027, and the ADR 0031 disposition of parked 15.3. Code starts with stage 1; stage 2 stays gated on a merged E1 live report |
-| 0036 | Proposed (2026-12-08): Cerberus as one product (two packs, Data Ops and Platform Ops; agent roles with limits; an Incident Replay Lab of recreated real outages). Would amend 0025, 0031 and 0035 when Accepted; 0032 unchanged. Acceptance evidence still to come |
+| 0036 | Accepted (2026-12-08), design stage: Cerberus as one product (two packs, Data Ops and Platform Ops; agent roles with limits; an Incident Replay Lab of recreated real outages). Amends 0025, 0031 and 0035 (one "Amended by" line in each); 0032 unchanged. Evidence: "Checks run on 2026-12-08" in the ADR, and the record below. Outcome rows close at steps 20.2 to 20.7 |
 
 0030 accepted 2026-11-28 after Run A (s1127100843-a) passed, by owner answer
 of 2026-11-25. 0033 accepted 2026-12-02 in the Phase 17 close-out PR, after the
@@ -255,3 +255,40 @@ stage 1. Stage 2 stays gated on a merged E1 live report.
 | Run explorer | stage 1 page on the console | not built (19.1) |
 | Chat caps tripped in tests | tests that each cap and kill switch refuses | not built (19.2a) |
 | PWA install | install on the owner's browser | not tested (19.3) |
+
+## Acceptance record: 0036 (Accepted 2026-12-08, design stage)
+
+Design acceptance only (owner answer: accepted as written; Q1 to Q3 are in the
+Decision). Scenario work starts only after the E1 live report is merged. The checks
+run are in the ADR, section "Acceptance evidence", table "Checks run on 2026-12-08".
+
+### Design decisions
+
+- One product core with two packs (Data Ops and Platform Ops) and a new role 6, SRE
+  incident triage. Gave up: the engagement template (ADR 0031 D1) for the lab; "E3"
+  stays reserved.
+- A new `agents/cerberus_core/` with parity tests, not an import-wrap of frozen
+  files. Gave up: about 300 duplicated lines, kept in line by tests.
+- Read-only connectors with fixed named calls; Docker as captured artefacts only.
+  Gave up: live Docker reads (a socket proxy is a later amendment with an Opus
+  security pass).
+- The lab shares the existing $2 eval line, only in a month with no E1 live calls.
+  Gave up: any lab model spend in December 2026.
+- Pre-registered replay set (24 investigations) with a published miss. Gave up: any
+  claim before a scored run; n is small.
+
+### Evidence
+
+| Claim | Evidence | State |
+|---|---|---|
+| Frozen list, validator, ledger and import facts | `FROZEN.json` (8 files), `triage_answer.py` line 173, `live.py` lines 101 and 116, `freeze.py` imports | tested (read from files, 2026-12-08) |
+| Set arithmetic 15 + 6 + 3 = 24; 73 h; $0.66 and $1.16 | checked by hand and by Python | checked by hand; prices not tested |
+| ADR 0032 unchanged | a diff of ADR 0032 against `origin/main` is empty | tested |
+| Amend lines in 0025, 0031, 0035 | `grep` for "Amended by [ADR 0036" | tested |
+| Opus review and Sonnet APPROVE | reported to the owner before acceptance | not re-checked here (U) |
+| Core isolated from the freeze | closure and parity tests (20.2) | not built |
+| Connectors read-only | `kubectl auth can-i` matrix (20.3) | not built |
+| Injection and masking pass | canary suite (20.6) | not built |
+| Replay set scored | pre-registered run and report (20.7) | not built |
+| Real-event sources read in full | source pass (20.1) | not tested |
+| kind fits the laptop and CI; Bedrock prices; lab spend in the $2 line | not run | not tested |

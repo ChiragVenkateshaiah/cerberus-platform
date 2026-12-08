@@ -15,6 +15,8 @@ rewritten. [ADR 0032](0032-e1-rtr-participant-readiness.md) does not change (see
 Decision 1). The facts, the options and the build steps are in
 [the plan](../plans/2026-12-08-console-v2.md).
 
+Amended by [ADR 0036](0036-cerberus-product-ops-packs-incident-lab.md) (Accepted 2026-12-08): decision 6. It adds stage L1 (hero, library and one-mode player, 12 h) and stage L2 (side by side, 8 h, after the L1 exit). The 50 percent stop applies to both. The S1 and S2 gates and the money rule do not change.
+
 ## Context
 
 On 2026-12-08 the owner asked for a chat panel on the serverless console, with

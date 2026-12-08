@@ -652,6 +652,34 @@ stays gated on a merged E1 live report. Budget: 6 to 8 owner hours a week._
 
 ---
 
+## Phase 20 — Cerberus Incident Replay Lab (Platform Ops pack) ⬜
+
+_Added 2026-12-08. ADR 0036 makes Cerberus one product with two packs
+and adds an Incident Replay Lab with a console player. Numbered 20 because
+Phases 10 to 19 keep their numbers. The plan is
+[docs/plans/2026-12-08-cerberus-product.md](docs/plans/2026-12-08-cerberus-product.md).
+Gate: scenario work starts only after the E1 live report is merged. About 73
+hours at 6 to 8 owner hours a week. The Rogers-inspired candidate follows 20.5
+only if its source holds up; its hours sit outside the 73 h and have their own
+estimate at 20.1._
+
+- [ ] 20.0 ADR 0036 and plan (3 h)
+- [ ] 20.1 Source pass and scenario cards (3 h)
+- [ ] 20.2 `cerberus_core` with parity and closure tests (6 h; Opus security
+      pass on masking and validator)
+- [ ] 20.3 Connectors and RBAC YAML (8 h; Opus pass; local `kubectl auth can-i`
+      matrix)
+- [ ] 20.4 Lab harness and scenario 1, drift (8 h; truth hash)
+- [ ] 20.5 Scenarios 2 and 3 (10 h)
+- [ ] 20.6 Role 6 loop offline and injection suite (8 h; Opus pass)
+- [ ] 20.7 Pre-registration, freeze, owner live run, report with the miss (4 h)
+- [ ] 20.8 Console L1: hero "Replay a real outage", incident library, one-mode
+      player (12 h)
+- [ ] 20.9 Console L2: side by side, after the L1 exit (8 h)
+- [ ] 20.10 Well-Architected pass + ADR (3 h)
+
+---
+
 When every subtask in a phase is checked: mark that phase ✅ Complete here,
 flip its status cell in [docs/plan.md](docs/plan.md)'s roadmap table,
 record the completion in [checkpoint.md](checkpoint.md), and update

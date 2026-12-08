@@ -270,6 +270,22 @@ never fail the check. Only PRs named in Phases.md appear here.
 | 19.4 Optional native wrapper (needs its own amendment; not planned) |  | - | - | - | - |
 | 19.5 Well-Architected pass + ADR |  | - | - | - | - |
 
+## Phase 20 — Cerberus Incident Replay Lab (Platform Ops pack)
+
+| Subtask | Done | ADR | Plan | PR | Runs |
+| --- | --- | --- | --- | --- | --- |
+| 20.0 ADR 0036 and plan (3 h) |  | [0036](adr/0036-cerberus-product-ops-packs-incident-lab.md) Cerberus as one product: two packs, agent roles with limits and an Incident Replay Lab | - | - | - |
+| 20.1 Source pass and scenario cards (3 h) |  | - | - | - | - |
+| 20.2 `cerberus_core` with parity and closure tests (6 h; Opus security pass on masking and validator) |  | - | - | - | - |
+| 20.3 Connectors and RBAC YAML (8 h; Opus pass; local `kubectl auth can-i` matrix) |  | - | - | - | - |
+| 20.4 Lab harness and scenario 1, drift (8 h; truth hash) |  | - | - | - | - |
+| 20.5 Scenarios 2 and 3 (10 h) |  | - | - | - | - |
+| 20.6 Role 6 loop offline and injection suite (8 h; Opus pass) |  | - | - | - | - |
+| 20.7 Pre-registration, freeze, owner live run, report with the miss (4 h) |  | - | - | - | - |
+| 20.8 Console L1: hero "Replay a real outage", incident library, one-mode player (12 h) |  | - | - | - | - |
+| 20.9 Console L2: side by side, after the L1 exit (8 h) |  | - | - | - | - |
+| 20.10 Well-Architected pass + ADR (3 h) |  | - | - | - | - |
+
 ## ADRs
 
 | ADR | Status | Accepted | Plan |
@@ -309,4 +325,4 @@ never fail the check. Only PRs named in Phases.md appear here.
 | [0033](adr/0033-phase-17-well-architected-review.md) Phase 17 Well-Architected review | Accepted | - | [2026-12-02-adr-0033-phase-17-well-architected.md](plans/2026-12-02-adr-0033-phase-17-well-architected.md) |
 | [0034](adr/0034-databricks-platform-evaluation.md) Where the Databricks platform earns its place: a scored Free Edition evaluation | Proposed | - | [2026-12-02-databricks-platform-evaluation.md](plans/2026-12-02-databricks-platform-evaluation.md) |
 | [0035](adr/0035-cerberus-console-v2.md) Cerberus Console v2: an invite-only agent chat panel on the serverless console, installable as a PWA | Accepted | 2026-12-08 | [2026-12-08-console-v2.md](plans/2026-12-08-console-v2.md) |
-| [0036](adr/0036-cerberus-product-ops-packs-incident-lab.md) Cerberus as one product: two packs, agent roles with limits and an Incident Replay Lab | Proposed | - | [2026-12-08-cerberus-product.md](plans/2026-12-08-cerberus-product.md) |
+| [0036](adr/0036-cerberus-product-ops-packs-incident-lab.md) Cerberus as one product: two packs, agent roles with limits and an Incident Replay Lab | Accepted | 2026-12-08 | [2026-12-08-cerberus-product.md](plans/2026-12-08-cerberus-product.md) |
