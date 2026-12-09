@@ -32,8 +32,9 @@ def site(tmp_path):
 
 def test_every_built_file_but_the_two_pages_is_managed(site):
     keys = publish.local_keys(site)
-    assert {"index.html", "console/index.html"} <= keys
-    for key in keys - {"index.html", "console/index.html"}:
+    unmanaged = {"index.html", "console/index.html", "console/offline.html", "console/sw.js"}
+    assert unmanaged <= keys
+    for key in keys - unmanaged:
         assert publish.MANAGED.fullmatch(key), key
 
 

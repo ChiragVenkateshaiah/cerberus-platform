@@ -6,7 +6,9 @@
 //    checked for its shape before use. A failure shows a banner and the shell keeps working.
 // 3. The light and dark theme button. The choice lives in localStorage; the page may flash
 //    once on first paint because an inline script is not allowed.
-// 4. The offline banner, the phone menu and the phone tab row.
+// 4. The offline banner, the phone menu and the phone tab row. Once the page has loaded it also
+//    registers the service worker sw.js (plan 19.3) for the install and offline notice; that
+//    one call is the only use of the service worker API here.
 // 5. The run explorer (#/runs/<tab>/<id>): three tables and a facts panel in the inspector.
 // 6. The replay player (#/chat/<window>): the recorded steps of one frozen E1 window, shown as
 //    chat items with tool cards, citation chips and an evidence table. It makes no model call.
@@ -1171,6 +1173,14 @@ function setOffline(app, offline) {
   app.offline.hidden = !offline;
 }
 
+// Registers /console/sw.js with the scope of the console folder. A failure changes nothing: the
+// page works without a worker. It does not run in a browser without the API.
+function registerWorker(win) {
+  const nav = win.navigator;
+  if (!nav || !nav.serviceWorker || typeof nav.serviceWorker.register !== "function") return null;
+  return nav.serviceWorker.register("sw.js", { scope: "./" }).catch(() => null);
+}
+
 // Wires the page. Returns the app object and `ready`, which settles when the data load ends.
 function init(doc, win, fetchFn) {
   const get = (id) => doc.getElementById(id);
@@ -1242,6 +1252,7 @@ function init(doc, win, fetchFn) {
 
 function start() {
   init(document, window, window.fetch.bind(window));
+  window.addEventListener("load", () => registerWorker(window));
 }
 
 if (typeof document !== "undefined") {
@@ -1290,6 +1301,7 @@ if (typeof module !== "undefined") {
     selectTab,
     onTabKey,
     setMenu,
+    registerWorker,
     init,
   };
 }

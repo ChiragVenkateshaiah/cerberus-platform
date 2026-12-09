@@ -221,7 +221,8 @@ def test_every_asset_name_is_relative_and_hashed(page):
         assert not re.match(r"[A-Za-z][A-Za-z0-9+.-]*:|//|/", value), value
         assert re.fullmatch(
             r"(\.\./favicon|console|explorer)\.[0-9a-f]{10}\.(svg|css|js)|"
-            r"console\.[0-9a-f]{10}\.(css|js)",
+            r"console\.[0-9a-f]{10}\.(css|js)|"
+            r"manifest\.[0-9a-f]{10}\.webmanifest|icon-192\.[0-9a-f]{10}\.png",
             value,
         ), value
         seen.add((tag, name))

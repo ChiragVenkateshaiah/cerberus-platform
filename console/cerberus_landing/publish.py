@@ -3,7 +3,8 @@
 Stdlib only, and it runs no program: publish_site.sh does the AWS calls and
 asks this module which remote keys the builder used to own and no longer
 makes. The allowlist is the safety rule. A key that does not match MANAGED
-(index.html, console/index.html, healthz.txt, live.json, anything under terminal/) is never stale.
+(index.html, console/index.html, console/offline.html, console/sw.js, healthz.txt, live.json,
+anything under terminal/) is never stale.
 """
 
 import re
@@ -17,6 +18,8 @@ MANAGED = re.compile(
     r"|img/[a-z0-9-]+\.[0-9a-f]{10}\.svg"
     r"|console/console\.[0-9a-f]{10}\.(css|js)"
     r"|console/explorer\.[0-9a-f]{10}\.json"
+    r"|console/manifest\.[0-9a-f]{10}\.webmanifest"
+    r"|console/icon-(192|512|maskable-512)\.[0-9a-f]{10}\.png"
 )
 
 

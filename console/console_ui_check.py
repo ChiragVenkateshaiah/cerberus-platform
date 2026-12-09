@@ -1,4 +1,4 @@
-"""Browser check of the Cerberus Console shell and run explorer (plan 19.1b PR1, PR2).
+"""Browser check of the Cerberus Console shell, run explorer and PWA files (plan 19.1b, 19.3).
 
 Local only: not in CI or verify.
 
@@ -8,6 +8,10 @@ console error, no CSP violation, no sideways scroll, every visible button is at 
 the router moves the focus, the phone menu and tabs work, the run explorer shows its three
 groups (17, 5 and 8 rows) with working selection, focus and keyboard use, and the theme
 choice persists.
+The PWA part (19.3) registers the service worker, checks that the page is controlled after a
+reload, that the cache holds only the build's static files and no API path, that the manifest and
+its icons load, and that the shell and the notice page show offline. It cannot test the install
+prompt itself: that is a hand test on the owner's desktop and phone.
 It makes no request to any other host. Playwright is imported inside main only.
 """
 
@@ -257,6 +261,94 @@ def check_width(browser, base: str, width: int) -> list[str]:
     return problems
 
 
+PWA_JS = """async () => {
+  const reg = await navigator.serviceWorker.ready;
+  const names = await caches.keys();
+  const out = {scope: reg.scope, names, urls: []};
+  for (const n of names) {
+    const cache = await caches.open(n);
+    out.urls.push(...(await cache.keys()).map((r) => new URL(r.url).pathname));
+  }
+  return out;
+}"""
+CACHE_NAME_PREFIX = "cerberus-console-"
+NEVER_CACHED = ("/api/", "oauth", "token", "cognito", "login", "config.json", "live.json")
+
+
+def check_pwa(browser, base: str) -> list[str]:
+    """The service worker, the cache list, the manifest and offline (plan 19.3)."""
+    problems: list[str] = []
+    context = browser.new_context(viewport={"width": 1280, "height": 800})
+    page = context.new_page()
+    errors: list[str] = []
+    page.on("console", lambda m: errors.append(m.text[:200]) if m.type == "error" else None)
+    page.on("pageerror", lambda e: errors.append(str(e)[:200]))
+    page.add_init_script(WATCH_JS)
+    requested: list[str] = []
+    page.on("request", lambda r: requested.append(r.url))
+    page.goto(base + PAGE)
+    page.wait_for_selector("html[data-js]")
+    state = page.evaluate(PWA_JS)
+    if state["scope"] != base + "/console/":
+        problems.append(f"pwa: the worker scope is {state['scope']}, expected /console/")
+    page.reload()
+    page.wait_for_selector("html[data-js]")
+    if not page.evaluate("Boolean(navigator.serviceWorker.controller)"):
+        page.wait_for_function("Boolean(navigator.serviceWorker.controller)", timeout=5000)
+    state = page.evaluate(PWA_JS)
+    if len(state["names"]) != 1 or not state["names"][0].startswith(CACHE_NAME_PREFIX):
+        problems.append(f"pwa: unexpected caches {state['names']}")
+    if len(state["urls"]) != 5 or any(not u.startswith("/console/") for u in state["urls"]):
+        problems.append(f"pwa: the cache holds {state['urls']}, expected 5 files in /console/")
+    for url in state["urls"]:
+        if any(bad in url.lower() for bad in NEVER_CACHED):
+            problems.append(f"pwa: a path that must not be cached is in the cache: {url}")
+
+    manifest_href = page.get_attribute("link[rel=manifest]", "href")
+    manifest = page.evaluate("async (h) => (await (await fetch(h)).json())", manifest_href)
+    if manifest["display"] != "standalone" or manifest["start_url"] != "index.html":
+        problems.append("pwa: the manifest display or start_url is wrong")
+    for icon in manifest["icons"]:
+        size = page.evaluate(
+            "async (h) => { const b = await createImageBitmap(await (await fetch(h)).blob());"
+            " return b.width + 'x' + b.height; }",
+            icon["src"],
+        )
+        if size != icon["sizes"]:
+            problems.append(f"pwa: icon {icon['src']} is {size}, the manifest says {icon['sizes']}")
+
+    # A request that is not on the list must reach the network and never enter the cache.
+    page.evaluate("fetch('/api/never-cached').catch(() => null)")
+    page.evaluate("fetch('/console/config.json').catch(() => null)")
+    page.wait_for_timeout(300)
+    after = page.evaluate(PWA_JS)
+    if any("never-cached" in u or "config.json" in u for u in after["urls"]):
+        problems.append("pwa: an unlisted path entered the cache")
+    if not any(u.endswith("/api/never-cached") for u in requested):
+        problems.append("pwa: the API request did not go to the network")
+
+    # Offline: the shell comes from the cache and says it is offline; the notice page works too.
+    context.set_offline(True)
+    page.reload()
+    page.wait_for_selector("html[data-js]")
+    if page.locator("#offline").is_hidden():
+        problems.append("pwa: the offline banner is not shown when offline")
+    page.wait_for_selector("#view-chat:not([hidden])")
+    page.goto(base + "/console/offline.html")
+    if "offline" not in page.locator("main").inner_text().lower():
+        problems.append("pwa: the offline notice page has no notice")
+    context.set_offline(False)
+
+    csp = page.evaluate("window.__csp || []")
+    if csp:
+        problems.append(f"pwa: CSP violations {csp}")
+    # The two probe requests above are meant to get a 404 from the preview server.
+    expected = ("net::ERR_INTERNET_DISCONNECTED", "status of 404")
+    problems += [f"pwa: console error {m}" for m in errors if not any(x in m for x in expected)]
+    context.close()
+    return problems
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="console_ui_check")
     parser.add_argument("--dir", type=Path, default=Path("site-dist"))
@@ -275,6 +367,7 @@ def main(argv: list[str]) -> int:
         with launched(find_chromium(args.chromium)) as browser:
             for width in WIDTHS:
                 problems += check_width(browser, base, width)
+            problems += check_pwa(browser, base)
     finally:
         server.shutdown()
     for p in problems:

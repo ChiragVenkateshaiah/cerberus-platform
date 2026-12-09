@@ -9,6 +9,10 @@ html lang=en
     meta name=cerberus-build content=<value>
     meta name=cerberus-data content=<value>
     link href=../favicon.<hash>.svg type=image/svg+xml
+    link href=manifest.<hash>.webmanifest
+    link href=icon-192.<hash>.png
+    meta name=theme-color content=<value>
+    meta name=theme-color content=<value>
     link href=console.<hash>.css
     script src=console.<hash>.js
   body

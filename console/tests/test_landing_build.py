@@ -185,7 +185,7 @@ def test_cli_builds(tmp_path, capsys):
     rc = cli.main(["build", "--out", str(tmp_path / "site"), "--charts-dir", str(tmp_path / "x")])
     assert rc == 0
     assert (tmp_path / "site" / "index.html").is_file()
-    assert "built 8 files" in capsys.readouterr().out
+    assert "built 14 files" in capsys.readouterr().out
 
 
 def test_cli_reports_a_bad_phases_file(tmp_path, capsys):
