@@ -74,6 +74,7 @@ html lang=en
             div .scroll
               p .pill
                 "Replay of a frozen synthetic sample, no model call"
+              p .sr id=replay-live role=status
               div id=chat-body
             div .composer
               ul .suggest aria-label=Example questions, not active in this version

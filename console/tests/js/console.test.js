@@ -69,6 +69,8 @@ const IDS = {
   sessions: "div",
   "tab-chat": "button",
   "tab-evidence": "button",
+  evidence: "div",
+  "replay-live": "p",
   offline: "p",
   "load-failed": "p",
   theme: "button",
@@ -114,6 +116,16 @@ function makeWin(over = {}) {
       setItem: (k, v) => store.set(k, String(v)),
     },
     matchMedia: () => ({ matches: false }),
+    timers: [],
+    cleared: [],
+    setTimeout(fn, ms) {
+      this.timers.push({ fn, ms });
+      return this.timers.length;
+    },
+    clearTimeout(id) {
+      this.cleared.push(id);
+      this.timers[id - 1] = null;
+    },
     addEventListener(type, fn) {
       (this.listeners[type] = this.listeners[type] || []).push(fn);
     },
@@ -146,6 +158,7 @@ async function boot({ hash = "", data = EXPLORER, winOver, dataName } = {}) {
 
 test("parseHash accepts the two routes and refuses everything else", () => {
   assert.deepEqual(c.parseHash("#/chat"), { view: "chat", tab: null, id: null });
+  assert.deepEqual(c.parseHash("#/chat/w03"), { view: "chat", tab: null, id: "w03" });
   assert.deepEqual(c.parseHash("#/runs"), { view: "runs", tab: null, id: null });
   assert.deepEqual(c.parseHash("#/runs/launch"), { view: "runs", tab: "launch", id: null });
   assert.deepEqual(c.parseHash("#/runs/e1-replay/w03"), {
@@ -153,10 +166,10 @@ test("parseHash accepts the two routes and refuses everything else", () => {
     tab: "e1-replay",
     id: "w03",
   });
-  for (const bad of ["", "#", "#/", "#/nothing", "#/chat/x", "#/runs/", "#/runs/A", "#/runs/a/b/c"]) {
+  for (const bad of ["", "#", "#/", "#/nothing", "#/chat/", "#/chat/a/b", "#/runs/", "#/runs/A", "#/runs/a/b/c"]) {
     assert.equal(c.parseHash(bad), null, bad);
   }
-  for (const bad of ["#/runs/a/<img>", "#/runs/javascript:alert(1)", "#/runs/a/" + "x".repeat(65)]) {
+  for (const bad of ["#/chat/<img>", "#/chat/javascript:alert(1)", "#/chat/" + "x".repeat(65), "#/runs/a/<img>", "#/runs/javascript:alert(1)", "#/runs/a/" + "x".repeat(65)]) {
     assert.equal(c.parseHash(bad), null, bad);
   }
   assert.equal(c.parseHash(undefined), null);
@@ -204,7 +217,7 @@ test("a nav button writes the hash and never a URL", async () => {
   assert.equal(win.location.hash, "#/chat");
 });
 
-test("before the data loads the views keep the PR1 line; after it the chat says what is not built", async () => {
+test("before the data loads the chat says it is loading; after it the chat lists the windows", async () => {
   const doc = makeDoc();
   const win = makeWin();
   win.location.hash = "#/runs";
@@ -216,12 +229,17 @@ test("before the data loads the views keep the PR1 line; after it the chat says 
     await gate;
     return { status: 200, json: async () => EXPLORER };
   });
-  assert.equal(doc.nodes["chat-body"].textContent, "Not built in this version yet: Chat.");
+  assert.equal(doc.nodes["chat-body"].textContent, "");
   assert.equal(doc.nodes["runs-body"].textContent, "Not built in this version yet: Run explorer.");
   assert.equal(find(doc.nodes["runs-body"], (n) => n.tagName === "table").length, 0);
   release();
   await ready;
-  assert.equal(doc.nodes["chat-body"].textContent, "Not built in this version yet: Chat.");
+  assert.equal(libButtons(doc).length, 0); // the route is runs: the chat view is built when it opens
+  win.location.hash = "#/chat";
+  win.fire("hashchange");
+  assert.equal(libButtons(doc).length, 8);
+  win.location.hash = "#/runs";
+  win.fire("hashchange");
   assert.equal(tabButtons(doc).length, 3);
   assert.ok(!doc.nodes["runs-body"].textContent.includes("Not built"));
 });
@@ -492,14 +510,19 @@ test("the offline banner follows the online and offline events", async () => {
 
 const ALLOWED_TAGS = new Set([
   "p", "span", "div", "table", "caption", "thead", "tbody", "tr", "th", "td", "button",
-  "h3", "h4", "dl", "dt", "dd", "ul", "li",
+  "h2", "h3", "h4", "dl", "dt", "dd", "ul", "li",
 ]);
 const ALLOWED_CLASSES = new Set([
   "clip", "pill", "empty", "note", "source", "tabbar", "tabbtn", "tablewrap", "runs-table",
   "rowbtn", "sel", "runtitle", "facts", "checks", "steps", "btn", "st-ok", "st-warn", "st-bad",
-  "st-neutral",
+  "st-neutral", "subtitle", "controls", "thread", "msg", "ask", "answer", "stopped", "label",
+  "toolcard", "toolhead", "toolname", "toolbody", "dim", "numbers", "lib", "libbtn", "chip",
+  "unsupported", "hit",
 ]);
-const ALLOWED_ATTRS = new Set(["scope", "role", "aria-label", "tabindex", "aria-current"]);
+const ALLOWED_ATTRS = new Set([
+  "scope", "role", "aria-label", "tabindex", "aria-current", "aria-expanded", "aria-controls",
+  "aria-pressed",
+]);
 const HOSTILE = [
   "<img src=x onerror=alert(1)>",
   "javascript:alert(1)",
@@ -529,6 +552,8 @@ const headers = (doc) =>
 const activeTab = (doc) =>
   tabButtons(doc).filter((b) => b.getAttribute("aria-current") === "page").map((b) => b.textContent);
 const facts = (doc) => doc.nodes["run-facts"];
+const chatBody = (doc) => doc.nodes["chat-body"];
+const libButtons = (doc) => find(chatBody(doc), (n) => n.tagName === "button" && hasClass(n, "libbtn"));
 const clone = () => JSON.parse(JSON.stringify(EXPLORER));
 const scaleIds = EXPLORER.runs.filter((r) => r.family === "scale").map((r) => r.id);
 const launchIds = EXPLORER.runs.filter((r) => r.family === "launch").map((r) => r.id);
@@ -728,7 +753,7 @@ test("goRuns writes only a fixed tab and an id that passes ID_RE and is in the d
   assert.deepEqual(win.location.writes, [`#/runs/scale/${scaleIds[0]}`, "#/runs/e1"]);
 });
 
-test("E1: the window facts, the truth, the steps and a disabled Open replay", async () => {
+test("E1: the window facts, the truth, the steps and an enabled Open replay", async () => {
   const { doc } = await boot({ hash: "#/runs/e1/w04" });
   const text = facts(doc).textContent;
   assert.ok(text.includes("Stopped (input cap)"));
@@ -736,10 +761,10 @@ test("E1: the window facts, the truth, the steps and a disabled Open replay", as
   const buttons = find(facts(doc), (n) => n.tagName === "button");
   assert.equal(buttons.length, 1);
   assert.equal(buttons[0].id, "open-replay");
-  assert.equal(buttons[0].disabled, true);
+  assert.equal(buttons[0].disabled, false);
   assert.equal(buttons[0].textContent, "Open replay");
-  assert.equal(buttons[0].listeners.click, undefined);
-  assert.ok(text.includes("Replay player: not built in this version yet"));
+  assert.equal(buttons[0].listeners.click.length, 1);
+  assert.ok(!text.includes("not built"));
   const win4 = EXPLORER.replay.windows.find((w) => w.id === "w04");
   assert.ok(text.includes(win4.steps[0].tool));
   assert.ok(text.includes(win4.steps[0].args_summary));
@@ -964,7 +989,7 @@ test("hostile data is only text: no data attribute, no data class, no markup, no
       }
       for (const word of node.className.split(" ").filter(Boolean)) assert.ok(ALLOWED_CLASSES.has(word), word);
       assert.equal(node.own !== "" && node.children.length > 0, false);
-      assert.ok(node.id === "" || node.id === "open-replay");
+      assert.ok(node.id === "" || node.id === "open-replay" || /^tool-body-\d$/.test(node.id));
       assert.ok(node.type === "" || node.type === "button");
     }
     // A hostile id is plain text and has no button; every button id passes the id pattern.
@@ -993,7 +1018,8 @@ test("hostile text shows as the same text and is clipped by style, not cut by th
   assert.equal(pill.className, "pill st-neutral");
   assert.equal(pill.textContent, HOSTILE[0]);
   const e1 = await boot({ hash: "#/runs/e1/wx-1", data });
-  assert.ok(find(e1.doc.nodes["run-facts"], (n) => n.tagName === "button").every((b) => b.disabled));
+  // The hostile window id wx-1 passes the id pattern, so its button works.
+  assert.ok(find(e1.doc.nodes["run-facts"], (n) => n.tagName === "button").every((b) => !b.disabled));
 });
 
 test("every id the script reads is in the shell and the script exports its pure functions", () => {
@@ -1002,4 +1028,278 @@ test("every id the script reads is in the shell and the script exports its pure 
   }
   assert.deepEqual(c.TABS, ["scale", "launch", "e1"]);
   assert.equal(c.RUN_FACTS_EMPTY, "Select a run in the table to see its facts.");
+});
+
+// ---- The replay player (plan 19.1b PR3) ----
+
+const ctl = (doc, text) => find(chatBody(doc), (n) => n.tagName === "button" && n.textContent === text)[0];
+const thread = (doc) => find(chatBody(doc), (n) => hasClass(n, "thread"))[0];
+const kinds = (doc) => thread(doc).children.map((n) => n.className);
+const live = (doc) => doc.nodes["replay-live"].textContent;
+const evidence = (doc) => doc.nodes.evidence;
+const chips = (doc) => find(chatBody(doc), (n) => n.tagName === "button" && hasClass(n, "chip"));
+const toolHeads = (doc) => find(chatBody(doc), (n) => n.tagName === "button" && hasClass(n, "toolhead"));
+const REDUCED = { matchMedia: (q) => ({ matches: q.includes("prefers-reduced-motion") }) };
+const win = (id) => EXPLORER.replay.windows.find((w) => w.id === id);
+const live1 = (w) => w.timers.filter(Boolean);
+
+test("the chat view lists the eight windows and a click writes only a checked chat hash", async () => {
+  const { doc, win: w, app } = await boot({ hash: "#/chat" });
+  assert.equal(libButtons(doc).length, nE1);
+  assert.equal(libButtons(doc)[0].children[0].textContent, "w01");
+  assert.ok(chatBody(doc).textContent.includes("Incident library (synthetic)"));
+  assert.ok(chatBody(doc).textContent.includes("No model is called."));
+  const writes = [];
+  w.location = { set hash(v) { writes.push(v); }, get hash() { return "#/chat"; } };
+  libButtons(doc)[2].fire("click");
+  assert.deepEqual(writes, ["#/chat/w03"]);
+  for (const bad of ["nope", "../x", "<img>", "", 5]) assert.equal(c.goChat(app, bad), false, String(bad));
+  assert.equal(c.goChat(app, null), true);
+  assert.deepEqual(writes, ["#/chat/w03", "#/chat"]);
+});
+
+test("Open replay writes the chat hash and selects the conversation tab", async () => {
+  const { doc, win: w } = await boot({ hash: "#/runs/e1/w01", winOver: PHONE });
+  const writes = [];
+  w.location = { set hash(v) { writes.push(v); }, get hash() { return "#/runs/e1/w01"; } };
+  doc.nodes["tab-evidence"].fire("click");
+  find(facts(doc), (n) => n.id === "open-replay")[0].fire("click");
+  assert.deepEqual(writes, ["#/chat/w01"]);
+  assert.equal(doc.nodes.app.getAttribute("data-tab"), "chat");
+});
+
+test("a window starts paused with the question; Step reveals one item at a time in order", async () => {
+  const { doc } = await boot({ hash: "#/chat/w01" });
+  assert.deepEqual(kinds(doc), ["msg ask"]);
+  assert.equal(ctl(doc, "Pause").disabled, true);
+  assert.equal(ctl(doc, "Restart").disabled, true);
+  ctl(doc, "Step").focus();
+  ctl(doc, "Step").fire("click");
+  assert.deepEqual(kinds(doc), ["msg ask", "toolcard"]);
+  assert.equal(live(doc), "Tool call t1: window_overview, 8 rows.");
+  ctl(doc, "Step").fire("click");
+  ctl(doc, "Step").fire("click");
+  assert.deepEqual(kinds(doc), ["msg ask", "toolcard", "toolcard", "msg answer"]);
+  assert.equal(live(doc), "Answer: a finding on issuer p07.");
+  assert.equal(ctl(doc, "Step").disabled, true);
+  assert.equal(ctl(doc, "Show all").disabled, true);
+  assert.equal(ctl(doc, "Play").disabled, true);
+  assert.equal(ctl(doc, "Restart").disabled, false);
+  assert.equal(doc.activeElement, ctl(doc, "Restart"));
+});
+
+test("Play reveals with timers, Pause stops them, Restart starts again, Show all finishes", async () => {
+  const { doc, win: w } = await boot({ hash: "#/chat/w03" });
+  ctl(doc, "Play").focus();
+  ctl(doc, "Play").fire("click");
+  assert.equal(kinds(doc).length, 2);
+  assert.equal(ctl(doc, "Play").disabled, true);
+  assert.equal(ctl(doc, "Pause").disabled, false);
+  assert.equal(doc.activeElement, ctl(doc, "Pause"));
+  assert.equal(live1(w).length, 1);
+  assert.equal(live1(w)[0].ms, 1200);
+  live1(w)[0].fn();
+  assert.equal(kinds(doc).length, 3);
+  assert.equal(live1(w).length, 2); // the fired timer stays in the list; a new one is set
+  ctl(doc, "Pause").focus();
+  ctl(doc, "Pause").fire("click");
+  assert.equal(live(doc), "Paused.");
+  assert.equal(live1(w).length, 1); // the new timer was cleared
+  assert.equal(ctl(doc, "Play").disabled, false);
+  assert.equal(doc.activeElement, ctl(doc, "Play"));
+  const before = kinds(doc).length;
+  live1(w).forEach((t) => t.fn());
+  assert.equal(kinds(doc).length, before); // a stale timer does nothing once paused
+  ctl(doc, "Play").fire("click");
+  assert.equal(kinds(doc).length, before + 1);
+  assert.equal(ctl(doc, "Pause").disabled, true); // the window is complete
+  ctl(doc, "Restart").fire("click");
+  assert.deepEqual(kinds(doc), ["msg ask"]);
+  assert.equal(live(doc), "Replay restarted.");
+  ctl(doc, "Show all").fire("click");
+  assert.equal(kinds(doc).length, 4);
+  assert.equal(live(doc), "All 4 items shown.");
+});
+
+test("leaving the window stops the timer", async () => {
+  const { doc, win: w } = await boot({ hash: "#/chat/w03" });
+  ctl(doc, "Play").fire("click");
+  assert.equal(live1(w).length, 1);
+  w.location.hash = "#/runs";
+  w.fire("hashchange");
+  assert.ok(w.cleared.length >= 1);
+  assert.equal(live1(w).length, 0);
+});
+
+test("reduced motion shows every item at once and sets no timer", async () => {
+  const { doc, win: w } = await boot({ hash: "#/chat/w01", winOver: REDUCED });
+  assert.deepEqual(kinds(doc), ["msg ask", "toolcard", "toolcard", "msg answer"]);
+  assert.ok(chatBody(doc).textContent.includes("Reduced motion is on"));
+  assert.equal(ctl(doc, "Play").disabled, true);
+  assert.equal(live(doc), "All 4 items shown.");
+  ctl(doc, "Restart").fire("click");
+  assert.deepEqual(kinds(doc), ["msg ask"]);
+  ctl(doc, "Step").fire("click");
+  ctl(doc, "Show all").fire("click");
+  assert.equal(w.timers.length, 0);
+});
+
+test("a tool card is a button with aria-expanded and aria-controls that opens its body", async () => {
+  const { doc } = await boot({ hash: "#/chat/w01", winOver: REDUCED });
+  const head = toolHeads(doc)[1];
+  assert.equal(head.getAttribute("aria-expanded"), "false");
+  const body = find(chatBody(doc), (n) => n.id === head.getAttribute("aria-controls"))[0];
+  assert.equal(body.id, "tool-body-1");
+  assert.equal(body.hidden, true);
+  head.fire("click");
+  assert.equal(head.getAttribute("aria-expanded"), "true");
+  assert.equal(body.hidden, false);
+  assert.ok(body.textContent.includes("Arguments: issuer=p07"));
+  head.fire("click");
+  assert.equal(body.hidden, true);
+  find(body, (n) => n.tagName === "button")[0].fire("click");
+  assert.ok(evidence(doc).textContent.includes("t2 series"));
+  assert.equal(chips(doc)[0].getAttribute("aria-pressed"), "false");
+});
+
+test("a chip is a toggle button; it shows the cited row and column in the evidence table", async () => {
+  const { doc } = await boot({ hash: "#/chat/w03", winOver: REDUCED });
+  const [a, b] = chips(doc);
+  assert.deepEqual([a.textContent, b.textContent], ["t1", "t2"]);
+  assert.equal(a.getAttribute("aria-pressed"), "false");
+  a.fire("click");
+  assert.equal(a.getAttribute("aria-pressed"), "true");
+  const table = find(evidence(doc), (n) => n.tagName === "table")[0];
+  const cols = find(table, (n) => n.tagName === "th" && n.getAttribute("scope") === "col");
+  assert.deepEqual(cols.map((n) => n.textContent), ["issuer", "reject_rate", "volume"]);
+  assert.deepEqual(cols.filter((n) => hasClass(n, "hit")).map((n) => n.textContent), ["reject_rate"]);
+  const rows = find(table, (n) => n.tagName === "tbody")[0].children;
+  assert.equal(rows.length, 8);
+  assert.deepEqual(rows.map((r) => hasClass(r, "sel")), [false, false, true, false, false, false, false, false]);
+  const lit = find(table, (n) => hasClass(n, "hit") && n.tagName === "td");
+  assert.deepEqual(lit.map((n) => n.textContent), ["0.083"]);
+  assert.equal(rows[2].children[0].tagName, "th");
+  assert.equal(rows[2].children[0].getAttribute("scope"), "row");
+  b.fire("click");
+  assert.equal(a.getAttribute("aria-pressed"), "false");
+  assert.equal(b.getAttribute("aria-pressed"), "true");
+  const lit2 = find(evidence(doc), (n) => hasClass(n, "hit") && n.tagName === "td");
+  assert.deepEqual(lit2.map((n) => n.textContent), ["0.09"]);
+});
+
+test("on a phone a chip opens the evidence tab and moves the focus there", async () => {
+  const { doc } = await boot({ hash: "#/chat/w01", winOver: { matchMedia: () => ({ matches: true }) } });
+  chips(doc)[0].fire("click");
+  assert.equal(doc.nodes.app.getAttribute("data-tab"), "evidence");
+  assert.equal(doc.activeElement, doc.nodes["tab-evidence"]);
+});
+
+test("cites resolve against the loaded steps; a wrong, missing or mismatched cite is unsupported", async () => {
+  const w01 = win("w01");
+  const num = w01.answer.numbers[0];
+  const ok = c.resolveCite(w01, num);
+  assert.deepEqual([ok.index, ok.col], [6, "reject_rate"]);
+  const bad = [
+    { ...num, cite: null },
+    { ...num, cite: undefined },
+    { ...num, cite: "t1:rows.6" },
+    { ...num, cite: "T1:rows.6.reject_rate" },
+    { ...num, cite: "t9:rows.6.reject_rate" },
+    { ...num, cite: "t1:rows.99.reject_rate" },
+    { ...num, cite: "t1:rows.6.nope" },
+    { ...num, cite: "t1:rows.6.__proto__" },
+    { ...num, cite: "t1:rows.6.reject_rate " },
+    { ...num, cite: "t1:rows.99999999999999999999.reject_rate" },
+    { ...num, value: 0.5 },
+    { ...num, value: "0.064" },
+    null,
+  ];
+  for (const n of bad) assert.equal(c.resolveCite(w01, n), null, JSON.stringify(n));
+  // w07 invents a peak that the cited row does not hold; w08 reports an issuer no tool returned.
+  const { doc } = await boot({ hash: "#/chat/w07", winOver: REDUCED });
+  assert.equal(chips(doc).length, 1);
+  const marks = find(chatBody(doc), (n) => hasClass(n, "unsupported"));
+  assert.deepEqual(marks.map((n) => n.textContent), ["unsupported, no tool evidence"]);
+  const w8 = await boot({ hash: "#/chat/w08", winOver: REDUCED });
+  assert.ok(chatBody(w8.doc).textContent.includes("p99 (unsupported, no tool evidence)"));
+  assert.equal(c.issuerInEvidence(win("w08"), "p99"), false);
+  assert.equal(c.issuerInEvidence(win("w08"), "p01"), true);
+  assert.equal(
+    c.itemSentence(win("w07"), { kind: "answer" }),
+    "Answer: a finding on issuer p05. 1 number unsupported.",
+  );
+});
+
+test("a stopped window shows the notice and no answer", async () => {
+  const { doc } = await boot({ hash: "#/chat/w04", winOver: REDUCED });
+  assert.deepEqual(kinds(doc), ["msg ask", "toolcard", "msg stopped"]);
+  const stopped = thread(doc).children[2];
+  assert.equal(stopped.getAttribute("role"), "group");
+  assert.ok(stopped.textContent.includes("stopped before an answer"));
+  assert.ok(stopped.textContent.includes("input cap"));
+  assert.equal(chips(doc).length, 0);
+  assert.equal(live(doc), "All 3 items shown.");
+});
+
+test("a clean window answers with no finding and no numbers", async () => {
+  const { doc } = await boot({ hash: "#/chat/w02", winOver: REDUCED });
+  assert.equal(chips(doc).length, 0);
+  assert.ok(chatBody(doc).textContent.includes("No sustained effect on any issuer."));
+  assert.equal(c.itemSentence(win("w02"), { kind: "answer" }), "Answer: no finding.");
+});
+
+test("an unknown window shows one line and the library; the evidence card starts empty", async () => {
+  const { doc } = await boot({ hash: "#/chat/w99" });
+  assert.ok(chatBody(doc).textContent.includes("That window is not in the replay list."));
+  assert.equal(libButtons(doc).length, nE1);
+  assert.equal(evidence(doc).textContent, "Select a citation in an answer to see the tool result behind it.");
+});
+
+test("a failed load shows one line in the chat view", async () => {
+  const { doc } = await boot({ hash: "#/chat/w01", data: async () => ({ status: 500 }) });
+  assert.equal(chatBody(doc).textContent, "The run data did not load.");
+});
+
+test("the focus moves to the window heading when the window changes inside chat", async () => {
+  const { doc, win: w } = await boot({ hash: "#/chat" });
+  w.location.hash = "#/chat/w02";
+  w.fire("hashchange");
+  assert.equal(doc.activeElement.tagName, "h2");
+  assert.ok(doc.activeElement.textContent.includes("w02"));
+  assert.equal(doc.activeElement.getAttribute("tabindex"), "-1");
+});
+
+test("hostile replay data is text only and never becomes a chip, a class or a hash", async () => {
+  const data = clone();
+  const h = HOSTILE;
+  data.replay.windows = [{
+    id: "wh-1", from: h[0], to: h[1], status: "answered", stop_reason: h[2], truth: [],
+    steps: [
+      { n: 1, tool: h[0], args_summary: h[3], result_summary: { row_count: h[1], rows: [
+        { issuer: h[0], reject_rate: 0.5, volume: 7 }, h[1], null, { issuer: h[3], "bad key": 2 },
+      ] } },
+      h[2], null, { n: "1", tool: "x" },
+    ],
+    answer: { finding: true, issuer: h[1], type: h[2], start: h[3], note: h[3], numbers: [
+      { label: h[0], value: 0.5, cite: "t1:rows.0.reject_rate" },
+      { label: h[1], value: 0.5, cite: h[1] },
+      { label: h[2], value: "0.5", cite: "t1:rows.0.reject_rate" },
+      h[0], null,
+    ] },
+  }];
+  const { doc } = await boot({ hash: "#/chat/wh-1", data, winOver: REDUCED });
+  assert.equal(chips(doc).length, 1);
+  chips(doc)[0].fire("click");
+  for (const node of doc.created) {
+    assert.ok(ALLOWED_TAGS.has(node.tagName), node.tagName);
+    for (const name of Object.keys(node.attrs)) assert.ok(ALLOWED_ATTRS.has(name), name);
+    for (const value of Object.values(node.attrs)) assert.ok(!value.includes("<img"), value.slice(0, 30));
+    for (const word of node.className.split(" ").filter(Boolean)) assert.ok(ALLOWED_CLASSES.has(word), word);
+    assert.equal(node.own !== "" && node.children.length > 0, false);
+    assert.ok(node.id === "" || node.id === "open-replay" || /^tool-body-\d$/.test(node.id));
+  }
+  assert.ok(chatBody(doc).textContent.includes(h[3]));
+  assert.ok(evidence(doc).textContent.includes(h[0]));
+  const marks = find(chatBody(doc), (n) => hasClass(n, "unsupported"));
+  assert.equal(marks.length, 2);
 });

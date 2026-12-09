@@ -478,3 +478,32 @@ def test_the_status_colours_use_existing_tokens_and_set_no_background():
     tokens = set(re.findall(r"--([a-z0-9-]+):", css))
     assert set(re.findall(r"var\(--([a-z0-9-]+)\)", css)) <= tokens
     assert not re.search(r"url\(|@import|style=", css)
+
+
+# ---- the replay player (plan 19.1b PR3) ----
+
+
+def test_one_polite_live_region_sits_in_the_shell_and_starts_empty(page):
+    p = parse(page)
+    lives = [a for _, a in p.tags if "aria-live" in a]
+    assert len(lives) == 1
+    live = lives[0]
+    assert live["id"] == "replay-live" and live["aria-live"] == "polite"
+    assert live["role"] == "status" and live["class"] == "sr"
+    assert "replay-live" not in p.text  # no text at load: the script writes one sentence per item
+
+
+def test_the_player_targets_are_44_px():
+    assert "min-height: 44px" in _rule(".toolhead")
+    assert "min-height: 44px" in _rule(".libbtn") and "min-width: 44px" in _rule(".libbtn")
+    # A chip is also a .btn, which sets the 44 px height; .chip adds the width.
+    assert "min-width: 44px" in _rule(".chip") and "min-height: 44px" in _rule(".btn")
+
+
+def test_the_live_region_is_hidden_by_class_not_by_display_none():
+    rule = _rule(".sr")
+    assert "display" not in rule and "clip-path" in rule  # display: none would mute a screen reader
+
+
+def test_the_unsupported_marker_is_not_colour_only():
+    assert "dashed" in _rule(".unsupported")  # a border too, not colour alone

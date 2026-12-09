@@ -1,4 +1,4 @@
-"""Renders console/index.html, the shell of Cerberus Console v0.1 (plan 19.1b PR1, PR2; ADR 0035).
+"""Renders console/index.html, the shell of Cerberus Console v0.1 (plan 19.1b PR1 to PR3; ADR 0035).
 
 A string.Template with fixed text. Nothing from the data file goes into the HTML: the
 script reads the data file later and writes text only. The page has one deferred script
@@ -85,6 +85,7 @@ The shell still works. Reload the page to try again.</p>
 <section class="view" id="view-chat" aria-label="Chat">
 <div class="scroll">
 <p class="pill">$replay</p>
+<p class="sr" id="replay-live" role="status" aria-live="polite" aria-atomic="true"></p>
 <div id="chat-body"></div>
 </div>
 <div class="composer">
