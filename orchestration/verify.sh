@@ -160,7 +160,8 @@ fi
 if command -v node >/dev/null 2>&1; then
   check "console JS syntax" bash -c 'node --check console/cerberus_terminal/static/terminal.js &&
     node --check console/cerberus_landing/static/site.js &&
-    node --check console/cerberus_landing/static/console.js'
+    node --check console/cerberus_landing/static/console.js &&
+    node --check console/cerberus_landing/static/sw.js'
   check "console JS node tests" node --test console/tests/js/*.test.js
 else
   skip "console JS" "node not installed"

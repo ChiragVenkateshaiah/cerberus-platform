@@ -1303,3 +1303,29 @@ test("hostile replay data is text only and never becomes a chip, a class or a ha
   const marks = find(chatBody(doc), (n) => hasClass(n, "unsupported"));
   assert.equal(marks.length, 2);
 });
+
+// ---- the service worker registration (plan 19.3) ----
+
+test("registerWorker asks for the relative worker with the console folder as scope", async () => {
+  const calls = [];
+  const win = {
+    navigator: {
+      serviceWorker: {
+        register: (...args) => {
+          calls.push(args);
+          return Promise.resolve({});
+        },
+      },
+    },
+  };
+  await c.registerWorker(win);
+  assert.deepEqual(calls, [["sw.js", { scope: "./" }]]);
+});
+
+test("registerWorker does nothing without the API and swallows a refusal", async () => {
+  assert.equal(c.registerWorker({}), null);
+  assert.equal(c.registerWorker({ navigator: {} }), null);
+  assert.equal(c.registerWorker({ navigator: { serviceWorker: {} } }), null);
+  const win = { navigator: { serviceWorker: { register: () => Promise.reject(new Error("no")) } } };
+  assert.equal(await c.registerWorker(win), null);
+});

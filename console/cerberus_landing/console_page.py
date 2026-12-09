@@ -36,6 +36,7 @@ PAGE = Template("""<!doctype html>
 <meta name="cerberus-build" content="$build_id">
 <meta name="cerberus-data" content="$data">
 <link rel="icon" href="$favicon" type="image/svg+xml">
+$pwa_links
 <link rel="stylesheet" href="$css">
 <script src="$js" defer></script>
 </head>
@@ -134,9 +135,32 @@ aria-controls="panel-evidence" tabindex="-1">Evidence</button>
 """)
 
 
-def render(css: str, js: str, data: str, favicon: str, build_id: str) -> str:
-    """The shell. Every argument is a file name or the build id; all text is fixed."""
+def pwa_links(manifest: str, touch_icon: str, light: str, dark: str) -> str:
+    """The install links (19.3): the manifest, the touch icon and the two theme colours."""
+    return "\n".join(
+        (
+            f'<link rel="manifest" href="{e(manifest)}">',
+            f'<link rel="apple-touch-icon" href="{e(touch_icon)}">',
+            f'<meta name="theme-color" content="{e(light)}" media="(prefers-color-scheme: light)">',
+            f'<meta name="theme-color" content="{e(dark)}" media="(prefers-color-scheme: dark)">',
+        )
+    )
+
+
+def render(
+    css: str,
+    js: str,
+    data: str,
+    favicon: str,
+    build_id: str,
+    pwa: str = "",
+) -> str:
+    """The shell. Every argument is a file name or the build id; all text is fixed.
+
+    `pwa` is the output of pwa_links(), or empty for a shell without the install links.
+    """
     return PAGE.substitute(
+        pwa_links=pwa,
         description=e(DESCRIPTION),
         build_id=e(build_id),
         data=e(data),

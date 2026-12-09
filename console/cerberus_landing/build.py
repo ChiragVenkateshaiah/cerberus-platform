@@ -13,12 +13,13 @@ from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 
-from cerberus_landing import console_page, journey, page, phases, runs
+from cerberus_landing import console_page, icons, journey, page, phases, pwa, runs
 
 PKG = Path(__file__).resolve().parent
 EXPECTED_CHARTS = ("cost-per-million-events", "run-time-per-state", "transform-throughput")
 MAX_CHART_BYTES = 64 * 1024
 CONSOLE = PKG.parent / "cerberus_console"
+LIGHT_THEME = "#f1f4f8"  # --bg of the light theme in console.css
 CONSOLE_FILES = ("records.py", "sanitize.py", "grammar.py", "config.py")
 # The run explorer data that 19.1a commits; the console page loads a hashed copy of it.
 EXPLORER = PKG.parents[1] / "observability" / "showcase" / "explorer.json"
@@ -241,12 +242,18 @@ def build(
         raise BuildError(f"explorer.json: {exc}") from exc
     console_css = (PKG / "static" / "console.css").read_bytes()
     console_js = (PKG / "static" / "console.js").read_bytes()
+    try:
+        icon_bytes = {name: (PKG / "static" / "icons" / name).read_bytes() for name in icons.SPECS}
+        sw_template = (PKG / "static" / "sw.js").read_bytes()
+    except OSError as exc:
+        raise BuildError(f"PWA file: {exc}") from exc
 
     # The build id covers every input byte and the builder's own code.
     inputs = [("content", content_bytes), ("phases", phases_bytes), ("css", css), ("js", js)]
     inputs += [("favicon", favicon), ("architecture", arch.encode("utf-8"))]
     inputs += chart_inputs
     inputs += [("console_css", console_css), ("console_js", console_js), ("explorer", explorer)]
+    inputs += [("sw", sw_template)] + [(f"icon/{n}", b) for n, b in sorted(icon_bytes.items())]
     for path in sorted(Path(runs_dir).glob("*.json")):
         inputs.append((f"run/{path.name}", path.read_bytes()))
     for path in sorted(PKG.glob("*.py")):
@@ -284,14 +291,29 @@ def build(
     c_css = f"console.{_digest(console_css)}.css"
     c_js = f"console.{_digest(console_js)}.js"
     c_data = f"explorer.{_digest(explorer)}.json"
-    shell = console_page.render(c_css, c_js, c_data, f"../{icon_name}", build_id)
-    problems = csp_problems(shell)
-    if problems:
-        raise BuildError(f"console/index.html: {', '.join(sorted(set(problems)))}")
+    icon_names = {n: f"{n.rsplit('.', 1)[0]}.{_digest(b)}.png" for n, b in icon_bytes.items()}
+    manifest = pwa.manifest(icon_names)
+    m_name = f"manifest.{_digest(manifest)}.webmanifest"
+    links = console_page.pwa_links(m_name, icon_names["icon-192.png"], LIGHT_THEME, pwa.THEME)
+    shell = console_page.render(c_css, c_js, c_data, f"../{icon_name}", build_id, links)
+    notice = pwa.offline_page(c_css, f"../{icon_name}", build_id)
+    for label, markup in (("console/index.html", shell), ("console/offline.html", notice)):
+        problems = csp_problems(markup)
+        if problems:
+            raise BuildError(f"{label}: {', '.join(sorted(set(problems)))}")
+    # The worker may cache these static files and no others.
+    try:
+        worker = pwa.service_worker(build_id, ["index.html", "offline.html", c_css, c_js, c_data])
+    except pwa.PwaError as exc:
+        raise BuildError(f"console/sw.js: {exc}") from exc
 
     files = [
         ("index.html", index.encode("utf-8")),
         ("console/index.html", shell.encode("utf-8")),
+        ("console/offline.html", notice.encode("utf-8")),
+        ("console/sw.js", worker),
+        (f"console/{m_name}", manifest),
+        *[(f"console/{icon_names[n]}", b) for n, b in sorted(icon_bytes.items())],
         (f"console/{c_css}", console_css),
         (f"console/{c_js}", console_js),
         (f"console/{c_data}", explorer),

@@ -31,7 +31,6 @@ FORBIDDEN = [
     r"\bWebSocket\b",
     r"\bEventSource\b",
     r"\bsendBeacon\b",
-    r"\bserviceWorker\b",
     r"\bimportScripts\b",
     r"\bimport\b",
     r"\bwindow\.open\b",

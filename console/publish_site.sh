@@ -75,6 +75,24 @@ for f in "$DIR"/console/explorer.*.json; do
   aws s3 cp "$f" "s3://$BUCKET/console/$(basename "$f")" "${S3_FLAGS[@]}" \
     --content-type "application/json; charset=utf-8" --cache-control "$IMMUTABLE"
 done
+# 19.3: the PWA files. Hashed manifest and icons first. The notice page, then the worker (which
+# precaches both pages), then the shell that names the manifest. The worker is never immutable.
+for f in "$DIR"/console/manifest.*.webmanifest; do
+  [ -f "$f" ] || fail "no console/manifest.*.webmanifest in $DIR"
+  aws s3 cp "$f" "s3://$BUCKET/console/$(basename "$f")" "${S3_FLAGS[@]}" \
+    --content-type "application/manifest+json" --cache-control "$IMMUTABLE"
+done
+for f in "$DIR"/console/icon-*.png; do
+  [ -f "$f" ] || fail "no console/icon-*.png in $DIR"
+  aws s3 cp "$f" "s3://$BUCKET/console/$(basename "$f")" "${S3_FLAGS[@]}" \
+    --content-type "image/png" --cache-control "$IMMUTABLE"
+done
+[ -f "$DIR/console/offline.html" ] || fail "$DIR/console/offline.html is missing"
+aws s3 cp "$DIR/console/offline.html" "s3://$BUCKET/console/offline.html" "${S3_FLAGS[@]}" \
+  --content-type "text/html; charset=utf-8" --cache-control "no-cache"
+[ -f "$DIR/console/sw.js" ] || fail "$DIR/console/sw.js is missing"
+aws s3 cp "$DIR/console/sw.js" "s3://$BUCKET/console/sw.js" "${S3_FLAGS[@]}" \
+  --content-type "text/javascript; charset=utf-8" --cache-control "no-cache"
 [ -f "$DIR/console/index.html" ] || fail "$DIR/console/index.html is missing"
 aws s3 cp "$DIR/console/index.html" "s3://$BUCKET/console/index.html" "${S3_FLAGS[@]}" \
   --content-type "text/html; charset=utf-8" --cache-control "no-cache"
@@ -145,6 +163,29 @@ CJSON="$(grep -o 'explorer\.[0-9a-f]\{10\}\.json' "$BODY" | head -n 1 || true)"
 curl -fsS -D "$HDR" -o /dev/null "$URL/console/$CJSON"
 grep -qi '^cache-control:.*immutable' "$HDR" || fail "console/$CJSON is not immutable"
 grep -qi '^content-type:.*application/json' "$HDR" || fail "console/$CJSON is not application/json"
+
+# 19.3: the install files, by header. The worker must be no-cache with a script type, and the
+# manifest and the icons must have their types. Every one carries the edge CSP.
+curl -fsS -D "$HDR" -o /dev/null "$URL/console/sw.js"
+grep -qi '^cache-control:.*no-cache' "$HDR" || fail "console/sw.js is not no-cache"
+grep -qi '^content-type:.*text/javascript' "$HDR" || fail "console/sw.js is not text/javascript"
+grep -qi '^content-security-policy:' "$HDR" || fail "no CSP header on console/sw.js"
+curl -fsS -D "$HDR" -o "$BODY" "$URL/console/offline.html"
+grep -qi '^cache-control:.*no-cache' "$HDR" || fail "console/offline.html is not no-cache"
+grep -qi '^content-type:.*text/html' "$HDR" || fail "console/offline.html is not text/html"
+curl -fsS -o "$BODY" "$URL/console/index.html"
+CMAN="$(grep -o 'manifest\.[0-9a-f]\{10\}\.webmanifest' "$BODY" | head -n 1 || true)"
+[ -n "$CMAN" ] || fail "console/index.html names no manifest"
+curl -fsS -D "$HDR" -o "$BODY" "$URL/console/$CMAN"
+grep -qi '^cache-control:.*immutable' "$HDR" || fail "console/$CMAN is not immutable"
+grep -qi '^content-type:.*application/manifest+json' "$HDR" || fail "console/$CMAN is not application/manifest+json"
+grep -qi '^content-security-policy:' "$HDR" || fail "no CSP header on console/$CMAN"
+for ICON in $(grep -o 'icon-[a-z0-9-]*\.[0-9a-f]\{10\}\.png' "$BODY" | sort -u); do
+  curl -fsS -D "$HDR" -o /dev/null "$URL/console/$ICON"
+  grep -qi '^content-type:.*image/png' "$HDR" || fail "console/$ICON is not image/png"
+  grep -qi '^cache-control:.*immutable' "$HDR" || fail "console/$ICON is not immutable"
+done
+[ -n "${ICON:-}" ] || fail "the manifest names no icon"
 
 if [ "$HAD_LIVE" -eq 1 ]; then
   aws s3api head-object --bucket "$BUCKET" --key live.json >/dev/null || fail "live.json is gone"

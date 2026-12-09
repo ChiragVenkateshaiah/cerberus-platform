@@ -33,11 +33,20 @@ def pkg(tmp_path, monkeypatch):
 # ---- the build ----
 
 
+PWA_FILES = {"console/index.html", "console/offline.html", "console/sw.js"}
+PWA_HASHED = re.compile(
+    r"console/(manifest\.[0-9a-f]{10}\.webmanifest|icon-(192|512|maskable-512)\.[0-9a-f]{10}\.png)"
+)
+
+
 def test_the_build_writes_the_page_and_three_hashed_files(tmp_path):
     info = _built(tmp_path / "site")
     console = sorted(n for n in info.files if n.startswith("console/"))
-    assert len(console) == 4 and "console/index.html" in console
-    assert all(HASHED.fullmatch(n) for n in console if n != "console/index.html")
+    assert PWA_FILES <= set(console)  # the 19.3 files have their own tests: test_console_pwa.py
+    rest = [n for n in console if n not in PWA_FILES and not PWA_HASHED.fullmatch(n)]
+    assert len(rest) == 3 and all(HASHED.fullmatch(n) for n in rest)
+    assert len(console) == 3 + len(PWA_FILES) + 4
+    console = rest
     copy = next(n for n in console if n.endswith(".json"))
     assert (tmp_path / "site" / copy).read_bytes() == EXPLORER.read_bytes()
     for name, suffix in (("css", "console.css"), ("js", "console.js")):
@@ -144,9 +153,10 @@ def test_hashed_console_files_are_managed_and_the_page_is_not(tmp_path):
     info = _built(tmp_path / "site")
     keys = publish.local_keys(tmp_path / "site")
     assert "console/index.html" in keys
-    assert not publish.MANAGED.fullmatch("console/index.html")
+    for name in PWA_FILES:  # the page, the notice and the worker keep their names: never stale
+        assert not publish.MANAGED.fullmatch(name), name
     for name in info.files:
-        if HASHED.fullmatch(name):
+        if HASHED.fullmatch(name) or PWA_HASHED.fullmatch(name):
             assert publish.MANAGED.fullmatch(name), name
 
 
@@ -157,8 +167,14 @@ def test_old_hashed_console_files_are_stale_and_current_ones_are_kept(tmp_path):
         "console/console.0000000000.css",
         "console/console.0000000000.js",
         "console/explorer.0000000000.json",
+        "console/manifest.0000000000.webmanifest",
+        "console/icon-192.0000000000.png",
+        "console/icon-512.0000000000.png",
+        "console/icon-maskable-512.0000000000.png",
     ]
     protected = [
+        "console/sw.js",
+        "console/offline.html",
         "index.html",
         "console/index.html",
         "healthz.txt",
@@ -180,6 +196,11 @@ def test_old_hashed_console_files_are_stale_and_current_ones_are_kept(tmp_path):
         "console/explorer.0000000000.json.bak",
         "console/explorer.0000000000.js",
         "console/sub/console.0000000000.js",
+        "console/sw.0000000000.js",
+        "console/manifest.0000000000.json",
+        "console/icon-192.0000000000.svg",
+        "console/icon-96.0000000000.png",
+        "console/icons/icon-192.0000000000.png",
         "x/console/console.0000000000.js",
         "console/../console/console.0000000000.js",
         "console.0000000000.js",

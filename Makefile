@@ -274,7 +274,7 @@ console-site-publish: console-site ## AWS WRITE, needs approval: publish console
 	  "$$($(TF_BIN) -chdir=$(TF_STANDING_DIR) output -raw console_url)"
 
 .PHONY: console-ui-check
-console-ui-check: console-site ## OFFLINE, local only, not in CI or verify: headless Chromium (Playwright 1.65.1) at 1280 and 390 px on console/site-dist/console/index.html with the edge CSP (no console error, no CSP violation, no sideways scroll, 44 px targets, theme persists)
+console-ui-check: console-site ## OFFLINE, local only, not in CI or verify: headless Chromium (Playwright 1.65.1) at 1280 and 390 px on console/site-dist/console/index.html with the edge CSP (no console error, no CSP violation, no sideways scroll, 44 px targets, theme persists; the service worker, cache list, manifest and offline notice, 19.3)
 	cd console && uv run --no-project --python 3.12 --with playwright==1.65.1 python console_ui_check.py --dir site-dist
 
 .PHONY: showcase-snapshot showcase-check explorer-snapshot explorer-check
