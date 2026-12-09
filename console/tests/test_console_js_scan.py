@@ -82,10 +82,12 @@ def test_the_only_attributes_written_are_state_attributes():
         '"scope"',
         '"role"',
         '"aria-label"',
+        '"aria-controls"',
+        '"aria-pressed"',
     }
     assert names and set(names) <= allowed, names
     for name in names:
-        assert not re.search(r"href|src|style|on[a-z]", name.strip('"')), name
+        assert not re.search(r"href|src|style|^on[a-z]", name.strip('"')), name
 
 
 def test_nothing_is_created_but_with_the_el_helper():
@@ -115,14 +117,18 @@ def test_the_address_is_only_read_and_written_as_a_hash():
     for match in re.finditer(r"\blocation\b", code):
         assert code[match.end() :].startswith(".hash"), code[match.start() : match.end() + 12]
     assert "location.assign" not in code and "location.replace" not in code
-    # An exact list, in source order: goRuns (the one runs-hash writer), the onHash fallback,
-    # the Chat button, the Run explorer button.
+    # An exact list, in source order: goChat (the one chat-hash writer), goRuns (the one
+    # runs-hash writer), the onHash fallback, the Chat button, the Run explorer button.
     assert re.findall(r"\.location\.hash\s*=\s*([^;]+);", code) == [
+        "target",
         "target",
         "CHAT_HASH",
         "CHAT_HASH",
         '"#/runs"',
     ]
+    chat = re.search(r"function goChat\(.*?\n}\n", code, re.DOTALL).group()
+    assert "ID_RE.test(id)" in chat and 'findRow(app.data, "e1", id)' in chat
+    assert "let target = CHAT_HASH;" in chat and 'target += "/" + id;' in chat
     go = re.search(r"function goRuns\(.*?\n}\n", code, re.DOTALL).group()
     assert "TABS.includes(tab)" in go and "ID_RE.test(id)" in go and "findRow(" in go
     assert 'let target = "#/runs/" + tab;' in go
@@ -156,7 +162,8 @@ def test_no_class_comes_from_data():
     assert re.findall(r"\.className\s*=\s*([^;]+);", code) == ["cls"]
     for cls in re.findall(r"\bel\(app\.doc,\s*\"[a-z0-9]+\",\s*([^,)]+)[,)]", code):
         assert re.fullmatch(
-            r'cls|null|"[a-z -]*"|(?:"pill " \+ )?(?:value|info)\.cls|selected \? "sel" : ""',
+            r'cls|null|"[a-z -]*"|(?:"pill " \+ )?(?:value|info)\.cls'
+            r'|(?:selected|onRow|lit|hit && hit\.col === col) \? "(?:sel|hit)" : ""',
             cls.strip(),
         ), cls
     for cls in re.findall(r'"pill " \+ ([\w.]+)', code):
@@ -168,8 +175,10 @@ def test_only_fixed_properties_are_written_on_created_nodes():
     code = source()
     for name in re.findall(r"\b(?:node|btn|open|wrap)\.([A-Za-z]+)\s*=(?!=)", code):
         assert name in {"type", "id", "disabled", "className", "textContent"}, name
-    assert re.findall(r"\.id\s*=(?!=)\s*([^;]+);", code) == ['"open-replay"']
-    assert re.findall(r"\.disabled\s*=(?!=)\s*([^;]+);", code) == ["true"]
+    assert re.findall(r"\.id\s*=(?!=)\s*([^;]+);", code) == ['"open-replay"', "bodyId"]
+    # The tool card body starts hidden and follows its button's aria-expanded.
+    assert "body.hidden = true;" in code and "body.hidden = !open;" in code
+    assert len(re.findall(r"\.disabled\s*=(?!=)", code)) == 6
     assert re.findall(r"\.type\s*=(?!=)\s*([^;]+);", code) == ['"button"']
 
 
@@ -178,3 +187,4 @@ def test_the_fixed_text_matches_the_shell():
 
     assert f'"{console_page.RUN_FACTS_EMPTY}"' in source()
     assert f'"{console_page.LABEL_REPLAY}"' in source()
+    assert f'"{console_page.EVIDENCE_EMPTY}"' in source()

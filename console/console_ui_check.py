@@ -101,8 +101,8 @@ def check_runs(page, tag: str, width: int) -> list[str]:
         problems.append(f"{tag}: e1 shows {count(rows)} rows, expected 8")
     page.locator(".rowbtn").first.click()
     page.wait_for_selector("#open-replay")
-    if not page.locator("#open-replay").is_disabled():
-        problems.append(f"{tag}: Open replay is not disabled")
+    if not page.locator("#open-replay").is_enabled():
+        problems.append(f"{tag}: Open replay is not enabled")
     if phone:
         page.click("#tab-chat")
 
@@ -129,6 +129,67 @@ def check_runs(page, tag: str, width: int) -> list[str]:
         if phone:
             page.click("#tab-chat")
     problems += small_targets(page, tag)
+    return problems
+
+
+def check_replay(page, tag: str, width: int) -> list[str]:
+    """The replay player: Open replay, the controls, a chip and its evidence, reduced motion."""
+    problems: list[str] = []
+    phone = width <= 600
+    items = ".thread > *"
+
+    def count(selector: str) -> int:
+        return page.locator(selector).count()
+
+    page.evaluate("location.hash = '#/runs/e1/w01'")
+    if phone:
+        page.click("#tab-evidence")  # the facts sit in the inspector, a tab on a phone
+    page.wait_for_selector("#open-replay")
+    page.click("#open-replay")
+    page.wait_for_selector(".controls")
+    if "w01" not in page.locator("#chat-body h2").first.inner_text():
+        problems.append(f"{tag}: the player does not show window w01")
+    if count(items) != 1:
+        problems.append(f"{tag}: the replay starts with {count(items)} items, expected 1")
+    page.get_by_role("button", name="Step", exact=True).click()
+    if count(items) != 2 or "t1" not in page.locator("#replay-live").inner_text():
+        problems.append(f"{tag}: Step did not reveal one tool call and say so")
+    head = page.locator(".toolhead").first
+    head.click()
+    body_open = page.locator(".toolbody").first.is_visible()
+    if head.get_attribute("aria-expanded") != "true" or not body_open:
+        problems.append(f"{tag}: the tool card did not open")
+    page.get_by_role("button", name="Show all", exact=True).click()
+    if count(items) != 4:
+        problems.append(f"{tag}: Show all gave {count(items)} items, expected 4")
+    problems += small_targets(page, tag + " replay")
+    scroll_w, inner_w = page.evaluate("[document.documentElement.scrollWidth, innerWidth]")
+    if scroll_w > inner_w:
+        problems.append(f"{tag}: sideways page scroll in the player ({scroll_w} > {inner_w})")
+
+    chip = page.locator(".chip").first
+    chip.click()
+    if chip.get_attribute("aria-pressed") != "true":
+        problems.append(f"{tag}: the chip is not pressed after a click")
+    if phone and page.locator("#app").get_attribute("data-tab") != "evidence":
+        problems.append(f"{tag}: the evidence tab was not selected after a chip click")
+    if not page.locator("#evidence td.hit").first.is_visible():
+        problems.append(f"{tag}: no highlighted cell in the evidence table")
+    elif page.locator("#evidence td.hit").first.inner_text() != "0.064":
+        problems.append(f"{tag}: the highlighted cell is not the cited value")
+    if phone:
+        page.click("#tab-chat")
+
+    page.get_by_role("button", name="Restart", exact=True).click()
+    page.get_by_role("button", name="Play", exact=True).click()
+    page.wait_for_selector(".thread > *:nth-child(4)", timeout=8000)
+
+    page.emulate_media(reduced_motion="reduce")
+    page.evaluate("location.hash = '#/chat/w04'")
+    page.wait_for_selector(".controls")
+    if count(items) != 3 or count(".msg.stopped") != 1:
+        problems.append(f"{tag}: reduced motion did not show the stopped window at once")
+    page.emulate_media(reduced_motion="no-preference")
     return problems
 
 
@@ -177,6 +238,7 @@ def check_width(browser, base: str, width: int) -> list[str]:
         page.click("#tab-chat")
 
     problems += check_runs(page, tag, width)
+    problems += check_replay(page, tag, width)
 
     before = page.evaluate("document.documentElement.getAttribute('data-theme')")
     page.click("#theme")

@@ -752,3 +752,157 @@ textarea {
     transition: none;
   }
 }
+
+/* The replay player (19.1b PR3). Words carry the meaning; colour only backs them up. */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.subtitle {
+  font-size: 14px;
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+
+.thread {
+  display: grid;
+  gap: 10px;
+}
+
+.msg {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--surface);
+}
+
+.msg p {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.msg.ask {
+  background: var(--accent-soft);
+}
+
+.msg.stopped {
+  border-color: var(--warn);
+}
+
+.toolcard {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.toolhead {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 6px 12px;
+}
+
+.toolhead:hover {
+  background: var(--surface-2);
+}
+
+.toolhead[aria-expanded="true"] {
+  border-bottom: 1px solid var(--line);
+}
+
+.toolname {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--accent-ink);
+}
+
+.dim {
+  color: var(--muted);
+}
+
+.toolbody {
+  padding: 8px 12px;
+}
+
+.numbers,
+.lib {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.numbers li,
+.lib li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.chip {
+  min-width: 44px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  padding: 4px 10px;
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.unsupported {
+  color: var(--bad);
+  font-size: 12.5px;
+  border: 1px dashed var(--bad);
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+
+.libbtn {
+  min-height: 44px;
+  min-width: 44px;
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 12px;
+  color: var(--accent-ink);
+}
+
+.libbtn:hover {
+  background: var(--surface-2);
+}
+
+.runs-table th.hit,
+.runs-table td.hit {
+  background: var(--accent-soft);
+  color: var(--fg);
+  font-weight: 600;
+}

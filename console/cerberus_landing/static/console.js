@@ -1,13 +1,15 @@
 "use strict";
-// The only script of Cerberus Console v0.1 (plan 19.1b PR1 and PR2; ADR 0035).
-// It does five things, and it never builds markup from text.
-// 1. A hash router: #/chat and #/runs/<tab>/<id>. Any other hash goes to #/chat.
+// The only script of Cerberus Console v0.1 (plan 19.1b PR1, PR2 and PR3; ADR 0035).
+// It does six things, and it never builds markup from text.
+// 1. A hash router: #/chat, #/chat/<window> and #/runs/<tab>/<id>. Any other hash goes to #/chat.
 // 2. The explorer data: one same-origin file, named in the page's cerberus-data meta tag,
 //    checked for its shape before use. A failure shows a banner and the shell keeps working.
 // 3. The light and dark theme button. The choice lives in localStorage; the page may flash
 //    once on first paint because an inline script is not allowed.
 // 4. The offline banner, the phone menu and the phone tab row.
 // 5. The run explorer (#/runs/<tab>/<id>): three tables and a facts panel in the inspector.
+// 6. The replay player (#/chat/<window>): the recorded steps of one frozen E1 window, shown as
+//    chat items with tool cards, citation chips and an evidence table. It makes no model call.
 // Every word from data goes in with textContent. There is no link, image or URL from data.
 // No attribute value and no class name comes from data: ids, classes and labels are fixed here,
 // and a row button exists only for an id that passes ID_RE.
@@ -16,6 +18,7 @@ const THEME_KEY = "cerberus-console-theme";
 // A flat, hashed file name written by the build: no scheme, no slash.
 const DATA_NAME_RE = /^explorer\.[0-9a-f]{10}\.json$/;
 const CHAT_HASH = "#/chat";
+const CHAT_RE = /^#\/chat(?:\/([A-Za-z0-9._-]{1,64}))?$/;
 const RUNS_RE = /^#\/runs(?:\/([a-z0-9-]{1,32})(?:\/([A-Za-z0-9._-]{1,64}))?)?$/;
 // The constant labels that cerberus_landing/explorer.py writes into the data file.
 const DATA_LABELS = {
@@ -47,7 +50,20 @@ const NOTE_LINE = "Values are as recorded. A dash means not recorded.";
 const LAUNCH_NOTE = "Launch runs have no end time, run time or cost in the record.";
 const REPLAY_LINE = "Replay of a frozen synthetic sample, no model call";
 const SYNTHETIC_LINE = "Illustrative values / synthetic.";
-const REPLAY_PENDING = "Replay player: not built in this version yet";
+const EVIDENCE_EMPTY = "Select a citation in an answer to see the tool result behind it.";
+const LOADING_WINDOWS = "Loading the replay windows.";
+const NOT_A_WINDOW = "That window is not in the replay list.";
+const UNSUPPORTED = "unsupported, no tool evidence";
+const REDUCED_NOTE = "Reduced motion is on: every item is shown at once.";
+const LIBRARY_LINE = "Choose a frozen window to replay. No model is called.";
+const CITE_RE = /^t(\d+):rows\.(\d+)\.([a-z_]+)$/;
+const COL_RE = /^[a-z_]{1,32}$/;
+const REDUCED_QUERY = "(prefers-reduced-motion: reduce)";
+const STEP_MS = 1200;
+const MAX_STEPS = 12;
+const MAX_ROWS = 20;
+const MAX_COLS = 6;
+const MAX_NUMBERS = 8;
 // Fixed words for the status codes of the data file. The class comes from here, never from data.
 const STATUS_TEXT = {
   SUCCEEDED: { text: "Succeeded", cls: "st-ok" },
@@ -89,9 +105,10 @@ function el(doc, tag, cls, text) {
   return node;
 }
 
-// {view: "chat"} or {view: "runs", tab, id}, or null for any other hash.
+// {view: "chat", id} or {view: "runs", tab, id}, or null for any other hash.
 function parseHash(hash) {
-  if (hash === CHAT_HASH) return { view: "chat", tab: null, id: null };
+  const c = typeof hash === "string" ? CHAT_RE.exec(hash) : null;
+  if (c) return { view: "chat", tab: null, id: c[1] || null };
   const m = typeof hash === "string" ? RUNS_RE.exec(hash) : null;
   if (!m) return null;
   return { view: "runs", tab: m[1] || null, id: m[2] || null };
@@ -540,9 +557,12 @@ function buildWindowFacts(app, win, data) {
   box.appendChild(sourceLine(app, "e1", win.id, data, `${REPLAY_LINE}.`));
   const open = button(app, "btn", "Open replay");
   open.id = "open-replay";
-  open.disabled = true;
+  if (typeof win.id === "string" && ID_RE.test(win.id)) {
+    open.addEventListener("click", () => onOpenReplay(app, win.id));
+  } else {
+    open.disabled = true;
+  }
   box.appendChild(open);
-  box.appendChild(el(app.doc, "p", "empty", REPLAY_PENDING));
   return box;
 }
 
@@ -601,6 +621,459 @@ function renderRuns(app, wantFocus) {
   }
 }
 
+// ---- The replay player ----
+// One frozen E1 window as chat items: the question, one tool card per recorded step, then the
+// answer (or the stopped notice). Every number in the answer is checked against the loaded steps.
+
+function stepsOf(win) {
+  return (Array.isArray(win.steps) ? win.steps : []).filter(isObject).slice(0, MAX_STEPS);
+}
+
+// The rows as the data file lists them (the index of a row is the index in this array).
+function rowsOf(step) {
+  const rows = isObject(step.result_summary) ? step.result_summary.rows : null;
+  return Array.isArray(rows) ? rows.slice(0, MAX_ROWS) : [];
+}
+
+function stepLabel(step) {
+  return isNum(step.n) ? `t${fmtInt(step.n)}` : "t?";
+}
+
+// {step, index, col} for a citation that names a real cell holding the stated value; else null.
+function resolveCite(win, item) {
+  if (!isObject(item) || typeof item.cite !== "string") return null;
+  const m = CITE_RE.exec(item.cite);
+  if (!m) return null;
+  const n = Number(m[1]);
+  const index = Number(m[2]);
+  if (!Number.isSafeInteger(n) || !Number.isSafeInteger(index)) return null;
+  const step = stepsOf(win).find((s) => s.n === n);
+  if (!step) return null;
+  const row = rowsOf(step)[index];
+  if (!isObject(row) || !own(row, m[3]) || !isNum(item.value) || row[m[3]] !== item.value) return null;
+  return { step, index, col: m[3] };
+}
+
+// True if some tool result in the window names this issuer.
+function issuerInEvidence(win, issuer) {
+  if (typeof issuer !== "string") return false;
+  return stepsOf(win).some((s) => rowsOf(s).some((r) => isObject(r) && r.issuer === issuer));
+}
+
+function numbersOf(win) {
+  const list = isObject(win.answer) && Array.isArray(win.answer.numbers) ? win.answer.numbers : [];
+  return list.filter(isObject).slice(0, MAX_NUMBERS);
+}
+
+function unsupportedCount(win) {
+  return numbersOf(win).filter((n) => resolveCite(win, n) === null).length;
+}
+
+// The items of a replay, in order. The last one is the answer or the stopped notice.
+function replayItems(win) {
+  const items = [{ kind: "question" }];
+  stepsOf(win).forEach((step, index) => items.push({ kind: "tool", step, index }));
+  items.push({ kind: win.status === "stopped" ? "stopped" : "answer" });
+  return items;
+}
+
+// One short sentence for the live region.
+function itemSentence(win, item) {
+  if (item.kind === "question") {
+    return `Question: review the window from ${fmtTime(win.from)} to ${fmtTime(win.to)}.`;
+  }
+  if (item.kind === "tool") {
+    const n = isObject(item.step.result_summary) ? item.step.result_summary.row_count : null;
+    return `Tool call ${stepLabel(item.step)}: ${fmtText(item.step.tool)}, ${fmtInt(n)} rows.`;
+  }
+  if (item.kind === "stopped") return "The investigation stopped. No answer was given.";
+  if (!isObject(win.answer)) return "No answer was recorded.";
+  const bad = unsupportedCount(win);
+  const tail = bad > 0 ? ` ${plural(bad, "number")} unsupported.` : "";
+  if (win.answer.finding === true) return `Answer: a finding on issuer ${fmtText(win.answer.issuer)}.${tail}`;
+  return `Answer: ${win.answer.finding === false ? "no finding" : "not recorded"}.${tail}`;
+}
+
+function say(app, sentence) {
+  if (app.live) app.live.textContent = sentence;
+}
+
+function isReduced(win) {
+  return Boolean(win.matchMedia) && win.matchMedia(REDUCED_QUERY).matches;
+}
+
+function cellText(value) {
+  if (isNum(value)) return Number.isInteger(value) ? fmtInt(value) : String(value);
+  return typeof value === "string" && value !== "" ? value : DASH;
+}
+
+function columnsOf(rows) {
+  const cols = [];
+  rows.forEach((row) => {
+    if (!isObject(row)) return;
+    Object.keys(row).forEach((key) => {
+      if (COL_RE.test(key) && !cols.includes(key) && cols.length < MAX_COLS) cols.push(key);
+    });
+  });
+  return cols;
+}
+
+// The evidence table of one tool result. hit = {index, col} marks the cited row and column.
+function buildEvidence(app, step, hit) {
+  const box = el(app.doc, "div");
+  const rows = rowsOf(step);
+  const cols = columnsOf(rows);
+  box.appendChild(el(app.doc, "h3", "runtitle", `${stepLabel(step)} ${fmtText(step.tool)}`));
+  box.appendChild(el(app.doc, "p", "empty", `Arguments: ${fmtText(step.args_summary)}`));
+  if (!cols.length) {
+    box.appendChild(el(app.doc, "p", "empty", "No rows were recorded for this tool call."));
+    return box;
+  }
+  const wrap = el(app.doc, "div", "tablewrap");
+  wrap.setAttribute("tabindex", "0");
+  wrap.setAttribute("role", "region");
+  wrap.setAttribute("aria-label", `Rows of tool result ${stepLabel(step)}`);
+  const table = el(app.doc, "table", "runs-table");
+  table.appendChild(el(app.doc, "caption", null, `Rows returned by ${stepLabel(step)}.`));
+  const head = el(app.doc, "tr");
+  cols.forEach((col) => {
+    const th = el(app.doc, "th", hit && hit.col === col ? "hit" : "", col);
+    th.setAttribute("scope", "col");
+    head.appendChild(th);
+  });
+  table.appendChild(el(app.doc, "thead")).appendChild(head);
+  const body = table.appendChild(el(app.doc, "tbody"));
+  rows.forEach((row, index) => {
+    if (!isObject(row)) return;
+    const onRow = Boolean(hit) && hit.index === index;
+    const tr = el(app.doc, "tr", onRow ? "sel" : "");
+    cols.forEach((col, i) => {
+      const lit = onRow && hit.col === col;
+      const cell = el(app.doc, i === 0 ? "th" : "td", lit ? "hit" : "");
+      if (i === 0) cell.setAttribute("scope", "row");
+      cell.appendChild(el(app.doc, "span", "clip", cellText(row[col])));
+      tr.appendChild(cell);
+    });
+    body.appendChild(tr);
+  });
+  wrap.appendChild(table);
+  box.appendChild(wrap);
+  return box;
+}
+
+function showEvidence(app, step, hit) {
+  if (!app.evidence) return;
+  app.evidence.textContent = "";
+  app.evidence.appendChild(buildEvidence(app, step, hit));
+}
+
+function resetEvidence(app) {
+  if (!app.evidence) return;
+  app.evidence.textContent = "";
+  app.evidence.appendChild(el(app.doc, "p", "empty", EVIDENCE_EMPTY));
+}
+
+function setPressed(rp, chip) {
+  rp.chips.forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));
+}
+
+function onPhone(app) {
+  return Boolean(app.win.matchMedia) && app.win.matchMedia(PHONE_QUERY).matches;
+}
+
+function onChipClick(app, chip, cite) {
+  setPressed(app.rp, chip);
+  showEvidence(app, cite.step, cite);
+  if (onPhone(app)) selectTab(app, "evidence", true);
+}
+
+function buildToolCard(app, item) {
+  const step = item.step;
+  const bodyId = `tool-body-${String(item.index)}`;
+  const box = el(app.doc, "div", "toolcard");
+  const head = button(app, "toolhead");
+  head.setAttribute("aria-expanded", "false");
+  head.setAttribute("aria-controls", bodyId);
+  head.appendChild(el(app.doc, "span", "toolname", stepLabel(step)));
+  head.appendChild(el(app.doc, "span", "clip", fmtText(step.tool)));
+  head.appendChild(el(app.doc, "span", "clip dim", fmtText(step.args_summary)));
+  box.appendChild(head);
+  const body = el(app.doc, "div", "toolbody");
+  body.id = bodyId;
+  body.hidden = true;
+  const total = isObject(step.result_summary) ? step.result_summary.row_count : null;
+  body.appendChild(el(app.doc, "p", "empty", `Arguments: ${fmtText(step.args_summary)}`));
+  const kept = fmtInt(rowsOf(step).length);
+  body.appendChild(el(app.doc, "p", "empty", `Rows returned: ${fmtInt(total)}. Rows kept in this replay: ${kept}.`));
+  const show = button(app, "btn", "Show rows in evidence");
+  show.addEventListener("click", () => {
+    setPressed(app.rp, null);
+    showEvidence(app, step, null);
+    if (onPhone(app)) selectTab(app, "evidence", true);
+  });
+  body.appendChild(show);
+  box.appendChild(body);
+  head.addEventListener("click", () => {
+    const open = head.getAttribute("aria-expanded") !== "true";
+    head.setAttribute("aria-expanded", String(open));
+    body.hidden = !open;
+  });
+  return box;
+}
+
+function buildAnswer(app, win) {
+  const box = el(app.doc, "div", "msg answer");
+  box.appendChild(el(app.doc, "p", "label", "Answer"));
+  const answer = isObject(win.answer) ? win.answer : null;
+  if (!answer) {
+    box.appendChild(el(app.doc, "p", null, "No answer was recorded for this window."));
+    return box;
+  }
+  box.appendChild(el(app.doc, "p", null, fmtText(answer.note)));
+  const facts = el(app.doc, "dl", "facts");
+  addPair(app, facts, "Finding", findingText(win));
+  const issuer = fmtText(answer.issuer);
+  const noEvidence = typeof answer.issuer === "string" && !issuerInEvidence(win, answer.issuer);
+  addPair(app, facts, "Reported issuer", noEvidence ? `${issuer} (${UNSUPPORTED})` : issuer);
+  addPair(app, facts, "Reported type", fmtText(answer.type));
+  addPair(app, facts, "Reported start", fmtTime(answer.start));
+  box.appendChild(facts);
+  const nums = numbersOf(win);
+  if (nums.length) {
+    box.appendChild(el(app.doc, "h4", null, "Numbers in the answer"));
+    const ul = el(app.doc, "ul", "numbers");
+    nums.forEach((num, at) => {
+      const li = el(app.doc, "li");
+      li.appendChild(el(app.doc, "span", "clip", `${fmtText(num.label)}: ${cellText(num.value)}`));
+      const cite = resolveCite(win, num);
+      if (cite) {
+        const chip = button(app, "chip btn", stepLabel(cite.step));
+        chip.setAttribute("aria-pressed", "false");
+        chip.setAttribute("aria-label", `Show evidence ${stepLabel(cite.step)} for number ${String(at + 1)}`);
+        chip.addEventListener("click", () => onChipClick(app, chip, cite));
+        app.rp.chips.push(chip);
+        li.appendChild(chip);
+      } else {
+        li.appendChild(el(app.doc, "span", "unsupported", UNSUPPORTED));
+      }
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+  }
+  return box;
+}
+
+function buildStopped(app, win) {
+  const box = el(app.doc, "div", "msg stopped");
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", "Stopped window");
+  const info = outcomeInfo(win);
+  box.appendChild(el(app.doc, "p", "label", "Stopped"));
+  box.appendChild(el(app.doc, "p", null, `The investigation stopped before an answer. Outcome: ${info.text}.`));
+  return box;
+}
+
+function buildItem(app, item) {
+  const win = app.rp.win;
+  if (item.kind === "question") {
+    const box = el(app.doc, "div", "msg ask");
+    box.appendChild(el(app.doc, "p", "label", "Question"));
+    box.appendChild(el(app.doc, "p", null, `Review the window from ${fmtTime(win.from)} to ${fmtTime(win.to)}.`));
+    return box;
+  }
+  if (item.kind === "tool") return buildToolCard(app, item);
+  if (item.kind === "stopped") return buildStopped(app, win);
+  return buildAnswer(app, win);
+}
+
+function stopPlay(app) {
+  const rp = app.rp;
+  if (!rp) return;
+  rp.playing = false;
+  if (rp.timer !== null) app.win.clearTimeout(rp.timer);
+  rp.timer = null;
+}
+
+function syncControls(app) {
+  const rp = app.rp;
+  const done = rp.shown >= rp.items.length;
+  rp.play.disabled = rp.reduced || rp.playing || done;
+  rp.pause.disabled = !rp.playing;
+  rp.step.disabled = done;
+  rp.showAll.disabled = done;
+  rp.restart.disabled = rp.shown <= 1 && !rp.playing;
+  const active = app.doc.activeElement;
+  if (active && active.disabled) {
+    const order = rp.playing ? [rp.pause, rp.step, rp.restart] : [rp.play, rp.step, rp.restart, rp.pause];
+    const next = order.find((b) => !b.disabled);
+    if (next) next.focus();
+  }
+}
+
+function revealNext(app, announce) {
+  const rp = app.rp;
+  if (rp.shown >= rp.items.length) return;
+  const item = rp.items[rp.shown];
+  rp.thread.appendChild(buildItem(app, item));
+  rp.shown += 1;
+  if (announce) say(app, itemSentence(rp.win, item));
+  if (rp.shown >= rp.items.length) stopPlay(app);
+}
+
+function tick(app, rp) {
+  rp.timer = null;
+  if (app.rp !== rp || !rp.playing) return;
+  revealNext(app, true);
+  if (rp.playing) rp.timer = app.win.setTimeout(() => tick(app, rp), STEP_MS);
+  syncControls(app);
+}
+
+function onPlay(app) {
+  const rp = app.rp;
+  if (rp.reduced || rp.playing || rp.shown >= rp.items.length) return;
+  rp.playing = true;
+  revealNext(app, true);
+  if (rp.playing) rp.timer = app.win.setTimeout(() => tick(app, rp), STEP_MS);
+  syncControls(app);
+}
+
+function onPause(app) {
+  stopPlay(app);
+  say(app, "Paused.");
+  syncControls(app);
+}
+
+function onStep(app) {
+  stopPlay(app);
+  revealNext(app, true);
+  syncControls(app);
+}
+
+function onShowAll(app) {
+  const rp = app.rp;
+  stopPlay(app);
+  while (rp.shown < rp.items.length) revealNext(app, false);
+  say(app, `All ${plural(rp.items.length, "item")} shown.`);
+  syncControls(app);
+}
+
+function onRestart(app) {
+  const rp = app.rp;
+  stopPlay(app);
+  rp.thread.textContent = "";
+  rp.chips.length = 0;
+  rp.shown = 0;
+  resetEvidence(app);
+  revealNext(app, false);
+  say(app, "Replay restarted.");
+  syncControls(app);
+}
+
+function buildControls(app, rp) {
+  const bar = el(app.doc, "div", "controls");
+  bar.setAttribute("role", "group");
+  bar.setAttribute("aria-label", "Replay controls");
+  const make = (name, text, fn) => {
+    const btn = button(app, "btn", text);
+    btn.addEventListener("click", () => fn(app));
+    rp[name] = btn;
+    bar.appendChild(btn);
+  };
+  make("play", "Play", onPlay);
+  make("pause", "Pause", onPause);
+  make("step", "Step", onStep);
+  make("restart", "Restart", onRestart);
+  make("showAll", "Show all", onShowAll);
+  return bar;
+}
+
+function renderLibrary(app, wantFocus) {
+  const body = app.chatBody;
+  const head = el(app.doc, "h2", "subtitle", "Incident library (synthetic)");
+  head.setAttribute("tabindex", "-1");
+  body.appendChild(head);
+  body.appendChild(el(app.doc, "p", "empty", LIBRARY_LINE));
+  const ul = el(app.doc, "ul", "lib");
+  groupRows(app.data, "e1").forEach((win) => {
+    const li = el(app.doc, "li");
+    const id = typeof win.id === "string" ? win.id : null;
+    const info = outcomeInfo(win);
+    if (id !== null && ID_RE.test(id)) {
+      const btn = button(app, "libbtn");
+      btn.appendChild(el(app.doc, "span", "clip", id));
+      btn.appendChild(el(app.doc, "span", "clip dim", truthText(win)));
+      btn.addEventListener("click", () => onOpenReplay(app, id));
+      li.appendChild(btn);
+    } else {
+      li.appendChild(el(app.doc, "span", "clip", fmtText(id)));
+    }
+    li.appendChild(el(app.doc, "span", "pill " + info.cls, info.text));
+    ul.appendChild(li);
+  });
+  body.appendChild(ul);
+  if (wantFocus) head.focus();
+}
+
+function renderWindow(app, win, wantFocus) {
+  const body = app.chatBody;
+  const rp = {
+    win,
+    items: replayItems(win),
+    shown: 0,
+    playing: false,
+    timer: null,
+    chips: [],
+    reduced: isReduced(app.win),
+  };
+  app.rp = rp;
+  const head = el(app.doc, "h2", "subtitle", `Replay of window ${fmtText(win.id)}`);
+  head.setAttribute("tabindex", "-1");
+  body.appendChild(head);
+  body.appendChild(el(app.doc, "p", "empty", fmtText((app.data.replay || {}).source_label)));
+  const back = button(app, "btn", "All windows");
+  back.addEventListener("click", () => goChat(app, null));
+  body.appendChild(back);
+  body.appendChild(buildControls(app, rp));
+  if (rp.reduced) body.appendChild(el(app.doc, "p", "empty", REDUCED_NOTE));
+  rp.thread = el(app.doc, "div", "thread");
+  body.appendChild(rp.thread);
+  if (rp.reduced) {
+    while (rp.shown < rp.items.length) revealNext(app, false);
+    say(app, `All ${plural(rp.items.length, "item")} shown.`);
+  } else {
+    revealNext(app, false);
+  }
+  syncControls(app);
+  if (wantFocus) head.focus();
+}
+
+// Builds the chat view: the library, or the player of one window. wantFocus: the id changed.
+function renderChat(app, wantFocus) {
+  stopPlay(app);
+  app.rp = null;
+  const route = app.route;
+  if (!route || route.view !== "chat") return;
+  const body = app.chatBody;
+  body.textContent = "";
+  resetEvidence(app);
+  say(app, "");
+  if (app.loadState === "pending") {
+    body.appendChild(el(app.doc, "p", "empty", LOADING_WINDOWS));
+  } else if (app.loadState === "failed") {
+    body.appendChild(el(app.doc, "p", "empty", NO_RUN_DATA));
+  } else if (route.id === null) {
+    renderLibrary(app, wantFocus);
+  } else {
+    const win = findRow(app.data, "e1", route.id);
+    if (win) {
+      renderWindow(app, win, wantFocus);
+    } else {
+      body.appendChild(el(app.doc, "p", "empty", NOT_A_WINDOW));
+      renderLibrary(app, wantFocus);
+    }
+  }
+}
+
 // The one place that writes a runs hash. The tab comes from the fixed list; the id passes
 // ID_RE and names a row in the loaded data. Anything else writes nothing.
 function goRuns(app, tab, id) {
@@ -614,15 +1087,26 @@ function goRuns(app, tab, id) {
   return true;
 }
 
+// The one place that writes a chat hash. The id passes ID_RE and names a window in the loaded data.
+function goChat(app, id) {
+  let target = CHAT_HASH;
+  if (id !== null && id !== undefined) {
+    if (typeof id !== "string" || !ID_RE.test(id) || !findRow(app.data, "e1", id)) return false;
+    target += "/" + id;
+  }
+  app.win.location.hash = target;
+  return true;
+}
+
+function onOpenReplay(app, id) {
+  if (!goChat(app, id)) return;
+  selectTab(app, "chat", false);
+}
+
 function onRowClick(app, tab, id) {
   if (!goRuns(app, tab, id)) return;
   const phone = app.win.matchMedia && app.win.matchMedia(PHONE_QUERY).matches;
   if (phone) selectTab(app, "evidence", false);
-}
-
-function showEmpty(app, container, view) {
-  container.textContent = "";
-  container.appendChild(el(app.doc, "p", "empty", `${NOT_BUILT}: ${TITLES[view]}.`));
 }
 
 function applyRoute(app, route, moveFocus) {
@@ -652,6 +1136,7 @@ function onHash(app, moveFocus) {
   const sameView = Boolean(before) && before.view === route.view;
   applyRoute(app, route, moveFocus && !sameView);
   renderRuns(app, moveFocus && sameView && route.view === "runs");
+  renderChat(app, moveFocus && sameView && route.view === "chat");
 }
 
 function setMenu(app, open) {
@@ -703,6 +1188,9 @@ function init(doc, win, fetchFn) {
     chatBody: get("chat-body"),
     runsBody: get("runs-body"),
     runFacts: get("run-facts"),
+    evidence: get("evidence"),
+    live: get("replay-live"),
+    rp: null,
     navChat: get("nav-chat"),
     navRuns: get("nav-runs"),
     menu: get("menu"),
@@ -740,14 +1228,13 @@ function init(doc, win, fetchFn) {
   win.addEventListener("offline", () => setOffline(app, true));
   setOffline(app, Boolean(win.navigator) && win.navigator.onLine === false);
 
-  showEmpty(app, app.chatBody, "chat");
   onHash(app, false);
   const ready = loadData(doc, fetchFn).then((data) => {
     app.data = data;
     app.loadState = data ? "ok" : "failed";
     if (!data) app.loadFailed.hidden = false;
-    showEmpty(app, app.chatBody, "chat");
     renderRuns(app, false);
+    renderChat(app, false);
     return data;
   });
   return { app, ready };
@@ -786,6 +1273,12 @@ if (typeof module !== "undefined") {
     truthText,
     groupRows,
     goRuns,
+    goChat,
+    resolveCite,
+    renderChat,
+    replayItems,
+    itemSentence,
+    issuerInEvidence,
     renderRuns,
     parseHash,
     dataShapeOk,
