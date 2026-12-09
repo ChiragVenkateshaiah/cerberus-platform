@@ -21,6 +21,7 @@ on:
       - "Phases.md"
       - "docs/adr/**"
       - "docs/plans/**"
+      - "docs/lab/**"
       - "docs/traceability.md"
       - "tools/traceability/**"
       - "docs/slo.md"

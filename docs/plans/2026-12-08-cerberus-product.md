@@ -61,12 +61,17 @@ stage must not re-argue scope, honesty and money.
   `console/cerberus_landing/explorer.py`.
 - Result: any import-wrap of the validator or the ledger puts frozen files into the
   product's import closure.
-- (V summary, U full page) Inspirations, from search summaries on 2026-12-08:
-  - Knight Capital 2012: SEC order; old code left on 1 of 8 servers; 97 warning
-    emails not acted on.
-  - Cloudflare, 18 November 2025: a feature file doubled past a hard limit; the first
-    suspicion, an attack, was wrong.
-  - GitLab, 31 January 2017: a delete ran on the wrong host; backups had failed.
+- (V summary, U full page) Inspirations, from search summaries on 2026-12-08 (the first three were read in full at 20.1; see `docs/lab/`):
+  - Knight Capital 2012: SEC order; old code left on 1 of 8 servers; 97 automated
+    reject e-mails before the open, which Knight did not design as alerts (corrected
+    2026-12-09; SEC order read in full at 20.1, mark now (V)).
+  - Cloudflare, 18 November 2025: a feature file grew past a hard limit; the first
+    suspicion, an attack, was wrong. The post says "doubled" and also "about 60
+    against a limit of 200", which do not add up; the start of impact is 11:20 UTC in
+    its text and 11:28 UTC in its timeline (corrected 2026-12-09; post read in full,
+    mark now (V)).
+  - GitLab, 31 January 2017: a delete ran on the wrong host; backups had failed (post
+    read in full at 20.1, mark now (V)).
   - AWS us-east-1, October 2025: an empty DNS record and a chain of dependents.
   - The retry storm is a pattern with no single source.
   - The full pages must be read in step 20.1.

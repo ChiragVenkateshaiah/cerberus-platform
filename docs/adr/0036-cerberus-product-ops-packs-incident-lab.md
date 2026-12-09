@@ -57,7 +57,12 @@ Facts this ADR relies on.
   only: Knight Capital 2012 (SEC order; old code left on 1 of 8 servers; 97 warning
   emails not acted on); Cloudflare, 18 November 2025 (a feature file doubled past a
   hard limit; the first suspicion, an attack, was wrong); GitLab, 31 January 2017 (a
-  delete ran on the wrong host; backups had failed); AWS us-east-1, October 2025 (an
+  delete ran on the wrong host; backups had failed). Correction of 2026-12-09, after
+  the step 20.1 source pass (`docs/lab/`): the 97 emails were automated reject
+  messages that Knight did not design as alerts, so "not acted on" is not a failure
+  of an alert; the Cloudflare post says the file "doubled", and also says about 60
+  features were normal against a limit of 200, which do not add up, and its text
+  gives 11:20 UTC for the start of impact against 11:28 UTC in its timeline table; AWS us-east-1, October 2025 (an
   empty DNS record and a chain of dependents). The retry storm is a pattern with no
   single source. The full pages are read in step 20.1.
 - (U) kind runs the three scenarios on the owner's laptop and in GitHub Actions.
@@ -355,9 +360,9 @@ shows in logs and events without configmap reads; the E1 report date.
 | Frozen files list (8 files) | V | `agents/triage/FROZEN.json` |
 | Validator, ledger, `freeze.py` imports (three frozen modules) | V | `agents/triage/triage_answer.py`; `agents/agent_eval/live.py`; `agents/triage/freeze.py` |
 | Existing allow-list and 12-digit checks (not regex masking) | V | `agents/cerberus_agents/evidence.py`; `agents/agent_eval/cases.py`; `console/cerberus_landing/explorer.py` |
-| Knight Capital 2012: old code on 1 of 8 servers; 97 warning emails | U (search summary only; read the SEC order in full at 20.1) | none read in full |
-| Cloudflare 18 November 2025: feature file past a hard limit | U (search summary only) | none read in full |
-| GitLab 31 January 2017: delete on the wrong host; failed backups | U (search summary only) | none read in full |
+| Knight Capital 2012: old code on 1 of 8 servers; 97 warning emails | V, corrected 2026-12-09 (SEC order read in full at 20.1): the 97 were automated reject e-mails, not designed as alerts; one of eight servers missed | `docs/lab/01-partial-deploy-drift.md`; SEC order 34-70694 |
+| Cloudflare 18 November 2025: feature file past a hard limit | V, corrected 2026-12-09 (post read in full at 20.1): "doubled" and "about 60 against a limit of 200" do not add up; start of impact is 11:20 UTC in the text and 11:28 UTC in the timeline | `docs/lab/02-config-grows-past-limit.md`; Cloudflare post |
+| GitLab 31 January 2017: delete on the wrong host; failed backups | V (post read in full at 20.1, 2026-12-08) | `docs/lab/later-gitlab-style-backups.md`; GitLab postmortem |
 | AWS us-east-1 October 2025: empty DNS record | U (search summary only) | none read in full |
 | Rogers outage of 8 July 2022 (CRTC review) | U (named by the owner; not read) | none read in full |
 | Retry storm as a pattern with no single source | U | none |
