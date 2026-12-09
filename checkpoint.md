@@ -8,17 +8,24 @@ pointer._
 
 ## Current phase
 
-**As of 2026-12-08 (end of the day):** Phase 17 (Launch Day) is complete. Phase 18
+**As of 2026-12-09 (end of the day):** Phase 17 (Launch Day) is complete. Phase 18
 (engagement E1, RTR participant readiness, for the fictional Kelvora Digital Bank)
 is in progress: the whole E1 build is merged (18.4 generator v4, 18.5 customer root
 and the `cerberus-admin-e1` policy file, 18.6 silver, gold, data quality and
 residency check, 18.7 rules fraud API and k6 test, 18.8 triage agent PRs A, B, C1
 and step E), but none of it has run on AWS. Phase 19 (Cerberus Console v2) was
-added: ADR 0035 is Accepted (2026-12-08) and code starts with stage 1, the run
-explorer. ADR 0032 amendment 2 is Accepted (2026-12-07): Amazon Ergo is a
+added: ADR 0035 is Accepted (2026-12-08). Stage 1 is complete and live (19.1 ticked): the run-explorer data
+builder (19.1a, #280), the console v0.1 shell (#281), the run explorer view (#283)
+and the E1 replay player (#288). 19.3 (PWA) is built and merged (#290) and waits for
+the owner's install test before the tick. Phase 20
+(Incident Replay Lab, Platform Ops pack) was added: ADR 0036 is Accepted
+(2026-12-08, as a design decision) and the source cards are merged (#286); the
+owner's ADR 0031 D3 employment-agreement check is still pending and nothing builds
+on the cards until the owner records it. ADR 0032 amendment 2 is Accepted (2026-12-07): Amazon Ergo is a
 pre-registered second model row and the AI ceiling is $3 for 2026-12 only. The
-interactive landing page (9.4, #238 and #219) is published and its public check
-passed. Phase 10 L2b is applied (#260 merged and applied 2026-12-07); the
+ingestion Lambda cap was bumped to 2027-01-31 (#289, applied by CI on 2026-12-09, the
+owner's decision). The interactive landing page (9.4, #238 and #219) is published and
+its public check passed. Phase 10 L2b is applied (#260 merged and applied 2026-12-07); the
 lineage extractor and hook (#237, #239) and the API Gateway PR #236 stay open and
 parked.
 
@@ -28,7 +35,7 @@ the 18.7 O3 run, `make triage-tools-check` and the triage dev run. PR C2 of 18.8
 (Haiku and Ergo fields, the freeze, the tag `e1-prompt-freeze`) waits for the dev
 run and the profile check. Parked under ADR 0031: 9.6, 9.7, 11.2b onward, 12, 13,
 15, 16.3 and 16.4; 15.3 is replaced by 19.1. ADR 0034 (Databricks evaluation) is
-Proposed and starts after E1-Core is published. ADRs 0001-0033 and 0035 are
+Proposed and starts after E1-Core is published. ADRs 0001-0033, 0035 and 0036 are
 Accepted (0032 with two amendments); 0034 is Proposed. See [Phases.md](Phases.md)
 for the checklist.
 
@@ -311,14 +318,26 @@ Run `git fetch && git switch main && git pull` first; check `gh pr list`.
    8. **Dev run.** `make triage-dev-run`: first the dry run, then a 2-window smoke,
       then 8 windows capped at $0.30 (`MAX_USD`), then `make triage-dev-report`.
       The Ergo smoke is `ROW=secondary`.
-2. **Agent work, no AWS writes (one PR at a time):**
-   - **Phase 19.1a first:** the run-explorer data builder (offline). It reads
-     `observability/scale/runs/*.json` and the published E1 report and writes
-     files with no account id and no ARN.
-   - **The Ergo IAM change** as its own Terraform PR with an Opus security pass,
-     after the owner sends the profile output (step 1.2).
+2. **Owner check first: the 19.3 install test** (the console-site publish of #290
+   succeeded). Desktop (Chrome or Edge): open `/console/index.html`, reload once, install,
+   check the replay still works. Phone: install and check the maskable icon crop. Offline:
+   load once, go offline, reload; the shell shows the offline banner. Headers: `curl -sI`
+   the `sw.js` (no-cache, `text/javascript`, CSP) and the manifest (`application/manifest+json`).
+   If install is not offered, stop: adding `manifest-src 'self'; worker-src 'self'` is an
+   edge change that needs a decision. Report the result, then tick 19.3.
+   **Agent work, no AWS writes (one PR at a time):**
+   - **The Ergo IAM change** as its own Terraform PR with an Opus security pass, after the
+     owner sends the profile output (step 1.2). Plan: three variables off by default
+     (`ergo_inference_profile_id`, `ergo_source_region`, `ergo_routed_regions`; a `us.`
+     profile, Regions `us-*` or `ca-*` only) in `terraform/envs/customer-kelvora/`, two new
+     statements added only when enabled, the Haiku statements unchanged, offline text tests,
+     and a zero Haiku diff in `make customer-plan` when Ergo is off. Drop the row if there is
+     no `us.` profile or a route leaves `us-*` and `ca-*`.
    - **18.8 PR C2** (Haiku and Ergo fields into `FROZEN.json`, `make
      triage-freeze`, tag `e1-prompt-freeze`) after the dev run.
+   - **Phase 20 and 19.2:** 20.1 stays open until the owner records the employment-agreement
+     check as done with a date. 20.2 (`cerberus_core`) and 19.2 (the chat) wait for the E1
+     live report (target about 2026-12-20); do not start either before.
    - Tick Phases.md as items merge. 9.2 close-out and the 9.4d tick after the
      sign-in live check of the new page (needs a password; the public check is
      done). The 10.6 live check stays open.
@@ -338,7 +357,7 @@ Run `git fetch && git switch main && git pull` first; check `gh pr list`.
    11.2f after E1-Core is published; do not start any of it before ADR 0034 is
    Accepted. Parked PRs still open: #236 (API Gateway), #237 (lineage L1) and #239
    (lineage L2a, stacked on #237).
-5. **Owner housekeeping, carried over:** use tmux for long runs. Point `TMPDIR` and
+5. **Owner housekeeping, carried over:** run `git fetch && git switch main && git pull` in the main checkout before the context clear and `/start-day`; use tmux for long runs. Point `TMPDIR` and
    `CLAUDE_CODE_TMPDIR` at disk (the 3.6 GB tmpfs `/tmp` filled on 2026-12-07). Remove
    the merged lane worktrees (`git worktree list`).
 
@@ -359,15 +378,11 @@ Planned later work); `use_lockfile` (needs a `.tflock` grant for the CI
 plan role and `init -reconfigure`); `BatchGetQueryExecution` is not in
 `cerberus-admin`'s policy.
 
-**Owner decision (found 2026-12-08):** the live ingestion Lambda still has
-`RETIRE_ON_OR_AFTER=2026-10-30` (PR #45), and that date has passed. By design
-(ADR 0005) the handler now returns `status: retired` and generates nothing, so
-the ingestion step of the daily orchestrated run writes no new payments and
-bronze freshness no longer moves (docs/slo.md). The scale and E1 generators do not
-depend on it. Decide: bump the date through the Terraform variable
-`retire_on_or_after` (a `dev-standing` change, CI-applied now that #275 is
-applied), or accept the retirement and say so in docs/slo.md. Verified read-only on
-2026-12-08 (`get-function-configuration`); no change was made.
+**Owner decision, closed 2026-12-09:** the ingestion Lambda had `RETIRE_ON_OR_AFTER=2026-10-30`
+and had retired itself. The owner chose to bump it. #289 set `retire_on_or_after` to
+2027-01-31 (the date is the agent's default, changeable in a later PR), and CI applied it.
+docs/slo.md and `observability/showcase/slo.json` follow. Bronze freshness moves again
+until that date.
 
 **Carried-over, not blocking (see Notes / blockers):**
 
@@ -3908,8 +3923,95 @@ of the E1 code has run on AWS._
 - **Not done:** every owner step in Next up; the 9.4d tick (sign-in live check);
   PR C2; the Ergo IAM PR; the 10.6 live check; the 9.2 close-out.
 
+### 2026-12-09
+
+_2026-12-08 to 2026-12-09. Console stage 1 went live, ADR 0036 was accepted and Phase 20
+was added with its source cards. By `mergedAt` the first seven merges below (#280 to
+#286) carry the date 2026-12-08 (UTC, 08:33 to 12:50); the work crossed local midnight.
+Four more merged on 2026-12-09 (#287 to #290, the last bullets). None of it ran on AWS
+except the CI apply of #289._
+
+- **19.1a, run-explorer data builder (#280).** `console/cerberus_landing/explorer.py`
+  writes `observability/showcase/explorer.json`: 22 runs and 8 synthetic windows,
+  public data only, fail-closed.
+- **19.1b PR1, console v0.1 shell (#281).** Live at `/console/index.html`: public,
+  read-only, no model behind it. The CSP is unchanged. The publish workflow ran, and
+  the headers and hashed assets were checked live.
+- **19.1b PR2, run explorer view (#283).** Tabs for the scale runs, Launch Day and
+  the E1 replay data, with a facts panel for the selected run. Hostile data renders
+  as text. 41 node tests. Live. PR3, the replay player, is not built; the "Open
+  replay" button stays disabled until it is. 19.1 stays unchecked.
+- **ADR 0036 (#282 filed Proposed, #284 Accepted 2026-12-08 as a design decision).**
+  Cerberus is one evidence-first operations assistant with two packs, Data Ops and
+  Platform Ops. `cerberus_core` gets its own small copies of the ledger, masking,
+  validator and freeze; the frozen E1 files are untouched and a CI closure test
+  checks it. The Incident Replay Lab runs on a local kind cluster, with read-only
+  connectors (Docker from captured artefacts only) and labelled recreations of public
+  incidents. The bar is pre-registered. Lab spend shares the $2 eval line ($1.16 a
+  month). A Rogers-inspired fourth scenario is a candidate. It amends ADR 0025
+  decisions 2, 4, 8 and 9, ADR 0031 decisions 1 and 2 and ADR 0035 decision 6 (adds
+  stages L1 and L2); ADR 0032 is unchanged. The owner answers of 2026-12-08 are in
+  `docs/plans/2026-12-08-cerberus-product.md`.
+- **Phase 20 (#285) and step 20.1 (#286).** Phase 20 was added to Phases.md,
+  docs/plan.md and the landing page. 20.0 is checked. The 20.1 source pass added
+  `docs/lab/` with three scenario cards (partial deploy drift, config grows past a
+  limit, retry storm), a Rogers-inspired candidate note and a GitLab-style backups
+  note. Reading the full sources corrected earlier summaries: Knight (the 97 messages
+  were automated reject messages, not designed as alerts), Cloudflare ("doubled" and
+  "about 60 against a limit of 200" disagree inside the post, and the start time
+  differs, 11:20 against 11:28 UTC), GitLab (two lost-data windows), Rogers (a
+  removed filter, about 10,000 routes against over 900,000). 20.1 stays unchecked:
+  `docs/lab/README.md` says the employment-agreement check (ADR 0031 D3) is the
+  owner's step and is pending.
+- **#287, docs corrections.** ADR 0036 and its plan got a dated correction note
+  (the 97 reject messages, Cloudflare "doubled", the start-time difference); the SEC,
+  Cloudflare and GitLab source marks moved from (U) to (V); `docs/lab/**` was added to
+  the `code-ci.yml` path filters. The Rogers source row stays (U).
+- **#288, 19.1b PR3, the E1 replay player.** "Open replay" is enabled; an incident
+  library of the 8 frozen windows; a player with Play, Pause, Step, Restart and Show
+  all; reduced motion shows everything at once; one `aria-live` region; cite chips
+  resolve against the loaded tool results. Two fail-closed checks beyond the plan: a
+  number is "unsupported" when the cited cell holds a different value (w07, 0.5 against
+  0.08), and a reported issuer that no tool names is too (w08, p99). Public, read-only,
+  no model call, CSP unchanged. 19.1 is ticked.
+- **#289, ingestion Lambda cap.** `retire_on_or_after` default 2026-10-30 to 2027-01-31
+  (the owner chose to bump; the date was the agent's default); CI applied it; the SLO
+  freshness row and the showcase `slo.json` follow (the showcase check had gone stale).
+- **#290, 19.3 PWA.** Three generated icons (192, 512, maskable), a hashed manifest, and
+  a service worker built to `console/sw.js` (scope `/console/`) that caches only 5 static
+  files and ignores API, Cognito, token and non-GET requests; two name locks fail the
+  build. Offline shows the cached shell with a banner, or `offline.html`. The CSP did
+  not change. 80 new pytest tests and a Node worker test; `make console-ui-check` passed.
+  Plan: `docs/plans/2026-12-09-console-pwa.md`. 19.3 is not ticked until the owner's
+  install test.
+- **Ergo IAM task card.** A read-only plan for the Terraform change (variables off by
+  default, two statements, Haiku untouched, seven Opus questions). Nothing was built;
+  it waits for the profile output.
+- **Findings worth remembering.**
+  - A `pgrep -f` wait loop matches its own command line and never ends. Two such
+    watchers ran for hours and were killed; use a bounded loop or the Monitor tool.
+  - A worktree-isolated session cannot run git in another worktree. Copy the verified
+    files into the session's own worktree on a fresh branch and let gitops commit.
+  - `code-ci.yml` is path-filtered. A docs-only change outside its list gets no CI
+    (#286 had none).
+- **Not done:** every owner step in Next up; the 19.3 install test and tick; the 9.4d tick; PR C2; the Ergo IAM PR; the 10.6 live
+  check; the 9.2 close-out.
+
 ## Notes / blockers
 
+- **Employment-agreement check (ADR 0031 D3), owner step, open (noted 2026-12-09).**
+  Nothing builds on the Phase 20 cards until the owner records `done <date>`. Record
+  no detail of any agreement here or in the repo.
+- **Design canvas (private, noted 2026-12-09).** Boards 5 (Incident library) and 6
+  (Incident player): https://claude.ai/artifact/Au4LUBUH7AZ795Cd8ksXUz . Keep this
+  link out of README.
+- **Parked PRs and open owner decisions (2026-12-09).** PRs #236, #237 and #239 stay
+  parked. The ingestion Lambda has been retired since 2026-10-30, so the ingestion
+  step of the daily run does nothing: bump `retire_on_or_after` through `dev-standing`,
+  or accept it and note it in docs/slo.md (owner decision). The Greenlight spike, the
+  MCP packaging and the Slack path come after E1-Core. The E1 owner terminal steps in
+  Next up are all still open, including the Ergo IAM Terraform PR with an Opus
+  security pass after the profile output.
 - **Adding a phase to `Phases.md` (learned 2026-12-08).** The landing page builder
   parses `Phases.md` strictly and a test compares it with the phase list in
   `console/cerberus_landing/content.toml`. A new phase therefore needs three
