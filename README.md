@@ -18,7 +18,7 @@ In November 2026 I recreated a game launch (pre-load, midnight unlock, day-one p
 
 ## What is Cerberus
 
-Cerberus moves synthetic payments data through an S3 medallion (bronze, silver, gold), with Spark on EKS, dbt and Athena, on Apache Iceberg. Step Functions orchestrates the runs, Terraform provisions everything, and CloudWatch, Prometheus and Grafana observe it. Every non-obvious choice is an [architecture decision record](docs/adr/) (35 so far), and each phase closes with a Well-Architected review.
+Cerberus moves synthetic payments data through an S3 medallion (bronze, silver, gold), with Spark on EKS, dbt and Athena, on Apache Iceberg. Step Functions orchestrates the runs, Terraform provisions everything, and CloudWatch, Prometheus and Grafana observe it. Every non-obvious choice is an [architecture decision record](docs/adr/) (36 so far), and each phase closes with a Well-Architected review.
 
 ## Launch Day results (Phase 17, 2026-11-27 and 2026-11-28)
 
@@ -168,7 +168,7 @@ Databricks is a complement, not a replacement. [ADR 0028](docs/adr/0028-databric
 
 ## Status and next
 
-Phase 17 (Launch Day) is complete: the runs, the results document, the Cost Explorer read and the Well-Architected pass ([ADR 0033](docs/adr/0033-phase-17-well-architected-review.md), milestone 9, counts unchanged at 18 HIGH, 18 MEDIUM, 16 NONE, 5 N/A). Phase 18 (engagement E1, a fictional bank preparing for Canada's Real-Time Rail) is in progress under [ADR 0031](docs/adr/0031-fde-engagement-program.md), which parks the other open phases until an engagement needs them. Its design, [ADR 0032](docs/adr/0032-e1-rtr-participant-readiness.md), was accepted on 2026-12-05 at the design stage (the outcome evidence closes at the end of the phase), and its amendment 2 (2026-12-07) adds a second, pre-registered model row. The E1 build is merged: the discovery brief, the `rtr` generator with sealed truth, the customer-root Terraform in `ca-central-1` and its admin policy file, the silver and gold models with data-quality, reconciliation and residency checks, the rules fraud API with its k6 latency test, and the triage agent with its eval harness. None of it has run on AWS yet; the live runs are next. Phase 19 (Cerberus Console v2, an invite-only agent chat panel on the serverless console) is accepted as [ADR 0035](docs/adr/0035-cerberus-console-v2.md); its code starts with a run explorer, and the chat waits for the E1 live report. The interactive landing page is published. Still open: the Phase 10 lineage extractor and hook, and the Phase 10 live check.
+Phase 17 (Launch Day) is complete: the runs, the results document, the Cost Explorer read and the Well-Architected pass ([ADR 0033](docs/adr/0033-phase-17-well-architected-review.md), milestone 9, counts unchanged at 18 HIGH, 18 MEDIUM, 16 NONE, 5 N/A). Phase 18 (engagement E1, a fictional bank preparing for Canada's Real-Time Rail) is in progress under [ADR 0031](docs/adr/0031-fde-engagement-program.md), which parks the other open phases until an engagement needs them. Its design, [ADR 0032](docs/adr/0032-e1-rtr-participant-readiness.md), was accepted on 2026-12-05 at the design stage (the outcome evidence closes at the end of the phase), and its amendment 2 (2026-12-07) adds a second, pre-registered model row. The E1 build is merged: the discovery brief, the `rtr` generator with sealed truth, the customer-root Terraform in `ca-central-1` and its admin policy file, the silver and gold models with data-quality, reconciliation and residency checks, the rules fraud API with its k6 latency test, and the triage agent with its eval harness. None of it has run on AWS yet; the live runs are next. Phase 19 (Cerberus Console v2, an invite-only agent chat panel on the serverless console) is accepted as [ADR 0035](docs/adr/0035-cerberus-console-v2.md). Its first stage is live: console v0.1, a public, read-only page with no model behind it, now has a run explorer for the scale runs, Launch Day and the E1 replay data. The E1 replay player (an incident library and a step-through player over the frozen windows) is live, and a PWA manifest, offline notice and service worker are merged; the chat waits for the E1 live report. [ADR 0036](docs/adr/0036-cerberus-product-ops-packs-incident-lab.md) (accepted 2026-12-08, as a design decision) defines Cerberus as one evidence-first operations assistant with two packs, Data Ops and Platform Ops, and an Incident Replay Lab: labelled recreations of public incidents, run on synthetic data in a local cluster. Nothing of the lab is built or scored yet; only its source cards are merged, and scenario work starts after the E1 live report. The interactive landing page is published. Still open: the Phase 10 lineage extractor and hook, and the Phase 10 live check.
 
 ## How to read the evidence
 
@@ -200,7 +200,8 @@ Phase 17 (Launch Day) is complete: the runs, the results document, the Cost Expl
 | 16 | Development traceability | In progress: 16.1 ADR and 16.2 generator done; 16.3 site view and 16.4 review parked (ADR 0031). ADR 0029 accepted | [0029](docs/adr/0029-platform-traceability.md) |
 | 17 | Launch Day | Done (2026-12-02): a 1/8,000-scale game-launch recreation on CloudFront plus 100M simulated telemetry events, with results document, Cost Explorer read and Well-Architected pass | [0030](docs/adr/0030-launch-day.md) (Accepted), [0033](docs/adr/0033-phase-17-well-architected-review.md) (Accepted) |
 | 18 | Engagement E1: RTR participant readiness | In progress: the E1 build is merged (generator, customer-root Terraform and admin policy file, silver and gold with checks, fraud API and k6 test, triage agent and eval harness) and none of it has run live; ADR 0032 amendment 2 accepted: a second model row | [0031](docs/adr/0031-fde-engagement-program.md), [0032](docs/adr/0032-e1-rtr-participant-readiness.md) (Accepted, design stage; amendment 2 Accepted) |
-| 19 | Cerberus Console v2 | In progress: ADR 0035 accepted 2026-12-08; stage 1 (run explorer) is next; the chat is gated on the E1 live report | [0035](docs/adr/0035-cerberus-console-v2.md) |
+| 19 | Cerberus Console v2 | In progress: ADR 0035 accepted 2026-12-08; stage 1 is done (run-explorer data builder, console v0.1 shell, run explorer view and E1 replay player, all live); the PWA manifest and service worker are merged, awaiting the install test; the chat is gated on the E1 live report | [0035](docs/adr/0035-cerberus-console-v2.md) |
+| 20 | Incident Replay Lab (Platform Ops pack) | In progress: ADR 0036 accepted 2026-12-08 (design decision) and the scenario source cards merged; nothing is built yet; scenario work starts after the E1 live report | [0036](docs/adr/0036-cerberus-product-ops-packs-incident-lab.md) |
 | 21 | Cerberus Console local app | Planned: a local React and FastAPI product app for demos; ADR 0037 Proposed | [0037](docs/adr/0037-console-local-product-app.md) |
 
 Subtask-level progress is in [Phases.md](Phases.md), and the full plan is in [docs/plan.md](docs/plan.md).
@@ -237,7 +238,7 @@ observability/   Grafana dashboards, scale harness and run records, freshness pr
 lineage/         OpenLineage collector and the Pages graph renderer
 serving/         demo Athena queries against gold
 agents/          review core, tool registry and local MCP server for the AI operations agents
-console/         demo console: command set, terminal and landing pages, live-check harness
+console/         demo console: command set, terminal, landing and run-explorer pages, live-check harness
 tools/           repository tooling, including the traceability generator
 data/            sample data placeholder
 iam/             cerberus-admin least-privilege policies
@@ -258,6 +259,7 @@ articles/        weekly engineering write-ups
 - [docs/cost-security-summary.md](docs/cost-security-summary.md): what the build cost, how every caller authenticates, and the accepted residual risks
 - [docs/demo-recording.md](docs/demo-recording.md): the runbook for recording the 100M take
 - [docs/launch-day-results.md](docs/launch-day-results.md): the Launch Day results, six charts and every number with its source
+- [docs/lab/](docs/lab/): scenario cards for the Incident Replay Lab (planned, not built)
 - [docs/architecture.md](docs/architecture.md): Phase 1 MVP architecture write-up
 - [articles/README.md](articles/README.md): index of the published articles
 

@@ -160,7 +160,7 @@ layered on top of a platform that already works.
 | 17 | Launch Day | A modelled game-launch download surge: CloudFront delivery per session, a second synthetic event family through bronze, silver and gold | _(CloudFront docs; ADR 0030 (Accepted))_ | ✅ Complete |
 | 18 | Engagement E1: RTR participant readiness | A fictional federally regulated digital bank on Canada's Real-Time Rail: an `rtr` event family, a rules fraud API and a triage agent with a measured eval in `ca-central-1` | _(Amazon Bedrock docs; AWS Lambda and API Gateway docs)_ | 🔨 In progress |
 | 19 | Cerberus Console v2 | An invite-only agent chat panel on the serverless console, installable as a PWA: a run explorer and E1 replay first, then a capped chat that keeps the evidence-or-silence rule | _(Amazon Cognito, API Gateway and DynamoDB docs; ADR 0035 (Accepted))_ | 🔨 In progress |
-| 20 | Cerberus Incident Replay Lab (Platform Ops pack) | A lab that replays real public outages on a local kind cluster with a hidden truth, and a read-only agent role scored against it; a console player shows each replay | _(ADR 0036)_ | ⬜ Planned |
+| 20 | Cerberus Incident Replay Lab (Platform Ops pack) | A lab that replays real public outages on a local kind cluster with a hidden truth, and a read-only agent role scored against it; a console player shows each replay | _(ADR 0036)_ | 🔨 In progress |
 | 21 | Cerberus Console local app | A local React 19 + FastAPI product app on 127.0.0.1 for demos and videos: the E1 replay first, then the run explorer, optional live read-only data and a gated chat | _(ADR 0037 (Proposed))_ | ⬜ Planned |
 
 🎯 **MVP is complete at the end of Phase 1.**
@@ -774,8 +774,10 @@ _Added 2026-12-08. ADR 0035 Accepted 2026-12-08. The plan is `docs/plans/2026-12
   PWA polish; S4 an optional native wrapper, which needs its own amendment.
 - **Budget:** the chat spends $0 until stage 2 is enabled. Enabling stage 2 in
   a month where the caps sum passes the $20 guardrail needs a dated owner OK.
-- **Status (2026-12-08):** ADR 0035 is Accepted. Code starts with stage 1
-  (19.1a, the run-explorer data builder).
+- **Status (2026-12-09):** ADR 0035 is Accepted. Stage 1 is complete and live: the
+  run-explorer data builder (19.1a), the console v0.1 shell, the run explorer view
+  and the E1 replay player (19.1b PR1 to PR3). The PWA manifest and service worker
+  (19.3, #290) are merged and wait for the owner's install test.
 - **Done when:** stage 1: the explorer from a clean browser lists the run
   records and replays the published E1 trace, with the "(fictional)" and
   "synthetic" labels on screen. Stage 2: the chat passes 20 scripted sessions,
@@ -790,7 +792,9 @@ _Added 2026-12-08. Decision: ADR 0036. The plan is `docs/plans/2026-12-08-cerber
 - **Steps:** 20.0 to 20.10, about 73 h. The Rogers-inspired candidate follows 20.5
   only if its source holds up; its hours are outside the 73 h.
 - **Gate:** scenario work starts only after the E1 live report is merged.
-- **Status:** Planned. The checkboxes in `Phases.md` are the record of progress.
+- **Status (2026-12-09):** In progress. ADR 0036 is Accepted (2026-12-08) and the source
+  cards are merged (`docs/lab/`); nothing of the lab is built. The checkboxes in
+  `Phases.md` are the record of progress.
 - **Done when:** the live run is scored against the pre-registered bar and the
   report states the miss; the console L1 plays all scenarios from a clean browser.
 

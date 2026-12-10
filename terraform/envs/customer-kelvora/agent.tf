@@ -6,6 +6,12 @@
 # No `*` in any action. NO read on bronze: the agent sees silver, gold and
 # aggregates only. Trust: cerberus-admin only, at most 1 hour, no CI trust.
 # bedrock:InvokeModel goes to this role and never to the admin user.
+#
+# Amazon Ergo (ADR 0032 amendment 2) is a second, OFF-by-default model grant on this
+# same role. It is added only when var.ergo_inference_profile_id is non-empty, with
+# two statements of the Haiku shape (one profile ARN, one foundation-model set tied
+# to that profile by a condition). The Haiku statements are not changed. Converse
+# maps to the bedrock:InvokeModel IAM action, so no streaming action is granted.
 
 locals {
   # The cerberus-admin user ARN is built from the caller identity, so no
@@ -19,6 +25,15 @@ locals {
   model_id              = trimprefix(var.inference_profile_id, "us.")
   inference_profile_arn = "arn:${local.partition}:bedrock:${var.bedrock_source_region}:${local.account_id}:inference-profile/${var.inference_profile_id}"
   foundation_model_arns = [for r in var.routed_regions : "arn:${local.partition}:bedrock:${r}::foundation-model/${local.model_id}"]
+
+  # Ergo (OFF unless the profile id is set). The foundation-model ARN form below is
+  # UNVERIFIED: it copies the Haiku form. The owner must confirm it against the output
+  # of `aws bedrock get-inference-profile` before any apply (the model ARNs listed
+  # there are the truth, and the model id may not equal the profile id minus us.).
+  ergo_enabled               = var.ergo_inference_profile_id != ""
+  ergo_model_id              = trimprefix(var.ergo_inference_profile_id, "us.")
+  ergo_profile_arn           = "arn:${local.partition}:bedrock:${var.ergo_source_region}:${local.account_id}:inference-profile/${var.ergo_inference_profile_id}"
+  ergo_foundation_model_arns = [for r in var.ergo_routed_regions : "arn:${local.partition}:bedrock:${r}::foundation-model/${local.ergo_model_id}"]
 
   # Region comes from the provider, which is the one literal ca-central-1.
   region = data.aws_region.current.name
@@ -50,7 +65,7 @@ resource "aws_iam_role_policy" "triage_agent" {
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
+    Statement = concat([
       {
         Sid    = "AthenaQueryOnKelvoraWorkgroup"
         Effect = "Allow"
@@ -161,6 +176,32 @@ resource "aws_iam_role_policy" "triage_agent" {
           StringEquals = { "bedrock:InferenceProfileArn" = local.inference_profile_arn }
         }
       }
-    ]
+      ],
+      [for s in [
+        {
+          Sid      = "InvokeErgoProfile"
+          Effect   = "Allow"
+          Action   = ["bedrock:InvokeModel"]
+          Resource = local.ergo_profile_arn
+        },
+        {
+          # UNVERIFIED ARN form (see locals). Limited to calls made through the Ergo profile.
+          Sid      = "InvokeErgoFoundationModelViaProfile"
+          Effect   = "Allow"
+          Action   = ["bedrock:InvokeModel"]
+          Resource = local.ergo_foundation_model_arns
+          Condition = {
+            StringEquals = { "bedrock:InferenceProfileArn" = local.ergo_profile_arn }
+          }
+        }
+      ] : s if local.ergo_enabled]
+    )
   })
+
+  lifecycle {
+    precondition {
+      condition     = !local.ergo_enabled || (var.ergo_source_region != "" && length(var.ergo_routed_regions) > 0)
+      error_message = "ergo_inference_profile_id is set, so ergo_source_region and ergo_routed_regions must be set too."
+    }
+  }
 }

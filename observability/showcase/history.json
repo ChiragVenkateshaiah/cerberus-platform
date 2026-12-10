@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-08T05:23:53Z",
+  "generated_at": "2026-12-08T12:50:35Z",
   "phases": [
     {
       "number": 0,
@@ -105,7 +105,7 @@
     {
       "number": 20,
       "title": "Cerberus Incident Replay Lab (Platform Ops pack)",
-      "status": "planned"
+      "status": "in progress"
     },
     {
       "number": 21,
@@ -2718,11 +2718,34 @@
       "id": "19.1",
       "phase": 19,
       "title": "Stage 1: run explorer and E1 replay (no model cost, no new AWS resource; replaces parked 15.3)",
-      "checked": false,
+      "checked": true,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 280,
+            "title": "19.1a: run-explorer data builder (offline, public snapshot data)",
+            "date": "2026-12-08",
+            "merge": "1cab523"
+          },
+          {
+            "number": 281,
+            "title": "19.1b PR1: Cerberus Console v0.1 shell and styles (public, read-only, no model)",
+            "date": "2026-12-08",
+            "merge": "f768afe"
+          },
+          {
+            "number": 283,
+            "title": "19.1b PR2: Cerberus Console run explorer (scale runs, Launch Day, E1 windows)",
+            "date": "2026-12-08",
+            "merge": "4b17d23"
+          },
+          {
+            "number": 288,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2747,8 +2770,15 @@
       "checked": false,
       "links": {
         "adr": [],
-        "plan": [],
-        "pr": [],
+        "plan": [
+          "docs/plans/2026-12-09-console-pwa.md"
+        ],
+        "pr": [
+          {
+            "number": 290,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2782,14 +2812,27 @@
     {
       "id": "20.0",
       "phase": 20,
-      "title": "ADR 0036 and plan (3 h)",
-      "checked": false,
+      "title": "ADR 0036 and plan (3 h; ADR 0036 Accepted 2026-12-08, #282 and #284)",
+      "checked": true,
       "links": {
         "adr": [
           "0036"
         ],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 282,
+            "title": "ADR 0036 (Proposed): Cerberus as one product, two packs and an Incident Replay Lab",
+            "date": "2026-12-08",
+            "merge": "9ac1f0b"
+          },
+          {
+            "number": 284,
+            "title": "ADR 0036 Accepted: record acceptance evidence and amend ADR 0025, 0031, 0035",
+            "date": "2026-12-08",
+            "merge": "5d53f7e"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2800,9 +2843,18 @@
       "title": "Source pass and scenario cards (3 h)",
       "checked": false,
       "links": {
-        "adr": [],
+        "adr": [
+          "0031"
+        ],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 286,
+            "title": "20.1: source pass and three scenario cards for the Incident Replay Lab",
+            "date": "2026-12-08",
+            "merge": "5cfffde"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -3940,6 +3992,42 @@
       "title": "ADR 0035 (Accepted 2026-12-08): Cerberus Console v2, an invite-only agent chat panel, installable as a PWA",
       "date": "2026-12-08",
       "merge": "8870dae"
+    },
+    {
+      "number": 280,
+      "title": "19.1a: run-explorer data builder (offline, public snapshot data)",
+      "date": "2026-12-08",
+      "merge": "1cab523"
+    },
+    {
+      "number": 281,
+      "title": "19.1b PR1: Cerberus Console v0.1 shell and styles (public, read-only, no model)",
+      "date": "2026-12-08",
+      "merge": "f768afe"
+    },
+    {
+      "number": 282,
+      "title": "ADR 0036 (Proposed): Cerberus as one product, two packs and an Incident Replay Lab",
+      "date": "2026-12-08",
+      "merge": "9ac1f0b"
+    },
+    {
+      "number": 283,
+      "title": "19.1b PR2: Cerberus Console run explorer (scale runs, Launch Day, E1 windows)",
+      "date": "2026-12-08",
+      "merge": "4b17d23"
+    },
+    {
+      "number": 284,
+      "title": "ADR 0036 Accepted: record acceptance evidence and amend ADR 0025, 0031, 0035",
+      "date": "2026-12-08",
+      "merge": "5d53f7e"
+    },
+    {
+      "number": 286,
+      "title": "20.1: source pass and three scenario cards for the Incident Replay Lab",
+      "date": "2026-12-08",
+      "merge": "5cfffde"
     }
   ]
 }

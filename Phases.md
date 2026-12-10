@@ -20,7 +20,7 @@ the specific "what's next" live in [checkpoint.md](checkpoint.md)._
   own work plus an ADR. This is a real checkbox in each phase below, not an
   aspiration: architecture is built by repetition, so it is tracked like any
   other deliverable. Two parts are required to check a "Well-Architected pass
-  + ADR" subtask off (3.8, 4.5, 5.5, 6.6, 7.4, 8.11, 9.7, 10.7, 11.7, 12.7, 13.7, 14.8, 15.7, 16.4, 17.10, 18.11, 19.5), not just the ADR: also save a
+  + ADR" subtask off (3.8, 4.5, 5.5, 6.6, 7.4, 8.11, 9.7, 10.7, 11.7, 12.7, 13.7, 14.8, 15.7, 16.4, 17.10, 18.11, 19.5, 20.10), not just the ADR: also save a
   new milestone on the `cerberus-platform` AWS Well-Architected Tool workload
   (`phase-N-<slug>-complete`). See [docs/plan.md](docs/plan.md)'s
   Architecture guiding principle and [checkpoint.md](checkpoint.md)'s
@@ -636,10 +636,15 @@ Code starts with stage 1 (the run explorer and E1 replay). Stage 2 (the chat)
 stays gated on a merged E1 live report. Budget: 6 to 8 owner hours a week._
 
 - [x] 19.0 ADR 0035 and plan (#278)
-- [ ] 19.1 Stage 1: run explorer and E1 replay (no model cost, no new AWS
+- [x] 19.1 Stage 1: run explorer and E1 replay (no model cost, no new AWS
       resource; replaces parked 15.3)
       - 19.1a Run-explorer data builder (offline)
       - 19.1b Explorer and replay page
+      - Progress: 19.1a merged (#280). 19.1b PR1, the console v0.1 shell (#281),
+        and PR2, the run explorer view (#283), are merged and live at
+        `/console/index.html`. PR3, the E1 replay player (#288), merged 2026-12-09 and
+        the console site publish succeeded: "Open replay" is enabled, with an incident
+        library of the 8 frozen windows and a player (Play, Pause, Step, Restart, Show all).
 - [ ] 19.2 Stage 2: the agent chat, gated on a merged E1 live report
       - 19.2a Chat core, offline, with the freeze-isolation test (Opus security pass)
       - 19.2b IAM: the chat role and the CI apply statements (Opus pass)
@@ -647,12 +652,17 @@ stays gated on a merged E1 live report. Budget: 6 to 8 owner hours a week._
         `chat_enabled = false`
       - 19.2d Chat panel UI and the gate flip after the E1 live report
 - [ ] 19.3 PWA manifest, service worker, icons
+      - Built and merged 2026-12-09 (#290; plan `docs/plans/2026-12-09-console-pwa.md`):
+        three generated icons, a hashed manifest, and a service worker that caches
+        only 5 static files and never API, auth or token routes; the CSP is unchanged.
+        Not ticked: it ticks after the owner's install test on a desktop browser and a
+        phone, the offline check and the header check by curl.
 - [ ] 19.4 Optional native wrapper (needs its own amendment; not planned)
 - [ ] 19.5 Well-Architected pass + ADR
 
 ---
 
-## Phase 20 — Cerberus Incident Replay Lab (Platform Ops pack) ⬜
+## Phase 20 — Cerberus Incident Replay Lab (Platform Ops pack) 🔨
 
 _Added 2026-12-08. ADR 0036 makes Cerberus one product with two packs
 and adds an Incident Replay Lab with a console player. Numbered 20 because
@@ -663,8 +673,11 @@ hours at 6 to 8 owner hours a week. The Rogers-inspired candidate follows 20.5
 only if its source holds up; its hours sit outside the 73 h and have their own
 estimate at 20.1._
 
-- [ ] 20.0 ADR 0036 and plan (3 h)
+- [x] 20.0 ADR 0036 and plan (3 h; ADR 0036 Accepted 2026-12-08, #282 and #284)
 - [ ] 20.1 Source pass and scenario cards (3 h)
+      - Progress: the source pass and the cards are merged (#286, `docs/lab/`).
+        Open: the ADR 0031 D3 employment-agreement check, an owner step. Nothing
+        builds on the cards until the owner records it as done with a date.
 - [ ] 20.2 `cerberus_core` with parity and closure tests (6 h; Opus security
       pass on masking and validator)
 - [ ] 20.3 Connectors and RBAC YAML (8 h; Opus pass; local `kubectl auth can-i`

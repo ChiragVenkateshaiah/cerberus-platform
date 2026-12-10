@@ -49,6 +49,24 @@ make customer-destroy   # AWS WRITE, owner-run only: the teardown to $0
 make customer-check     # READ-ONLY: leftovers (see below); run it after a destroy
 ```
 
+### Optional: Amazon Ergo grant (OFF by default)
+
+Three optional values add a second model grant on the same agent role (ADR 0032
+amendment 2). Set all three or none:
+
+```
+export TF_VAR_ergo_inference_profile_id=<us. Ergo profile id>   # (U), default ""
+export TF_VAR_ergo_source_region=<Region>                       # (U), default ""
+export TF_VAR_ergo_routed_regions='["<us- or ca- Region>", "..."]'  # (U), default []
+```
+
+Unset means no Ergo grant: the plan is the same as before and Haiku is untouched. A
+`global.` profile and any Region outside `us-` and `ca-` are refused. The foundation-model
+ARN form for Ergo copies the Haiku form and is UNVERIFIED. Before any apply, the owner
+must confirm the profile id, the source Region and each destination model ARN against
+`aws bedrock get-inference-profile` output. `customer-destroy` does not need these values.
+The Opus security pass is still required before apply.
+
 `customer-plan` writes `.build/plan.out` and, only when the plan check passes,
 `.build/plan.ok`. `customer-apply` refuses without both, and refuses when a `.tf` or
 `.py` file of the root is newer than the marker. It applies that saved plan and

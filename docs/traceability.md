@@ -264,9 +264,9 @@ never fail the check. Only PRs named in Phases.md appear here.
 | Subtask | Done | ADR | Plan | PR | Runs |
 | --- | --- | --- | --- | --- | --- |
 | 19.0 ADR 0035 and plan (#278) | x | [0035](adr/0035-cerberus-console-v2.md) Cerberus Console v2: an invite-only agent chat panel on the serverless console, installable as a PWA | - | #278 ADR 0035 (Accepted 2026-12-08): Cerberus Console v2, an invite-only agent chat panel, installable as a PWA (2026-12-08) | - |
-| 19.1 Stage 1: run explorer and E1 replay (no model cost, no new AWS resource; replaces parked 15.3) |  | - | - | - | - |
+| 19.1 Stage 1: run explorer and E1 replay (no model cost, no new AWS resource; replaces parked 15.3) | x | - | - | #280 19.1a: run-explorer data builder (offline, public snapshot data) (2026-12-08)<br>#281 19.1b PR1: Cerberus Console v0.1 shell and styles (public, read-only, no model) (2026-12-08)<br>#283 19.1b PR2: Cerberus Console run explorer (scale runs, Launch Day, E1 windows) (2026-12-08)<br>#288 (pending) | - |
 | 19.2 Stage 2: the agent chat, gated on a merged E1 live report |  | - | - | - | - |
-| 19.3 PWA manifest, service worker, icons |  | - | - | - | - |
+| 19.3 PWA manifest, service worker, icons |  | - | [2026-12-09-console-pwa.md](plans/2026-12-09-console-pwa.md) | #290 (pending) | - |
 | 19.4 Optional native wrapper (needs its own amendment; not planned) |  | - | - | - | - |
 | 19.5 Well-Architected pass + ADR |  | - | - | - | - |
 
@@ -274,8 +274,8 @@ never fail the check. Only PRs named in Phases.md appear here.
 
 | Subtask | Done | ADR | Plan | PR | Runs |
 | --- | --- | --- | --- | --- | --- |
-| 20.0 ADR 0036 and plan (3 h) |  | [0036](adr/0036-cerberus-product-ops-packs-incident-lab.md) Cerberus as one product: two packs, agent roles with limits and an Incident Replay Lab | - | - | - |
-| 20.1 Source pass and scenario cards (3 h) |  | - | - | - | - |
+| 20.0 ADR 0036 and plan (3 h; ADR 0036 Accepted 2026-12-08, #282 and #284) | x | [0036](adr/0036-cerberus-product-ops-packs-incident-lab.md) Cerberus as one product: two packs, agent roles with limits and an Incident Replay Lab | - | #282 ADR 0036 (Proposed): Cerberus as one product, two packs and an Incident Replay Lab (2026-12-08)<br>#284 ADR 0036 Accepted: record acceptance evidence and amend ADR 0025, 0031, 0035 (2026-12-08) | - |
+| 20.1 Source pass and scenario cards (3 h) |  | [0031](adr/0031-fde-engagement-program.md) The FDE engagement program | - | #286 20.1: source pass and three scenario cards for the Incident Replay Lab (2026-12-08) | - |
 | 20.2 `cerberus_core` with parity and closure tests (6 h; Opus security pass on masking and validator) |  | - | - | - | - |
 | 20.3 Connectors and RBAC YAML (8 h; Opus pass; local `kubectl auth can-i` matrix) |  | - | - | - | - |
 | 20.4 Lab harness and scenario 1, drift (8 h; truth hash) |  | - | - | - | - |
