@@ -210,7 +210,9 @@ def test_variable_regex_validations_exist_and_reject_wildcards():
     text = tf_text()["variables.tf"]
     # In the HCL string the backslash is doubled.
     assert PROFILE_RE.replace("\\", "\\\\") in text
-    assert text.count(REGION_RE) == 2  # bedrock_source_region and each routed region
+    assert (
+        text.count(REGION_RE) == 3
+    )  # bedrock_source_region, each routed region, ergo_source_region
     assert "alltrue([for r in var.routed_regions" in text
     for bad in ("*", "us.*", "", "us.", "global.x", "us.x*"):
         assert not re.match(PROFILE_RE, bad), bad
@@ -218,6 +220,121 @@ def test_variable_regex_validations_exist_and_reject_wildcards():
         assert not re.match(REGION_RE, bad), bad
     assert re.match(PROFILE_RE, "us.example-model-v1:0")
     assert re.match(REGION_RE, "ca-central-1") and re.match(REGION_RE, "us-east-2")
+
+
+# Amazon Ergo grant (ADR 0032 amendment 2) -------------------------------------
+
+ERGO_PROFILE_RE = r"^us\.[a-z0-9][a-z0-9.:-]*$"
+ERGO_REGION_RE = r"^(us|ca)-[a-z]+-[0-9]$"
+
+# The Haiku statements, byte for byte as they were before the Ergo change.
+HAIKU_SNAPSHOT = """      {
+        Sid      = "InvokeProfile"
+        Effect   = "Allow"
+        Action   = ["bedrock:InvokeModel"]
+        Resource = local.inference_profile_arn
+      },
+      {
+        # A call through the profile is also checked against the foundation
+        # model in the Region that serves it. The condition limits this grant
+        # to calls made through the one profile: no direct model calls.
+        Sid      = "InvokeFoundationModelViaProfile"
+        Effect   = "Allow"
+        Action   = ["bedrock:InvokeModel"]
+        Resource = local.foundation_model_arns
+        Condition = {
+          StringEquals = { "bedrock:InferenceProfileArn" = local.inference_profile_arn }
+        }
+      }
+      ],"""
+
+
+def ergo_block(text: str) -> str:
+    return text[text.index("[for s in [") :]
+
+
+def test_ergo_variables_default_to_disabled():
+    text = tf_text()["variables.tf"]
+    for name, default in (
+        ("ergo_inference_profile_id", 'default     = ""'),
+        ("ergo_source_region", 'default     = ""'),
+        ("ergo_routed_regions", "default     = []"),
+    ):
+        block = re.search(rf'variable "{name}" \{{(.*?)\n\}}', text, re.S).group(1)
+        assert default in block, name
+    assert ERGO_PROFILE_RE.replace("\\", "\\\\") in text
+    assert ERGO_REGION_RE in text
+    assert re.search(
+        r'ergo_enabled\s+= var\.ergo_inference_profile_id != ""', tf_text()["agent.tf"]
+    )
+
+
+def test_ergo_validation_regexes():
+    for ok in ("us.example-ergo-v1:0",):
+        assert re.match(ERGO_PROFILE_RE, ok)
+    for bad in ("*", "us.*", "global.x", "eu.x", "us."):
+        assert not re.match(ERGO_PROFILE_RE, bad), bad
+    for ok in ("us-east-1", "us-west-2", "ca-central-1"):
+        assert re.match(ERGO_REGION_RE, ok), ok
+    for bad in ("", "*", "us-*", "eu-west-1", "global.x", "us.*"):
+        assert not re.match(ERGO_REGION_RE, bad), bad
+
+
+def test_ergo_cross_check_precondition_exists():
+    text = tf_text()["agent.tf"]
+    assert "precondition" in text
+    assert 'var.ergo_source_region != ""' in text
+    assert "length(var.ergo_routed_regions) > 0" in text
+
+
+def test_ergo_statements_exist_once_and_are_narrow():
+    text = tf_text()["agent.tf"]
+    assert text.count('Sid      = "InvokeErgoProfile"') == 1
+    assert text.count('Sid      = "InvokeErgoFoundationModelViaProfile"') == 1
+    block = ergo_block(text)
+    # The only action is bedrock:InvokeModel: two statements, two actions.
+    assert re.findall(r'"bedrock:[A-Za-z*]+"', block) == ['"bedrock:InvokeModel"'] * 2 + [
+        '"bedrock:InferenceProfileArn"'
+    ]
+    assert "*" not in re.sub(r"#.*", "", block)
+    assert "global." not in block
+    assert "Resource = local.ergo_profile_arn" in block
+    assert "Resource = local.ergo_foundation_model_arns" in block
+    assert '"bedrock:InferenceProfileArn" = local.ergo_profile_arn' in block
+    assert "InvokeModelWithResponseStream" not in text
+
+
+def test_haiku_statements_are_unchanged_and_come_first():
+    text = tf_text()["agent.tf"]
+    assert HAIKU_SNAPSHOT in text
+    assert text.index(HAIKU_SNAPSHOT) < text.index("[for s in [")
+    for line in (
+        'model_id              = trimprefix(var.inference_profile_id, "us.")',
+        "foundation_model_arns = [for r in var.routed_regions"
+        ' : "arn:${local.partition}:bedrock:${r}::foundation-model/${local.model_id}"]',
+    ):
+        assert line in text
+
+
+def test_admin_policy_still_has_no_bedrock_action():
+    policy = REPO / "iam" / "cerberus-admin"
+    for p in policy.rglob("*.json"):
+        assert "bedrock:" not in p.read_text(encoding="utf-8"), p
+
+
+def test_checker_allows_an_ergo_arn_in_another_region_in_the_agent_policy():
+    ok = plan(
+        [
+            res(
+                "aws_iam_role_policy",
+                {
+                    "policy": "arn:aws:bedrock:us-west-2::foundation-model/ergo-x "
+                    "arn:aws:bedrock:ca-central-1:<ACCOUNT_ID>:inference-profile/us.ergo-x"
+                },
+            )
+        ]
+    )
+    assert checker.check(ok) == []
 
 
 # plan checker -------------------------------------------------------------
