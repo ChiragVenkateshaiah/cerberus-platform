@@ -4,16 +4,18 @@ Date: 2026-12-10
 
 ## Status
 
-Proposed (2026-12-10). The owner has not accepted this ADR. If it is accepted, it
+Accepted (2026-12-10) as a design decision (owner answer: "Accept"). This ADR
 amends [ADR 0024](0024-demo-console.md), [ADR 0035](0035-cerberus-console-v2.md)
 (Decisions 1, 2, 4, 5 and 6) and [ADR 0036](0036-cerberus-product-ops-packs-incident-lab.md)
 (Decisions 8 and 9) by name and in part (see Decision 11). An "Amended by ADR 0037
-(Proposed, 2026-12-10)" line is already in the Status of each of those three ADRs, and
+(Accepted 2026-12-10)" line is in the Status of each of those three ADRs, and
 no Decision text is rewritten. [ADR 0022](0022-live-observability-for-a-recorded-run.md),
 [ADR 0027](0027-public-showcase.md), [ADR 0031](0031-fde-engagement-program.md) and
 [ADR 0032](0032-e1-rtr-participant-readiness.md) do not change. The facts, the options
-and the build steps are in [the plan](../plans/2026-12-10-console-local-app.md). Marks:
-(V) verified from a file in the repository; (U) unverified.
+and the build steps are in [the plan](../plans/2026-12-10-console-local-app.md). The
+acceptance record is in [adr-status.md](../adr-status.md). This is design acceptance
+only: code starts at step 21.1. Marks: (V) verified from a file in the repository; (U)
+unverified.
 
 ## Context
 
@@ -208,8 +210,23 @@ with Jinja (it swaps server HTML in, which works against the text-only rule).
 
 ## Acceptance evidence
 
-Not yet written. This ADR is Proposed. The record goes in
-[adr-status.md](../adr-status.md) when the owner decides. The CSP and Trusted Types
-claims, the dependency count and the bundle budget close at the build steps in the plan.
+For [adr-status.md](../adr-status.md). The owner takes status only. This is design
+acceptance, checked on 2026-12-10. Outcome evidence closes at the steps named below.
+
+| Claim | Evidence | State on 2026-12-10 |
+|---|---|---|
+| Owner decision | Owner answer "Accept" on 2026-12-10, after the merge of #293 | done |
+| Design reviewed | An Opus review of this ADR before #293; its findings were applied (record in adr-status.md) | applied in #293; the review text is not re-checked here (U) |
+| Amend lines present | One line each in the Status of ADR 0024, 0035 and 0036, now "Accepted 2026-12-10" | done (`grep -n "Amended by \[ADR 0037" docs/adr/0024-*.md docs/adr/0035-*.md docs/adr/0036-*.md`) |
+| ADR 0022, 0027, 0031, 0032 unchanged | a diff of those four files against `origin/main` | tested: empty diff |
+| `make verify` | run on the acceptance branch | see the record in adr-status.md |
+| React 19 and shadcn/ui versions | scaffold (21.1) | not tested (U) |
+| Radix inline styles under the CSP | CSP-violation listener in Playwright (21.3) | not tested (U) |
+| Trusted Types with React | Playwright proof (21.3); the directive is optional | not tested (U) |
+| Dependabot `cooldown` option | check at 21.1 when `.github/dependabot.yml` is written | not tested (U) |
+| Bundle budget (300 KB gzip is an example) | bundle budget test in CI (21.1 sets it, 21.3 measures) | not tested (U) |
+| Live Athena read cost | the owner's one `--live` run (21.6) | not tested (U) |
+| CI minutes for the npm job | first CI runs (21.1) | not tested (U) |
+| Server controls: CSP, Host and Origin checks, bind test | pytest and `curl -sI` (21.2) | not built |
 
 Plan: [docs/plans/2026-12-10-console-local-app.md](../plans/2026-12-10-console-local-app.md).

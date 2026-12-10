@@ -24,7 +24,7 @@ Grafana stay invite-only. See [ADR 0027](0027-public-showcase.md).
 
 Amended by [ADR 0035](0035-cerberus-console-v2.md) (Accepted 2026-12-08): a chat route, a role, a table and a group, plus the PWA files.
 
-Amended by [ADR 0037](0037-console-local-product-app.md) (Proposed, 2026-12-10): a second, local surface (React and FastAPI on 127.0.0.1); rules 1 to 9 and the 2026-11-12 amendment apply to it; the no-npm practice in `code-ci.yml` (a CI convention, not an ADR rule) does not bind `console/app`. Applies only if ADR 0037 is Accepted.
+Amended by [ADR 0037](0037-console-local-product-app.md) (Accepted 2026-12-10): a second, local surface (React and FastAPI on 127.0.0.1); rules 1 to 9 and the 2026-11-12 amendment apply to it; the no-npm practice in `code-ci.yml` (a CI convention, not an ADR rule) does not bind `console/app`.
 
 ## Context
 

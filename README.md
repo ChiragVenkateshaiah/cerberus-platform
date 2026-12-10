@@ -202,7 +202,7 @@ Phase 17 (Launch Day) is complete: the runs, the results document, the Cost Expl
 | 18 | Engagement E1: RTR participant readiness | In progress: the E1 build is merged (generator, customer-root Terraform and admin policy file, silver and gold with checks, fraud API and k6 test, triage agent and eval harness) and none of it has run live; ADR 0032 amendment 2 accepted: a second model row | [0031](docs/adr/0031-fde-engagement-program.md), [0032](docs/adr/0032-e1-rtr-participant-readiness.md) (Accepted, design stage; amendment 2 Accepted) |
 | 19 | Cerberus Console v2 | In progress: ADR 0035 accepted 2026-12-08; stage 1 is done (run-explorer data builder, console v0.1 shell, run explorer view and E1 replay player, all live); the PWA manifest and service worker are merged, awaiting the install test; the chat is gated on the E1 live report | [0035](docs/adr/0035-cerberus-console-v2.md) |
 | 20 | Incident Replay Lab (Platform Ops pack) | In progress: ADR 0036 accepted 2026-12-08 (design decision) and the scenario source cards merged; nothing is built yet; scenario work starts after the E1 live report | [0036](docs/adr/0036-cerberus-product-ops-packs-incident-lab.md) |
-| 21 | Cerberus Console local app | Planned: a local React and FastAPI product app for demos; ADR 0037 Proposed | [0037](docs/adr/0037-console-local-product-app.md) |
+| 21 | Cerberus Console local app | Planned: ADR 0037 Accepted 2026-12-10; code starts at 21.1 after the owner's E1 steps take priority | [0037](docs/adr/0037-console-local-product-app.md) |
 
 Subtask-level progress is in [Phases.md](Phases.md), and the full plan is in [docs/plan.md](docs/plan.md).
 

@@ -15,7 +15,7 @@ tracks what is open and why each newly Accepted ADR was accepted.
 | 0033 | Accepted (2026-12-02): the Phase 17 Well-Architected review |
 | 0035 | Accepted (2026-12-08), design stage: Cerberus Console v2, an invite-only agent chat panel on the serverless console, installable as a PWA. Amends 0024, 0025 and 0027, and the ADR 0031 disposition of parked 15.3. Code starts with stage 1; stage 2 stays gated on a merged E1 live report |
 | 0036 | Accepted (2026-12-08), design stage: Cerberus as one product (two packs, Data Ops and Platform Ops; agent roles with limits; an Incident Replay Lab of recreated real outages). Amends 0025, 0031 and 0035 (one "Amended by" line in each); 0032 unchanged. Evidence: "Checks run on 2026-12-08" in the ADR, and the record below. Outcome rows close at steps 20.2 to 20.7 |
-| 0037 | Proposed (2026-12-10): Cerberus Console as a local product app (React and FastAPI on 127.0.0.1). Would amend 0024, 0035 (D1, D2, D4, D5, D6) and 0036 (D8, D9); one "Amended by" line in each, marked Proposed. The owner has not accepted it; no acceptance record yet |
+| 0037 | Accepted (2026-12-10), design stage: Cerberus Console as a local product app (React and FastAPI on 127.0.0.1). Amends 0024, 0035 (D1, D2, D4, D5, D6) and 0036 (D8, D9); one "Amended by" line in each. 0022, 0027, 0031 and 0032 unchanged. Evidence: the record below and "Acceptance evidence" in the ADR. Code starts at 21.1; open items close at 21.1 to 21.3 |
 
 0030 accepted 2026-11-28 after Run A (s1127100843-a) passed, by owner answer
 of 2026-11-25. 0033 accepted 2026-12-02 in the Phase 17 close-out PR, after the
@@ -293,3 +293,75 @@ run are in the ADR, section "Acceptance evidence", table "Checks run on 2026-12-
 | Replay set scored | pre-registered run and report (20.7) | not built |
 | Real-event sources read in full | source pass (20.1) | not tested |
 | kind fits the laptop and CI; Bedrock prices; lab spend in the $2 line | not run | not tested |
+
+## Acceptance record: 0037 (Accepted 2026-12-10, design stage)
+
+Design acceptance only (owner answer: "Accept", 2026-12-10, after #293 merged).
+Code starts at step 21.1, after the owner's E1 steps, which take priority.
+
+### Design decisions
+
+- A local app (React 19, Vite, TypeScript, Tailwind, shadcn/ui; FastAPI on
+  127.0.0.1) for demos and videos; the public serverless edge stays a viewer.
+  Gave up: the "no npm" practice (an npm supply chain and a build step), and about
+  43 owner hours for steps 21.1 to 21.6.
+- Supply-chain controls: lockfile, `npm ci --ignore-scripts`, audit, ESLint
+  `no-danger`, a source scan, grouped weekly Dependabot. Gave up: the upkeep of
+  Dependabot PRs for a solo owner.
+- Recorded data by default; `--live` is opt-in, read-only through `dispatch`, and
+  refuses `AKIA` keys (only `ASIA` session keys pass). Gave up: static keys on this
+  surface, which ADR 0022 allows for Grafana.
+- SSE chat only on the local surface, built last, behind the 19.2 gate and step
+  20.2. Chat caps do not change. Gave up: nothing now; the chat is not built.
+
+### Why accepted
+
+- No AWS resource, no Terraform, $0 idle; the $20 line and the chat caps are
+  unchanged.
+- ADR 0024 rules 1 to 9 apply to the new surface; the CSP and the hostile corpus
+  become test failures, not advice.
+- The three amended ADRs are amended by name and in part; no Decision text is
+  rewritten; ADR 0022, 0027, 0031 and 0032 are untouched.
+- The vanilla edge keeps working; the build target changed before any L1 or L2
+  code existed.
+
+### What was tested
+
+- Opus review of the ADR (before #293). Findings and the fix for each:
+  - The ADR 0022 credentials claim was wrong (0022 mounts static keys): the ASIA-only
+    rule is now stated as new and stricter than 0022 (Decision 6).
+  - The "no toolchain" wording overstated the CI rule (it is a convention in
+    `code-ci.yml`, not an ADR rule): reworded in Decision 11 and the facts.
+  - The p21 landing text promised more than is built: it now starts "Planned:".
+  - Minor items were applied in #293.
+  The review text itself is not re-checked here (U).
+- ADR 0022, 0027, 0031 and 0032: a diff against `origin/main` is empty (2026-12-10).
+- Amend lines: `grep -n "Amended by \[ADR 0037" docs/adr/0024-*.md docs/adr/0035-*.md docs/adr/0036-*.md` shows one line in each, now "Accepted 2026-12-10".
+- Decision 11 names the exact amended decisions (0035 D1, D2, D4, D5, D6; 0036 D8,
+  D9; 0024 as a second surface); read against the three amend lines on 2026-12-10.
+- `make verify`, `make traceability-check` and the README hygiene checks: results in
+  the acceptance PR.
+
+### Still unproven (U)
+
+- React 19 and shadcn/ui versions (closes at 21.1, the scaffold).
+- Radix inline styles under the CSP (21.3, the CSP-violation listener).
+- Trusted Types with React (21.3, Playwright; the directive is optional).
+- The Dependabot `cooldown` option (21.1, when the file is written).
+- The bundle budget (300 KB gzip is an example; 21.1 sets it, 21.3 measures it).
+- Live Athena read cost (21.6, the owner's one `--live` run).
+- CI minutes for the npm job (21.1, the first runs).
+
+### Evidence
+
+| Claim | Evidence | State |
+|---|---|---|
+| Owner decision | "Accept", 2026-12-10 | done |
+| Opus review findings applied | #293 | applied; review text not re-checked (U) |
+| ADR 0022, 0027, 0031, 0032 unchanged | diff against `origin/main` | tested |
+| Amend lines in 0024, 0035, 0036 | `grep` for "Amended by [ADR 0037" | tested |
+| Supply-chain controls, `no-danger` fails CI | test PR with `dangerouslySetInnerHTML` (21.1) | not built |
+| CSP, Host and Origin checks, bind test | pytest and `curl -sI` (21.2) | not built |
+| Playwright journey, axe, zero CSP violations | 21.3 | not built |
+| `--live` refuses `AKIA` keys | tests with fake sources (21.6) | not built |
+| Versions, Radix, Trusted Types, cooldown, budget, Athena cost, CI minutes | 21.1 to 21.6 | not tested (U) |

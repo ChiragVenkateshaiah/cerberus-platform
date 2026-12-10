@@ -16,7 +16,7 @@ change. The facts, the options and the build steps are in
 "Acceptance evidence" stay "not built" or "not tested" and close at the steps named
 there. Marks: (V) verified from a file in the repository; (U) unverified.
 
-Amended by [ADR 0037](0037-console-local-product-app.md) (Proposed, 2026-12-10): decisions 8 and 9. Stages L1 and L2 would render in a local React and FastAPI app. Applies only if ADR 0037 is Accepted.
+Amended by [ADR 0037](0037-console-local-product-app.md) (Accepted 2026-12-10): decisions 8 and 9. Stages L1 and L2 render in a local React and FastAPI app.
 
 ## Context
 
