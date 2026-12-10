@@ -680,6 +680,39 @@ estimate at 20.1._
 
 ---
 
+## Phase 21 — Cerberus Console local app ⬜
+
+_Added 2026-12-10. ADR 0037 is Proposed (2026-12-10), so 21.0 stays unticked
+until the owner accepts it. Numbered 21 because Phases 10 to 20 keep their
+numbers. The plan is
+[docs/plans/2026-12-10-console-local-app.md](docs/plans/2026-12-10-console-local-app.md).
+A local React 19 and FastAPI app on 127.0.0.1 for demos and videos; the public
+serverless edge stays a viewer. No AWS resource and no Terraform. Code starts
+after ADR 0037 is Accepted, with the E1 owner steps first in any week. Gate on
+21.7: the 19.2 gate (the E1 report on `main` plus a dated money OK) and 20.2
+`cerberus_core`. About 43 h for 21.0 to 21.6 at 6 to 8 owner hours a week; the
+20.8 and 20.9 console stages are built in this app and keep their Phase 20
+hours._
+
+- [ ] 21.0 ADR 0037 and plan, Phase 21 entries, "Amended by" lines in ADR 0024,
+      0035 and 0036, adr-status record (3 h; tick when ADR 0037 is Accepted)
+- [ ] 21.1 Scaffold `console/app`: lockfile, `.npmrc`, `.nvmrc`, ESLint
+      `no-danger`, source scan, Vitest, CI job, `.github/dependabot.yml` (6 h)
+- [ ] 21.2 `console/cerberus_app` FastAPI: serves `dist/`, recorded endpoints, CSP,
+      Host and Origin checks, hostile corpus, `make app` (6 h; Opus security pass)
+- [ ] 21.3 App shell and the E1 replay screen; Playwright, axe, CSP-violation
+      listener (10 h)
+- [ ] 21.4 Run explorer screen (6 h)
+- [ ] 21.5 Design pass: dark and light themes, empty and error states, video-ready
+      layout (6 h)
+- [ ] 21.6 `--live` read-only mode through `dispatch`, `ASIA`-only check,
+      `make app-live` (6 h; Opus security pass)
+- [ ] 21.7 Chat panel with SSE (10 h; **gated**: the 19.2 gate plus 20.2
+      `cerberus_core`; Opus security pass)
+- [ ] 21.8 Well-Architected pass + ADR (2 h)
+
+---
+
 When every subtask in a phase is checked: mark that phase ✅ Complete here,
 flip its status cell in [docs/plan.md](docs/plan.md)'s roadmap table,
 record the completion in [checkpoint.md](checkpoint.md), and update

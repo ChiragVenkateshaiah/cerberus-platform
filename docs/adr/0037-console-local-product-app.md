@@ -1,0 +1,215 @@
+# 37. Cerberus Console as a local product app: React and FastAPI on 127.0.0.1
+
+Date: 2026-12-10
+
+## Status
+
+Proposed (2026-12-10). The owner has not accepted this ADR. If it is accepted, it
+amends [ADR 0024](0024-demo-console.md), [ADR 0035](0035-cerberus-console-v2.md)
+(Decisions 1, 2, 4, 5 and 6) and [ADR 0036](0036-cerberus-product-ops-packs-incident-lab.md)
+(Decisions 8 and 9) by name and in part (see Decision 11). An "Amended by ADR 0037
+(Proposed, 2026-12-10)" line is already in the Status of each of those three ADRs, and
+no Decision text is rewritten. [ADR 0022](0022-live-observability-for-a-recorded-run.md),
+[ADR 0027](0027-public-showcase.md), [ADR 0031](0031-fde-engagement-program.md) and
+[ADR 0032](0032-e1-rtr-participant-readiness.md) do not change. The facts, the options
+and the build steps are in [the plan](../plans/2026-12-10-console-local-app.md). Marks:
+(V) verified from a file in the repository; (U) unverified.
+
+## Context
+
+On 2026-12-10 the owner asked for a more professional demo surface. The backend is hard
+to explain to a recruiter or in a LinkedIn post. The owner wants a rich, designed
+console, built as a product with a production-level frontend framework, that is started
+on the laptop before a demo or a video and calls the Python backend.
+
+Two things make this the right time. Phase 19 stage 1 is live in vanilla JavaScript
+(#281, #283, #288). The Phase 20 console stages L1 and L2 (steps 20.8 and 20.9) have no
+code yet, so the build target can still change at no cost.
+
+Facts this ADR relies on.
+
+- (V) The console page is vanilla JS: `console/cerberus_landing/static/console.js` has
+  1,307 lines, plus `site.js` and `sw.js`.
+- (V) CI runs that JS with the runner's own Node. The comment in
+  `.github/workflows/code-ci.yml` (lines 273 to 280) says "no setup-node, no npm". The
+  repository has no `package.json` and no `.github/dependabot.yml`.
+- (V) The local server `console/cerberus_landing/serve.py` binds `127.0.0.1` and sends a
+  strict CSP: `default-src 'self'; script-src 'self'; style-src 'self'; ...;
+  frame-ancestors 'none'; base-uri 'none'; object-src 'none'`.
+- (V) Hostile-data tests exist: `console/tests/hostile.py`, `test_hostile_corpus.py` and
+  `test_console_js_scan.py`.
+- (V) The ADR 0024 amendment of 2026-11-12 dropped xterm.js. Version 6.0.0 creates
+  `<style>` elements at run time, which the CSP blocks. Rule 4 (text only) and the CSP
+  stayed (`docs/adr/0024-demo-console.md`, lines 418 to 443). A React UI kit can hit the
+  same problem.
+- (V) The Python command set has one door: `console/cerberus_console/api.py` `dispatch`.
+  It fails closed with fixed SQL (ADR 0024 rules 1 to 6). The tool registry is in
+  `agents/cerberus_agents/registry.py`.
+- (V) ADR 0035 D1: one POST per turn; token streaming was given up because of API
+  Gateway; the console is "not a copy of another product's interface, name, logo or
+  wording". D2: a DynamoDB ledger. D3: caps of $0.10 per session, $0.20 per user per
+  day, $0.30 global per day and $1 per month. D4: a `console/cerberus_chat` package and a
+  freeze-isolation closure test. D5: Cognito group `console-chat`. D6: stages and the S2
+  gate on `docs/engagements/e1-rtr/eval-report.md`.
+- (V) ADR 0036 D4: masking and the validator for new code live in `agents/cerberus_core/`
+  (step 20.2, not built). D8: the first screen is a hero with one button, "Replay a real
+  outage". D9 adds L1 (12 h) and L2 (8 h) to ADR 0035 D6.
+- (V) Frozen E1 code is listed in `agents/triage/FROZEN.json`. ADR 0032 Decision 8:
+  tools return aggregates only.
+- (V) ADR 0022 runs local Grafana on `127.0.0.1:3000`, with the admin's static keys
+  mounted read-only into a localhost container, and no always-on live demo.
+- (U) React 19 is the current major, and shadcn/ui targets React 19 and Tailwind v4. Check
+  at scaffold.
+- (U) Radix Dialog uses `react-remove-scroll`, which may inject a `<style>` element. This
+  is the main CSP risk.
+
+Constraints: $20 a month and $0 idle. The app is a local process with no AWS resource,
+and the ADR 0035 D3 chat caps do not change. No Terraform: `dev-compute` and
+`dev-standing` are not touched. The ADR must not contradict ADR 0024 rules 1 to 9, ADR
+0032 (the freeze, Decisions 8 and 12) or ADR 0027, and the 19.2 gate stays as written.
+The owner has 6 to 8 hours a week, and the E1 owner steps come first.
+
+Tensions:
+
+- Product polish against the strict CSP and a small supply chain.
+- Live data against a demo that must not fail on the day.
+- A local streaming chat against the public edge, which stays one POST per turn.
+
+## Decision
+
+1. **Product and limits.** The local app is the main product. The public serverless edge
+   stays a viewer. The app is for the owner only, with no authentication and no write
+   path. The ADR 0035 D1 naming and no-copy rule applies: the Claude Code web app is a
+   feel reference only, and no layout, wording, name or logo is copied.
+2. **Stack.** React 19, Vite, TypeScript, Tailwind, shadcn/ui (Radix), TanStack Query,
+   Recharts and Playwright. A FastAPI server lives in `console/cerberus_app/` and the web
+   code in `console/app/`. shadcn copies component source into the repository, so each
+   part is reviewable and few runtime packages are added. The app has about 12 direct
+   runtime dependencies. The exact versions are checked at scaffold (U).
+3. **Supply-chain controls.** Commit `package-lock.json`. Install with
+   `npm ci --ignore-scripts`. The `.npmrc` sets `ignore-scripts=true`, `save-exact=true`
+   and `engine-strict=true`. `.nvmrc` pins the Node LTS version. `actions/setup-node` is
+   pinned by commit SHA. CI fails on `npm audit --omit=dev --audit-level=high` and reports
+   the full audit. A `jq` check requires that every lockfile `resolved` URL starts with
+   `https://registry.npmjs.org/`. Dependabot covers npm, pip and github-actions, weekly
+   and grouped, with a cooldown (U: check that the option exists). There is no CDN, and
+   the app serves its own fonts. The Python packages (`fastapi` and `uvicorn` without
+   extras) are pinned in `console/requirements-app.txt` with `--require-hashes`.
+4. **Hostile-data rule.** ESLint `react/no-danger` is an error. A source scan bans
+   `dangerouslySetInnerHTML`, `innerHTML`, `outerHTML`, `insertAdjacentHTML`,
+   `document.write`, `eval` and `new Function` in `console/app/src`. The scan covers
+   source only, because react-dom itself contains `innerHTML`. Text reaches the page
+   through React children only. There is no markdown renderer, no link built from data and
+   no `<img>` from data. The CSP adds `require-trusted-types-for 'script'` if React works
+   with it (U: prove it in Playwright).
+5. **CSP and loopback hardening.** Keep the `serve.py` CSP and add `font-src 'self'`. If
+   Radix injects a `<style>` element, use a per-response nonce on `style-src` (owner
+   answer, 2026-12-10). The nonce applies only to the local FastAPI server; the public
+   edge CSP stays `style-src 'self'`. `'unsafe-inline'` and `'unsafe-eval'` are never allowed. The Vite
+   dev server gets a looser CSP only under `make app-dev`, and the built app is never
+   served that way. The server binds `127.0.0.1` only, allows only `127.0.0.1:<port>` and
+   `localhost:<port>` in the `Host` header (DNS rebinding), checks `Origin` on POST, uses
+   no CORS middleware and returns fixed error bodies as in ADR 0024 rule 3. A CSP
+   violation counts as a test failure.
+6. **Data modes.** Recorded data is the default: the run-explorer JSON from `explorer.py`
+   and the replay JSON of #288, by allowlisted ids. `--live` is opt-in, calls
+   `cerberus_console.api.dispatch` (the fixed SQL and commands still apply) and refuses
+   long-lived keys: an access key id that starts with `AKIA` is refused, and only `ASIA`
+   session keys pass. The `ASIA`-only rule is new in this ADR and is stricter than ADR
+   0022, which mounts static keys. Get session keys with `aws sts get-session-token`
+   (MFA) or SSO before `make app-live`. There is no new IAM. Live Athena reads cost cents
+   (U).
+7. **Chat.** The local surface streams with SSE. The public edge stays one POST per turn.
+   The chat is built last and keeps the 19.2 gate: the E1 report on `main` plus a dated
+   money OK. It needs `agents/cerberus_core` (step 20.2) for masking and the validator.
+   The freeze-isolation closure test covers the new server. The chat counts against the
+   $1 console line and the ADR 0035 D3 caps through the `cerberus_core` ledger file.
+8. **First screen.** The E1 replay is the first screen and takes the ADR 0036 D8 hero. The
+   run explorer is second. The ADR 0036 steps 20.8 and 20.9 are built inside this app and
+   keep their Phase 20 hours.
+9. **Stages and timeboxes.** Phase 21 has steps 21.0 to 21.8, one small PR each. The
+   ungated steps 21.0 to 21.6 take about 43 h, and a demo-ready first cut (21.0 to 21.3)
+   takes about 25 h. Step 21.7 (chat) is gated and takes 10 h. A step that passes 150
+   percent of its hours stops, as in ADR 0035 D6. The steps are in the plan, section 8.
+   Code starts after acceptance; the E1 owner steps come first in any week; agents may
+   build 21.1 to 21.3 while the E1 terminal steps run.
+10. **Exit and rollback.** Delete `console/app`, `console/cerberus_app`, the CI job and
+    the Dependabot npm entry. The vanilla edge keeps working, and there is no AWS
+    cleanup. Kill rule: if the CSP cannot pass without `'unsafe-inline'` scripts, stop and
+    fall back to option C or A of the plan.
+11. **Amends, by name.** ADR 0024: a second, local surface is added; rules 1 to 9 apply to
+    it, rules 1 to 9 and the 2026-11-12 amendment apply to it, and the no-npm practice in
+    `code-ci.yml` (a CI convention, not an ADR rule) does not bind `console/app`. ADR 0035 D1: SSE is allowed on the local surface. D2: the local chat
+    uses the `cerberus_core` ledger file under the $1 console line. D4: the closure test
+    covers `console/cerberus_app`. D5: "local" means owner only, on loopback. D6: the
+    Phase 21 stages are added. ADR 0036 D8 and D9: stages L1 and L2 render in the local
+    app. Not changed: ADR 0022, 0027, 0031 and 0032. Nothing is superseded.
+12. **ADR 0031 selection rule.** The app is FDE-relevant: it is the delivery surface for an
+    engagement. It parks nothing and replaces nothing.
+
+Out of scope: hosting the React app on the public edge (needs its own amendment), Cognito
+in the local app, several users, write actions, server-side rendering, the native wrapper
+(19.4), Electron or Tauri, analytics, any CDN and any Anthropic branding.
+
+## Consequences
+
+**Good**
+
+- A demo-ready product that people outside engineering can follow.
+- Streaming chat later, on the local surface.
+- Ready, accessible UI parts that the agents write reliably (U).
+- $0 idle and no AWS resource.
+
+**Given up**
+
+- The zero-npm practice: an npm supply chain and a build step.
+- The upkeep of Dependabot PRs, a real cost for a solo owner.
+
+**Risks**
+
+- A UI kit that needs inline styles. Mitigated by the style nonce and the CSP test.
+- React with Trusted Types (U). Mitigated by a Playwright proof; the directive is
+  optional.
+- A new npm supply chain. Mitigated by the Decision 3 controls and an Opus security pass
+  at steps 21.2, 21.6 and 21.7.
+- Hostile data in the UI. Mitigated by Decision 4 and the hostile corpus in Playwright.
+- The owner's hours. Mitigated by one small PR per step and the 50 percent stop.
+
+**Reversal triggers.** The CSP needs `'unsafe-inline'` scripts. A step goes 50 percent
+over its hours. An audit finding at high level has no fix. A loopback test fails (a wrong
+`Host` is accepted).
+
+## Well-Architected
+
+| Pillar | Question it asks | Answer |
+|---|---|---|
+| Security | A new npm supply chain, UI kit styles under a strict CSP, loopback attacks | The controls in Decisions 3 to 5, an Opus pass on the server and live mode, CSP violations count as test failures |
+| Cost | Idle cost, CI minutes, model spend | $0 idle and no AWS resource. Chat caps do not change. The CI build is a few minutes (U) |
+| Reliability | Does the demo fail on the day? | Recorded data works offline. The vanilla edge stays the fallback |
+| Performance | Bundle size, replay smoothness | A bundle budget test (for example 300 KB gzip, U). Charts are SVG |
+| Operational Excellence | Boot and upkeep for one person | `make app` and `make app-live`. Dependabot grouped weekly. One `make verify` |
+| Sustainability | Minor | Local only; follows Cost |
+
+Tensions: security against product polish (solved by the npm controls, the CSP test and
+copied shadcn source); reliability against live data (recorded data is the default).
+
+## Alternatives considered
+
+| Option | Idle and per use | Effort | Gives up |
+|---|---|---|---|
+| A. Keep vanilla JS and grow it | $0 / $0 | Low per screen, high for a polished app | Design speed, ready accessible parts, the "product" look |
+| **B. React + Vite + TS + Tailwind + shadcn/ui (Radix), served by a local FastAPI (chosen)** | $0 / $0 (live Athena reads cost cents, U) | About 43 h ungated (55 h with 21.7 and 21.8) | The "no npm" rule: an npm supply chain and a build step |
+| C. SvelteKit (static adapter) + FastAPI | $0 / $0 | Like B, smaller bundles | Weaker hiring signal (U); shadcn-svelte is a port; agents write React more reliably (U) |
+| D. Python-only UI (NiceGUI, Reflex, Streamlit, Gradio) | $0 / $0 | Lowest | Looks like a tool demo; websocket runtimes may need a looser CSP (U); Reflex builds a Next.js app inside |
+
+Rejected early: Preact (shadcn and Radix need `preact/compat`), Next.js (a Node server
+beside FastAPI), Vue and Nuxt (weaker market signal; Nuxt adds a Node server), and HTMX
+with Jinja (it swaps server HTML in, which works against the text-only rule).
+
+## Acceptance evidence
+
+Not yet written. This ADR is Proposed. The record goes in
+[adr-status.md](../adr-status.md) when the owner decides. The CSP and Trusted Types
+claims, the dependency count and the bundle budget close at the build steps in the plan.
+
+Plan: [docs/plans/2026-12-10-console-local-app.md](../plans/2026-12-10-console-local-app.md).

@@ -161,6 +161,7 @@ layered on top of a platform that already works.
 | 18 | Engagement E1: RTR participant readiness | A fictional federally regulated digital bank on Canada's Real-Time Rail: an `rtr` event family, a rules fraud API and a triage agent with a measured eval in `ca-central-1` | _(Amazon Bedrock docs; AWS Lambda and API Gateway docs)_ | 🔨 In progress |
 | 19 | Cerberus Console v2 | An invite-only agent chat panel on the serverless console, installable as a PWA: a run explorer and E1 replay first, then a capped chat that keeps the evidence-or-silence rule | _(Amazon Cognito, API Gateway and DynamoDB docs; ADR 0035 (Accepted))_ | 🔨 In progress |
 | 20 | Cerberus Incident Replay Lab (Platform Ops pack) | A lab that replays real public outages on a local kind cluster with a hidden truth, and a read-only agent role scored against it; a console player shows each replay | _(ADR 0036)_ | ⬜ Planned |
+| 21 | Cerberus Console local app | A local React 19 + FastAPI product app on 127.0.0.1 for demos and videos: the E1 replay first, then the run explorer, optional live read-only data and a gated chat | _(ADR 0037 (Proposed))_ | ⬜ Planned |
 
 🎯 **MVP is complete at the end of Phase 1.**
 
@@ -792,6 +793,26 @@ _Added 2026-12-08. Decision: ADR 0036. The plan is `docs/plans/2026-12-08-cerber
 - **Status:** Planned. The checkboxes in `Phases.md` are the record of progress.
 - **Done when:** the live run is scored against the pre-registered bar and the
   report states the miss; the console L1 plays all scenarios from a clean browser.
+
+### Phase 21 — Cerberus Console local app
+_Added 2026-12-10. Decision: ADR 0037 (Proposed). The plan is `docs/plans/2026-12-10-console-local-app.md`._
+
+- **Goal:** A polished local product app that the owner starts on the laptop before
+  a demo or a video. The public serverless edge stays a viewer.
+- **Stack:** React 19, Vite, TypeScript, Tailwind, shadcn/ui, TanStack Query,
+  Recharts and Playwright in `console/app/`; a FastAPI server in
+  `console/cerberus_app/` on 127.0.0.1 only. No AWS resource, no Terraform.
+- **Steps:** 21.0 to 21.8. About 43 h for 21.0 to 21.6, and about 25 h for a
+  demo-ready first cut (21.0 to 21.3). The 20.8 and 20.9 console stages are built
+  here and keep their Phase 20 hours.
+- **Gate:** code starts after ADR 0037 is Accepted. Step 21.7 (the SSE chat) also
+  needs the 19.2 gate (the E1 report on `main` plus a dated money OK) and 20.2
+  `cerberus_core`.
+- **Status:** Planned. ADR 0037 is Proposed; 21.0 is not ticked until the owner
+  accepts it. The checkboxes in `Phases.md` are the record of progress.
+- **Done when:** from `make app`, a clean browser plays the E1 replay and the run
+  explorer with zero serious or critical axe findings and zero CSP violations; the
+  hostile corpus renders as inert text.
 
 ## Planned later work (no phase number yet)
 

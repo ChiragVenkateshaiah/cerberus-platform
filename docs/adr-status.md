@@ -15,6 +15,7 @@ tracks what is open and why each newly Accepted ADR was accepted.
 | 0033 | Accepted (2026-12-02): the Phase 17 Well-Architected review |
 | 0035 | Accepted (2026-12-08), design stage: Cerberus Console v2, an invite-only agent chat panel on the serverless console, installable as a PWA. Amends 0024, 0025 and 0027, and the ADR 0031 disposition of parked 15.3. Code starts with stage 1; stage 2 stays gated on a merged E1 live report |
 | 0036 | Accepted (2026-12-08), design stage: Cerberus as one product (two packs, Data Ops and Platform Ops; agent roles with limits; an Incident Replay Lab of recreated real outages). Amends 0025, 0031 and 0035 (one "Amended by" line in each); 0032 unchanged. Evidence: "Checks run on 2026-12-08" in the ADR, and the record below. Outcome rows close at steps 20.2 to 20.7 |
+| 0037 | Proposed (2026-12-10): Cerberus Console as a local product app (React and FastAPI on 127.0.0.1). Would amend 0024, 0035 (D1, D2, D4, D5, D6) and 0036 (D8, D9); one "Amended by" line in each, marked Proposed. The owner has not accepted it; no acceptance record yet |
 
 0030 accepted 2026-11-28 after Run A (s1127100843-a) passed, by owner answer
 of 2026-11-25. 0033 accepted 2026-12-02 in the Phase 17 close-out PR, after the

@@ -201,6 +201,7 @@ Phase 17 (Launch Day) is complete: the runs, the results document, the Cost Expl
 | 17 | Launch Day | Done (2026-12-02): a 1/8,000-scale game-launch recreation on CloudFront plus 100M simulated telemetry events, with results document, Cost Explorer read and Well-Architected pass | [0030](docs/adr/0030-launch-day.md) (Accepted), [0033](docs/adr/0033-phase-17-well-architected-review.md) (Accepted) |
 | 18 | Engagement E1: RTR participant readiness | In progress: the E1 build is merged (generator, customer-root Terraform and admin policy file, silver and gold with checks, fraud API and k6 test, triage agent and eval harness) and none of it has run live; ADR 0032 amendment 2 accepted: a second model row | [0031](docs/adr/0031-fde-engagement-program.md), [0032](docs/adr/0032-e1-rtr-participant-readiness.md) (Accepted, design stage; amendment 2 Accepted) |
 | 19 | Cerberus Console v2 | In progress: ADR 0035 accepted 2026-12-08; stage 1 (run explorer) is next; the chat is gated on the E1 live report | [0035](docs/adr/0035-cerberus-console-v2.md) |
+| 21 | Cerberus Console local app | Planned: a local React and FastAPI product app for demos; ADR 0037 Proposed | [0037](docs/adr/0037-console-local-product-app.md) |
 
 Subtask-level progress is in [Phases.md](Phases.md), and the full plan is in [docs/plan.md](docs/plan.md).
 
