@@ -45,6 +45,43 @@ variable "routed_regions" {
   }
 }
 
+# Amazon Ergo, the pre-registered second eval row (ADR 0032 amendment 2). All three
+# are OFF by default: with every value empty, no Ergo grant exists. All three must be
+# set together (a precondition in agent.tf checks it). UNVERIFIED until the owner
+# reads `aws bedrock get-inference-profile` output for the Ergo us. profile.
+variable "ergo_inference_profile_id" {
+  description = "Exact id of the us. Amazon Ergo inference profile, or empty for no Ergo grant. UNVERIFIED. A global. profile is refused."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.ergo_inference_profile_id == "" || can(regex("^us\\.[a-z0-9][a-z0-9.:-]*$", var.ergo_inference_profile_id))
+    error_message = "ergo_inference_profile_id must be empty, or us. followed by an id (letters, digits, dot, colon, hyphen). No wildcard, no global. profile."
+  }
+}
+
+variable "ergo_source_region" {
+  description = "Region the agent calls Ergo from, and where the Ergo profile ARN lives, or empty. UNVERIFIED."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.ergo_source_region == "" || can(regex("^[a-z]{2}(-[a-z]+)+-[0-9]$", var.ergo_source_region))
+    error_message = "ergo_source_region must be empty, or a Region name such as ca-central-1. No wildcard."
+  }
+}
+
+variable "ergo_routed_regions" {
+  description = "Regions the Ergo profile routes to, as get-inference-profile lists them, or empty. Only us- and ca- Regions are accepted. UNVERIFIED."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for r in var.ergo_routed_regions : can(regex("^(us|ca)-[a-z]+-[0-9]$", r))])
+    error_message = "Each ergo_routed_regions entry must be a us- or ca- Region name such as us-west-2. No wildcard, no other geography."
+  }
+}
+
 variable "cold_nonce" {
   description = "Value of the COLD_NONCE environment variable of the fraud function. No code reads it. The k6 cold run changes it outside Terraform (lifecycle ignore_changes) to force a cold start."
   type        = string
