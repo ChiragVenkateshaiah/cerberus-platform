@@ -5,19 +5,22 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-[background-color,box-shadow,transform] duration-150 motion-safe:active:translate-y-px disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        destructive: "bg-destructive text-white hover:bg-destructive/90",
-        outline: "border border-border bg-background hover:bg-accent hover:text-accent-foreground",
+        default:
+          "bg-primary text-primary-foreground shadow-card hover:brightness-110 active:brightness-95",
+        secondary: "bg-secondary text-secondary-foreground hover:brightness-95 active:brightness-90",
+        destructive: "bg-destructive text-background hover:brightness-110",
+        outline:
+          "border border-border-strong bg-card text-foreground shadow-card hover:bg-secondary active:bg-accent",
+        ghost: "text-muted-foreground hover:bg-secondary hover:text-foreground active:bg-accent",
       },
       size: {
-        default: "h-9 px-4 py-2",
-        sm: "h-8 px-3",
-        lg: "h-10 px-6",
+        default: "h-10 px-4 py-2",
+        sm: "h-9 px-3.5",
+        lg: "h-12 px-7 text-base",
       },
     },
     defaultVariants: { variant: "default", size: "default" },
