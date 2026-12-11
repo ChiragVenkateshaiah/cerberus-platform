@@ -17,7 +17,7 @@ Decision 1). The facts, the options and the build steps are in
 
 Amended by [ADR 0036](0036-cerberus-product-ops-packs-incident-lab.md) (Accepted 2026-12-08): decision 6. It adds stage L1 (hero, library and one-mode player, 12 h) and stage L2 (side by side, 8 h, after the L1 exit). The 50 percent stop applies to both. The S1 and S2 gates and the money rule do not change.
 
-Amended by [ADR 0037](0037-console-local-product-app.md) (Proposed, 2026-12-10): decisions 1, 2, 4, 5 and 6. SSE on a local surface, a local chat ledger under the $1 line, the closure test for `console/cerberus_app`, owner-only loopback use, and the Phase 21 stages. Applies only if ADR 0037 is Accepted.
+Amended by [ADR 0037](0037-console-local-product-app.md) (Accepted 2026-12-10): decisions 1, 2, 4, 5 and 6. SSE on a local surface, a local chat ledger under the $1 line, the closure test for `console/cerberus_app`, owner-only loopback use, and the Phase 21 stages.
 
 ## Context
 

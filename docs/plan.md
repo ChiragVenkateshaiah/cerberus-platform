@@ -799,7 +799,7 @@ _Added 2026-12-08. Decision: ADR 0036. The plan is `docs/plans/2026-12-08-cerber
   report states the miss; the console L1 plays all scenarios from a clean browser.
 
 ### Phase 21 — Cerberus Console local app
-_Added 2026-12-10. Decision: ADR 0037 (Proposed). The plan is `docs/plans/2026-12-10-console-local-app.md`._
+_Added 2026-12-10. Decision: ADR 0037 (Accepted 2026-12-10). The plan is `docs/plans/2026-12-10-console-local-app.md`._
 
 - **Goal:** A polished local product app that the owner starts on the laptop before
   a demo or a video. The public serverless edge stays a viewer.
@@ -809,11 +809,11 @@ _Added 2026-12-10. Decision: ADR 0037 (Proposed). The plan is `docs/plans/2026-1
 - **Steps:** 21.0 to 21.8. About 43 h for 21.0 to 21.6, and about 25 h for a
   demo-ready first cut (21.0 to 21.3). The 20.8 and 20.9 console stages are built
   here and keep their Phase 20 hours.
-- **Gate:** code starts after ADR 0037 is Accepted. Step 21.7 (the SSE chat) also
+- **Gate:** ADR 0037 is Accepted (2026-12-10); code starts at 21.1. Step 21.7 (the SSE chat) also
   needs the 19.2 gate (the E1 report on `main` plus a dated money OK) and 20.2
   `cerberus_core`.
-- **Status:** Planned. ADR 0037 is Proposed; 21.0 is not ticked until the owner
-  accepts it. The checkboxes in `Phases.md` are the record of progress.
+- **Status:** Planned: ADR 0037 Accepted 2026-12-10; code starts at 21.1 after the
+  owner's E1 steps take priority. The checkboxes in `Phases.md` are the record of progress.
 - **Done when:** from `make app`, a clean browser plays the E1 replay and the run
   explorer with zero serious or critical axe findings and zero CSP violations; the
   hostile corpus renders as inert text.
