@@ -299,6 +299,7 @@ never fail the check. Only PRs named in Phases.md appear here.
 | 21.6 `--live` read-only mode through `dispatch`, `ASIA`-only check, `make app-live` (6 h; Opus security pass) |  | - | - | #305 (pending) | - |
 | 21.7 Chat panel with SSE (10 h; **gated**: the 19.2 gate plus 20.2 `cerberus_core`; Opus security pass) |  | - | - | - | - |
 | 21.8 Well-Architected pass + ADR (2 h) |  | - | - | - | - |
+| 21.10 Console container image: local, recorded data only (about 14 h; **Proposed**, ADR 0038) About 14 h with the 50% stop. |  | [0038](adr/0038-console-container-image.md) Console container image: local, recorded data only | - | #308 (pending)<br>#310 (pending) | - |
 
 ## ADRs
 
@@ -341,3 +342,4 @@ never fail the check. Only PRs named in Phases.md appear here.
 | [0035](adr/0035-cerberus-console-v2.md) Cerberus Console v2: an invite-only agent chat panel on the serverless console, installable as a PWA | Accepted | 2026-12-08 | [2026-12-08-console-v2.md](plans/2026-12-08-console-v2.md) |
 | [0036](adr/0036-cerberus-product-ops-packs-incident-lab.md) Cerberus as one product: two packs, agent roles with limits and an Incident Replay Lab | Accepted | 2026-12-08 | [2026-12-08-cerberus-product.md](plans/2026-12-08-cerberus-product.md) |
 | [0037](adr/0037-console-local-product-app.md) Cerberus Console as a local product app: React and FastAPI on 127.0.0.1 | Accepted | 2026-12-10 | [2026-12-10-console-local-app.md](plans/2026-12-10-console-local-app.md) |
+| [0038](adr/0038-console-container-image.md) Console container image: local, recorded data only | Proposed | - | [2026-12-11-console-container-image.md](plans/2026-12-11-console-container-image.md) |

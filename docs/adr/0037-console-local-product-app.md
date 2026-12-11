@@ -2,6 +2,8 @@
 
 Date: 2026-12-10
 
+Amended by [ADR 0038](0038-console-container-image.md) (Proposed, 2026-12-11): Decisions 3, 5, 6, 9 and 11. The app may run in a container, in container mode and with recorded data only. The Decision text below is unchanged.
+
 ## Status
 
 Accepted (2026-12-10) as a design decision (owner answer: "Accept"). This ADR

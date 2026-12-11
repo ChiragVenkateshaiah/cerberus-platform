@@ -746,6 +746,15 @@ hours._
 - [ ] 21.7 Chat panel with SSE (10 h; **gated**: the 19.2 gate plus 20.2
       `cerberus_core`; Opus security pass)
 - [ ] 21.8 Well-Architected pass + ADR (2 h)
+- [ ] 21.10 Console container image: local, recorded data only (about 14 h; **Proposed**, ADR 0038)
+      About 14 h with the 50% stop. ADR 0038 is not yet Accepted. Agents may build 21.10a to
+      21.10d in the owner's E1 week; 21.10e waits until after E1-Core. Merge #310 and #308 first.
+      Sub-step 21.10a: `--container` flag, live and `AWS_*` refusals, banner (Opus security pass)
+      Sub-step 21.10b: Dockerfile, `.dockerignore`, `make app-docker`
+      Sub-step 21.10c: `console-image` CI job, build and smoke, no push
+      Sub-step 21.10d: Dependabot docker entry and the report-only image scan
+      Sub-step 21.10e: GHCR release workflow, SBOM, attestations (after E1-Core; Opus security pass on permissions)
+      Sub-step 21.10f: README "Run in Docker" with the honest limits, acceptance rows
 
 ---
 
