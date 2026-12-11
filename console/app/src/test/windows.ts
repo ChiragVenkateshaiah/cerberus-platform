@@ -2,15 +2,19 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import type { Win } from "@/lib/replay";
+import type { Rec, Win } from "@/lib/replay";
 
 const FILE = path.resolve(import.meta.dirname, "../../../../observability/showcase/explorer.json");
 const doc = JSON.parse(readFileSync(FILE, "utf8")) as {
   labels: Record<string, string>;
+  runs: Rec[];
+  detail: Record<string, unknown>;
   replay: { windows: Win[]; source_label: string };
 };
 
 export const WINDOWS: Win[] = doc.replay.windows;
+export const RUNS: Rec[] = doc.runs;
+export const DETAIL = doc.detail;
 export const LABELS = doc.labels;
 export const SOURCE_LABEL = doc.replay.source_label;
 
@@ -21,11 +25,11 @@ export function win(id: string): Win {
 }
 
 /** The /api/runs body for a list of windows (summaries, as the server sends them). */
-export function runsBody(windows: Win[] = WINDOWS) {
+export function runsBody(windows: Win[] = WINDOWS, runs: Rec[] = RUNS) {
   return {
     ok: true,
     labels: LABELS,
-    runs: [],
+    runs,
     replay: {
       label: "synthetic",
       persona_label: "(fictional)",
@@ -36,12 +40,17 @@ export function runsBody(windows: Win[] = WINDOWS) {
 }
 
 /** A fetch stub that serves /api/runs and /api/replay/<id> from the given windows. */
-export function fakeFetch(windows: Win[] = WINDOWS) {
+export function fakeFetch(windows: Win[] = WINDOWS, runs: Rec[] = RUNS, detail: Record<string, unknown> = DETAIL) {
   return (input: RequestInfo | URL) => {
     const url = String(input);
     const reply = (body: unknown, status = 200) =>
       Promise.resolve({ ok: status === 200, status, json: () => Promise.resolve(body) } as Response);
-    if (url === "/api/runs") return reply(runsBody(windows));
+    if (url === "/api/runs") return reply(runsBody(windows, runs));
+    const r = /^\/api\/runs\/(.+)$/.exec(url);
+    if (r) {
+      const key = decodeURIComponent(r[1]);
+      return key in detail ? reply({ ok: true, id: key, detail: detail[key] }) : reply({ ok: false }, 404);
+    }
     const m = /^\/api\/replay\/(.+)$/.exec(url);
     const found = m ? windows.find((w) => w.id === decodeURIComponent(m[1])) : undefined;
     return found ? reply({ ok: true, window: found }) : reply({ ok: false }, 404);

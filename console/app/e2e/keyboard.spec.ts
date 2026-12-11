@@ -22,7 +22,9 @@ test("keyboard only: library, player, controls, chip, tool card", async ({ page 
   await page.goto("/");
   if (phone) {
     // The tab list is one stop (the active tab); an arrow key moves to the other tab.
-    await tabUntil(page, async () => (await focusedName(page)) === "Replay");
+    await tabUntil(page, () =>
+      page.getByRole("tab", { name: "Replay" }).evaluate((n) => n === document.activeElement),
+    );
     await page.keyboard.press("ArrowLeft");
     await expect(page.getByRole("tab", { name: "Windows" })).toBeFocused();
   }
@@ -35,7 +37,7 @@ test("keyboard only: library, player, controls, chip, tool card", async ({ page 
   await tabUntil(page, async () => (await focusedName(page)) === "All windows");
   await page.keyboard.press("Tab");
   // Play is enabled and first in the group.
-  await expect(page.getByRole("button", { name: "Play" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeFocused();
   await page.keyboard.press("Tab"); // Pause is disabled: the next stop is Step
   await expect(page.getByRole("button", { name: "Step", exact: true })).toBeFocused();
   await page.keyboard.press("Enter");

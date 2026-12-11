@@ -7,7 +7,7 @@ import { ID_RE, isObject, type Rec, type Win } from "@/lib/replay";
 export const LABELS = { replay: "synthetic", persona: "(fictional)" } as const;
 export const LOAD_FAILED = "The recorded data did not load.";
 
-export type Runs = { windows: Win[]; sourceLabel: string };
+export type Runs = { windows: Win[]; sourceLabel: string; runs: Rec[]; runLabel: string };
 
 async function getJson(url: string): Promise<unknown> {
   const res = await fetch(url, {
@@ -32,7 +32,13 @@ export function parseRuns(body: unknown): Runs {
     (w): w is Win => isObject(w) && typeof w.id === "string" && ID_RE.test(w.id),
   );
   const source = typeof body.replay.source_label === "string" ? body.replay.source_label : "";
-  return { windows, sourceLabel: source };
+  // Runs: objects with an id that passes the id rule. The run list is optional for the replay.
+  const runList = Array.isArray(body.runs) ? body.runs : [];
+  const runs = runList.filter(
+    (r): r is Rec => isObject(r) && typeof r.id === "string" && ID_RE.test(r.id),
+  );
+  const runLabel = typeof labels.run === "string" ? labels.run : "";
+  return { windows, sourceLabel: source, runs, runLabel };
 }
 
 export function parseReplay(body: unknown, id: string): Win {
@@ -56,5 +62,29 @@ export function useReplay(id: string | null) {
     enabled: valid,
     queryFn: async () =>
       parseReplay(await getJson(`/api/replay/${encodeURIComponent(id ?? "")}`), id ?? ""),
+  });
+}
+
+export type RunDetail = { facts: Rec[]; checks: Rec[] };
+
+export function parseRunDetail(body: unknown, id: string): RunDetail {
+  if (!isObject(body) || body.ok !== true || body.id !== id || !isObject(body.detail)) {
+    throw new Error("shape");
+  }
+  const { facts, checks } = body.detail;
+  return {
+    facts: Array.isArray(facts) ? facts.filter(isObject) : [],
+    checks: Array.isArray(checks) ? checks.filter(isObject) : [],
+  };
+}
+
+/** `id` must pass ID_RE and name a loaded run before the caller passes it; else the query is off. */
+export function useRunDetail(id: string | null) {
+  const valid = id !== null && ID_RE.test(id);
+  return useQuery({
+    queryKey: ["run", id],
+    enabled: valid,
+    queryFn: async () =>
+      parseRunDetail(await getJson(`/api/runs/${encodeURIComponent(id ?? "")}`), id ?? ""),
   });
 }

@@ -169,3 +169,24 @@ runtime dependency needs a reason here. Everything else is a dev dependency.
 
 No AWS, no write path, no chat, no run-explorer screen (21.4), no themes (21.5). The owner's
 end-day updates ADR 0037, `Phases.md`, the checkpoint and the root README.
+
+## The 21.4 run explorer
+
+Second screen, next to the E1 replay. Same behaviour as the vanilla explorer of #283.
+
+- Navigation: header buttons "Replay" and "Runs" (buttons, not links, so no `href` exists on the page).
+  Routes: `#/runs` and `#/runs/<id>`. The id must pass the id rule and name a run or window in the loaded
+  `/api/runs` list before `/api/runs/{id}` or `/api/replay/{id}` is asked. Any other hash is the replay screen.
+- Tabs (Radix Tabs): Scale runs, Launch Day, E1 windows, each with its count. A tab change clears the selection.
+- List: native `overflow-y-auto` (no Radix ScrollArea). Facts panel: every figure shows its source ("run list",
+  "run detail", "replay record"), the badge "recorded run of synthetic data", and "(estimated)" on cost figures when
+  the record says `cost_estimated`. The source file path is a fixed pattern per group plus the validated id, shown
+  as text. `generated_from` is not in `/api/runs`, so the path is not checked against it (the vanilla page did).
+- Chart (scale tab): run time by event count, hand-built inline SVG (one `rect` pair per row), a text alternative
+  on the chart, and a data table in a `details` element. No chart library and no new runtime dependency.
+- Hostile data: React text children only. A run of control characters is one unbreakable cluster, so the facts and
+  list columns use `overflow-x-clip`: such text is clipped, never a sideways page scroll. Status badges wrap.
+- The nav label "Replay" contains "play", so the older e2e specs now match the Play button with `exact: true`.
+- Tests: `src/lib/runs.test.ts`, `src/components/runs/runs-screen.test.tsx` (hostile corpus), `e2e/runs.spec.ts`.
+- Bundle: initial JS and CSS gzip 112.9 KB (JS 108.2, CSS 4.7), budget 300 KB.
+- Port note: `make app-e2e E2E_PORT=<free port>` if another lane holds 8791 (`reuseExistingServer` would then test the other server).
