@@ -21,7 +21,7 @@ export function EvidenceTable({ step, hit }: { step: Step; hit: Hit }) {
           role="region"
           aria-label={`Rows of tool result ${label}`}
           tabIndex={0}
-          className="mt-2 overflow-x-auto rounded-md border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="mt-3 overflow-x-auto rounded-lg border border-border"
         >
           <table className="w-full border-collapse text-left text-sm">
             <caption className="sr-only">Rows returned by {label}.</caption>
@@ -32,7 +32,7 @@ export function EvidenceTable({ step, hit }: { step: Step; hit: Hit }) {
                     key={col}
                     scope="col"
                     data-hit={hit?.col === col ? "true" : undefined}
-                    className="border-b border-border bg-secondary px-2 py-1 font-semibold data-[hit=true]:underline data-[hit=true]:decoration-2"
+                    className="border-b border-border bg-secondary px-2.5 py-1.5 font-semibold text-secondary-foreground whitespace-nowrap data-[hit=true]:underline data-[hit=true]:decoration-2 data-[hit=true]:underline-offset-4"
                   >
                     {col}
                   </th>
@@ -44,7 +44,7 @@ export function EvidenceTable({ step, hit }: { step: Step; hit: Hit }) {
                 if (!isObject(row)) return null;
                 const onRow = hit?.index === index;
                 return (
-                  <tr key={index} data-sel={onRow ? "true" : undefined} className="data-[sel=true]:bg-hit/40">
+                  <tr key={index} data-sel={onRow ? "true" : undefined} className="odd:bg-secondary/30 data-[sel=true]:bg-hit/40">
                     {cols.map((col, i) => {
                       const lit = onRow && hit.col === col;
                       const Cell = i === 0 ? "th" : "td";
@@ -53,7 +53,7 @@ export function EvidenceTable({ step, hit }: { step: Step; hit: Hit }) {
                           key={col}
                           scope={i === 0 ? "row" : undefined}
                           data-hit={lit ? "true" : undefined}
-                          className="border-b border-border px-2 py-1 font-normal data-[hit=true]:bg-hit data-[hit=true]:font-bold data-[hit=true]:outline data-[hit=true]:outline-2 data-[hit=true]:-outline-offset-2 data-[hit=true]:outline-foreground"
+                          className="border-b border-border px-2.5 py-1.5 font-normal tabular-nums data-[hit=true]:bg-hit data-[hit=true]:font-bold data-[hit=true]:text-hit-foreground data-[hit=true]:outline data-[hit=true]:outline-2 data-[hit=true]:-outline-offset-2 data-[hit=true]:outline-foreground"
                         >
                           {cellText(row[col])}
                         </Cell>

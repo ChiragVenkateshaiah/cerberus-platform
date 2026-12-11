@@ -22,8 +22,8 @@ player of #288 (`console/cerberus_landing/static/console.js`). The server is ste
 - Data: TanStack Query on `/api/runs` and `/api/replay/{id}`; every body is shape-checked
   (`src/lib/api.ts`) and the window id passes the id rule before a request.
 - Route: the hash (`#/replay/<id>`). Only an id in the loaded list is used.
-- Light theme only. Colours are CSS variables in `src/index.css` (`:root` and `@theme inline`),
-  so step 21.5 adds themes by redefining the variables.
+- Themes: light and dark, since 21.5 (see "The 21.5 design pass" below). Colours are CSS variables in
+  `src/index.css`.
 
 All data reaches the page as React text children. There is no `dangerouslySetInnerHTML`
 (ESLint and the source scan stay as in 21.1), no markdown, no link, no `<img>` from data,
@@ -169,7 +169,7 @@ runtime dependency needs a reason here. Everything else is a dev dependency.
 
 ## Not done here
 
-No AWS, no write path, no chat, no run-explorer screen (21.4), no themes (21.5). The owner's
+No AWS, no write path, no chat. The owner's
 end-day updates ADR 0037, `Phases.md`, the checkpoint and the root README.
 
 ## The 21.4 run explorer
@@ -192,3 +192,71 @@ Second screen, next to the E1 replay. Same behaviour as the vanilla explorer of 
 - Tests: `src/lib/runs.test.ts`, `src/components/runs/runs-screen.test.tsx` (hostile corpus), `e2e/runs.spec.ts`.
 - Bundle: initial JS and CSS gzip 112.9 KB (JS 108.2, CSS 4.7), budget 300 KB.
 - Port note: `make app-e2e E2E_PORT=<free port>` if another lane holds 8791 (`reuseExistingServer` would then test the other server).
+
+## The 21.5 design pass
+
+Design tokens, two themes, a self-hosted font and a polish of all three views. No new runtime
+dependency. Behaviour, data handling, CSP and Trusted Types are unchanged.
+
+- **Tokens** (`src/index.css`): colour, elevation (`--elev-1..3`), radius (`--radius-sm..xl`), type scale
+  (`--text-xs` to `--text-display`), layout (`--container-page`, 90rem) and motion (`--animate-rise`,
+  `--animate-shimmer`). Light is the base `:root`. Dark is the same names, set twice: under
+  `@media (prefers-color-scheme: dark)` for `:root:not([data-theme="light"])` (no choice made) and under
+  `:root[data-theme="dark"]`. `src/lib/contrast.test.ts` reads the file and checks the two dark blocks are equal.
+- **Palette**: a calm teal accent on a blue-grey ground.
+
+  | Token | Light | Dark |
+  |---|---|---|
+  | background | `#f4f7f8` | `#0a1115` |
+  | card | `#ffffff` | `#111b20` |
+  | foreground | `#0e1a1f` | `#e9f0f2` |
+  | muted-foreground | `#4b5d65` | `#9fb1b8` |
+  | primary (accent) | `#0a6a62` | `#4fd1c0` |
+  | accent (tint) | `#e1f2ef` | `#12302f` |
+  | border-strong (controls) | `#7a8c94` | `#6a7f88` |
+  | success / warning / danger text | `#14572f` / `#6b4a05` / `#8f1a10` | `#8fe0ae` / `#f3d27a` / `#ffb4aa` |
+  | cited cell | `#f9e6a0` on `#261c00` | `#51430e` on `#fff1b8` |
+  | chart bar / track | `#0a6a62` / `#dbe5e8` | `#4fd1c0` / `#1f2e35` |
+
+- **Theme toggle** in the header: Light, Dark, System (buttons with `aria-pressed`). The choice is in
+  `localStorage` (`cerberus-console-theme`), every access in try/catch; if storage is blocked a memory copy keeps the
+  choice for the page. System sets no attribute, so the CSS follows `prefers-color-scheme` with no script, and follows a
+  live OS change. Light and Dark set `data-theme` on `<html>`.
+- **No flash**: `public/theme-boot.js` is a small same-origin classic script (blocking, first in `<head>`; no inline
+  script, so the CSP is unchanged). It is not a module: a module is deferred, and Vite would merge it into the bundle.
+  It mirrors `src/lib/theme.ts`; `src/lib/theme-boot.test.ts` runs it in a sandbox and keeps the two equal.
+  `e2e/theme.spec.ts` samples every frame before React mounts (OS light, stored Dark) and finds only dark frames, and
+  every e2e test fails on a CSP or Trusted Types violation.
+- **Font**: Inter variable (Latin subset), SIL Open Font License 1.1, served from the app:
+  `public/fonts/inter-latin-wght-normal.woff2` and `public/fonts/Inter-OFL-LICENSE.txt`. Source: npm package
+  `@fontsource-variable/inter` 5.3.1, file `files/inter-latin-wght-normal.woff2` (tarball integrity
+  `sha512-McJ04rv2/XRd98ijTMKdCTKTDn3DLEiKQ3ZwZ2/DZ+SZPLDVyBkmECYEOV322SwIljiiUzis+IZ6NxZ7+bUPQQ==`, equal to the
+  registry value). The package is not a dependency: the file was copied once.
+  SHA-256 of the font: `3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62`;
+  of the licence: `3b0a5fca3d17942cde889069889dedbbbd075e9b599968c82a95f4d944e9b345`. `font-src 'self'` is
+  enough; no CDN. The fallback stack is the system UI fonts.
+- **Views**: hero with three step cards and three figures; library cards; player with outcome badge, controls bar,
+  "Item n of N" and a native `<progress>`; tool cards, question, answer and stopped notices; cite chips; a sticky
+  evidence table with a cited cell marked by fill, bold text, underline and outline (not colour alone); status badges carry
+  a shape (check, triangle, cross, dot) beside the word; run explorer with fact cards and the scale chart. Skeletons for
+  loading, `StateCard` for empty and error states (error: `role="alert"` and "Try again"). The badge "Synthetic data,
+  recorded" is in the header on every screen and on the player.
+- **Chart**: one hue, a track behind each bar, and the value written at the end of each bar, so no meaning rests on colour.
+- **Motion**: a 220 ms rise on new thread items, button press and colour transitions, a loading shimmer. All of it is
+  off under `prefers-reduced-motion` (a global rule in `index.css`; `e2e/theme.spec.ts` checks every element).
+- **Layout**: content is centred at a 90rem maximum. The root font size is `clamp(16px, 0.5vw + 9.6px, 20px)`: 16 px at
+  1280 and below, about 19 px at 1920, so a wide screen is filled by scale and not by empty margin. At 390 px the header
+  has three rows (name, badge, navigation and theme) and the screens keep the tabs.
+- **Contrast**: `src/lib/contrast.test.ts` checks 27 token pairs in each theme (4.5:1 for text, 3:1 for UI parts, the
+  focus ring, control borders and chart bars). Axe (zero serious or critical) runs in both themes at 1280 and 390 px on
+  the hero, the library, the player with an open card and evidence, an unsupported number, and the run explorer.
+- **No SVG or link was added to the replay path**: the brand mark is plain boxes, the chevron is a CSS border, the
+  progress bar is `<progress>`. The hostile-data tests still require no `svg`, `a`, `img` there. There is no skip link
+  for the same reason (no `href` on the page).
+- **Dependencies**: no new runtime dependency and no new dev dependency (8 runtime, as before). Reasons: tokens, themes,
+  motion and the font need CSS and one small script; the font file is a static asset.
+- **Bundle**: initial JS and CSS gzip 115.0 KB (JS 106.9, CSS 7.7, `theme-boot.js` 0.4), budget 300 KB (was 112.9 KB).
+  The font (about 47 KB, woff2) is not JS or CSS and is not in the budget; it is preloaded.
+- Tests: `src/lib/theme.test.tsx` (logic and toggle, blocked storage), `src/lib/theme-boot.test.ts`,
+  `src/lib/contrast.test.ts`, `e2e/theme.spec.ts` (axe in both themes, System and OS change, no flash, blocked storage,
+  keyboard, reduced motion, 1280 and 1920 px). `e2e/fixtures.ts` waits for finite animations before axe runs.

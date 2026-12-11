@@ -1,4 +1,5 @@
 import { StatusBadge } from "@/components/runs/status-badge";
+import { StateCard } from "@/components/ui/state-card";
 import { findingText, fmtInt, fmtText, fmtTime, outcomeInfo, truthText } from "@/lib/replay";
 import {
   dqText,
@@ -12,7 +13,7 @@ import {
 } from "@/lib/runs";
 
 const BUTTON =
-  "flex w-full min-w-0 flex-col gap-1 rounded-lg border border-border bg-card px-3 py-2 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=true]:border-primary aria-[current=true]:bg-accent";
+  "flex w-full min-w-0 flex-col gap-1 rounded-xl border border-border bg-card px-3.5 py-3 text-left text-sm shadow-card transition-[border-color,background-color,box-shadow] hover:border-border-strong hover:shadow-raised active:bg-secondary aria-[current=true]:border-primary aria-[current=true]:bg-accent";
 
 function lines(group: Group, row: Run): [string, string] {
   if (group === "e1") {
@@ -43,12 +44,14 @@ export function RunList({
   onOpen: (id: string) => void;
 }) {
   if (rows.length === 0) {
-    return <p className="text-sm text-muted-foreground">No runs in this group.</p>;
+    return (
+      <StateCard title="No runs in this group.">Nothing was recorded for this group.</StateCard>
+    );
   }
   return (
     <ul
       aria-label={`${GROUP_LABEL[group]} list`}
-      className="max-h-[50vh] space-y-2 overflow-y-auto pr-1 md:max-h-[calc(100vh-18rem)]"
+      className="max-h-[50vh] space-y-2.5 overflow-y-auto p-1 md:max-h-[calc(100vh-19rem)]"
     >
       {rows.map((row) => {
         const id = fmtText(row.id);
@@ -63,7 +66,7 @@ export function RunList({
               className={BUTTON}
             >
               <span className="flex items-start justify-between gap-2">
-                <span className="min-w-0 font-semibold break-all">{id}</span>
+                <span className="min-w-0 font-mono font-semibold break-all">{id}</span>
                 <StatusBadge info={info} />
               </span>
               <span className="break-words text-muted-foreground">{first}</span>
