@@ -17,6 +17,9 @@ replaces every occurrence with the nonce of that response. The same nonce is in 
 `style-src` of the CSP header. A page without the placeholder is served unchanged. With no
 dist, the server generates a small placeholder page.
 
+On an unhandled error Starlette sends the fixed 500 body and re-raises, so uvicorn may print a
+traceback to local stderr only, never into a body.
+
 The nonce, and the use of `style-src 'nonce-...'`, exist only here. The public edge CSP stays
 `style-src 'self'`. `'unsafe-inline'` and `'unsafe-eval'` are never sent.
 """
@@ -181,9 +184,12 @@ body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding
 """
 
 
-def _static_files(dist: Path) -> dict[str, tuple[Path, str]]:
-    """relative posix path -> (file, content type). Allowlist by extension; no symlinks."""
-    files: dict[str, tuple[Path, str]] = {}
+def _static_files(dist: Path) -> dict[str, tuple[bytes, str]]:
+    """relative posix path -> (bytes, content type). Allowlist by extension; no symlinks.
+
+    Bytes are read once here, so a symlink swapped in after start-up is never followed.
+    """
+    files: dict[str, tuple[bytes, str]] = {}
     if not dist.is_dir():
         return files
     root = dist.resolve()
@@ -193,7 +199,7 @@ def _static_files(dist: Path) -> dict[str, tuple[Path, str]]:
             continue
         if not path.resolve().is_relative_to(root):
             continue
-        files[path.relative_to(root).as_posix()] = (path, ctype)
+        files[path.relative_to(root).as_posix()] = (path.read_bytes(), ctype)  # once, at start-up
     return files
 
 
@@ -255,7 +261,7 @@ def create_app(port: int = DEFAULT_PORT, *, data: recorded.Data | None = None, d
 
     def _page(request: Request) -> Response:
         if has_dist:
-            body = files["index.html"][0].read_bytes()
+            body = files["index.html"][0]
         else:
             body = PLACEHOLDER
         nonce = request.scope["cerberus_nonce"].encode()
@@ -271,7 +277,7 @@ def create_app(port: int = DEFAULT_PORT, *, data: recorded.Data | None = None, d
             return _page(request)
         entry = files.get(path)
         if entry is not None:
-            return Response(entry[0].read_bytes(), media_type=entry[1])
+            return Response(entry[0], media_type=entry[1])
         if "." not in path.rsplit("/", 1)[-1]:  # a client route of the single page app
             return _page(request)
         return _answer(404, NOT_FOUND)

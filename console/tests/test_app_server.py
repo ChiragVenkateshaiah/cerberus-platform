@@ -490,3 +490,20 @@ def test_a_real_socket_is_bound_to_loopback_and_guards_host(store, tmp_path):
     finally:
         srv.should_exit = True
         thread.join(timeout=10)
+
+
+def test_static_bytes_are_read_once_at_startup(store, tmp_path):
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<meta content=__CSP_NONCE__>")
+    (dist / "app.js").write_text("ok")
+    secret = tmp_path / "secret.js"
+    secret.write_text("LEAK")
+    app = create_app(PORT, data=store, dist=dist)
+    (dist / "app.js").unlink()
+    (dist / "app.js").symlink_to(secret)  # swapped after start-up
+    (dist / "index.html").unlink()
+    c = TestClient(app, base_url=BASE, raise_server_exceptions=False)
+    assert c.get("/app.js").content == b"ok"
+    page = c.get("/")
+    assert page.status_code == 200 and nonce_of(page) in page.text

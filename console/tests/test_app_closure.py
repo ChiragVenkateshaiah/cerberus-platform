@@ -106,3 +106,39 @@ def test_the_checker_finds_a_frozen_import_and_a_chain(tmp_path):
     assert closure([app / "direct.py"], roots) & frozen
     assert closure([app / "hop.py"], roots) & frozen
     assert not closure([app / "clean.py"], roots) & frozen
+
+
+def test_no_dynamic_imports_in_the_app():
+    for path in APP.rglob("*.py"):
+        tree = ast.parse(path.read_text())
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import | ast.ImportFrom):
+                names = [a.name for a in node.names] + [getattr(node, "module", None) or ""]
+                assert not any(n.split(".")[0] == "importlib" for n in names), path
+            if isinstance(node, ast.Name):
+                assert node.id != "__import__", path
+            if isinstance(node, ast.Attribute):
+                assert node.attr != "import_module", path
+
+
+def test_create_app_opens_nothing_under_agents_triage(monkeypatch):
+    import pytest
+
+    pytest.importorskip("fastapi")
+    from cerberus_app.server import create_app
+
+    triage = (REPO / "agents" / "triage").resolve()
+    opened = []
+
+    def watch(original):
+        def wrapper(self, *args, **kwargs):
+            opened.append(Path(self).resolve())
+            return original(self, *args, **kwargs)
+
+        return wrapper
+
+    for name in ("read_bytes", "read_text", "open"):
+        monkeypatch.setattr(Path, name, watch(getattr(Path, name)))
+    create_app(8765)
+    assert opened  # the watch works: the data file was read
+    assert not [p for p in opened if p.is_relative_to(triage)]
