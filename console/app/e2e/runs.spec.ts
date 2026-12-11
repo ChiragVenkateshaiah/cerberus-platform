@@ -226,6 +226,7 @@ test("a failed /api/runs shows the fixed message", async ({ page, guard }) => {
   guard.allowCsp = true; // the 500 logs one console error on purpose
   await page.route("**/api/runs", (route) => route.fulfill({ status: 500, json: { ok: false } }));
   await page.goto("/#/runs");
-  await expect(page.getByRole("alert")).toHaveText("The recorded data did not load.");
+  await expect(page.getByRole("alert")).toContainText("The recorded data did not load.");
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await expectAxeClean(page);
 });
