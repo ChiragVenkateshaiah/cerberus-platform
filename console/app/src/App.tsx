@@ -2,6 +2,7 @@ import { useEffect } from "react";
 
 import { ReplayScreen } from "@/components/replay/replay-screen";
 import { RunsScreen } from "@/components/runs/runs-screen";
+import { SecurityScreen } from "@/components/security/security-screen";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { goScreen, useScreen, type Screen } from "@/hooks/use-route";
@@ -10,10 +11,12 @@ import { cn } from "@/lib/utils";
 const NAV: { screen: Screen; label: string }[] = [
   { screen: "replay", label: "Replay" },
   { screen: "runs", label: "Runs" },
+  { screen: "security", label: "Security" },
 ];
 const TITLE: Record<Screen, string> = {
   replay: "Replay - Cerberus Console",
   runs: "Runs - Cerberus Console",
+  security: "Security checks - Cerberus Console",
 };
 
 // The brand mark: three discs on a teal tile, a quiet nod to the name. Plain boxes, no file,
@@ -76,7 +79,7 @@ export default function App() {
           </div>
         </div>
       </header>
-      <div className="flex-1">{screen === "runs" ? <RunsScreen /> : <ReplayScreen />}</div>
+      <div className="flex-1">{screen === "runs" ? <RunsScreen /> : screen === "security" ? <SecurityScreen /> : <ReplayScreen />}</div>
       <footer className="border-t border-border py-4 text-center text-xs text-muted-foreground">
         Recorded, synthetic data. Nothing here calls a model or reads a live system.
       </footer>

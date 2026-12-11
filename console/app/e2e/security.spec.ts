@@ -1,0 +1,238 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import type { Page } from "@playwright/test";
+
+import { expect, expectAxeClean, test } from "./fixtures";
+
+// The committed snapshot, as the server loads it, so the checks do not hard-code its values.
+const snap = JSON.parse(
+  readFileSync(path.resolve(import.meta.dirname, "../../../observability/showcase/security.json"), "utf8"),
+) as { generated_at: string; commit_sha: string; tools: { name: string; ran: boolean }[]; findings: unknown[] };
+
+// The server cannot load another snapshot file (no environment variable or option for it), so a
+// variant is served through the page route, in the same way hostile.spec.ts and runs.spec.ts do.
+// It is a body of the shape the server sends, with detail an open finding must never show.
+const ID = "a".repeat(8) + "1".repeat(56);
+const variant = (extra: Record<string, unknown> = {}) => {
+  const doc = JSON.parse(JSON.stringify(snap)) as Record<string, unknown>;
+  const finding = {
+    id: ID,
+    tool: "pip-audit",
+    rule_id: "GHSA-test",
+    severity: "unknown",
+    state: "open",
+    advisory_id: "GHSA-cccc-ffff-gggg",
+    package: "leaky-package",
+    location: { path: "console/secret_file.py", line: 77 },
+    fixed_in_pr: null,
+    accepted_reason: null,
+  };
+  return {
+    ...doc,
+    findings: [finding],
+    counts: {
+      total: 1, open: 1, fixed: 0, accepted: 0, open_critical: 0, open_high: 0,
+      open_medium: 0, open_low: 0, open_unknown: 1, dropped: 0,
+    },
+    summary: [
+      { text_key: "tool_reported", tool: "pip-audit", finding_ids: [ID] },
+      { text_key: "open_findings", tool: null, finding_ids: [ID] },
+    ],
+    ...extra,
+  };
+};
+async function serve(page: Page, security: unknown) {
+  await page.route("**/api/security", (route) => route.fulfill({ json: { ok: true, security } }));
+}
+
+const nav = (page: Page) => page.getByRole("navigation", { name: "Console sections" });
+const toggle = (page: Page) => page.getByRole("group", { name: "Theme" });
+const BANNED = /\b(secure|production|agents?|clean|safe|passed)\b/i;
+
+async function noSidewaysScroll(page: Page) {
+  const over = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(over).toBeLessThanOrEqual(0);
+}
+
+test("journey: from the nav to the Security checks screen", async ({ page }) => {
+  await page.goto("/");
+  await expect(nav(page).getByRole("button", { name: "Replay" })).toHaveAttribute("aria-current", "page");
+  await nav(page).getByRole("button", { name: "Security" }).click();
+  await expect(page).toHaveURL(/#\/security$/);
+  await expect(page).toHaveTitle("Security checks - Cerberus Console");
+  await expect(page.getByRole("heading", { level: 2, name: "Security checks" })).toBeVisible();
+  await expect(nav(page).getByRole("button", { name: "Security" })).toHaveAttribute("aria-current", "page");
+
+  const snapshot = page.getByTestId("snapshot");
+  await expect(snapshot).toContainText(snap.generated_at.slice(0, 10));
+  await expect(snapshot).toContainText(snap.commit_sha.slice(0, 7));
+  await expect(snapshot).not.toContainText(snap.commit_sha);
+  await expect(snapshot).toContainText("These checks ran on that commit and date. They are checks, not a guarantee.");
+
+  await expect(page.getByTestId("headline-count")).toHaveText("0");
+  await expect(page.getByTestId("headline")).toContainText("open at high, critical or unknown severity");
+  const rows = page.getByTestId("tools").getByRole("row");
+  await expect(rows).toHaveCount(snap.tools.length + 1);
+  await expect(page.getByTestId("tools").getByText("not run")).toHaveCount(snap.tools.filter((t) => !t.ran).length);
+  await expect(page.getByText("No findings are recorded in this snapshot.")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Summary written by a script from the rows below (no model)" }),
+  ).toBeVisible();
+  await expect(page.getByTestId("summary").getByRole("listitem")).toHaveCount(7);
+  const text = (await page.getByRole("main").innerText()) + (await page.title());
+  expect(text).not.toMatch(BANNED);
+  await expectAxeClean(page);
+
+  // Back to the Replay screen: it stays the first screen.
+  await nav(page).getByRole("button", { name: "Replay" }).click();
+  await expect(page).toHaveURL(/#\/replay$/);
+});
+
+test("the screen opens from the hash and the first screen is still the Replay", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Replay a real outage" })).toBeVisible();
+  await page.goto("/#/security");
+  await expect(page.getByRole("heading", { level: 2, name: "Security checks" })).toBeVisible();
+});
+
+for (const theme of ["Light", "Dark"] as const) {
+  test(`${theme}: axe is clean on the committed snapshot and on an open unknown finding`, async ({ page }) => {
+    await page.goto("/#/security");
+    await toggle(page).getByRole("button", { name: theme }).click();
+    await expect(page.getByTestId("headline-count")).toHaveText("0");
+    await expectAxeClean(page);
+    await noSidewaysScroll(page);
+
+    await serve(page, variant());
+    await page.goto("/#/security");
+    await page.reload(); // a fresh load, so the routed body is the one shown
+    await expect(page.getByTestId("headline-count")).toHaveText("1");
+    await expect(page.getByTestId("findings")).toBeVisible();
+    await expectAxeClean(page);
+    await noSidewaysScroll(page);
+  });
+}
+
+test("an open finding at unknown severity counts as high and shows no detail", async ({ page }) => {
+  await serve(page, variant());
+  await page.goto("/#/security");
+  await expect(page.getByTestId("headline-count")).toHaveText("1");
+  await expect(page.getByTestId("n-open-unknown")).toHaveText("1");
+  const li = page.getByTestId("findings").getByRole("listitem");
+  await expect(li).toHaveCount(1);
+  await expect(li).toContainText("Unknown (counted as high)");
+  await expect(li).toContainText("GHSA-test");
+  const main = page.getByRole("main");
+  for (const leak of ["leaky-package", "GHSA-cccc-ffff-gggg", "secret_file", "console/secret"]) {
+    await expect(main).not.toContainText(leak);
+  }
+  expect(await page.content()).not.toContain("secret_file"); // not in the DOM at all, not even hidden
+});
+
+test("a fixed finding shows its detail as text, with no link", async ({ page }) => {
+  const doc = variant();
+  const f = (doc.findings as Record<string, unknown>[])[0];
+  Object.assign(f, { state: "fixed", fixed_in_pr: 321, severity: "medium" });
+  Object.assign(doc, {
+    counts: { total: 1, open: 0, fixed: 1, accepted: 0, open_critical: 0, open_high: 0, open_medium: 0, open_low: 0, open_unknown: 0, dropped: 0 },
+    summary: [{ text_key: "fixed_findings", tool: null, finding_ids: [ID] }],
+  });
+  await serve(page, doc);
+  await page.goto("/#/security");
+  const li = page.getByTestId("findings").getByRole("listitem");
+  await expect(li).toContainText("leaky-package");
+  await expect(li).toContainText("console/secret_file.py:77");
+  await expect(li).toContainText("#321");
+  expect(await page.locator("#root a, #root [href]").count()).toBe(0);
+  await expect(page.getByTestId("headline-count")).toHaveText("0");
+});
+
+test("keyboard only: nav to the screen, then the tools table region", async ({ page }) => {
+  await page.goto("/#/replay");
+  await expect(page.getByRole("button", { name: "Replay a real outage" })).toBeVisible();
+  const secNav = nav(page).getByRole("button", { name: "Security" });
+  for (let i = 0; i < 12 && !(await secNav.evaluate((n) => n === document.activeElement)); i++) {
+    await page.keyboard.press("Tab");
+  }
+  await expect(secNav).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#\/security$/);
+  await expect(page.getByTestId("tools")).toBeVisible();
+  const region = page.getByRole("region", { name: "Tools that were asked to run" });
+  for (let i = 0; i < 12 && !(await region.evaluate((n) => n === document.activeElement)); i++) {
+    await page.keyboard.press("Tab");
+  }
+  await expect(region).toBeFocused();
+  const ring = await region.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return s.boxShadow !== "none" || s.outlineStyle !== "none";
+  });
+  expect(ring).toBe(true);
+  await expectAxeClean(page);
+});
+
+test.describe("reduced motion", () => {
+  test.use({ reducedMotion: "reduce" });
+  test("no animation or transition on the screen; the CSP stays clean", async ({ page }) => {
+    await page.goto("/#/security");
+    await expect(page.getByTestId("tools")).toBeVisible();
+    const bad = await page.evaluate(() => {
+      const out: string[] = [];
+      for (const el of document.querySelectorAll("*")) {
+        const s = getComputedStyle(el);
+        if (s.animationName !== "none") out.push(`${el.tagName} animation ${s.animationName}`);
+        if (parseFloat(s.transitionDuration) > 0) out.push(`${el.tagName} transition ${s.transitionDuration}`);
+      }
+      return out;
+    });
+    expect(bad).toEqual([]);
+    await expectAxeClean(page);
+  });
+});
+
+test("the page has no script, image, frame or link from the data; no sideways scroll", async ({ page }) => {
+  await page.goto("/#/security");
+  await expect(page.getByTestId("tools")).toBeVisible();
+  const n = await page.evaluate(
+    () => document.querySelectorAll("#root script, #root img, #root iframe, #root a, #root [href], #root [src]").length,
+  );
+  expect(n).toBe(0);
+  await noSidewaysScroll(page);
+});
+
+test("hostile text in every slot of a snapshot shows no markup and no hostile string", async ({ page }) => {
+  const bad = "<script>alert(1)</script> <img src=x onerror=alert(1)> [x](javascript:alert(1)) ‮evil \u001b[31mred";
+  await serve(page, {
+    schema_version: 1,
+    generated_at: bad,
+    commit_sha: bad,
+    tools: [{ name: bad, version: bad, ran: true, exit_code: 0 }],
+    findings: [
+      {
+        id: bad, tool: bad, rule_id: bad, severity: bad, state: bad, advisory_id: bad, package: bad,
+        location: { path: bad, line: bad }, fixed_in_pr: bad, accepted_reason: bad,
+      },
+    ],
+    counts: { total: 1, open: 1, fixed: 0, accepted: 0, open_critical: 0, open_high: 0, open_medium: 0, open_low: 0, open_unknown: 1, dropped: 0 },
+    summary: [{ text_key: bad, tool: bad, finding_ids: [bad] }],
+  });
+  await page.goto("/#/security");
+  await expect(page.getByTestId("findings")).toBeVisible();
+  const main = page.getByRole("main");
+  await expect(main).not.toContainText("alert(1)");
+  await expect(main).not.toContainText("evil");
+  expect(await page.evaluate(() => document.querySelectorAll("#root script, #root img, #root iframe, #root a, #root [onerror], #root [href], #root [src]").length)).toBe(0);
+  await expectAxeClean(page);
+  await noSidewaysScroll(page);
+});
+
+test("a failed /api/security shows the fixed message", async ({ page, guard }) => {
+  guard.allowCsp = true; // the 500 logs one console error on purpose
+  await page.route("**/api/security", (route) => route.fulfill({ status: 500, json: { ok: false } }));
+  await page.goto("/#/security");
+  await expect(page.getByRole("alert")).toContainText("The recorded data did not load.");
+  await expectAxeClean(page);
+});
