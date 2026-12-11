@@ -60,7 +60,7 @@ jobs:
       run:
         working-directory: terraform/envs/dev-standing
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -71,7 +71,7 @@ jobs:
       # (2026-08-17) by guessing version numbers instead of verifying them;
       # setup-terraform resolves latest stable itself rather than a guess
       # going stale in this file.
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
 
       # module.lambda_ingestion's archive_file data source needs a real,
       # already-populated build/layer/python directory on disk -- it's
@@ -80,7 +80,7 @@ jobs:
       # runner, same as any new machine -- discovered live 2026-08-21 on a
       # second dev machine) has none. Runs before `terraform init` for the
       # same reason it had to run by hand there first.
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
