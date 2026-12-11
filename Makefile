@@ -260,6 +260,22 @@ status: ## READ-ONLY, owner-run: pipeline status from AMP + Step Functions + Ath
 	@CERBERUS_AMP_QUERY_URL="$${AMP_QUERY_URL:-$${CERBERUS_AMP_QUERY_URL:-$$(timeout 30 $(TF_BIN) -chdir=$(TF_STANDING_DIR) output -raw prometheus_endpoint 2>/dev/null || true)}}" \
 	  $(MAKE) --no-print-directory cerberus CMD=status
 
+# 21.2 (ADR 0037): the local app server. FastAPI and uvicorn install into .venv-app from the
+# hash-pinned console/requirements-app*.txt with --require-hashes. Outside the existing
+# requirements files, so verify and the other CI jobs never need them.
+APP_VENV := .venv-app
+
+.PHONY: app app-test
+app: ## OFFLINE, local only: serve the local app on http://127.0.0.1:8765/ with recorded data, read only (PORT=8765; installs hash-pinned deps into .venv-app)
+	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
+	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt
+	cd console && ../$(APP_VENV)/bin/python -m cerberus_app --port $${PORT:-8765}
+
+app-test: ## OFFLINE: the local app server tests (headers, Host, Origin, ids, bind, hostile corpus, freeze closure) with the hash-pinned test deps
+	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
+	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app-test.txt
+	cd console && CERBERUS_REQUIRE_APP=1 ../$(APP_VENV)/bin/python -m pytest -q tests/test_app_server.py tests/test_app_closure.py
+
 .PHONY: console-site console-site-preview console-site-publish
 console-site: ## build the public landing page into console/site-dist (one same-origin script for the live dashboard link; no AWS; ADR 0024)
 	cd console && rm -rf site-dist && uv run --no-project --python 3.12 python -m cerberus_landing build --out site-dist

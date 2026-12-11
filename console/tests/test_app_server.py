@@ -1,0 +1,492 @@
+"""The local app server (ADR 0037; step 21.2): headers, Host and Origin, ids, bind, hostile input.
+
+Needs FastAPI (console/requirements-app-test.txt). Without it the tests skip, so `make verify`
+works on a machine that has not installed it. CI sets CERBERUS_REQUIRE_APP=1, and then a missing
+FastAPI is a failure, not a skip.
+"""
+
+import http.client
+import json
+import os
+import socket
+import threading
+import time
+from urllib.parse import quote
+
+import hostile
+import pytest
+
+if os.environ.get("CERBERUS_REQUIRE_APP"):
+    import fastapi  # noqa: F401
+else:
+    pytest.importorskip("fastapi")
+    pytest.importorskip("uvicorn")
+
+import uvicorn
+from starlette.testclient import TestClient
+
+from cerberus_app import data as recorded
+from cerberus_app import server
+from cerberus_app.server import (
+    FORBIDDEN,
+    NOT_ALLOWED,
+    NOT_FOUND,
+    REFUSED,
+    UNAVAILABLE,
+    create_app,
+)
+from cerberus_app.server import _wire as wire
+
+PORT = 8765
+ALL_INTERFACES = "0.0.0." + "0"  # the address the app must refuse
+BASE = f"http://127.0.0.1:{PORT}"
+ENDPOINTS = ["/", "/api/health", "/api/runs", "/api/replay/w01", "/nope.js", "/api/nope"]
+FIXED = {wire(b) for b in (REFUSED, FORBIDDEN, NOT_FOUND, NOT_ALLOWED, UNAVAILABLE)}
+
+
+@pytest.fixture(scope="module")
+def store():
+    return recorded.load()
+
+
+@pytest.fixture()
+def client(store, tmp_path):
+    app = create_app(PORT, data=store, dist=tmp_path / "no-dist")
+    return TestClient(app, base_url=BASE, raise_server_exceptions=False)
+
+
+def csp_of(resp) -> str:
+    return resp.headers["content-security-policy"]
+
+
+def nonce_of(resp) -> str:
+    part = [p for p in csp_of(resp).split("; ") if p.startswith("style-src")][0]
+    return part.split("'nonce-")[1].rstrip("'")
+
+
+# ---- headers ----------------------------------------------------------------------------
+
+
+def check_headers(resp):
+    csp = csp_of(resp)
+    assert "'unsafe-inline'" not in csp and "'unsafe-eval'" not in csp
+    for part in (
+        "default-src 'self'",
+        "script-src 'self'",
+        "font-src 'self'",
+        "frame-ancestors 'none'",
+        "base-uri 'none'",
+        "object-src 'none'",
+    ):
+        assert part in csp
+    assert "style-src 'self' 'nonce-" in csp
+    assert resp.headers["x-content-type-options"] == "nosniff"
+    assert resp.headers["referrer-policy"] == "no-referrer"
+    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["x-frame-options"] == "DENY"
+    assert "access-control-allow-origin" not in resp.headers
+
+
+@pytest.mark.parametrize("path", ENDPOINTS)
+def test_headers_on_every_route(client, path):
+    check_headers(client.get(path))
+
+
+def test_headers_on_errors(client):
+    check_headers(client.post("/api/runs"))  # 405
+    check_headers(client.get("/api/runs/zzz"))  # 404
+    check_headers(client.get("/api/health", headers={"host": "evil.example"}))  # 400
+    check_headers(client.get("/api/health", headers={"origin": "http://evil.example"}))  # 403
+
+
+def test_headers_on_a_server_error(store, tmp_path, monkeypatch):
+    app = create_app(PORT, data=store, dist=tmp_path / "no-dist")
+    monkeypatch.setattr(type(store), "runs_body", lambda self: 1 / 0)
+    resp = TestClient(app, base_url=BASE, raise_server_exceptions=False).get("/api/runs")
+    assert resp.status_code == 500
+    assert resp.content == wire(UNAVAILABLE)
+    check_headers(resp)
+
+
+def test_head_works_and_has_headers(client):
+    resp = client.head("/api/health")
+    assert resp.status_code == 200
+    check_headers(resp)
+
+
+def test_nonce_changes_per_response_and_is_in_header_and_html(client):
+    first, second = client.get("/"), client.get("/")
+    assert nonce_of(first) != nonce_of(second)
+    for resp in (first, second):
+        nonce = nonce_of(resp)
+        assert len(nonce) >= 16
+        assert f'content="{nonce}"' in resp.text
+        assert f'<style nonce="{nonce}">' in resp.text
+        assert "__CSP_NONCE__" not in resp.text
+    assert nonce_of(client.get("/api/health")) != nonce_of(client.get("/api/health"))
+
+
+# ---- Host and Origin --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("host", [f"127.0.0.1:{PORT}", f"localhost:{PORT}", f"LOCALHOST:{PORT}"])
+def test_allowed_hosts(client, host):
+    assert client.get("/api/health", headers={"host": host}).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "host",
+    [
+        "evil.example",
+        f"evil.example:{PORT}",
+        "127.0.0.1",
+        "localhost",
+        "127.0.0.1:1",
+        f"127.0.0.1:{PORT}.evil.example",
+        f"[::1]:{PORT}",
+        f"{ALL_INTERFACES}:{PORT}",
+        f"127.0.0.1:{PORT}, evil.example",
+        f"user@127.0.0.1:{PORT}",
+        "",
+    ],
+)
+def test_wrong_host_is_a_fixed_400(client, host):
+    resp = client.get("/api/health", headers={"host": host})
+    assert resp.status_code == 400
+    assert resp.content == wire(REFUSED)
+
+
+@pytest.mark.parametrize("name", [b"host", b"origin"])
+def test_a_repeated_host_or_origin_header_is_refused(store, tmp_path, name):
+    import asyncio
+
+    app = create_app(PORT, data=store, dist=tmp_path / "no-dist")
+    good = {b"host": f"127.0.0.1:{PORT}".encode(), b"origin": BASE.encode()}[name]
+    headers = [(b"host", f"127.0.0.1:{PORT}".encode()), (name, good), (name, good)]
+    sent = []
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": "/api/health",
+        "raw_path": b"/api/health",
+        "query_string": b"",
+        "headers": headers,
+        "scheme": "http",
+        "http_version": "1.1",
+        "server": ("127.0.0.1", PORT),
+        "client": ("127.0.0.1", 1),
+        "root_path": "",
+    }
+    asyncio.run(app(scope, receive, send))
+    assert sent[0]["status"] == (400 if name == b"host" else 403)
+
+
+@pytest.mark.parametrize(
+    "origin", ["http://evil.example", "null", "https://127.0.0.1:8765", "http://127.0.0.1:1", ""]
+)
+def test_foreign_origin_is_a_fixed_403(client, origin):
+    for method in ("get", "post"):
+        resp = getattr(client, method)("/api/health", headers={"origin": origin})
+        assert resp.status_code == 403
+        assert resp.content == wire(FORBIDDEN)
+
+
+@pytest.mark.parametrize("origin", [BASE, f"http://localhost:{PORT}"])
+def test_own_origin_is_allowed_and_no_cors_headers(client, origin):
+    resp = client.get("/api/health", headers={"origin": origin})
+    assert resp.status_code == 200
+    assert not [h for h in resp.headers if h.lower().startswith("access-control-")]
+
+
+def test_preflight_gets_no_cors_answer(client):
+    resp = client.options(
+        "/api/runs",
+        headers={"origin": "http://evil.example", "access-control-request-method": "GET"},
+    )
+    assert resp.status_code == 403
+    assert not [h for h in resp.headers if h.lower().startswith("access-control-")]
+
+
+# ---- methods ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("method", ["post", "put", "delete", "patch", "options"])
+@pytest.mark.parametrize("path", ["/api/runs", "/api/replay/w01", "/api/health", "/", "/x/y"])
+def test_other_methods_give_a_fixed_405(client, method, path):
+    resp = client.request(method.upper(), path, content=b"{}")
+    assert resp.status_code == 405
+    assert resp.content == wire(NOT_ALLOWED)
+    assert resp.headers["allow"] == "GET, HEAD"
+    check_headers(resp)
+
+
+# ---- data and ids -----------------------------------------------------------------------
+
+
+def test_runs_and_replay_come_from_the_recorded_data(client, store):
+    body = client.get("/api/runs").json()
+    assert body["ok"] is True
+    assert [r["id"] for r in body["runs"]] == [r["id"] for r in store.runs]
+    assert [w["id"] for w in body["replay"]["windows"]] == list(store.windows)
+    for wid, window in store.windows.items():
+        got = client.get(f"/api/replay/{wid}").json()
+        assert got == {"ok": True, "window": window}
+    for rid in store.details:
+        assert client.get(f"/api/runs/{rid}").json()["id"] == rid
+    assert client.get("/api/health").json() == {
+        "ok": True,
+        "mode": "recorded",
+        "frontend": "placeholder",
+    }
+
+
+@pytest.mark.parametrize(
+    "ident", ["w00", "w09", "W01", "w01 ", " w01", "w01/", "w01%00", "..", "%2e%2e", "w01;x", "*"]
+)
+def test_unknown_ids_give_a_fixed_404(client, ident):
+    for prefix in ("/api/replay/", "/api/runs/"):
+        resp = client.get(prefix + quote(ident, safe=""))
+        assert resp.status_code == 404
+        assert resp.content == wire(NOT_FOUND)
+
+
+def test_a_run_id_is_not_a_window_id_and_back(client, store):
+    assert client.get(f"/api/replay/{next(iter(store.details))}").status_code == 404
+    assert client.get(f"/api/runs/{next(iter(store.windows))}").status_code == 404
+
+
+def test_data_that_fails_the_gate_stops_the_load(tmp_path, store):
+    path = tmp_path / "explorer.json"
+    doc = json.loads(recorded.DEFAULT_PATH.read_text())
+    doc["labels"]["run"] = "arn:aws:s3:::secret-bucket"
+    path.write_text(json.dumps(doc))
+    with pytest.raises(recorded.DataError) as err:
+        recorded.load(path)
+    assert "secret-bucket" not in str(err.value)
+    path.write_text("{nope")
+    with pytest.raises(recorded.DataError):
+        recorded.load(path)
+    with pytest.raises(recorded.DataError):
+        recorded.load(tmp_path / "missing.json")
+
+
+def test_loaded_data_passes_the_gate_again(store):
+    from cerberus_landing import explorer
+
+    doc = json.loads(recorded.DEFAULT_PATH.read_text())
+    explorer.gate(doc, None)
+
+
+# ---- the hostile corpus over every endpoint ---------------------------------------------
+
+
+def hostile_strings():
+    items = [s for s in hostile.DATA_STRINGS if s]
+    for argv in hostile.ARGV.values():
+        if isinstance(argv, list):
+            items += [a for a in argv if isinstance(a, str) and a]
+    out = []
+    for s in items:
+        try:
+            s.encode("utf-8")
+        except UnicodeEncodeError:
+            continue  # a lone surrogate cannot travel as UTF-8
+        out.append(s)
+    return list(dict.fromkeys(out))
+
+
+HOSTILE = hostile_strings()
+
+
+def reflects(resp, text: str) -> bool:
+    return len(text) >= 3 and text.encode("utf-8", "replace") in resp.content
+
+
+def no_leak(resp):
+    low = resp.content.lower()
+    assert b"traceback" not in low and b'file "' not in low and b"exception" not in low
+
+
+@pytest.mark.parametrize("text", HOSTILE)
+def test_hostile_path_ids(client, text):
+    for prefix in ("/api/replay/", "/api/runs/", "/"):
+        resp = client.get(prefix + quote(text, safe=""))
+        assert resp.status_code in (200, 404), (prefix, resp.status_code)
+        if resp.status_code == 404:
+            assert resp.content in FIXED
+            assert not reflects(resp, text)
+        else:  # the single page fallback: the same page whatever the path
+            assert prefix == "/" or text in (".", "..")  # "." folds to the list route
+        no_leak(resp)
+        check_headers(resp)
+
+
+@pytest.mark.parametrize("text", HOSTILE)
+def test_hostile_query_strings_change_nothing(client, text):
+    for path in ("/api/health", "/api/runs", "/api/replay/w01"):
+        base = client.get(path).content
+        resp = client.get(path + "?" + quote(text, safe="") + "=" + quote(text, safe=""))
+        assert resp.status_code == 200
+        assert resp.content == base  # the query changes nothing, so nothing is reflected
+
+
+@pytest.mark.parametrize("text", HOSTILE)
+def test_hostile_headers_get_fixed_answers(client, text):
+    safe = text.encode("latin-1", "ignore").decode("latin-1")
+    safe = "".join(c for c in safe if 32 <= ord(c) < 127)
+    if not safe:
+        pytest.skip("nothing printable survives as a header value")
+    for header, status in (("host", 400), ("origin", 403)):
+        for path in ENDPOINTS:
+            resp = client.get(path, headers={header: safe})
+            assert resp.status_code == status
+            assert resp.content in FIXED
+            assert not reflects(resp, safe)
+            check_headers(resp)
+
+
+@pytest.mark.parametrize("text", HOSTILE)
+def test_hostile_bodies_are_never_read(client, text):
+    for method in ("post", "put", "delete"):
+        resp = client.request(method.upper(), "/api/runs", content=text.encode("utf-8"))
+        assert resp.status_code == 405
+        assert resp.content == wire(NOT_ALLOWED)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/../etc/passwd",
+        "/%2e%2e/%2e%2e/etc/passwd",
+        "/..%2f..%2fetc/passwd",
+        "/api/../../etc/passwd",
+        "//etc/passwd",
+        "/static/../../../etc/passwd",
+        "/\\..\\etc\\passwd",
+        "/api/runs/../health",
+        "/index.html/../../x",
+    ],
+)
+def test_path_traversal_serves_no_file(client, path):
+    resp = client.get(path)
+    assert b"root:" not in resp.content
+    assert resp.status_code in (200, 404)
+    no_leak(resp)
+
+
+# ---- static files -----------------------------------------------------------------------
+
+
+@pytest.fixture()
+def dist_client(store, tmp_path):
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text(
+        '<!doctype html><meta name="csp-nonce" content="__CSP_NONCE__"><div id=root></div>'
+    )
+    (dist / "assets" / "app.js").write_text("console.log(1)")
+    (dist / "assets" / "app.css").write_text("body{}")
+    (dist / "assets" / "app.js.map").write_text("{}")
+    (dist / "secret.env").write_text("TOKEN=1")
+    outside = tmp_path / "outside.js"
+    outside.write_text("leak")
+    (dist / "assets" / "link.js").symlink_to(outside)
+    app = create_app(PORT, data=store, dist=dist)
+    return TestClient(app, base_url=BASE, raise_server_exceptions=False)
+
+
+def test_serves_dist_and_injects_the_nonce(dist_client):
+    resp = dist_client.get("/")
+    nonce = nonce_of(resp)
+    assert f'content="{nonce}"' in resp.text
+    assert resp.headers["content-type"].startswith("text/html")
+    assert dist_client.get("/api/health").json()["frontend"] == "dist"
+    js = dist_client.get("/assets/app.js")
+    assert js.status_code == 200 and js.headers["content-type"].startswith("text/javascript")
+    check_headers(js)
+    assert dist_client.get("/assets/app.css").status_code == 200
+
+
+def test_dist_serves_only_allowlisted_files(dist_client):
+    for path in ("/secret.env", "/assets/app.js.map", "/assets/link.js", "/assets/missing.js"):
+        resp = dist_client.get(path)
+        assert resp.status_code == 404 and resp.content == wire(NOT_FOUND)
+
+
+def test_client_routes_fall_back_to_the_page_but_api_does_not(dist_client):
+    page = dist_client.get("/replay/w01")
+    assert page.status_code == 200 and "csp-nonce" in page.text
+    assert dist_client.get("/api/unknown").status_code == 404
+    assert dist_client.get("/api/unknown").content == wire(NOT_FOUND)
+
+
+# ---- bind -------------------------------------------------------------------------------
+
+
+def test_a_non_loopback_host_argument_is_refused(monkeypatch, capsys):
+    called = []
+    monkeypatch.setattr(uvicorn, "run", lambda *a, **k: called.append(k))
+    for host in (ALL_INTERFACES, "::", "", "localhost", "192.168.1.5", "127.0.0.2"):
+        assert server.main(["--host", host]) == 2
+    assert not called
+    assert ALL_INTERFACES not in capsys.readouterr().err  # the refusal does not echo input
+
+
+def test_a_bad_port_is_refused(monkeypatch):
+    monkeypatch.setattr(uvicorn, "run", lambda *a, **k: pytest.fail("must not boot"))
+    for port in ("0", "-1", "65536", "x", ""):
+        assert server.main(["--port", port]) == 2
+
+
+def test_main_binds_loopback_only(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(uvicorn, "run", lambda app, **k: seen.update(k))
+    assert server.main(["--port", "9123"]) == 0
+    assert seen["host"] == "127.0.0.1" and seen["port"] == 9123
+    assert seen["proxy_headers"] is False and seen["ws"] == "none"
+    seen.clear()
+    assert server.main([]) == 0
+    assert seen["host"] == "127.0.0.1" and seen["port"] == server.DEFAULT_PORT
+
+
+def test_a_real_socket_is_bound_to_loopback_and_guards_host(store, tmp_path):
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    app = create_app(port, data=store, dist=tmp_path / "no-dist")
+    config = uvicorn.Config(
+        app, host=server.HOST, port=port, log_level="warning", proxy_headers=False, ws="none"
+    )
+    srv = uvicorn.Server(config)
+    thread = threading.Thread(target=srv.run, daemon=True)
+    thread.start()
+    try:
+        deadline = time.time() + 10
+        while not srv.started and time.time() < deadline:
+            time.sleep(0.05)
+        assert srv.started
+        bound = srv.servers[0].sockets[0].getsockname()
+        assert bound[0] == "127.0.0.1"
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        conn.request("GET", "/api/health")
+        resp = conn.getresponse()
+        assert resp.status == 200
+        assert "nonce-" in resp.getheader("content-security-policy")
+        resp.read()
+        conn.putrequest("GET", "/api/health", skip_host=True)
+        conn.putheader("Host", "evil.example")
+        conn.endheaders()
+        resp = conn.getresponse()
+        assert resp.status == 400
+        assert resp.read() == wire(REFUSED)
+        conn.close()
+    finally:
+        srv.should_exit = True
+        thread.join(timeout=10)

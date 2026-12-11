@@ -1,0 +1,315 @@
+"""The local Cerberus app server (ADR 0037; step 21.2).
+
+    python -m cerberus_app [--port 8765]      (make app)
+
+Read only, recorded data only. Binds 127.0.0.1 and nothing else. GET (and HEAD) only: every
+other method gets one fixed 405. No CORS middleware. Fixed error bodies as in ADR 0024 rule 3:
+no error body holds request text, a stack trace or an exception message.
+
+Layers, outside in:
+  Guard (pure ASGI)   Host allowlist (DNS rebinding), Origin allowlist, per-response CSP nonce,
+                      security headers on EVERY response, including its own refusals and a 500.
+  FastAPI routes      /api/health, /api/runs, /api/runs/{id}, /api/replay/{id}, static files.
+
+Frontend contract: the built app lives in console/app/dist. Its index.html may hold the literal
+`__CSP_NONCE__` (for example `<meta name="csp-nonce" content="__CSP_NONCE__">`); the server
+replaces every occurrence with the nonce of that response. The same nonce is in the
+`style-src` of the CSP header. A page without the placeholder is served unchanged. With no
+dist, the server generates a small placeholder page.
+
+The nonce, and the use of `style-src 'nonce-...'`, exist only here. The public edge CSP stays
+`style-src 'self'`. `'unsafe-inline'` and `'unsafe-eval'` are never sent.
+"""
+
+import argparse
+import json
+import logging
+import secrets
+import sys
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from cerberus_app import data as recorded
+
+log = logging.getLogger(__name__)
+
+HOST = "127.0.0.1"
+DEFAULT_PORT = 8765
+DIST = Path(__file__).resolve().parents[1] / "app" / "dist"
+NONCE_PLACEHOLDER = b"__CSP_NONCE__"
+
+CSP_TEMPLATE = (
+    "default-src 'self'; script-src 'self'; style-src 'self' 'nonce-{nonce}'; "
+    "font-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; "
+    "frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
+)
+STATIC_HEADERS = (
+    (b"x-content-type-options", b"nosniff"),
+    (b"referrer-policy", b"no-referrer"),
+    (b"cache-control", b"no-store"),
+    (b"x-frame-options", b"DENY"),
+    (b"cross-origin-opener-policy", b"same-origin"),
+    (b"cross-origin-resource-policy", b"same-origin"),
+    (b"permissions-policy", b"camera=(), microphone=(), geolocation=()"),
+)
+_OWN_HEADERS = frozenset({b"content-security-policy", *(name for name, _ in STATIC_HEADERS)})
+
+# Fixed answers (ADR 0024 rule 3). Bodies never hold request text.
+REFUSED = {"ok": False, "error": "refused", "text": "That request is not allowed."}
+FORBIDDEN = {"ok": False, "error": "forbidden", "text": "That request is not allowed."}
+NOT_FOUND = {"ok": False, "error": "not_found", "text": "Not found."}
+NOT_ALLOWED = {"ok": False, "error": "method_not_allowed", "text": "Only GET is allowed."}
+UNAVAILABLE = {"ok": False, "error": "unavailable", "text": "Not available right now."}
+
+
+def _wire(body: dict) -> bytes:
+    return json.dumps(body, ensure_ascii=True, separators=(",", ":"), allow_nan=False).encode()
+
+
+class FixedJSON(JSONResponse):
+    media_type = "application/json; charset=utf-8"
+
+    def render(self, content) -> bytes:
+        return _wire(content)
+
+
+def _answer(status: int, body: dict, **headers) -> FixedJSON:
+    return FixedJSON(body, status_code=status, headers=headers or None)
+
+
+# ---- the guard -------------------------------------------------------------------------
+
+
+class Guard:
+    """Pure ASGI wrapper around the whole app, so no response can skip a header."""
+
+    def __init__(self, app, port: int):
+        self.app = app
+        self.hosts = frozenset({f"{HOST}:{port}", f"localhost:{port}"})
+        self.origins = frozenset({f"http://{HOST}:{port}", f"http://localhost:{port}"})
+
+    @staticmethod
+    def _values(scope, name: bytes) -> list[str]:
+        return [v.decode("latin-1") for k, v in scope["headers"] if k == name]
+
+    async def __call__(self, scope, receive, send):
+        kind = scope["type"]
+        if kind == "lifespan":
+            await self.app(scope, receive, send)
+            return
+        if kind != "http":  # no websocket on this surface
+            await receive()
+            await send({"type": "websocket.close", "code": 1008})
+            return
+        nonce = secrets.token_urlsafe(16)
+        scope["cerberus_nonce"] = nonce
+        csp = CSP_TEMPLATE.format(nonce=nonce).encode()
+
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                kept = [(k, v) for k, v in message["headers"] if k.lower() not in _OWN_HEADERS]
+                message = {
+                    **message,
+                    "headers": [*kept, (b"content-security-policy", csp), *STATIC_HEADERS],
+                }
+            await send(message)
+
+        hosts = self._values(scope, b"host")
+        origins = self._values(scope, b"origin")
+        if len(hosts) != 1 or hosts[0].lower() not in self.hosts:
+            await self._refuse(400, REFUSED, send_with_headers)
+        elif origins and (len(origins) != 1 or origins[0] not in self.origins):
+            await self._refuse(403, FORBIDDEN, send_with_headers)
+        else:
+            await self.app(scope, receive, send_with_headers)
+
+    @staticmethod
+    async def _refuse(status: int, body: dict, send):
+        raw = _wire(body)
+        await send(
+            {
+                "type": "http.response.start",
+                "status": status,
+                "headers": [
+                    (b"content-type", FixedJSON.media_type.encode()),
+                    (b"content-length", str(len(raw)).encode()),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": raw})
+
+
+# ---- static files ----------------------------------------------------------------------
+
+_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".mjs": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".webmanifest": "application/manifest+json",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".ico": "image/x-icon",
+    ".woff2": "font/woff2",
+    ".woff": "font/woff",
+    ".txt": "text/plain; charset=utf-8",
+}
+
+PLACEHOLDER = b"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csp-nonce" content="__CSP_NONCE__">
+<title>Cerberus local app</title>
+<style nonce="__CSP_NONCE__">
+body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem}
+</style>
+</head>
+<body>
+<h1>Cerberus local app</h1>
+<p>The server is running on recorded data. The frontend is not built yet (console/app/dist).</p>
+<p>Read-only endpoints: /api/health, /api/runs, /api/runs/{id}, /api/replay/{id}.</p>
+</body>
+</html>
+"""
+
+
+def _static_files(dist: Path) -> dict[str, tuple[Path, str]]:
+    """relative posix path -> (file, content type). Allowlist by extension; no symlinks."""
+    files: dict[str, tuple[Path, str]] = {}
+    if not dist.is_dir():
+        return files
+    root = dist.resolve()
+    for path in sorted(root.rglob("*")):
+        ctype = _TYPES.get(path.suffix.lower())
+        if ctype is None or path.is_symlink() or not path.is_file():
+            continue
+        if not path.resolve().is_relative_to(root):
+            continue
+        files[path.relative_to(root).as_posix()] = (path, ctype)
+    return files
+
+
+# ---- the app ---------------------------------------------------------------------------
+
+
+def create_app(port: int = DEFAULT_PORT, *, data: recorded.Data | None = None, dist: Path = DIST):
+    """Build the guarded ASGI app. Loads (and gates) the recorded data when `data` is None."""
+    store = data if data is not None else recorded.load()
+    files = _static_files(dist)
+    has_dist = "index.html" in files
+    api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+    @api.exception_handler(StarletteHTTPException)
+    async def _http_error(_request: Request, exc: StarletteHTTPException):
+        if exc.status_code == 404:
+            return _answer(404, NOT_FOUND)
+        if exc.status_code == 405:
+            return _answer(405, NOT_ALLOWED, allow="GET, HEAD")
+        return _answer(400, REFUSED)
+
+    @api.exception_handler(RequestValidationError)
+    async def _invalid(_request: Request, _exc: RequestValidationError):
+        return _answer(400, REFUSED)
+
+    @api.exception_handler(Exception)
+    async def _failed(_request: Request, exc: Exception):
+        log.warning("request failed: %s", type(exc).__name__)  # the type name only
+        return _answer(500, UNAVAILABLE)
+
+    @api.api_route("/api/health", methods=["GET", "HEAD"])
+    def health():
+        return _answer(
+            200,
+            {
+                "ok": True,
+                "mode": "recorded",
+                "frontend": "dist" if has_dist else "placeholder",
+            },
+        )
+
+    @api.api_route("/api/runs", methods=["GET", "HEAD"])
+    def runs():
+        return _answer(200, store.runs_body())
+
+    @api.api_route("/api/runs/{run_id}", methods=["GET", "HEAD"])
+    def run_detail(run_id: str):
+        detail = store.details.get(run_id)  # a lookup in the loaded data, never a path or query
+        if detail is None:
+            return _answer(404, NOT_FOUND)
+        return _answer(200, {"ok": True, "id": run_id, "detail": detail})
+
+    @api.api_route("/api/replay/{window_id}", methods=["GET", "HEAD"])
+    def replay_window(window_id: str):
+        window = store.windows.get(window_id)
+        if window is None:
+            return _answer(404, NOT_FOUND)
+        return _answer(200, {"ok": True, "window": window})
+
+    def _page(request: Request) -> Response:
+        if has_dist:
+            body = files["index.html"][0].read_bytes()
+        else:
+            body = PLACEHOLDER
+        nonce = request.scope["cerberus_nonce"].encode()
+        return Response(
+            body.replace(NONCE_PLACEHOLDER, nonce), media_type="text/html; charset=utf-8"
+        )
+
+    @api.api_route("/{path:path}", methods=["GET", "HEAD"])
+    def static(path: str, request: Request):
+        if path == "api" or path.startswith("api/"):
+            return _answer(404, NOT_FOUND)
+        if path in ("", "index.html"):
+            return _page(request)
+        entry = files.get(path)
+        if entry is not None:
+            return Response(entry[0].read_bytes(), media_type=entry[1])
+        if "." not in path.rsplit("/", 1)[-1]:  # a client route of the single page app
+            return _page(request)
+        return _answer(404, NOT_FOUND)
+
+    return Guard(api, port)
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="cerberus_app", allow_abbrev=False)
+    parser.add_argument("--host", default=HOST, help="only 127.0.0.1 is accepted")
+    parser.add_argument("--port", default=str(DEFAULT_PORT))
+    args = parser.parse_args(argv)
+    if args.host != HOST:
+        print(f"Refused: the app binds {HOST} only.", file=sys.stderr)
+        return 2
+    try:
+        port = int(args.port)
+    except ValueError:
+        port = 0
+    if not 1 <= port <= 65535:
+        print("Refused: the port must be a number from 1 to 65535.", file=sys.stderr)
+        return 2
+    try:
+        app = create_app(port)
+    except recorded.DataError as exc:
+        print(f"Cannot start: {exc}", file=sys.stderr)
+        return 1
+    import uvicorn
+
+    print(f"http://{HOST}:{port}/  (recorded data, read only; Ctrl-C to stop)")
+    uvicorn.run(
+        app,
+        host=HOST,
+        port=port,
+        log_level="warning",
+        access_log=False,
+        server_header=False,
+        proxy_headers=False,
+        ws="none",
+    )
+    return 0
