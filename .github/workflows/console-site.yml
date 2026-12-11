@@ -42,7 +42,7 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Same guard as terraform-apply.yml: a re-run of an old run would
       # publish an old page over a newer one. Publish only main's head,
@@ -56,7 +56,7 @@ jobs:
           fi
           echo "publishing main's head, $head"
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -65,13 +65,13 @@ jobs:
         working-directory: console
         run: python -m cerberus_landing build --out site-dist
 
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.AWS_CI_APPLY_ROLE_ARN }}
           aws-region: us-east-1
 
       # No wrapper, so `output -raw` captures only the value.
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         with:
           terraform_wrapper: false
 
