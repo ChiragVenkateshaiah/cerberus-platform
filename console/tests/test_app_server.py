@@ -80,6 +80,8 @@ def check_headers(resp):
     ):
         assert part in csp
     assert "style-src 'self' 'nonce-" in csp
+    assert "require-trusted-types-for 'script'" in csp
+    assert "trusted-types " not in csp  # no policy allowlist: the app creates none
     assert resp.headers["x-content-type-options"] == "nosniff"
     assert resp.headers["referrer-policy"] == "no-referrer"
     assert resp.headers["cache-control"] == "no-store"

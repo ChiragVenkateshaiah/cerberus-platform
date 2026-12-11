@@ -1,4 +1,4 @@
-import { expect, readViolations, test } from "./fixtures";
+import { expect, expectAxeClean, readViolations, test } from "./fixtures";
 
 test("the CSP header carries a fresh nonce and never unsafe-inline or unsafe-eval", async ({ request }) => {
   const a = await request.get("/");
@@ -16,26 +16,18 @@ test("the CSP header carries a fresh nonce and never unsafe-inline or unsafe-eva
   expect(html).not.toMatch(/<style|<script(?![^>]*\bsrc=)/); // no inline code in the shell
 });
 
-test("Radix ScrollArea injects an inline style; the per-response nonce lets it through", async ({ page }) => {
+test("Trusted Types is enforced and the app renders with it: no violation, axe clean", async ({ page, request }) => {
+  const csp = (await request.get("/")).headers()["content-security-policy"] ?? "";
+  expect(csp).toContain("require-trusted-types-for 'script'");
+  expect(csp).not.toMatch(/(^|;\s*)trusted-types\s/); // no policy allowlist: the app creates no policy
   await page.goto("/");
   await expect(page.locator("#library-title")).toBeAttached(); // hidden on a phone, still in the DOM
-  const styles = await page.evaluate(() =>
-    [...document.querySelectorAll("style")].map((s) => ({
-      nonce: s.nonce, // the attribute is hidden after parse; the property keeps it
-      text: s.textContent ?? "",
-    })),
-  );
-  expect(styles.length).toBeGreaterThan(0);
-  const radix = styles.filter((s) => s.text.includes("data-radix-scroll-area-viewport"));
-  expect(radix.length).toBeGreaterThan(0);
-  const meta = await page.locator('meta[name="csp-nonce"]').getAttribute("content");
-  for (const s of radix) expect(s.nonce).toBe(meta);
-  // The style took effect: the viewport hides the native scrollbar.
-  const sb = await page
-    .locator("[data-radix-scroll-area-viewport]")
-    .first()
-    .evaluate((el) => getComputedStyle(el).scrollbarWidth);
-  expect(sb).toBe("none");
+  const list = page.locator("#library-title ~ div.overflow-y-auto");
+  await expect(list.locator("li").first()).toBeAttached(); // the library rendered
+  expect(await list.evaluate((el) => getComputedStyle(el).overflowY)).toBe("auto");
+  expect(await page.locator("[data-radix-scroll-area-viewport]").count()).toBe(0);
+  await page.waitForLoadState("networkidle");
+  await expectAxeClean(page);
   expect(await readViolations(page)).toEqual([]);
 });
 
@@ -51,24 +43,18 @@ test("control: an inline style without the nonce IS blocked (the listener works)
   guard.allowCsp = true; // this test caused the violation on purpose
 });
 
-test("Trusted Types: require-trusted-types-for 'script' is NOT adopted (Radix ScrollArea sets innerHTML)", async ({ page, guard }) => {
-  // The directive is added to the document response here only, as the server would add it.
-  // 21.3 finding: React 19, Radix Tabs and TanStack Query raise no violation, but Radix
-  // ScrollArea writes its <style> through innerHTML, which a Trusted Types policy blocks, and
-  // the app then does not render. So the directive is not added to the server. If this test
-  // fails because the list is empty, ScrollArea is gone: the directive can be adopted.
-  await page.route("**/", async (route) => {
-    const res = await route.fetch();
-    const csp = `${res.headers()["content-security-policy"]}; require-trusted-types-for 'script'`;
-    await route.fulfill({ response: res, headers: { ...res.headers(), "content-security-policy": csp } });
-  });
+test("control: a string write to innerHTML IS blocked by Trusted Types (the listener works)", async ({ page, guard }) => {
   await page.goto("/");
-  await page.waitForLoadState("networkidle");
+  const threw = await page.evaluate(() => {
+    try {
+      document.createElement("div").innerHTML = "<b>x</b>";
+      return false;
+    } catch {
+      return true;
+    }
+  });
+  expect(threw).toBe(true);
   const seen = await readViolations(page);
-  guard.allowCsp = true; // the violations are the result under test
-  expect(seen.length).toBeGreaterThan(0);
-  for (const v of seen) {
-    expect(v).toContain("require-trusted-types-for");
-    expect(v).toContain("data-radix-scroll-area-viewport");
-  }
+  expect(seen.some((v) => v.startsWith("require-trusted-types-for"))).toBe(true);
+  guard.allowCsp = true; // this test caused the violation on purpose
 });

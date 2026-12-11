@@ -48,7 +48,8 @@ NONCE_PLACEHOLDER = b"__CSP_NONCE__"
 CSP_TEMPLATE = (
     "default-src 'self'; script-src 'self'; style-src 'self' 'nonce-{nonce}'; "
     "font-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; "
-    "frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
+    "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; "
+    "require-trusted-types-for 'script'"
 )
 STATIC_HEADERS = (
     (b"x-content-type-options", b"nosniff"),
