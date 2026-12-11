@@ -693,9 +693,9 @@ estimate at 20.1._
 
 ---
 
-## Phase 21 — Cerberus Console local app ⬜
+## Phase 21 — Cerberus Console local app 🔨
 
-_Added 2026-12-10. ADR 0037 Accepted 2026-12-10 (owner answer "Accept"). Numbered 21 because Phases 10 to 20 keep their
+_Added 2026-12-10. In progress since 2026-12-11 (21.1 to 21.6 merged). ADR 0037 Accepted 2026-12-10 (owner answer "Accept"). Numbered 21 because Phases 10 to 20 keep their
 numbers. The plan is
 [docs/plans/2026-12-10-console-local-app.md](docs/plans/2026-12-10-console-local-app.md).
 A local React 19 and FastAPI app on 127.0.0.1 for demos and videos; the public
@@ -709,17 +709,40 @@ hours._
 - [x] 21.0 ADR 0037 and plan, Phase 21 entries, "Amended by" lines in ADR 0024,
       0035 and 0036, adr-status record (3 h; ADR 0037 Accepted 2026-12-10, #293
       and the acceptance PR)
-- [ ] 21.1 Scaffold `console/app`: lockfile, `.npmrc`, `.nvmrc`, ESLint
-      `no-danger`, source scan, Vitest, CI job, `.github/dependabot.yml` (6 h)
-- [ ] 21.2 `console/cerberus_app` FastAPI: serves `dist/`, recorded endpoints, CSP,
-      Host and Origin checks, hostile corpus, `make app` (6 h; Opus security pass)
-- [ ] 21.3 App shell and the E1 replay screen; Playwright, axe, CSP-violation
-      listener (10 h)
-- [ ] 21.4 Run explorer screen (6 h)
-- [ ] 21.5 Design pass: dark and light themes, empty and error states, video-ready
+- [x] 21.1 Scaffold `console/app`: lockfile, `.npmrc`, `.nvmrc`, ESLint
+      `no-danger`, source scan, Vitest, CI job, `.github/dependabot.yml` (6 h;
+      done 2026-12-10, #295: React 19.3.1, Vite 8.4.2, TypeScript 6.0.3, ESLint
+      9.39.5 (deprecated), Tailwind 4.3.5; setup-node pinned by SHA, Dependabot with
+      a 7-day cooldown, lockfile registry check, 300 KB gzip budget)
+- [x] 21.2 `console/cerberus_app` FastAPI: serves `dist/`, recorded endpoints, CSP,
+      Host and Origin checks, hostile corpus, `make app` (6 h; Opus security pass
+      ran: APPROVE with 7 minor findings, all applied; done 2026-12-10, #298:
+      per-response CSP nonce, hash-pinned deps, closure test, `make app-server-test`,
+      CI job `console-app-tests`)
+- [x] 21.3 App shell and the E1 replay screen; Playwright, axe, CSP-violation
+      listener (10 h; done 2026-12-10, #301: 22 Playwright tests; #302 21.3b adopted
+      Trusted Types, `require-trusted-types-for 'script'`, ScrollArea replaced by a
+      native scroll container; 8 runtime deps)
+- [x] 21.4 Run explorer screen (6 h; done 2026-12-11, #303: Replay and Runs nav, hash
+      routes, hand-built SVG scale chart, 38 Playwright tests passed on main, bundle
+      112.9 KB gzip, `make app-e2e` is local only and not in CI)
+- [x] 21.5 Design pass: dark and light themes, empty and error states, video-ready
       layout (6 h)
+      Merged 2026-12-11 (#304): tokens for both themes, a Light, Dark, System toggle with
+      no flash and no inline script (`public/theme-boot.js`), self-hosted Inter (SIL OFL),
+      skeleton, empty and error states, layout to 1920 px; 54 contrast checks, axe clean in
+      both themes at 1280 and 390 px, bundle 115 KB gzip; no new dependency
 - [ ] 21.6 `--live` read-only mode through `dispatch`, `ASIA`-only check,
       `make app-live` (6 h; Opus security pass)
+      Merged 2026-12-11 (#305): the opt-in `--live` mode (`make app-live`; refuses unless
+      the keys are `ASIA` session keys with a token and the caller is not root; reads only
+      `status` and `run <recorded id>` through `dispatch` as the console read role; a
+      gate on every result; a 30 s cache; the assumed-role session is refreshed before
+      it expires), plus `generated_from` in `/api/runs` so the run explorer shows a
+      source path only if it is listed. Opus security pass: APPROVE, one functional
+      finding (the 15-minute session) and three minor ones applied. Not ticked: the
+      first real `make app-live` run with session credentials is the owner's; it also
+      closes the live Athena cost (U) item
 - [ ] 21.7 Chat panel with SSE (10 h; **gated**: the 19.2 gate plus 20.2
       `cerberus_core`; Opus security pass)
 - [ ] 21.8 Well-Architected pass + ADR (2 h)

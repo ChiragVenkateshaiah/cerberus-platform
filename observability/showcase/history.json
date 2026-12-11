@@ -110,7 +110,7 @@
     {
       "number": 21,
       "title": "Cerberus Console local app",
-      "status": "planned"
+      "status": "in progress"
     }
   ],
   "subtasks": [
@@ -3004,12 +3004,17 @@
     {
       "id": "21.1",
       "phase": 21,
-      "title": "Scaffold `console/app`: lockfile, `.npmrc`, `.nvmrc`, ESLint `no-danger`, source scan, Vitest, CI job, `.github/dependabot.yml` (6 h)",
-      "checked": false,
+      "title": "Scaffold `console/app`: lockfile, `.npmrc`, `.nvmrc`, ESLint `no-danger`, source scan, Vitest, CI job, `.github/dependabot.yml` (6 h; done…",
+      "checked": true,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 295,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -3018,11 +3023,16 @@
       "id": "21.2",
       "phase": 21,
       "title": "`console/cerberus_app` FastAPI: serves `dist/`, recorded endpoints, CSP, Host and Origin checks, hostile corpus, `make app` (6 h; Opus…",
-      "checked": false,
+      "checked": true,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 298,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -3030,12 +3040,21 @@
     {
       "id": "21.3",
       "phase": 21,
-      "title": "App shell and the E1 replay screen; Playwright, axe, CSP-violation listener (10 h)",
-      "checked": false,
+      "title": "App shell and the E1 replay screen; Playwright, axe, CSP-violation listener (10 h; done 2026-12-10, #301: 22 Playwright tests; #302 21.3b…",
+      "checked": true,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 301,
+            "pending": true
+          },
+          {
+            "number": 302,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -3043,12 +3062,17 @@
     {
       "id": "21.4",
       "phase": 21,
-      "title": "Run explorer screen (6 h)",
-      "checked": false,
+      "title": "Run explorer screen (6 h; done 2026-12-11, #303: Replay and Runs nav, hash routes, hand-built SVG scale chart, 38 Playwright tests passed…",
+      "checked": true,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 303,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -3057,11 +3081,16 @@
       "id": "21.5",
       "phase": 21,
       "title": "Design pass: dark and light themes, empty and error states, video-ready layout (6 h)",
-      "checked": false,
+      "checked": true,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 304,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -3074,7 +3103,12 @@
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 305,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false

@@ -8,36 +8,42 @@ pointer._
 
 ## Current phase
 
-**As of 2026-12-09 (end of the day):** Phase 17 (Launch Day) is complete. Phase 18
+**As of 2026-12-11 (end of the day):** Phase 17 (Launch Day) is complete. Phase 18
 (engagement E1, RTR participant readiness, for the fictional Kelvora Digital Bank)
 is in progress: the whole E1 build is merged (18.4 generator v4, 18.5 customer root
 and the `cerberus-admin-e1` policy file, 18.6 silver, gold, data quality and
 residency check, 18.7 rules fraud API and k6 test, 18.8 triage agent PRs A, B, C1
-and step E), but none of it has run on AWS. Phase 19 (Cerberus Console v2) was
-added: ADR 0035 is Accepted (2026-12-08). Stage 1 is complete and live (19.1 ticked): the run-explorer data
-builder (19.1a, #280), the console v0.1 shell (#281), the run explorer view (#283)
-and the E1 replay player (#288). 19.3 (PWA) is built and merged (#290) and waits for
-the owner's install test before the tick. Phase 20
-(Incident Replay Lab, Platform Ops pack) was added: ADR 0036 is Accepted
-(2026-12-08, as a design decision) and the source cards are merged (#286); the
-owner's ADR 0031 D3 employment-agreement check is still pending and nothing builds
-on the cards until the owner records it. ADR 0032 amendment 2 is Accepted (2026-12-07): Amazon Ergo is a
-pre-registered second model row and the AI ceiling is $3 for 2026-12 only. The
-ingestion Lambda cap was bumped to 2027-01-31 (#289, applied by CI on 2026-12-09, the
-owner's decision). The interactive landing page (9.4, #238 and #219) is published and
-its public check passed. Phase 10 L2b is applied (#260 merged and applied 2026-12-07); the
-lineage extractor and hook (#237, #239) and the API Gateway PR #236 stay open and
-parked.
+and step E), but none of it has run on AWS. Phase 19 (Cerberus Console v2) is in
+progress: ADR 0035 is Accepted (2026-12-08), stage 1 is complete and live (19.1
+ticked), and 19.3 (PWA, #290) is merged and waits for the owner's install test before
+the tick. Phase 20 (Incident Replay Lab, Platform Ops pack) has ADR 0036 Accepted
+(2026-12-08, as a design decision) and the source cards merged (#286); the owner's ADR
+0031 D3 employment-agreement check is still pending and nothing builds on the cards
+until the owner records it. **Phase 21 (Cerberus Console local app) is in progress:**
+ADR 0037 is Accepted (2026-12-10) and steps 21.1 to 21.5 are merged (scaffold, local
+FastAPI server, E1 replay screen with Trusted Types, run explorer screen, design pass with
+dark and light themes). The app runs on 127.0.0.1 with recorded data; no live mode yet.
+21.6 (`--live` plus the `generated_from` fix) is merged (#305, Opus security pass
+APPROVE, findings applied) but not ticked: the first real `make app-live` run is the
+owner's. Open (U) items of
+ADR 0037: live Athena cost (21.6) and Playwright not yet in CI. The Ergo IAM grant
+(#292) is merged but not applied and still needs an Opus security pass. ADR 0032
+amendment 2 is Accepted (2026-12-07): Amazon Ergo is a pre-registered second model row
+and the AI ceiling is $3 for 2026-12 only. The ingestion Lambda cap was bumped to
+2027-01-31 (#289, applied by CI on 2026-12-09, the owner's decision; the date is the
+agent's default). The interactive landing page (9.4) is published. Phase 10 L2b is
+applied (#260); the lineage extractor and hook (#237, #239) and the API Gateway PR
+#236 stay open and parked.
 
 Open owner steps, in order (details in Next up): the E1 policy root paste, the
-account settings, the sealed data and snapshot, the O2 apply, the 18.6 live run,
-the 18.7 O3 run, `make triage-tools-check` and the triage dev run. PR C2 of 18.8
-(Haiku and Ergo fields, the freeze, the tag `e1-prompt-freeze`) waits for the dev
-run and the profile check. Parked under ADR 0031: 9.6, 9.7, 11.2b onward, 12, 13,
-15, 16.3 and 16.4; 15.3 is replaced by 19.1. ADR 0034 (Databricks evaluation) is
-Proposed and starts after E1-Core is published. ADRs 0001-0033, 0035 and 0036 are
-Accepted (0032 with two amendments); 0034 is Proposed. See [Phases.md](Phases.md)
-for the checklist.
+account settings and the two inference-profile checks, the sealed data and snapshot,
+the O2 apply, the 18.6 live run, the 18.7 O3 run, `make triage-tools-check`, the
+triage dev run, the 19.3 install test and a try of the local app. PR C2 of 18.8 waits
+for the dev run and the profile check. Parked under ADR 0031: 9.6, 9.7, 11.2b onward,
+12, 13, 15, 16.3 and 16.4; 15.3 is replaced by 19.1. ADR 0034 (Databricks evaluation)
+is Proposed and starts after E1-Core is published. 37 ADRs exist: 0001-0033, 0035,
+0036 and 0037 are Accepted (0032 with two amendments); 0034 is Proposed. See
+[Phases.md](Phases.md) for the checklist.
 
 **Phases 1–8 are all ✅ complete.** Phases 1–7 close the original roadmap;
 Phase 8 was added 2026-10-06 (see [Phases.md](Phases.md) for the subtask
@@ -296,8 +302,8 @@ Run `git fetch && git switch main && git pull` first; check `gh pr list`.
       Billing (about 24 hours). Raise the Budgets alert to $40. Run the two
       inference-profile checks from `ca-central-1` (`aws bedrock
       get-inference-profile`, read-only): one for Claude Haiku 4.5 (a `us.`
-      profile) and one for Amazon Ergo. Send back the ids, the routed Regions, the
-      source Region and the prices. The visitor check is done: `make console-check`
+      profile) and one for Amazon Ergo. Send the Ergo output back (id, routed
+      Regions, source Region, prices): the Ergo Opus pass waits for it. The visitor check is done: `make console-check`
       reports `enabled_users` 0.
    3. **Sealed data and snapshot.** `make rtr-sealed RUN_ID=<id> OUT=<dir>` with
       `E1_SALT` set (the salt stays out of the repo); then build the snapshot with
@@ -318,29 +324,45 @@ Run `git fetch && git switch main && git pull` first; check `gh pr list`.
    8. **Dev run.** `make triage-dev-run`: first the dry run, then a 2-window smoke,
       then 8 windows capped at $0.30 (`MAX_USD`), then `make triage-dev-report`.
       The Ergo smoke is `ROW=secondary`.
-2. **Owner check first: the 19.3 install test** (the console-site publish of #290
-   succeeded). Desktop (Chrome or Edge): open `/console/index.html`, reload once, install,
-   check the replay still works. Phone: install and check the maskable icon crop. Offline:
-   load once, go offline, reload; the shell shows the offline banner. Headers: `curl -sI`
-   the `sw.js` (no-cache, `text/javascript`, CSP) and the manifest (`application/manifest+json`).
-   If install is not offered, stop: adding `manifest-src 'self'; worker-src 'self'` is an
-   edge change that needs a decision. Report the result, then tick 19.3.
-   **Agent work, no AWS writes (one PR at a time):**
-   - **The Ergo IAM change** as its own Terraform PR with an Opus security pass, after the
-     owner sends the profile output (step 1.2). Plan: three variables off by default
-     (`ergo_inference_profile_id`, `ergo_source_region`, `ergo_routed_regions`; a `us.`
-     profile, Regions `us-*` or `ca-*` only) in `terraform/envs/customer-kelvora/`, two new
-     statements added only when enabled, the Haiku statements unchanged, offline text tests,
-     and a zero Haiku diff in `make customer-plan` when Ergo is off. Drop the row if there is
-     no `us.` profile or a route leaves `us-*` and `ca-*`.
-   - **18.8 PR C2** (Haiku and Ergo fields into `FROZEN.json`, `make
-     triage-freeze`, tag `e1-prompt-freeze`) after the dev run.
-   - **Phase 20 and 19.2:** 20.1 stays open until the owner records the employment-agreement
-     check as done with a date. 20.2 (`cerberus_core`) and 19.2 (the chat) wait for the E1
-     live report (target about 2026-12-20); do not start either before.
-   - Tick Phases.md as items merge. 9.2 close-out and the 9.4d tick after the
-     sign-in live check of the new page (needs a password; the public check is
-     done). The 10.6 live check stays open.
+   9. **19.3 install test** (the console-site publish of #290 succeeded). Desktop
+      (Chrome or Edge): open `/console/index.html`, reload once, install, check the
+      replay still works. Phone: install and check the maskable icon crop. Offline:
+      load once, go offline, reload; the shell shows the offline banner. Headers:
+      `curl -sI` the `sw.js` (no-cache, `text/javascript`, CSP) and the manifest
+      (`application/manifest+json`). If install is not offered, stop: adding
+      `manifest-src 'self'; worker-src 'self'` is an edge change that needs a
+      decision. Report the result, then tick 19.3.
+   10. **Try the local app** (Node 24 needed): `make app-install`, `make app-build`,
+      `make app`, then open http://127.0.0.1:8765/. Check the Replay and Runs screens.
+      Report what looks wrong or unclear (the design pass is merged; polish PRs use it).
+   11. **First live run (21.6):** export short-lived session credentials (`aws sts
+      get-session-token` with MFA, or SSO; keys must start `ASIA`, with a session token;
+      not the root account), then `make app-live` and open the printed address. Check that
+      `/api/runs` shows a `live` section and read `data.gold.bytes_scanned`; send back that
+      number and any "unavailable" or 503 result (counts and codes only, no values). Then
+      21.6 is ticked and the live Athena cost (U) item closes.
+2. **Agent work, no AWS writes (one PR at a time):**
+   - **21.5 design pass:** merged 2026-12-11 (#304, the agent's own dark-first palette;
+     no owner references yet). Two polish items: the hero headline is very large at 1280 px,
+     and the hero says "Nothing to install or set up", which is wrong for the local app.
+   - **21.6 `--live` mode** through `dispatch`, plus the `generated_from` fix:
+     `/api/runs` has no `generated_from`, so the React run explorer cannot check a
+     source path against it as the vanilla page does. Add the field to the endpoint
+     and show a path only if listed. The Opus security pass ran and approved.
+     Merged 2026-12-11 (#305). The owner runs it once for real (see the owner steps)
+     and sends back the `bytes_scanned` figure; then 21.6 is ticked.
+   - **The Ergo Opus security pass** on #292 (merged, not applied) after the owner sends
+     the profile output (step 1.2). Drop the row if there is no `us.` profile or a
+     route leaves `us-*` and `ca-*`. No apply before the pass.
+   - **18.8 PR C2** (Haiku and Ergo fields into `FROZEN.json`, `make triage-freeze`,
+     tag `e1-prompt-freeze`) after the dev run.
+   - **A small CI job for Playwright** (`make app-e2e` is local only today).
+   - Tick Phases.md as items merge. 9.2 close-out and the 9.4d tick after the sign-in
+     live check of the new page (needs a password). The 10.6 live check stays open.
+   **Gated:** 19.2 (chat), 20.2 (`cerberus_core`) and 21.7 (SSE chat) wait for the E1
+   live report (target about 2026-12-20); do not start any before. 20.1 stays open until
+   the owner records the employment-agreement check with a date. ADR 0034 is still
+   Proposed.
 3. **Decisions already taken (do not reopen):** Amazon Ergo is a second
    pre-registered model row, with a $3 AI ceiling for 2026-12 only (ADR 0032
    amendment 2). ADR 0035 (console v2) is Accepted with its money rule: the chat
@@ -3996,6 +4018,49 @@ except the CI apply of #289._
     (#286 had none).
 - **Not done:** every owner step in Next up; the 19.3 install test and tick; the 9.4d tick; PR C2; the Ergo IAM PR; the 10.6 live
   check; the 9.2 close-out.
+
+### 2026-12-10 and 2026-12-11
+
+_ADR 0037 and the first four steps of Phase 21 merged, plus the Ergo IAM grant. No
+AWS change was applied: #292 is merged and not applied._
+
+- **#292, Ergo IAM grant, off by default.** Variables `ergo_inference_profile_id`,
+  `ergo_source_region` and `ergo_routed_regions` in the customer root. Two statements
+  exist only when enabled; the Haiku statements are unchanged. Merged but not applied.
+  An Opus security pass is still required before the apply and waits for the owner's
+  profile output.
+- **ADR 0037 (#293 Proposed, #294 Accepted 2026-12-10).** Owner answer: Accept. A
+  local product app: React 19, Vite, TypeScript, Tailwind and shadcn/ui with Radix;
+  FastAPI on 127.0.0.1; recorded data by default and `--live` as an opt-in; the first
+  screen is the E1 replay; a per-response style nonce. It amends ADR 0024, 0035 and 0036.
+- **21.1 scaffold (#295).** `console/app` with React 19.3.1, Vite 8.4.2, TypeScript
+  6.0.3, ESLint 9.39.5 (deprecated) and Tailwind 4.3.5. Supply-chain controls: setup-node
+  pinned by SHA, Dependabot with a 7-day cooldown, a source scan, a lockfile registry
+  check and a 300 KB gzip budget. 8 runtime deps after #302.
+- **21.2 local server (#298).** `console/cerberus_app` (FastAPI): Host and Origin checks,
+  a per-response CSP nonce, hash-pinned deps and a closure test. The Opus security pass
+  returned APPROVE with 7 minor findings, all applied. `make app` and `make
+  app-server-test`; CI job `console-app-tests`.
+- **21.3 React shell and E1 replay screen (#301).** 22 Playwright tests.
+- **21.3b Trusted Types (#302).** `require-trusted-types-for 'script'` is adopted on the
+  local app; ScrollArea was replaced by a native scroll container.
+- **21.4 run explorer screen (#303).** Replay and Runs nav, hash routes, a hand-built SVG
+  scale chart. 38 Playwright tests passed on main; bundle 112.9 KB gzip. `make app-e2e`
+  is local only and not in CI.
+- **Known gap.** `/api/runs` has no `generated_from`; the fix goes into the 21.6 lane.
+- **Lanes:** 21.5 design pass merged (#304); 21.6 `--live` merged (#305); its first real run is the owner's.
+- **Findings worth remembering.**
+  - `pgrep -f` wait loops match themselves and never end (again); use a bounded loop or
+    the Monitor tool.
+  - Agents repeated their final report many times after they finished; stop them with
+    TaskStop.
+  - A PR forked before a merge conflicted on `code-ci.yml`. A DIRTY `mergeStateStatus`
+    runs no workflows at all, so CI is blocked entirely. Fix it with a merge of main, not
+    a rebase and force push.
+  - A Playwright port clash needs `E2E_PORT`.
+  - The publish workflow refuses a stale commit by design.
+- **Not done:** every owner step in Next up; the 19.3 install test and tick; PR C2; the
+  Ergo Opus pass and apply; 21.5 to 21.8; the 10.6 live check; the 9.2 close-out.
 
 ## Notes / blockers
 
