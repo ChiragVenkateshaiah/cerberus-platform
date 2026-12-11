@@ -59,7 +59,7 @@ no secrets (`playwright install --with-deps chromium`, `pip install` of
 
 ## Settled (U) items of ADR 0037 (checked 2026-12-11, Chromium 160, Playwright 1.66.0)
 
-**(a) Radix inline styles under the CSP.** Radix Tabs injects no style. Radix ScrollArea injects an
+**(a) Radix inline styles under the CSP.** Radix Tabs injects no style. Radix ScrollArea (removed in 21.3b) injected an
 inline `<style>` element (it hides the native scrollbar). Its Viewport takes a `nonce` prop (the
 Root does not); the app passes the per-response nonce read from `<meta name="csp-nonce">`
 (`src/lib/nonce.ts`, `src/components/ui/scroll-area.tsx`). Under the real server CSP
@@ -70,16 +70,19 @@ do not use them yet, so that is not measured. When one is added, check how it ta
 extend `e2e/csp.spec.ts`.
 Rule: a Radix part that injects a style must get the nonce, or it is not used.
 
-**(b) `require-trusted-types-for 'script'`.** Not adopted. With the directive on the document
-response, React 19 itself, Radix Tabs and TanStack Query raise no violation (measured with the
-library rendered as a plain `div`: 0 violations). Radix ScrollArea writes its `<style>` with
-`innerHTML`, a Trusted Types sink: the browser blocks it, React throws, and the app does not render.
-So the directive stays off. `e2e/csp.spec.ts` records this: it fails when ScrollArea is removed,
-which is the signal that the directive can be added. Option for the owner: replace ScrollArea with
-a native `overflow-y-auto` div (the library list is the only use), then add the directive in the
-server CSP in a separate small PR.
+**(b) `require-trusted-types-for 'script'`.** Adopted on 2026-12-11 (step 21.3b). The 21.3
+finding was that Radix ScrollArea writes its `<style>` with `innerHTML`, a Trusted Types sink, so
+the app did not render under the directive. The library list is now a native `overflow-y-auto`
+`div`; ScrollArea, its UI part and `src/lib/nonce.ts` are removed, and so is the
+`@radix-ui/react-scroll-area` dependency. The server CSP (`console/cerberus_app/server.py`) now
+ends with `require-trusted-types-for 'script'`; there is no `trusted-types` allowlist, because the
+app creates no policy. Proof: `e2e/csp.spec.ts` (Chromium 160, 1280 and 390 px) checks the header,
+renders the app with the directive on, and finds zero CSP or Trusted Types violations, zero console
+errors and a clean axe run. A control test shows the listener works: a string write to `innerHTML`
+throws and logs a `require-trusted-types-for` violation. The `nonce` on `style-src` stays in the
+server (React 19 and the shipped parts inject no inline style, so nothing uses it now).
 
-**Bundle budget.** Initial JS and CSS gzip: 108.0 KB (JS 103.7, CSS 4.3), against the 300 KB
+**Bundle budget.** Initial JS and CSS gzip: 103.8 KB (JS 99.7, CSS 4.1; was 108.0 KB before ScrollArea was removed), against the 300 KB
 budget. The budget stays at 300 KB; Recharts (21.4) will use most of the rest.
 
 ## Run
@@ -135,12 +138,12 @@ banned API is found. `scripts/check-lockfile.test.mjs` does the same for the loc
 | @testing-library/react, dom, jest-dom | 16.3.3, 10.4.2, 8.0.0 | Component tests. |
 | @tanstack/react-query | 5.108.7 | Installed, not used yet (ADR 0037 Decision 2). |
 | @playwright/test, @axe-core/playwright | 1.66.0, 4.14.1 | Dev only: `make app-e2e` (21.3). Browsers are not an npm download (`npx playwright install chromium`). |
-| shadcn/ui | CLI not installed | The `Button` source was written into `src/components/ui/button.tsx` in the new-york style, with `components.json`; 21.3 adds `badge`, `tabs` and `scroll-area` the same way, by hand (the Radix `nonce` change is in `scroll-area.tsx`). shadcn copies source; no shadcn package is a dependency. Later components can be added with `npx shadcn` run by the owner, then reviewed as source. |
+| shadcn/ui | CLI not installed | The `Button` source was written into `src/components/ui/button.tsx` in the new-york style, with `components.json`; 21.3 adds `badge` and `tabs` the same way, by hand (`scroll-area` was added and then removed in 21.3b, see (b)). shadcn copies source; no shadcn package is a dependency. Later components can be added with `npx shadcn` run by the owner, then reviewed as source. |
 
 Node: the machine has 24.21.0. `actions/setup-node` v7.2.0 runs on node24 and reads
 `.nvmrc` (`24`). Node 24 is an active LTS line.
 
-### Direct runtime dependencies (9 of about 12)
+### Direct runtime dependencies (8 of about 12)
 
 | Package | Reason |
 |---|---|
@@ -148,7 +151,6 @@ Node: the machine has 24.21.0. `actions/setup-node` v7.2.0 runs on node24 and re
 | @tanstack/react-query | Server state: `/api/runs` and `/api/replay/{id}` (used since 21.3). |
 | @radix-ui/react-slot | `asChild` in the shadcn Button. |
 | @radix-ui/react-tabs | The phone switch between the library and the player (keyboard and ARIA tab pattern). 21.3. |
-| @radix-ui/react-scroll-area | The scrolling library list; also the test case for the inline style and nonce. 21.3. |
 | class-variance-authority | Button and badge variants. |
 | clsx, tailwind-merge | The `cn()` class helper that shadcn parts use. |
 

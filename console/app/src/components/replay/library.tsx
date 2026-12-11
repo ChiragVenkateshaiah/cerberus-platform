@@ -1,6 +1,4 @@
 import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { cspNonce } from "@/lib/nonce";
 import { fmtText, outcomeInfo, truthText, type Win } from "@/lib/replay";
 
 const LIBRARY_LINE = "Choose a frozen window to replay. No model is called.";
@@ -22,7 +20,7 @@ export function Library({
         Incident library (synthetic)
       </h2>
       <p className="text-sm text-muted-foreground">{LIBRARY_LINE}</p>
-      <ScrollArea className="max-h-[60vh] md:max-h-[calc(100vh-14rem)]" nonce={cspNonce()}>
+      <div className="max-h-[60vh] overflow-y-auto md:max-h-[calc(100vh-14rem)]">
         <ul className="space-y-2 pr-3">
           {windows.map((win) => {
             const id = fmtText(win.id);
@@ -45,7 +43,7 @@ export function Library({
             );
           })}
         </ul>
-      </ScrollArea>
+      </div>
     </section>
   );
 }
