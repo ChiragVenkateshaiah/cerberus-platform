@@ -299,7 +299,7 @@ never fail the check. Only PRs named in Phases.md appear here.
 | 21.6 `--live` read-only mode through `dispatch`, `ASIA`-only check, `make app-live` (6 h; Opus security pass) |  | - | - | #305 (pending) | - |
 | 21.7 Chat panel with SSE (10 h; **gated**: the 19.2 gate plus 20.2 `cerberus_core`; Opus security pass) |  | - | - | - | - |
 | 21.8 Well-Architected pass + ADR (2 h) |  | - | - | - | - |
-| 21.9 Security evidence and a recorded Security checks screen (about 15 h with the 50% stop; **Proposed**: the ADR 0037 amendment of 2026-12-11… |  | [0037](adr/0037-console-local-product-app.md) Cerberus Console as a local product app: React and FastAPI on 127.0.0.1 | - | - | - |
+| 21.9 Security evidence and a Security checks screen (about 15 h; **Proposed**) About 15 h with the 50% stop. |  | [0037](adr/0037-console-local-product-app.md) Cerberus Console as a local product app: React and FastAPI on 127.0.0.1 | - | - | - |
 
 ## ADRs
 

@@ -281,10 +281,12 @@ estimates (U).
 - `SECURITY.md` waits for the owner's email.
 - SBOM, provenance and ZAP are out of scope until the Docker image exists.
 - The total is about 15 h. The 50 percent stop of ADR 0035 D6 applies: a sub-step that
-  passes 150 percent of its hours stops.
+  passes 150 percent of its hours stops for an owner decision.
 
 **D3 amended (supply chain).** New workflows pin Actions by full commit SHA. The scan is
-a CodeQL workflow plus `pip-audit`, both report-only (they do not fail the build). The
+a CodeQL workflow plus `pip-audit`, both report-only (they do not fail the build). The D3 failure gate on
+`npm audit --omit=dev --audit-level=high` and the `--require-hashes` pip install stay as
+written. Only the new CodeQL and `pip-audit` jobs are report-only. The
 existing workflows keep their current pins until the owner approves 21.9a and 21.9d.
 Private vulnerability reporting is an owner toggle in the GitHub settings, not code.
 
@@ -294,13 +296,13 @@ committed by hand. Nothing auto-commits. Fields:
 
 - `schema_version`, `generated_at`, `commit_sha` (40 hex characters).
 - `tools[]`: `name` (enum: `codeql`, `pip-audit`, `npm-audit`, `playwright-csp`),
-  `version`, `ran` (bool), `exit_code`.
-- `findings[]`:
+  `version` (at most 32 characters; pattern `^[0-9A-Za-z][0-9A-Za-z.+_~-]*$`), `ran` (bool), `exit_code`.
+- `findings[]` (at most 500 items):
   - `id`: sha256 of tool, rule and location.
   - `tool`, `rule_id` (pattern-checked), `severity` (enum).
   - `state` (enum: `open`, `fixed`, `accepted`).
   - `advisory_id`: GHSA or CVE regex only.
-  - `package`.
+  - `package` (at most 100 characters; pattern `^(@[a-z0-9][a-z0-9._-]*/)?[A-Za-z0-9][A-Za-z0-9._-]*$`).
   - `location`: `{repo-relative allowlisted path, line}`, present ONLY when `state` is
     not `open`.
   - `fixed_in_pr` (int) and `accepted_reason` (enum).
@@ -354,6 +356,9 @@ wording rules keep the claims small and true.
 - Snapshots go stale between milestones. The screen shows the date and the sha.
 - The owner's review time is shared with E1, against the Opus advice to wait.
 - The existing workflows keep their tag pins until 21.9a and 21.9d are approved.
+- CodeQL runs as a workflow, not GitHub default setup (owner choice, 2026-12-11, against
+  the Opus advice). The owner maintains the workflow file, the language list and the
+  CodeQL Action version and pin. Default setup would do these automatically.
 
 **Risks.** A scanner field that the gate cannot express leaks a path or text. Mitigated by
 the allowlist, the fixed text table and the Opus security pass at 21.9f.
@@ -363,13 +368,14 @@ screen. Other reversal triggers of the main ADR apply.
 
 ### Well-Architected
 
-| Pillar | Answer |
-|---|---|
-| Security | Evidence of controls on a public repo. No open path or line. Fixed wording. Gate fails closed |
-| Cost | $0 AWS. CI minutes for CodeQL, `pip-audit` and Playwright (U). No model cost |
-| Reliability | The snapshot is a committed file, so the screen works offline. It can go stale; date and sha show |
-| Operational Excellence | One `make security-snapshot` at milestones. Triage upkeep is the cost |
-| Performance | Small JSON, no live scan. Minor |
+| Pillar | Question it asks | Answer |
+|---|---|---|
+| Security | Can a public repo show scan results without leaking detail? | Evidence of controls on a public repo. No open path or line. Fixed wording. Gate fails closed |
+| Cost | Idle cost, CI minutes, model spend | $0 AWS. CI minutes for CodeQL, `pip-audit` and Playwright (U). No model cost |
+| Reliability | Does the screen fail on the day? | The snapshot is a committed file, so the screen works offline. It can go stale; date and sha show |
+| Performance | Load time, payload size | Small JSON, no live scan. Minor |
+| Operational Excellence | Upkeep for one person | One `make security-snapshot` at milestones. Triage upkeep is the cost |
+| Sustainability | Minor | Follows Cost |
 
 Tension: showing results (a portfolio signal) against leaking detail on a public repo.
 The rule is counts for open findings, and detail only after a fix or an accepted reason.
@@ -379,10 +385,13 @@ The rule is counts for open findings, and detail only after a fix or an accepted
 | Claim | Evidence | State on 2026-12-11 |
 |---|---|---|
 | Owner decision | An owner answer after this PR | not given |
-| Opus plan review | The 2026-12-11 outline, applied here | applied; the review text is not re-checked here (U) |
-| Code-scanning alerts visible to non-writers on a public repo | GitHub docs or a test from a non-writer account | not tested (U) |
+| Opus plan review | the plan file `docs/plans/2026-12-11-console-security-evidence.md` | (V) |
+| Code-scanning alerts visible to non-writers on a public repo | a check from a logged-out browser (21.9c) | not tested (U) |
 | CodeQL workflow with default setup OFF | repository settings and the workflow run (21.9c) | not built (U) |
 | `security.gate` fails closed | pytest with a hostile corpus (21.9f) | not built |
 | No path or line for open findings | gate test (21.9f) | not built |
 | Header and CSP test on `/api/security` | pytest (21.9f) | not built |
+| Banned words ('secure', 'production', 'clean', 'agent' for a script) and the 0-high screenshot rule | text-table test (21.9g) | not built |
 | Hours (about 15 h) | the sub-step records | estimate (U) |
+
+Plan: [docs/plans/2026-12-11-console-security-evidence.md](../plans/2026-12-11-console-security-evidence.md).

@@ -3142,7 +3142,7 @@
     {
       "id": "21.9",
       "phase": 21,
-      "title": "Security evidence and a recorded Security checks screen (about 15 h with the 50% stop; **Proposed**: the ADR 0037 amendment of 2026-12-11…",
+      "title": "Security evidence and a Security checks screen (about 15 h; **Proposed**) About 15 h with the 50% stop.",
       "checked": false,
       "links": {
         "adr": [
