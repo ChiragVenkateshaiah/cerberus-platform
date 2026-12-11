@@ -102,7 +102,7 @@ exercise-check: ## read-only preflight for an exercise: no cluster, empty dev-co
 
 # 21.1 (ADR 0037): the local React app in console/app. Needs Node 24 (console/app/.nvmrc)
 # and the network for the first install, so these are NOT in make verify; CI runs them.
-.PHONY: app-install app-test app-build
+.PHONY: app-install app-test app-build app-e2e
 app-install: ## console/app: npm ci --ignore-scripts (needs network and Node 24)
 	cd console/app && npm ci --ignore-scripts
 
@@ -111,6 +111,9 @@ app-test: ## console/app: typecheck, lint, tests (incl. source scan), lockfile c
 
 app-build: ## console/app: production build plus the 300 KB gzip bundle budget (after app-install)
 	cd console/app && npm run build
+
+app-e2e: ## LOCAL ONLY, not in CI or verify: build, then Playwright on the real local server (make app, port E2E_PORT=8791): journey, axe, keyboard, CSP, reduced motion, hostile data (after app-install; once: cd console/app && npx playwright install chromium)
+	cd console/app && npm run build && npx playwright test
 
 .PHONY: verify verify-full
 verify: ## OFFLINE, no AWS: the standard checks for a change (ruff, console/status/grafana tests, terraform fmt, console JavaScript, shell syntax, account-number scan); skips what is not on the branch
