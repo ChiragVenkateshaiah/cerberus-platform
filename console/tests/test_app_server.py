@@ -249,6 +249,20 @@ def test_runs_and_replay_come_from_the_recorded_data(client, store):
     }
 
 
+def test_runs_carry_generated_from_as_gated(client, store):
+    body = client.get("/api/runs").json()
+    doc = json.loads(recorded.DEFAULT_PATH.read_text())
+    listed = body["generated_from"]
+    assert listed == sorted(doc["generated_from"], key=lambda g: g["path"])
+    assert listed
+    for entry in listed:
+        assert set(entry) == {"path", "sha"}
+        assert all(isinstance(v, str) for v in entry.values())
+    # nothing else leaked: the top-level keys are exactly the known ones
+    assert set(body) == {"ok", "generated_at", "generated_from", "labels", "runs", "replay"}
+    assert set(body["replay"]) == {"label", "persona_label", "source_label", "windows"}
+
+
 @pytest.mark.parametrize(
     "ident", ["w00", "w09", "W01", "w01 ", " w01", "w01/", "w01%00", "..", "%2e%2e", "w01;x", "*"]
 )

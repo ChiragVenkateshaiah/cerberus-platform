@@ -2,9 +2,10 @@
 
     python -m cerberus_app [--port 8765]      (make app)
 
-Read only, recorded data only. Binds 127.0.0.1 and nothing else. GET (and HEAD) only: every
-other method gets one fixed 405. No CORS middleware. Fixed error bodies as in ADR 0024 rule 3:
-no error body holds request text, a stack trace or an exception message.
+Read only. Recorded data by default; `--live` (21.6, cerberus_app.live) adds live read-only
+answers through cerberus_console.api.dispatch. Binds 127.0.0.1 and nothing else. GET (and HEAD)
+only: every other method gets one fixed 405. No CORS middleware. Fixed error bodies as in
+ADR 0024 rule 3: no error body holds request text, a stack trace or an exception message.
 
 Layers, outside in:
   Guard (pure ASGI)   Host allowlist (DNS rebinding), Origin allowlist, per-response CSP nonce,
@@ -27,6 +28,7 @@ The nonce, and the use of `style-src 'nonce-...'`, exist only here. The public e
 import argparse
 import json
 import logging
+import os
 import secrets
 import sys
 from pathlib import Path
@@ -37,6 +39,7 @@ from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from cerberus_app import data as recorded
+from cerberus_app import live as live_mode
 
 log = logging.getLogger(__name__)
 
@@ -207,8 +210,18 @@ def _static_files(dist: Path) -> dict[str, tuple[bytes, str]]:
 # ---- the app ---------------------------------------------------------------------------
 
 
-def create_app(port: int = DEFAULT_PORT, *, data: recorded.Data | None = None, dist: Path = DIST):
-    """Build the guarded ASGI app. Loads (and gates) the recorded data when `data` is None."""
+def create_app(
+    port: int = DEFAULT_PORT,
+    *,
+    data: recorded.Data | None = None,
+    dist: Path = DIST,
+    live: live_mode.Live | None = None,
+):
+    """Build the guarded ASGI app. Loads (and gates) the recorded data when `data` is None.
+
+    `live` (a live_mode.Live) adds a `live` section to /api/runs and /api/runs/{id}. The
+    recorded data stays the base of every answer, with the same gate and the same headers.
+    """
     store = data if data is not None else recorded.load()
     files = _static_files(dist)
     has_dist = "index.html" in files
@@ -226,6 +239,11 @@ def create_app(port: int = DEFAULT_PORT, *, data: recorded.Data | None = None, d
     async def _invalid(_request: Request, _exc: RequestValidationError):
         return _answer(400, REFUSED)
 
+    @api.exception_handler(live_mode.LiveGateError)
+    async def _live_gate(_request: Request, _exc: live_mode.LiveGateError):
+        log.warning("a live result failed the gate")  # fixed text: nothing of the result
+        return _answer(503, UNAVAILABLE)
+
     @api.exception_handler(Exception)
     async def _failed(_request: Request, exc: Exception):
         log.warning("request failed: %s", type(exc).__name__)  # the type name only
@@ -237,21 +255,27 @@ def create_app(port: int = DEFAULT_PORT, *, data: recorded.Data | None = None, d
             200,
             {
                 "ok": True,
-                "mode": "recorded",
+                "mode": "live" if live is not None else "recorded",
                 "frontend": "dist" if has_dist else "placeholder",
             },
         )
 
     @api.api_route("/api/runs", methods=["GET", "HEAD"])
     def runs():
-        return _answer(200, store.runs_body())
+        body = store.runs_body()
+        if live is not None:
+            body = {**body, "live": live.status()}
+        return _answer(200, body)
 
     @api.api_route("/api/runs/{run_id}", methods=["GET", "HEAD"])
     def run_detail(run_id: str):
         detail = store.details.get(run_id)  # a lookup in the loaded data, never a path or query
         if detail is None:
             return _answer(404, NOT_FOUND)
-        return _answer(200, {"ok": True, "id": run_id, "detail": detail})
+        body = {"ok": True, "id": run_id, "detail": detail}
+        if live is not None:
+            body["live"] = live.run(run_id)  # run_id is a loaded recorded id here
+        return _answer(200, body)
 
     @api.api_route("/api/replay/{window_id}", methods=["GET", "HEAD"])
     def replay_window(window_id: str):
@@ -286,10 +310,21 @@ def create_app(port: int = DEFAULT_PORT, *, data: recorded.Data | None = None, d
     return Guard(api, port)
 
 
-def main(argv: list[str]) -> int:
+def _account_id() -> str | None:
+    value = os.environ.get("CERBERUS_ACCOUNT_ID")
+    return value if value and value.isdigit() and len(value) == 12 else None
+
+
+def main(argv: list[str], environ=None) -> int:
+    env = os.environ if environ is None else environ
     parser = argparse.ArgumentParser(prog="cerberus_app", allow_abbrev=False)
     parser.add_argument("--host", default=HOST, help="only 127.0.0.1 is accepted")
     parser.add_argument("--port", default=str(DEFAULT_PORT))
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="read live, read-only sources (needs short-lived ASIA session credentials)",
+    )
     args = parser.parse_args(argv)
     if args.host != HOST:
         print(f"Refused: the app binds {HOST} only.", file=sys.stderr)
@@ -301,14 +336,36 @@ def main(argv: list[str]) -> int:
     if not 1 <= port <= 65535:
         print("Refused: the port must be a number from 1 to 65535.", file=sys.stderr)
         return 2
+    if args.live:
+        try:
+            live_mode.check_session_credentials(env)
+        except live_mode.LiveRefused as exc:  # a fixed sentence, never a credential value
+            print(f"Refused: {exc} See console/cerberus_app/README.md.", file=sys.stderr)
+            return 2
     try:
-        app = create_app(port)
+        store = recorded.load()
+        reader = None
+        if args.live:
+            try:
+                sources = live_mode.build_sources()
+            except live_mode.LiveRefused as exc:
+                print(f"Refused: {exc}", file=sys.stderr)
+                return 2
+            except ImportError:
+                print(
+                    "Cannot start: live mode needs boto3 (make app-live installs it).",
+                    file=sys.stderr,
+                )
+                return 1
+            reader = live_mode.Live(sources, store.details, account_id=_account_id())
+        app = create_app(port, data=store, live=reader)
     except recorded.DataError as exc:
         print(f"Cannot start: {exc}", file=sys.stderr)
         return 1
     import uvicorn
 
-    print(f"http://{HOST}:{port}/  (recorded data, read only; Ctrl-C to stop)")
+    mode = "live read-only sources through dispatch" if args.live else "recorded data"
+    print(f"http://{HOST}:{port}/  ({mode}, read only; Ctrl-C to stop)")
     uvicorn.run(
         app,
         host=HOST,

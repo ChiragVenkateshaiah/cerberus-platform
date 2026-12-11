@@ -25,7 +25,7 @@ import {
   fmtFact,
   isMoneyUnit,
   kindText,
-  sourcePath,
+  listedSource,
   statusInfo,
   SYNTHETIC_LINE,
   type Group,
@@ -41,6 +41,7 @@ type Props = {
   group: Group;
   row: Run;
   runLabel: string;
+  sources: string[];
   focusHeading: boolean;
   onOpenReplay: (id: string) => void;
 };
@@ -86,10 +87,22 @@ function Head({
   );
 }
 
-function SourceLine({ group, id, what }: { group: Group; id: string; what: string }) {
+function SourceLine({
+  group,
+  id,
+  what,
+  sources,
+}: {
+  group: Group;
+  id: string;
+  what: string;
+  sources: string[];
+}) {
+  const path = listedSource(group, id, sources); // text only, never a link; null shows no path
   return (
     <p className="text-xs text-muted-foreground">
-      Source file: {sourcePath(group, id)}. {what} {SYNTHETIC_LINE}
+      {path === null ? "" : `Source: ${path}. `}
+      {what} {SYNTHETIC_LINE}
     </p>
   );
 }
@@ -100,7 +113,7 @@ export function FactsPanel(props: Props) {
   return props.group === "e1" ? <WindowFacts {...props} id={id} /> : <RunFacts {...props} id={id} />;
 }
 
-function RunFacts({ group, row, runLabel, focusHeading, id }: Props & { id: string }) {
+function RunFacts({ group, row, runLabel, sources, focusHeading, id }: Props & { id: string }) {
   const detail = useRunDetail(id);
   const label = runLabel === "" ? "synthetic" : runLabel;
   const estimated = row.cost_estimated === true;
@@ -167,12 +180,12 @@ function RunFacts({ group, row, runLabel, focusHeading, id }: Props & { id: stri
       {estimated ? (
         <p className="text-xs text-muted-foreground">Cost figures are an estimate, not a bill.</p>
       ) : null}
-      <SourceLine group={group} id={id} what="Recorded run of synthetic data." />
+      <SourceLine group={group} id={id} what="Recorded run of synthetic data." sources={sources} />
     </section>
   );
 }
 
-function WindowFacts({ row, focusHeading, onOpenReplay, id }: Props & { id: string }) {
+function WindowFacts({ row, sources, focusHeading, onOpenReplay, id }: Props & { id: string }) {
   // The summary row has no steps or answer; the full window comes from the replay endpoint.
   const replay = useReplay(id);
   const win: Win = replay.data ?? row;
@@ -239,7 +252,7 @@ function WindowFacts({ row, focusHeading, onOpenReplay, id }: Props & { id: stri
           </div>
         </>
       )}
-      <SourceLine group="e1" id={id} what="Replay of a frozen synthetic sample, no model call." />
+      <SourceLine group="e1" id={id} what="Replay of a frozen synthetic sample, no model call." sources={sources} />
       <Button variant="outline" onClick={() => onOpenReplay(id)}>
         Open replay
       </Button>

@@ -13,10 +13,21 @@ import {
   groupOfId,
   kindText,
   ladderBars,
+  listedSource,
   sourcePath,
   statusInfo,
 } from "@/lib/runs";
-import { RUNS, WINDOWS } from "@/test/windows";
+import { parseRuns } from "@/lib/api";
+import { GENERATED_FROM, runsBody, RUNS, WINDOWS } from "@/test/windows";
+
+describe("parseRuns generated_from", () => {
+  it("keeps the listed paths and ignores malformed entries", () => {
+    expect(parseRuns(runsBody()).sources).toEqual(GENERATED_FROM.map((g) => g.path));
+    const odd = { ...runsBody(), generated_from: [{ path: 1 }, null, "x", { path: "a/b.json", sha: "c" }] };
+    expect(parseRuns(odd).sources).toEqual(["a/b.json"]);
+    expect(parseRuns({ ...runsBody(), generated_from: "nope" }).sources).toEqual([]);
+  });
+});
 
 describe("text from data", () => {
   it("formats numbers without a locale", () => {
@@ -71,6 +82,14 @@ describe("groups and source", () => {
     expect(sourcePath("launch", "a-1")).toBe("observability/launch/runs/a-1/run.json");
     expect(sourcePath("e1", "w01")).toBe("agents/triage/frozen/records/w01.json");
     expect(sourcePath("scale", "../x")).toBe("Not recorded");
+  });
+  it("shows a source path only if the server lists it", () => {
+    const listed = ["observability/scale/runs/a-1.json"];
+    expect(listedSource("scale", "a-1", listed)).toBe("observability/scale/runs/a-1.json");
+    expect(listedSource("scale", "a-2", listed)).toBeNull();
+    expect(listedSource("launch", "a-1", listed)).toBeNull();
+    expect(listedSource("scale", "../x", ["Not recorded"])).toBeNull();
+    expect(listedSource("scale", "a-1", [])).toBeNull();
   });
 });
 
