@@ -92,6 +92,7 @@ export function RunsScreen() {
                       group={g}
                       row={selected}
                       runLabel={data.runLabel}
+                      sources={data.sources}
                       focusHeading={focusHeading}
                       onOpenReplay={(wid) => goReplay(wid)}
                     />

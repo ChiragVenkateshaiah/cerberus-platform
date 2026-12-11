@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "@/App";
 import hostile from "@/test/hostile.json";
-import { DETAIL, fakeFetch, RUNS, WINDOWS } from "@/test/windows";
+import { DETAIL, fakeFetch, RUNS, runsBody, WINDOWS } from "@/test/windows";
 import type { Rec } from "@/lib/replay";
 
 const SCALE = RUNS.filter((r) => r.family === "scale");
@@ -86,10 +86,33 @@ describe("facts panel", () => {
     expect(cost).toHaveTextContent(/\$0\.0868 \(estimated\)/);
     expect(cost).toHaveTextContent("Source: run detail");
     expect(within(facts).getByText("Kind").parentElement).toHaveTextContent("Source: run list");
-    expect(facts).toHaveTextContent("Source file: observability/scale/runs/exercise-20261007T145442Z.json");
+    expect(facts).toHaveTextContent("Source: observability/scale/runs/exercise-20261007T145442Z.json");
     expect(facts).toHaveTextContent("Cost figures are an estimate, not a bill.");
     expect(facts).toHaveTextContent("InvokeIngestion");
     expect(calls(stub)).toContain(`/api/runs/${ONE}`);
+  });
+
+  it("shows no source path when generated_from does not list it", async () => {
+    const base = fakeFetch(WINDOWS, RUNS, DETAIL);
+    const unlisted = (input: RequestInfo | URL) =>
+      String(input) === "/api/runs"
+        ? Promise.resolve({
+            ok: true,
+            status: 200,
+            json: () =>
+              Promise.resolve({
+                ...runsBody(WINDOWS, RUNS),
+                generated_from: [{ path: "observability/scale/runs/other.json", sha: "a".repeat(40) }],
+              }),
+          } as Response)
+        : base(input);
+    setup({ fetch: unlisted as typeof fetch });
+    fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${ONE}`) }));
+    const facts = await screen.findByTestId("facts");
+    expect(await within(facts).findByText("Checks")).toBeInTheDocument();
+    expect(facts).toHaveTextContent("Recorded run of synthetic data. Illustrative values / synthetic.");
+    expect(facts).not.toHaveTextContent("observability/scale/runs/");
+    expect(facts).not.toHaveTextContent("Source file");
   });
 
   it("opens the facts of an id in the hash and moves the tab to its group", async () => {
@@ -99,7 +122,7 @@ describe("facts panel", () => {
     expect(within(facts).getByRole("heading", { name: "w03" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^E1 windows/ })).toHaveAttribute("aria-selected", "true");
     expect(await within(facts).findByText("Truth")).toBeInTheDocument();
-    expect(facts).toHaveTextContent("Source file: agents/triage/frozen/records/w03.json");
+    expect(facts).toHaveTextContent("Source: agents/triage/frozen/records/w03.json");
     fireEvent.click(within(facts).getByRole("button", { name: "Open replay" }));
     expect(window.location.hash).toBe("#/replay/w03");
   });

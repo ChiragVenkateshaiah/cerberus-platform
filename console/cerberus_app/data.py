@@ -31,6 +31,7 @@ class Data:
     windows: dict  # window id -> E1 replay window
     replay_meta: dict
     generated_at: str
+    generated_from: tuple = ()  # {path, sha} entries, sorted by path, as gated
 
     def runs_body(self) -> dict:
         windows = [
@@ -40,6 +41,7 @@ class Data:
         return {
             "ok": True,
             "generated_at": self.generated_at,
+            "generated_from": list(self.generated_from),
             "labels": self.labels,
             "runs": list(self.runs),
             "replay": {**self.replay_meta, "windows": windows},
@@ -58,7 +60,8 @@ def load(path: Path = DEFAULT_PATH) -> Data:
         details = {k: v for k, v in doc["detail"].items() if k in run_ids}
         windows = {w["id"]: w for w in doc["replay"]["windows"]}
         meta = {k: doc["replay"][k] for k in ("label", "persona_label", "source_label")}
-        return Data(doc["labels"], runs, details, windows, meta, doc["generated_at"])
+        sources = tuple(sorted(doc["generated_from"], key=lambda g: g["path"]))
+        return Data(doc["labels"], runs, details, windows, meta, doc["generated_at"], sources)
     except DataError:
         raise
     except Exception as exc:  # fail closed: the type name only, never the message

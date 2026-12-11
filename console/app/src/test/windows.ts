@@ -7,6 +7,7 @@ import type { Rec, Win } from "@/lib/replay";
 const FILE = path.resolve(import.meta.dirname, "../../../../observability/showcase/explorer.json");
 const doc = JSON.parse(readFileSync(FILE, "utf8")) as {
   labels: Record<string, string>;
+  generated_from: { path: string; sha: string }[];
   runs: Rec[];
   detail: Record<string, unknown>;
   replay: { windows: Win[]; source_label: string };
@@ -14,6 +15,7 @@ const doc = JSON.parse(readFileSync(FILE, "utf8")) as {
 
 export const WINDOWS: Win[] = doc.replay.windows;
 export const RUNS: Rec[] = doc.runs;
+export const GENERATED_FROM = doc.generated_from;
 export const DETAIL = doc.detail;
 export const LABELS = doc.labels;
 export const SOURCE_LABEL = doc.replay.source_label;
@@ -28,6 +30,7 @@ export function win(id: string): Win {
 export function runsBody(windows: Win[] = WINDOWS, runs: Rec[] = RUNS) {
   return {
     ok: true,
+    generated_from: GENERATED_FROM,
     labels: LABELS,
     runs,
     replay: {

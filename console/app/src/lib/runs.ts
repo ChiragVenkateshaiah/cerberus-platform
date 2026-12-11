@@ -162,6 +162,12 @@ export function sourcePath(group: Group, id: string): string {
   return `agents/triage/frozen/records/${id}.json`;
 }
 
+/** The source path to show: the fixed path, only if the server lists it. Else null (no path). */
+export function listedSource(group: Group, id: string, listed: string[]): string | null {
+  const path = sourcePath(group, id);
+  return path !== NOT_RECORDED && listed.includes(path) ? path : null;
+}
+
 // ---- The scale ladder chart ----
 
 export type Bar = { id: string; events: number; seconds: number; cost: unknown; estimated: boolean };
