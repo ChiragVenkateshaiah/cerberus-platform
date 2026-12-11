@@ -1,0 +1,40 @@
+# 21.1 (ADR 0037 Decision 3): weekly, grouped. A cooldown delays a new release by
+# 7 days so a freshly published (possibly hijacked) package is not proposed at once.
+# `cooldown` is documented for version updates (checked 2026-12-11); security
+# updates ignore it.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/console/app"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      npm-all:
+        patterns: ["*"]
+  - package-ecosystem: "pip"
+    directories:
+      - "/"
+      - "/ingestion"
+      - "/ingestion/lambda"
+      - "/transform"
+      - "/transform/dbt"
+      - "/transform/dbt_rtr"
+      - "/console"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      pip-all:
+        patterns: ["*"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      actions-all:
+        patterns: ["*"]

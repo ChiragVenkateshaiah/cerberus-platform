@@ -100,6 +100,18 @@ exercise: ## one-command compute exercise: apply -> run -> collect -> destroy (o
 exercise-check: ## read-only preflight for an exercise: no cluster, empty dev-compute state, nothing running
 	orchestration/exercise.sh --check
 
+# 21.1 (ADR 0037): the local React app in console/app. Needs Node 24 (console/app/.nvmrc)
+# and the network for the first install, so these are NOT in make verify; CI runs them.
+.PHONY: app-install app-test app-build
+app-install: ## console/app: npm ci --ignore-scripts (needs network and Node 24)
+	cd console/app && npm ci --ignore-scripts
+
+app-test: ## console/app: typecheck, lint, tests (incl. source scan), lockfile check (after app-install)
+	cd console/app && npm run typecheck && npm run lint && npm test && npm run check-lockfile
+
+app-build: ## console/app: production build plus the 300 KB gzip bundle budget (after app-install)
+	cd console/app && npm run build
+
 .PHONY: verify verify-full
 verify: ## OFFLINE, no AWS: the standard checks for a change (ruff, console/status/grafana tests, terraform fmt, console JavaScript, shell syntax, account-number scan); skips what is not on the branch
 	orchestration/verify.sh
@@ -265,13 +277,13 @@ status: ## READ-ONLY, owner-run: pipeline status from AMP + Step Functions + Ath
 # requirements files, so verify and the other CI jobs never need them.
 APP_VENV := .venv-app
 
-.PHONY: app app-test
-app: ## OFFLINE, local only: serve the local app on http://127.0.0.1:8765/ with recorded data, read only (PORT=8765; installs hash-pinned deps into .venv-app)
+.PHONY: app app-server-test
+app:## OFFLINE, local only: serve the local app on http://127.0.0.1:8765/ with recorded data, read only (PORT=8765; installs hash-pinned deps into .venv-app)
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt
 	cd console && ../$(APP_VENV)/bin/python -m cerberus_app --port $${PORT:-8765}
 
-app-test: ## OFFLINE: the local app server tests (headers, Host, Origin, ids, bind, hostile corpus, freeze closure) with the hash-pinned test deps
+app-server-test: ## OFFLINE: the Python server tests, not the React app (app-test) (headers, Host, Origin, ids, bind, hostile corpus, freeze closure) with the hash-pinned test deps
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app-test.txt
 	cd console && CERBERUS_REQUIRE_APP=1 ../$(APP_VENV)/bin/python -m pytest -q tests/test_app_server.py tests/test_app_closure.py
