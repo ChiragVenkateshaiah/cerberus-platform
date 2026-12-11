@@ -40,7 +40,15 @@ from cerberus_app.server import _wire as wire
 PORT = 8765
 ALL_INTERFACES = "0.0.0." + "0"  # the address the app must refuse
 BASE = f"http://127.0.0.1:{PORT}"
-ENDPOINTS = ["/", "/api/health", "/api/runs", "/api/replay/w01", "/nope.js", "/api/nope"]
+ENDPOINTS = [
+    "/",
+    "/api/health",
+    "/api/runs",
+    "/api/replay/w01",
+    "/api/security",
+    "/nope.js",
+    "/api/nope",
+]
 FIXED = {wire(b) for b in (REFUSED, FORBIDDEN, NOT_FOUND, NOT_ALLOWED, UNAVAILABLE)}
 
 
@@ -523,3 +531,143 @@ def test_static_bytes_are_read_once_at_startup(store, tmp_path):
     assert c.get("/app.js").content == b"ok"
     page = c.get("/")
     assert page.status_code == 200 and nonce_of(page) in page.text
+
+
+# ---- /api/security (21.9f) ---------------------------------------------------------------
+
+SHA = "0123456789abcdef0123456789abcdef01234567"
+
+
+def snapshot_with(**changes):
+    from cerberus_landing import security
+
+    doc = security.build(
+        commit_sha=SHA,
+        generated_at="2026-12-11T12:00:00Z",
+        id_key=b"test-key-0123456789-0123456789-ab",
+        exits={"codeql": 0},
+        codeql=[
+            [
+                {
+                    "number": 1,
+                    "state": "open",
+                    "rule": {"id": "py/path-injection", "security_severity_level": "high"},
+                    "most_recent_instance": {"location": {"path": "console/x.py", "start_line": 3}},
+                }
+            ]
+        ],
+    )
+    doc.update(changes)
+    return doc
+
+
+def test_security_route_serves_the_gated_snapshot(client, store):
+    resp = client.get("/api/security")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == "application/json; charset=utf-8"
+    assert resp.content == wire({"ok": True, "security": store.security})
+    check_headers(resp)
+    assert client.head("/api/security").status_code == 200
+
+
+def test_security_route_is_get_only_and_id_free(client):
+    for method in ("post", "put", "patch", "delete"):
+        resp = getattr(client, method)("/api/security")
+        assert resp.status_code == 405
+        assert resp.content == wire(NOT_ALLOWED)
+        check_headers(resp)
+    # A path or query value is never read: the answer is the same with a hostile suffix or query.
+    plain = client.get("/api/security").content
+    assert client.get("/api/security?id=../../etc/passwd&x=<script>").content == plain
+    for path in ("/api/security/x", "/api/security%2f"):
+        assert client.get(path).status_code in (400, 404)
+
+
+def test_security_route_has_the_guard_checks(client):
+    bad_host = client.get("/api/security", headers={"host": "evil.example"})
+    assert bad_host.status_code == 400 and bad_host.content == wire(REFUSED)
+    check_headers(bad_host)
+    bad_origin = client.get("/api/security", headers={"origin": "http://evil.example"})
+    assert bad_origin.status_code == 403 and bad_origin.content == wire(FORBIDDEN)
+    check_headers(bad_origin)
+
+
+def test_security_route_csp_is_the_app_csp_with_a_fresh_nonce(client):
+    first, second = client.get("/api/security"), client.get("/api/security")
+    assert nonce_of(first) != nonce_of(second)
+    check_headers(first)
+
+
+def test_security_route_body_has_no_location_on_an_open_finding(tmp_path):
+    from dataclasses import replace
+
+    doc = snapshot_with()
+    assert doc["findings"][0]["state"] == "open"
+    app = create_app(PORT, data=replace(recorded.load(), security=doc), dist=tmp_path / "d")
+    body = TestClient(app, base_url=BASE).get("/api/security").json()
+    for finding in body["security"]["findings"]:
+        if finding["state"] == "open":
+            assert finding["location"] is None
+    assert "console/x.py" not in json.dumps(body)
+    assert "py/path-injection" in json.dumps(body)  # the rule id is allowed; no package or advisory
+    assert all(
+        f["package"] is None and f["advisory_id"] is None for f in body["security"]["findings"]
+    )
+
+
+def test_security_route_is_unavailable_when_nothing_is_loaded(tmp_path):
+    from dataclasses import replace
+
+    app = create_app(PORT, data=replace(recorded.load(), security=None), dist=tmp_path / "d")
+    resp = TestClient(app, base_url=BASE).get("/api/security")
+    assert resp.status_code == 503 and resp.content == wire(UNAVAILABLE)
+    check_headers(resp)
+
+
+def _write(path, doc):
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    return path
+
+
+def test_the_server_refuses_to_load_a_snapshot_that_fails_the_gate(tmp_path):
+    good = snapshot_with()
+    assert recorded.load_security(_write(tmp_path / "ok.json", good)) == good
+    hostile = {
+        "absolute path": lambda d: d["findings"][0].update(
+            state="accepted",
+            accepted_reason="dev_only",
+            location={"path": "/etc/passwd", "line": 1},
+        ),
+        "open with a location": lambda d: d["findings"][0].update(
+            location={"path": "console/x.py", "line": 1}
+        ),
+        "url": lambda d: d["findings"][0].update(package="https://evil.example"),
+        "12 digits": lambda d: d["findings"][0].update(package="123456789012"),
+        "extra field": lambda d: d["findings"][0].update(title="raw scanner text"),
+        "bad enum": lambda d: d["findings"][0].update(severity="severe"),
+        "bad sha": lambda d: d.update(commit_sha="x"),
+        "oversized": lambda d: d["findings"][0].update(package="a" * 101),
+        "script text": lambda d: d["findings"][0].update(rule_id="<script>alert(1)</script>"),
+    }
+    for name, mutate in hostile.items():
+        doc = snapshot_with()
+        mutate(doc)
+        with pytest.raises(recorded.DataError) as err:
+            recorded.load_security(_write(tmp_path / "bad.json", doc))
+        assert "passwd" not in str(err.value) and "evil" not in str(err.value), name
+    for raw in (b"", b"{", b"NaN", b"[]", b"\xff\xfe", b"x" * 300000):
+        (tmp_path / "raw.json").write_bytes(raw)
+        with pytest.raises(recorded.DataError):
+            recorded.load_security(tmp_path / "raw.json")
+    with pytest.raises(recorded.DataError):
+        recorded.load_security(tmp_path / "missing.json")
+    # The whole load stops too: no partial start.
+    with pytest.raises(recorded.DataError):
+        recorded.load(security_path=tmp_path / "missing.json")
+
+
+def test_main_exits_1_when_the_snapshot_fails_the_gate(tmp_path, monkeypatch, capsys):
+    bad = _write(tmp_path / "bad.json", {"schema_version": 1})
+    monkeypatch.setattr(recorded, "SECURITY_PATH", bad)
+    assert server.main(["--port", "8765"]) == 1
+    assert "Cannot start" in capsys.readouterr().err
