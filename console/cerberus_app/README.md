@@ -1,0 +1,81 @@
+# Cerberus local app server (ADR 0037)
+
+`python -m cerberus_app` (`make app`) serves the React app and a read-only JSON API on
+`127.0.0.1` only, from the recorded data in `observability/showcase/explorer.json`. No AWS, no
+network. The recorded data passes the explorer redaction gate at start-up (fail closed).
+
+## Live read-only mode (21.6)
+
+`python -m cerberus_app --live` (`make app-live`) adds live answers. The recorded data stays the
+base of every answer. The server adds a `live` section to two endpoints and sets `mode` to
+`"live"` in `/api/health`:
+
+| Endpoint | Live section | Console command (the one door, `cerberus_console.api.dispatch`) |
+|---|---|---|
+| `GET /api/runs` | `live`: `{available, command, data}` | `status` (Step Functions, gold freshness from Athena, AMP) |
+| `GET /api/runs/{id}` | `live`: same shape, for an id in the recorded details only | `run <id>` (record, Step Functions detail) |
+| `GET /api/replay/{id}` | none: the E1 replay is a frozen recording | none |
+
+A source that fails gives `"live": {"available": false}`. No command, SQL text or query is added
+here: the fixed commands and the fixed SQL are the ones of ADR 0024 (`FRESHNESS_SQL` in
+`cerberus_console/config.py`). No write path, no new IAM, no new AWS resource, no Terraform.
+
+### Get session credentials
+
+The server refuses to start (exit code 2, no value echoed) unless the environment holds
+short-lived session credentials: `AWS_ACCESS_KEY_ID` is `ASIA` plus 16 characters,
+`AWS_SECRET_ACCESS_KEY` is set, and `AWS_SESSION_TOKEN` is set. An `AKIA` key or a missing token
+is refused. Use one of these, then export the three variables in the same shell:
+
+```
+# With MFA (replace the placeholders; the serial is your MFA device ARN):
+aws sts get-session-token --serial-number <mfa-device-arn> --token-code <6-digit-code> \
+    --duration-seconds 3600
+
+# Or with SSO:
+aws sso login --profile <sso-profile>
+aws configure export-credentials --profile <sso-profile> --format env
+```
+
+Export `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN` from the output
+(do not paste them into a file or a shell history you keep). Then run `make app-live`. The
+server uses them only to assume the read-only role `cerberus-console-cli` (`aws.assumed_session`,
+ADR 0024 rule 7); every read uses that role's 15-minute keys. When the session expires, the live
+sections answer `available: false`; export new credentials and restart.
+
+`make app-live` installs `boto3` from the hash-pinned `console/requirements-app-live.txt`
+(same version as `make cerberus`) into `.venv-app`.
+
+### Guards
+
+- Live results pass the same kind of gate as the recorded data: every key and string must match a
+  conservative character set and the explorer text rules (no ARN, key, token, email, account id,
+  markup), the body must be finite JSON under the response cap. A failure gives the fixed 503
+  body `{"ok":false,"error":"unavailable",...}`. Nothing of the result is logged.
+- Timeout 20 s per read. A good answer is cached 30 s, a failed or timed-out answer 15 s. One
+  read at a time per key. Cache keys are the fixed `("status",)` and `("run", <loaded id>)`.
+- Same Guard as recorded mode: Host and Origin allowlists, CSP with a per-response nonce, the
+  security headers on every response, GET and HEAD only.
+- Logs hold the exception type name only, never a message, a request value or a credential.
+
+### Cost of one page load (the (U) item of ADR 0037, "live Athena read cost")
+
+Estimated from the code and the ADR 0024 price table; not measured (the owner's first
+`make app-live` run measures it: `data.gold.bytes_scanned` in `/api/runs`).
+
+- The only Athena statement is `FRESHNESS_SQL`: one query over the `$snapshots` metadata of 3
+  gold tables. Athena bills $5 per TB scanned, 10 MB minimum per query (ADR 0024, list price read
+  2026-10-27): 10 MB is 10 / 1,048,576 TB, about **$0.00005 per executed query**.
+- Caches in front of it: this server 30 s, the console reader 300 s (60 s after a failure), and
+  Athena result reuse for 5 minutes. So at most one query per 5 minutes reaches Athena, at most
+  12 an hour, about **$0.0006 an hour** at the upper bound, and **$0** for a page load that hits
+  a cache (almost all of them in a demo).
+- `GET /api/runs/{id}` runs no Athena query (`run` reads Step Functions and local records). Step
+  Functions read APIs are not billed (ADR 0024). The AMP queries of `status` are query samples
+  at $0.10 per billion (ADR 0016); ADR 0021 estimates cents a month.
+- Worst case, a hostile local loop: bounded by the caches above, not by the request rate.
+
+## Tests
+
+`make app-server-test` runs `tests/test_app_server.py`, `tests/test_app_live.py` (fake sources:
+no AWS, no network) and the closure test.

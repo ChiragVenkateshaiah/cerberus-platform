@@ -301,7 +301,7 @@ jobs:
       - name: pytest app server
         env:
           CERBERUS_REQUIRE_APP: "1"
-        run: cd console && python -m pytest -q tests/test_app_server.py tests/test_app_closure.py
+        run: cd console && python -m pytest -q tests/test_app_server.py tests/test_app_live.py tests/test_app_closure.py
 
   # 21.1 (ADR 0037 Decision 3): the local React app in console/app. The workflow-level
   # path filter above covers console/** (so console/app/**, its .nvmrc and .npmrc) and
