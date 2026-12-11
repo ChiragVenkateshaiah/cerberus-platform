@@ -146,3 +146,48 @@ make showcase-check      # fail if the committed files are stale
 
 Run `make showcase-snapshot` after a new run record is merged, and commit the
 result.
+
+## Security snapshot (`security.json`)
+
+Step 21.9f (ADR 0037 amendment). Evidence of controls on a public repository, so the file holds
+counts and fixed wording keys, not scanner text. Written by `make security-snapshot`
+(`console/cerberus_landing/security.py`) from tool result files, and committed by hand. CI never
+commits it.
+
+Fields: `schema_version`, `generated_at`, `commit_sha` (40 hex), `tools[]` (`name`: `codeql`,
+`pip-audit`, `npm-audit` or `playwright-csp`; `version`; `ran`; `exit_code`), `findings[]` (`id`
+= sha256 of tool, rule and location; `tool`; `rule_id`; `severity`; `state`; `advisory_id`, GHSA
+or CVE only; `package`; `location`; `fixed_in_pr`; `accepted_reason`), `counts`, and `summary[]`
+(`text_key` and `finding_ids`). `security-states.json` is hand-written: it marks a finding fixed
+(with a PR number) or accepted (with a reason from a fixed list).
+
+Rules, enforced by `security.gate()`. It fails closed in the generator, in `make verify` (through
+`make security-check`) and when the local app starts:
+
+- `location` (a repo-relative path and a line) exists only when the finding is fixed or accepted.
+  An open finding has `location: null`.
+- No absolute path, no URL, no 12-digit run, no scanner text. At most 500 findings, a package of
+  at most 100 characters, a version of at most 32.
+- A tool that did not run is `ran: false` with `exit_code: null`. A result is never invented.
+- Zero findings mean "the tool reported 0". Screenshots come only from a snapshot with 0 open
+  findings at severity `high` or above (and 0 `unknown`).
+
+Make the inputs by hand, then run the generator. Nothing is committed for you.
+
+```sh
+uvx pip-audit -r console/requirements-app.txt --require-hashes --no-deps --disable-pip -f json -o /tmp/pip-app.json
+(cd console/app && npm audit --json > /tmp/npm.json)
+gh api repos/<owner>/<repo>/code-scanning/alerts --paginate > /tmp/codeql.json   # optional
+echo '{"version": "1.66.0", "exit_code": 0}' > /tmp/playwright.json              # optional
+make security-snapshot SEC_ARGS="--pip-audit /tmp/pip-app.json --npm-audit /tmp/npm.json \
+  --tool-version pip-audit=2.10.1 --tool-version npm-audit=11.19.0 \
+  --tool-exit pip-audit=0 --tool-exit npm-audit=0"
+```
+
+`--pip-audit` may repeat. An empty code-scanning list is not proof that CodeQL ran: pass
+`--codeql` only when the workflow ran. A GitHub alert with state `fixed` stays `open` until
+`security-states.json` names the fixing PR, for example `{"states": [{"id": "<sha256>", "state":
+"fixed", "fixed_in_pr": 310}]}` or `"state": "accepted", "accepted_reason": "dev_only"`. The ids
+are in the snapshot. The first snapshot (2026-12-11) ran pip-audit on the three hash-pinned app
+requirement files and npm audit on `console/app`. CodeQL and the Playwright CSP check did not
+run, so they read `ran: false`.

@@ -1,18 +1,19 @@
 """Recorded data for the local app (ADR 0037; step 21.2). Read only, no AWS, no network.
 
-Loads observability/showcase/explorer.json and runs the same fail-closed gate the explorer
-builder uses (cerberus_landing.explorer.gate). Data that fails the gate stops the server:
-there is no repair and no partial load. The id allowlists come from the loaded data, never
-from a request.
+Loads observability/showcase/explorer.json and security.json (21.9f) and runs the fail-closed
+gate of each (cerberus_landing.explorer.gate, cerberus_landing.security.gate). Data that fails a
+gate stops the server: there is no repair and no partial load. The id allowlists come from the
+loaded data, never from a request.
 """
 
 import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from cerberus_landing import explorer
+from cerberus_landing import explorer, security
 
 DEFAULT_PATH = explorer.DEFAULT_OUT / explorer.FILE
+SECURITY_PATH = security.DEFAULT_OUT / security.FILE
 
 
 class DataError(Exception):
@@ -32,6 +33,7 @@ class Data:
     replay_meta: dict
     generated_at: str
     generated_from: tuple = ()  # {path, sha} entries, sorted by path, as gated
+    security: dict | None = None  # the gated security.json (21.9f); None = not loaded
 
     def runs_body(self) -> dict:
         windows = [
@@ -48,7 +50,24 @@ class Data:
         }
 
 
-def load(path: Path = DEFAULT_PATH) -> Data:
+def load_security(path: Path = SECURITY_PATH) -> dict:
+    """The committed security snapshot, after security.gate. Any failure stops the server."""
+    try:
+        raw = Path(path).read_bytes()
+        if len(raw) > security.MAX_FILE_BYTES:
+            raise DataError("the security snapshot is over its size cap")
+        doc = json.loads(raw, parse_constant=_no_constant)
+        security.gate(doc)
+        return doc
+    except DataError:
+        raise
+    except Exception as exc:  # fail closed: the type name only, never the message
+        raise DataError(
+            f"the security snapshot could not be loaded ({type(exc).__name__})"
+        ) from None
+
+
+def load(path: Path = DEFAULT_PATH, security_path: Path | None = None) -> Data:
     try:
         raw = Path(path).read_bytes()
         if len(raw) > explorer.MAX_FILE_BYTES:
@@ -61,7 +80,10 @@ def load(path: Path = DEFAULT_PATH) -> Data:
         windows = {w["id"]: w for w in doc["replay"]["windows"]}
         meta = {k: doc["replay"][k] for k in ("label", "persona_label", "source_label")}
         sources = tuple(sorted(doc["generated_from"], key=lambda g: g["path"]))
-        return Data(doc["labels"], runs, details, windows, meta, doc["generated_at"], sources)
+        snapshot = load_security(SECURITY_PATH if security_path is None else security_path)
+        return Data(
+            doc["labels"], runs, details, windows, meta, doc["generated_at"], sources, snapshot
+        )
     except DataError:
         raise
     except Exception as exc:  # fail closed: the type name only, never the message

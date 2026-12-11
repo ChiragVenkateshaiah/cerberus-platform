@@ -10,7 +10,8 @@ ADR 0024 rule 3: no error body holds request text, a stack trace or an exception
 Layers, outside in:
   Guard (pure ASGI)   Host allowlist (DNS rebinding), Origin allowlist, per-response CSP nonce,
                       security headers on EVERY response, including its own refusals and a 500.
-  FastAPI routes      /api/health, /api/runs, /api/runs/{id}, /api/replay/{id}, static files.
+  FastAPI routes      /api/health, /api/runs, /api/runs/{id}, /api/replay/{id}, /api/security,
+                      static files.
 
 Frontend contract: the built app lives in console/app/dist. Its index.html may hold the literal
 `__CSP_NONCE__` (for example `<meta name="csp-nonce" content="__CSP_NONCE__">`); the server
@@ -182,7 +183,7 @@ body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding
 <body>
 <h1>Cerberus local app</h1>
 <p>The server is running on recorded data. The frontend is not built yet (console/app/dist).</p>
-<p>Read-only endpoints: /api/health, /api/runs, /api/runs/{id}, /api/replay/{id}.</p>
+<p>Read-only endpoints: /api/health, /api/runs, /api/runs/{id}, /api/replay/{id}, /api/security.</p>
 </body>
 </html>
 """
@@ -276,6 +277,14 @@ def create_app(
         if live is not None:
             body["live"] = live.run(run_id)  # run_id is a loaded recorded id here
         return _answer(200, body)
+
+    @api.api_route("/api/security", methods=["GET", "HEAD"])
+    def security_snapshot():
+        # Recorded, gated at load (security.gate). No request value is read. An open finding
+        # carries no location (the gate enforces it).
+        if store.security is None:
+            return _answer(503, UNAVAILABLE)
+        return _answer(200, {"ok": True, "security": store.security})
 
     @api.api_route("/api/replay/{window_id}", methods=["GET", "HEAD"])
     def replay_window(window_id: str):

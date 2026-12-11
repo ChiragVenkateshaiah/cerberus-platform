@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-11T18:26:26Z",
+  "commit_sha": "6d323aaa0df2f3ac5629b07d0a6ee363ea66dc53",
+  "tools": [
+    {
+      "name": "codeql",
+      "version": "unknown",
+      "ran": false,
+      "exit_code": null
+    },
+    {
+      "name": "pip-audit",
+      "version": "2.10.1",
+      "ran": true,
+      "exit_code": 0
+    },
+    {
+      "name": "npm-audit",
+      "version": "11.19.0",
+      "ran": true,
+      "exit_code": 0
+    },
+    {
+      "name": "playwright-csp",
+      "version": "unknown",
+      "ran": false,
+      "exit_code": null
+    }
+  ],
+  "findings": [],
+  "counts": {
+    "total": 0,
+    "open": 0,
+    "fixed": 0,
+    "accepted": 0,
+    "open_critical": 0,
+    "open_high": 0,
+    "open_medium": 0,
+    "open_low": 0,
+    "open_unknown": 0,
+    "dropped": 0
+  },
+  "summary": [
+    {
+      "text_key": "tool_not_run",
+      "tool": "codeql",
+      "finding_ids": []
+    },
+    {
+      "text_key": "tool_reported",
+      "tool": "pip-audit",
+      "finding_ids": []
+    },
+    {
+      "text_key": "tool_reported",
+      "tool": "npm-audit",
+      "finding_ids": []
+    },
+    {
+      "text_key": "tool_not_run",
+      "tool": "playwright-csp",
+      "finding_ids": []
+    },
+    {
+      "text_key": "open_findings",
+      "tool": null,
+      "finding_ids": []
+    },
+    {
+      "text_key": "fixed_findings",
+      "tool": null,
+      "finding_ids": []
+    },
+    {
+      "text_key": "accepted_findings",
+      "tool": null,
+      "finding_ids": []
+    }
+  ]
+}
