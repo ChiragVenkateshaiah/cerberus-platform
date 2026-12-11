@@ -71,7 +71,7 @@ jobs:
       run:
         working-directory: terraform/envs/dev-standing
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Re-running a run re-applies that run's own commit, so re-running an
       # old failed apply rolls AWS back to old configuration. On 2026-10-08 a
@@ -90,17 +90,17 @@ jobs:
           fi
           echo "applying main's head, $head"
 
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.AWS_CI_APPLY_ROLE_ARN }}
           aws-region: us-east-1
 
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
 
       # Same reasoning as terraform-plan.yml -- module.lambda_ingestion's
       # archive_file data source needs a real build/layer/python directory
       # on disk, which is gitignored and doesn't survive a fresh checkout.
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
