@@ -1,8 +1,86 @@
-# Cerberus Console app (Phase 21, step 21.1: scaffold)
+# Cerberus Console app (Phase 21: 21.1 scaffold, 21.3 shell and replay screen)
 
 The local React product app of [ADR 0037](../../docs/adr/0037-console-local-product-app.md).
-This step is the scaffold only: one placeholder page, the supply-chain controls and CI.
-There is no server (step 21.2), no screens (step 21.3 on), no AWS and no Terraform.
+Step 21.1 set up the scaffold and the supply-chain controls. Step 21.3 adds the app shell
+and the first screen, the E1 incident replay, with the same behaviour as the vanilla
+player of #288 (`console/cerberus_landing/static/console.js`). The server is step 21.2
+(`console/cerberus_app/`). No AWS and no Terraform.
+
+## The 21.3 screen
+
+- Header: "Cerberus Console" and a "Synthetic data, recorded" badge.
+- Left sidebar: the incident library, the 8 frozen synthetic windows from `/api/runs`.
+  Under 768 px the sidebar and the player are two tabs (Radix Tabs): "Replay" first, then "Windows".
+- Main pane: with no window, the hero and one button, "Replay a real outage" (opens the
+  first window). With a window, the player: Play, Pause, Step, Restart, Show all, the question,
+  one tool card per step, then the answer or the stopped notice. The evidence table beside it
+  (below it on a phone) shows the rows of a tool result, with the cited row and column marked.
+- Citations resolve with `^t(\d+):rows\.(\d+)\.([a-z_]+)$` against the loaded tool results.
+  An unresolved number, a cell that holds a different value, or an issuer no tool names shows
+  "unsupported, no tool evidence".
+- Reduced motion: every item shows at once, no timer, Play disabled.
+- Data: TanStack Query on `/api/runs` and `/api/replay/{id}`; every body is shape-checked
+  (`src/lib/api.ts`) and the window id passes the id rule before a request.
+- Route: the hash (`#/replay/<id>`). Only an id in the loaded list is used.
+- Light theme only. Colours are CSS variables in `src/index.css` (`:root` and `@theme inline`),
+  so step 21.5 adds themes by redefining the variables.
+
+All data reaches the page as React text children. There is no `dangerouslySetInnerHTML`
+(ESLint and the source scan stay as in 21.1), no markdown, no link, no `<img>` from data,
+no external request, no font or CDN. The built `index.html` has
+`<meta name="csp-nonce" content="__CSP_NONCE__">`, which the server fills with the
+per-response nonce, and no inline script or style.
+
+## Tests
+
+- `npm test`: Vitest and Testing Library. The cite resolver and the player reducer (the #288
+  cases: w07 invented peak, w08 issuer p99, w04 stopped), the screens, the keyboard-focus rule,
+  and the hostile corpus as text. The recorded windows are read from
+  `observability/showcase/explorer.json`, the file the server loads. The hostile strings are
+  `console/tests/hostile.py` `DATA_STRINGS`, written to `src/test/hostile.json` by
+  `python3 console/app/scripts/gen_hostile_fixture.py` (`--check` finds a stale copy).
+- `make app-e2e` (local only, see below): Playwright against the built app on the real server.
+
+### Playwright (`make app-e2e`, local only)
+
+`e2e/` has: the journey from hero to library to player at 1280 and 390 px; axe
+(`@axe-core/playwright`, zero serious or critical violations in each state); keyboard only
+(Tab, Enter, Space, arrow keys); the CSP header and nonce; reduced motion; the hostile corpus
+through the real page. Every test also fails on a CSP violation (a `securitypolicyviolation`
+listener), a console error, a page error, a dialog, or a request that leaves the origin.
+
+Setup, once: `make app-install`, then `cd console/app && npx playwright install chromium`.
+Run: `make app-e2e` (builds, starts `make app` on port 8791, runs 22 checks in about 20 s).
+It is not in `make verify` and not in CI: it needs a browser download, the hash-pinned Python
+install and a free port, and that path has not been run on a GitHub runner. Like
+`console-ui-check`, the owner runs it before a merge that changes the UI. Adding it to CI needs
+no secrets (`playwright install --with-deps chromium`, `pip install` of
+`console/requirements-app.txt`); it is a follow-up once someone can watch one run.
+
+## Settled (U) items of ADR 0037 (checked 2026-12-11, Chromium 160, Playwright 1.66.0)
+
+**(a) Radix inline styles under the CSP.** Radix Tabs injects no style. Radix ScrollArea injects an
+inline `<style>` element (it hides the native scrollbar). Its Viewport takes a `nonce` prop (the
+Root does not); the app passes the per-response nonce read from `<meta name="csp-nonce">`
+(`src/lib/nonce.ts`, `src/components/ui/scroll-area.tsx`). Under the real server CSP
+(`style-src 'self' 'nonce-<fresh>'`) the style applies and there is no violation; an inline style
+without the nonce is blocked (a control test proves the listener). `'unsafe-inline'` is never
+needed. Dialog, Popover and similar parts use `react-remove-scroll`, which also injects styles; we
+do not use them yet, so that is not measured. When one is added, check how it takes a nonce and
+extend `e2e/csp.spec.ts`.
+Rule: a Radix part that injects a style must get the nonce, or it is not used.
+
+**(b) `require-trusted-types-for 'script'`.** Not adopted. With the directive on the document
+response, React 19 itself, Radix Tabs and TanStack Query raise no violation (measured with the
+library rendered as a plain `div`: 0 violations). Radix ScrollArea writes its `<style>` with
+`innerHTML`, a Trusted Types sink: the browser blocks it, React throws, and the app does not render.
+So the directive stays off. `e2e/csp.spec.ts` records this: it fails when ScrollArea is removed,
+which is the signal that the directive can be added. Option for the owner: replace ScrollArea with
+a native `overflow-y-auto` div (the library list is the only use), then add the directive in the
+server CSP in a separate small PR.
+
+**Bundle budget.** Initial JS and CSS gzip: 108.0 KB (JS 103.7, CSS 4.3), against the 300 KB
+budget. The budget stays at 300 KB; Recharts (21.4) will use most of the rest.
 
 ## Run
 
@@ -56,22 +134,25 @@ banned API is found. `scripts/check-lockfile.test.mjs` does the same for the loc
 | jsdom | 31.2.0 | Test DOM. Needs Node 24.15+ or 22.22+. |
 | @testing-library/react, dom, jest-dom | 16.3.3, 10.4.2, 8.0.0 | Component tests. |
 | @tanstack/react-query | 5.108.7 | Installed, not used yet (ADR 0037 Decision 2). |
-| shadcn/ui | CLI not installed | The `Button` source was written into `src/components/ui/button.tsx` in the new-york style, with `components.json`. shadcn copies source; no shadcn package is a dependency. Later components can be added with `npx shadcn` run by the owner, then reviewed as source. |
+| @playwright/test, @axe-core/playwright | 1.66.0, 4.14.1 | Dev only: `make app-e2e` (21.3). Browsers are not an npm download (`npx playwright install chromium`). |
+| shadcn/ui | CLI not installed | The `Button` source was written into `src/components/ui/button.tsx` in the new-york style, with `components.json`; 21.3 adds `badge`, `tabs` and `scroll-area` the same way, by hand (the Radix `nonce` change is in `scroll-area.tsx`). shadcn copies source; no shadcn package is a dependency. Later components can be added with `npx shadcn` run by the owner, then reviewed as source. |
 
 Node: the machine has 24.21.0. `actions/setup-node` v7.2.0 runs on node24 and reads
 `.nvmrc` (`24`). Node 24 is an active LTS line.
 
-### Direct runtime dependencies (7 of about 12)
+### Direct runtime dependencies (9 of about 12)
 
 | Package | Reason |
 |---|---|
 | react, react-dom | The UI. |
-| @tanstack/react-query | Server state for the data screens (unused in 21.1). |
+| @tanstack/react-query | Server state: `/api/runs` and `/api/replay/{id}` (used since 21.3). |
 | @radix-ui/react-slot | `asChild` in the shadcn Button. |
-| class-variance-authority | Button variants. |
+| @radix-ui/react-tabs | The phone switch between the library and the player (keyboard and ARIA tab pattern). 21.3. |
+| @radix-ui/react-scroll-area | The scrolling library list; also the test case for the inline style and nonce. 21.3. |
+| class-variance-authority | Button and badge variants. |
 | clsx, tailwind-merge | The `cn()` class helper that shadcn parts use. |
 
-Room remains for Recharts (charts) and a few Radix parts in later steps. Each new
+Room remains for Recharts (charts) and one or two Radix parts in later steps. Each new
 runtime dependency needs a reason here. Everything else is a dev dependency.
 
 ## What each (U) item resolved
@@ -80,11 +161,11 @@ runtime dependency needs a reason here. Everything else is a dev dependency.
 |---|---|
 | React 19 and shadcn/ui versions | React 19.3.1, Tailwind 4.3.5, Vite 8.4.2; shadcn config and Button work with Tailwind v4. Two version choices are below the npm `latest` (TypeScript 6.0.3, ESLint 9.39.5) because of plugin peer ranges. Neither changes ADR 0037. |
 | Dependabot `cooldown` | Exists for version updates (GitHub docs, checked 2026-12-11): `cooldown: default-days: 7`. It is set on all three ecosystems. Closed. Security updates ignore it. |
-| Bundle budget | 300 KB gzip of the initial JS and CSS, the ADR's example. The scaffold measures 79.8 KB (JS 77.1, CSS 2.7), so most of the budget is headroom for Recharts and screens. Closed for the scaffold; step 21.3 re-measures with real screens and may tighten it. |
+| Bundle budget | 300 KB gzip of the initial JS and CSS, the ADR's example. The scaffold measures 79.8 KB (JS 77.1, CSS 2.7), so most of the budget is headroom for Recharts and screens. Closed for the scaffold; 21.3 re-measured with real screens: 108.0 KB. |
 | CI minutes for the npm job | Not measured yet: it needs a first CI run. Local timings: `npm ci` about 30 s, lint, tests and build under 10 s. Still open (U) until the first run. |
-| Radix inline styles under the CSP, Trusted Types | Not in this step (Playwright, step 21.3). Still open (U). |
+| Radix inline styles under the CSP, Trusted Types | Closed in 21.3: see "Settled (U) items" above. |
 
 ## Not done here
 
-No FastAPI server, no CSP headers, no screens, no Playwright, no AWS. The owner's
+No AWS, no write path, no chat, no run-explorer screen (21.4), no themes (21.5). The owner's
 end-day updates ADR 0037, `Phases.md`, the checkpoint and the root README.
