@@ -746,6 +746,16 @@ hours._
 - [ ] 21.7 Chat panel with SSE (10 h; **gated**: the 19.2 gate plus 20.2
       `cerberus_core`; Opus security pass)
 - [ ] 21.8 Well-Architected pass + ADR (2 h)
+- [ ] 21.9 Security evidence and a recorded Security checks screen (about 15 h with the
+      50% stop; **Proposed**: the ADR 0037 amendment of 2026-12-11 is not yet Accepted)
+      Sub-step 21.9a (not done): Pin the existing Actions by SHA (**deferred, not approved**)
+      Sub-step 21.9b (not done): Playwright in CI
+      Sub-step 21.9c (not done): `security.yml`: CodeQL workflow plus `pip-audit`, report-only
+      Sub-step 21.9d (not done): Pin the remaining existing Actions by SHA (**deferred, not approved**)
+      Sub-step 21.9e (not done): The ADR 0037 amendment (Proposed 2026-12-11)
+      Sub-step 21.9f (not done): Snapshot generator, `security.gate`, `/api/security`, header test (Opus security pass)
+      Sub-step 21.9g (not done): Security screen and the script summariser
+      Sub-step 21.9h (not done): STRIDE threat model, plain summary for hiring managers, README line
 
 ---
 
