@@ -260,3 +260,35 @@ dependency. Behaviour, data handling, CSP and Trusted Types are unchanged.
 - Tests: `src/lib/theme.test.tsx` (logic and toggle, blocked storage), `src/lib/theme-boot.test.ts`,
   `src/lib/contrast.test.ts`, `e2e/theme.spec.ts` (axe in both themes, System and OS change, no flash, blocked storage,
   keyboard, reduced motion, 1280 and 1920 px). `e2e/fixtures.ts` waits for finite animations before axe runs.
+
+## The 21.9g Security checks screen
+
+Third screen, `#/security`, nav item "Security" (the Replay stays the first screen and the hero).
+Source: `src/lib/security.ts` (shape check and the fixed text table), `src/components/security/`.
+Data: TanStack Query on `/api/security` (the gated `observability/showcase/security.json`), body
+shape-checked in `parseSecurity`. No new runtime dependency; CSP and Trusted Types unchanged.
+
+- Text only. All wording is a fixed table keyed by tool, severity, state, accepted reason, rule id
+  class and summary `text_key`. A snapshot string is shown only if it matches the gate's pattern
+  (version, sha, rule id, finding id, advisory, package, path) and then in a monospace span.
+  Anything else reads "not shown". No link, no `dangerouslySetInnerHTML`.
+- Open findings show tool, rule id, severity and counts only. `findingDetails()` returns nothing
+  for an open finding even if the data carries a package, advisory or path (a test treats that as
+  a rendering bug). Fixed and accepted findings may show package, advisory, path, line and the
+  fixing PR number, as text.
+- Headline: "open at high, critical or unknown severity" = open critical + high + unknown.
+- Zero findings read "the tool reported 0". A tool with `ran: false` reads "not run".
+- The screen shows the snapshot date, the 7 character commit sha and "These checks ran on that
+  commit and date. They are checks, not a guarantee."
+- The summary is labelled "Summary written by a script from the rows below (no model)"; each
+  sentence shows the short (8 character) ids it cites.
+- Banned words in the screen text: secure, production, agent, clean, safe, passed (a test scans the
+  text table and the rendered screen).
+- Tests: `src/lib/security.test.ts`, `src/components/security/security-screen.test.tsx`,
+  `e2e/security.spec.ts` (the server cannot load another snapshot file, so the open-unknown and
+  hostile variants are served through the Playwright page route).
+
+**Screenshot rule (ADR 0037 D13).** A screenshot of this screen for the README, LinkedIn or a video
+comes only from a snapshot with 0 open findings at high, critical or unknown severity.
+
+Bundle: initial JS and CSS gzip 118.7 KB (JS 110.5, CSS 7.9, boot 0.4), budget 300 KB.

@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { ID_RE, isObject, type Rec, type Win } from "@/lib/replay";
+import { parseSecurity } from "@/lib/security";
 
 export const LABELS = { replay: "synthetic", persona: "(fictional)" } as const;
 export const LOAD_FAILED = "The recorded data did not load.";
@@ -96,5 +97,12 @@ export function useRunDetail(id: string | null) {
     enabled: valid,
     queryFn: async () =>
       parseRunDetail(await getJson(`/api/runs/${encodeURIComponent(id ?? "")}`), id ?? ""),
+  });
+}
+
+export function useSecurity() {
+  return useQuery({
+    queryKey: ["security"],
+    queryFn: async () => parseSecurity(await getJson("/api/security")),
   });
 }
