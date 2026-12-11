@@ -299,11 +299,15 @@ committed by hand. Nothing auto-commits. Fields:
 - `tools[]`: `name` (enum: `codeql`, `pip-audit`, `npm-audit`, `playwright-csp`),
   `version` (at most 32 characters; pattern `^[0-9A-Za-z][0-9A-Za-z.+_~-]*$`), `ran` (bool), `exit_code`.
 - `findings[]` (at most 500 items):
-  - `id`: sha256 of tool, rule and location.
+  - `id`: HMAC-SHA256 (owner-local key) of tool, rule and location; opaque, not checkable by
+    the gate.
   - `tool`, `rule_id` (pattern-checked), `severity` (enum).
   - `state` (enum: `open`, `fixed`, `accepted`).
-  - `advisory_id`: GHSA or CVE regex only.
+  - `advisory_id`: GHSA or CVE regex only. Present ONLY when `state` is not `open`; with
+    `location`, it appears once the finding is fixed or accepted.
   - `package` (at most 100 characters; pattern `^(@[a-z0-9][a-z0-9._-]*/)?[A-Za-z0-9][A-Za-z0-9._-]*$`).
+    Present ONLY when `state` is not `open`; with `location`, it appears once the finding is
+    fixed or accepted.
   - `location`: `{repo-relative allowlisted path, line}`, present ONLY when `state` is
     not `open`.
   - `fixed_in_pr` (int) and `accepted_reason` (enum).
@@ -318,13 +322,13 @@ caps). It fails closed in the generator, in CI and at server load.
 
 - Text only. The hostile-data rules of Decision 4 apply. The CSP and Trusted Types
   (Decisions 4 and 5) do not change.
-- An open finding shows tool, `rule_id`, severity and counts only. No path or line shows
-  until the finding is fixed or accepted, because the repository is public.
+- An open finding shows tool, `rule_id`, severity and counts only. No package, advisory id,
+  path or line shows until the finding is fixed or accepted, because the repository is public.
 - The wording comes from a fixed text table keyed by `rule_id`. No scanner text reaches
   the page.
 - Zero findings read "the tool reported 0". They never read "clean".
 - Screenshots (README, LinkedIn, video) come only from a snapshot with 0 open findings at
-  high severity or above.
+  high, critical or unknown severity.
 - The screen shows the snapshot date and the commit sha.
 
 **D14 (new). The summary and the word "agent".**
@@ -360,6 +364,9 @@ wording rules keep the claims small and true.
 - CodeQL runs as a workflow, not GitHub default setup (owner choice, 2026-12-11, against
   the Opus advice). The owner maintains the workflow file, the language list and the
   CodeQL Action version and pin. Default setup would do these automatically.
+- The owner keeps a local key for the finding ids (`~/.config/cerberus/security-id.key`, mode
+  0600, never committed). Owner upkeep: create it once and back it up. If it is lost, the ids
+  change and `security-states.json` no longer matches.
 
 **Risks.** A scanner field that the gate cannot express leaks a path or text. Mitigated by
 the allowlist, the fixed text table and the Opus security pass at 21.9f.
@@ -381,6 +388,16 @@ screen. Other reversal triggers of the main ADR apply.
 Tension: showing results (a portfolio signal) against leaking detail on a public repo.
 The rule is counts for open findings, and detail only after a fix or an accepted reason.
 
+### Correction (2026-12-12), from the Opus security review of PR #313
+
+The Opus security review of the 21.9f build (PR #313) found that the text above let an open
+finding show its package and advisory id, and that a plain sha256 id can confirm a guess. This
+Accepted amendment is not rewritten. These points are corrected, with the owner's decision (taken
+in a prompt, 2026-12-11): `advisory_id` and `package` exist only when a finding is fixed or
+accepted; `id` is an HMAC-SHA256 under an owner-local key; the screenshot rule counts open
+`unknown` severity as high. The bullets in D6 and D13 and the Consequences above carry the
+corrected text.
+
 ### Acceptance evidence (Accepted 2026-12-11, design stage)
 
 Design acceptance only. Checks run on 2026-12-11 on the branch `accept-amendment-310`.
@@ -398,7 +415,8 @@ Design acceptance only. Checks run on 2026-12-11 on the branch `accept-amendment
 | CodeQL workflow with default setup OFF | repository settings and the workflow run (21.9c) | not built (U) |
 | Playwright in CI | 21.9b | not built |
 | `security.gate` fails closed | pytest with a hostile corpus (21.9f) | not built |
-| No path or line for open findings | gate test (21.9f) | not built |
+| No path, line, package or advisory id for open findings | gate test (21.9f) | not built |
+| An open finding with `unknown` severity counts as high for the screenshot rule | text-table test (21.9g) | not built |
 | Header and CSP test on `/api/security` | pytest (21.9f) | not built |
 | Banned words ('secure', 'production', 'clean', 'agent' for a script) and the 0-high screenshot rule | text-table test (21.9g) | not built |
 | STRIDE model and plain summary | 21.9h | not built |
