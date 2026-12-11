@@ -8,6 +8,8 @@ import json
 import logging
 import os
 import threading
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import fakes
 import pytest
@@ -432,3 +434,127 @@ def test_a_second_server_error_stays_fixed(store, runs_dir, tmp_path, monkeypatc
     resp = client.get("/api/runs")
     assert resp.status_code == 500 and resp.content == wire(UNAVAILABLE)
     check_headers(resp)
+
+
+# ---- role session refresh, root refusal, cached gate failure -----------------------------
+
+
+class FakeSts:
+    def __init__(self, arn, clock, life=900):
+        self.arn, self.clock, self.life, self.assumed = arn, clock, life, 0
+
+    def get_caller_identity(self):
+        return {"Arn": self.arn, "Account": fakes.FAKE_ACCOUNT}
+
+    def assume_role(self, **kw):
+        self.assumed += 1
+        assert kw["DurationSeconds"] == 900 and kw["RoleArn"].endswith(":role/cerberus-console-cli")
+        return {
+            "Credentials": {
+                "AccessKeyId": KEY_ID,
+                "SecretAccessKey": SECRET,
+                "SessionToken": f"{TOKEN}{self.assumed}",
+                "Expiration": self.clock.now + timedelta(seconds=self.life),
+            }
+        }
+
+
+class FakeBoto3:
+    def __init__(self, sts):
+        self.sts, self.sessions = sts, []
+
+    def client(self, name, **kw):
+        assert name == "sts"
+        return self.sts
+
+    def Session(self, **kw):  # noqa: N802 - the boto3 name
+        self.sessions.append(kw)
+        return object()
+
+
+class DtClock:
+    def __init__(self):
+        self.now = datetime(2026, 12, 11, 12, 0, tzinfo=UTC)
+
+    def __call__(self):
+        return self.now
+
+
+ASSUMED = "arn:aws:sts::" + fakes.FAKE_ACCOUNT + ":assumed-role/r/s"
+
+
+def test_the_role_session_is_rebuilt_before_it_expires(monkeypatch):
+    clock = DtClock()
+    sts = FakeSts(ASSUMED, clock)
+    boto3 = FakeBoto3(sts)
+    built = []
+    from cerberus_console import aws
+
+    def fake_build(session=None, **kw):
+        built.append(session())
+        return fakes.aws_sources(Path("/nonexistent"))
+
+    monkeypatch.setattr(aws, "build_sources", fake_build)
+    sources = live_mode.build_sources(boto3, clock)
+    sources.sfn()  # first use assumes the role
+    sources.freshness()
+    assert sts.assumed == 1 and len(built) == 1
+    clock.now += timedelta(seconds=900 - 61)  # inside the keys' life: reused
+    sources.sfn()
+    assert sts.assumed == 1
+    clock.now += timedelta(seconds=2)  # within 60 s of Expiration: rebuilt
+    sources.sfn()
+    assert sts.assumed == 2 and len(built) == 2
+    assert boto3.sessions[1]["aws_session_token"].endswith("2")
+    clock.now += timedelta(seconds=3600)  # long after expiry: a read still works
+    sources.freshness()
+    assert sts.assumed == 3
+
+
+def test_a_live_read_after_expiry_succeeds_with_a_rebuilt_session(store, runs_dir, monkeypatch):
+    clock = DtClock()
+    sts = FakeSts(ASSUMED, clock)
+    from cerberus_console import aws
+
+    real = fakes.aws_sources(runs_dir)
+    monkeypatch.setattr(aws, "build_sources", lambda session=None, **kw: (session(), real)[1])
+    sources = live_mode.build_sources(FakeBoto3(sts), clock)
+    tick = Clock()
+    reader = live_mode.Live(sources, store.details, clock=tick, ttl=1.0)
+    assert reader.status()["available"] is True
+    clock.now += timedelta(seconds=901)  # the first role keys are gone
+    tick.t += 5  # the answer cache expired too
+    assert reader.status()["available"] is True
+    assert sts.assumed == 2
+
+
+def test_root_credentials_are_refused_with_a_fixed_message(monkeypatch, capsys):
+    clock = DtClock()
+    sts = FakeSts("arn:aws:iam::" + fakes.FAKE_ACCOUNT + ":root", clock)
+    with pytest.raises(live_mode.LiveRefused) as err:
+        live_mode.build_sources(FakeBoto3(sts), clock)
+    assert fakes.FAKE_ACCOUNT not in str(err.value) and sts.assumed == 0
+    refusal = err.value
+
+    def refuse():
+        raise refusal
+
+    monkeypatch.setattr(live_mode, "build_sources", refuse)
+    monkeypatch.setattr("uvicorn.run", lambda *a, **k: pytest.fail("must not start"))
+    assert server.main(["--live", "--port", "8791"], environ=GOOD) == 2
+    seen = capsys.readouterr()
+    for value in (fakes.FAKE_ACCOUNT, *CANARIES):
+        assert value not in seen.out + seen.err
+
+
+def test_a_cached_gate_failure_raises_a_new_error_each_time(store, runs_dir, monkeypatch):
+    body = {"ok": True, "command": "status", "text": "t", "data": {"n": "<b>"}}
+    monkeypatch.setattr(live_mode.Live, "_call", _fake_call(body))
+    reader = live_mode.Live(fakes.aws_sources(runs_dir), store.details, clock=Clock())
+    errors = []
+    for _ in range(3):
+        with pytest.raises(live_mode.LiveGateError) as err:
+            reader.status()
+        errors.append(err.value)
+    assert errors[1] is not errors[2] and str(errors[2]) == "cached gate failure"
+    assert errors[2].__context__ is None and errors[2].__cause__ is None

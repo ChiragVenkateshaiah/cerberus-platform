@@ -348,6 +348,9 @@ def main(argv: list[str], environ=None) -> int:
         if args.live:
             try:
                 sources = live_mode.build_sources()
+            except live_mode.LiveRefused as exc:
+                print(f"Refused: {exc}", file=sys.stderr)
+                return 2
             except ImportError:
                 print(
                     "Cannot start: live mode needs boto3 (make app-live installs it).",

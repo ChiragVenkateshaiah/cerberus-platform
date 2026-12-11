@@ -39,9 +39,13 @@ aws configure export-credentials --profile <sso-profile> --format env
 
 Export `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN` from the output
 (do not paste them into a file or a shell history you keep). Then run `make app-live`. The
-server uses them only to assume the read-only role `cerberus-console-cli` (`aws.assumed_session`,
-ADR 0024 rule 7); every read uses that role's 15-minute keys. When the session expires, the live
-sections answer `available: false`; export new credentials and restart.
+server first calls `sts:GetCallerIdentity` and refuses (exit 2) if the credentials belong to the
+account root user. It uses the credentials only to assume the read-only role
+`cerberus-console-cli`; every read uses that role's 15-minute keys. The server assumes the role
+again by itself when those keys are within 60 s of expiry, so a long demo keeps working. What does
+expire is your own session: when the session credentials you exported expire (the
+`get-session-token` duration, or the SSO session), the next role assumption fails and the live
+sections answer `available: false` (cached 15 s) until you export new credentials and restart.
 
 `make app-live` installs `boto3` from the hash-pinned `console/requirements-app-live.txt`
 (same version as `make cerberus`) into `.venv-app`.

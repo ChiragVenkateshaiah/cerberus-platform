@@ -25,9 +25,11 @@ import time
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
+from datetime import UTC, datetime, timedelta
 from threading import Lock
 
 from cerberus_console import api, config
+from cerberus_console.sources import Sources
 from cerberus_landing import explorer, showcase
 
 log = logging.getLogger(__name__)
@@ -44,6 +46,7 @@ FAILURE_TTL_SECONDS = 15.0  # a failed or timed out answer is remembered this lo
 TIMEOUT_SECONDS = 20.0  # under the 25 s of the console Lambda (ADR 0024 rule 8)
 MAX_WORKERS = 2
 
+_GATE_FAILED = object()  # cached marker for a result that failed the gate
 UNAVAILABLE_LIVE = {"available": False}
 
 
@@ -76,13 +79,82 @@ def check_session_credentials(env: Mapping[str, str]) -> None:
         raise LiveRefused("AWS_SESSION_TOKEN is not set (session credentials need a token).")
 
 
-def build_sources():
-    """The real read-only sources: the console role, assumed from the session credentials."""
-    from cerberus_console import aws  # boto3 is imported there, only in live mode
-    from cerberus_console.sources import Sources
+ASSUME_SECONDS = 900  # the minimum AssumeRole duration, as aws.assumed_session
+REFRESH_MARGIN_SECONDS = 60
 
-    built = aws.build_sources(session=aws.assumed_session)
-    return Sources(config.RUNS_DIR, built.sfn_factory, built.freshness_factory, built.amp_factory)
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+class RefreshingSources(Sources):
+    """Sources over a role session that is rebuilt before its keys expire.
+
+    `aws.assumed_session` builds one session and keeps it; its 15-minute keys then expire. This
+    wrapper assumes the console role again when the keys are within 60 s of `Expiration`, and
+    builds fresh readers over the new session. The shared console code is not changed.
+    """
+
+    def __init__(self, assume, now: Callable[[], datetime] = _now):
+        super().__init__(config.RUNS_DIR)
+        self._assume, self._now = assume, now
+        self._lock = Lock()
+        self._built: Sources | None = None
+        self._expires: datetime | None = None
+        self.sfn_factory = lambda: self._current().sfn()
+        self.freshness_factory = lambda: self._current().freshness()
+        self.amp_factory = lambda: self._current().amp()
+
+    def _current(self) -> Sources:
+        from cerberus_console import aws
+
+        with self._lock:
+            stale = self._expires is None or (
+                self._now() >= self._expires - timedelta(seconds=REFRESH_MARGIN_SECONDS)
+            )
+            if self._built is None or stale:
+                session, self._expires = self._assume()
+                self._built = aws.build_sources(session=lambda: session)
+            return self._built
+
+
+def build_sources(boto3_module=None, now: Callable[[], datetime] = _now) -> Sources:
+    """The real read-only sources: the console role, assumed from the session credentials.
+
+    Refuses (LiveRefused) when the caller is the account root user. The STS client has the
+    same short timeouts as the console readers.
+    """
+    if boto3_module is None:
+        import boto3 as boto3_module  # only in live mode
+        from botocore.config import Config
+
+        client_config = Config(
+            connect_timeout=3, read_timeout=8, retries={"max_attempts": 2, "mode": "standard"}
+        )
+    else:
+        client_config = None
+    kwargs = {"config": client_config} if client_config is not None else {}
+    sts = boto3_module.client("sts", region_name=config.REGION, **kwargs)
+    identity = sts.get_caller_identity()
+    if str(identity.get("Arn", "")).endswith(":root"):
+        raise LiveRefused("The credentials belong to the account root user.")
+    account = identity["Account"]
+
+    def assume():
+        creds = sts.assume_role(
+            RoleArn=f"arn:aws:iam::{account}:role/{config.ROLE_NAME}",
+            RoleSessionName="cerberus-console-local",
+            DurationSeconds=ASSUME_SECONDS,
+        )["Credentials"]
+        session = boto3_module.Session(
+            aws_access_key_id=creds["AccessKeyId"],
+            aws_secret_access_key=creds["SecretAccessKey"],
+            aws_session_token=creds["SessionToken"],
+            region_name=config.REGION,
+        )
+        return session, creds["Expiration"]
+
+    return RefreshingSources(assume, now)
 
 
 def gate(body, account_id: str | None = None) -> None:
@@ -158,16 +230,16 @@ class Live:
                 return self._replay(hit[1])
             try:
                 value = self._fetch(key)
-            except LiveGateError as exc:
-                self._remember(key, exc, self._failure_ttl)
+            except LiveGateError:
+                self._remember(key, _GATE_FAILED, self._failure_ttl)
                 raise
             self._remember(key, value, self._ttl if value["available"] else self._failure_ttl)
             return dict(value)
 
     @staticmethod
     def _replay(value) -> dict:
-        if isinstance(value, LiveGateError):
-            raise value
+        if value is _GATE_FAILED:
+            raise LiveGateError("cached gate failure")  # a new error each time: no growing trace
         return dict(value)
 
     def _call(self, argv: list[str]):
