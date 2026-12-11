@@ -7,7 +7,14 @@ import { ID_RE, isObject, type Rec, type Win } from "@/lib/replay";
 export const LABELS = { replay: "synthetic", persona: "(fictional)" } as const;
 export const LOAD_FAILED = "The recorded data did not load.";
 
-export type Runs = { windows: Win[]; sourceLabel: string; runs: Rec[]; runLabel: string };
+export type Runs = {
+  windows: Win[];
+  sourceLabel: string;
+  runs: Rec[];
+  runLabel: string;
+  /** Repository paths the server lists in generated_from. A source path shows only if listed. */
+  sources: string[];
+};
 
 async function getJson(url: string): Promise<unknown> {
   const res = await fetch(url, {
@@ -38,7 +45,10 @@ export function parseRuns(body: unknown): Runs {
     (r): r is Rec => isObject(r) && typeof r.id === "string" && ID_RE.test(r.id),
   );
   const runLabel = typeof labels.run === "string" ? labels.run : "";
-  return { windows, sourceLabel: source, runs, runLabel };
+  const sources = (Array.isArray(body.generated_from) ? body.generated_from : [])
+    .filter((g): g is Rec => isObject(g) && typeof g.path === "string")
+    .map((g) => g.path as string);
+  return { windows, sourceLabel: source, runs, runLabel, sources };
 }
 
 export function parseReplay(body: unknown, id: string): Win {

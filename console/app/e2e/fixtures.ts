@@ -49,6 +49,17 @@ export async function readViolations(page: Page): Promise<string[]> {
 
 /** Zero serious or critical axe violations on the page as it is now. */
 export async function expectAxeClean(page: Page) {
+  // Let every finite animation and transition end: axe reads the colours as they are painted, and a
+  // fade or a colour transition in flight gives a false contrast failure. A skeleton shimmer is
+  // infinite and does not count.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
   const result = await new AxeBuilder({ page }).analyze();
   const bad = result.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
   expect(

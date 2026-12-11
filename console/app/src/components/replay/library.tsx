@@ -15,13 +15,13 @@ export function Library({
   onOpen: (id: string) => void;
 }) {
   return (
-    <section aria-labelledby="library-title" className="flex min-h-0 flex-col gap-2">
+    <section aria-labelledby="library-title" className="flex min-h-0 flex-col gap-3 md:sticky md:top-24">
       <h2 id="library-title" className="text-base font-semibold">
         Incident library (synthetic)
       </h2>
-      <p className="text-sm text-muted-foreground">{LIBRARY_LINE}</p>
-      <div className="max-h-[60vh] overflow-y-auto md:max-h-[calc(100vh-14rem)]">
-        <ul className="space-y-2 pr-3">
+      <p className="-mt-2 text-sm text-muted-foreground">{LIBRARY_LINE}</p>
+      <div className="-mx-1 max-h-[60vh] overflow-y-auto px-1 py-1 md:max-h-[calc(100vh-13rem)]">
+        <ul className="space-y-2.5">
           {windows.map((win) => {
             const id = fmtText(win.id);
             const info = outcomeInfo(win);
@@ -31,13 +31,15 @@ export function Library({
                   type="button"
                   aria-current={selected === id ? "true" : undefined}
                   onClick={() => onOpen(id)}
-                  className="flex w-full min-w-0 flex-col gap-1 rounded-lg border border-border bg-card px-3 py-2 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=true]:border-primary aria-[current=true]:bg-accent"
+                  className="group flex w-full min-w-0 flex-col gap-1.5 rounded-xl border border-border bg-card px-3.5 py-3 text-left text-sm shadow-card transition-[border-color,background-color,box-shadow] hover:border-border-strong hover:shadow-raised active:bg-secondary aria-[current=true]:border-primary aria-[current=true]:bg-accent aria-[current=true]:text-accent-foreground"
                 >
                   <span className="flex items-center justify-between gap-2">
-                    <span className="truncate font-semibold">{id}</span>
+                    <span className="truncate font-mono font-semibold">{id}</span>
                     <Badge variant={info.tone}>{info.text}</Badge>
                   </span>
-                  <span className="break-words text-muted-foreground">{truthText(win)}</span>
+                  <span className="break-words text-muted-foreground group-aria-[current=true]:text-accent-foreground">
+                    {truthText(win)}
+                  </span>
                 </button>
               </li>
             );

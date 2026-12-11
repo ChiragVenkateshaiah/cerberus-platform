@@ -3,6 +3,8 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { StatusBadge } from "@/components/runs/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { StateCard } from "@/components/ui/state-card";
 import { useReplay, useRunDetail } from "@/lib/api";
 import {
   fmtInt,
@@ -23,7 +25,7 @@ import {
   fmtFact,
   isMoneyUnit,
   kindText,
-  sourcePath,
+  listedSource,
   statusInfo,
   SYNTHETIC_LINE,
   type Group,
@@ -31,11 +33,15 @@ import {
 } from "@/lib/runs";
 
 const DETAIL_FAILED = "The facts of this run did not load.";
+const CARD = "space-y-5 rounded-xl border border-border bg-card p-5 shadow-card sm:p-6";
+const GRID =
+  "grid grid-cols-[minmax(0,1fr)] gap-x-6 sm:grid-cols-[repeat(2,minmax(0,1fr))] 2xl:grid-cols-[repeat(3,minmax(0,1fr))]";
 
 type Props = {
   group: Group;
   row: Run;
   runLabel: string;
+  sources: string[];
   focusHeading: boolean;
   onOpenReplay: (id: string) => void;
 };
@@ -43,9 +49,9 @@ type Props = {
 /** One labelled figure. The source line says where the figure comes from. */
 function Fact({ label, value, source }: { label: string; value: string; source: string }) {
   return (
-    <div className="min-w-0 border-b border-border py-1.5">
+    <div className="min-w-0 border-b border-border py-2">
       <dt className="text-xs text-muted-foreground break-words">{label}</dt>
-      <dd className="text-sm font-medium break-words">{value}</dd>
+      <dd className="text-base font-semibold break-words tabular-nums">{value}</dd>
       <dd className="text-xs text-muted-foreground">Source: {source}</dd>
     </div>
   );
@@ -68,12 +74,12 @@ function Head({
   }, [focusHeading, id]);
   return (
     <div className="space-y-2">
-      <h3 ref={ref} tabIndex={-1} className="text-lg font-semibold break-all focus:outline-none">
+      <h3 ref={ref} tabIndex={-1} className="text-xl font-semibold font-mono break-all focus:outline-none">
         {id}
       </h3>
       <div className="flex flex-wrap gap-2">
         {badge}
-        <Badge variant="outline" className="max-w-full whitespace-normal break-words">
+        <Badge variant="brand" className="max-w-full whitespace-normal break-words">
           {label}
         </Badge>
       </div>
@@ -81,10 +87,22 @@ function Head({
   );
 }
 
-function SourceLine({ group, id, what }: { group: Group; id: string; what: string }) {
+function SourceLine({
+  group,
+  id,
+  what,
+  sources,
+}: {
+  group: Group;
+  id: string;
+  what: string;
+  sources: string[];
+}) {
+  const path = listedSource(group, id, sources); // text only, never a link; null shows no path
   return (
     <p className="text-xs text-muted-foreground">
-      Source file: {sourcePath(group, id)}. {what} {SYNTHETIC_LINE}
+      {path === null ? "" : `Source: ${path}. `}
+      {what} {SYNTHETIC_LINE}
     </p>
   );
 }
@@ -95,7 +113,7 @@ export function FactsPanel(props: Props) {
   return props.group === "e1" ? <WindowFacts {...props} id={id} /> : <RunFacts {...props} id={id} />;
 }
 
-function RunFacts({ group, row, runLabel, focusHeading, id }: Props & { id: string }) {
+function RunFacts({ group, row, runLabel, sources, focusHeading, id }: Props & { id: string }) {
   const detail = useRunDetail(id);
   const label = runLabel === "" ? "synthetic" : runLabel;
   const estimated = row.cost_estimated === true;
@@ -104,9 +122,9 @@ function RunFacts({ group, row, runLabel, focusHeading, id }: Props & { id: stri
   const count = (word: string) => checks.filter((c) => c.status === word).length;
   const steps = Array.isArray(row.steps) ? row.steps.filter(isObject) : [];
   return (
-    <section aria-label={`Facts of run ${id}`} className="space-y-4" data-testid="facts">
+    <section aria-label={`Facts of run ${id}`} className={CARD} data-testid="facts">
       <Head id={id} badge={<StatusBadge info={statusInfo(row.status)} />} label={label} focusHeading={focusHeading} />
-      <dl className="grid grid-cols-[minmax(0,1fr)] gap-x-4 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
+      <dl className={GRID}>
         <Fact label="Kind" value={kindText(row.kind)} source="run list" />
         <Fact label="Start (UTC)" value={fmtTime(row.start)} source="run list" />
         <Fact label="End (UTC)" value={fmtTime(row.end)} source="run list" />
@@ -121,11 +139,13 @@ function RunFacts({ group, row, runLabel, focusHeading, id }: Props & { id: stri
         ))}
       </dl>
       {detail.isError ? (
-        <p role="alert" className="text-sm">
-          {DETAIL_FAILED}
-        </p>
+        <StateCard tone="error" title={DETAIL_FAILED} className="py-6" />
       ) : detail.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading the facts.</p>
+        <div role="status" className="space-y-2">
+          <span className="sr-only">Loading the facts.</span>
+          <Skeleton className="h-4 w-1/3" />
+          <Skeleton className="h-16 w-full" />
+        </div>
       ) : (
         <div className="space-y-2">
           <h4 className="text-sm font-semibold">Checks</h4>
@@ -160,12 +180,12 @@ function RunFacts({ group, row, runLabel, focusHeading, id }: Props & { id: stri
       {estimated ? (
         <p className="text-xs text-muted-foreground">Cost figures are an estimate, not a bill.</p>
       ) : null}
-      <SourceLine group={group} id={id} what="Recorded run of synthetic data." />
+      <SourceLine group={group} id={id} what="Recorded run of synthetic data." sources={sources} />
     </section>
   );
 }
 
-function WindowFacts({ row, focusHeading, onOpenReplay, id }: Props & { id: string }) {
+function WindowFacts({ row, sources, focusHeading, onOpenReplay, id }: Props & { id: string }) {
   // The summary row has no steps or answer; the full window comes from the replay endpoint.
   const replay = useReplay(id);
   const win: Win = replay.data ?? row;
@@ -174,9 +194,9 @@ function WindowFacts({ row, focusHeading, onOpenReplay, id }: Props & { id: stri
   const truth = (Array.isArray(win.truth) ? win.truth : []).filter(isObject);
   const label = "synthetic";
   return (
-    <section aria-label={`Facts of window ${id}`} className="space-y-4" data-testid="facts">
+    <section aria-label={`Facts of window ${id}`} className={CARD} data-testid="facts">
       <Head id={id} badge={<StatusBadge info={outcomeInfo(row)} />} label={label} focusHeading={focusHeading} />
-      <dl className="grid grid-cols-[minmax(0,1fr)] gap-x-4 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
+      <dl className={GRID}>
         <Fact label="From (UTC)" value={fmtTime(row.from)} source="window list" />
         <Fact label="To (UTC)" value={fmtTime(row.to)} source="window list" />
         {replay.data ? (
@@ -188,11 +208,13 @@ function WindowFacts({ row, focusHeading, onOpenReplay, id }: Props & { id: stri
         ) : null}
       </dl>
       {replay.isError ? (
-        <p role="alert" className="text-sm">
-          {DETAIL_FAILED}
-        </p>
+        <StateCard tone="error" title={DETAIL_FAILED} className="py-6" />
       ) : replay.isPending ? (
-        <p className="text-sm text-muted-foreground">Loading the facts.</p>
+        <div role="status" className="space-y-2">
+          <span className="sr-only">Loading the facts.</span>
+          <Skeleton className="h-4 w-1/3" />
+          <Skeleton className="h-16 w-full" />
+        </div>
       ) : (
         <>
           <div className="space-y-2">
@@ -230,7 +252,7 @@ function WindowFacts({ row, focusHeading, onOpenReplay, id }: Props & { id: stri
           </div>
         </>
       )}
-      <SourceLine group="e1" id={id} what="Replay of a frozen synthetic sample, no model call." />
+      <SourceLine group="e1" id={id} what="Replay of a frozen synthetic sample, no model call." sources={sources} />
       <Button variant="outline" onClick={() => onOpenReplay(id)}>
         Open replay
       </Button>

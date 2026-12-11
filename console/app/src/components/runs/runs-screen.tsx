@@ -3,6 +3,9 @@ import { useState } from "react";
 import { FactsPanel } from "@/components/runs/facts-panel";
 import { RunList } from "@/components/runs/run-list";
 import { ScaleChart } from "@/components/runs/scale-chart";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { StateCard } from "@/components/ui/state-card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { goReplay, goRuns, useRunId } from "@/hooks/use-route";
 import { LOAD_FAILED, useRuns } from "@/lib/api";
@@ -57,20 +60,37 @@ export function RunsScreen() {
   };
 
   return (
-    <main id="main" className="flex-1 space-y-4 p-4">
-      <div className="space-y-1">
-        <h2 className="text-xl font-semibold">Run explorer</h2>
-        <p className="text-sm text-muted-foreground">
+    <main id="main" className="mx-auto w-full max-w-page space-y-6 px-4 py-5 sm:px-6 md:py-8 lg:px-8">
+      <div className="space-y-1.5">
+        <h2 className="text-2xl font-semibold">Run explorer</h2>
+        <p className="max-w-prose text-sm text-muted-foreground">
           Recorded runs of synthetic data, and frozen synthetic replay windows. {NOTE_LINE}
         </p>
       </div>
       {runs.isError ? (
-        <p role="alert">{LOAD_FAILED}</p>
+        <StateCard
+          tone="error"
+          title={LOAD_FAILED}
+          action={
+            <Button variant="outline" size="sm" onClick={() => void runs.refetch()}>
+              Try again
+            </Button>
+          }
+        >
+          The local server holds the recorded data. Check that it is running, then try again.
+        </StateCard>
       ) : !data ? (
-        <p className="text-sm text-muted-foreground">Loading the runs.</p>
+        <div role="status" className="space-y-4">
+          <span className="sr-only">Loading the runs.</span>
+          <Skeleton className="h-11 w-full max-w-lg rounded-lg" />
+          <div className="grid gap-4 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+            <Skeleton className="h-64 w-full rounded-xl" />
+            <Skeleton className="h-64 w-full rounded-xl" />
+          </div>
+        </div>
       ) : (
         <Tabs value={tab} onValueChange={changeTab} className="gap-3">
-          <TabsList className="h-auto w-full flex-wrap justify-start" aria-label="Run groups">
+          <TabsList className="h-auto w-fit max-w-full flex-wrap justify-start" aria-label="Run groups">
             {GROUPS.map((g) => (
               <TabsTrigger key={g} value={g} className="flex-none">
                 {`${GROUP_LABEL[g]} (${rowsOf(g).length})`}
@@ -78,10 +98,10 @@ export function RunsScreen() {
             ))}
           </TabsList>
           {GROUPS.map((g) => (
-            <TabsContent key={g} value={g} className="space-y-4">
+            <TabsContent key={g} value={g} className="space-y-5">
               <p className="text-sm text-muted-foreground">{GROUP_NOTE[g]}</p>
               {/* overflow-x-clip: a run of control characters is one unbreakable cluster; clip it, never widen the page. */}
-              <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] md:gap-6">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] md:gap-8">
                 <div className="min-w-0 overflow-x-clip">
                   <RunList group={g} rows={rows} selected={id} onOpen={pick} />
                 </div>
@@ -92,15 +112,16 @@ export function RunsScreen() {
                       group={g}
                       row={selected}
                       runLabel={data.runLabel}
+                      sources={data.sources}
                       focusHeading={focusHeading}
                       onOpenReplay={(wid) => goReplay(wid)}
                     />
                   ) : hashId !== null && group === null ? (
-                    <p className="text-sm" role="status">
-                      {NOT_IN_LIST}
-                    </p>
+                    <div role="status">
+                      <StateCard title={NOT_IN_LIST} />
+                    </div>
                   ) : (
-                    <p className="text-sm text-muted-foreground">{FACTS_EMPTY}</p>
+                    <StateCard title="No run selected">{FACTS_EMPTY}</StateCard>
                   )}
                 </div>
               </div>

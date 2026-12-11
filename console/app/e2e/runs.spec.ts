@@ -51,7 +51,7 @@ test("journey: library to a run, the facts, the chart and the three tabs", async
   await expect(facts.getByText("recorded run of synthetic data", { exact: true })).toBeVisible();
   await expect(facts.locator("dt", { hasText: /^Cost$/ }).locator("..")).toContainText("(estimated)");
   await expect(facts.locator("dt", { hasText: /^Cost$/ }).locator("..")).toContainText("Source: run detail");
-  await expect(facts).toContainText("Source file: observability/scale/runs/");
+  await expect(facts).toContainText("Source: observability/scale/runs/");
   await expect(facts).toContainText("Illustrative values / synthetic.");
   await expectAxeClean(page);
 
@@ -61,14 +61,14 @@ test("journey: library to a run, the facts, the chart and the three tabs", async
   await expect(page.getByText(/no end time, run time or cost/)).toBeVisible();
   await expect(page.getByTestId("scale-chart")).toHaveCount(0);
   await page.getByRole("list", { name: "Launch Day list" }).getByRole("button").first().click();
-  await expect(page.getByTestId("facts")).toContainText("Source file: observability/launch/runs/");
+  await expect(page.getByTestId("facts")).toContainText("Source: observability/launch/runs/");
   await expectAxeClean(page);
 
   // E1 windows: the facts and the way to the replay.
   await page.getByRole("tab", { name: `E1 windows (${E1})` }).click();
   await page.getByRole("button", { name: /^w03/ }).click();
   await expect(page.getByTestId("facts").getByText("Truth", { exact: true })).toBeVisible();
-  await expect(page.getByTestId("facts")).toContainText("Source file: agents/triage/frozen/records/w03.json");
+  await expect(page.getByTestId("facts")).toContainText("Source: agents/triage/frozen/records/w03.json");
   await expectAxeClean(page);
   await page.getByRole("button", { name: "Open replay" }).click();
   await expect(page).toHaveURL(/#\/replay\/w03$/);
@@ -222,10 +222,26 @@ test("hostile strings in every text slot of a run show as text only", async ({ p
   await noSidewaysScroll(page);
 });
 
+test("a source path shows only if /api/runs lists it in generated_from", async ({ page }) => {
+  await page.route("**/api/runs", async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { generated_from: { path: string }[] };
+    body.generated_from = body.generated_from.filter((g) => !g.path.startsWith("observability/scale/"));
+    await route.fulfill({ response: res, json: body });
+  });
+  await page.goto("/#/runs");
+  await page.getByRole("button", { name: new RegExp(`^${ONE}`) }).click();
+  const facts = page.getByTestId("facts");
+  await expect(facts.getByText("Checks", { exact: true })).toBeVisible();
+  await expect(facts).toContainText("Illustrative values / synthetic.");
+  await expect(facts).not.toContainText("observability/scale/runs/");
+});
+
 test("a failed /api/runs shows the fixed message", async ({ page, guard }) => {
   guard.allowCsp = true; // the 500 logs one console error on purpose
   await page.route("**/api/runs", (route) => route.fulfill({ status: 500, json: { ok: false } }));
   await page.goto("/#/runs");
-  await expect(page.getByRole("alert")).toHaveText("The recorded data did not load.");
+  await expect(page.getByRole("alert")).toContainText("The recorded data did not load.");
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await expectAxeClean(page);
 });
