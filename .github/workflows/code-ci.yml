@@ -271,13 +271,57 @@ jobs:
         run: pytest orchestration/test_launch_exercise.py
 
       # 9.5 (ADR 0024 amendment, 2026-11-12) and 9.4a: the terminal's script and
-      # the landing page's script are plain JavaScript with no toolchain. Uses the
-      # runner's own Node; no setup-node, no npm.
+      # the landing page's script are plain JavaScript with no toolchain. This vanilla
+      # console code still uses the runner's own Node: no setup-node, no npm. Only the
+      # separate console-app job (21.1, ADR 0037) uses setup-node and npm.
       - name: console JavaScript syntax and unit tests
         run: >-
           node --check console/cerberus_terminal/static/terminal.js &&
           node --check console/cerberus_landing/static/site.js &&
           node --test console/tests/js/*.test.js
+
+  # 21.1 (ADR 0037 Decision 3): the local React app in console/app. The workflow-level
+  # path filter above covers console/** (so console/app/**, its .nvmrc and .npmrc) and
+  # this file. No AWS. npm scripts never run (--ignore-scripts, and .npmrc says so too).
+  console-app:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: console/app
+    steps:
+      - uses: actions/checkout@v4
+
+      # actions/setup-node v7.2.0, pinned by commit SHA (ADR 0037 Decision 3).
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: console/app/.nvmrc
+
+      - name: lockfile check (every resolved URL is on registry.npmjs.org)
+        run: node scripts/check-lockfile.mjs
+
+      - name: npm ci --ignore-scripts
+        run: npm ci --ignore-scripts
+
+      - name: npm audit (production, fails at high)
+        run: npm audit --omit=dev --audit-level=high
+
+      # Report only: dev-tool advisories are listed but do not fail the job.
+      - name: npm audit (full, report only)
+        run: npm audit || true
+
+      - name: typecheck
+        run: npm run typecheck
+
+      - name: lint (react/no-danger is an error)
+        run: npm run lint
+
+      - name: test (includes the source scan of src)
+        run: npm test
+
+      - name: build and bundle budget
+        run: npm run build
 
   # 17.3b (ADR 0030): the launch edge. No AWS: validate runs after
   # init -backend=false, and the node tests use
