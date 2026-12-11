@@ -161,7 +161,7 @@ layered on top of a platform that already works.
 | 18 | Engagement E1: RTR participant readiness | A fictional federally regulated digital bank on Canada's Real-Time Rail: an `rtr` event family, a rules fraud API and a triage agent with a measured eval in `ca-central-1` | _(Amazon Bedrock docs; AWS Lambda and API Gateway docs)_ | 🔨 In progress |
 | 19 | Cerberus Console v2 | An invite-only agent chat panel on the serverless console, installable as a PWA: a run explorer and E1 replay first, then a capped chat that keeps the evidence-or-silence rule | _(Amazon Cognito, API Gateway and DynamoDB docs; ADR 0035 (Accepted))_ | 🔨 In progress |
 | 20 | Cerberus Incident Replay Lab (Platform Ops pack) | A lab that replays real public outages on a local kind cluster with a hidden truth, and a read-only agent role scored against it; a console player shows each replay | _(ADR 0036)_ | 🔨 In progress |
-| 21 | Cerberus Console local app | A local React 19 + FastAPI product app on 127.0.0.1 for demos and videos: the E1 replay first, then the run explorer, optional live read-only data and a gated chat | _(ADR 0037 (Proposed))_ | ⬜ Planned |
+| 21 | Cerberus Console local app | A local React 19 + FastAPI product app on 127.0.0.1 for demos and videos: the E1 replay first, then the run explorer, optional live read-only data and a gated chat | _(ADR 0037 (Accepted))_ | 🔨 In progress |
 
 🎯 **MVP is complete at the end of Phase 1.**
 
@@ -812,8 +812,8 @@ _Added 2026-12-10. Decision: ADR 0037 (Accepted 2026-12-10). The plan is `docs/p
 - **Gate:** ADR 0037 is Accepted (2026-12-10); code starts at 21.1. Step 21.7 (the SSE chat) also
   needs the 19.2 gate (the E1 report on `main` plus a dated money OK) and 20.2
   `cerberus_core`.
-- **Status:** Planned: ADR 0037 Accepted 2026-12-10; code starts at 21.1 after the
-  owner's E1 steps take priority. The checkboxes in `Phases.md` are the record of progress.
+- **Status (2026-12-11):** In progress: ADR 0037 Accepted 2026-12-10; 21.1 to 21.5
+  merged (#295, #298, #301 to #304). The `--live` mode (21.6, #305) is merged and waits for the owner's first real run; the chat (21.7) is gated. The checkboxes in `Phases.md` are the record of progress.
 - **Done when:** from `make app`, a clean browser plays the E1 replay and the run
   explorer with zero serious or critical axe findings and zero CSP violations; the
   hostile corpus renders as inert text.

@@ -291,12 +291,12 @@ never fail the check. Only PRs named in Phases.md appear here.
 | Subtask | Done | ADR | Plan | PR | Runs |
 | --- | --- | --- | --- | --- | --- |
 | 21.0 ADR 0037 and plan, Phase 21 entries, "Amended by" lines in ADR 0024, 0035 and 0036, adr-status record (3 h; ADR 0037 Accepted 2026-12-10… | x | [0024](adr/0024-demo-console.md) Demo console: a serverless read-only terminal and landing page, live Grafana per session<br>[0035](adr/0035-cerberus-console-v2.md) Cerberus Console v2: an invite-only agent chat panel on the serverless console, installable as a PWA<br>[0036](adr/0036-cerberus-product-ops-packs-incident-lab.md) Cerberus as one product: two packs, agent roles with limits and an Incident Replay Lab<br>[0037](adr/0037-console-local-product-app.md) Cerberus Console as a local product app: React and FastAPI on 127.0.0.1 | - | #293 ADR 0037 (Proposed): Cerberus Console as a local product app (2026-12-10) | - |
-| 21.1 Scaffold `console/app`: lockfile, `.npmrc`, `.nvmrc`, ESLint `no-danger`, source scan, Vitest, CI job, `.github/dependabot.yml` (6 h) |  | - | - | - | - |
-| 21.2 `console/cerberus_app` FastAPI: serves `dist/`, recorded endpoints, CSP, Host and Origin checks, hostile corpus, `make app` (6 h; Opus… |  | - | - | - | - |
-| 21.3 App shell and the E1 replay screen; Playwright, axe, CSP-violation listener (10 h) |  | - | - | - | - |
-| 21.4 Run explorer screen (6 h) |  | - | - | - | - |
-| 21.5 Design pass: dark and light themes, empty and error states, video-ready layout (6 h) |  | - | - | - | - |
-| 21.6 `--live` read-only mode through `dispatch`, `ASIA`-only check, `make app-live` (6 h; Opus security pass) |  | - | - | - | - |
+| 21.1 Scaffold `console/app`: lockfile, `.npmrc`, `.nvmrc`, ESLint `no-danger`, source scan, Vitest, CI job, `.github/dependabot.yml` (6 h; done… | x | - | - | #295 (pending) | - |
+| 21.2 `console/cerberus_app` FastAPI: serves `dist/`, recorded endpoints, CSP, Host and Origin checks, hostile corpus, `make app` (6 h; Opus… | x | - | - | #298 (pending) | - |
+| 21.3 App shell and the E1 replay screen; Playwright, axe, CSP-violation listener (10 h; done 2026-12-10, #301: 22 Playwright tests; #302 21.3b… | x | - | - | #301 (pending)<br>#302 (pending) | - |
+| 21.4 Run explorer screen (6 h; done 2026-12-11, #303: Replay and Runs nav, hash routes, hand-built SVG scale chart, 38 Playwright tests passed… | x | - | - | #303 (pending) | - |
+| 21.5 Design pass: dark and light themes, empty and error states, video-ready layout (6 h) | x | - | - | #304 (pending) | - |
+| 21.6 `--live` read-only mode through `dispatch`, `ASIA`-only check, `make app-live` (6 h; Opus security pass) |  | - | - | #305 (pending) | - |
 | 21.7 Chat panel with SSE (10 h; **gated**: the 19.2 gate plus 20.2 `cerberus_core`; Opus security pass) |  | - | - | - | - |
 | 21.8 Well-Architected pass + ADR (2 h) |  | - | - | - | - |
 
