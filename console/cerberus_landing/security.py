@@ -2,7 +2,7 @@
 
     python -m cerberus_landing.security --pip-audit FILE ... [--npm-audit FILE]
         [--codeql FILE] [--playwright FILE] [--tool-version NAME=V] [--tool-exit NAME=N]
-        [--states FILE] --commit-sha SHA [--date ISO] [--out FILE] [--check]
+        [--states FILE] [--id-key-file FILE] --commit-sha SHA [--date ISO] [--out FILE] [--check]
     (make security-snapshot)
 
 Writes observability/showcase/security.json from tool result files. Offline: it reads only the
@@ -13,7 +13,16 @@ Rules (the amendment, decisions D6 and D13):
 - The wording is ours. A scanner's title, message or description never enters the snapshot. Only
   fixed-shape fields are taken: rule id, severity, an advisory id (GHSA or CVE only), a package
   name, and, for a fixed or accepted finding, a repo-relative path and a line.
-- An open finding carries no location. The repository is public.
+- The repository is public, so an open finding carries NO location, NO package and NO advisory
+  id (owner rule, 2026-12-11). They appear only once the finding is fixed or accepted.
+- A finding `id` is HMAC-SHA256 (tool, rule, location) under an owner-local key. It is opaque:
+  nobody without the key can confirm a guess, and the gate cannot check it beyond its shape. The
+  key is read from `--id-key-file` (default ~/.config/cerberus/security-id.key). It is never
+  committed. The file must be mode 0600 and hold at least 32 bytes (base64 or raw). Create it:
+  mkdir -p ~/.config/cerberus && head -c 32 /dev/urandom | base64 > \
+    ~/.config/cerberus/security-id.key && chmod 600 ~/.config/cerberus/security-id.key
+  The states file keeps these ids. If the key is lost, the ids change and the states-file mapping
+  breaks: back the key up. `--check` and `make verify` do not need the key.
 - `gate()` has the shape of explorer.gate: a field allowlist, showcase._scan_doc, then extra
   rules. It fails closed (raises RedactionError) in the generator, in `make verify` and when the
   app server loads the file.
@@ -21,7 +30,10 @@ Rules (the amendment, decisions D6 and D13):
 """
 
 import argparse
+import base64
+import binascii
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -38,6 +50,13 @@ REPO = Path(__file__).resolve().parents[2]
 DEFAULT_OUT = REPO / "observability" / "showcase"
 FILE = "security.json"
 STATES_FILE = "security-states.json"
+DEFAULT_KEY_FILE = Path("~/.config/cerberus/security-id.key")
+KEY_MIN_BYTES = 32
+KEY_HELP = (
+    "the id key is missing or not usable. Create it: mkdir -p ~/.config/cerberus && "
+    "head -c 32 /dev/urandom | base64 > ~/.config/cerberus/security-id.key && "
+    "chmod 600 ~/.config/cerberus/security-id.key"
+)
 
 SCHEMA_VERSION = 1
 MAX_FINDINGS = 500
@@ -215,27 +234,72 @@ def _semantic(doc, problems) -> None:
             problems.append(f"security.json: fixed_in_pr on a finding that is not fixed at {where}")
         if (f["state"] == "accepted") != (f["accepted_reason"] is not None):
             problems.append(f"security.json: accepted_reason does not match the state at {where}")
+        if f["state"] == "open" and (f["package"] is not None or f["advisory_id"] is not None):
+            problems.append(
+                f"security.json: an open finding carries a package or advisory at {where}"
+            )
         if ran.get(f["tool"]) is not True:
             problems.append(f"security.json: a finding from a tool that did not run at {where}")
     finding_ids = set(ids)
     for i, s in enumerate(doc["summary"]):
+        where = f"summary[{i}]"
         if any(x not in finding_ids for x in s["finding_ids"]):
-            problems.append(f"security.json: summary cites an unknown finding at summary[{i}]")
+            problems.append(f"security.json: summary cites an unknown finding at {where}")
+        key, tool = s["text_key"], s["tool"]
+        if key in ("tool_reported", "tool_not_run"):
+            if tool is None or tool not in ran:
+                problems.append(f"security.json: a tool summary names no listed tool at {where}")
+                continue
+            if (key == "tool_reported") != (ran[tool] is True):
+                problems.append(
+                    f"security.json: summary key does not match the tool run at {where}"
+                )
+            want = sorted(f["id"] for f in findings if f["tool"] == tool)
+        else:
+            if tool is not None:
+                problems.append(f"security.json: a state summary names a tool at {where}")
+            state = key.removesuffix("_findings")
+            want = sorted(f["id"] for f in findings if f["state"] == state)
+        if sorted(s["finding_ids"]) != want:
+            problems.append(f"security.json: summary ids differ from the findings at {where}")
     for t in doc["tools"]:
         if not t["ran"] and t["exit_code"] is not None:
             problems.append("security.json: a tool that did not run has an exit code")
+        if t["ran"] and type(t["exit_code"]) is not int:
+            problems.append("security.json: a tool that ran has no integer exit code")
     if doc["counts"] != _counts(findings, doc["counts"].get("dropped", 0)):
         problems.append("security.json: counts do not equal the findings")
+
+
+_SAFE_KEY = re.compile(r"[^A-Za-z0-9_.\[\]-]")
+
+
+def _clean_keys(value):
+    """A copy where every dict key has its unsafe characters replaced by `?`, so a hostile key
+    cannot put a newline or a `::` workflow command into a message that names its path."""
+    if isinstance(value, dict):
+        out = {}
+        for k, v in value.items():
+            name = _SAFE_KEY.sub("?", k) if isinstance(k, str) else "?"
+            while name in out:
+                name += "?"
+            out[name] = _clean_keys(v)
+        return out
+    if isinstance(value, list):
+        return [_clean_keys(v) for v in value]
+    return value
 
 
 def gate(doc) -> None:
     """Fail closed: raise RedactionError unless `doc` passes every rule.
 
     Order: the field allowlist, then showcase._scan_doc, then the extra rules (no absolute path,
-    no URL, no 12-digit id, the explorer text rules, the length caps in the patterns, no location
-    on an open finding, counts equal to the findings). Every stage runs, so a message lists all the
-    rules that fail. Messages hold rule names and paths only, never a value.
+    no URL, no 12-digit id, the explorer text rules, the length caps in the patterns, no location,
+    package or advisory on an open finding, honest summaries, counts equal to the findings).
+    Every stage runs, so a message lists all the rules that fail.
+    Messages hold rule names and paths only, never a value.
     """
+    doc = _clean_keys(doc)  # only the printed path text changes: an unsafe key stays an extra key
     problems: list[str] = []
     structural: list[str] = []
     showcase._matches(doc, _schema(), (), structural)
@@ -333,16 +397,36 @@ def _package(name) -> str | None:
     return None
 
 
-def finding_id(tool: str, rule_id: str, location_key: str) -> str:
-    return hashlib.sha256(f"{tool}\0{rule_id}\0{location_key}".encode()).hexdigest()
+def finding_id(key: bytes, tool: str, rule_id: str, location_key: str) -> str:
+    """HMAC-SHA256 under the owner-local key: opaque, so a guess cannot be confirmed."""
+    return hmac.new(key, f"{tool}\0{rule_id}\0{location_key}".encode(), hashlib.sha256).hexdigest()
+
+
+def load_id_key(path: Path) -> bytes:
+    """The owner-local key. Refuse (fixed message) if missing, not 0600, or under 32 bytes."""
+    try:
+        path = Path(path).expanduser()
+        st = path.stat()
+        if not path.is_file() or st.st_mode & 0o077:
+            raise ValueError("unusable")
+        text = path.read_bytes().strip()
+        try:
+            key = base64.b64decode(text, validate=True)
+        except (binascii.Error, ValueError):
+            key = text
+        if len(key) < KEY_MIN_BYTES:
+            raise ValueError("short")
+    except (OSError, ValueError):
+        raise ShowcaseError(KEY_HELP) from None
+    return key
 
 
 def _raw(tool, rule_id, severity, *, advisory=None, package=None, location=None, state="open"):
-    # One shape for every tool. `location_key` feeds the id only; `location` is kept for a
-    # finding that is fixed or accepted.
+    # One shape for every tool. `_where` feeds the id (in build, with the key) only; `location`,
+    # `package` and `advisory` are published only for a finding that is fixed or accepted.
     where = f"{location[0]}:{location[1]}" if location else f"{package}@{advisory}"
     return {
-        "id": finding_id(tool, rule_id, where),
+        "_where": where,
         "tool": tool,
         "rule_id": rule_id,
         "severity": severity,
@@ -447,9 +531,7 @@ def parse_codeql(docs) -> tuple[list[dict], int, str | None]:
             if loc is None:
                 # No usable location, so the id would repeat. Use the alert number instead.
                 number = alert.get("number")
-                row["id"] = finding_id(
-                    "codeql", rule_id, f"alert{number}" if type(number) is int else "alert"
-                )
+                row["_where"] = f"alert{number}" if type(number) is int else "alert"
             out.append(row)
     return out, dropped, version
 
@@ -555,8 +637,12 @@ def build(
     versions: dict | None = None,
     exits: dict | None = None,
     states: dict | None = None,
+    id_key: bytes,
 ) -> dict:
-    """The snapshot document. Pure: no clock, no file. Raises RedactionError if the gate fails."""
+    """The snapshot document. Pure: no clock, no file. Raises RedactionError if the gate fails.
+    `id_key` is the owner-local HMAC key for the finding ids (see the module docstring)."""
+    if not isinstance(id_key, bytes) or len(id_key) < KEY_MIN_BYTES:
+        raise ShowcaseError(KEY_HELP)
     versions, exits, states = versions or {}, exits or {}, states or {}
     rows: list[dict] = []
     tools: list[dict] = []
@@ -570,7 +656,9 @@ def build(
 
     def code(name):
         c = exits.get(name)
-        if c is not None and (type(c) is not int or not 0 <= c <= 255):
+        if c is None:
+            raise ShowcaseError(f"--tool-exit {name}=N is required for a tool that ran")
+        if type(c) is not int or not 0 <= c <= 255:
             raise ShowcaseError(f"the {name} exit code is not allowed")
         return c
 
@@ -635,6 +723,7 @@ def build(
 
     unique: dict[str, dict] = {}
     for row in rows:
+        row["id"] = finding_id(id_key, row["tool"], row["rule_id"], row["_where"])
         unique.setdefault(row["id"], row)
     findings = []
     for row in sorted(
@@ -657,8 +746,9 @@ def build(
             "rule_id": row["rule_id"],
             "severity": row["severity"],
             "state": state,
-            "advisory_id": row["advisory_id"],
-            "package": row["package"],
+            # Open: no package, no advisory, no location (the repository is public).
+            "advisory_id": row["advisory_id"] if state != "open" else None,
+            "package": row["package"] if state != "open" else None,
             "location": location,
             "fixed_in_pr": fixed_in_pr,
             "accepted_reason": accepted_reason,
@@ -732,6 +822,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--tool-version", action="append", default=[])
     parser.add_argument("--tool-exit", action="append", default=[])
     parser.add_argument("--states", type=Path, default=DEFAULT_OUT / STATES_FILE)
+    parser.add_argument("--id-key-file", type=Path, default=DEFAULT_KEY_FILE)
     parser.add_argument("--commit-sha")
     parser.add_argument("--date")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT / FILE)
@@ -744,6 +835,7 @@ def main(argv: list[str]) -> int:
             check_committed(args.out)
             print(f"{args.out.name}: passes the gate")
             return 0
+        id_key = load_id_key(args.id_key_file)  # first: refuse before reading any input
         sha = args.commit_sha or ""  # the Makefile passes it; an empty value fails the gate
         date = args.date or datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         doc = build(
@@ -758,6 +850,7 @@ def main(argv: list[str]) -> int:
             versions=_kv(args.tool_version, "--tool-version"),
             exits=_kv(args.tool_exit, "--tool-exit"),
             states=read_states(args.states),
+            id_key=id_key,
         )
         write_atomic(args.out, render(doc))
     except ShowcaseError as exc:  # RedactionError is a ShowcaseError; nothing was written

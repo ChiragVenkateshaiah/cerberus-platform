@@ -544,6 +544,8 @@ def snapshot_with(**changes):
     doc = security.build(
         commit_sha=SHA,
         generated_at="2026-12-11T12:00:00Z",
+        id_key=b"test-key-0123456789-0123456789-ab",
+        exits={"codeql": 0},
         codeql=[
             [
                 {
@@ -607,6 +609,10 @@ def test_security_route_body_has_no_location_on_an_open_finding(tmp_path):
         if finding["state"] == "open":
             assert finding["location"] is None
     assert "console/x.py" not in json.dumps(body)
+    assert "py/path-injection" in json.dumps(body)  # the rule id is allowed; no package or advisory
+    assert all(
+        f["package"] is None and f["advisory_id"] is None for f in body["security"]["findings"]
+    )
 
 
 def test_security_route_is_unavailable_when_nothing_is_loaded(tmp_path):

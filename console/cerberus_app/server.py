@@ -281,7 +281,8 @@ def create_app(
     @api.api_route("/api/security", methods=["GET", "HEAD"])
     def security_snapshot():
         # Recorded, gated at load (security.gate). No request value is read. An open finding
-        # carries no location (the gate enforces it).
+        # carries no location, package or advisory id (the gate enforces it). data.load raises on
+        # a missing or invalid file, so the app does not start; the 503 below is defensive only.
         if store.security is None:
             return _answer(503, UNAVAILABLE)
         return _answer(200, {"ok": True, "security": store.security})

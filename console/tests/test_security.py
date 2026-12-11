@@ -3,8 +3,10 @@
 The inputs are small hand-made tool results. A made-up account id and made-up advisories only.
 """
 
+import base64
 import copy
 import hashlib
+import hmac
 import json
 import re
 
@@ -19,6 +21,8 @@ WHEN = "2026-12-11T12:00:00Z"
 GHSA = "GHSA-cfgh-2345-6789"
 CVE = "CVE-2026-12345"
 BANNED = ("secure", "production", "clean", "agent")
+KEY = b"test-key-0123456789-0123456789-ab"  # a fixed test key, never a real one
+ALL_EXITS = {name: 0 for name in security.TOOLS}
 
 
 def pip_doc(*vulns, name="somepkg"):
@@ -50,7 +54,25 @@ def alert(rule="py/path-injection", sev="high", state="open", path="console/x.py
 
 
 def build(**kw):
+    kw.setdefault("id_key", KEY)
+    kw.setdefault("exits", ALL_EXITS)
     return security.build(commit_sha=SHA, generated_at=WHEN, **kw)
+
+
+def fixed_good():
+    """A good document whose findings are all fixed, so each carries a package or advisory."""
+    states = {
+        f["id"]: {"id": f["id"], "state": "fixed", "fixed_in_pr": 311} for f in good()["findings"]
+    }
+    return build(
+        pip_audit=[pip_doc({"id": "PYSEC-1", "aliases": [CVE]})],
+        npm_audit=npm_doc({"name": "left-pad", "severity": "high", "url": f"https://x/{GHSA}"}),
+        codeql=[[alert(), alert(rule="py/sql-injection", state="fixed", n=2, line=9)]],
+        playwright=("1.66.0", 0),
+        versions={"pip-audit": "2.10.1", "npm-audit": "11.19.0"},
+        exits={"pip-audit": 1, "npm-audit": 1, "codeql": 0},
+        states=states,
+    )
 
 
 def good():
@@ -104,17 +126,73 @@ def test_the_generator_output_passes_the_gate_and_never_holds_scanner_text():
     for raw in ("RAW", "SCANNER", "PYSEC", "left-pad@", "https://"):
         assert raw not in text
     by_tool = {f["tool"]: f for f in doc["findings"]}
-    assert by_tool["pip-audit"]["advisory_id"] == CVE  # PYSEC is not allowed; the alias is
-    assert by_tool["npm-audit"]["advisory_id"] == GHSA
+    # Owner rule: an open finding carries no package and no advisory id.
+    for f in doc["findings"]:
+        assert f["state"] == "open" and f["package"] is None and f["advisory_id"] is None
     assert by_tool["npm-audit"]["severity"] == "high"
     assert by_tool["pip-audit"]["severity"] == "unknown"
     assert doc["counts"]["total"] == 4
+    assert doc["counts"]["open_unknown"] == 1  # 21.9g counts an open unknown like a high one
 
 
-def test_the_id_is_sha256_of_tool_rule_and_location():
+def test_package_and_advisory_appear_once_fixed_or_accepted():
+    doc = fixed_good()
+    by_tool = {f["tool"]: f for f in doc["findings"]}
+    assert by_tool["pip-audit"]["state"] == "fixed"
+    assert by_tool["pip-audit"]["advisory_id"] == CVE  # PYSEC is not allowed; the alias is
+    assert by_tool["pip-audit"]["package"] == "somepkg"
+    assert by_tool["npm-audit"]["advisory_id"] == GHSA
+    assert by_tool["npm-audit"]["package"] == "left-pad"
+    pip = next(f for f in good()["findings"] if f["tool"] == "pip-audit")
+    acc = build(
+        pip_audit=[pip_doc({"id": "PYSEC-1", "aliases": [CVE]})],
+        states={pip["id"]: {"id": pip["id"], "state": "accepted", "accepted_reason": "dev_only"}},
+    )
+    assert acc["findings"][0]["state"] == "accepted" and acc["findings"][0]["package"] == "somepkg"
+
+
+def test_the_id_is_hmac_sha256_of_tool_rule_and_location_under_the_key():
     doc = build(codeql=[[alert()]])
-    expected = hashlib.sha256(b"codeql\0py/path-injection\0console/x.py:7").hexdigest()
-    assert doc["findings"][0]["id"] == expected
+    expected = hmac.new(KEY, b"codeql\0py/path-injection\0console/x.py:7", hashlib.sha256)
+    assert doc["findings"][0]["id"] == expected.hexdigest()
+    plain = hashlib.sha256(b"codeql\0py/path-injection\0console/x.py:7").hexdigest()
+    assert doc["findings"][0]["id"] != plain  # no rainbow lookup without the key
+    other = build(codeql=[[alert()]], id_key=b"k" * 32)
+    assert other["findings"][0]["id"] != doc["findings"][0]["id"]
+
+
+def test_the_id_key_is_required_and_checked(tmp_path):
+    with pytest.raises(ShowcaseError):
+        security.build(commit_sha=SHA, generated_at=WHEN, id_key=b"short")
+    key = tmp_path / "k"
+    with pytest.raises(ShowcaseError) as err:  # missing
+        security.load_id_key(key)
+    assert "head -c 32 /dev/urandom" in str(err.value)
+    key.write_text(base64.b64encode(b"x" * 32).decode() + "\n")
+    key.chmod(0o644)
+    with pytest.raises(ShowcaseError):  # not 0600
+        security.load_id_key(key)
+    key.chmod(0o600)
+    assert security.load_id_key(key) == b"x" * 32
+    key.write_bytes(b"raw-key-with-at-least-32-bytes-ok!!")
+    assert security.load_id_key(key) == b"raw-key-with-at-least-32-bytes-ok!!"
+    key.write_text(base64.b64encode(b"x" * 16).decode())
+    with pytest.raises(ShowcaseError):  # under 32 bytes after decoding
+        security.load_id_key(key)
+    key.write_text("tiny")
+    with pytest.raises(ShowcaseError):
+        security.load_id_key(key)
+
+
+def test_a_tool_that_ran_needs_an_exit_code():
+    with pytest.raises(ShowcaseError):
+        security.build(
+            commit_sha=SHA,
+            generated_at=WHEN,
+            id_key=KEY,
+            pip_audit=[pip_doc()],
+            versions={"pip-audit": "2.10.1"},
+        )
 
 
 def test_an_open_finding_has_no_location_and_a_fixed_alert_needs_a_pr():
@@ -214,13 +292,22 @@ def test_the_cli_writes_atomically_and_a_gate_failure_keeps_the_old_file(tmp_pat
     pip.write_text(json.dumps(pip_doc()))
     out = tmp_path / "security.json"
     out.write_text("OLD")
+    key = tmp_path / "id.key"
+    key.write_bytes(KEY)
+    key.chmod(0o600)
     base = ["--pip-audit", str(pip), "--out", str(out), "--states", str(tmp_path / "none.json")]
+    base += ["--tool-exit", "pip-audit=0", "--id-key-file", str(key)]
     assert security.main([*base, "--commit-sha", "not-a-sha"]) == 1  # the gate refuses
     assert out.read_text() == "OLD"
     assert not list(tmp_path.glob(".security-*"))
     assert security.main([*base, "--commit-sha", SHA, "--date", WHEN]) == 0
     assert json.loads(out.read_text())["commit_sha"] == SHA
-    assert security.main(["--check", "--out", str(out)]) == 0
+    assert security.main(["--check", "--out", str(out)]) == 0  # --check needs no key
+    key.chmod(0o644)
+    assert security.main([*base, "--commit-sha", SHA, "--date", WHEN]) == 1  # a loose key refuses
+    key.unlink()
+    assert security.main([*base, "--commit-sha", SHA, "--date", WHEN]) == 1  # a missing key refuses
+    assert "head -c 32 /dev/urandom" in capsys.readouterr().err
 
 
 def test_output_is_deterministic():
@@ -234,8 +321,8 @@ def gated(doc):
     security.gate(doc)
 
 
-def broken(mutate):
-    doc = copy.deepcopy(good())
+def broken(mutate, base=good):
+    doc = copy.deepcopy(base())
     mutate(doc)
     with pytest.raises(RedactionError) as err:
         gated(doc)
@@ -251,9 +338,7 @@ def test_an_account_id_like_run_in_a_hex_id_is_not_a_false_positive():
     # A 64-hex id may hold 12 digits by chance. The exact-hex id and sha are scrubbed first.
     doc["commit_sha"] = "1" * 12 + "a" * 28
     doc["findings"][0]["id"] = "2" * 12 + "b" * 52
-    doc["summary"] = [
-        {"text_key": "open_findings", "tool": None, "finding_ids": [doc["findings"][0]["id"]]}
-    ]
+    doc["summary"] = security._summary(doc["tools"], doc["findings"])
     doc["counts"] = security._counts(doc["findings"], 0)
     gated(doc)
 
@@ -293,8 +378,19 @@ def test_the_gate_rejects_a_url_a_12_digit_id_and_a_local_path_in_any_string():
         def put(doc, value=value):
             doc["findings"][0]["package"] = value
 
-        message = broken(put)
+        message = broken(put, fixed_good)
         assert value not in message  # the message never holds the value
+
+
+def test_the_gate_rejects_an_open_finding_with_a_package_or_advisory():
+    def package(doc):
+        doc["findings"][0]["package"] = "somepkg"
+
+    def advisory(doc):
+        doc["findings"][0]["advisory_id"] = GHSA
+
+    assert "open finding carries a package or advisory" in broken(package)
+    assert "open finding carries a package or advisory" in broken(advisory)
 
 
 def test_the_gate_rejects_an_open_finding_with_a_location():
@@ -338,7 +434,7 @@ def test_the_gate_rejects_oversized_fields():
         doc["summary"] = []
 
     for mutate in (long_package, long_version, long_rule, too_many):
-        broken(mutate)
+        broken(mutate, fixed_good)
 
 
 def test_the_gate_rejects_bad_enums_and_patterns():
@@ -373,7 +469,7 @@ def test_the_gate_rejects_bad_enums_and_patterns():
         doc["generated_at"] = "yesterday"
 
     for mutate in (sev, state, tool, reason, advisory, package, rule, sha, text_key, stamp):
-        broken(mutate)
+        broken(mutate, fixed_good)
 
 
 def test_the_gate_rejects_extra_and_missing_fields_and_wrong_types():
@@ -420,7 +516,46 @@ def test_the_gate_rejects_counts_summary_and_tool_inconsistencies():
         doc["findings"] = [f for f in doc["findings"] if f["tool"] != "codeql"]
         doc["counts"] = security._counts(doc["findings"], 0)
 
-    for mutate in (counts, summary_id, dup, not_run, exit_no_run):
+    def reported_but_not_run(doc):  # tool_reported for a tool that did not run
+        doc["tools"][0]["ran"] = False
+        doc["tools"][0]["exit_code"] = None
+        doc["findings"] = [f for f in doc["findings"] if f["tool"] != "codeql"]
+        doc["counts"] = security._counts(doc["findings"], 0)
+        doc["summary"] = security._summary(doc["tools"], doc["findings"])
+        for s in doc["summary"]:
+            if s["tool"] == "codeql":
+                s["text_key"] = "tool_reported"
+
+    def not_run_but_ran(doc):  # tool_not_run while the tool ran and has findings
+        for s in doc["summary"]:
+            if s["tool"] == "pip-audit":
+                s["text_key"] = "tool_not_run"
+
+    def tool_ids_differ(doc):
+        for s in doc["summary"]:
+            if s["tool"] == "pip-audit":
+                s["finding_ids"] = []
+
+    def state_ids_differ(doc):
+        for s in doc["summary"]:
+            if s["text_key"] == "open_findings":
+                s["finding_ids"] = s["finding_ids"][:-1]
+
+    def ran_without_exit(doc):
+        doc["tools"][1]["exit_code"] = None
+
+    for mutate in (
+        counts,
+        summary_id,
+        dup,
+        not_run,
+        exit_no_run,
+        reported_but_not_run,
+        not_run_but_ran,
+        tool_ids_differ,
+        state_ids_differ,
+        ran_without_exit,
+    ):
         broken(mutate)
 
 
@@ -430,19 +565,21 @@ def test_the_gate_rejects_hostile_strings_and_keys():
         def put(doc, hostile=hostile):
             doc["findings"][0]["package"] = hostile
 
-        broken(put)
+        broken(put, fixed_good)
 
     def key(doc):
-        doc["findings"][0]["injected\nkey"] = 1
+        doc["findings"][0]["injected\nkey::error::https://x"] = 1
 
-    broken(key)
+    message = broken(key)
+    assert "\n" not in message and "::" not in message
+    assert "injected" not in message  # the hostile key text is never echoed
 
 
 def test_the_gate_error_names_rules_and_paths_but_not_values():
     def put(doc):
         doc["findings"][0]["package"] = "SECRET-VALUE-https://evil.example"
 
-    assert "SECRET-VALUE" not in broken(put)
+    assert "SECRET-VALUE" not in broken(put, fixed_good)
 
 
 def test_the_wording_rules_hold_for_every_enum_and_key():

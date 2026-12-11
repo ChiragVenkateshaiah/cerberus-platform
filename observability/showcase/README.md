@@ -156,21 +156,32 @@ commits it.
 
 Fields: `schema_version`, `generated_at`, `commit_sha` (40 hex), `tools[]` (`name`: `codeql`,
 `pip-audit`, `npm-audit` or `playwright-csp`; `version`; `ran`; `exit_code`), `findings[]` (`id`
-= sha256 of tool, rule and location; `tool`; `rule_id`; `severity`; `state`; `advisory_id`, GHSA
-or CVE only; `package`; `location`; `fixed_in_pr`; `accepted_reason`), `counts`, and `summary[]`
+= HMAC-SHA256 of tool, rule and location under an owner-local key, opaque; `tool`; `rule_id`;
+`severity`; `state`; `advisory_id`, GHSA or CVE only; `package`; `location`; `fixed_in_pr`;
+`accepted_reason`), `counts`, and `summary[]`
 (`text_key` and `finding_ids`). `security-states.json` is hand-written: it marks a finding fixed
 (with a PR number) or accepted (with a reason from a fixed list).
 
 Rules, enforced by `security.gate()`. It fails closed in the generator, in `make verify` (through
 `make security-check`) and when the local app starts:
 
-- `location` (a repo-relative path and a line) exists only when the finding is fixed or accepted.
-  An open finding has `location: null`.
+- `location` (a repo-relative path and a line), `package` and `advisory_id` exist only when the
+  finding is fixed or accepted. An open finding has all three as `null` (owner rule: the
+  repository is public). It keeps its tool, rule, severity and the counts.
+- A summary line is honest: `tool_reported` only for a tool that ran, `tool_not_run` only for one
+  that did not, and each list of ids equals that tool's or that state's findings. A tool that ran
+  has an integer `exit_code` (`--tool-exit NAME=N` is required for it).
 - No absolute path, no URL, no 12-digit run, no scanner text. At most 500 findings, a package of
   at most 100 characters, a version of at most 32.
 - A tool that did not run is `ran: false` with `exit_code: null`. A result is never invented.
 - Zero findings mean "the tool reported 0". Screenshots come only from a snapshot with 0 open
-  findings at severity `high` or above (and 0 `unknown`).
+  findings at severity `high` or above (and 0 `unknown`). Step 21.9g must treat an open `unknown`
+  as `high`; `counts.open_unknown` is already in the snapshot for it.
+- The finding `id` is opaque. The generator needs an owner-local key, never committed, at
+  `~/.config/cerberus/security-id.key` (or `--id-key-file`): mode 0600, at least 32 bytes. Create it
+  once: `mkdir -p ~/.config/cerberus && head -c 32 /dev/urandom | base64 > ~/.config/cerberus/security-id.key && chmod 600 ~/.config/cerberus/security-id.key`.
+  Back it up: if the key is lost, the ids change and `security-states.json` no longer matches.
+  `make security-check` and `make verify` do not need the key; they gate the committed file only.
 
 Make the inputs by hand, then run the generator. Nothing is committed for you.
 
@@ -188,6 +199,6 @@ make security-snapshot SEC_ARGS="--pip-audit /tmp/pip-app.json --npm-audit /tmp/
 `--codeql` only when the workflow ran. A GitHub alert with state `fixed` stays `open` until
 `security-states.json` names the fixing PR, for example `{"states": [{"id": "<sha256>", "state":
 "fixed", "fixed_in_pr": 310}]}` or `"state": "accepted", "accepted_reason": "dev_only"`. The ids
-are in the snapshot. The first snapshot (2026-12-11) ran pip-audit on the three hash-pinned app
+are in the snapshot (HMAC: they match only while the key is the same). The first snapshot (2026-12-11) ran pip-audit on the three hash-pinned app
 requirement files and npm audit on `console/app`. CodeQL and the Playwright CSP check did not
 run, so they read `ran: false`.
