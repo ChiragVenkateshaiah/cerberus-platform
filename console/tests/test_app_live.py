@@ -361,9 +361,7 @@ def test_a_slow_source_times_out_and_is_not_asked_again(store, runs_dir, monkeyp
         return api.Response(200, {"ok": True, "command": "status", "data": {}})
 
     monkeypatch.setattr(live_mode.Live, "_call", slow)
-    reader = live_mode.Live(
-        fakes.aws_sources(runs_dir), store.details, clock=Clock(), timeout=0.05
-    )
+    reader = live_mode.Live(fakes.aws_sources(runs_dir), store.details, clock=Clock(), timeout=0.05)
     try:
         with caplog.at_level(logging.DEBUG):
             assert reader.status() == {"available": False}

@@ -3,9 +3,9 @@
     python -m cerberus_app [--port 8765]      (make app)
 
 Read only. Recorded data by default; `--live` (21.6, cerberus_app.live) adds live read-only
-answers through cerberus_console.api.dispatch. Binds 127.0.0.1 and nothing else. GET (and HEAD) only: every
-other method gets one fixed 405. No CORS middleware. Fixed error bodies as in ADR 0024 rule 3:
-no error body holds request text, a stack trace or an exception message.
+answers through cerberus_console.api.dispatch. Binds 127.0.0.1 and nothing else. GET (and HEAD)
+only: every other method gets one fixed 405. No CORS middleware. Fixed error bodies as in
+ADR 0024 rule 3: no error body holds request text, a stack trace or an exception message.
 
 Layers, outside in:
   Guard (pure ASGI)   Host allowlist (DNS rebinding), Origin allowlist, per-response CSP nonce,

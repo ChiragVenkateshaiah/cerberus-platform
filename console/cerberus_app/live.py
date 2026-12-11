@@ -82,9 +82,7 @@ def build_sources():
     from cerberus_console.sources import Sources
 
     built = aws.build_sources(session=aws.assumed_session)
-    return Sources(
-        config.RUNS_DIR, built.sfn_factory, built.freshness_factory, built.amp_factory
-    )
+    return Sources(config.RUNS_DIR, built.sfn_factory, built.freshness_factory, built.amp_factory)
 
 
 def gate(body, account_id: str | None = None) -> None:
