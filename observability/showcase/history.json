@@ -3140,25 +3140,16 @@
       "legacy": false
     },
     {
-      "id": "21.10",
+      "id": "21.9",
       "phase": 21,
-      "title": "Console container image: local, recorded data only (about 14 h; **Proposed**, ADR 0038) About 14 h with the 50% stop.",
+      "title": "Security evidence and a Security checks screen (about 15 h; **Accepted** as a design 2026-12-11) About 15 h with the 50% stop.",
       "checked": false,
       "links": {
         "adr": [
-          "0038"
+          "0037"
         ],
         "plan": [],
-        "pr": [
-          {
-            "number": 308,
-            "pending": true
-          },
-          {
-            "number": 310,
-            "pending": true
-          }
-        ],
+        "pr": [],
         "runs": []
       },
       "legacy": false
@@ -3496,15 +3487,6 @@
       "status": "Accepted",
       "accepted": "2026-12-10",
       "plan": "docs/plans/2026-12-10-console-local-app.md",
-      "legacy": false
-    },
-    {
-      "number": "0038",
-      "file": "0038-console-container-image.md",
-      "title": "Console container image: local, recorded data only",
-      "status": "Proposed",
-      "accepted": null,
-      "plan": "docs/plans/2026-12-11-console-container-image.md",
       "legacy": false
     }
   ],

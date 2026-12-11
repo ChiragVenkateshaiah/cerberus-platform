@@ -149,6 +149,12 @@ else
   skip "explorer snapshot" "not on this branch"
 fi
 
+if [ -f console/cerberus_landing/security.py ]; then
+  check "security snapshot" make security-check
+else
+  skip "security snapshot" "not on this branch"
+fi
+
 if command -v terraform >/dev/null 2>&1; then
   check "terraform fmt" terraform fmt -check -recursive terraform
 else

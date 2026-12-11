@@ -326,6 +326,16 @@ explorer-snapshot: ## OFFLINE, git only: write observability/showcase/explorer.j
 explorer-check: ## OFFLINE, git only: fail if the committed observability/showcase/explorer.json is stale or hand-edited (19.1a; no AWS)
 	PYTHONPATH=console uv run --no-project --python 3.12 python -m cerberus_landing.explorer --check
 
+.PHONY: security-snapshot security-check
+# Inputs are files you made by hand (see observability/showcase/README.md). A tool with no file is
+# written as ran: false. Nothing is committed for you. SEC_ARGS holds the --pip-audit, --npm-audit,
+# --codeql, --playwright, --tool-version and --tool-exit flags.
+security-snapshot: ## OFFLINE: write observability/showcase/security.json from tool result files (SEC_ARGS="--pip-audit f.json --npm-audit n.json ..."), gated, atomic, never auto-committed (21.9f; no AWS)
+	PYTHONPATH=console uv run --no-project --python 3.12 python -m cerberus_landing.security --commit-sha "$$(git rev-parse HEAD)" $(SEC_ARGS)
+
+security-check: ## OFFLINE: fail unless the committed observability/showcase/security.json passes the security gate (21.9f; no AWS); also run in make verify
+	PYTHONPATH=console uv run --no-project --python 3.12 python -m cerberus_landing.security --check
+
 .PHONY: fmt
 fmt: ## terraform fmt across the whole terraform/ tree
 	$(TF_BIN) fmt -recursive terraform/

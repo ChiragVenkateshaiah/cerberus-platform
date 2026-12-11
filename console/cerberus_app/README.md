@@ -15,6 +15,7 @@ base of every answer. The server adds a `live` section to two endpoints and sets
 | `GET /api/runs` | `live`: `{available, command, data}` | `status` (Step Functions, gold freshness from Athena, AMP) |
 | `GET /api/runs/{id}` | `live`: same shape, for an id in the recorded details only | `run <id>` (record, Step Functions detail) |
 | `GET /api/replay/{id}` | none: the E1 replay is a frozen recording | none |
+| `GET /api/security` | none: the recorded security snapshot (`observability/showcase/security.json`, gated when the data loads: a missing or invalid file stops the app from starting, so the route has no 503 for that; an open finding has no path, line, package or advisory id) | none |
 
 A source that fails gives `"live": {"available": false}`. No command, SQL text or query is added
 here: the fixed commands and the fixed SQL are the ones of ADR 0024 (`FRESHNESS_SQL` in
