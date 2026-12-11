@@ -249,8 +249,8 @@ def test_the_gate_accepts_a_good_document():
 def test_an_account_id_like_run_in_a_hex_id_is_not_a_false_positive():
     doc = good()
     # A 64-hex id may hold 12 digits by chance. The exact-hex id and sha are scrubbed first.
-    doc["commit_sha"] = "111111111111" + "a" * 28
-    doc["findings"][0]["id"] = "222222222222" + "b" * 52
+    doc["commit_sha"] = "1" * 12 + "a" * 28
+    doc["findings"][0]["id"] = "2" * 12 + "b" * 52
     doc["summary"] = [
         {"text_key": "open_findings", "tool": None, "finding_ids": [doc["findings"][0]["id"]]}
     ]
