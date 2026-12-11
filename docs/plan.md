@@ -806,7 +806,7 @@ _Added 2026-12-10. Decision: ADR 0037 (Accepted 2026-12-10). The plan is `docs/p
 - **Stack:** React 19, Vite, TypeScript, Tailwind, shadcn/ui, TanStack Query,
   Recharts and Playwright in `console/app/`; a FastAPI server in
   `console/cerberus_app/` on 127.0.0.1 only. No AWS resource, no Terraform.
-- **Steps:** 21.0 to 21.8. About 43 h for 21.0 to 21.6, and about 25 h for a
+- **Steps:** 21.0 to 21.8, and 21.9 (security evidence, about 15 h, Proposed 2026-12-11). About 43 h for 21.0 to 21.6, and about 25 h for a
   demo-ready first cut (21.0 to 21.3). The 20.8 and 20.9 console stages are built
   here and keep their Phase 20 hours.
 - **Gate:** ADR 0037 is Accepted (2026-12-10); code starts at 21.1. Step 21.7 (the SSE chat) also

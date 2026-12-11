@@ -746,6 +746,16 @@ hours._
 - [ ] 21.7 Chat panel with SSE (10 h; **gated**: the 19.2 gate plus 20.2
       `cerberus_core`; Opus security pass)
 - [ ] 21.8 Well-Architected pass + ADR (2 h)
+- [ ] 21.9 Security evidence and a Security checks screen (about 15 h; **Accepted** as a design 2026-12-11)
+      About 15 h with the 50% stop. The ADR 0037 amendment was Accepted on 2026-12-11 as a design decision (owner answer: Accept); no sub-step is built.
+      Sub-step 21.9a: Pin Actions by SHA in the CI workflows (code-ci, terraform-plan, console-terminal, dbt-docs) (**deferred, not approved**)
+      Sub-step 21.9b: Playwright in CI
+      Sub-step 21.9c: `security.yml`: CodeQL workflow plus `pip-audit`, report-only
+      Sub-step 21.9d: Pin Actions by SHA in the two workflows that touch AWS or deploy (terraform-apply, console-site) (**deferred, not approved**)
+      Sub-step 21.9e: The ADR 0037 amendment (Accepted 2026-12-11 as a design)
+      Sub-step 21.9f: Snapshot generator, `security.gate`, `/api/security`, header test (Opus security pass)
+      Sub-step 21.9g: Security screen and the script summariser
+      Sub-step 21.9h: STRIDE threat model, plain summary for hiring managers, README line
 
 ---
 

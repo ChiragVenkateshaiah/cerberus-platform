@@ -3138,6 +3138,21 @@
         "runs": []
       },
       "legacy": false
+    },
+    {
+      "id": "21.9",
+      "phase": 21,
+      "title": "Security evidence and a Security checks screen (about 15 h; **Accepted** as a design 2026-12-11) About 15 h with the 50% stop.",
+      "checked": false,
+      "links": {
+        "adr": [
+          "0037"
+        ],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
     }
   ],
   "adrs": [
