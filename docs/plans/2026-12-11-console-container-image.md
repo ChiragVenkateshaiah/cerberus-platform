@@ -13,7 +13,7 @@ Can the console app ship as a Docker image when ADR 0037 D5 says it binds 127.0.
 - The recorded data is `observability/showcase/explorer.json` (96 KB, already in the public repo); it passes `explorer.gate` at start (V, data.py). The image needs `cerberus_landing` and `cerberus_console` (stdlib imports only, V) and `console/app/dist` (372 KB, V).
 - Live mode needs boto3 from `requirements-app-live.txt` and refuses `AKIA` keys (V, live.py:37-72). `requirements-app.txt` is hash-pinned (V).
 - There is no Dockerfile or `.dockerignore` today. Dependabot covers npm, pip and github-actions, not docker (V). `code-ci.yml` pins only `setup-node` by SHA; `checkout@v4` and `setup-python@v5` are tag-pinned (V).
-- The ADR 0037 amendment for step 21.9 (PR #310) lists SBOM, provenance and the image as out of scope. ADR 0037 D11 sets "local means owner only, on loopback" (ADR 0035 D5). The highest ADR is 0037 and no open PR holds 0038 (V).
+- The ADR 0037 amendment for step 21.9 (PR #310, merged 2026-12-11) lists SBOM, provenance and the image as out of scope. ADR 0037 D11 sets "local means owner only, on loopback" (ADR 0035 D5). The highest ADR is 0037 and no open PR holds 0038 (V).
 - (U) With Docker's default userland proxy the container sees the bridge gateway as the client address for loopback and wide publishes alike. A wide publish on Linux also bypasses ufw, because Docker writes its own iptables rules.
 
 ## 3. Constraints
@@ -41,7 +41,7 @@ Honest limits for docs and posts: "Local only, recorded data, owner on one machi
 
 ## 6. ADR outline
 
-ADR 0038, "Console container image: local, recorded data only", status Proposed. A new ADR, not a second amendment to 0037: distribution is a separate decision with its own options and exit, and 0037 already has an open amendment (PR #310).
+ADR 0038, "Console container image: local, recorded data only", status Proposed. A new ADR, not a second amendment to 0037: distribution is a separate decision with its own options and exit, and the 0037 amendment for 21.9 (PR #310) merged on 2026-12-11.
 
 - Context: the facts, the one-command goal, the threat paragraph.
 - D1 Container mode flag: bind 0.0.0.0 only with the flag; Guard unchanged; host port equals container port.
@@ -60,7 +60,7 @@ ADR 0038, "Console container image: local, recorded data only", status Proposed.
 
 Well-Architected table: Security (Guard unchanged, no live mode, no AWS variables, non-root, read-only, attestations; a wrong publish exposes public data only); Reliability (bridge mode, not host mode; HEALTHCHECK; CI smoke); Operational Excellence (`make app-docker`, Dependabot docker, manual release, one verify); Cost ($0: GHCR free on a public repo); Performance (200 MB target, 96 KB recorded JSON; minor); Sustainability (release on demand, no nightly pushes; minor).
 
-## 7. Build steps (Phase 21, new step 21.10, about 14 h)
+## 7. Build steps (Phase 21, new step 21.10, about 13 h)
 
 1. 21.10a (2 h, Opus security pass): the `--container` flag, the live and `AWS_*` refusals, the banner; pytest: `--host 0.0.0.0` without the flag still returns 2; the flag with `--live` returns 2.
 2. 21.10b (3 h): Dockerfile, `.dockerignore`, `make app-docker` (`-p 127.0.0.1:8765:8765` plus the hardening flags); verify with `docker build`, then `id` shows uid 10001 and a write to `/` fails.
@@ -69,7 +69,7 @@ Well-Architected table: Security (Guard unchanged, no live mode, no AWS variable
 5. 21.10e (3 h, Opus security pass on permissions): the release workflow with GHCR, SBOM and attestations; verify `gh attestation verify` on the first release.
 6. 21.10f (1.5 h): README "Run in Docker" with the honest limits, the ADR acceptance-evidence rows and the `docs/adr-status.md` row.
 
-Ordering: merge #310 and #308 first. The E1 owner steps come first in any week. Agents may build 21.10a to 21.10d while the E1 terminal steps run (the 21.1 to 21.3 precedent). 21.10e waits until after E1-Core (about 2026-12-20).
+Ordering: merge #308 first (#310 merged 2026-12-11). The E1 owner steps come first in any week. Agents may build 21.10a to 21.10d while the E1 terminal steps run (the 21.1 to 21.3 precedent). 21.10e waits until after E1-Core (about 2026-12-20).
 
 Owner GitHub settings: create the `release` environment with the owner as required reviewer; after the first push set the package visibility to Public (GHCR packages are private by default) and link the package to the repo.
 

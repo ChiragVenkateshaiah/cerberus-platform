@@ -6,18 +6,18 @@ Date: 2026-12-11
 
 Proposed (2026-12-11). Not Accepted. The owner takes status only. This ADR amends
 [ADR 0037](0037-console-local-product-app.md) Decisions 3, 5, 6, 9 and 11 by name and in
-part (see Decision 11). One "Amended by ADR 0038 (Proposed, 2026-12-11)" note is at the
-head of ADR 0037, and no Decision text is rewritten.
+part (see Decision 11). One "Amended by ADR 0038 (Proposed, 2026-12-11)" note is in the
+Status of ADR 0037, and no Decision text is rewritten.
 
-Dependency on PR #310: the ADR 0037 amendment for step 21.9 is in PR #310, which is not
-merged on 2026-12-11. Decision 11 amends the "Out of scope" list of that amendment (SBOM,
-provenance and the Docker image) ONLY once PR #310 is merged. Until then this ADR records
-the dependency and changes nothing in PR #310. Merge order: #310 first, then this PR. If
-#310 is closed unmerged, drop that one clause of Decision 11.
+The ADR 0037 amendment for step 21.9 (PR #310) merged on 2026-12-11 and is Accepted.
+Decision 11 amends its Out of scope list by name.
 
 [ADR 0024](0024-demo-console.md) (rules 1 to 9),
-[ADR 0022](0022-live-observability-for-a-recorded-run.md) and
-[ADR 0031](0031-fde-engagement-program.md) do not change. The facts, the options and the
+[ADR 0022](0022-live-observability-for-a-recorded-run.md),
+[ADR 0027](0027-public-showcase.md),
+[ADR 0031](0031-fde-engagement-program.md) and
+[ADR 0032](0032-e1-rtr-participant-readiness.md) do not change. The 19.2 and 21.7 gate is
+unchanged: the image has no chat panel and no model call. The facts, the options and the
 build steps are in [the plan](../plans/2026-12-11-console-container-image.md) (an Opus plan
 of 2026-12-11). The acceptance record will be in [adr-status.md](../adr-status.md). Marks:
 (V) verified from a file in the repository; (U) unverified.
@@ -51,7 +51,9 @@ Facts this ADR relies on.
   highest ADR before this one is 0037, and no open PR holds 0038.
 - (U) With Docker's default userland proxy, the container sees the bridge gateway as the
   client address for loopback and for wide publishes alike. On Linux a wide publish also
-  bypasses `ufw`, because Docker writes its own iptables rules.
+  bypasses `ufw`, because Docker writes its own iptables rules. On Linux, the host-loopback
+  publish guard against LAN peers depends on the Docker Engine version (U). Record the
+  engine version in 21.10b.
 
 Threat if the container is published wide (`-p 8765:8765` or `0.0.0.0`). Any LAN host and
 any container on the same bridge can send `Host: 127.0.0.1:8765` and read every endpoint.
@@ -84,10 +86,17 @@ owner's E1 week and 21.10e after E1-Core; the scan is report-only until 2027-01-
 1. **D1. Container mode flag.** `--container` (or `CERBERUS_APP_CONTAINER=1`) is the only
    way to bind `0.0.0.0` (IPv4 only). Without the flag, a `--host` other than `127.0.0.1`
    still returns 2. `Guard` does not change. The host port must equal the container port,
-   so the `Host` check passes.
+   so the `Host` check passes. In container mode the port is fixed at 8765: `--port` is
+   refused with exit 2, so the `HEALTHCHECK` `Host: 127.0.0.1:8765` and the
+   host-port-equals-container-port rule cannot drift. This is a refinement inside option
+   (a), which the owner accepted.
 2. **D2. No live mode in the image.** In container mode the app refuses `--live` and
-   refuses to start if any `AWS_*` variable is set (exit 2, fixed sentences). boto3 is not
-   installed: `requirements-app-live.txt` is never used in the image.
+   refuses to start if any `AWS_*` variable is set (exit 2, fixed sentences). The match is
+   a prefix match, case-sensitive, on any value including empty. It covers
+   `AWS_CONTAINER_*`, `AWS_WEB_IDENTITY_TOKEN_FILE`, `AWS_PROFILE` and
+   `AWS_SHARED_CREDENTIALS_FILE`. boto3 is not installed: `requirements-app-live.txt` is
+   never used in the image. The absence of boto3 is a tested control (see D5), so a mounted
+   `~/.aws` is unusable.
 3. **D3. Image.** A multi-stage build. Stage 1 is `node:24-bookworm-slim@sha256:...` (the
    tag in a comment) and runs `npm ci --ignore-scripts && npm run build`. Stage 2 is
    `python:3.12-slim-bookworm@sha256:...` and runs
@@ -95,19 +104,29 @@ owner's E1 week and 21.10e after E1-Core; the scan is report-only until 2027-01-
    It copies only `cerberus_app`, `cerberus_landing`, `cerberus_console`, `explorer.json`
    and `dist`. `USER 10001:10001`, `PYTHONDONTWRITEBYTECODE=1`. A `HEALTHCHECK` uses
    `python -c` with urllib and sends `Host: 127.0.0.1:8765` (no curl). The `.dockerignore`
-   is an allowlist (`*`, then `!` entries). No ARG or ENV holds a secret. The size target
+   is an allowlist (`*`, then `!` entries). No ENV holds a secret, and stage 2 has no ARG at
+   all. `EXPOSE 8765` only, and no `VOLUME`. The `ENTRYPOINT` is in exec form with
+   `--container` built in. The app files are owned by root and are not writable by uid
+   10001. The builder stage is not in the final image. The image runs with the default
+   seccomp profile: never `--security-opt seccomp=unconfined`, never `--privileged`.
+   Never mount `/var/run/docker.sock`. The size target
    is 200 MB or less uncompressed (U until built). The documented run flags are
    `--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges
    --pids-limit 64 --memory 256m`.
 4. **D4. Publish to `127.0.0.1:` only.** `make app-docker` and the compose file hard-code
    `-p 127.0.0.1:8765:8765`. The app prints the fixed warning "publish with
-   -p 127.0.0.1:PORT:PORT only". The README says the same. The guarantee moves from the
-   process to the host publish, where Docker enforces it.
+   -p 127.0.0.1:PORT:PORT only". The README says the same. `make app-docker` and the
+   compose file run the app on a dedicated user-defined network named `cerberus-console`,
+   not the default bridge. Docker enforces only the host side: a `127.0.0.1:` publish keeps
+   the host's other interfaces from reaching the port (U on Linux, see Context). Docker
+   does not stop a container on the same network from reaching `<container-ip>:8765`
+   directly, with an allowed Host header. The process no longer guarantees loopback.
 5. **D5. CI.** A `code-ci.yml` job `console-image` builds the image and runs a smoke test
    on every console change. It does not push. The smoke test checks: health with the right
    Host returns 200 and `mode: recorded`; `Host: evil.example:8765` returns 400; a foreign
    Origin returns 403; a CSP with a nonce and `nosniff` are present; `-e
-   AWS_ACCESS_KEY_ID=...` exits 2.
+   AWS_ACCESS_KEY_ID=...` exits 2; `-e AWS_PROFILE=x` exits 2; `--live` exits 2;
+   `python -c "import boto3"` fails in the image.
 6. **D6. Release.** A manual `console-image-release.yml` on `workflow_dispatch`, behind a
    `release` environment that needs the owner's review. Registry
    `ghcr.io/<owner>/cerberus-console`. Immutable `console-vX.Y.Z` tags, no automatic
@@ -125,13 +144,13 @@ owner's E1 week and 21.10e after E1-Core; the scan is report-only until 2027-01-
    compromise report before choosing Trivy.)
 8. **D8. Dependabot.** Add the `docker` ecosystem for `/console`, weekly, grouped, with a
    cooldown (U: the cooldown option, as in ADR 0037 D3).
-9. **D9. Stages and timeboxes.** Phase 21 adds step 21.10, about 14 h, in six sub-steps.
+9. **D9. Stages and timeboxes.** Phase 21 adds step 21.10, about 13 h, in six sub-steps.
    The hours are estimates (U). A sub-step that passes 150 percent of its hours stops for
    an owner decision, as in ADR 0035 D6.
 
    | Sub-step | Content | Hours |
    |---|---|---|
-   | 21.10a | `--container` flag, live and `AWS_*` refusals, banner; pytest (Opus security pass) | 2 |
+   | 21.10a | `--container` flag, fixed port, live and `AWS_*` refusals (pytest cases for `AWS_CONTAINER_*`, `AWS_WEB_IDENTITY_TOKEN_FILE`, `AWS_PROFILE`, `AWS_SHARED_CREDENTIALS_FILE`), banner (Opus security pass) | 2 |
    | 21.10b | Dockerfile, `.dockerignore`, `make app-docker`; `docker build`, uid 10001, write to `/` fails | 3 |
    | 21.10c | `console-image` CI job: build and smoke, no push | 2 |
    | 21.10d | Dependabot docker entry; report-only image scan as SARIF | 1.5 |
@@ -141,7 +160,7 @@ owner's E1 week and 21.10e after E1-Core; the scan is report-only until 2027-01-
    Order: the E1 owner steps come first in any week. Agents may build 21.10a to 21.10d
    during the owner's E1 week (the 21.1 to 21.3 precedent). 21.10e waits until after
    E1-Core (about 2026-12-20) and until the owner has read the first scan report. Merge
-   PR #310 and #308 first.
+   PR #308 first (#310 merged 2026-12-11).
 10. **D10. Exit and rollback.** Delete the Dockerfile, `.dockerignore`, the compose file,
     the `console-image` job, the release workflow, the Dependabot docker entry and the GHCR
     package. `make app` keeps working. There is no AWS cleanup. Kill rule: if a wrong
@@ -155,9 +174,11 @@ owner's E1 week and 21.10e after E1-Core; the scan is report-only until 2027-01-
     - ADR 0037 D9: Phase 21 adds step 21.10.
     - ADR 0037 D11 and its ADR 0035 D5 sentence: "loopback" means the host loopback publish
       when the app runs in the container.
-    - The "Out of scope" list of the ADR 0037 amendment for step 21.9 (PR #310): the
-      image, SBOM and provenance move into scope. This clause applies ONLY once PR #310 is
-      merged. Until then the dependency is recorded here and nothing in PR #310 changes.
+    - The ADR 0037 amendment for step 21.9 (PR #310, Accepted 2026-12-11), in two places:
+      (a) the bullet under "D9 amended (stages)": "SBOM, provenance and ZAP are out of
+      scope until the Docker image exists"; (b) the "Out of scope and not decided here"
+      item "SBOM, provenance and the Docker image." The image, SBOM and provenance move
+      into scope. ZAP stays out of scope. Earlier text unchanged.
     - Not changed: ADR 0024 rules 1 to 9, ADR 0022, ADR 0031. Nothing is superseded.
 12. **D12. ADR 0031 selection rule.** The work is FDE-relevant: a container is how an app
     reaches a customer laptop. It parks nothing and replaces nothing.
@@ -184,8 +205,10 @@ and multi-architecture builds.
 
 **Given up**
 
-- The process-level loopback guarantee. A wrong `docker run` (a wide publish) exposes the
-  app to the network. No code can detect or stop it (see Context).
+- The process-level loopback guarantee. Docker enforces only the host publish. A wrong
+  `docker run` (a wide publish) exposes the app to the network, and no code can detect or
+  stop it (see Context). A container on the same Docker network reaches the app whatever
+  the publish; it gets public data only.
 - Upkeep: base image digests, Dependabot docker PRs and scan triage for one person.
 - A new public artifact (a GHCR package) to maintain.
 - Owner time in the E1 week for review, against the rule that E1 comes first.
@@ -199,6 +222,14 @@ and multi-architecture builds.
 - The scan floods the owner with findings. Mitigated by report-only until 2027-01-15.
 - The scanner action is compromised (U). Mitigated by the SHA pin and a checksum check.
 - The image grows past 200 MB (U). Mitigated by the multi-stage build.
+- A container on the same network reaches the app whatever the publish; it gets public
+  data only. The dedicated `cerberus-console` network limits the peers to that network.
+- A mounted `~/.aws` is unusable: no boto3, no live mode.
+- `--network host` misuse: the `0.0.0.0` bind lands on every host interface. The Makefile
+  and compose file never use host mode, and the README warns against it.
+- IPv6: a bare `-p 8765:8765` also binds `[::]`. The `127.0.0.1:` prefix avoids it.
+- Denial of service: uvicorn has no rate limit. `--pids-limit 64 --memory 256m` bounds it,
+  and public data makes it acceptable.
 
 **Reversal triggers.** A wide publish can expose anything beyond recorded public data. The
 Guard accepts a wrong `Host` in the container smoke test. A step passes 150 percent of its
@@ -216,8 +247,8 @@ hours. A Critical finding has no fix after the date in Decision 7. The exit is D
 | Sustainability | Minor | Release on demand, no nightly pushes. Follows Cost |
 
 Tension: a one-command start (reliability, operations) against the loopback guarantee
-(security). The resolution is to move the guarantee to the host publish, remove the
-dangerous data mode from the image, and say plainly what is given up.
+(security). The resolution is to rely on the host publish for what Docker enforces, remove
+the dangerous data mode from the image, and say plainly what is given up.
 
 ## Alternatives considered
 
@@ -240,7 +271,7 @@ not built. The owner takes status only. Nothing in the image is built or tested 
 | Plan reviewed | The Opus plan `docs/plans/2026-12-11-console-container-image.md` | (V) |
 | Facts about the bind, the Guard and live mode | `server.py` lines 97 to 135 and 318 to 379; `live.py` lines 37 to 72; `data.py` | (V) |
 | No Dockerfile, no `.dockerignore`, no docker Dependabot entry | the repository on 2026-12-11 | (V) |
-| Amend note present | one note at the head of ADR 0037 (`grep -n "Amended by \[ADR 0038" docs/adr/0037-*.md`) | done |
+| Amend note present | one note in the Status of ADR 0037 (`grep -n "Amended by \[ADR 0038" docs/adr/0037-*.md`) | done |
 | ADR 0024, 0022, 0031 unchanged | a diff of those files against `origin/main` | tested: empty diff |
 | `make verify` | run on this branch (record in the PR) | see the PR |
 | Docker bridge client address, `ufw` bypass | a run with a probe container (21.10b) | not tested (U) |
