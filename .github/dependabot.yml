@@ -21,6 +21,7 @@ updates:
       - "/transform"
       - "/transform/dbt"
       - "/transform/dbt_rtr"
+      - "/console"
     schedule:
       interval: "weekly"
     cooldown:
