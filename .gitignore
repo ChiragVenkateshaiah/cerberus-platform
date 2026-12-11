@@ -102,3 +102,7 @@ observability/scale/ai-spend.jsonl
 
 # 18.5: the customer root build output (Lambda zip, plan file)
 terraform/envs/customer-kelvora/.build/
+
+# 21.1 (ADR 0037): the local app. Dependencies and the build output stay local.
+console/app/node_modules/
+console/app/dist/

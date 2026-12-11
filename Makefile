@@ -100,6 +100,18 @@ exercise: ## one-command compute exercise: apply -> run -> collect -> destroy (o
 exercise-check: ## read-only preflight for an exercise: no cluster, empty dev-compute state, nothing running
 	orchestration/exercise.sh --check
 
+# 21.1 (ADR 0037): the local React app in console/app. Needs Node 24 (console/app/.nvmrc)
+# and the network for the first install, so these are NOT in make verify; CI runs them.
+.PHONY: app-install app-test app-build
+app-install: ## console/app: npm ci --ignore-scripts (needs network and Node 24)
+	cd console/app && npm ci --ignore-scripts
+
+app-test: ## console/app: typecheck, lint, tests (incl. source scan), lockfile check (after app-install)
+	cd console/app && npm run typecheck && npm run lint && npm test && npm run check-lockfile
+
+app-build: ## console/app: production build plus the 300 KB gzip bundle budget (after app-install)
+	cd console/app && npm run build
+
 .PHONY: verify verify-full
 verify: ## OFFLINE, no AWS: the standard checks for a change (ruff, console/status/grafana tests, terraform fmt, console JavaScript, shell syntax, account-number scan); skips what is not on the branch
 	orchestration/verify.sh
