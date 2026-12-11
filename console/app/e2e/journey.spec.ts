@@ -101,7 +101,7 @@ test("Play reveals items on a timer and Pause stops it", async ({ page }) => {
   await page.goto("/#/replay/w01");
   const items = page.getByTestId("thread").locator("> *");
   await expect(items).toHaveCount(1);
-  await page.getByRole("button", { name: "Play" }).click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(items).toHaveCount(2);
   await expect(items).toHaveCount(3, { timeout: 3000 });
   await page.getByRole("button", { name: "Pause" }).click();
