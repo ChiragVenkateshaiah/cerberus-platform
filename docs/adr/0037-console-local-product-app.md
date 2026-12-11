@@ -17,7 +17,7 @@ acceptance record is in [adr-status.md](../adr-status.md). This is design accept
 only: code starts at step 21.1. Marks: (V) verified from a file in the repository; (U)
 unverified.
 
-Amended 2026-12-11 (Proposed, not yet Accepted): step 21.9, security evidence and a
+Amended 2026-12-11 (Accepted 2026-12-11 as a design decision): step 21.9, security evidence and a
 recorded Security checks screen, in the Amendment section at the end. It changes
 Decisions 3, 6 and 9 and adds Decisions 13 and 14. The earlier Decision text is unchanged.
 
@@ -235,10 +235,11 @@ acceptance, checked on 2026-12-10. Outcome evidence closes at the steps named be
 
 Plan: [docs/plans/2026-12-10-console-local-app.md](../plans/2026-12-10-console-local-app.md).
 
-## Amendment (2026-12-11, Proposed): security evidence and a recorded Security checks screen (step 21.9)
+## Amendment (2026-12-11, Accepted): security evidence and a recorded Security checks screen (step 21.9)
 
-Status: Proposed (2026-12-11). Not Accepted. The owner takes status only; this
-amendment waits for an acceptance answer. It adds step 21.9 to Phase 21 and amends
+Status: Accepted (2026-12-11) as a design decision (owner answer: Accept). Design
+acceptance only: the code starts at step 21.9b and the evidence rows below close step by
+step. The owner takes status only; the agents carry the case in the table below. It adds step 21.9 to Phase 21 and amends
 Decisions 3, 6 and 9 by name. It adds Decisions 13 and 14. The Decision text above stays
 as written. The outline comes from an Opus plan review (2026-12-11). Marks: (V) verified
 from a file in the repository; (U) unverified.
@@ -380,18 +381,27 @@ screen. Other reversal triggers of the main ADR apply.
 Tension: showing results (a portfolio signal) against leaking detail on a public repo.
 The rule is counts for open findings, and detail only after a fix or an accepted reason.
 
-### Acceptance evidence (Proposed, not tested)
+### Acceptance evidence (Accepted 2026-12-11, design stage)
+
+Design acceptance only. Checks run on 2026-12-11 on the branch `accept-amendment-310`.
 
 | Claim | Evidence | State on 2026-12-11 |
 |---|---|---|
-| Owner decision | An owner answer after this PR | not given |
-| Opus plan review | the plan file `docs/plans/2026-12-11-console-security-evidence.md` | (V) |
+| Owner decision | Owner answer "Accept", 2026-12-11, taken in a prompt. Two decisions went against Opus advice: build the screen in parallel with E1 (Opus advised to wait), and merge only #309 now, not #310 | done |
+| Opus plan review | `docs/plans/2026-12-11-console-security-evidence.md` | (V) |
+| Opus amendment review applied | 3 blocking and 6 minor findings (D3 gate scope, CodeQL upkeep, plan file, D6 caps, evidence rows, WA table, Phases 21.9), all applied in commit 908dd87. The review text is not re-checked here | applied; review text not re-checked (U) |
+| `make verify` | run 2026-12-11: first run failed only on the stale traceability files (my Phases.md edit); after `make traceability`, the rerun printed "verify: all checks passed" | tested |
+| `make traceability-check` | run after `make traceability`: exit 0, 171 subtasks, 37 ADRs, no dangling link | tested |
+| Links in the edited files | covered by `make traceability-check` (dangling links fail it) | tested |
+| CI on PR #310 | `gh pr checks 310` before this commit: 13 checks, all pass (alert-rules, console-app, console-app-tests, console-tests, customer-root, dbt-validate, exporter-tests, grafana-console-tests, launch-edge, python-lint, status-e2e, status-tests, traceability). Re-read after this push in the PR | tested (before this commit) |
 | Code-scanning alerts visible to non-writers on a public repo | a check from a logged-out browser (21.9c) | not tested (U) |
 | CodeQL workflow with default setup OFF | repository settings and the workflow run (21.9c) | not built (U) |
+| Playwright in CI | 21.9b | not built |
 | `security.gate` fails closed | pytest with a hostile corpus (21.9f) | not built |
 | No path or line for open findings | gate test (21.9f) | not built |
 | Header and CSP test on `/api/security` | pytest (21.9f) | not built |
 | Banned words ('secure', 'production', 'clean', 'agent' for a script) and the 0-high screenshot rule | text-table test (21.9g) | not built |
+| STRIDE model and plain summary | 21.9h | not built |
 | Hours (about 15 h) | the sub-step records | estimate (U) |
 
 Plan: [docs/plans/2026-12-11-console-security-evidence.md](../plans/2026-12-11-console-security-evidence.md).

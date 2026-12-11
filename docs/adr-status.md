@@ -16,7 +16,7 @@ tracks what is open and why each newly Accepted ADR was accepted.
 | 0035 | Accepted (2026-12-08), design stage: Cerberus Console v2, an invite-only agent chat panel on the serverless console, installable as a PWA. Amends 0024, 0025 and 0027, and the ADR 0031 disposition of parked 15.3. Code starts with stage 1; stage 2 stays gated on a merged E1 live report |
 | 0036 | Accepted (2026-12-08), design stage: Cerberus as one product (two packs, Data Ops and Platform Ops; agent roles with limits; an Incident Replay Lab of recreated real outages). Amends 0025, 0031 and 0035 (one "Amended by" line in each); 0032 unchanged. Evidence: "Checks run on 2026-12-08" in the ADR, and the record below. Outcome rows close at steps 20.2 to 20.7 |
 | 0037 | Accepted (2026-12-10), design stage: Cerberus Console as a local product app (React and FastAPI on 127.0.0.1). Amends 0024, 0035 (D1, D2, D4, D5, D6) and 0036 (D8, D9); one "Amended by" line in each. 0022, 0027, 0031 and 0032 unchanged. Evidence: the record below and "Acceptance evidence" in the ADR. Code starts at 21.1; open items close at 21.1 to 21.3 |
-| 0037 amendment | Proposed (2026-12-11): step 21.9, security evidence and a recorded Security checks screen (a committed `security.json` snapshot, `security.gate`, D13 and D14; amends 0037 D3, D6 and D9). About 15 h. Not Accepted; no code yet |
+| 0037 amendment | Accepted (2026-12-11), design stage: step 21.9, security evidence and a recorded Security checks screen (a committed `security.json` snapshot, `security.gate`, D13 and D14; amends 0037 D3, D6 and D9). About 15 h. Evidence: the record below and "Acceptance evidence" in the ADR. Code starts at 21.9b; open items close at 21.9b to 21.9h |
 
 0030 accepted 2026-11-28 after Run A (s1127100843-a) passed, by owner answer
 of 2026-11-25. 0033 accepted 2026-12-02 in the Phase 17 close-out PR, after the
@@ -366,3 +366,36 @@ Code starts at step 21.1, after the owner's E1 steps, which take priority.
 | Playwright journey, axe, zero CSP violations | 21.3 | not built |
 | `--live` refuses `AKIA` keys | tests with fake sources (21.6) | not built |
 | Versions, Radix, Trusted Types, cooldown, budget, Athena cost, CI minutes | 21.1 to 21.6 | not tested (U) |
+
+## Acceptance record: 0037 amendment (Accepted 2026-12-11, design stage)
+
+Design acceptance only (owner answer: "Accept", 2026-12-11). PR #310 is not merged:
+the owner asked to merge #309 only. Code starts at step 21.9b.
+
+### Design decisions
+
+- A committed `security.json` snapshot, shown on a Security checks screen, with a
+  fail-closed `security.gate` and fixed wording ("controls I added and tested"). Gave
+  up: the screen can go stale (date and sha show), and a hand-run
+  `make security-snapshot` at milestones.
+- CodeQL as a workflow file with GitHub default setup OFF, plus `pip-audit`, both
+  report-only. Gave up: the upkeep of the workflow, the language list and the Action pin.
+- Open findings show as counts only; detail only after a fix or an accepted reason.
+  Gave up: a fuller scan view on a public repo.
+- 21.9a and 21.9d (SHA pinning of existing workflows) deferred, not approved. Gave up:
+  the existing workflows keep their current pins.
+- Two decisions against Opus advice: build the screen in parallel with E1 work (Opus
+  advised to wait), and merge #309 only now. Gave up: E1 review time.
+
+### Evidence
+
+| Claim | Evidence | State |
+|---|---|---|
+| Owner decision | "Accept", 2026-12-11 | done |
+| Opus plan and amendment review | 3 blocking, 6 minor, all applied in 908dd87 | applied; review text not re-checked (U) |
+| `make verify` and `make traceability-check` | run on 2026-12-11, results in the ADR table | tested |
+| CI on #310 | `gh pr checks 310`: 13 of 13 pass before this commit | tested |
+| Alerts visible to non-writers; CodeQL with default setup OFF | 21.9c | not tested (U) |
+| Gate, no path or line, header and CSP test | pytest, 21.9f | not built |
+| Banned words and 0-high rule | text-table test, 21.9g | not built |
+| Playwright in CI; STRIDE and summary; hours | 21.9b; 21.9h; sub-step records | not built; estimate (U) |
