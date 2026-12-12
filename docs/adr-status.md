@@ -17,7 +17,7 @@ tracks what is open and why each newly Accepted ADR was accepted.
 | 0036 | Accepted (2026-12-08), design stage: Cerberus as one product (two packs, Data Ops and Platform Ops; agent roles with limits; an Incident Replay Lab of recreated real outages). Amends 0025, 0031 and 0035 (one "Amended by" line in each); 0032 unchanged. Evidence: "Checks run on 2026-12-08" in the ADR, and the record below. Outcome rows close at steps 20.2 to 20.7 |
 | 0037 | Accepted (2026-12-10), design stage: Cerberus Console as a local product app (React and FastAPI on 127.0.0.1). Amends 0024, 0035 (D1, D2, D4, D5, D6) and 0036 (D8, D9); one "Amended by" line in each. 0022, 0027, 0031 and 0032 unchanged. Evidence: the record below and "Acceptance evidence" in the ADR. Code starts at 21.1; open items close at 21.1 to 21.3 |
 | 0037 amendment | Accepted (2026-12-11), design stage: step 21.9, security evidence and a recorded Security checks screen (a committed `security.json` snapshot, `security.gate`, D13 and D14; amends 0037 D3, D6 and D9). About 15 h. Evidence: the record below and "Acceptance evidence" in the ADR. Code starts at 21.9b; open items close at 21.9b to 21.9h |
-| 0038 | Proposed (2026-12-11): console container image, local and recorded data only (a `--container` flag, no live mode in the image, publish to `127.0.0.1` only; GHCR, SBOM and provenance later). Amends 0037 D3, D5, D6, D9, D11 (and the out-of-scope list of the merged 21.9 amendment, #310); 0024, 0022, 0031 unchanged. Step 21.10, about 13 h. Not Accepted; no code yet |
+| 0038 | Accepted (2026-12-12), design stage: console container image, local and recorded data only (a `--container` flag, no live mode in the image, publish to `127.0.0.1` only; GHCR, SBOM and provenance later). Amends 0037 D3, D5, D6, D9, D11 (and the out-of-scope list of the merged 21.9 amendment, #310); 0024, 0022, 0031 unchanged. Step 21.10, about 13 h. Evidence: the record below and "Acceptance evidence" in the ADR. Code starts at 21.10a; open items close at 21.10a to 21.10f |
 
 0030 accepted 2026-11-28 after Run A (s1127100843-a) passed, by owner answer
 of 2026-11-25. 0033 accepted 2026-12-02 in the Phase 17 close-out PR, after the
@@ -400,3 +400,29 @@ the owner asked to merge #309 only. Code starts at step 21.9b.
 | Gate, no path or line, header and CSP test | pytest, 21.9f | not built |
 | Banned words and 0-high rule | text-table test, 21.9g | not built |
 | Playwright in CI; STRIDE and summary; hours | 21.9b; 21.9h; sub-step records | not built; estimate (U) |
+
+## Acceptance record: 0038 (Accepted 2026-12-12, design stage)
+
+Design acceptance only (owner answer: "Accept", 2026-12-12). PR #314 is not merged
+at acceptance; the owner merges it after this record. Code starts at step 21.10a.
+
+### Design decisions
+
+- A `--container` flag; no live mode in the image; publish to `127.0.0.1` only; a
+  local build first, GHCR later. Gave up: the process-level loopback guarantee (a
+  wrong `docker run` still exposes public, recorded data).
+- Supply-chain evidence (SBOM, provenance) only at 21.10e, after E1-Core; the image
+  scan is report-only until 2027-01-15. Gave up: a blocking scan for about five weeks.
+- Agents build 21.10a to 21.10d in the owner's E1 week. Gave up: E1 review time.
+
+### Evidence
+
+| Claim | Evidence | State |
+|---|---|---|
+| Owner decision | "Accept", 2026-12-12 | done |
+| Opus plan review (2026-12-11) and ADR review | 6 blocking, 5 minor, all applied in 4dda06a | applied; review text not re-checked (U) |
+| Code claims: bind refusal `return 2`, Guard Host and Origin, `AKIA` refusal | read in `server.py` lines 100, 101, 339 to 341 and `live.py` lines 37, 60 to 74 on 2026-12-12 | tested (read) |
+| `make verify`, `make traceability-check` | run on 2026-12-12 on the branch | tested |
+| CI on #314 | `gh pr checks 314`: 14 of 14 pass on 4dda06a | tested |
+| Docker bridge address and `ufw`, Docker Desktop host mode, Trivy report, `cooldown`, image size, CI minutes | 21.10b to 21.10d | not tested (U) |
+| Flag and refusals, image, smoke tests, scan, release, README | 21.10a to 21.10f | not built |

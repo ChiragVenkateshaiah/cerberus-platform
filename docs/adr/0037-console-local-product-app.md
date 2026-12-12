@@ -21,7 +21,7 @@ Amended 2026-12-11 (Accepted 2026-12-11 as a design decision): step 21.9, securi
 recorded Security checks screen, in the Amendment section at the end. It changes
 Decisions 3, 6 and 9 and adds Decisions 13 and 14. The earlier Decision text is unchanged.
 
-Amended by [ADR 0038](0038-console-container-image.md) (Proposed, 2026-12-11): Decisions 3, 5, 6, 9 and 11. The app may run in a container, in container mode and with recorded data only. The Decision text below is unchanged.
+Amended by [ADR 0038](0038-console-container-image.md) (Accepted, 2026-12-12): Decisions 3, 5, 6, 9 and 11. The app may run in a container, in container mode and with recorded data only. The Decision text below is unchanged.
 
 ## Context
 

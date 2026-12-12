@@ -756,8 +756,8 @@ hours._
       Sub-step 21.9f: Snapshot generator, `security.gate`, `/api/security`, header test (Opus security pass)
       Sub-step 21.9g: Security screen and the script summariser
       Sub-step 21.9h: STRIDE threat model, plain summary for hiring managers, README line
-- [ ] 21.10 Console container image: local, recorded data only (about 13 h; **Proposed**, ADR 0038)
-      About 13 h with the 50% stop. ADR 0038 is not yet Accepted. Agents may build 21.10a to
+- [ ] 21.10 Console container image: local, recorded data only (about 13 h; ADR 0038 Accepted 2026-12-12 as a design)
+      About 13 h with the 50% stop. ADR 0038 was Accepted on 2026-12-12 as a design decision (owner answer: Accept); nothing is built. Agents may build 21.10a to
       21.10d in the owner's E1 week; 21.10e waits until after E1-Core. Merge #308 first (#310 merged 2026-12-11).
       Sub-step 21.10a: `--container` flag, live and `AWS_*` refusals, banner (Opus security pass)
       Sub-step 21.10b: Dockerfile, `.dockerignore`, `make app-docker`

@@ -4,9 +4,9 @@ Date: 2026-12-11
 
 ## Status
 
-Proposed (2026-12-11). Not Accepted. The owner takes status only. This ADR amends
+Accepted (2026-12-12) as a design decision (owner answer: Accept). The owner takes status only. This ADR amends
 [ADR 0037](0037-console-local-product-app.md) Decisions 3, 5, 6, 9 and 11 by name and in
-part (see Decision 11). One "Amended by ADR 0038 (Proposed, 2026-12-11)" note is in the
+part (see Decision 11). One "Amended by ADR 0038 (Accepted, 2026-12-12)" note is in the
 Status of ADR 0037, and no Decision text is rewritten.
 
 The ADR 0037 amendment for step 21.9 (PR #310) merged on 2026-12-11 and is Accepted.
@@ -19,7 +19,7 @@ Decision 11 amends its Out of scope list by name.
 [ADR 0032](0032-e1-rtr-participant-readiness.md) do not change. The 19.2 and 21.7 gate is
 unchanged: the image has no chat panel and no model call. The facts, the options and the
 build steps are in [the plan](../plans/2026-12-11-console-container-image.md) (an Opus plan
-of 2026-12-11). The acceptance record will be in [adr-status.md](../adr-status.md). Marks:
+of 2026-12-11). The acceptance record is in [adr-status.md](../adr-status.md). Marks:
 (V) verified from a file in the repository; (U) unverified.
 
 ## Context
@@ -44,7 +44,7 @@ Facts this ADR relies on.
   and `console/app/dist` (372 KB).
 - (V) Live mode needs boto3 from `requirements-app-live.txt` and refuses `AKIA` keys
   (`live.py`, lines 37 to 72). `requirements-app.txt` is hash-pinned.
-- (V) There is no Dockerfile and no `.dockerignore`. Dependabot covers npm, pip and
+- (V) There is no console Dockerfile and no console `.dockerignore`. Correction on 2026-12-12 (acceptance check): a root `.dockerignore` and `orchestration/runner/Dockerfile` exist for the orchestration runner, so 21.10b must not overwrite the root file (use a Dockerfile-specific ignore file or a separate context). Dependabot covers npm, pip and
   github-actions, not docker. `code-ci.yml` pins only `setup-node` by SHA; `checkout@v4`
   and `setup-python@v5` are tag-pinned.
 - (V) ADR 0037 Decision 11 sets "local means owner only, on loopback" (ADR 0035 D5). The
@@ -261,19 +261,25 @@ the dangerous data mode from the image, and say plainly what is given up.
 
 ## Acceptance evidence
 
-Status: Proposed. This section lists what is verified, what is unverified (U) and what is
-not built. The owner takes status only. Nothing in the image is built or tested on
-2026-12-11.
+Status: Accepted (2026-12-12) as a design decision. The owner takes status only; the
+agents ran the checks below on 2026-12-12 on branch `accept-0038` (head 4dda06a plus
+this record). Design acceptance only: nothing in the image is built. Marks: (U)
+unverified.
 
-| Claim | Evidence | State on 2026-12-11 |
+| Claim | Evidence | State on 2026-12-12 |
 |---|---|---|
-| Owner decision | Owner answers of 2026-12-11 (option (a), local first, timing, scan policy) are in the plan, section 8. Status acceptance is not given | answers given; ADR not Accepted |
-| Plan reviewed | The Opus plan `docs/plans/2026-12-11-console-container-image.md` | (V) |
-| Facts about the bind, the Guard and live mode | `server.py` lines 97 to 135 and 318 to 379; `live.py` lines 37 to 72; `data.py` | (V) |
-| No Dockerfile, no `.dockerignore`, no docker Dependabot entry | the repository on 2026-12-11 | (V) |
-| Amend note present | one note in the Status of ADR 0037 (`grep -n "Amended by \[ADR 0038" docs/adr/0037-*.md`) | done |
-| ADR 0024, 0022, 0031 unchanged | a diff of those files against `origin/main` | tested: empty diff |
-| `make verify` | run on this branch (record in the PR) | see the PR |
+| Owner decision | "Accept", 2026-12-12. Also: local build first, GHCR later; agents build 21.10a to 21.10d in the owner's E1 week and 21.10e after E1-Core; scan report-only until 2027-01-15. Option (a), local first and the scan policy also match the owner answers of 2026-12-11 (plan, section 8) | done |
+| Opus plan review | The Opus plan `docs/plans/2026-12-11-console-container-image.md` (2026-12-11) | applied; review text not re-checked (U) |
+| Opus ADR review | 6 blocking and 5 minor findings, all applied in 4dda06a (amend by name, 13 h, network peers, AWS refusals, image hardening) | applied; review text not re-checked (U) |
+| Bind refusal exists | `console/cerberus_app/server.py` line 331 (`--host`, default `HOST`), lines 339 to 341: `if args.host != HOST:`, message "Refused: the app binds 127.0.0.1 only.", `return 2` (also `return 2` at lines 348, 354, 363). `HOST = "127.0.0.1"` at line 47 | tested: read on 2026-12-12 |
+| Guard Host and Origin values | `server.py` lines 100 and 101: hosts `127.0.0.1:{port}` and `localhost:{port}`; origins `http://127.0.0.1:{port}` and `http://localhost:{port}`. No wildcard | tested: read on 2026-12-12 |
+| Live mode refuses `AKIA` keys | `console/cerberus_app/live.py` line 37 (`SESSION_KEY_ID = ASIA[A-Z0-9]{16}`), lines 60 to 74 (`check_session_credentials`: a key that is not `ASIA` raises `LiveRefused`, fixed sentence at line 72, no value echoed) | tested: read on 2026-12-12 |
+| No console Dockerfile or `.dockerignore`; no docker Dependabot entry | `git ls-files` on 2026-12-12: no console file. Found and corrected: a root `.dockerignore` and `orchestration/runner/Dockerfile` already exist (orchestration runner); `.github/dependabot.yml` has no docker entry. 21.10b must not overwrite the root `.dockerignore` | tested; the original claim was too broad and is corrected in the Context |
+| Amend note present | one note in the Status of ADR 0037, now "Accepted, 2026-12-12" (`grep -n "Amended by \[ADR 0038" docs/adr/0037-*.md`) | done |
+| ADR 0024, 0022, 0031 unchanged | a diff of those files against `origin/main` is empty | tested |
+| `make verify` | run on 2026-12-12 on this branch before the record edits: "verify: all checks passed", exit 0. The run after the record edits is in the PR | tested |
+| `make traceability-check` | run on 2026-12-12 after `make traceability` (part of `make verify`): pass | tested |
+| CI on #314 | `gh pr checks 314`: 14 of 14 pass on 4dda06a | tested |
 | Docker bridge client address, `ufw` bypass | a run with a probe container (21.10b) | not tested (U) |
 | Docker Desktop host-mode support | Docker documentation and a macOS check | not tested (U) |
 | Trivy action compromise report of 2026 | read the report before choosing a scanner (21.10d) | not tested (U) |
@@ -281,10 +287,10 @@ not built. The owner takes status only. Nothing in the image is built or tested 
 | Image size at or under 200 MB | `docker image ls` (21.10b) | not tested (U) |
 | CI minutes for the image job | first CI runs (21.10c) | not tested (U) |
 | `--container` flag, live and `AWS_*` refusals | pytest (21.10a) | not built |
-| Non-root, read-only root, healthcheck | `docker build` and run checks (21.10b) | not built |
+| Dockerfile, `.dockerignore`, non-root, read-only root, healthcheck | `docker build` and run checks (21.10b) | not built |
 | Smoke test: Host 400, Origin 403, CSP, exit 2 on `AWS_*` | `console-image` job (21.10c) | not built |
-| Scan report as SARIF | scan job (21.10d) | not built |
-| Release, SBOM, provenance, `gh attestation verify` | first release (21.10e) | not built |
+| Scan report as SARIF, Dependabot docker entry | scan job (21.10d) | not built |
+| GHCR release, SBOM, provenance, `gh attestation verify` | first release (21.10e) | not built |
 | README "Run in Docker" with the honest limits | 21.10f | not built |
 
 Plan: [docs/plans/2026-12-11-console-container-image.md](../plans/2026-12-11-console-container-image.md).
