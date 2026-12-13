@@ -15,6 +15,10 @@ are under "Open points to solve". This ADR amends
 One "Amended by ADR 0039 (Accepted, 2026-12-13)" note is in the Status of each of
 those six ADRs, and no Decision text is rewritten.
 
+Amended by [ADR 0040](0040-console-frontend-stack.md) (Accepted, 2026-12-13): Decisions 1, 2 and 9. Layout inspiration from OpenCode is allowed, and the web panel is in the Solid web client. The Decision text is unchanged.
+
+Amended by [ADR 0041](0041-console-terminal-client.md) (Accepted, 2026-12-13): Decisions 2, 5, 8 and 9, and gate 2 of Decision 8 (owner, 2026-12-13: 21.11a and the terminal client on the fake adapter may merge before 20.2 and the employment-agreement check; the check is still recorded before 20.2). A terminal client, a capped developer mode, and a server and client build on the fake model before the E1 report. The Decision text is unchanged.
+
 [ADR 0022](0022-live-observability-for-a-recorded-run.md),
 [ADR 0027](0027-public-showcase.md), [ADR 0031](0031-fde-engagement-program.md) and
 [ADR 0032](0032-e1-rtr-participant-readiness.md) do not change. Nothing is

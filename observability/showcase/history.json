@@ -3187,7 +3187,131 @@
       "checked": false,
       "links": {
         "adr": [
-          "0039"
+          "0039",
+          "0040",
+          "0041"
+        ],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.12",
+      "phase": 21,
+      "title": "ADR 0040 to 0042: SolidJS front end, terminal client first, desktop and Rust later (3 h; Accepted 2026-12-13 as designs) Plan…",
+      "checked": false,
+      "links": {
+        "adr": [
+          "0040"
+        ],
+        "plan": [
+          "docs/plans/2026-12-13-frontend-solid-tui.md"
+        ],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.13",
+      "phase": 21,
+      "title": "Bun workspace and supply-chain CI: frozen lockfile, no install scripts, registry check, audit (3 h; ADR 0040)",
+      "checked": false,
+      "links": {
+        "adr": [
+          "0040"
+        ],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.14",
+      "phase": 21,
+      "title": "`client-core`: types from the OpenAPI file, SSE event reducer, Solid stores (4 h; ADR 0040)",
+      "checked": false,
+      "links": {
+        "adr": [
+          "0040"
+        ],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.15",
+      "phase": 21,
+      "title": "Terminal client `make tui`: timeline, input, status, AWS view, hostile-data tests (12 h; ADR 0041) Done only with keyboard tests for each…",
+      "checked": false,
+      "links": {
+        "adr": [
+          "0041"
+        ],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.16",
+      "phase": 21,
+      "title": "Developer mode: role-enable PR (owner applies; Opus security pass) and adapter (2 + 5 h; ADR 0041) Gated: the E1 report on `main`, the…",
+      "checked": false,
+      "links": {
+        "adr": [
+          "0041"
+        ],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.17",
+      "phase": 21,
+      "title": "Solid web: our own timeline and components (25 h; ADR 0040) Kobalte for dialogs, menus and lists; each is done only with its keyboard…",
+      "checked": false,
+      "links": {
+        "adr": [
+          "0040"
+        ],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.18",
+      "phase": 21,
+      "title": "Solid web: rebuild the replay, runs and security screens with their tests (12 h; ADR 0040)",
+      "checked": false,
+      "links": {
+        "adr": [
+          "0040"
+        ],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.19",
+      "phase": 21,
+      "title": "Retire the React app after parity and switch the image to the Solid build (3 h; ADR 0040) Trigger: the three screens rebuilt with their…",
+      "checked": false,
+      "links": {
+        "adr": [
+          "0040"
         ],
         "plan": [],
         "pr": [],
@@ -3546,6 +3670,33 @@
       "status": "Accepted",
       "accepted": "2026-12-13",
       "plan": "docs/plans/2026-12-13-console-investigator.md",
+      "legacy": false
+    },
+    {
+      "number": "0040",
+      "file": "0040-console-frontend-stack.md",
+      "title": "Cerberus Console front end: SolidJS with our own components",
+      "status": "Accepted",
+      "accepted": "2026-12-13",
+      "plan": "docs/plans/2026-12-13-frontend-solid-tui.md",
+      "legacy": false
+    },
+    {
+      "number": "0041",
+      "file": "0041-console-terminal-client.md",
+      "title": "Cerberus Console terminal client first, with a developer mode on Bedrock",
+      "status": "Accepted",
+      "accepted": "2026-12-13",
+      "plan": "docs/plans/2026-12-13-frontend-solid-tui.md",
+      "legacy": false
+    },
+    {
+      "number": "0042",
+      "file": "0042-console-desktop-and-rust.md",
+      "title": "Cerberus Console desktop and Rust: later, and only on a trigger",
+      "status": "Accepted",
+      "accepted": "2026-12-13",
+      "plan": "docs/plans/2026-12-13-frontend-solid-tui.md",
       "legacy": false
     }
   ],
