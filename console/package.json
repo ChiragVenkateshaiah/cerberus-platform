@@ -1,7 +1,6 @@
 {
   "name": "cerberus-console-workspace",
   "private": true,
-  "type": "module",
   "workspaces": [
     "client-core",
     "tui",

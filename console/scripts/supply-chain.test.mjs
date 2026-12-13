@@ -6,7 +6,14 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const EXACT = /^\d+\.\d+\.\d+$/;
-const SECTIONS = ["dependencies", "devDependencies", "optionalDependencies"];
+const SECTIONS = [
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+  "peerDependencies",
+  "overrides",
+  "resolutions",
+];
 
 /** Return [{section, name, version}] for each dependency that is not an exact version. */
 export function nonExact(manifest) {
@@ -19,7 +26,9 @@ export function nonExact(manifest) {
   return bad;
 }
 
-const manifestPaths = ["package.json", "client-core/package.json", "tui/package.json", "web/package.json"];
+// Read the member list from the root manifest, so a new package cannot be missed.
+const { workspaces } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+const manifestPaths = ["package.json", ...workspaces.map((w) => `${w}/package.json`)];
 const manifests = manifestPaths.map((p) => [p, JSON.parse(readFileSync(join(root, p), "utf8"))]);
 
 test("the detector rejects ranges and accepts exact versions", () => {

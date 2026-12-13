@@ -2,6 +2,7 @@
 // integrity hash. Ported from console/app/scripts/check-lockfile.mjs (ADR 0037 D3).
 // A default-registry entry in bun.lock has an EMPTY registry field, not the URL,
 // so the check accepts "" or the URL. Workspace links (`name@workspace:...`) are local.
+// Needs Bun (Bun.TOML).
 // Usage: bun scripts/check-bun-lock.mjs [path/to/bun.lock]
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -19,26 +20,41 @@ export function badEntries(lock) {
   const bad = [];
   for (const [name, entry] of Object.entries(lock.packages ?? {})) {
     const ident = String(entry[0] ?? "");
-    if (ident.includes("@workspace:")) continue;
+    // A workspace link is a one-element entry; anything longer is checked like a package.
+    if (entry.length === 1 && ident.includes("@workspace:")) continue;
     const registry = entry[1];
     const integrity = entry[3];
     if (registry !== "" && registry !== REGISTRY) {
       bad.push({ name, problem: `registry is ${JSON.stringify(registry)}` });
-    } else if (typeof integrity !== "string" || !/^sha(256|512|1)-/.test(integrity)) {
+    } else if (typeof integrity !== "string" || !/^sha(256|512|1)-[A-Za-z0-9+/]{27,}={0,2}$/.test(integrity)) {
       bad.push({ name, problem: "no integrity hash" });
     }
   }
   return bad;
 }
 
-/** Return the names of registry config files that set a registry other than the default. */
+/** Registry values set by bunfig.toml: install.registry and each install.scopes entry. */
+function bunfigRegistries(text) {
+  const config = Bun.TOML.parse(text);
+  const install = config.install ?? {};
+  const values = Object.values(install.scopes ?? {});
+  // A top-level `registry` is not a documented key; it is refused too.
+  for (const v of [config.registry, install.registry]) if (v !== undefined) values.push(v);
+  return values.map((v) => (typeof v === "string" ? v : String(v?.url ?? JSON.stringify(v))));
+}
+
+/** Registry values set by .npmrc: `registry=` and `@scope:registry=`. */
+function npmrcRegistries(text) {
+  const lines = text.matchAll(/^\s*(?:@[^:=\s]+:)?registry\s*=\s*["']?([^"'\s]*)/gm);
+  return [...lines].map((m) => m[1]).filter((v) => v !== "");
+}
+
+/** Return "file: value" for each config setting of a registry other than the default. */
 export function badRegistryConfig(files) {
   const bad = [];
   for (const [file, text] of Object.entries(files)) {
-    for (const line of text.split("\n")) {
-      const m = /^\s*registry\s*=\s*["']?([^"'\s]*)/.exec(line);
-      if (m && m[1] !== "" && m[1] !== REGISTRY) bad.push(`${file}: ${m[1]}`);
-    }
+    const read = file.endsWith(".toml") ? bunfigRegistries : npmrcRegistries;
+    for (const value of read(text)) if (value !== REGISTRY) bad.push(`${file}: ${value}`);
   }
   return bad;
 }

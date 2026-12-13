@@ -38,6 +38,25 @@ test("rejects a registry config that points elsewhere", () => {
   expect(badRegistryConfig({ "bunfig.toml": "[install]\nexact = true\n" })).toEqual([]);
 });
 
+test("rejects every config form that sets another registry", () => {
+  const url = "https://example.com/";
+  for (const toml of [
+    `install.registry = "${url}"`,
+    `[install]\nregistry = { url = "${url}" }`,
+    `[install.scopes]\nfoo = "${url}"`,
+    `[install.scopes.foo]\nurl = "${url}"`,
+  ]) {
+    expect(badRegistryConfig({ "bunfig.toml": toml })).toHaveLength(1);
+  }
+  expect(badRegistryConfig({ ".npmrc": `@foo:registry=${url}\n` })).toHaveLength(1);
+  expect(badRegistryConfig({ ".npmrc": `# registry=${url}\nregistry=${REGISTRY}\n` })).toEqual([]);
+});
+
+test("rejects an empty hash and a package posing as a workspace link", () => {
+  expect(badEntries({ packages: { a: ["a@1.0.0", "", {}, "sha512-"] } })).toHaveLength(1);
+  expect(badEntries({ packages: { a: ["a@https://example.com/@workspace:a", "", {}] } })).toHaveLength(1);
+});
+
 test("the committed console/bun.lock passes", () => {
   const lock = parseBunLock(readFileSync(join(here, "..", "bun.lock"), "utf8"));
   expect(Object.keys(lock.packages).length).toBeGreaterThan(0);

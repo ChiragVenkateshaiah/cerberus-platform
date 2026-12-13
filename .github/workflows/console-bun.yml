@@ -10,6 +10,7 @@ on:
       - "console/package.json"
       - "console/bun.lock"
       - "console/bunfig.toml"
+      - "console/.npmrc"
       - "console/tsconfig.base.json"
       - "console/scripts/**"
       - "console/client-core/**"
