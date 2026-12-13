@@ -1,0 +1,350 @@
+"""The /api/inv routes as a small ASGI app (ADR 0039 D2, D3).
+
+It sits inside `cerberus_app.server.Guard`, which already refused a wrong Host and a foreign
+Origin and adds the security headers. Order here: token, path, method, content type, size, body.
+Nothing of a request is read before the token matched, and no refusal holds request text.
+
+A request with no Origin passes the Guard, so the token is what stops it (ADR 0039 D3). A process
+of the same OS user can read the token file; that is not covered.
+"""
+
+import asyncio
+import hmac
+import json
+import logging
+import re
+import threading
+import time
+from pathlib import Path
+
+from pydantic import ValidationError
+
+from cerberus_investigator import loop, schema
+from cerberus_investigator.adapter import FakeAdapter
+from cerberus_investigator.prompt import PROMPT_SHA256
+from cerberus_investigator.store import SessionLimit, Store, StoreError, write_token
+
+log = logging.getLogger(__name__)
+
+PREFIX = "/api/inv"
+STREAM_IDLE_SECONDS = 60.0
+BODY_SECONDS = 10.0
+_POLL_SECONDS = 0.02
+_TERMINAL = ("turn_done", "turn_failed")
+
+_ROUTES = (
+    (re.compile(r"/api/inv/models"), "GET", "_models"),
+    (re.compile(r"/api/inv/sessions"), "POST", "_create"),
+    (re.compile(r"/api/inv/sessions/([0-9a-f]{32})/turns"), "POST", "_turn"),
+    (re.compile(r"/api/inv/sessions/([0-9a-f]{32})/events"), "GET", "_events"),
+)
+
+_TEXT = "That request is not allowed."
+_ERRORS = {
+    "refused": (400, _TEXT),
+    "unauthorized": (401, _TEXT),
+    "not_found": (404, "Not found."),
+    "method_not_allowed": (405, "That method is not allowed."),
+    "busy": (409, "A turn or a stream is already running."),
+    "session_ended": (409, "This session has used all of its model calls."),
+    "session_limit": (409, "There are too many sessions."),
+    "too_large": (413, "The request is too large."),
+    "media_type": (415, "Send application/json."),
+    "unavailable": (503, "Not available right now."),
+}
+
+
+class Refuse(Exception):
+    def __init__(self, error: str, allow: str | None = None):
+        super().__init__(error)
+        self.error = error
+        self.allow = allow
+
+
+class _Gone(Exception):
+    """The client disconnected while it sent the body."""
+
+
+class _Session:
+    def __init__(self):
+        self.events: list[dict] = []  # the latest turn only
+        self.busy = False
+        self.streaming = False
+
+
+def _wire(body: dict) -> bytes:
+    return json.dumps(body, ensure_ascii=True, separators=(",", ":"), allow_nan=False).encode()
+
+
+def _header(scope, name: bytes) -> list[str]:
+    return [v.decode("latin-1") for k, v in scope["headers"] if k == name]
+
+
+async def _send_json(send, status: int, body: dict, extra=()):
+    raw = _wire(body)
+    headers = [
+        (b"content-type", b"application/json; charset=utf-8"),
+        (b"content-length", str(len(raw)).encode()),
+        *extra,
+    ]
+    await send({"type": "http.response.start", "status": status, "headers": headers})
+    await send({"type": "http.response.body", "body": raw})
+
+
+def _unique(pairs):
+    out = dict(pairs)
+    if len(out) != len(pairs):
+        raise ValueError("duplicate key")
+    return out
+
+
+def _no_constant(_name):
+    raise ValueError("not JSON")
+
+
+class Investigator:
+    def __init__(
+        self,
+        token: str,
+        store: Store,
+        adapter=None,
+        *,
+        registry_factory=loop.build_registry,
+        stream_idle: float = STREAM_IDLE_SECONDS,
+        body_seconds: float = BODY_SECONDS,
+    ):
+        if len(token) < 32:
+            raise ValueError("token too short")
+        self._token = token.encode()
+        self.store = store
+        self.adapter = adapter or FakeAdapter()
+        self.registry_factory = registry_factory
+        self.stream_idle = stream_idle
+        self.body_seconds = body_seconds
+        self._lock = threading.Lock()
+        self._sessions: dict[str, _Session] = {}
+
+    # ---- the gate ------------------------------------------------------------------
+
+    def _authorised(self, scope) -> bool:
+        values = _header(scope, schema.TOKEN_HEADER.lower().encode())
+        return len(values) == 1 and hmac.compare_digest(values[0].encode("latin-1"), self._token)
+
+    async def __call__(self, scope, receive, send):
+        started = False
+
+        async def tracked(message):
+            nonlocal started
+            started = True
+            await send(message)
+
+        try:
+            if not self._authorised(scope):
+                raise Refuse("unauthorized")
+            for pattern, method, name in _ROUTES:
+                match = pattern.fullmatch(scope["path"])
+                if match is None:
+                    continue
+                if scope["method"] != method:
+                    raise Refuse("method_not_allowed", allow=method)
+                await getattr(self, name)(scope, receive, tracked, *match.groups())
+                return
+            raise Refuse("not_found")
+        except Refuse as exc:
+            status, text = _ERRORS[exc.error]
+            extra = [(b"allow", exc.allow.encode())] if exc.allow else []
+            body = {"ok": False, "error": exc.error, "text": text}
+            await _send_json(tracked, status, body, extra)
+        except _Gone:
+            return
+        except Exception as exc:  # the type name only, and no traceback
+            log.warning("investigator request failed: %s", type(exc).__name__)
+            if not started:
+                status, text = _ERRORS["unavailable"]
+                await _send_json(send, status, {"ok": False, "error": "unavailable", "text": text})
+
+    async def _body(self, scope, receive, shape):
+        kinds = _header(scope, b"content-type")
+        parts = [p.strip().lower() for p in kinds[0].split(";")] if len(kinds) == 1 else [""]
+        if parts[0] != "application/json" or parts[1:] not in ([], ["charset=utf-8"]):
+            raise Refuse("media_type")
+        if any(v.lower() != "identity" for v in _header(scope, b"content-encoding")):
+            raise Refuse("media_type")
+        for declared in _header(scope, b"content-length"):
+            if not (declared.isascii() and declared.isdigit()):
+                raise Refuse("refused")
+            if int(declared) > schema.MAX_BODY_BYTES:
+                raise Refuse("too_large")
+        raw = bytearray()
+        try:
+            async with asyncio.timeout(self.body_seconds):
+                while True:
+                    message = await receive()
+                    if message["type"] != "http.request":
+                        raise _Gone
+                    raw += message.get("body", b"")
+                    if len(raw) > schema.MAX_BODY_BYTES:
+                        raise Refuse("too_large")
+                    if not message.get("more_body", False):
+                        break
+        except TimeoutError:
+            raise Refuse("refused") from None
+        try:
+            parsed = json.loads(
+                raw.decode("utf-8"), object_pairs_hook=_unique, parse_constant=_no_constant
+            )
+            message = parsed.get("message") if isinstance(parsed, dict) else None
+            if isinstance(message, str) and len(message.encode()) > loop.MAX_MESSAGE_BYTES:
+                raise Refuse("too_large")  # a lone surrogate raises here: refused
+            return shape.model_validate(parsed)
+        except (ValueError, ValidationError, RecursionError):
+            raise Refuse("refused") from None
+
+    # ---- the routes ----------------------------------------------------------------
+
+    def _model(self, asked: str | None) -> str:
+        if asked is not None and asked != self.adapter.id:
+            raise Refuse("refused")  # only an offered model
+        return self.adapter.id
+
+    def _purge(self) -> None:
+        """Delete expired files and forget their event buffers. Call with the lock held."""
+        busy = {sid for sid, s in self._sessions.items() if s.busy}
+        self.store.purge(keep=busy)
+        for sid in list(self._sessions):
+            state = self._sessions[sid]
+            if not (state.busy or state.streaming) and self.store.records(sid) is None:
+                del self._sessions[sid]
+
+    def _state(self, session_id: str) -> tuple[_Session, list[dict]]:
+        """The session and its records, or a 404. Call with the lock held."""
+        self._purge()
+        records = self.store.records(session_id)
+        if records is None:
+            raise Refuse("not_found")
+        return self._sessions.setdefault(session_id, _Session()), records
+
+    async def _models(self, scope, receive, send):
+        a = self.adapter
+        models = [{"id": a.id, "label": a.label, "eval_status": a.eval_status}]
+        await _send_json(send, 200, {"ok": True, "models": models})
+
+    async def _create(self, scope, receive, send):
+        body = await self._body(scope, receive, schema.SessionRequest)
+        model = self._model(body.model)
+        with self._lock:
+            self._purge()
+            try:
+                session_id = self.store.create(model, PROMPT_SHA256)
+            except SessionLimit:
+                raise Refuse("session_limit") from None
+        await _send_json(send, 201, {"ok": True, "session_id": session_id, "model": model})
+
+    async def _turn(self, scope, receive, send, session_id):
+        body = await self._body(scope, receive, schema.TurnRequest)
+        model = self._model(body.model)
+        with self._lock:
+            state, records = self._state(session_id)
+            if state.busy:
+                raise Refuse("busy")
+            if max(loop.model_calls(records), loop.turns(records)) >= loop.MAX_MODEL_CALLS:
+                raise Refuse("session_ended")
+            turn = loop.turns(records) + 1
+            text = loop.bounded(body.message, loop.MAX_MESSAGE_BYTES)[0]
+            try:
+                self.store.append(session_id, {"t": "user", "turn": turn, "text": text})
+            except (OSError, StoreError):
+                raise Refuse("unavailable") from None
+            state.busy = True
+            state.events = []
+            self._emit(state, turn, {"type": "turn_started", "model": model})
+        worker = threading.Thread(
+            target=self._work, args=(session_id, state, turn), name="inv-turn", daemon=True
+        )
+        try:
+            worker.start()
+        except RuntimeError:
+            with self._lock:
+                state.busy = False
+            raise Refuse("unavailable") from None
+        await _send_json(send, 202, {"ok": True, "turn": turn})
+
+    @staticmethod
+    def _emit(state: _Session, turn: int, event: dict) -> None:
+        """Add one event. Call with the lock held.
+
+        seq is turn * 100 + position, so it keeps rising across a server restart (a turn has
+        at most eight events).
+        """
+        seq = turn * 100 + len(state.events) + 1
+        state.events.append({**event, "seq": seq, "turn": turn})
+
+    def _work(self, session_id: str, state: _Session, turn: int) -> None:
+        def emit(event: dict):
+            with self._lock:
+                self._emit(state, turn, event)
+
+        outcome = loop.run_turn(
+            self.store, session_id, turn, self.adapter, emit, self.registry_factory
+        )
+        with self._lock:  # free the session in the same step as the last event
+            state.busy = False
+            self._emit(state, turn, outcome)
+
+    async def _events(self, scope, receive, send, session_id):
+        last = _header(scope, b"last-event-id")
+        if last and not (len(last) == 1 and re.fullmatch(r"[0-9]{1,9}", last[0])):
+            raise Refuse("refused")
+        cursor = int(last[0]) if last else 0
+        with self._lock:
+            state, _ = self._state(session_id)
+            if state.streaming:
+                raise Refuse("busy")
+            state.streaming = True
+
+        async def gone():
+            while (await receive())["type"] != "http.disconnect":
+                pass
+
+        watcher = None
+        try:
+            watcher = asyncio.ensure_future(gone())
+            headers = [(b"content-type", b"text/event-stream; charset=utf-8")]
+            await send({"type": "http.response.start", "status": 200, "headers": headers})
+            quiet_since = time.monotonic()
+            while not watcher.done():
+                with self._lock:
+                    fresh = [e for e in state.events if e["seq"] > cursor]
+                for event in fresh:
+                    cursor = event["seq"]
+                    frame = b"id: %d\nevent: %s\ndata: %s\n\n" % (
+                        cursor,
+                        event["type"].encode(),
+                        _wire(event),
+                    )
+                    await send({"type": "http.response.body", "body": frame, "more_body": True})
+                    quiet_since = time.monotonic()
+                if fresh and fresh[-1]["type"] in _TERMINAL:
+                    break
+                if time.monotonic() - quiet_since >= self.stream_idle:
+                    break
+                await asyncio.wait({watcher}, timeout=_POLL_SECONDS)
+            # Free the slot first: a client may open the next stream as soon as this one ends.
+            with self._lock:
+                state.streaming = False
+            state = None
+            await send({"type": "http.response.body", "body": b""})
+        finally:
+            if state is not None:
+                with self._lock:
+                    state.streaming = False
+            if watcher is not None:
+                watcher.cancel()
+
+
+def build(state_dir: Path | None = None) -> Investigator:
+    """Start-up: private folders, expired sessions deleted, a new token. Fake model only."""
+    state_dir = state_dir or Path.home() / ".cerberus"
+    store = Store(state_dir)
+    store.purge()
+    return Investigator(write_token(state_dir), store)

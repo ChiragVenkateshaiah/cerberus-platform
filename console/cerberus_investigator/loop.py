@@ -1,0 +1,171 @@
+"""One user turn: model calls and read-only tool calls until a text answer (ADR 0039 D2, D4).
+
+Limits (ADR 0035 D3, unchanged by ADR 0039): 12 model calls a session, 3 tool calls a turn,
+1024 output tokens a model call, a 4 KB message. Money caps and the kill switch belong to the
+`cerberus_core` ledger (step 20.2); the fake model costs nothing. Masking, the 12,000-token
+input budget, delimiters and compaction are step 21.11b.
+
+Everything the model or a tool returns is untrusted: it is sanitised and bounded before it is
+written or sent. A limit or a fault fails the turn with fixed text.
+"""
+
+import logging
+
+from cerberus_agents.tools import build_registry
+
+from cerberus_console import sanitize
+from cerberus_investigator.adapter import ModelTurn
+from cerberus_investigator.prompt import PROMPT
+
+log = logging.getLogger(__name__)
+
+MAX_MESSAGE_BYTES = 4096
+MAX_MODEL_CALLS = 12  # a session
+MAX_TOOL_CALLS = 3  # a user turn
+MAX_OUTPUT_TOKENS = 1024
+MAX_ANSWER_CHARS = 4 * MAX_OUTPUT_TOKENS
+MAX_TOOL_BYTES = 16 * 1024
+MAX_ARGUMENTS = 4
+
+FAILURES = {
+    "model_unavailable": "The model did not answer.",
+    "tool_limit": "The turn asked for too many tool calls.",
+    "call_limit": "This session has used all of its model calls.",
+    "internal": "The turn failed.",
+}
+
+
+def bounded(text: str, cap: int) -> tuple[str, bool]:
+    """Printable ASCII and newline only, at most `cap` characters; and whether it was cut."""
+    text = text if isinstance(text, str) else ""
+    clean = sanitize.clean_str(text, cap=len(text) * 2 + 8)
+    if len(clean) <= cap:
+        return clean, False
+    return clean[: cap - len(sanitize.TRUNCATED) - 1] + "\n" + sanitize.TRUNCATED, True
+
+
+def _arguments(raw) -> dict:
+    """What an event and a file may hold of the model's tool arguments."""
+    if not isinstance(raw, dict):
+        return {}
+    items = list(raw.items())[:MAX_ARGUMENTS]
+    return {
+        bounded(str(k)[:64], 64)[0]: bounded(v[:200] if isinstance(v, str) else "?", 200)[0]
+        for k, v in items
+    }
+
+
+def model_calls(records: list[dict]) -> int:
+    return sum(1 for r in records if r.get("t") == "model_call")
+
+
+def turns(records: list[dict]) -> int:
+    return sum(1 for r in records if r.get("t") == "user")
+
+
+def history(records: list[dict], current: int) -> list[dict]:
+    """The messages for the model: finished turns and the current one. A failed turn is left out."""
+    done = {r.get("turn") for r in records if r.get("t") == "turn_done"} | {current}
+    roles = {"user": "user", "assistant": "assistant", "tool_result": "tool"}
+    return [
+        {**{k: v for k, v in r.items() if k not in ("t", "turn")}, "role": roles[r["t"]]}
+        for r in records
+        if r.get("t") in roles and r.get("turn") in done
+    ]
+
+
+def _failed(reason: str) -> dict:
+    return {"type": "turn_failed", "reason": reason, "text": FAILURES[reason]}
+
+
+def _run(store, session_id, turn, adapter, registry, emit) -> dict:
+    tools = registry.list_tools()
+    names = {t["name"] for t in tools}
+    used = calls_this_turn = 0  # every pass but the last uses a tool call, so the loop ends
+    while True:
+        records = store.records(session_id)
+        if records is None:
+            return _failed("internal")
+        if model_calls(records) >= MAX_MODEL_CALLS:
+            return _failed("call_limit")
+        # Recorded before the call, so a failed call still counts.
+        store.append(session_id, {"t": "model_call", "turn": turn})
+        calls_this_turn += 1
+        try:
+            answer = adapter.complete(PROMPT, history(records, turn), tools, MAX_OUTPUT_TOKENS)
+            if not isinstance(answer, ModelTurn):
+                raise TypeError
+            requested = list(answer.tool_calls)
+        except Exception as exc:
+            log.warning("model call failed: %s", type(exc).__name__)
+            return _failed("model_unavailable")
+        text = bounded(answer.text, MAX_ANSWER_CHARS)[0]
+        # The budget is checked before any call of this response runs.
+        if used + len(requested) > MAX_TOOL_CALLS:
+            return _failed("tool_limit")
+        planned = [
+            {
+                "id": f"c{turn}-{used + i + 1}",
+                "name": c.name if isinstance(c.name, str) and c.name in names else "unknown",
+                "arguments": _arguments(c.arguments),
+            }
+            for i, c in enumerate(requested)
+        ]
+        store.append(
+            session_id, {"t": "assistant", "turn": turn, "text": text, "tool_calls": planned}
+        )
+        if not requested:
+            store.append(session_id, {"t": "turn_done", "turn": turn})
+            return {"type": "turn_done", "text": text, "model_calls": calls_this_turn}
+        for call, asked in zip(planned, requested, strict=True):
+            used += 1
+            emit(
+                {
+                    "type": "tool_call",
+                    "call_id": call["id"],
+                    "name": call["name"],
+                    "arguments": call["arguments"],
+                }
+            )
+            # The registry gets the model's own arguments and checks them.
+            result = registry.call(asked.name, asked.arguments)
+            ok = result.get("ok") is True
+            output, cut = bounded(result.get("text", ""), MAX_TOOL_BYTES)
+            store.append(
+                session_id,
+                {
+                    "t": "tool_result",
+                    "turn": turn,
+                    "id": call["id"],
+                    "name": call["name"],
+                    "ok": ok,
+                    "text": output,
+                },
+            )
+            emit(
+                {
+                    "type": "tool_result",
+                    "call_id": call["id"],
+                    "name": call["name"],
+                    "ok": ok,
+                    "text": output,
+                    "truncated": cut,
+                }
+            )
+
+
+def run_turn(store, session_id, turn, adapter, emit, registry_factory=build_registry) -> dict:
+    """Run one turn. Returns the last event (turn_done or turn_failed); never raises."""
+    try:
+        outcome = _run(store, session_id, turn, adapter, registry_factory(), emit)
+    except Exception as exc:  # fail closed; the type name only
+        log.warning("turn failed: %s", type(exc).__name__)
+        outcome = _failed("internal")
+    if outcome["type"] == "turn_failed":
+        try:
+            store.append(
+                session_id, {"t": "turn_failed", "turn": turn, "reason": outcome["reason"]}
+            )
+        except Exception as exc:
+            log.warning("turn record failed: %s", type(exc).__name__)
+    return outcome
