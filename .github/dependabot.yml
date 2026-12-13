@@ -38,3 +38,20 @@ updates:
     groups:
       actions-all:
         patterns: ["*"]
+  # 21.10d (ADR 0038 D8): the base image digests in console/Dockerfile. `default-days` cooldown is
+  # documented for docker; the semver cooldown keys are not (checked 2026-12-13). A new Node major
+  # or Python minor is a choice of its own (.nvmrc, engines, CI), so those are not proposed.
+  - package-ecosystem: "docker"
+    directory: "/console"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    groups:
+      docker-all:
+        patterns: ["*"]
