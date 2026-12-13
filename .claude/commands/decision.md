@@ -1,5 +1,5 @@
 ---
-description: Make a decision as a new ADR - Opus decides (plan and review), Sonnet writes, Haiku runs git
+description: Make a decision as a new ADR - Opus plans the decision, Haiku writes, Sonnet reviews, Haiku runs git
 argument-hint: <the decision topic and any constraints>
 ---
 
@@ -12,17 +12,16 @@ routing has to happen here.)
 | Step | Agent | Model | Does |
 |---|---|---|---|
 | Plan | `cerberus-decision` | Opus | Plans the decision (once, fresh) |
-| Write | `cerberus-executor` | Sonnet | Saves the plan file and writes the ADR |
-| Review | `cerberus-decision` | Opus | Reviews the ADR (once, fresh, short) |
-| Fix | `cerberus-executor` | Sonnet | Applies the findings |
+| Write | `cerberus-executor` | Haiku | Saves the plan file and writes the ADR |
+| Review | `cerberus-reviewer` | Sonnet | Checks the ADR against the plan (once, fresh, short) |
+| Fix | `cerberus-executor` | Haiku | Applies the findings |
 | Ship | `cerberus-git` | Haiku | Branch, commit, push, draft PR |
 
 Topic: $ARGUMENTS
 
 Spend rules for this command:
 
-- Start `cerberus-decision` fresh for the plan and fresh again for the
-  review. Give each a one-page brief (below), not the conversation. Do not
+- Start `cerberus-decision` fresh, once, for the plan. Give each a one-page brief (below), not the conversation. Do not
   resume an Opus agent for a long thread: at most one `SendMessage` per
   Opus agent (the re-check), and if more is needed, start a new one with a
   handoff note.
@@ -40,14 +39,14 @@ Steps:
    them with AskUserQuestion before anything is written. The answers go into
    the plan as "Owner answers" through the executor; they do not go back to
    Opus unless they change the recommendation.
-3. **Write (Sonnet).** Start `cerberus-executor`. Tell it to save the plan to
+3. **Write (Haiku).** Start `cerberus-executor`. Tell it to save the plan to
    `docs/plans/YYYY-MM-DD-<slug>.md` and write the ADR from the plan's ADR
    outline, status `Proposed`. Changes beyond the ADR (code, Terraform) wait
    until the owner accepts the ADR, unless the owner said otherwise.
-4. **Review (Opus).** Start `cerberus-decision` fresh in review mode with the
-   plan path and the branch. If `CHANGES`, the executor applies the findings
-   and the main session checks the result; send it back to Opus once only if
-   a blocking finding was a design point. Then show the owner what is open.
+4. **Review (Sonnet).** Start `cerberus-reviewer` fresh with the plan path and the
+   branch. It checks the ADR against the plan and the sources. If `CHANGES`, the
+   executor applies the findings. Go back to Opus only when a finding changes the
+   decision itself. Then show the owner what is open.
 5. **Ship (Haiku).** Start `cerberus-git` with the branch name
    (`decision-<slug>`), the exact paths to stage, the commit message file and
    the PR title and body file. It opens a draft PR.
