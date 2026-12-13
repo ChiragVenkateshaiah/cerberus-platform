@@ -40,7 +40,7 @@ export function Hero({
           </p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
             <Button size="lg" disabled={disabled} onClick={onStart}>
-              Replay a real outage
+              Replay an incident
             </Button>
             <p className="text-sm text-muted-foreground">Runs on your computer with recorded, synthetic data.</p>
           </div>

@@ -93,7 +93,7 @@ test("journey: from the nav to the Security checks screen", async ({ page }) => 
 
 test("the screen opens from the hash and the first screen is still the Replay", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Replay a real outage" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Replay an incident" })).toBeVisible();
   await page.goto("/#/security");
   await expect(page.getByRole("heading", { level: 2, name: "Security checks" })).toBeVisible();
 });
@@ -152,7 +152,7 @@ test("a fixed finding shows its detail as text, with no link", async ({ page }) 
 
 test("keyboard only: nav to the screen, then the tools table region", async ({ page }) => {
   await page.goto("/#/replay");
-  await expect(page.getByRole("button", { name: "Replay a real outage" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Replay an incident" })).toBeVisible();
   const secNav = nav(page).getByRole("button", { name: "Security" });
   for (let i = 0; i < 12 && !(await secNav.evaluate((n) => n === document.activeElement)); i++) {
     await page.keyboard.press("Tab");
