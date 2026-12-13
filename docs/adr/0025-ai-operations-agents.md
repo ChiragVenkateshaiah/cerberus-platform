@@ -26,6 +26,8 @@ Amended by [ADR 0035](0035-cerberus-console-v2.md) (Accepted 2026-12-08): decisi
 
 Amended by [ADR 0036](0036-cerberus-product-ops-packs-incident-lab.md) (Accepted 2026-12-08): decisions 2, 4, 8 and 9. Decision 2 adds role 6 (SRE incident triage, K8s and Docker) and groups the roles into the Data Ops and Platform Ops packs; decision 4 adds two connectors (K8s and captured Docker artefacts) with fixed named calls; decision 8 sends lab outputs to `lab/results/`; decision 9 adds a second eval set (the replay set). Decisions 3 and 7 do not change: the decision 7 safe-action list stays for roles 1 to 5, and role 6 writes only to `lab/results/`.
 
+Amended by [ADR 0039](0039-console-investigator.md) (Proposed, 2026-12-13): decisions 2 and 4, in part. A local investigator is a second interactive use, not a role, and reaches the registry tools through the model's tool calls only. These changes apply only if ADR 0039 is Accepted. The Decision text is unchanged.
+
 ## Context
 
 On 2026-11-08 the user asked for agents that check every run's metrics and

@@ -19,6 +19,8 @@ Amended by [ADR 0036](0036-cerberus-product-ops-packs-incident-lab.md) (Accepted
 
 Amended by [ADR 0037](0037-console-local-product-app.md) (Accepted 2026-12-10): decisions 1, 2, 4, 5 and 6. SSE on a local surface, a local chat ledger under the $1 line, the closure test for `console/cerberus_app`, owner-only loopback use, and the Phase 21 stages.
 
+Amended by [ADR 0039](0039-console-investigator.md) (Proposed, 2026-12-13): decisions 2, 3, 4 and 6 and the build table, for the local surface. A local transcript file, more than one model on the console line, the package `console/cerberus_investigator`, and no offline chat code (19.2a included) before the E1 live report. These changes apply only if ADR 0039 is Accepted. The Decision text is unchanged.
+
 ## Context
 
 On 2026-12-08 the owner asked for a chat panel on the serverless console, with
