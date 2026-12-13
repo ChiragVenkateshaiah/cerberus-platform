@@ -1,3 +1,4 @@
+import { RunId } from "@/components/runs/run-id";
 import { StatusBadge } from "@/components/runs/status-badge";
 import { StateCard } from "@/components/ui/state-card";
 import { findingText, fmtInt, fmtText, fmtTime, outcomeInfo, truthText } from "@/lib/replay";
@@ -66,7 +67,9 @@ export function RunList({
               className={BUTTON}
             >
               <span className="flex items-start justify-between gap-2">
-                <span className="min-w-0 font-mono font-semibold break-all">{id}</span>
+                <span className="min-w-0 font-mono font-semibold wrap-anywhere">
+                  <RunId id={id} />
+                </span>
                 <StatusBadge info={info} />
               </span>
               <span className="break-words text-muted-foreground">{first}</span>
