@@ -149,7 +149,7 @@ guardrail and the December exception (adr-status.md) are not changed. Whatever d
 mode spends in December is not there for the 21.11f eval rows in that month.
 
 **Role.** Enabling `cerberus-ops-agent` is its own `dev-standing` PR with the profile id
-and routed Regions and an Opus security pass. The owner applies it locally as
+and routed Regions and a Sonnet security review. The owner applies it locally as
 `cerberus-admin` (module README); merging it also starts the CI apply. This ADR changes
 no Terraform.
 
@@ -180,8 +180,8 @@ The timeline is our own. Whether OpenTUI's test renderer can drive these cases i
 
 | Option | What may start now | Gives up |
 |---|---|---|
-| **A. Server and client on the `FakeAdapter` start now; `cerberus_core`, the role PR and developer mode still wait (chosen: plan, follows the owner's "CLI first")** | 21.11a, 21.13 to 21.15 | Some owner hours before E1-Core; developer mode still waits for the E1 report |
-| B. Also start 20.2, the role PR and developer mode before the E1 report | All of it | The E1 focus that gate 1 protects, and more review time in E1 week |
+| A. Server and client on the `FakeAdapter` start now; developer mode still waits for the E1 report | 21.11a, 21.13 to 21.15 | A real model in the CLI until about the E1 report (plan) |
+| **B. Also start 20.2, the role PR and developer mode before the E1 report (chosen: owner, by prompt)** | All of it | The E1 focus that gate 1 protects, and more review time in E1 week |
 | C. Keep ADR 0039 D8 | Documents only | The owner's "CLI first" now |
 
 **Owner order (2026-12-13, by prompt).** This amends ADR 0039 D8 gate 2. 21.11a (the server)
@@ -190,22 +190,18 @@ the employment-agreement check. They spend nothing and have no ledger need. The 
 still be recorded before 20.2 (ADR 0036 D10, unchanged). 20.2 must be merged before developer
 mode or any real Bedrock call. Gate 1 is lifted for fake-adapter work, as below.
 
-Under A, gate 1 is lifted only for the investigator server and its clients (the terminal
-client, `client-core` and the workspace) on the `FakeAdapter`. Conditions:
+Under B, gate 1 is lifted for the investigator server, its clients, `cerberus_core`,
+the role PR and developer mode. The owner's answer was to the question "Real Bedrock in
+the CLI before the E1 report: how should the ADR allow it?". Conditions:
 
 - ADR 0039's "20.2 merged before 21.11a" no longer holds. Instead, **20.2 and the context
   and masking step 21.11b are merged before any real model call**, and until then the
   server takes synthetic text only.
 - Gate 2's employment-agreement check before 20.2 stays.
-- Gate 3 stays for 21.11f. Developer mode needs the same: the E1 report on `main`
-  (gate 1), 20.2 and the check (gate 2), 21.11b, the role PR merged and applied, and the
-  money OK.
-- The dated money OK for December developer mode is recorded in
-  [adr-status.md](../adr-status.md) (owner, 2026-12-13). It does not open a gate.
-
-The owner answered on money and order, not on whether developer mode waits for the E1
-report. This record takes the stricter reading. The owner accepted this record with option A;
-option B would need an amendment.
+- Gate 3 stays for 21.11f (the evaluation and any demo).
+- Developer mode needs: the check recorded, 20.2 and 21.11b merged, the role PR merged
+  and applied, and the dated money OK, recorded in [adr-status.md](../adr-status.md)
+  (owner, 2026-12-13). It does not need the E1 report.
 
 ### D7. ADR 0031 selection rule
 

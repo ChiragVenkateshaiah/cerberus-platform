@@ -780,7 +780,8 @@ hours._
       ADR 0040 and 0041 (both Accepted 2026-12-13 as designs) change this step:
       21.11c is replaced by 21.15 (kept as the fallback), 21.11d moves into the Solid web (21.17), and
       21.11a may start on the fake model before the E1 report and before 20.2; 20.2 and 21.11b are then
-      merged before any real model call. The other gates above hold.
+      merged before any real model call. Developer mode (21.16) does not wait for the E1 report
+      (owner, 2026-12-13). The other gates above hold.
 - [ ] 21.12 ADR 0040 to 0042: SolidJS front end, terminal client first, desktop and Rust later (3 h; Accepted 2026-12-13 as designs)
       Plan: [docs/plans/2026-12-13-frontend-solid-tui.md](docs/plans/2026-12-13-frontend-solid-tui.md).
       Nothing of 21.13 to 21.19 is built. Hours are estimates; the 50% stop applies.
@@ -790,8 +791,8 @@ hours._
 - [ ] 21.14 `client-core`: types from the OpenAPI file, SSE event reducer, Solid stores (4 h; ADR 0040)
 - [ ] 21.15 Terminal client `make tui`: timeline, input, status, AWS view, hostile-data tests (12 h; ADR 0041)
       Done only with keyboard tests for each dialog, menu and list (ADR 0041 D5).
-- [ ] 21.16 Developer mode: role-enable PR (owner applies; Opus security pass) and adapter (2 + 5 h; ADR 0041)
-      Gated: the E1 report on `main`, the employment-agreement check, 20.2, 21.11b and the money OK.
+- [ ] 21.16 Developer mode: role-enable PR (owner applies; Sonnet security review) and adapter (2 + 5 h; ADR 0041)
+      Gated: the employment-agreement check, 20.2, 21.11b and the money OK; not the E1 report (owner, 2026-12-13).
 - [ ] 21.17 Solid web: our own timeline and components (25 h; ADR 0040)
       Kobalte for dialogs, menus and lists; each is done only with its keyboard tests (ADR 0040 D2).
 - [ ] 21.18 Solid web: rebuild the replay, runs and security screens with their tests (12 h; ADR 0040)
