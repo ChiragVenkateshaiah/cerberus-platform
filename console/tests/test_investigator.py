@@ -667,3 +667,90 @@ def test_a_real_server_start_token_and_stream(monkeypatch, tmp_path, capsys):
     assert not thread.is_alive()
     out = capsys.readouterr()
     assert token not in out.out + out.err
+
+
+# ---- review additions --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "answer,reason",
+    [
+        (None, "model_unavailable"),
+        ({"text": "not a ModelTurn"}, "model_unavailable"),
+        (ModelTurn(tool_calls=None), "model_unavailable"),
+        (ModelTurn(tool_calls=("not a call",)), "internal"),
+        (ModelTurn(tool_calls=(ToolCall("runs", {}),) * 100_000), "tool_limit"),
+    ],
+)
+def test_a_malformed_model_answer_fails_the_turn_and_frees_the_session(
+    data, tmp_path, answer, reason
+):
+    class Bad(FakeAdapter):
+        def complete(self, *args):
+            return answer
+
+    _, client = make(data, tmp_path, Bad())
+    sid = new_session(client)
+    for _ in range(2):  # the second turn is accepted: the session is not left busy
+        assert turn(client, sid)[-1]["reason"] == reason
+
+
+@pytest.mark.parametrize("arguments", [None, "x", [1], {1: 2}, {"id": {"$ne": 1}}, {"k" * 99: "v"}])
+def test_hostile_tool_arguments_are_refused_and_bounded(data, tmp_path, arguments):
+    script = (ModelTurn(tool_calls=(ToolCall("run", arguments),)), ModelTurn(text="ok"))
+    _, client = make(data, tmp_path, FakeAdapter(script))
+    events = turn(client, new_session(client))  # `turn` holds every event to its schema
+    assert events[-1]["type"] == "turn_done"
+    assert [e["ok"] for e in events if e["type"] == "tool_result"] == [False]
+    call = next(e for e in events if e["type"] == "tool_call")
+    assert all(len(k) <= 64 and len(v) <= 200 for k, v in call["arguments"].items())
+
+
+def test_concurrent_turns_on_one_session_start_exactly_one(data, tmp_path):
+    release = threading.Event()
+
+    class Slow(FakeAdapter):
+        def complete(self, *args):
+            assert release.wait(30)
+            return ModelTurn(text="ok")
+
+    inv, client = make(data, tmp_path, Slow())
+    sid = new_session(client)
+    codes: list[int] = []
+
+    def post():
+        codes.append(send(client, sid).status_code)
+
+    threads = [threading.Thread(target=post) for _ in range(16)]
+    try:
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(30)
+    finally:
+        release.set()
+    assert sorted(codes) == [202] + [409] * 15
+    assert stream(client, sid)[-1]["type"] == "turn_done"
+    assert loop.turns(inv.store.records(sid)) == 1
+
+
+def test_a_turn_needs_no_cloud_sdk(built, monkeypatch):
+    """The source scan above does not see a lazy import: here an import of the SDK fails."""
+    monkeypatch.setitem(sys.modules, "boto3", None)
+    monkeypatch.setitem(sys.modules, "botocore", None)
+    _, client = built
+    events = turn(client, new_session(client))
+    assert [e["ok"] for e in events if e["type"] == "tool_result"] == [True, True]
+    assert events[-1]["type"] == "turn_done"
+
+
+def test_ctrl_c_ends_the_start_without_a_traceback(monkeypatch, tmp_path):
+    """uvicorn's Server.run raises the signal again as KeyboardInterrupt after its shutdown."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+
+    def interrupted(self, sockets=None):
+        sockets[0].close()
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(uvicorn.Server, "run", interrupted)
+    assert server.main(["--investigator", "--port", str(free_port())], environ={}) == 0
