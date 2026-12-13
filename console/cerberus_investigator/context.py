@@ -4,10 +4,11 @@ Every text that enters a session or a model call passes through here or through
 `loop.bounded`, which calls `mask`. Masking reuses the repo's live-check redaction rules
 (`cerberus_live_check.redact`); no pattern is added here.
 
-The input of one model call is at most INPUT_TOKENS by estimate. Compaction drops only older
-tool outputs (a finished turn), and keeps each dropped output's evidence id. The outputs of the
-current turn are bounded when they are stored (`TURN_TOOL_CHARS`), so they are never dropped.
-If the input still does not fit, `fit` raises ContextLimit and the turn fails.
+The input of one model call (system prompt, tool schemas and messages) is at most INPUT_TOKENS
+by estimate. Compaction drops only older tool outputs (a finished turn), and keeps each dropped
+output's evidence id. The outputs of the current turn are bounded when they are stored
+(`TURN_TOOL_CHARS`), so they are never dropped. If the input still does not fit, `fit` raises
+ContextLimit and the turn fails.
 
 Token counts are estimates. CHARS_PER_TOKEN is an assumption (ADR 0039, U), not a measurement.
 """
@@ -45,26 +46,45 @@ def escape(text: str) -> str:
     return text.replace("<", "&lt;").replace(">", "&gt;")
 
 
+def encoded_len(text: str) -> int:
+    """The length `text` has inside the JSON that `size` measures."""
+    return len(json.dumps(text, ensure_ascii=True)) - 2
+
+
+def _defuse(text: str) -> str:
+    """No delimiter can start outside a wrapper. The mask placeholders stay readable."""
+    return text.replace("<<", "&lt;&lt;")
+
+
 def wrap(call_id: str, text: str) -> str:
     return f"{OPEN}{call_id}>>\n{text}\n{CLOSE}"
 
 
-def size(system: str, messages: list[dict]) -> int:
-    """Estimated input tokens of one model call: the system prompt and the messages."""
-    return tokens(system + json.dumps(messages, ensure_ascii=True))
+def size(system: str, messages: list[dict], tools: list[dict] = ()) -> int:
+    """Estimated input tokens of one model call: system prompt, tool schemas and messages."""
+    return tokens(system + json.dumps([list(tools), messages], ensure_ascii=True))
 
 
 def _render(messages: list[dict]) -> list[dict]:
     out = []
     for m in messages:
         text = mask(m.get("text", "")) if "text" in m else None
-        if m.get("role") == "tool":
-            text = wrap(m.get("id", ""), text)
-        out.append(m if text is None else {**m, "text": text})
+        if text is not None:
+            text = wrap(m.get("id", ""), text) if m.get("role") == "tool" else _defuse(text)
+            m = {**m, "text": text}
+        if m.get("tool_calls"):
+            calls = [
+                {**c, "arguments": {_defuse(k): _defuse(v) for k, v in c["arguments"].items()}}
+                for c in m["tool_calls"]
+            ]
+            m = {**m, "tool_calls": calls}
+        out.append(m)
     return out
 
 
-def fit(system: str, messages: list[dict], current_ids: set[str]) -> list[dict]:
+def fit(
+    system: str, messages: list[dict], current_ids: set[str], tools: list[dict] = ()
+) -> list[dict]:
     """The model input: masked, wrapped and compacted to INPUT_TOKENS, or ContextLimit.
 
     `messages` come from `loop.history`. `current_ids` are the ids of this turn's tool outputs.
@@ -73,12 +93,12 @@ def fit(system: str, messages: list[dict], current_ids: set[str]) -> list[dict]:
     """
     msgs = [dict(m) for m in messages]
     rendered = _render(msgs)
-    if size(system, rendered) <= INPUT_TOKENS:
+    if size(system, rendered, tools) <= INPUT_TOKENS:
         return rendered
     for m in msgs:
         if m.get("role") == "tool" and m.get("id") not in current_ids:
             m["text"] = DROPPED
             rendered = _render(msgs)
-            if size(system, rendered) <= INPUT_TOKENS:
+            if size(system, rendered, tools) <= INPUT_TOKENS:
                 return rendered
     raise ContextLimit
