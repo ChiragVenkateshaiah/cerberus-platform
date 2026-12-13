@@ -6,8 +6,8 @@ network. The recorded data passes the explorer redaction gate at start-up (fail 
 
 ## Container mode (21.10a, ADR 0038)
 
-`python -m cerberus_app --container` (or `CERBERUS_APP_CONTAINER=1`, the value `1` only) is for
-the container image. Do not use it directly on a laptop: it binds every IPv4 interface of the
+`python -m cerberus_app --container` is for the container image. Only the flag turns this mode
+on: no environment variable does. Do not use it directly on a laptop: it binds every IPv4 interface of the
 machine it runs on, and the app cannot tell a container from a host.
 
 | Rule | Behaviour |

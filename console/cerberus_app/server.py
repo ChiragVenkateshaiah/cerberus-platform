@@ -52,7 +52,6 @@ DEFAULT_PORT = 8765
 # Container mode (ADR 0038 D1, D2). The one bind outside loopback, IPv4 only. The port is fixed at
 # DEFAULT_PORT. Every message is fixed text: no variable name and no value is echoed.
 CONTAINER_HOST = "0.0.0.0"  # noqa: S104 - reachable only through --container (ADR 0038 D1)
-CONTAINER_ENV = "CERBERUS_APP_CONTAINER"  # the value "1" is the same as --container
 REFUSED_AWS_PREFIX = "AWS_"  # prefix, case-sensitive, any value including empty
 CONTAINER_WARNING = "Warning: publish with -p 127.0.0.1:PORT:PORT only (PORT is 8765)."
 DIST = Path(__file__).resolve().parents[1] / "app" / "dist"
@@ -329,8 +328,8 @@ def create_app(
     return Guard(api, port)
 
 
-def _account_id() -> str | None:
-    value = os.environ.get("CERBERUS_ACCOUNT_ID")
+def _account_id(env) -> str | None:
+    value = env.get("CERBERUS_ACCOUNT_ID")
     return value if value and value.isdigit() and len(value) == 12 else None
 
 
@@ -361,7 +360,7 @@ def main(argv: list[str], environ=None) -> int:
         help="inside the container image only: bind 0.0.0.0:8765, recorded data only",
     )
     args = parser.parse_args(argv)
-    container = args.container or env.get(CONTAINER_ENV) == "1"
+    container = args.container
     bind = CONTAINER_HOST if container else HOST
     if args.host is not None and args.host != bind:
         only = f"{CONTAINER_HOST} only in container mode" if container else f"{HOST} only"
@@ -400,7 +399,7 @@ def main(argv: list[str], environ=None) -> int:
                     file=sys.stderr,
                 )
                 return 1
-            reader = live_mode.Live(sources, store.details, account_id=_account_id())
+            reader = live_mode.Live(sources, store.details, account_id=_account_id(env))
         app = create_app(port, data=store, live=reader)
     except recorded.DataError as exc:
         print(f"Cannot start: {exc}", file=sys.stderr)

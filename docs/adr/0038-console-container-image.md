@@ -22,6 +22,12 @@ build steps are in [the plan](../plans/2026-12-11-console-container-image.md) (a
 of 2026-12-11). The acceptance record is in [adr-status.md](../adr-status.md). Marks:
 (V) verified from a file in the repository; (U) unverified.
 
+**Correction (2026-12-13), from the Opus security review of PR #318 and the owner's answer.**
+Decision 1 first allowed an environment variable as a second form of the flag. The owner
+dropped it: only `--container` turns on container mode. Reason: a variable inherited by a
+shell on a laptop would bind every interface without a visible choice in the command.
+Decision 1 below shows the corrected rule. The status of this ADR does not change.
+
 ## Context
 
 The owner wants a one-command start of the console app on a laptop. A Docker image is the
@@ -83,7 +89,7 @@ The owner answers of 2026-12-11 are folded in: option (a) is accepted with no li
 the container; local build first and GHCR later; agents build 21.10a to 21.10d during the
 owner's E1 week and 21.10e after E1-Core; the scan is report-only until 2027-01-15.
 
-1. **D1. Container mode flag.** `--container` (or `CERBERUS_APP_CONTAINER=1`) is the only
+1. **D1. Container mode flag.** `--container` only (no environment variable form) is the only
    way to bind `0.0.0.0` (IPv4 only). Without the flag, a `--host` other than `127.0.0.1`
    still returns 2. `Guard` does not change. The host port must equal the container port,
    so the `Host` check passes. In container mode the port is fixed at 8765: `--port` is
