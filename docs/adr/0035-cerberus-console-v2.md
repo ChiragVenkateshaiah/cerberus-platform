@@ -21,6 +21,10 @@ Amended by [ADR 0037](0037-console-local-product-app.md) (Accepted 2026-12-10): 
 
 Amended by [ADR 0039](0039-console-investigator.md) (Accepted, 2026-12-13): decisions 2, 3, 4 and 6 and the build table, for the local surface. A local transcript file, more than one model on the console line, the package `console/cerberus_investigator`, and no offline chat code (19.2a included) before the E1 live report. The Decision text is unchanged.
 
+Amended by [ADR 0040](0040-console-frontend-stack.md) (Accepted, 2026-12-13): decision 1. Layout inspiration from OpenCode is allowed; nothing is copied. The Decision text is unchanged.
+
+Amended by [ADR 0041](0041-console-terminal-client.md) (Accepted, 2026-12-13): decision 3, the money rule. A capped developer mode may spend the console line before stage 2. The Decision text is unchanged.
+
 ## Context
 
 On 2026-12-08 the owner asked for a chat panel on the serverless console, with

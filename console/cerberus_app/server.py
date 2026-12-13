@@ -480,5 +480,8 @@ def main(argv: list[str], environ=None) -> int:
         uvicorn.run(app, host=bind, port=port, **options)
     else:  # an open event stream must not hold Ctrl-C for its idle time
         config = uvicorn.Config(app, timeout_graceful_shutdown=2, **options)
-        uvicorn.Server(config).run(sockets=[sock])
+        try:
+            uvicorn.Server(config).run(sockets=[sock])
+        except KeyboardInterrupt:  # uvicorn raises Ctrl-C again after shutdown; no traceback
+            pass
     return 0

@@ -25,6 +25,10 @@ Amended by [ADR 0038](0038-console-container-image.md) (Accepted, 2026-12-12): D
 
 Amended by [ADR 0039](0039-console-investigator.md) (Accepted, 2026-12-13): Decisions 1, 5, 6, 7 and 9. A local investigator with a token and POST routes, a CLI client, and step 21.11 in place of step 21.7. The Decision text is unchanged.
 
+Amended by [ADR 0040](0040-console-frontend-stack.md) (Accepted, 2026-12-13): Decisions 1, 2, 3, 4, 9 and 10. SolidJS in place of React, a Bun workspace, and `console/app` frozen until the Solid screens reach parity. The Decision text is unchanged.
+
+Amended by [ADR 0041](0041-console-terminal-client.md) (Accepted, 2026-12-13): Decision 6. The existing commands are also read through a token-checked investigator route. The Decision text is unchanged.
+
 ## Context
 
 On 2026-12-10 the owner asked for a more professional demo surface. The backend is hard

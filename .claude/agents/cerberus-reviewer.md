@@ -38,8 +38,9 @@ Run `make verify` once if the caller did not report its output.
 
 `escalate: none` unless one of these is true; then name it in one line:
 
-- `opus-security`: the change adds or widens an IAM policy, a trust policy, a
-  public endpoint, an SNS/KMS/bucket policy, or handles credentials.
+Security is yours: for an IAM, trust, SNS/KMS/bucket policy, public endpoint
+  or credential change, check least privilege, exposure and teardown yourself.
+  Do not escalate it to Opus.
 - `opus-design`: the change contradicts or quietly changes an Accepted ADR,
   or makes a decision the plan did not.
 
