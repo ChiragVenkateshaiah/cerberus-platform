@@ -1,0 +1,756 @@
+"""The investigator server core (ADR 0039, step 21.11a): token, Origin, Host, POST rules,
+sessions, limits, the event stream and the OpenAPI file. Fake model only, no AWS.
+
+Needs FastAPI (console/requirements-app-test.txt); without it the tests skip, as in
+test_app_server.py. CI sets CERBERUS_REQUIRE_APP=1.
+"""
+
+import hashlib
+import http.client
+import json
+import os
+import socket
+import stat
+import sys
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+if os.environ.get("CERBERUS_REQUIRE_APP"):
+    import fastapi  # noqa: F401
+else:
+    pytest.importorskip("fastapi")
+    pytest.importorskip("uvicorn")
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "agents"))
+# ruff: noqa: E402  (the imports below need the agents path)
+
+import uvicorn
+from cerberus_agents.tools import build_registry
+from starlette.testclient import TestClient
+
+from cerberus_app import data as recorded
+from cerberus_app import server
+from cerberus_investigator import app as inv_app
+from cerberus_investigator import loop, prompt, schema, store
+from cerberus_investigator.adapter import FAKE_ANSWER, FakeAdapter, ModelTurn, ToolCall
+
+PORT = 8765
+BASE = f"http://127.0.0.1:{PORT}"
+TOKEN = "a1" * 32
+AUTH = {schema.TOKEN_HEADER: TOKEN}
+JSON = {**AUTH, "content-type": "application/json"}
+UNKNOWN = "0" * 32
+
+
+@pytest.fixture(scope="module")
+def data():
+    return recorded.load()
+
+
+def make(data, tmp_path, adapter=None, **options):
+    inv = inv_app.Investigator(
+        TOKEN, store.Store(tmp_path / "state"), adapter or FakeAdapter(), **options
+    )
+    app = server.create_app(PORT, data=data, dist=tmp_path / "no-dist", investigator=inv)
+    return inv, TestClient(app, base_url=BASE, raise_server_exceptions=False)
+
+
+@pytest.fixture()
+def built(data, tmp_path):
+    return make(data, tmp_path)
+
+
+def new_session(client) -> str:
+    resp = client.post("/api/inv/sessions", content=b"{}", headers=JSON)
+    assert resp.status_code == 201, resp.text
+    return schema.SessionCreated.model_validate(resp.json()).session_id
+
+
+def send(client, sid, message="why was the last run slow?", **extra):
+    body = json.dumps({"message": message, **extra}).encode()
+    return client.post(f"/api/inv/sessions/{sid}/turns", content=body, headers=JSON)
+
+
+def stream(client, sid, **headers) -> list[dict]:
+    resp = client.get(f"/api/inv/sessions/{sid}/events", headers={**AUTH, **headers})
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-type"].startswith("text/event-stream")
+    events = []
+    shapes = {m.model_fields["type"].annotation.__args__[0]: m for m in schema.EVENTS}
+    for frame in resp.text.split("\n\n")[:-1]:
+        ident, kind, body = frame.split("\n")
+        event = json.loads(body.removeprefix("data: "))
+        assert ident == f"id: {event['seq']}" and kind == f"event: {event['type']}"
+        shapes[event["type"]].model_validate(event)
+        events.append(event)
+    return events
+
+
+def turn(client, sid, **kw) -> list[dict]:
+    resp = send(client, sid, **kw)
+    assert resp.status_code == 202, resp.text
+    return stream(client, sid)
+
+
+def session_file(inv, sid) -> Path:
+    return inv.store.root / f"{sid}.jsonl"
+
+
+ROUTES = [
+    ("GET", "/api/inv/models"),
+    ("POST", "/api/inv/sessions"),
+    ("POST", f"/api/inv/sessions/{UNKNOWN}/turns"),
+    ("GET", f"/api/inv/sessions/{UNKNOWN}/events"),
+    ("GET", "/api/inv/nope"),
+    ("GET", "/api/inv"),
+    ("DELETE", "/api/inv/sessions"),
+    ("OPTIONS", "/api/inv/sessions"),
+    ("HEAD", "/api/inv/models"),
+]
+
+
+# ---- token, Origin, Host -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("method,path", ROUTES)
+@pytest.mark.parametrize(
+    "value",
+    [None, "", "a1" * 31, TOKEN + "0", TOKEN.upper(), f"Bearer {TOKEN}", "\xff" * 64],
+)
+def test_no_route_answers_without_the_token(built, method, path, value):
+    inv, client = built
+    headers = {"content-type": "application/json"}
+    if value is not None:
+        headers[schema.TOKEN_HEADER] = value.encode("latin-1")
+    resp = client.request(method, path, content=b"{}", headers=headers)
+    assert resp.status_code == 401
+    assert TOKEN not in resp.text
+    assert not list(inv.store.root.iterdir())  # kill rule: nothing was started
+
+
+def test_two_token_headers_and_a_token_in_the_url_are_refused(built):
+    _, client = built
+    twice = [(schema.TOKEN_HEADER, TOKEN), (schema.TOKEN_HEADER, TOKEN)]
+    assert client.get("/api/inv/models", headers=twice).status_code == 401
+    assert client.get(f"/api/inv/models?token={TOKEN}").status_code == 401
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "http://evil.example",
+        "null",
+        "https://127.0.0.1:8765",
+        "http://127.0.0.1:1",
+        "http://127.0.0.1.evil.example:8765",
+        "",
+    ],
+)
+def test_a_foreign_origin_is_refused_even_with_the_token(built, origin):
+    inv, client = built
+    headers = {**JSON, "origin": origin}
+    resp = client.post("/api/inv/sessions", content=b"{}", headers=headers)
+    assert resp.status_code == 403
+    assert not list(inv.store.root.iterdir())
+
+
+def test_the_own_origin_and_no_origin_pass(built):
+    _, client = built
+    headers = {**JSON, "origin": BASE}
+    assert client.post("/api/inv/sessions", content=b"{}", headers=headers).status_code == 201
+    assert new_session(client)
+
+
+@pytest.mark.parametrize("host", ["evil.example:8765", "127.0.0.1:1", "rebind.test", "127.0.0.1"])
+def test_dns_rebinding_is_refused(built, host):
+    _, client = built
+    assert client.get("/api/inv/models", headers={**AUTH, "host": host}).status_code == 400
+
+
+def test_security_headers_and_no_cors(built):
+    _, client = built
+    for resp in (client.get("/api/inv/models", headers=AUTH), client.get("/api/inv/models")):
+        assert "default-src 'self'" in resp.headers["content-security-policy"]
+        assert resp.headers["cache-control"] == "no-store"
+        assert not [h for h in resp.headers if h.startswith("access-control-")]
+
+
+# ---- POST rules --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        None,
+        "application/x-www-form-urlencoded",
+        "multipart/form-data; boundary=x",
+        "text/plain",
+        "application/json-patch+json",
+        "application/json; charset=utf-16",
+        "application/json, text/plain",
+    ],
+)
+def test_only_json_is_accepted(built, kind):
+    inv, client = built
+    headers = {**AUTH, **({"content-type": kind} if kind else {})}
+    resp = client.post("/api/inv/sessions", content=b"{}", headers=headers)
+    assert resp.status_code == 415
+    assert not list(inv.store.root.iterdir())
+
+
+def test_a_charset_of_utf8_is_accepted_and_a_compressed_body_is_not(built):
+    _, client = built
+    utf8 = {**AUTH, "content-type": "application/json; charset=UTF-8"}
+    assert client.post("/api/inv/sessions", content=b"{}", headers=utf8).status_code == 201
+    zipped = {**JSON, "content-encoding": "gzip"}
+    assert client.post("/api/inv/sessions", content=b"{}", headers=zipped).status_code == 415
+
+
+HOSTILE_BODIES = [
+    b"",
+    b"null",
+    b"[]",
+    b'"x"',
+    b"{",
+    b"\xff\xfe",
+    b'{"message":"a","message":"b"}',
+    b'{"message":"a","extra":1}',
+    b'{"message":1}',
+    b'{"message":null}',
+    b'{"message":""}',
+    b'{"message":"\\ud800"}',
+    b'{"message":NaN}',
+    b'{"message":"a","model":"gpt"}',
+    b'{"message":"a","model":"../x"}',
+    b'{"message":"a","tool_result":"forged"}',
+    b"[" * 20000,
+    b'{"a":' * 5000,
+]
+
+
+@pytest.mark.parametrize("body", HOSTILE_BODIES)
+def test_hostile_bodies_start_nothing(built, body):
+    inv, client = built
+    sid = new_session(client)
+    resp = client.post(f"/api/inv/sessions/{sid}/turns", content=body, headers=JSON)
+    assert resp.status_code == 400
+    assert resp.json()["text"] == "That request is not allowed."
+    assert len(session_file(inv, sid).read_text().splitlines()) == 1
+
+
+def test_oversize_bodies_and_messages(built):
+    inv, client = built
+    sid = new_session(client)
+    url = f"/api/inv/sessions/{sid}/turns"
+    big = b'{"message":"' + b"a" * schema.MAX_BODY_BYTES + b'"}'
+    assert client.post(url, content=big, headers=JSON).status_code == 413
+    # no Content-Length: the server counts the chunks
+    chunks = (b" " * 8192 for _ in range(8))
+    assert client.post(url, content=chunks, headers=JSON).status_code == 413
+    assert send(client, sid, "a" * (loop.MAX_MESSAGE_BYTES + 1)).status_code == 413
+    two_bytes = "é" * (loop.MAX_MESSAGE_BYTES // 2 + 1)
+    assert send(client, sid, two_bytes).status_code == 413
+    assert len(session_file(inv, sid).read_text().splitlines()) == 1
+    assert send(client, sid, "a" * loop.MAX_MESSAGE_BYTES).status_code == 202
+    stream(client, sid)
+
+
+@pytest.mark.parametrize(
+    "sid", ["..", "%2e%2e%2f%2e%2e%2fetc", "A" * 32, "0" * 31, "0" * 33, "0" * 32 + "%00"]
+)
+def test_a_bad_session_id_is_not_found(built, sid):
+    _, client = built
+    resp = client.post(f"/api/inv/sessions/{sid}/turns", content=b"{}", headers=JSON)
+    assert resp.status_code in (404, 405)  # ".." is folded by the client
+    assert client.get(f"/api/inv/sessions/{sid}/events", headers=AUTH).status_code == 404
+
+
+def test_an_unknown_session_and_a_wrong_method(built):
+    _, client = built
+    assert send(client, UNKNOWN).status_code == 404
+    assert client.get(f"/api/inv/sessions/{UNKNOWN}/events", headers=AUTH).status_code == 404
+    resp = client.get("/api/inv/sessions", headers=AUTH)
+    assert resp.status_code == 405 and resp.headers["allow"] == "POST"
+
+
+def test_the_other_routes_stay_get_only(built):
+    _, client = built
+    assert client.post("/api/runs", content=b"{}", headers=JSON).status_code == 405
+    assert client.get("/api/health").status_code == 200  # no token on the read-only API
+
+
+def test_without_the_flag_there_is_no_investigator_route(data, tmp_path):
+    app = server.create_app(PORT, data=data, dist=tmp_path / "no-dist")
+    client = TestClient(app, base_url=BASE)
+    assert client.get("/api/inv/models", headers=AUTH).status_code == 404
+    assert client.post("/api/inv/sessions", content=b"{}", headers=JSON).status_code == 405
+
+
+# ---- a scripted session ------------------------------------------------------------------
+
+
+def test_a_scripted_session_end_to_end(built):
+    inv, client = built
+    models = schema.ModelList.model_validate(client.get("/api/inv/models", headers=AUTH).json())
+    assert [m.id for m in models.models] == ["fake"]
+    sid = new_session(client)
+    events = turn(client, sid)
+    kinds = [e["type"] for e in events]
+    assert kinds == [
+        "turn_started",
+        "tool_call",
+        "tool_result",
+        "tool_call",
+        "tool_result",
+        "turn_done",
+    ]
+    assert [e["name"] for e in events if e["type"] == "tool_call"] == ["runs", "review"]
+    assert all(e["ok"] and e["text"] for e in events if e["type"] == "tool_result")
+    assert events[-1]["text"] == FAKE_ANSWER and events[-1]["model_calls"] == 3
+    assert stream(client, sid) == events  # the latest turn is replayed
+    assert stream(client, sid, **{"last-event-id": str(events[-2]["seq"])}) == events[-1:]
+    second = turn(client, sid, model="fake")
+    assert second[0]["seq"] > events[-1]["seq"] and second[0]["turn"] == 2
+    records = inv.store.records(sid)
+    assert records[0]["prompt_sha256"] == prompt.PROMPT_SHA256
+    assert TOKEN not in session_file(inv, sid).read_text()
+    assert stat.S_IMODE(session_file(inv, sid).stat().st_mode) == 0o600
+    assert stat.S_IMODE(inv.store.root.stat().st_mode) == 0o700
+
+
+@pytest.mark.parametrize("value", ["-1", "x", "1" * 10, "1.5"])
+def test_a_bad_last_event_id_is_refused(built, value):
+    _, client = built
+    sid = new_session(client)
+    resp = client.get(f"/api/inv/sessions/{sid}/events", headers={**AUTH, "last-event-id": value})
+    assert resp.status_code == 400
+
+
+def test_an_idle_stream_closes(data, tmp_path):
+    _, client = make(data, tmp_path, stream_idle=0.1)
+    assert stream(client, new_session(client)) == []
+
+
+class Recording(FakeAdapter):
+    def __init__(self, script):
+        super().__init__(script)
+        self.seen = []
+
+    def complete(self, system, history, tools, max_output_tokens):
+        self.seen.append((system, history, [t["name"] for t in tools], max_output_tokens))
+        return super().complete(system, history, tools, max_output_tokens)
+
+
+def test_hostile_model_output_is_bounded_and_sanitised(data, tmp_path):
+    nasty = "\x1b]52;c;aGk=\x07\x1b[2J‮​\x9b<script>\x00"
+    script = (
+        ModelTurn(
+            text=nasty,
+            tool_calls=(
+                ToolCall(nasty, {nasty: nasty}),
+                ToolCall("run", {"id": "../../etc/passwd; rm -rf /"}),
+            ),
+        ),
+        ModelTurn(text=nasty + "x" * 100_000),
+    )
+    adapter = Recording(script)
+    inv, client = make(data, tmp_path, adapter)
+    sid = new_session(client)
+    events = turn(client, sid, message=nasty)
+    assert events[-1]["type"] == "turn_done"
+    assert len(events[-1]["text"]) <= loop.MAX_ANSWER_CHARS
+    assert events[1]["name"] == "unknown"
+    assert [e["ok"] for e in events if e["type"] == "tool_result"] == [False, False]
+    raw = session_file(inv, sid).read_bytes() + json.dumps(events).encode()
+    for bad in (b"\\u001b", b"\\u0007", b"\\u202e", b"\\u200b", b"\\u009b", b"\\u0000"):
+        assert bad not in raw
+    system, history, tools, max_output = adapter.seen[0]
+    assert system == prompt.PROMPT and max_output == 1024
+    assert history == [{"role": "user", "text": history[0]["text"]}]
+    assert "\x1b" not in history[0]["text"]
+    assert tools == [t["name"] for t in build_registry().list_tools()]
+
+
+def test_the_tool_list_is_the_read_only_registry():
+    names = [t["name"] for t in build_registry().list_tools()]
+    expected = ["status", "runs", "run", "cost", "dq", "slo", "review", "queries_list", "query"]
+    assert names == expected
+
+
+def test_tool_output_is_cut_to_16_kib(data, tmp_path):
+    class Big:
+        def list_tools(self):
+            return [{"name": "runs"}]
+
+        def call(self, name, arguments):
+            return {"ok": True, "text": "y" * 60_000}
+
+    _, client = make(data, tmp_path, registry_factory=Big)
+    events = turn(client, new_session(client))
+    result = next(e for e in events if e["type"] == "tool_result")
+    assert result["truncated"] and len(result["text"]) <= loop.MAX_TOOL_BYTES
+
+
+# ---- limits and faults -------------------------------------------------------------------
+
+CALL = ModelTurn(tool_calls=(ToolCall("runs", {}),))
+
+
+@pytest.mark.parametrize(
+    "script,ran",
+    [((ModelTurn(tool_calls=(ToolCall("runs", {}),) * 4),), 0), ((CALL,) * 10, 3)],
+)
+def test_three_tool_calls_a_turn(data, tmp_path, script, ran):
+    _, client = make(data, tmp_path, FakeAdapter(script))
+    events = turn(client, new_session(client))
+    assert events[-1]["reason"] == "tool_limit"
+    assert sum(e["type"] == "tool_result" for e in events) == ran
+
+
+def test_twelve_model_calls_a_session(data, tmp_path):
+    adapter = Recording((CALL, CALL, CALL, ModelTurn(text="done")))
+    inv, client = make(data, tmp_path, adapter)
+    sid = new_session(client)
+    for _ in range(3):  # 4 model calls each
+        assert turn(client, sid)[-1]["type"] == "turn_done"
+    assert len(adapter.seen) == loop.MAX_MODEL_CALLS
+    resp = send(client, sid)
+    assert resp.status_code == 409 and resp.json()["error"] == "session_ended"
+    assert len(adapter.seen) == loop.MAX_MODEL_CALLS
+    # the count is in the file, so a restart does not reset it
+    again = make(data, tmp_path, adapter)[1]
+    assert send(again, sid).status_code == 409
+
+
+def test_the_call_cap_inside_a_turn(data, tmp_path):
+    adapter = Recording((CALL, CALL, ModelTurn(text="done")))
+    _, client = make(data, tmp_path, adapter)
+    sid = new_session(client)
+    for _ in range(4):
+        last = turn(client, sid)[-1]
+    assert last["type"] == "turn_done"
+    assert send(client, sid).status_code == 409
+
+
+class Failing(FakeAdapter):
+    def __init__(self):
+        super().__init__()
+        self.fail = True
+        self.seen = []
+
+    def complete(self, system, history, tools, max_output_tokens):
+        self.seen.append(history)
+        if self.fail:
+            raise RuntimeError("secret detail")
+        return ModelTurn(text="ok")
+
+
+def test_a_failed_turn_is_fixed_text_counted_and_left_out_of_history(data, tmp_path, caplog):
+    adapter = Failing()
+    inv, client = make(data, tmp_path, adapter)
+    sid = new_session(client)
+    events = turn(client, sid, message="private words")
+    assert events[-1]["reason"] == "model_unavailable"
+    assert "secret detail" not in json.dumps(events) + caplog.text
+    assert "private words" not in caplog.text
+    assert loop.model_calls(inv.store.records(sid)) == 1
+    adapter.fail = False
+    assert turn(client, sid, message="again")[-1]["type"] == "turn_done"
+    assert adapter.seen[-1] == [{"role": "user", "text": "again"}]
+
+
+def test_one_turn_in_flight(data, tmp_path):
+    release = threading.Event()
+
+    class Slow(FakeAdapter):
+        def complete(self, *args):
+            assert release.wait(10)
+            return ModelTurn(text="ok")
+
+    inv, client = make(data, tmp_path, Slow())
+    sid = new_session(client)
+    assert send(client, sid).status_code == 202
+    resp = send(client, sid)
+    assert resp.status_code == 409 and resp.json()["error"] == "busy"
+    release.set()
+    assert stream(client, sid)[-1]["type"] == "turn_done"
+    assert loop.turns(inv.store.records(sid)) == 1
+
+
+def test_the_session_count_is_bounded(built, monkeypatch):
+    _, client = built
+    monkeypatch.setattr(store, "MAX_SESSIONS", 2)
+    new_session(client)
+    new_session(client)
+    resp = client.post("/api/inv/sessions", content=b"{}", headers=JSON)
+    assert resp.status_code == 409 and resp.json()["error"] == "session_limit"
+
+
+# ---- files -------------------------------------------------------------------------------
+
+
+def test_old_sessions_are_deleted_on_access_and_at_start(built, tmp_path):
+    inv, client = built
+    sid, other = new_session(client), new_session(client)
+    inv.store.now = lambda: time.time() + store.TTL_SECONDS + 1
+    assert send(client, sid).status_code == 404
+    assert not session_file(inv, sid).exists() and not session_file(inv, other).exists()
+    sid = inv.store.create("fake", prompt.PROMPT_SHA256)
+    header = json.loads(session_file(inv, sid).read_text())
+    header["created"] -= 3 * store.TTL_SECONDS
+    session_file(inv, sid).write_text(json.dumps(header) + "\n")
+    inv_app.build(tmp_path / "state")
+    assert not session_file(inv, sid).exists()
+
+
+def test_a_linked_session_file_is_not_followed(built, tmp_path):
+    inv, client = built
+    outside = tmp_path / "outside.jsonl"
+    outside.write_text('{"t":"session","created":9999999999}\n')
+    session_file(inv, UNKNOWN).symlink_to(outside)
+    assert send(client, UNKNOWN).status_code == 404
+    assert outside.read_text() == '{"t":"session","created":9999999999}\n'
+
+
+def test_the_token_file(tmp_path):
+    old = os.umask(0)
+    try:
+        state = tmp_path / "home" / ".cerberus"
+        state.mkdir(parents=True, mode=0o777)
+        target = tmp_path / "target"
+        target.write_text("keep")
+        (state / store.TOKEN_FILE).symlink_to(target)
+        first = store.write_token(state)
+        second = store.write_token(state)
+    finally:
+        os.umask(old)
+    path = state / store.TOKEN_FILE
+    assert first != second and len(bytes.fromhex(second)) == 32
+    assert path.read_text() == second and not path.is_symlink()
+    assert target.read_text() == "keep"
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert stat.S_IMODE(state.stat().st_mode) == 0o755  # group and other write removed
+    assert [p.name for p in state.iterdir()] == [store.TOKEN_FILE]
+
+
+def test_a_linked_sessions_folder_is_refused(tmp_path):
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "state").mkdir()
+    (tmp_path / "state" / store.SESSIONS_DIR).symlink_to(tmp_path / "elsewhere")
+    with pytest.raises(store.StoreError):
+        store.Store(tmp_path / "state")
+
+
+# ---- the committed schema and prompt -----------------------------------------------------
+
+
+def test_the_openapi_file_is_current():
+    path = REPO / "console" / "cerberus_investigator" / "openapi.json"
+    assert path.read_text() == schema.render(), (
+        "run: python -m cerberus_investigator.schema > console/cerberus_investigator/openapi.json"
+    )
+
+
+def test_the_openapi_paths_are_the_served_routes():
+    doc = schema.document()
+    documented = {
+        (path.replace("{session_id}", UNKNOWN), method.upper())
+        for path, item in doc["paths"].items()
+        for method in item
+        if method != "parameters"
+    }
+    served = {(p.pattern.replace("([0-9a-f]{32})", UNKNOWN), m) for p, m, _ in inv_app._ROUTES}
+    assert documented == served
+
+
+def test_the_prompt_hash_is_recorded():
+    assert prompt.PROMPT_SHA256 == "sha256:" + hashlib.sha256(prompt.PROMPT.encode()).hexdigest()
+
+
+# ---- start-up ----------------------------------------------------------------------------
+
+
+def test_container_mode_refuses_the_investigator(capsys, monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert server.main(["--container", "--investigator"], environ={}) == 2
+    assert capsys.readouterr().err == (
+        "Refused: the investigator is not allowed in container mode.\n"
+    )
+    assert not (tmp_path / ".cerberus").exists()
+    dockerfiles = ("Dockerfile", "Dockerfile.dockerignore")
+    for name in dockerfiles:
+        assert "investigator" not in (REPO / "console" / name).read_text()
+
+
+def free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def test_a_busy_port_does_not_replace_the_token(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    with socket.socket() as taken:
+        taken.bind(("127.0.0.1", 0))
+        taken.listen()
+        port = taken.getsockname()[1]
+        assert server.main(["--investigator", "--port", str(port)], environ={}) == 1
+    assert not (tmp_path / ".cerberus").exists()
+    assert "failed to start" in capsys.readouterr().err
+
+
+def test_a_real_server_start_token_and_stream(monkeypatch, tmp_path, capsys):
+    """main() end to end on 127.0.0.1: the token file, a turn, one stream per session."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    servers = []
+
+    class Caught(uvicorn.Server):
+        def __init__(self, config):
+            super().__init__(config)
+            servers.append(self)
+
+    monkeypatch.setattr(uvicorn, "Server", Caught)
+    port = free_port()
+    thread = threading.Thread(
+        target=server.main, args=(["--investigator", "--port", str(port)], {}), daemon=True
+    )
+    thread.start()
+    try:
+        deadline = time.monotonic() + 15
+        while not (servers and servers[0].started):
+            assert time.monotonic() < deadline and thread.is_alive()
+            time.sleep(0.05)
+        token = (tmp_path / ".cerberus" / store.TOKEN_FILE).read_text()
+        headers = {schema.TOKEN_HEADER: token, "content-type": "application/json"}
+
+        def request(method, path, body=None):
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+            conn.request(method, path, body=body, headers=headers)
+            return conn, conn.getresponse()
+
+        conn, resp = request("POST", "/api/inv/sessions", b"{}")
+        sid = json.loads(resp.read())["session_id"]
+        conn.close()
+        events = f"/api/inv/sessions/{sid}/events"
+        first_conn, first = request("GET", events)  # open before any turn: it waits
+        assert first.status == 200
+        conn, resp = request("GET", events)
+        assert resp.status == 409
+        conn.close()
+        conn, resp = request("POST", f"/api/inv/sessions/{sid}/turns", b'{"message":"hi"}')
+        assert resp.status == 202
+        conn.close()
+        assert b"event: turn_done" in first.read()
+        first_conn.close()
+        # a client that goes away frees the stream slot
+        gone_conn, gone = request("GET", events)
+        gone_conn.sock.shutdown(socket.SHUT_RDWR)
+        gone_conn.close()
+        deadline = time.monotonic() + 10
+        while True:
+            conn, resp = request("GET", events)
+            status = resp.status
+            resp.read()
+            conn.close()
+            if status == 200:
+                break
+            assert time.monotonic() < deadline
+            time.sleep(0.05)
+    finally:
+        if servers:
+            servers[0].should_exit = True
+        thread.join(timeout=10)
+    assert not thread.is_alive()
+    out = capsys.readouterr()
+    assert token not in out.out + out.err
+
+
+# ---- review additions --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "answer,reason",
+    [
+        (None, "model_unavailable"),
+        ({"text": "not a ModelTurn"}, "model_unavailable"),
+        (ModelTurn(tool_calls=None), "model_unavailable"),
+        (ModelTurn(tool_calls=("not a call",)), "internal"),
+        (ModelTurn(tool_calls=(ToolCall("runs", {}),) * 100_000), "tool_limit"),
+    ],
+)
+def test_a_malformed_model_answer_fails_the_turn_and_frees_the_session(
+    data, tmp_path, answer, reason
+):
+    class Bad(FakeAdapter):
+        def complete(self, *args):
+            return answer
+
+    _, client = make(data, tmp_path, Bad())
+    sid = new_session(client)
+    for _ in range(2):  # the second turn is accepted: the session is not left busy
+        assert turn(client, sid)[-1]["reason"] == reason
+
+
+@pytest.mark.parametrize("arguments", [None, "x", [1], {1: 2}, {"id": {"$ne": 1}}, {"k" * 99: "v"}])
+def test_hostile_tool_arguments_are_refused_and_bounded(data, tmp_path, arguments):
+    script = (ModelTurn(tool_calls=(ToolCall("run", arguments),)), ModelTurn(text="ok"))
+    _, client = make(data, tmp_path, FakeAdapter(script))
+    events = turn(client, new_session(client))  # `turn` holds every event to its schema
+    assert events[-1]["type"] == "turn_done"
+    assert [e["ok"] for e in events if e["type"] == "tool_result"] == [False]
+    call = next(e for e in events if e["type"] == "tool_call")
+    assert all(len(k) <= 64 and len(v) <= 200 for k, v in call["arguments"].items())
+
+
+def test_concurrent_turns_on_one_session_start_exactly_one(data, tmp_path):
+    release = threading.Event()
+
+    class Slow(FakeAdapter):
+        def complete(self, *args):
+            assert release.wait(30)
+            return ModelTurn(text="ok")
+
+    inv, client = make(data, tmp_path, Slow())
+    sid = new_session(client)
+    codes: list[int] = []
+
+    def post():
+        codes.append(send(client, sid).status_code)
+
+    threads = [threading.Thread(target=post) for _ in range(16)]
+    try:
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(30)
+    finally:
+        release.set()
+    assert sorted(codes) == [202] + [409] * 15
+    assert stream(client, sid)[-1]["type"] == "turn_done"
+    assert loop.turns(inv.store.records(sid)) == 1
+
+
+def test_a_turn_needs_no_cloud_sdk(built, monkeypatch):
+    """The source scan above does not see a lazy import: here an import of the SDK fails."""
+    monkeypatch.setitem(sys.modules, "boto3", None)
+    monkeypatch.setitem(sys.modules, "botocore", None)
+    _, client = built
+    events = turn(client, new_session(client))
+    assert [e["ok"] for e in events if e["type"] == "tool_result"] == [True, True]
+    assert events[-1]["type"] == "turn_done"
+
+
+def test_ctrl_c_ends_the_start_without_a_traceback(monkeypatch, tmp_path):
+    """uvicorn's Server.run raises the signal again as KeyboardInterrupt after its shutdown."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+
+    def interrupted(self, sockets=None):
+        sockets[0].close()
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(uvicorn.Server, "run", interrupted)
+    assert server.main(["--investigator", "--port", str(free_port())], environ={}) == 0

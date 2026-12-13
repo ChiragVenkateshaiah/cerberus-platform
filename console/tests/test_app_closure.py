@@ -16,6 +16,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 ROOTS = (REPO / "console", REPO / "agents", REPO / "transform" / "rtr")
 APP = REPO / "console" / "cerberus_app"
+INVESTIGATOR = REPO / "console" / "cerberus_investigator"  # ADR 0039 D2: served by the app
 
 
 def frozen_set(repo: Path = REPO) -> set[Path]:
@@ -83,8 +84,9 @@ def test_the_frozen_set_is_not_empty():
 
 
 def test_the_app_closure_holds_no_frozen_file():
-    entries = sorted(APP.rglob("*.py"))
+    entries = sorted([*APP.rglob("*.py"), *INVESTIGATOR.rglob("*.py")])
     assert (APP / "server.py") in entries
+    assert (INVESTIGATOR / "app.py") in entries
     reached = closure(entries)
     assert (REPO / "console/cerberus_landing/explorer.py").resolve() in reached  # the scan works
     bad = sorted(str(p.relative_to(REPO)) for p in reached & frozen_set())
@@ -109,7 +111,7 @@ def test_the_checker_finds_a_frozen_import_and_a_chain(tmp_path):
 
 
 def test_no_dynamic_imports_in_the_app():
-    for path in APP.rglob("*.py"):
+    for path in [*APP.rglob("*.py"), *INVESTIGATOR.rglob("*.py")]:
         tree = ast.parse(path.read_text())
         for node in ast.walk(tree):
             if isinstance(node, ast.Import | ast.ImportFrom):
@@ -119,6 +121,18 @@ def test_no_dynamic_imports_in_the_app():
                 assert node.id != "__import__", path
             if isinstance(node, ast.Attribute):
                 assert node.attr != "import_module", path
+
+
+def test_the_investigator_imports_no_cloud_or_network_module():
+    """Step 21.11a: fake model only. No AWS SDK, no outbound client, no shell."""
+    banned = {"boto3", "botocore", "socket", "http", "urllib", "httpx", "requests", "subprocess"}
+    banned |= {"agent_eval", "triage"}
+    reached = closure(sorted(INVESTIGATOR.rglob("*.py")))
+    assert (REPO / "agents" / "cerberus_agents" / "tools.py").resolve() in reached
+    for path in INVESTIGATOR.rglob("*.py"):
+        roots = {name.split(".")[0] for name in _imports(path, "cerberus_investigator")}
+        assert not roots & banned, path
+    assert not [p for p in reached if "agent_eval" in p.parts]
 
 
 def test_create_app_opens_nothing_under_agents_triage(monkeypatch):

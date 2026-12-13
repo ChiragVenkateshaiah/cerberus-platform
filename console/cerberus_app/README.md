@@ -123,7 +123,36 @@ Estimated from the code and the ADR 0024 price table; not measured (the owner's 
   at $0.10 per billion (ADR 0016); ADR 0021 estimates cents a month.
 - Worst case, a hostile local loop: bounded by the caches above, not by the request rate.
 
+## Investigator server (21.11a, ADR 0039)
+
+`make app-investigator` starts the app with `--investigator`. The flag adds the `/api/inv/`
+routes of `console/cerberus_investigator`. Without it, the app is unchanged and read only.
+
+Only a **fake model** exists. It replays a fixed script and makes no model or AWS call. Masking is
+not built yet (step 21.11b), so **type synthetic text only** (ADR 0041). Text is kept on disk.
+
+| Route | What it does |
+|---|---|
+| `GET /api/inv/models` | the offered models (the fake one) |
+| `POST /api/inv/sessions` | a new session, body `{}` |
+| `POST /api/inv/sessions/{id}/turns` | one message, body `{"message": "..."}`; answers 202 |
+| `GET /api/inv/sessions/{id}/events` | server-sent events of the latest turn |
+
+- Every route needs the header `X-Cerberus-Token`. The token is new at each start, in
+  `~/.cerberus/console.token` (0600); `make inv-token` prints it. A foreign `Origin` or a wrong
+  `Host` is refused even with the token. A process of the same OS user can read the file.
+- POST takes `application/json` only, at most 32 KiB, with a message of at most 4 KB.
+- Limits: 12 model calls a session, 3 tool calls a turn, one turn and one event stream a session,
+  100 sessions, tool output cut to 16 KiB. The money caps and the kill switch arrive with the
+  ledger (step 20.2).
+- Sessions are JSONL files in `~/.cerberus/sessions/` (0700, files 0600), deleted after 24 hours,
+  at a start or on the next use.
+- Container mode refuses the flag, and the image does not copy the package.
+- The API is described in `console/cerberus_investigator/openapi.json` (clients generate their
+  types from it; no route serves it). Regenerate from `console/`:
+  `../.venv-app/bin/python -m cerberus_investigator.schema > cerberus_investigator/openapi.json`
+
 ## Tests
 
-`make app-server-test` runs `tests/test_app_server.py`, `tests/test_app_live.py` (fake sources:
+`make app-server-test` runs `tests/test_investigator.py`, `tests/test_app_server.py`, `tests/test_app_live.py` (fake sources:
 no AWS, no network) and the closure test.

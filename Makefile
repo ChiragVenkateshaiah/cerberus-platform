@@ -280,7 +280,7 @@ status: ## READ-ONLY, owner-run: pipeline status from AMP + Step Functions + Ath
 # requirements files, so verify and the other CI jobs never need them.
 APP_VENV := .venv-app
 
-.PHONY: app app-live app-server-test
+.PHONY: app app-live app-server-test app-investigator inv-token
 app:## OFFLINE, local only: serve the local app on http://127.0.0.1:8765/ with recorded data, read only (PORT=8765; installs hash-pinned deps into .venv-app)
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt
@@ -291,10 +291,18 @@ app-live: ## LIVE READ-ONLY, owner-run, local only: like app, but reads live sou
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt -r console/requirements-app-live.txt
 	cd console && ../$(APP_VENV)/bin/python -m cerberus_app --live --port $${PORT:-8765}
 
+app-investigator: ## OFFLINE, local only: like app, plus the token-checked investigator routes with the FAKE model (ADR 0039, 21.11a); writes under ~/.cerberus; synthetic text only
+	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
+	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt
+	cd console && PYTHONPATH=../agents ../$(APP_VENV)/bin/python -m cerberus_app --investigator --port $${PORT:-8765}
+
+inv-token: ## OFFLINE: print the investigator token of the last app-investigator start (a secret; print it only when you need to paste it)
+	@cat "$$HOME/.cerberus/console.token" && echo
+
 app-server-test: ## OFFLINE: the Python server tests, not the React app (app-test) (headers, Host, Origin, ids, bind, hostile corpus, freeze closure) with the hash-pinned test deps
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app-test.txt
-	cd console && CERBERUS_REQUIRE_APP=1 ../$(APP_VENV)/bin/python -m pytest -q tests/test_app_server.py tests/test_app_live.py tests/test_app_closure.py
+	cd console && CERBERUS_REQUIRE_APP=1 ../$(APP_VENV)/bin/python -m pytest -q tests/test_app_server.py tests/test_app_live.py tests/test_app_closure.py tests/test_investigator.py
 
 # 21.10 (ADR 0038): the console container image, built and run locally. Recorded data only, no
 # live mode, no push. APP_NETWORK is a dedicated user-defined network, not the default bridge.

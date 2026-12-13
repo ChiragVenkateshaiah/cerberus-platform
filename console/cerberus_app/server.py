@@ -2,19 +2,23 @@
 
     python -m cerberus_app [--port 8765]      (make app)
     python -m cerberus_app --container        (inside the container image only)
+    python -m cerberus_app --investigator     (make app-investigator)
 
-Read only. Recorded data by default; `--live` (21.6, cerberus_app.live) adds live read-only
-answers through cerberus_console.api.dispatch. Binds 127.0.0.1 and nothing else, with one
-exception: container mode (ADR 0038 D1 and D2) binds 0.0.0.0 (IPv4) on the fixed port 8765 and
-refuses `--live` and every `AWS_*` variable. GET (and HEAD)
-only: every other method gets one fixed 405. No CORS middleware. Fixed error bodies as in
-ADR 0024 rule 3: no error body holds request text, a stack trace or an exception message.
+Read only, except with `--investigator` (ADR 0039, step 21.11a): that flag adds the token-checked
+/api/inv/ routes of console/cerberus_investigator, POST included; every other route stays GET only,
+and without the flag the package is not imported. Recorded data by default; `--live` (21.6,
+cerberus_app.live) adds live read-only answers through cerberus_console.api.dispatch. Binds
+127.0.0.1 and nothing else, with one exception: container mode (ADR 0038 D1 and D2) binds 0.0.0.0
+(IPv4) on the fixed port 8765 and refuses `--live` and every `AWS_*` variable. GET (and HEAD) only:
+every other method gets one fixed 405. No CORS middleware. Fixed error bodies as in ADR 0024 rule
+3: no error body holds request text, a stack trace or an exception message.
 
 Layers, outside in:
   Guard (pure ASGI)   Host allowlist (DNS rebinding), Origin allowlist, per-response CSP nonce,
                       security headers on EVERY response, including its own refusals and a 500.
   FastAPI routes      /api/health, /api/runs, /api/runs/{id}, /api/replay/{id}, /api/security,
                       static files.
+  /api/inv/*          only with --investigator: cerberus_investigator, inside the same Guard.
 
 Frontend contract: the built app lives in console/app/dist. Its index.html may hold the literal
 `__CSP_NONCE__` (for example `<meta name="csp-nonce" content="__CSP_NONCE__">`); the server
@@ -34,6 +38,7 @@ import json
 import logging
 import os
 import secrets
+import socket
 import sys
 from pathlib import Path
 
@@ -225,11 +230,13 @@ def create_app(
     data: recorded.Data | None = None,
     dist: Path = DIST,
     live: live_mode.Live | None = None,
+    investigator=None,
 ):
     """Build the guarded ASGI app. Loads (and gates) the recorded data when `data` is None.
 
     `live` (a live_mode.Live) adds a `live` section to /api/runs and /api/runs/{id}. The
     recorded data stays the base of every answer, with the same gate and the same headers.
+    `investigator` (an ASGI app) takes every /api/inv path, behind the same Guard.
     """
     store = data if data is not None else recorded.load()
     files = _static_files(dist)
@@ -325,7 +332,17 @@ def create_app(
             return _page(request)
         return _answer(404, NOT_FOUND)
 
-    return Guard(api, port)
+    if investigator is None:
+        return Guard(api, port)
+
+    async def routed(scope, receive, send):
+        path = scope.get("path", "")
+        if scope["type"] == "http" and (path == "/api/inv" or path.startswith("/api/inv/")):
+            await investigator(scope, receive, send)
+        else:
+            await api(scope, receive, send)
+
+    return Guard(routed, port)
 
 
 def _account_id(env) -> str | None:
@@ -339,9 +356,22 @@ def _container_refusal(args: argparse.Namespace, env) -> str | None:
         return f"the port is fixed at {DEFAULT_PORT} in container mode."
     if args.live:
         return "live mode is not allowed in container mode."
+    if args.investigator:
+        return "the investigator is not allowed in container mode."
     if any(name.startswith(REFUSED_AWS_PREFIX) for name in env):
         return "container mode does not start when an AWS environment variable is set."
     return None
+
+
+def _bind(host: str, port: int) -> socket.socket:
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        sock.bind((host, port))
+    except OSError:
+        sock.close()
+        raise
+    return sock
 
 
 def main(argv: list[str], environ=None) -> int:
@@ -358,6 +388,11 @@ def main(argv: list[str], environ=None) -> int:
         "--container",
         action="store_true",
         help="inside the container image only: bind 0.0.0.0:8765, recorded data only",
+    )
+    parser.add_argument(
+        "--investigator",
+        action="store_true",
+        help="add the token-checked /api/inv routes (fake model only; synthetic text only)",
     )
     args = parser.parse_args(argv)
     container = args.container
@@ -400,7 +435,28 @@ def main(argv: list[str], environ=None) -> int:
                 )
                 return 1
             reader = live_mode.Live(sources, store.details, account_id=_account_id(env))
-        app = create_app(port, data=store, live=reader)
+        sock = investigator = None
+        if args.investigator:
+            try:
+                # Bind first: a start on a busy port must not replace the running token.
+                sock = _bind(bind, port)
+                from cerberus_investigator.app import build
+
+                investigator = build()
+            except ImportError:
+                print(
+                    "Cannot start: the investigator needs agents on PYTHONPATH "
+                    "(make app-investigator sets it).",
+                    file=sys.stderr,
+                )
+                return 1
+            except Exception as exc:  # the type name only
+                print(
+                    f"Cannot start: the investigator failed to start ({type(exc).__name__}).",
+                    file=sys.stderr,
+                )
+                return 1
+        app = create_app(port, data=store, live=reader, investigator=investigator)
     except recorded.DataError as exc:
         print(f"Cannot start: {exc}", file=sys.stderr)
         return 1
@@ -409,15 +465,23 @@ def main(argv: list[str], environ=None) -> int:
     mode = "live read-only sources through dispatch" if args.live else "recorded data"
     if container:
         print(CONTAINER_WARNING, file=sys.stderr, flush=True)
-    print(f"http://{HOST}:{port}/  ({mode}, read only; Ctrl-C to stop)", flush=True)
-    uvicorn.run(
-        app,
-        host=bind,
-        port=port,
-        log_level="warning",
-        access_log=False,
-        server_header=False,
-        proxy_headers=False,
-        ws="none",
-    )
+    access = "read only"
+    if investigator is not None:
+        access = "investigator routes on, fake model, synthetic text only; token: make inv-token"
+    print(f"http://{HOST}:{port}/  ({mode}, {access}; Ctrl-C to stop)", flush=True)
+    options = {
+        "log_level": "warning",
+        "access_log": False,
+        "server_header": False,
+        "proxy_headers": False,
+        "ws": "none",
+    }
+    if sock is None:
+        uvicorn.run(app, host=bind, port=port, **options)
+    else:  # an open event stream must not hold Ctrl-C for its idle time
+        config = uvicorn.Config(app, timeout_graceful_shutdown=2, **options)
+        try:
+            uvicorn.Server(config).run(sockets=[sock])
+        except KeyboardInterrupt:  # uvicorn raises Ctrl-C again after shutdown; no traceback
+            pass
     return 0
