@@ -11,6 +11,8 @@ Status of ADR 0037, and no Decision text is rewritten.
 
 Amended by [ADR 0039](0039-console-investigator.md) (Accepted, 2026-12-13): Decision 2. The investigator is off in container mode and is not in the image. The Decision text is unchanged.
 
+Amended by [ADR 0040](0040-console-frontend-stack.md) (Accepted, 2026-12-13): Decisions 3, 5 and 8. The image builds the React front end until the Solid web replaces it, then the Solid build. The Decision text is unchanged.
+
 The ADR 0037 amendment for step 21.9 (PR #310) merged on 2026-12-11 and is Accepted.
 Decision 11 amends its Out of scope list by name.
 
