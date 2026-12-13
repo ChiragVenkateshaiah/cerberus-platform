@@ -109,7 +109,7 @@ test("no sideways page scroll with a run open", async ({ page }) => {
 
 test("keyboard only: nav, group tabs, list, facts", async ({ page }) => {
   await page.goto("/#/replay");
-  await expect(page.getByRole("button", { name: "Replay a real outage" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Replay an incident" })).toBeVisible();
   const runsNav = page.getByRole("navigation", { name: "Console sections" }).getByRole("button", { name: "Runs" });
   for (let i = 0; i < 10 && !(await runsNav.evaluate((n) => n === document.activeElement)); i++) {
     await page.keyboard.press("Tab");

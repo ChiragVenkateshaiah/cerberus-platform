@@ -15,7 +15,7 @@ test("hero to player: the library, the badge, the player and the evidence", asyn
   await expectAxeClean(page);
 
   if (phone) await page.getByRole("tab", { name: "Replay" }).click();
-  const hero = page.getByRole("button", { name: "Replay a real outage" });
+  const hero = page.getByRole("button", { name: "Replay an incident" });
   await expect(hero).toBeVisible();
   await expectAxeClean(page);
   await hero.click();
@@ -65,7 +65,7 @@ test("hero to player: the library, the badge, the player and the evidence", asyn
 
 test("no sideways page scroll", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Replay a real outage" }).click();
+  await page.getByRole("button", { name: "Replay an incident" }).click();
   await page.getByRole("button", { name: "Show all" }).click();
   await page.getByRole("button", { name: "Show evidence t1 for number 1" }).click();
   const over = await page.evaluate(
