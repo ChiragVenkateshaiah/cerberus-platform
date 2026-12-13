@@ -115,6 +115,19 @@ app-build: ## console/app: production build plus the 300 KB gzip bundle budget (
 app-e2e: ## LOCAL ONLY, not in CI or verify: build, then Playwright on the real local server (make app, port E2E_PORT=8791): journey, axe, keyboard, CSP, reduced motion, hostile data (after app-install; once: cd console/app && npx playwright install chromium)
 	cd console/app && npm run build && npx playwright test
 
+# 21.13 (ADR 0040 D4 and D5): the Bun workspace in console/ (console/client-core, console/tui,
+# console/web). Installs run with scripts off and a frozen lockfile. The check is offline after the
+# install. The audit needs the registry, so it is NOT in make verify; CI runs it.
+.PHONY: console-bun-install console-bun-check console-bun-audit
+console-bun-install: ## console Bun workspace: bun install --frozen-lockfile --ignore-scripts (needs network; Bun 1.4.4 in CI)
+	cd console && bun install --frozen-lockfile --ignore-scripts
+
+console-bun-check: ## console Bun workspace, OFFLINE: typecheck, tests, exact-version and lockfile checks (after console-bun-install)
+	cd console && bun run typecheck && bun run test && bun run check-lockfile
+
+console-bun-audit: ## console Bun workspace: bun audit at high (needs network; CI runs it)
+	cd console && bun run audit
+
 .PHONY: verify verify-full
 verify: ## OFFLINE, no AWS: the standard checks for a change (ruff, console/status/grafana tests, terraform fmt, console JavaScript, shell syntax, account-number scan); skips what is not on the branch
 	orchestration/verify.sh

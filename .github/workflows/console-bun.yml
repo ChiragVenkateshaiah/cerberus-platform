@@ -1,0 +1,51 @@
+name: console bun workspace
+
+# 21.13 (ADR 0040 D5): the Bun workspace in console/ (console/client-core, console/tui,
+# console/web). Frozen lockfile, scripts off, exact versions, the lockfile registry check,
+# and `bun audit` at high (fails the job). Runs on PRs that touch the workspace, weekly
+# (for new advisories), and by hand. No AWS, no secrets. Actions are pinned by commit SHA.
+on:
+  pull_request:
+    paths:
+      - "console/package.json"
+      - "console/bun.lock"
+      - "console/bunfig.toml"
+      - "console/tsconfig.base.json"
+      - "console/scripts/**"
+      - "console/client-core/**"
+      - "console/tui/**"
+      - "console/web/**"
+      - "Makefile"
+      - ".github/workflows/console-bun.yml"
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bun-workspace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # actions/checkout v4.4.0, pinned by commit SHA.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      # oven-sh/setup-bun v2.2.0, pinned by commit SHA. Bun version pinned to match ~/.bun in
+      # the owner's shell (1.4.4); bump it here and in the ADR together.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: "1.4.4"
+
+      - name: install (frozen lockfile, no lifecycle scripts)
+        working-directory: console
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: typecheck, tests, exact-version and lockfile checks
+        run: make console-bun-check
+
+      - name: bun audit (fails at high)
+        run: make console-bun-audit

@@ -13,6 +13,18 @@ updates:
     groups:
       npm-all:
         patterns: ["*"]
+  # 21.13 (ADR 0040 D5): the Bun workspace in /console (bun.lock). Weekly, grouped, 7-day cooldown
+  # for version updates. Bun has no security updates in Dependabot (ADR 0040 D4), so `bun audit`
+  # in CI is the advisory signal for this lockfile.
+  - package-ecosystem: "bun"
+    directory: "/console"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      bun-all:
+        patterns: ["*"]
   - package-ecosystem: "pip"
     directories:
       - "/"

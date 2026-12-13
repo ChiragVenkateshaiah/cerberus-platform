@@ -173,6 +173,14 @@ else
   skip "console JS" "node not installed"
 fi
 
+# 21.13 (ADR 0040 D5): the console Bun workspace. Needs bun and the install (make console-bun-install);
+# the audit needs the network and runs in CI only. Skips, with the reason, when either is missing.
+if command -v bun >/dev/null 2>&1 && [ -d console/node_modules ]; then
+  check "console Bun workspace" make console-bun-check
+else
+  skip "console Bun workspace" "bun or console/node_modules missing (make console-bun-install)"
+fi
+
 # 17.3b (ADR 0030): the launch edge. validate needs the provider from the
 # registry; node runs the Function and static tests. Each skips when its tool
 # or the registry is unavailable.
