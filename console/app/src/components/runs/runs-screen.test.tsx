@@ -92,6 +92,23 @@ describe("facts panel", () => {
     expect(calls(stub)).toContain(`/api/runs/${ONE}`);
   });
 
+  it("lets a long id wrap only after a hyphen and keeps its text and name", async () => {
+    setup();
+    const button = await screen.findByRole("button", { name: new RegExp(`^${ONE}`) });
+    fireEvent.click(button);
+    const facts = await screen.findByTestId("facts");
+    const heading = within(facts).getByRole("heading", { name: ONE });
+    for (const el of [button.querySelector("span.font-mono")!, heading]) {
+      expect(el.textContent).toBe(ONE);
+      const breaks = [...el.querySelectorAll("wbr")];
+      expect(breaks).toHaveLength(ONE.split("-").length - 1);
+      for (const w of breaks) {
+        expect(w.previousSibling?.textContent).toBe("-");
+        expect(w).toHaveAttribute("aria-hidden", "true");
+      }
+    }
+  });
+
   it("shows no source path when generated_from does not list it", async () => {
     const base = fakeFetch(WINDOWS, RUNS, DETAIL);
     const unlisted = (input: RequestInfo | URL) =>

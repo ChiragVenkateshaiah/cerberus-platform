@@ -30,7 +30,7 @@ export function Hero({
       <div className="relative grid gap-8 p-6 sm:p-10 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] xl:items-center xl:gap-12 xl:p-14">
         <div className="space-y-6">
           <Badge variant="brand">Incident replay</Badge>
-          <h2 id="hero-title" className="text-display font-semibold">
+          <h2 id="hero-title" className="text-display font-semibold text-balance">
             Watch an incident investigation, step by step
           </h2>
           <p className="max-w-prose text-lg text-muted-foreground">
@@ -42,7 +42,7 @@ export function Hero({
             <Button size="lg" disabled={disabled} onClick={onStart}>
               Replay a real outage
             </Button>
-            <p className="text-sm text-muted-foreground">Nothing to install or set up.</p>
+            <p className="text-sm text-muted-foreground">Runs on your computer with recorded, synthetic data.</p>
           </div>
         </div>
         <ol className="space-y-3" aria-label="How a replay reads">

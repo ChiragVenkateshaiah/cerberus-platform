@@ -292,3 +292,13 @@ shape-checked in `parseSecurity`. No new runtime dependency; CSP and Trusted Typ
 comes only from a snapshot with 0 open findings at high, critical or unknown severity.
 
 Bundle: initial JS and CSS gzip 118.7 KB (JS 110.5, CSS 7.9, boot 0.4), budget 300 KB.
+
+## Console polish (after 21.10)
+
+- The hero headline uses a smaller `--text-display` scale: three lines at 1280, 1920 and 390 px (was four at
+  1280 and 1920).
+- The line under the hero button says that the app runs on your computer with recorded, synthetic data.
+- Run ids in the run list and the facts heading wrap after a hyphen (`src/components/runs/run-id.tsx`,
+  `<wbr aria-hidden="true">` between text parts, because a bare `<wbr>` adds a space to the accessible name in
+  Chromium; `overflow-wrap: anywhere` is the last resort).
+- Bundle with this polish and the Security screen: initial JS and CSS gzip 118.8 KB, budget 300 KB.

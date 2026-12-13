@@ -174,7 +174,7 @@
   --text-xl--line-height: 1.875rem;
   --text-2xl: 1.75rem;
   --text-2xl--line-height: 2.125rem;
-  --text-display: clamp(2.125rem, 1.4rem + 2.6vw, 3.5rem);
+  --text-display: clamp(1.875rem, 1.2rem + 1.6vw, 2.75rem);
   --text-display--line-height: 1.08;
   --text-display--letter-spacing: -0.03em;
 
