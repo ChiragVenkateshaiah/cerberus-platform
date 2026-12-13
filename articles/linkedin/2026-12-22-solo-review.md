@@ -2,7 +2,7 @@
 
 *A cheaper AI model builds, a stronger one checks the decisions. Here is what it caught.*
 
-*Published on LinkedIn, 2026-12-15. This is a one-off post, not part of the weekly series.*
+*Published on LinkedIn, 2026-12-22. This is a one-off post, not part of the weekly series.*
 
 <!-- OWNER: add a simple diagram here: "plan, cheaper model builds, stronger model reviews, fix, merge". Add a cropped screenshot of one real review finding. Neither exists yet. The post has no image in the body until then. Do not publish this note. -->
 
