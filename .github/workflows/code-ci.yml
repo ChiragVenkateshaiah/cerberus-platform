@@ -45,6 +45,7 @@ on:
       - "launch/**"
       - "pyproject.toml"
       - "requirements-dev.txt"
+      - "Makefile"
       - ".github/workflows/code-ci.yml"
 
 permissions:
@@ -345,6 +346,87 @@ jobs:
 
       - name: build and bundle budget
         run: npm run build
+
+  # 21.10c and 21.10d (ADR 0038 D5 and D7): build the console image, run it and test it with
+  # console/docker_smoke.sh, then scan it. No push, no registry login, no secrets, no AWS.
+  # The workflow filter above also matches non-console paths, so the first step skips the rest
+  # unless a file that reaches the image or its test changed.
+  console-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      # actions/checkout v4, pinned by commit SHA (ADR 0038 D11).
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: did the image or its test change?
+        id: changed
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --quiet --no-tags --depth=1 origin "$BASE_SHA"
+          files="$(git diff --name-only "$BASE_SHA" HEAD)"
+          if grep -qE '^(console/|observability/showcase/|Makefile$|\.github/workflows/code-ci\.yml$)' <<<"$files"; then
+            echo "image=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "image=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: build the image and run the smoke test
+        if: steps.changed.outputs.image == 'true'
+        run: make app-docker-smoke
+
+      # Scan policy (ADR 0038 D7): REPORT ONLY until 2027-01-15. From that date the job fails on
+      # Critical findings that have a fix, and on nothing else (fail-build: true,
+      # severity-cutoff: critical, only-fixed: true in a gating step). Not implemented yet.
+      # Grype through anchore/scan-action, not Trivy: the trivy-action tags were force-pushed
+      # with malicious code in March 2026 (CVE-2026-33634). Pinned by commit SHA; the action
+      # installs the Grype release it names (v0.122.1) and checks its checksum.
+      - name: image scan (report only)
+        id: scan
+        if: steps.changed.outputs.image == 'true'
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: cerberus-console:local
+          fail-build: "false"
+          output-format: sarif
+
+      - name: scan counts by severity
+        if: steps.changed.outputs.image == 'true'
+        env:
+          SARIF: ${{ steps.scan.outputs.sarif }}
+        run: |
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import collections, json, os, re
+          run = json.load(open(os.environ["SARIF"]))["runs"][0]
+          sev, fixed = {}, set()
+          for rule in run["tool"]["driver"].get("rules", []):
+              text = rule.get("help", {}).get("text", "")
+              found = re.search(r"^Severity: (\w+)", text, re.M)
+              sev[rule["id"]] = found.group(1) if found else "unknown"
+              if re.search(r"^Fix Version: *\S", text, re.M):
+                  fixed.add(rule["id"])
+          ids = [r["ruleId"] for r in run.get("results", [])]
+          print("Image scan, report only (ADR 0038 D7)")
+          print(f"all findings: {len(ids)} {dict(collections.Counter(sev.get(i) for i in ids))}")
+          with_fix = collections.Counter(sev.get(i) for i in ids if i in fixed)
+          print(f"with a fix:   {sum(with_fix.values())} {dict(with_fix)}")
+          PY
+
+      # The SARIF file is a run artifact, not a code scanning upload: a pull-request upload adds
+      # a check that fails on new high findings (not report only), and the security snapshot
+      # (cerberus_landing.security) counts every code scanning alert as CodeQL.
+      # actions/upload-artifact v7.0.2, pinned by commit SHA.
+      - name: upload the scan report
+        if: steps.changed.outputs.image == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: console-image-scan-sarif
+          path: ${{ steps.scan.outputs.sarif }}
+          retention-days: 30
 
   # 21.9b (ADR 0037): the Playwright browser tests (21.3) on the built app, served by the real
   # local server (`make app`, recorded data, read only). Chromium only. No --live tests, no

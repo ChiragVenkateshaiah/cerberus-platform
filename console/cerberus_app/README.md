@@ -26,6 +26,27 @@ Honest limits: local only, recorded data, owner on one machine. Not production, 
 authentication. Publish to `127.0.0.1` only. A wrong publish (`-p 8765:8765`) or
 `--network host` exposes the app to your network, and it then exposes public data only.
 
+### The image (21.10b)
+
+Docker is the only tool needed. From the repository root:
+
+```
+make app-docker         # build, then run on http://127.0.0.1:8765/ (Ctrl-C to stop)
+make app-docker-build   # build cerberus-console:local only
+make app-docker-smoke   # build, run the checks of ADR 0038 D5, remove the test container
+docker compose -f console/compose.yaml up --build   # the same run, with Compose
+```
+
+`console/Dockerfile` builds the React app in a Node stage and runs the server as uid 10001 on a
+Python slim base, both pinned by digest. The image holds the three Python packages, the two
+recorded JSON files (`explorer.json`, `security.json`), `dist/` and the hash-pinned
+`requirements-app.txt` packages. It does not hold boto3. `make app-docker` runs it on its own
+network `cerberus-console`, with `--read-only --tmpfs /tmp --cap-drop ALL
+--security-opt no-new-privileges --pids-limit 64 --memory 256m`. Never use `--network host`,
+`--privileged` or `seccomp=unconfined`, and never mount the Docker socket. The build context is
+the repository root; `console/Dockerfile.dockerignore` is an allowlist. Nothing is pushed to a
+registry.
+
 ## Live read-only mode (21.6)
 
 `python -m cerberus_app --live` (`make app-live`) adds live answers. The recorded data stays the

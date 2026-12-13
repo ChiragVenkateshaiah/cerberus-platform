@@ -1,0 +1,22 @@
+# Allowlist for console/Dockerfile (ADR 0038 D3): everything is out unless a line below lets it in.
+# Docker reads this file instead of the root .dockerignore for that Dockerfile. Paths are relative
+# to the build context, the repository root.
+*
+
+!console/requirements-app.txt
+!console/cerberus_app/**/*.py
+!console/cerberus_console/**/*.py
+!console/cerberus_landing/**/*.py
+!observability/showcase/explorer.json
+!observability/showcase/security.json
+
+# The frontend build stage.
+!console/app/.npmrc
+!console/app/package.json
+!console/app/package-lock.json
+!console/app/tsconfig.json
+!console/app/vite.config.ts
+!console/app/index.html
+!console/app/src/**
+!console/app/public/**
+!console/app/scripts/check-bundle-size.mjs

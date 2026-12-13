@@ -296,6 +296,24 @@ app-server-test: ## OFFLINE: the Python server tests, not the React app (app-tes
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app-test.txt
 	cd console && CERBERUS_REQUIRE_APP=1 ../$(APP_VENV)/bin/python -m pytest -q tests/test_app_server.py tests/test_app_live.py tests/test_app_closure.py
 
+# 21.10 (ADR 0038): the console container image, built and run locally. Recorded data only, no
+# live mode, no push. APP_NETWORK is a dedicated user-defined network, not the default bridge.
+# The publish is hard-coded to 127.0.0.1; host and container port are both 8765 (the Host check).
+APP_IMAGE := cerberus-console:local
+APP_NETWORK := cerberus-console
+APP_RUN_FLAGS := --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --pids-limit 64 --memory 256m
+
+.PHONY: app-docker-build app-docker app-docker-smoke
+app-docker-build: ## OFFLINE of AWS, Docker: build the console image cerberus-console:local (console/Dockerfile; no push)
+	docker build -f console/Dockerfile -t $(APP_IMAGE) .
+
+app-docker: app-docker-build ## LOCAL ONLY, Docker: run the console image on http://127.0.0.1:8765/ with recorded data (Ctrl-C to stop)
+	@docker network inspect $(APP_NETWORK) >/dev/null 2>&1 || docker network create $(APP_NETWORK) >/dev/null
+	docker run --rm --name cerberus-console --network $(APP_NETWORK) -p 127.0.0.1:8765:8765 $(APP_RUN_FLAGS) $(APP_IMAGE)
+
+app-docker-smoke: app-docker-build ## LOCAL and CI, Docker: build, run and test the console image (ADR 0038 D5), then remove the test container
+	APP_IMAGE="$(APP_IMAGE)" APP_NETWORK="$(APP_NETWORK)" APP_RUN_FLAGS="$(APP_RUN_FLAGS)" console/docker_smoke.sh
+
 .PHONY: console-site console-site-preview console-site-publish
 console-site: ## build the public landing page into console/site-dist (one same-origin script for the live dashboard link; no AWS; ADR 0024)
 	cd console && rm -rf site-dist && uv run --no-project --python 3.12 python -m cerberus_landing build --out site-dist
