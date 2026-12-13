@@ -259,6 +259,7 @@ articles/        weekly engineering write-ups
 - [docs/cost-security-summary.md](docs/cost-security-summary.md): what the build cost, how every caller authenticates, and the accepted residual risks
 - [docs/demo-recording.md](docs/demo-recording.md): the runbook for recording the 100M take
 - [docs/launch-day-results.md](docs/launch-day-results.md): the Launch Day results, six charts and every number with its source
+- [docs/console-mcp-demo.md](docs/console-mcp-demo.md): try the read-only MCP server from an agent client you already use
 - [docs/lab/](docs/lab/): scenario cards for the Incident Replay Lab (planned, not built)
 - [docs/architecture.md](docs/architecture.md): Phase 1 MVP architecture write-up
 - [articles/README.md](articles/README.md): index of the published articles
