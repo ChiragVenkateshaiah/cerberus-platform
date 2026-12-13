@@ -1,8 +1,30 @@
 # Cerberus local app server (ADR 0037)
 
 `python -m cerberus_app` (`make app`) serves the React app and a read-only JSON API on
-`127.0.0.1` only, from the recorded data in `observability/showcase/explorer.json`. No AWS, no
+`127.0.0.1` only (the one exception is container mode, below), from the recorded data in `observability/showcase/explorer.json`. No AWS, no
 network. The recorded data passes the explorer redaction gate at start-up (fail closed).
+
+## Container mode (21.10a, ADR 0038)
+
+`python -m cerberus_app --container` (or `CERBERUS_APP_CONTAINER=1`, the value `1` only) is for
+the container image. Do not use it directly on a laptop: it binds every IPv4 interface of the
+machine it runs on, and the app cannot tell a container from a host.
+
+| Rule | Behaviour |
+|---|---|
+| Bind | `0.0.0.0` (IPv4 only). Any other `--host` exits 2 |
+| Port | fixed at 8765. `--port` exits 2, also `--port 8765` |
+| Live mode | `--live` exits 2 |
+| AWS variables | any variable whose name starts with `AWS_` (case-sensitive, any value, also empty) exits 2. The message names no variable and no value |
+| Warning | prints `publish with -p 127.0.0.1:PORT:PORT only` to stderr |
+
+Without the flag nothing changes: the app binds `127.0.0.1` only, and `--host 0.0.0.0` exits 2.
+The Host and Origin allowlists, the CSP and the fixed error bodies are the same in both modes, so
+the published host port must be 8765 too.
+
+Honest limits: local only, recorded data, owner on one machine. Not production, no
+authentication. Publish to `127.0.0.1` only. A wrong publish (`-p 8765:8765`) or
+`--network host` exposes the app to your network, and it then exposes public data only.
 
 ## Live read-only mode (21.6)
 

@@ -1,9 +1,12 @@
 """The local Cerberus app server (ADR 0037; step 21.2).
 
     python -m cerberus_app [--port 8765]      (make app)
+    python -m cerberus_app --container        (inside the container image only)
 
 Read only. Recorded data by default; `--live` (21.6, cerberus_app.live) adds live read-only
-answers through cerberus_console.api.dispatch. Binds 127.0.0.1 and nothing else. GET (and HEAD)
+answers through cerberus_console.api.dispatch. Binds 127.0.0.1 and nothing else, with one
+exception: container mode (ADR 0038 D1 and D2) binds 0.0.0.0 (IPv4) on the fixed port 8765 and
+refuses `--live` and every `AWS_*` variable. GET (and HEAD)
 only: every other method gets one fixed 405. No CORS middleware. Fixed error bodies as in
 ADR 0024 rule 3: no error body holds request text, a stack trace or an exception message.
 
@@ -46,6 +49,12 @@ log = logging.getLogger(__name__)
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
+# Container mode (ADR 0038 D1, D2). The one bind outside loopback, IPv4 only. The port is fixed at
+# DEFAULT_PORT. Every message is fixed text: no variable name and no value is echoed.
+CONTAINER_HOST = "0.0.0.0"  # noqa: S104 - reachable only through --container (ADR 0038 D1)
+CONTAINER_ENV = "CERBERUS_APP_CONTAINER"  # the value "1" is the same as --container
+REFUSED_AWS_PREFIX = "AWS_"  # prefix, case-sensitive, any value including empty
+CONTAINER_WARNING = "Warning: publish with -p 127.0.0.1:PORT:PORT only (PORT is 8765)."
 DIST = Path(__file__).resolve().parents[1] / "app" / "dist"
 NONCE_PLACEHOLDER = b"__CSP_NONCE__"
 
@@ -325,22 +334,46 @@ def _account_id() -> str | None:
     return value if value and value.isdigit() and len(value) == 12 else None
 
 
+def _container_refusal(args: argparse.Namespace, env) -> str | None:
+    """Why container mode does not start, as a fixed sentence, or None (ADR 0038 D1, D2)."""
+    if args.port is not None:
+        return f"the port is fixed at {DEFAULT_PORT} in container mode."
+    if args.live:
+        return "live mode is not allowed in container mode."
+    if any(name.startswith(REFUSED_AWS_PREFIX) for name in env):
+        return "container mode does not start when an AWS environment variable is set."
+    return None
+
+
 def main(argv: list[str], environ=None) -> int:
     env = os.environ if environ is None else environ
     parser = argparse.ArgumentParser(prog="cerberus_app", allow_abbrev=False)
-    parser.add_argument("--host", default=HOST, help="only 127.0.0.1 is accepted")
-    parser.add_argument("--port", default=str(DEFAULT_PORT))
+    parser.add_argument("--host", help="only 127.0.0.1 is accepted (0.0.0.0 in container mode)")
+    parser.add_argument("--port", help=f"default {DEFAULT_PORT}; refused in container mode")
     parser.add_argument(
         "--live",
         action="store_true",
         help="read live, read-only sources (needs short-lived ASIA session credentials)",
     )
+    parser.add_argument(
+        "--container",
+        action="store_true",
+        help="inside the container image only: bind 0.0.0.0:8765, recorded data only",
+    )
     args = parser.parse_args(argv)
-    if args.host != HOST:
-        print(f"Refused: the app binds {HOST} only.", file=sys.stderr)
+    container = args.container or env.get(CONTAINER_ENV) == "1"
+    bind = CONTAINER_HOST if container else HOST
+    if args.host is not None and args.host != bind:
+        only = f"{CONTAINER_HOST} only in container mode" if container else f"{HOST} only"
+        print(f"Refused: the app binds {only}.", file=sys.stderr)
         return 2
+    if container:
+        refusal = _container_refusal(args, env)
+        if refusal:
+            print(f"Refused: {refusal}", file=sys.stderr)
+            return 2
     try:
-        port = int(args.port)
+        port = DEFAULT_PORT if args.port is None else int(args.port)
     except ValueError:
         port = 0
     if not 1 <= port <= 65535:
@@ -375,10 +408,12 @@ def main(argv: list[str], environ=None) -> int:
     import uvicorn
 
     mode = "live read-only sources through dispatch" if args.live else "recorded data"
-    print(f"http://{HOST}:{port}/  ({mode}, read only; Ctrl-C to stop)")
+    if container:
+        print(CONTAINER_WARNING, file=sys.stderr, flush=True)
+    print(f"http://{HOST}:{port}/  ({mode}, read only; Ctrl-C to stop)", flush=True)
     uvicorn.run(
         app,
-        host=HOST,
+        host=bind,
         port=port,
         log_level="warning",
         access_log=False,
