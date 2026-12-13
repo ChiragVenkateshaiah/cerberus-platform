@@ -3,14 +3,16 @@ import { useSyncExternalStore } from "react";
 import { ID_RE } from "@/lib/replay";
 
 // The route is the hash. "#/replay" is the replay hero, "#/replay/<id>" is one window,
-// "#/runs" is the run explorer and "#/runs/<id>" is one run or window in it. Any other hash
+// "#/runs" is the run explorer, "#/runs/<id>" is one run or window in it and "#/security" is
+// the security checks. Any other hash
 // reads as the replay with no window. An id passes ID_RE here and must name an item in the
 // loaded list before the app asks the server for it. The only writers of the hash are
 // goReplay, goRuns and goScreen.
 const ROUTE_RE = /^#\/replay\/([A-Za-z0-9._-]{1,64})$/;
 const RUNS_RE = /^#\/runs(?:\/([A-Za-z0-9._-]{1,64}))?$/;
+const SECURITY_RE = /^#\/security$/;
 
-export type Screen = "replay" | "runs";
+export type Screen = "replay" | "runs" | "security";
 
 export function parseRoute(hash: string): string | null {
   const m = ROUTE_RE.exec(hash);
@@ -18,6 +20,7 @@ export function parseRoute(hash: string): string | null {
 }
 
 export function parseScreen(hash: string): Screen {
+  if (SECURITY_RE.test(hash)) return "security";
   return RUNS_RE.test(hash) ? "runs" : "replay";
 }
 
@@ -62,5 +65,5 @@ export function goRuns(id: string | null) {
 }
 
 export function goScreen(screen: Screen) {
-  window.location.hash = screen === "runs" ? "#/runs" : "#/replay";
+  window.location.hash = screen === "runs" ? "#/runs" : screen === "security" ? "#/security" : "#/replay";
 }
