@@ -531,7 +531,6 @@ def started(monkeypatch):
     ("argv", "env"),
     [
         (["--container"], {}),
-        ([], {"CERBERUS_APP_CONTAINER": "1"}),
         (["--container", "--host", ALL_INTERFACES], {}),
     ],
 )
@@ -549,8 +548,9 @@ def test_container_mode_binds_all_ipv4_on_the_fixed_port(started, capsys, argv, 
     assert c.get("/api/health", headers={"origin": "http://evil.example"}).status_code == 403
 
 
-@pytest.mark.parametrize("value", ["", "0", "true", "yes", " 1", "11"])
-def test_only_the_value_1_turns_container_mode_on(started, value):
+@pytest.mark.parametrize("value", ["1", "true", ""])
+def test_no_environment_variable_turns_container_mode_on(started, value):
+    # an inherited variable on a laptop must never bind every interface (ADR 0038, correction)
     env = {"CERBERUS_APP_CONTAINER": value}
     assert server.main(["--host", ALL_INTERFACES], environ=env) == 2
     assert not started
@@ -606,13 +606,12 @@ def test_container_mode_refuses_live_before_any_credential_check(started, monkey
 )
 @pytest.mark.parametrize("value", ["", "zz-canary-value"])
 def test_container_mode_refuses_any_aws_variable_and_echoes_nothing(started, capsys, name, value):
-    for argv, env in ((["--container"], {}), ([], {"CERBERUS_APP_CONTAINER": "1"})):
-        assert server.main(argv, environ={**env, name: value}) == 2
-        out = capsys.readouterr()
-        assert out.out == ""
-        assert out.err == (
-            "Refused: container mode does not start when an AWS environment variable is set.\n"
-        )
+    assert server.main(["--container"], environ={name: value}) == 2
+    out = capsys.readouterr()
+    assert out.out == ""
+    assert out.err == (
+        "Refused: container mode does not start when an AWS environment variable is set.\n"
+    )
     assert not started
 
 
