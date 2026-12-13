@@ -6,15 +6,16 @@ Date: 2026-12-13
 
 Proposed (2026-12-13). If accepted, this ADR amends
 [ADR 0024](0024-demo-console.md), [ADR 0025](0025-ai-operations-agents.md),
-[ADR 0035](0035-cerberus-console-v2.md), [ADR 0037](0037-console-local-product-app.md)
-and [ADR 0038](0038-console-container-image.md) by name and in part (see Decision 11).
+[ADR 0035](0035-cerberus-console-v2.md),
+[ADR 0036](0036-cerberus-product-ops-packs-incident-lab.md),
+[ADR 0037](0037-console-local-product-app.md) and
+[ADR 0038](0038-console-container-image.md) by name and in part (see Decision 11).
 One "Amended by ADR 0039 (Proposed, 2026-12-13)" note is in the Status of each of
-those five ADRs, and no Decision text is rewritten.
+those six ADRs, and no Decision text is rewritten.
 
 [ADR 0022](0022-live-observability-for-a-recorded-run.md),
-[ADR 0027](0027-public-showcase.md), [ADR 0031](0031-fde-engagement-program.md),
-[ADR 0032](0032-e1-rtr-participant-readiness.md) and
-[ADR 0036](0036-cerberus-product-ops-packs-incident-lab.md) do not change. Nothing is
+[ADR 0027](0027-public-showcase.md), [ADR 0031](0031-fde-engagement-program.md) and
+[ADR 0032](0032-e1-rtr-participant-readiness.md) do not change. Nothing is
 built. The facts, the options and the build steps are in
 [the plan](../plans/2026-12-13-console-investigator.md) (an Opus plan of 2026-12-13,
 with the owner's answers). Where the plan and this ADR differ, this ADR holds (see
@@ -80,7 +81,8 @@ The plan was copied as written. Five of its points are wrong or incomplete.
    real call needs a `dev-standing` PR first (Decision 5).
 4. The plan totals "about 41 h" and "about 37 h" before the gate. The sub-steps in its
    own list sum to 39 h (21.11a to 21.11f), plus 6 h for 20.2 and 3 h for this ADR.
-5. The plan does not say that the eval and the console share one ledger total, or that
+5. The plan does not say how console spend stays out of the eval total in `live.py`
+   (Decision 6 gives the console its own ledger file), or that
    20 sessions do not fit in one month of the console line (Decisions 6 and 7).
 
 Constraints: $0 idle and $20 a month. No new standing resource with a fee. The console
@@ -120,12 +122,16 @@ Tensions:
      use the same routes. A desktop application needs a later ADR.
 3. **D3. Token, cross-site requests and DNS rebinding.**
    - A new 256-bit random token at each start, written to `~/.cerberus/console.token`
-     (mode 0600) and printed once to the terminal. Every `/api/inv/*` route requires it
-     in a request header, GET included, with a constant-time comparison.
+     (mode 0600). It is not printed; `make inv-token` prints it when the owner asks. Every
+     `/api/inv/*` route requires it in a request header, GET included, with a
+     constant-time comparison.
    - The token never appears in a URL, a response body, a served page, a log line or
      browser storage. The CLI reads the file. In the web panel the owner pastes it, and
      the page holds it in memory only. The panel reads the event stream with `fetch`,
-     because the browser `EventSource` API cannot send a header (U, not checked here).
+     because the browser `EventSource` API cannot send a header: its constructor takes
+     only a URL and `withCredentials` (verified from public docs on 2026-12-13,
+     [MDN](https://developer.mozilla.org/en-US/docs/Web/API/EventSource/EventSource)).
+     There is one event stream per session, closed when the turn ends or after 60 s idle.
    - A POST accepts `Content-Type: application/json` only, with a size limit. A present
      `Origin` must match the allowlist. A missing `Origin` passes only with the token
      (the CLI). The `Host` allowlist of ADR 0037 D5 stays. No CORS middleware.
@@ -138,10 +144,12 @@ Tensions:
      prompt. Nothing from a session enters the repository.
    - Files older than 24 hours are deleted at start-up and on access. No daemon runs,
      so a file can stay longer while the server is stopped.
-   - Each tool output is cut to at most 64 KiB, masked, and wrapped in fixed delimiters
-     that are stripped or escaped inside the output. 64 KiB is a ceiling, not a budget:
-     the context manager must also keep each call's input small enough that the reserve
-     of Decision 6 fits under the session cap.
+   - Each tool output is cut to at most 16 KiB, masked, and wrapped in fixed delimiters
+     that are stripped or escaped inside the output. The input of one model call is at
+     most 12,000 tokens; the context manager compacts before it passes that. With the
+     assumed prices (U), a worst-case call reserves about $0.019, so a session holds
+     about 5 worst-case calls under $0.10. The 12-turn cap is reached only when calls
+     are smaller. When the reserve does not fit, the session ends with a fixed message.
    - Compaction is deterministic: older tool outputs are dropped and their evidence ids
      are kept. No model call writes a summary. A claim that cites a dropped output is
      still checked against the recorded evidence ids.
@@ -158,8 +166,9 @@ Tensions:
      fails if an offered model has none. The eval harness, an owner command, is the only
      way to call a model that is not yet offered.
    - Claude Haiku 4.5 is first. Amazon Ergo is added only after it passes the
-     investigator's own eval row; its E1 row (ADR 0032) does not count. GPT models on
-     Bedrock need a later amendment and their own eval row.
+     investigator's own eval row; its E1 row (ADR 0032) does not count (this ADR's reading
+     of owner answer 3; the stricter one, to match Decision 7). GPT models on Bedrock need
+     a later amendment and their own eval row.
    - Model calls use short-lived `cerberus-ops-agent` credentials (one hour). The role
      is disabled today (V). Enabling it, and adding a second profile for any second
      model, are separate Terraform PRs in `dev-standing`, each with an Opus security
@@ -173,13 +182,10 @@ Tensions:
      room means no call. A failed or timed-out call keeps the reserve. A model switch
      inside a session does not reset any cap.
    - The kill switch (`~/.cerberus/.ai-off` or `CERBERUS_AI_OFF`) is checked before
-     every call. A held ledger lock (a running eval sweep) refuses the turn.
-   - The ledger is the same file as the eval ledger (ADR 0036 D4). Each console row is
-     marked as console spend, and the console caps count marked rows only. Today
-     `live.py` counts every row against the eval ceiling, so one console call would
-     reduce the eval and E1 headroom. The PR that can first write a console row
-     (21.11e) also changes `live.py` to leave marked rows out of the eval ceiling, with
-     a parity test. `live.py` is not frozen.
+     every call. A held eval lock (a running eval sweep) refuses the turn.
+   - Console rows go to `~/.cerberus/console-spend.jsonl` (0600), written by the
+     `cerberus_core` ledger with a path argument and the ADR 0035 D3 caps.
+     `ai-spend.jsonl` and `live.py` are not changed. The kill switch is shared.
    - No investigator model spend in December 2026 without a dated owner OK (ADR 0035
      D3).
 7. **D7. Eval and injection bar, per model.** The ADR 0035 D6 S2 exit applies to each
@@ -194,20 +200,26 @@ Tensions:
      0035 estimate of $0.07 (U). Both pass the $1 month. So one model's 20 sessions take
      at least two calendar months unless a session averages under $0.05. A higher line
      for the eval needs an amendment and a dated owner OK; this ADR grants none.
+   - The 20 sessions of one model may run over at most two consecutive months under the
+     $1 line. The model id, prompt hash and scripts stay fixed across both months; a
+     change restarts the count. The model is not offered until all 20 pass. Haiku 4.5
+     first; Ergo after it.
 8. **D8. Gate and start date.** Three gates, in this order.
-   1. **No code before the E1 live report is merged.** Until
-      `docs/engagements/e1-rtr/eval-report.md` (or the name step 18.10 gives it) is on
-      `main` through a merged PR, no investigator code is written: no server, route,
-      client, context manager, adapter, fake adapter, test harness, scaffold or spike,
-      whether it runs offline or not. No `cerberus_core` code (step 20.2) is written
-      either, and no 19.2a chat core. The expected date, about 2026-12-20 (after
-      E1-Core), is a target; the merged report is the gate.
+   1. **No code before the E1 live report is merged.** Until the E1 live eval report that
+      step 18.10 merges to `main` is on `main`, no investigator code is written: no
+      server, route, client, context manager, adapter, fake adapter, test harness,
+      scaffold or spike, whether it runs offline or not. No `cerberus_core` code (step
+      20.2) is written either, and no 19.2a chat core. The expected date, about 2026-12-20
+      (after E1-Core), is a target; the merged report is the gate. The role-enable
+      Terraform PR (Decision 5) also waits for gate 1.
    2. **Before step 20.2**, the owner has recorded the employment-agreement check as
       "done <date>" in `docs/lab/README.md`. Step 20.2 is merged before 21.11a starts.
-   3. **Before the live enable (21.11f)**, gates 1 and 2 are met and the owner has
-      written a dated money OK in [adr-status.md](../adr-status.md). No Bedrock call
-      from the investigator happens before it. The money OK is not needed for 21.11a to
-      21.11e, which use the `FakeAdapter` or a stubbed client only.
+   3. **Before the live enable (21.11f)**, gates 1 and 2 are met, and the role-enable PR
+      is merged and applied in `dev-standing`, and the owner has written a dated money OK
+      in [adr-status.md](../adr-status.md). In December 2026, the money OK must name
+      December. No Bedrock call from the investigator happens before it. The money OK is
+      not needed for 21.11a to 21.11e, which use the `FakeAdapter` or a stubbed client
+      only.
 
    This settles the difference in Context. ADR 0035's build table reads as if 19.2a may
    be built before the report; `Phases.md` and the checkpoint say it may not. The
@@ -222,7 +234,7 @@ Tensions:
    |---|---|---|
    | 20.2 | `cerberus_core` (prerequisite, Opus security pass) | 6 |
    | 21.11a | Server core, `FakeAdapter`, sessions, SSE, token, POST rules; tests for a missing token, a bad `Origin`, a form POST, rebinding and container mode (Opus security pass) | 10 |
-   | 21.11b | Context manager and masking; compaction keeps evidence ids; a canary secret is masked | 4 |
+   | 21.11b | Context manager and masking; compaction keeps evidence ids; a canary secret is masked; a test holds the input of each model call to 12,000 tokens | 4 |
    | 21.11c | CLI client (`make inv`); a scripted session end to end on the `FakeAdapter` | 5 |
    | 21.11d | Web panel with the model switch; Playwright, the CSP holds, text only | 9 |
    | 21.11e | Bedrock adapter, allowlist, ledger rows and cap trips, eval and injection harness, stubbed client (Opus security pass) | 7 |
@@ -251,13 +263,15 @@ Tensions:
       and there is still no network MCP endpoint. D3 and D7 do not change.
     - ADR 0035 D2: on the local surface the transcript is a local file, not a DynamoDB
       item. D3: no amount changes; more than one model may spend the console line, and
-      the local ledger marks console rows. D4: the local surface uses
+      the console line has its own local ledger file. D4: the local surface uses
       `console/cerberus_investigator` in place of `console/cerberus_chat`; the D4 rules
       (own Converse client, hashed prompt, registry imports only, closure test with
       transitive imports) apply to it. D6 and the build table: for the local surface,
       S2 is split into an offline build after the E1 report (gate 1) and a live enable
       after the money OK (gate 3), with the exit run for each model; no offline chat
       code, 19.2a included, starts before the report.
+    - ADR 0036 D4, in part: the `cerberus_core` ledger takes a file path; packs keep
+      `ai-spend.jsonl`; the console line uses its own file.
     - ADR 0037 D1: the investigator routes have a token, and they write session and
       ledger files on the laptop. D5: the POST rules of Decision 3. D6: live data tools
       ask on each call. D7: SSE carries events, not tokens; there is a CLI client; the
@@ -270,8 +284,8 @@ Tensions:
     - `Phases.md`: step 21.11 is added and would replace 21.7; 20.2 is a prerequisite.
       The public edge chat (step 19.2) keeps its own plan and gate. Whether it later
       reuses this package is not decided.
-    - Not changed: ADR 0022, 0027, 0031, 0032 and 0036 (the owner declined an ADR 0036
-      D10 amendment). Nothing is superseded.
+    - Not changed: ADR 0022, 0027, 0031 and 0032. ADR 0036 D10 does not change either
+      (the owner declined that amendment). Nothing is superseded.
 12. **D12. ADR 0031 selection rule.** FDE-relevant: it is the delivery surface of an
     engagement. AI skill: an agent with multi-model eval, cost control and injection
     defence. Cloud skill: IAM short-lived credentials and Bedrock. Canada-relevant, with
@@ -287,12 +301,16 @@ Tensions:
    report. Only the live enable also needs the dated money OK. (Acceptance is its own
    PR, per [adr-status.md](../adr-status.md).)
 2. The owner records the employment-agreement check before step 20.2. No amendment to
-   ADR 0036.
+   ADR 0036 D10.
 3. Claude Haiku 4.5 first; Ergo only after its evaluation row passes. GPT models on
    Bedrock would need a later amendment with their own eval row.
 4. Step 0 is approved: write the steps to connect an existing agent client to
    `make mcp` as a demo note. It is not OpenCode by default, because its default tools
    include a shell (U). The note is not written yet.
+5. After the Opus review: a narrow ADR 0036 D4 amendment is accepted, so the console
+   has a separate spend ledger file (Decision 6).
+6. After the Opus review: one model's 20-session eval may take up to two months, with
+   no new budget (Decision 7).
 
 ## Consequences
 
@@ -306,7 +324,7 @@ Tensions:
 
 **Given up**
 
-- About 39 hours, plus 20.2, against 10 for step 21.7.
+- 45 hours with 20.2 (39 h for 21.11a-f), against 10 for step 21.7.
 - Token streaming: a turn arrives whole and feels slower.
 - Desktop, until a later ADR. Live data, until a reader is built.
 - The "GET only, no authentication" simplicity of the local app when the flag is on.
@@ -321,18 +339,17 @@ Tensions:
   delimiters, masking, the validator, text-only rendering and the caps.
 - An unevaluated model in the switch. Mitigated by the allowlist check in CI.
 - The context is too large for the $0.10 cap. At the assumed $1 per million input
-  tokens plus 10 percent and 2.5 characters a token (all U), one full 64 KiB output is
-  about $0.03 a call, and it is sent again on later turns. Mitigated by the input
-  budget of Decision 4; if sessions cannot finish, the caps do not move without an
-  amendment.
-- The ledger change breaks the eval ceiling. Mitigated by the parity test and the Opus
-  pass at 21.11e.
+  tokens and $5 per million output tokens, plus 10 percent, and 2.5 characters a token
+  (all U), one full 16 KiB output is about 6,600 tokens, about $0.007 a call, and it is
+  sent again on later turns. A worst-case call (12,000 input and 1024 output tokens) is
+  about $0.019, so about 5 fit under $0.10. Mitigated by the input budget of Decision
+  4; if sessions cannot finish, the caps do not move without an amendment.
 - The owner's hours. Mitigated by the timeboxes and the stop point at 21.11c.
 
 **Reversal triggers.** A request without the token, or from a foreign origin, starts a
-turn. Any cap fails open. Console spend passes $1 in a month. Console rows change the
-eval ceiling. A sub-step passes 150 percent of its hours. An injection finding. The E1
-live result misses its bar and changes priorities. **Exit:** Decision 10.
+turn. Any cap fails open. Console spend passes $1 in a month. A sub-step passes 150
+percent of its hours. An injection finding. The E1 live result misses its bar and changes
+priorities. **Exit:** Decision 10.
 
 ## Well-Architected
 
@@ -363,22 +380,22 @@ Status: Proposed. Nothing is built. The checks below are reads of files on 2026-
 
 | Claim | Evidence | State on 2026-12-13 |
 |---|---|---|
-| Owner answers | Four answers of 2026-12-13 (above; plan section 9) | recorded; the ADR itself is not accepted |
+| Owner answers | Six answers of 2026-12-13 (above; plan section 9) | recorded; the ADR itself is not accepted |
 | App is GET and HEAD only; `Guard` passes a missing `Origin` | `console/cerberus_app/server.py` lines 103 to 159 and the route list | verified (read) |
 | Registry has nine tools and is offline | `agents/cerberus_agents/tools.py`; `agents/README.md` | verified (read) |
 | `live.py` imports the frozen `bedrock.py`; the month total counts every row | `live.py` lines 55 and 211; `FROZEN.json` | verified (read) |
 | The model role is disabled and grants one profile, no data | `envs/dev-standing/main.tf`; `modules/ops_agent_role/main.tf` | verified (read); the state in AWS is (U) |
 | E1 report absent; employment check pending | `docs/engagements/e1-rtr/`; `docs/lab/README.md` | verified (read) |
-| Amend notes present | one note in the Status of ADR 0024, 0025, 0035, 0037 and 0038 | done in this PR |
+| Amend notes present | one note in the Status of ADR 0024, 0025, 0035, 0036, 0037 and 0038 | done in this PR |
 | Opus plan | the plan file | done |
 | Opus review of this ADR | a review before acceptance | not done |
 | OpenCode architecture and default tools | public documentation | not tested (U) |
 | Bedrock prices, session cost, turn latency | a price page and the first live sessions | not tested (U) |
-| `EventSource` cannot send a header | platform documentation, at 21.11d | not tested (U) |
+| `EventSource` cannot send a header | MDN, the `EventSource()` constructor page (Decision 3) | verified from public docs (read) |
 | OpenAI models on Bedrock and their Regions | only if an amendment asks | not tested (U) |
 | Hours | the sub-step records | estimate (U) |
 | Token, POST rules, rebinding, container off | pytest (21.11a) | not built |
-| Context cut, compaction, masking | pytest (21.11b) | not built |
+| Context cut, input budget, compaction, masking | pytest (21.11b) | not built |
 | CLI and web panel | 21.11c, 21.11d | not built |
 | Allowlist check, ledger rows, cap trips, injection harness | 21.11e | not built |
 | Eval rows, 20 sessions per model, logs with no text | 21.11f | not built |

@@ -18,6 +18,8 @@ there. Marks: (V) verified from a file in the repository; (U) unverified.
 
 Amended by [ADR 0037](0037-console-local-product-app.md) (Accepted 2026-12-10): decisions 8 and 9. Stages L1 and L2 render in a local React and FastAPI app.
 
+Amended by [ADR 0039](0039-console-investigator.md) (Proposed, 2026-12-13): Decision 4, in part. The `cerberus_core` ledger takes a file path; packs keep `ai-spend.jsonl`; the console line uses its own file. These changes apply only if ADR 0039 is Accepted. The Decision text is unchanged.
+
 ## Context
 
 Cerberus has grown from one E1 engagement into a set of agents, a console and a plan
