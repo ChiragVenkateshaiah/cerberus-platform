@@ -23,6 +23,8 @@ Decisions 3, 6 and 9 and adds Decisions 13 and 14. The earlier Decision text is 
 
 Amended by [ADR 0038](0038-console-container-image.md) (Accepted, 2026-12-12): Decisions 3, 5, 6, 9 and 11. The app may run in a container, in container mode and with recorded data only. The Decision text below is unchanged.
 
+Amended by [ADR 0039](0039-console-investigator.md) (Accepted, 2026-12-13): Decisions 1, 5, 6, 7 and 9. A local investigator with a token and POST routes, a CLI client, and step 21.11 in place of step 21.7. The Decision text is unchanged.
+
 ## Context
 
 On 2026-12-10 the owner asked for a more professional demo surface. The backend is hard

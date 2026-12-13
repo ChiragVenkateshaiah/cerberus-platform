@@ -18,6 +18,8 @@ there. Marks: (V) verified from a file in the repository; (U) unverified.
 
 Amended by [ADR 0037](0037-console-local-product-app.md) (Accepted 2026-12-10): decisions 8 and 9. Stages L1 and L2 render in a local React and FastAPI app.
 
+Amended by [ADR 0039](0039-console-investigator.md) (Accepted, 2026-12-13): Decision 4, in part. The `cerberus_core` ledger takes a file path; packs keep `ai-spend.jsonl`; the console line uses its own file. The Decision text is unchanged.
+
 Note (2026-12-13, owner): the local app's button reads "Replay an incident" while the
 data is synthetic; the lab's real-incident recreations may use the original wording.
 

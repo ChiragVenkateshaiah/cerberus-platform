@@ -745,6 +745,7 @@ hours._
       closes the live Athena cost (U) item
 - [ ] 21.7 Chat panel with SSE (10 h; **gated**: the 19.2 gate plus 20.2
       `cerberus_core`; Opus security pass)
+      Replaced by step 21.11 (ADR 0039 Accepted 2026-12-13).
 - [ ] 21.8 Well-Architected pass + ADR (2 h)
 - [ ] 21.9 Security evidence and a Security checks screen (about 15 h; **Accepted** as a design 2026-12-11)
       About 15 h with the 50% stop. The ADR 0037 amendment was Accepted on 2026-12-11 as a design decision (owner answer: Accept); no sub-step is built.
@@ -765,6 +766,17 @@ hours._
       Sub-step 21.10d: Dependabot docker entry and the report-only image scan
       Sub-step 21.10e: GHCR release workflow, SBOM, attestations (after E1-Core; Opus security pass on permissions)
       Sub-step 21.10f: README "Run in Docker" with the honest limits, acceptance rows
+- [ ] 21.11 Console Investigator: local server, CLI and web clients (about 39 h plus 20.2; ADR 0039 Accepted 2026-12-13 as a design)
+      ADR 0039 was Accepted on 2026-12-13 as a design decision (owner answer: Accept, with both points noted);
+      nothing is built. Replaces 21.7. Gates (ADR 0039 D8): no code, offline or not, before the E1 live
+      report is merged; the employment-agreement check recorded before 20.2; 20.2 `cerberus_core` merged before 21.11a;
+      21.11f also needs a dated money OK. The 50% stop applies.
+      Sub-step 21.11a: Server core, fake model adapter, sessions, SSE events, token, POST rules (Opus security pass)
+      Sub-step 21.11b: Context manager and masking; must also bound the current turn's tool outputs (two full 16 KiB results, about 13,100 tokens, exceed the 12,000-token cap; compaction drops only older outputs)
+      Sub-step 21.11c: CLI client (`make inv`)
+      Sub-step 21.11d: Web panel with the model switch
+      Sub-step 21.11e: Bedrock adapter, allowlist, ledger rows and cap trips, eval and injection harness (Opus security pass)
+      Sub-step 21.11f: Live enable and published eval rows (gated: dated money OK); before the first paid call set the session budget or the injection suite's real-call count (20 sessions near $0.10 use the whole $2 of two months)
 
 ---
 
