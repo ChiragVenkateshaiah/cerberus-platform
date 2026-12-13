@@ -18,6 +18,9 @@ there. Marks: (V) verified from a file in the repository; (U) unverified.
 
 Amended by [ADR 0037](0037-console-local-product-app.md) (Accepted 2026-12-10): decisions 8 and 9. Stages L1 and L2 render in a local React and FastAPI app.
 
+Note (2026-12-13, owner): the local app's button reads "Replay an incident" while the
+data is synthetic; the lab's real-incident recreations may use the original wording.
+
 ## Context
 
 Cerberus has grown from one E1 engagement into a set of agents, a console and a plan

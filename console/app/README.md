@@ -11,7 +11,7 @@ player of #288 (`console/cerberus_landing/static/console.js`). The server is ste
 - Header: "Cerberus Console" and a "Synthetic data, recorded" badge.
 - Left sidebar: the incident library, the 8 frozen synthetic windows from `/api/runs`.
   Under 768 px the sidebar and the player are two tabs (Radix Tabs): "Replay" first, then "Windows".
-- Main pane: with no window, the hero and one button, "Replay a real outage" (opens the
+- Main pane: with no window, the hero and one button, "Replay an incident" (opens the
   first window). With a window, the player: Play, Pause, Step, Restart, Show all, the question,
   one tool card per step, then the answer or the stopped notice. The evidence table beside it
   (below it on a phone) shows the rows of a tool result, with the cited row and column marked.

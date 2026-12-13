@@ -42,7 +42,7 @@ describe("navigation", () => {
     expect(await screen.findByRole("heading", { name: "Run explorer" })).toBeInTheDocument();
     fireEvent.click(within(nav).getByRole("button", { name: "Replay" }));
     expect(window.location.hash).toBe("#/replay");
-    expect(await screen.findByRole("button", { name: "Replay a real outage" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Replay an incident" })).toBeInTheDocument();
     fireEvent.click(within(nav).getByRole("button", { name: "Runs" }));
     expect(window.location.hash).toBe("#/runs");
   });
@@ -154,7 +154,7 @@ describe("facts panel", () => {
   it("a hash id that fails the id rule is not a runs route and asks for nothing", async () => {
     window.location.hash = "#/runs/a%2Fb";
     const stub = setup();
-    expect(await screen.findByRole("button", { name: "Replay a real outage" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Replay an incident" })).toBeInTheDocument();
     expect(calls(stub)).toEqual(["/api/runs"]);
   });
 

@@ -23,7 +23,7 @@ for (const theme of ["light", "dark"] as const) {
     if (phone) await page.getByRole("tab", { name: "Replay" }).click();
     await expectAxeClean(page); // the hero
 
-    await page.getByRole("button", { name: "Replay a real outage" }).click();
+    await page.getByRole("button", { name: "Replay an incident" }).click();
     await page.getByRole("button", { name: "Show all" }).click();
     await page.getByRole("button", { name: /^t1 window_overview/ }).click();
     await page.getByRole("button", { name: "Show evidence t1 for number 1" }).click();

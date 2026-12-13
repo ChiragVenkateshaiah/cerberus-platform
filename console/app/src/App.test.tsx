@@ -51,7 +51,7 @@ describe("shell", () => {
     setup();
     expect(screen.getByRole("heading", { level: 1, name: "Cerberus Console" })).toBeInTheDocument();
     expect(screen.getByTestId("data-badge")).toHaveTextContent("Synthetic data, recorded");
-    const hero = await screen.findByRole("button", { name: "Replay a real outage" });
+    const hero = await screen.findByRole("button", { name: "Replay an incident" });
     await waitFor(() => expect(hero).toBeEnabled());
   });
 
@@ -67,7 +67,7 @@ describe("shell", () => {
 
   it("the hero button opens the first window", async () => {
     setup();
-    const hero = await screen.findByRole("button", { name: "Replay a real outage" });
+    const hero = await screen.findByRole("button", { name: "Replay an incident" });
     await waitFor(() => expect(hero).toBeEnabled());
     fireEvent.click(hero);
     expect(await screen.findByRole("heading", { name: "Replay of window w01" })).toBeInTheDocument();
@@ -77,7 +77,7 @@ describe("shell", () => {
   it("an unknown id in the hash shows the hero and asks the server for nothing", async () => {
     window.location.hash = "#/replay/zz9";
     setup();
-    await screen.findByRole("button", { name: "Replay a real outage" });
+    await screen.findByRole("button", { name: "Replay an incident" });
     const calls = vi.mocked(fetch).mock.calls.map((c) => String(c[0]));
     expect(calls).toEqual(["/api/runs"]);
   });
@@ -113,7 +113,7 @@ describe("player", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10);
     });
-    fireEvent.click(screen.getByRole("button", { name: "Replay a real outage" }));
+    fireEvent.click(screen.getByRole("button", { name: "Replay an incident" }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10);
     });
