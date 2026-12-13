@@ -4,13 +4,15 @@ Date: 2026-12-13
 
 ## Status
 
-Proposed (2026-12-13). If accepted, this ADR amends
+Accepted (2026-12-13) as a design decision (owner answer: Accept, with both points noted).
+The owner takes status only. Design acceptance only: nothing is built, and the two points
+are under "Open points to solve". This ADR amends
 [ADR 0024](0024-demo-console.md), [ADR 0025](0025-ai-operations-agents.md),
 [ADR 0035](0035-cerberus-console-v2.md),
 [ADR 0036](0036-cerberus-product-ops-packs-incident-lab.md),
 [ADR 0037](0037-console-local-product-app.md) and
 [ADR 0038](0038-console-container-image.md) by name and in part (see Decision 11).
-One "Amended by ADR 0039 (Proposed, 2026-12-13)" note is in the Status of each of
+One "Amended by ADR 0039 (Accepted, 2026-12-13)" note is in the Status of each of
 those six ADRs, and no Decision text is rewritten.
 
 [ADR 0022](0022-live-observability-for-a-recorded-run.md),
@@ -374,30 +376,57 @@ action and keep the cap accounting simple, so cost and security win for now.
 | **C. Our own headless investigator server (chosen)** | $0 / at most $0.10 a session | 39 h plus 20.2 | Token streaming; desktop for now; owner hours |
 | D. Build 21.7 as planned (one panel, Haiku only) | $0 / cents | 10 h | No CLI and no model switch: it does not meet the owner's direction |
 
+## Open points to solve
+
+The owner accepted this ADR with these two points noted (2026-12-13). No accepted number
+changes. Each point must be solved in the step named.
+
+1. **Step 21.11b: the current turn's outputs.** Two full 16 KiB tool results are about
+   13,100 tokens (2.5 characters a token, U). That exceeds the 12,000-token input cap of
+   Decision 4. Its compaction drops only older tool outputs, so 21.11b must also bound
+   the outputs of the current turn.
+2. **Step 21.11f: the session budget and the suite.** If sessions average near $0.10, 20
+   sessions use the whole $2 of two months (Decision 7). Nothing is then left for the
+   real-call part of the injection suite, which counts against the same $1 line. Before
+   the first paid call, 21.11f must set the session budget or the number of real calls
+   in the suite.
+
 ## Acceptance evidence
 
-Status: Proposed. Nothing is built. The checks below are reads of files on 2026-12-13.
+Status: Accepted (2026-12-13) as a design decision. The owner takes status only; the
+agents ran the checks below on 2026-12-13 on branch `accept-0039` (merge commit 9ce9069,
+which is 31ffd15 plus `origin/main`). Design acceptance only: nothing is built. Marks:
+(U) unverified.
 
 | Claim | Evidence | State on 2026-12-13 |
 |---|---|---|
-| Owner answers | Six answers of 2026-12-13 (above; plan section 9) | recorded; the ADR itself is not accepted |
-| App is GET and HEAD only; `Guard` passes a missing `Origin` | `console/cerberus_app/server.py` lines 103 to 159 and the route list | verified (read) |
-| Registry has nine tools and is offline | `agents/cerberus_agents/tools.py`; `agents/README.md` | verified (read) |
-| `live.py` imports the frozen `bedrock.py`; the month total counts every row | `live.py` lines 55 and 211; `FROZEN.json` | verified (read) |
-| The model role is disabled and grants one profile, no data | `envs/dev-standing/main.tf`; `modules/ops_agent_role/main.tf` | verified (read); the state in AWS is (U) |
-| E1 report absent; employment check pending | `docs/engagements/e1-rtr/`; `docs/lab/README.md` | verified (read) |
-| Amend notes present | one note in the Status of ADR 0024, 0025, 0035, 0036, 0037 and 0038 | done in this PR |
-| Opus plan | the plan file | done |
-| Opus review of this ADR | a review before acceptance | not done |
-| OpenCode architecture and default tools | public documentation | not tested (U) |
-| Bedrock prices, session cost, turn latency | a price page and the first live sessions | not tested (U) |
-| `EventSource` cannot send a header | MDN, the `EventSource()` constructor page (Decision 3) | verified from public docs (read) |
-| OpenAI models on Bedrock and their Regions | only if an amendment asks | not tested (U) |
-| Hours | the sub-step records | estimate (U) |
+| Owner decision | "Accept, with both points noted", 2026-12-13 | done |
+| Earlier owner answers | the six answers above (plan section 9 holds 1 to 4) | recorded |
+| Opus plan | the plan file, 2026-12-13, with its five corrections in Context | done |
+| Opus ADR review | 3 blocking and 5 minor findings, all applied in 31ffd15 | applied; review text not re-checked (U) |
+| `live.py` imports the frozen `bedrock.py` | `agents/agent_eval/live.py` line 55 (`from .bedrock import ...`); `agents/triage/FROZEN.json` lists `agents/agent_eval/bedrock.py`; `month_total` at line 211, an exclusive `flock` at line 283 | tested: read |
+| `Guard` passes a request with no `Origin` | `console/cerberus_app/server.py` lines 139 to 144: the `Origin` test applies only `elif origins and ...`. A probe of `Guard` around a stub app: no `Origin` 200, foreign `Origin` 403, wrong `Host` 400 | tested: read and run |
+| No write route and no OpenAPI route | `server.py` line 237 (`openapi_url=None`) and the routes at lines 261 to 315, all `GET` and `HEAD` | tested: read |
+| The registry has nine tools | `build_registry()` returns 9 tools (run of `agents/cerberus_agents/tools.py`) | tested: run |
+| The model role grants only `InvokeModel` | `terraform/modules/ops_agent_role/main.tf` lines 71 to 72 and 80 to 81 (`bedrock:InvokeModel` on one profile and its models); no other action in the role policy | tested: read |
+| The role is not enabled | `terraform/envs/dev-standing/main.tf` line 208 (`enabled = false`), line 213 (empty profile id) | tested: read; the state in AWS is (U) |
+| E1 live report absent; employment check pending | `git ls-tree origin/main docs/engagements/e1-rtr/` shows no `eval-report.md`; `docs/lab/README.md` line 11 | tested |
+| Amend notes present | one note, now "Accepted, 2026-12-13", in the Status of ADR 0024, 0025, 0035, 0036, 0037 and 0038 | done |
+| `make verify` | run on the merge commit before the record edits: "verify: all checks passed", exit 0. CI on #325 runs the checks again after the record edits | tested |
+| Traceability and links | `make traceability`, then `generate.py --check` (inside `make verify`); relative links of the edited files resolve | tested |
+| CI on #325 before this record | `gh pr checks 325`: 15 of 15 pass on 31ffd15 | tested |
+| `EventSource` cannot send a header | MDN, the `EventSource()` constructor page (Decision 3) | read from public docs before acceptance; not re-read |
+| OpenCode architecture and default tools | public documentation; closes before the demo note of owner answer 4 | not tested (U) |
+| Bedrock prices and characters for each token | the price page for the allowlist file (21.11e); returned usage (21.11f) | not tested (U) |
+| Session cost and turn latency | the first live sessions (21.11f) | not tested (U) |
+| OpenAI models on Bedrock and their Regions | only if a later amendment asks | not tested (U) |
+| Role state in AWS | the plan and apply of the role-enable PR in `dev-standing` (before 21.11f) | not tested (U) |
+| Hours | the sub-step records (20.2, 21.11a to 21.11f) | estimate (U) |
+| `cerberus_core` ledger and kill switch | step 20.2 | not built |
 | Token, POST rules, rebinding, container off | pytest (21.11a) | not built |
-| Context cut, input budget, compaction, masking | pytest (21.11b) | not built |
+| Context cut, input budget (open point 1), compaction, masking | pytest (21.11b) | not built |
 | CLI and web panel | 21.11c, 21.11d | not built |
 | Allowlist check, ledger rows, cap trips, injection harness | 21.11e | not built |
-| Eval rows, 20 sessions per model, logs with no text | 21.11f | not built |
+| Session budget (open point 2), eval rows, 20 sessions per model, logs with no text | 21.11f | not built |
 
 Plan: [docs/plans/2026-12-13-console-investigator.md](../plans/2026-12-13-console-investigator.md).

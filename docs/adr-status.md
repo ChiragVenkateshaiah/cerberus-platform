@@ -18,7 +18,7 @@ tracks what is open and why each newly Accepted ADR was accepted.
 | 0037 | Accepted (2026-12-10), design stage: Cerberus Console as a local product app (React and FastAPI on 127.0.0.1). Amends 0024, 0035 (D1, D2, D4, D5, D6) and 0036 (D8, D9); one "Amended by" line in each. 0022, 0027, 0031 and 0032 unchanged. Evidence: the record below and "Acceptance evidence" in the ADR. Code starts at 21.1; open items close at 21.1 to 21.3 |
 | 0037 amendment | Accepted (2026-12-11), design stage: step 21.9, security evidence and a recorded Security checks screen (a committed `security.json` snapshot, `security.gate`, D13 and D14; amends 0037 D3, D6 and D9). About 15 h. Evidence: the record below and "Acceptance evidence" in the ADR. Code starts at 21.9b; open items close at 21.9b to 21.9h |
 | 0038 | Accepted (2026-12-12), design stage: console container image, local and recorded data only (a `--container` flag, no live mode in the image, publish to `127.0.0.1` only; GHCR, SBOM and provenance later). Amends 0037 D3, D5, D6, D9, D11 (and the out-of-scope list of the merged 21.9 amendment, #310); 0024, 0022, 0031 unchanged. Step 21.10, about 13 h. Evidence: the record below and "Acceptance evidence" in the ADR. Code starts at 21.10a; open items close at 21.10a to 21.10f |
-| 0039 | Proposed (2026-12-13), design stage: Cerberus Console Investigator, a local headless server with CLI and web clients (sessions, context management, an evaluated-model switch, Bedrock). No investigator or `cerberus_core` code before the E1 live report is merged; the live enable also needs a dated money OK. Would amend 0024, 0025, 0035, 0036, 0037 and 0038 (one "Amended by" line in each). Step 21.11, about 39 h plus 20.2. Nothing is built; an Opus review is open |
+| 0039 | Accepted (2026-12-13), design stage: Cerberus Console Investigator, a local headless server with CLI and web clients (sessions, context management, an evaluated-model switch, Bedrock). No investigator or `cerberus_core` code before the E1 live report is merged; the live enable also needs a dated money OK. Amends 0024, 0025, 0035, 0036, 0037 and 0038 (one "Amended by" line in each). Step 21.11, about 39 h plus 20.2. Two open points close at 21.11b and 21.11f. Evidence: the record below and "Acceptance evidence" in the ADR. Nothing is built |
 
 0030 accepted 2026-11-28 after Run A (s1127100843-a) passed, by owner answer
 of 2026-11-25. 0033 accepted 2026-12-02 in the Phase 17 close-out PR, after the
@@ -427,3 +427,39 @@ at acceptance; the owner merges it after this record. Code starts at step 21.10a
 | CI on #314 | `gh pr checks 314`: 14 of 14 pass on 4dda06a | tested |
 | Docker bridge address and `ufw`, Docker Desktop host mode, Trivy report, `cooldown`, image size, CI minutes | 21.10b to 21.10d | not tested (U) |
 | Flag and refusals, image, smoke tests, scan, release, README | 21.10a to 21.10f | not built |
+
+## Acceptance record: 0039 (Accepted 2026-12-13, design stage)
+
+Design acceptance only (owner answer: "Accept, with both points noted", 2026-12-13). PR
+#325 is not merged at acceptance; the owner merges it after this record. No code starts
+before the E1 live report is merged (ADR 0039 D8).
+
+### Design decisions
+
+- A local headless server of our own with a CLI and a web panel; only evaluated models
+  in the switch. Gave up: token streaming, desktop for now, and about 45 h against 10
+  for step 21.7.
+- The $1 console line and every ADR 0035 D3 cap stay; the console has its own ledger
+  file (ADR 0036 D4 amendment). Gave up: one model's 20-session eval may take two months.
+- No code, offline or not, before the E1 live report. Gave up: console progress until
+  then.
+
+### Evidence
+
+| Claim | Evidence | State |
+|---|---|---|
+| Owner decision | "Accept, with both points noted", 2026-12-13 | done |
+| Opus plan and ADR review | 3 blocking, 5 minor, all applied in 31ffd15 | applied; review text not re-checked (U) |
+| Code claims: `live.py` imports the frozen `bedrock.py`; `Guard` passes a missing `Origin`; the role grants only `InvokeModel` and is `enabled = false` | `live.py` line 55; `server.py` lines 139 to 144 and a probe (200, 403, 400); `ops_agent_role/main.tf` lines 71 to 81; `dev-standing/main.tf` line 208 | tested (read; `Guard` also run) |
+| `make verify`, traceability, links | run on 2026-12-13 on `accept-0039` | tested |
+| CI on #325 before this record | `gh pr checks 325`: 15 of 15 pass on 31ffd15 | tested |
+| Role state in AWS, Bedrock prices, session cost, latency, OpenCode behaviour | see the ADR table for the step that closes each | not tested (U) |
+| `cerberus_core`, server, clients, context, harness, eval rows | 20.2, 21.11a to 21.11f | not built |
+
+### Open points
+
+- 21.11b: two full 16 KiB tool results (about 13,100 tokens) exceed the 12,000-token
+  input cap, and compaction drops only older outputs. Bound the current turn's outputs.
+- 21.11f: sessions near $0.10 use the whole $2 of two months in 20 sessions and leave
+  nothing for the injection suite's real calls on the same $1 line. Set the session
+  budget or the suite's real-call count before the first paid call.

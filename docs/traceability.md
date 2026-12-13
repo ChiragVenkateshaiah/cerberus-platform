@@ -297,11 +297,11 @@ never fail the check. Only PRs named in Phases.md appear here.
 | 21.4 Run explorer screen (6 h; done 2026-12-11, #303: Replay and Runs nav, hash routes, hand-built SVG scale chart, 38 Playwright tests passed… | x | - | - | #303 (pending) | - |
 | 21.5 Design pass: dark and light themes, empty and error states, video-ready layout (6 h) | x | - | - | #304 (pending) | - |
 | 21.6 `--live` read-only mode through `dispatch`, `ASIA`-only check, `make app-live` (6 h; Opus security pass) |  | - | - | #305 (pending) | - |
-| 21.7 Chat panel with SSE (10 h; **gated**: the 19.2 gate plus 20.2 `cerberus_core`; Opus security pass) ADR 0039 (Proposed, 2026-12-13) would… |  | [0039](adr/0039-console-investigator.md) Cerberus Console Investigator: a local server with CLI and web clients | - | - | - |
+| 21.7 Chat panel with SSE (10 h; **gated**: the 19.2 gate plus 20.2 `cerberus_core`; Opus security pass) Replaced by step 21.11 (ADR 0039… |  | [0039](adr/0039-console-investigator.md) Cerberus Console Investigator: a local server with CLI and web clients | - | - | - |
 | 21.8 Well-Architected pass + ADR (2 h) |  | - | - | - | - |
 | 21.9 Security evidence and a Security checks screen (about 15 h; **Accepted** as a design 2026-12-11) About 15 h with the 50% stop. |  | [0037](adr/0037-console-local-product-app.md) Cerberus Console as a local product app: React and FastAPI on 127.0.0.1 | - | - | - |
 | 21.10 Console container image: local, recorded data only (about 13 h; ADR 0038 Accepted 2026-12-12 as a design) About 13 h with the 50% stop. |  | [0038](adr/0038-console-container-image.md) Console container image: local, recorded data only | - | #308 (pending)<br>#310 (pending) | - |
-| 21.11 Console Investigator: local server, CLI and web clients (about 39 h plus 20.2; ADR 0039 **Proposed** 2026-12-13) Not accepted, nothing… |  | [0039](adr/0039-console-investigator.md) Cerberus Console Investigator: a local server with CLI and web clients | - | - | - |
+| 21.11 Console Investigator: local server, CLI and web clients (about 39 h plus 20.2; ADR 0039 Accepted 2026-12-13 as a design) ADR 0039 was… |  | [0039](adr/0039-console-investigator.md) Cerberus Console Investigator: a local server with CLI and web clients | - | - | - |
 
 ## ADRs
 
@@ -345,4 +345,4 @@ never fail the check. Only PRs named in Phases.md appear here.
 | [0036](adr/0036-cerberus-product-ops-packs-incident-lab.md) Cerberus as one product: two packs, agent roles with limits and an Incident Replay Lab | Accepted | 2026-12-08 | [2026-12-08-cerberus-product.md](plans/2026-12-08-cerberus-product.md) |
 | [0037](adr/0037-console-local-product-app.md) Cerberus Console as a local product app: React and FastAPI on 127.0.0.1 | Accepted | 2026-12-10 | [2026-12-10-console-local-app.md](plans/2026-12-10-console-local-app.md) |
 | [0038](adr/0038-console-container-image.md) Console container image: local, recorded data only | Accepted | 2026-12-12 | [2026-12-11-console-container-image.md](plans/2026-12-11-console-container-image.md) |
-| [0039](adr/0039-console-investigator.md) Cerberus Console Investigator: a local server with CLI and web clients | Proposed | - | [2026-12-13-console-investigator.md](plans/2026-12-13-console-investigator.md) |
+| [0039](adr/0039-console-investigator.md) Cerberus Console Investigator: a local server with CLI and web clients | Accepted | 2026-12-13 | [2026-12-13-console-investigator.md](plans/2026-12-13-console-investigator.md) |

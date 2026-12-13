@@ -9,7 +9,7 @@ Accepted (2026-12-12) as a design decision (owner answer: Accept). The owner tak
 part (see Decision 11). One "Amended by ADR 0038 (Accepted, 2026-12-12)" note is in the
 Status of ADR 0037, and no Decision text is rewritten.
 
-Amended by [ADR 0039](0039-console-investigator.md) (Proposed, 2026-12-13): Decision 2. The investigator is off in container mode and is not in the image. These changes apply only if ADR 0039 is Accepted. The Decision text is unchanged.
+Amended by [ADR 0039](0039-console-investigator.md) (Accepted, 2026-12-13): Decision 2. The investigator is off in container mode and is not in the image. The Decision text is unchanged.
 
 The ADR 0037 amendment for step 21.9 (PR #310) merged on 2026-12-11 and is Accepted.
 Decision 11 amends its Out of scope list by name.
