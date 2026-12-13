@@ -84,6 +84,17 @@ test("a run in the hash opens with its group; an unknown id shows a notice and n
   await expect(page.getByTestId("facts")).toHaveCount(0);
 });
 
+// Chromium's own accessibility tree (Playwright's name matching does not see what a <wbr> adds).
+test("the break points in a run id add nothing to its accessible name", async ({ page }) => {
+  await page.goto(`/#/runs/${ONE}`);
+  await expect(page.getByTestId("facts").getByRole("heading", { name: ONE })).toBeVisible();
+  const cdp = await page.context().newCDPSession(page);
+  const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+  const names = (role: string) => nodes.filter((n) => n.role?.value === role).map((n) => String(n.name?.value));
+  expect(names("heading")).toContain(ONE);
+  expect(names("button").filter((n) => n.startsWith(`${ONE} `))).toHaveLength(1);
+});
+
 test("no sideways page scroll with a run open", async ({ page }) => {
   await page.goto(`/#/runs/${ONE}`);
   await expect(page.getByTestId("facts").getByText("Checks", { exact: true })).toBeVisible();

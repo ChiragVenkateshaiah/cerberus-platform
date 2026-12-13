@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
+import { RunId } from "@/components/runs/run-id";
 import { StatusBadge } from "@/components/runs/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -74,8 +75,8 @@ function Head({
   }, [focusHeading, id]);
   return (
     <div className="space-y-2">
-      <h3 ref={ref} tabIndex={-1} className="text-xl font-semibold font-mono break-all focus:outline-none">
-        {id}
+      <h3 ref={ref} tabIndex={-1} className="text-xl font-semibold font-mono wrap-anywhere focus:outline-none">
+        <RunId id={id} />
       </h3>
       <div className="flex flex-wrap gap-2">
         {badge}

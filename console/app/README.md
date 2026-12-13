@@ -260,3 +260,13 @@ dependency. Behaviour, data handling, CSP and Trusted Types are unchanged.
 - Tests: `src/lib/theme.test.tsx` (logic and toggle, blocked storage), `src/lib/theme-boot.test.ts`,
   `src/lib/contrast.test.ts`, `e2e/theme.spec.ts` (axe in both themes, System and OS change, no flash, blocked storage,
   keyboard, reduced motion, 1280 and 1920 px). `e2e/fixtures.ts` waits for finite animations before axe runs.
+
+## Console polish (after 21.10)
+
+- The hero headline uses a smaller `--text-display` scale: three lines at 1280, 1920 and 390 px (was four at
+  1280 and 1920).
+- The line under the hero button says that the app runs on your computer with recorded, synthetic data.
+- Run ids in the run list and the facts heading wrap after a hyphen (`src/components/runs/run-id.tsx`,
+  `<wbr aria-hidden="true">` between text parts, because a bare `<wbr>` adds a space to the accessible name in
+  Chromium; `overflow-wrap: anywhere` is the last resort).
+- Bundle: initial JS and CSS gzip 115.1 KB, budget 300 KB.
