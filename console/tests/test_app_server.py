@@ -516,6 +516,111 @@ def test_a_real_socket_is_bound_to_loopback_and_guards_host(store, tmp_path):
         thread.join(timeout=10)
 
 
+# ---- container mode (21.10a; ADR 0038 D1, D2) --------------------------------------------
+# uvicorn.run is replaced in every test here: no test binds a public interface.
+
+
+@pytest.fixture()
+def started(monkeypatch):
+    calls = []
+    monkeypatch.setattr(uvicorn, "run", lambda app, **k: calls.append((app, k)))
+    return calls
+
+
+@pytest.mark.parametrize(
+    ("argv", "env"),
+    [
+        (["--container"], {}),
+        (["--container", "--host", ALL_INTERFACES], {}),
+    ],
+)
+def test_container_mode_binds_all_ipv4_on_the_fixed_port(started, capsys, argv, env):
+    assert server.main(argv, environ=env) == 0
+    ((app, kw),) = started
+    assert kw["host"] == ALL_INTERFACES and kw["port"] == 8765
+    assert kw["proxy_headers"] is False and kw["ws"] == "none"
+    assert "publish with -p 127.0.0.1:PORT:PORT only" in capsys.readouterr().err
+    # the Guard does not change: the published host port is the container port
+    c = TestClient(app, base_url=BASE, raise_server_exceptions=False)
+    assert c.get("/api/health").json()["mode"] == "recorded"
+    assert c.get("/api/health", headers={"host": "evil.example:8765"}).status_code == 400
+    assert c.get("/api/health", headers={"host": "172.18.0.2:8765"}).status_code == 400
+    assert c.get("/api/health", headers={"origin": "http://evil.example"}).status_code == 403
+
+
+@pytest.mark.parametrize("value", ["1", "true", ""])
+def test_no_environment_variable_turns_container_mode_on(started, value):
+    # an inherited variable on a laptop must never bind every interface (ADR 0038, correction)
+    env = {"CERBERUS_APP_CONTAINER": value}
+    assert server.main(["--host", ALL_INTERFACES], environ=env) == 2
+    assert not started
+    assert server.main([], environ=env) == 0
+    assert started[0][1]["host"] == "127.0.0.1"
+
+
+def test_without_the_flag_nothing_changes(started, capsys):
+    assert server.main(["--host", ALL_INTERFACES], environ={}) == 2
+    assert not started
+    capsys.readouterr()
+    assert server.main(["--port", "9123"], environ={"AWS_PROFILE": "x"}) == 0
+    assert started[0][1]["host"] == "127.0.0.1" and started[0][1]["port"] == 9123
+    assert "publish" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "::", "", "localhost", "192.168.1.5"])
+def test_container_mode_refuses_any_other_host(started, host):
+    assert server.main(["--container", "--host", host], environ={}) == 2
+    assert not started
+
+
+@pytest.mark.parametrize("port", ["8765", "9000", "0", "x", ""])
+def test_container_mode_refuses_port(started, capsys, port):
+    assert server.main(["--container", "--port", port], environ={}) == 2
+    assert not started
+    assert "fixed at 8765" in capsys.readouterr().err
+
+
+def test_container_mode_refuses_live_before_any_credential_check(started, monkeypatch, capsys):
+    monkeypatch.setattr(
+        server.live_mode, "check_session_credentials", lambda env: pytest.fail("must not check")
+    )
+    assert server.main(["--container", "--live"], environ={}) == 2
+    assert not started
+    assert "live mode is not allowed" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "AWS_PROFILE",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN",
+        "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI",
+        "AWS_CONTAINER_CREDENTIALS_FULL_URI",
+        "AWS_WEB_IDENTITY_TOKEN_FILE",
+        "AWS_SHARED_CREDENTIALS_FILE",
+        "AWS_REGION",
+        "AWS_",
+    ],
+)
+@pytest.mark.parametrize("value", ["", "zz-canary-value"])
+def test_container_mode_refuses_any_aws_variable_and_echoes_nothing(started, capsys, name, value):
+    assert server.main(["--container"], environ={name: value}) == 2
+    out = capsys.readouterr()
+    assert out.out == ""
+    assert out.err == (
+        "Refused: container mode does not start when an AWS environment variable is set.\n"
+    )
+    assert not started
+
+
+def test_the_aws_match_is_a_case_sensitive_prefix(started):
+    env = {"aws_profile": "x", "Aws_Region": "x", "MY_AWS_PROFILE": "x", "AWSX": "x"}
+    assert server.main(["--container"], environ=env) == 0
+    assert len(started) == 1
+
+
 def test_static_bytes_are_read_once_at_startup(store, tmp_path):
     dist = tmp_path / "dist"
     dist.mkdir()
