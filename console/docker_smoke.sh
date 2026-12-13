@@ -114,6 +114,7 @@ expect_refusal() {
 }
 expect_refusal "-e AWS_ACCESS_KEY_ID" -e AWS_ACCESS_KEY_ID=smoke-canary "$APP_IMAGE"
 expect_refusal "-e AWS_PROFILE" -e AWS_PROFILE=smoke-canary "$APP_IMAGE"
+expect_refusal "-e AWS_CONTAINER_CREDENTIALS_FULL_URI" -e AWS_CONTAINER_CREDENTIALS_FULL_URI= "$APP_IMAGE"
 expect_refusal "--live" "$APP_IMAGE" --live
 expect_refusal "--port" "$APP_IMAGE" --port 9000
 
