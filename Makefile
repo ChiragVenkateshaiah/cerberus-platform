@@ -128,6 +128,10 @@ console-bun-check: ## console Bun workspace, OFFLINE: typecheck, tests, exact-ve
 console-bun-audit: ## console Bun workspace: bun audit at high (needs network; CI runs it)
 	cd console && bun run audit
 
+.PHONY: tui
+tui: ## LOCAL, no AWS: the terminal client on the local console server (CERBERUS_INV_URL, CERBERUS_INV_TOKEN_FILE; needs Bun; exits 1 with one line when the settings are bad)
+	cd console/tui && bun --conditions=browser src/main.tsx
+
 .PHONY: verify verify-full
 verify: ## OFFLINE, no AWS: the standard checks for a change (ruff, console/status/grafana tests, terraform fmt, console JavaScript, shell syntax, account-number scan); skips what is not on the branch
 	orchestration/verify.sh

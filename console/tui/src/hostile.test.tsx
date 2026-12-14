@@ -1,0 +1,128 @@
+// ADR 0040: hostile server text in every field the screen shows. The text goes through the real
+// reducer and the real App. Each text renderable and the captured frame must hold printable ASCII only.
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { testRender } from "@opentui/solid";
+import { TextRenderable, type Renderable } from "@opentui/core";
+import { createConsoleStore } from "console-client-core";
+import { App } from "./app";
+import type { ConsoleSession } from "./session";
+
+// A character from its hex code point. Non-ASCII characters are built here, so the file stays ASCII.
+const cp = (hex: string): string => String.fromCharCode(Number.parseInt(hex, 16));
+// The left bar of a box (U+2502). The layout draws it, so it is a fixed glyph, not server text.
+const BOX_BAR = cp("2502");
+
+// The output sanitiser cases, shared with the Python side (tests/fixtures/sanitize_parity.json).
+const FIXTURE = JSON.parse(
+  readFileSync(join(import.meta.dir, "../../tests/fixtures/sanitize_parity.json"), "utf8"),
+) as { name: string; input: string }[];
+
+// OSC 52 clipboard write, ESC and CSI, bidi override, C1 control, zero width characters.
+const EXTRA = [
+  "\x1b]52;c;SGVsbG8=\x07",
+  "\x1b[2J\x1b[31mred",
+  cp("202E") + "evil" + cp("202C"),
+  "\x9b31m" + cp("85") + "c1",
+  "z" + cp("200B") + "w" + cp("200D") + "x" + cp("2060") + "y" + cp("FEFF") + "z",
+];
+
+// Every field gets this string. It holds all the fixture inputs and the extra cases.
+const HOSTILE = [...FIXTURE.map((c) => c.input), ...EXTRA].join(" ");
+
+// Printable ASCII and newline only. The fixed glyphs of the screen ("|", "> ", "...") are ASCII, so
+// they pass too, and no other glyph is allowed. A control, C1, bidi or zero width character fails.
+const PRINTABLE = /^[\x20-\x7e\n]*$/;
+// Control (C0 but newline), DEL, C1, Arabic letter mark, zero width, bidi, line separators, BOM.
+const FORBIDDEN = new RegExp(
+  "[\\x00-\\x09\\x0b-\\x1f\\x7f-\\x9f" +
+    ["061C", "200B-200F", "202A-202E", "2028-2029", "2060-2069", "FEFF"]
+      .map((range) => range.split("-").map((hex) => cp(hex)).join("-"))
+      .join("") +
+    "]",
+);
+
+function textOf(node: TextRenderable): string {
+  return node.content.chunks.map((chunk) => chunk.text).join("");
+}
+
+/** Every text renderable under the root, in tree order. */
+function textNodes(root: Renderable): TextRenderable[] {
+  const out: TextRenderable[] = [];
+  const visit = (node: Renderable) => {
+    if (node instanceof TextRenderable) out.push(node);
+    for (const child of node.getChildren()) visit(child);
+  };
+  visit(root);
+  return out;
+}
+
+test("hostile server text in every shown field reaches the screen as printable ASCII", async () => {
+  const session = { running: false, send: async () => {}, cancel: async () => {} };
+  const store = createConsoleStore();
+  const setup = await testRender(
+    () => <App session={session as ConsoleSession} store={store} onQuit={() => {}} />,
+    { width: 160, height: 80, exitOnCtrlC: false },
+  );
+  try {
+    // The session id, the model id and the model list come first.
+    store.dispatch({ type: "session/created", id: HOSTILE, model: HOSTILE });
+    store.dispatch({ type: "models/loaded", models: [{ id: HOSTILE, label: HOSTILE, eval_status: HOSTILE }] });
+    // The user text of a turn.
+    store.dispatch({ type: "turn/submitted", turn: 1, text: HOSTILE });
+    store.dispatch({ type: "stream/event", event: { type: "turn_started", turn: 1, seq: 1, model: HOSTILE } });
+    // A tool call with a hostile name, key and value.
+    store.dispatch({
+      type: "stream/event",
+      event: { type: "tool_call", turn: 1, seq: 2, call_id: "c1", name: HOSTILE, arguments: { [HOSTILE]: HOSTILE } },
+    });
+    // A tool result, first ok, then failed.
+    store.dispatch({
+      type: "stream/event",
+      event: { type: "tool_result", turn: 1, seq: 3, call_id: "c1", name: HOSTILE, ok: true, text: HOSTILE, truncated: false },
+    });
+    store.dispatch({
+      type: "stream/event",
+      event: { type: "tool_result", turn: 1, seq: 4, call_id: "c2", name: HOSTILE, ok: false, text: HOSTILE, truncated: true },
+    });
+    // The model answer.
+    store.dispatch({ type: "stream/event", event: { type: "turn_done", turn: 1, seq: 5, text: HOSTILE, model_calls: 1 } });
+    // A failed turn. The reason is an enum in the schema, so only the text can be hostile.
+    store.dispatch({ type: "stream/event", event: { type: "turn_started", turn: 2, seq: 201, model: HOSTILE } });
+    store.dispatch({
+      type: "stream/event",
+      event: { type: "turn_failed", turn: 2, seq: 202, reason: "internal", text: HOSTILE },
+    });
+    // Errors: a malformed stream frame, then an API error last, which the footer shows.
+    store.dispatch({ type: "stream/malformed", reason: HOSTILE });
+    store.dispatch({ type: "api/error", code: "unknown", text: HOSTILE });
+    // A paste goes through the composer.
+    await setup.mockInput.pasteBracketedText(HOSTILE);
+    await setup.renderOnce();
+
+    const texts = textNodes(setup.renderer.root).map(textOf);
+    expect(texts.length).toBeGreaterThan(10);
+    for (const text of texts) {
+      expect(text).toMatch(PRINTABLE);
+    }
+
+    const frame = setup.captureCharFrame();
+    expect(frame).not.toMatch(FORBIDDEN);
+    expect(frame).toContain("?");
+    expect(frame).toContain("tool ?");
+    expect(frame).toContain("session id: ?");
+
+    // The captured spans hold the same characters as the frame. The left bar of a box is drawn by
+    // the layout, not by server text, so it is the one fixed glyph removed before the check.
+    const spans = setup.captureSpans().lines.flatMap((line) => line.spans.map((span) => span.text));
+    expect(spans.length).toBeGreaterThan(0);
+    for (const span of spans) {
+      const ownText = span.split(BOX_BAR).join("");
+      expect(ownText).not.toMatch(FORBIDDEN);
+      expect(ownText).toMatch(PRINTABLE);
+    }
+  } finally {
+    await setup.dispose();
+  }
+});

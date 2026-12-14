@@ -16,6 +16,8 @@ on:
       - "console/client-core/**"
       - "console/tui/**"
       - "console/web/**"
+      - "console/tests/fixtures/sanitize_parity.json"
+      - "console/cerberus_investigator/openapi.json"
       - "Makefile"
       - ".github/workflows/console-bun.yml"
   schedule:

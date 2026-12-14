@@ -1,0 +1,253 @@
+// The terminal screen: keys, paste, scroll, quit and the right panel. A fake session records the sends.
+import { expect, test } from "bun:test";
+import { testRender } from "@opentui/solid";
+import type { StreamEvent } from "console-client-core";
+import { createConsoleStore } from "console-client-core";
+import { App } from "./app";
+import type { ConsoleSession } from "./session";
+
+const PAGE_UP = "\u001B[5~";
+const PAGE_DOWN = "\u001B[6~";
+
+function fakeSession() {
+  const sent: string[] = [];
+  const fake = {
+    running: false,
+    cancels: 0,
+    refuse: false,
+    sent,
+    async send(text: string, onAccept?: () => void) {
+      // A refused send is not accepted, so onAccept does not run and the draft stays.
+      if (fake.refuse) return;
+      sent.push(text);
+      onAccept?.();
+    },
+    async cancel() {
+      fake.cancels += 1;
+    },
+  };
+  return fake;
+}
+
+async function mount(width: number, height: number, onQuit: () => void = () => {}) {
+  const session = fakeSession();
+  const store = createConsoleStore();
+  const setup = await testRender(
+    () => <App session={session as ConsoleSession} store={store} onQuit={onQuit} />,
+    { width, height, exitOnCtrlC: false },
+  );
+  return { setup, session, store };
+}
+
+async function frameOf(setup: Awaited<ReturnType<typeof mount>>["setup"]): Promise<string> {
+  await setup.renderOnce();
+  return setup.captureCharFrame();
+}
+
+test("the top line and the footer show at start", async () => {
+  const { setup } = await mount(100, 30);
+  try {
+    const frame = await frameOf(setup);
+    expect(frame).toContain("FAKE MODEL - synthetic text only");
+    expect(frame).toContain("status: idle");
+    expect(frame).toContain("model calls 0 of 12");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("Enter sends the typed text and clears the draft", async () => {
+  const { setup, session } = await mount(100, 30);
+  try {
+    await setup.mockInput.typeText("hello");
+    setup.mockInput.pressEnter();
+    await setup.waitFor(() => session.sent.length === 1);
+    expect(session.sent).toEqual(["hello"]);
+    expect(await frameOf(setup)).toContain("> |");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("events from the store render in the timeline", async () => {
+  const { setup, store } = await mount(100, 40);
+  try {
+    store.dispatch({ type: "session/created", id: "a".repeat(32), model: "m-test" });
+    const events: StreamEvent[] = [
+      { type: "turn_started", turn: 1, seq: 1, model: "m-test" },
+      { type: "tool_call", turn: 1, seq: 2, call_id: "c1", name: "lookup", arguments: { q: "x" } },
+      { type: "tool_result", turn: 1, seq: 3, call_id: "c1", name: "lookup", ok: true, text: "found it", truncated: false },
+      { type: "turn_done", turn: 1, seq: 4, text: "all done", model_calls: 2 },
+    ];
+    for (const event of events) {
+      store.dispatch({ type: "stream/event", event, sessionId: "a".repeat(32) });
+    }
+    const frame = await frameOf(setup);
+    expect(frame).toContain("tool lookup q=x");
+    expect(frame).toContain("result: found it");
+    expect(frame).toContain("all done");
+    expect(frame).toContain("model calls 2 of 12");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("Escape cancels the running turn", async () => {
+  const { setup, session } = await mount(100, 30);
+  try {
+    // A lone ESC byte waits for the parser's flush timer, so wait for real time, not render passes.
+    await setup.mockInput.pressKeys(["\u001B"]);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await setup.renderOnce();
+    expect(session.cancels).toBe(1);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("PageUp scrolls the timeline up and PageDown scrolls it back", async () => {
+  const { setup, store } = await mount(100, 20);
+  try {
+    for (let turn = 1; turn <= 40; turn++) {
+      store.dispatch({ type: "turn/submitted", turn, text: `line ${turn}` });
+    }
+    expect(await frameOf(setup)).toContain("line 40");
+    await setup.mockInput.pressKeys([PAGE_UP]);
+    await setup.renderOnce();
+    expect(await frameOf(setup)).not.toContain("line 40");
+    await setup.mockInput.pressKeys([PAGE_DOWN]);
+    expect(await frameOf(setup)).toContain("line 40");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("Ctrl+C clears a non-empty draft first, then quits", async () => {
+  let quits = 0;
+  const { setup, session } = await mount(100, 30, () => {
+    quits += 1;
+  });
+  try {
+    await setup.mockInput.typeText("abc");
+    setup.mockInput.pressCtrlC();
+    expect(await frameOf(setup)).toContain("> |");
+    expect(quits).toBe(0);
+    setup.mockInput.pressEnter();
+    await setup.renderOnce();
+    expect(session.sent).toEqual([]);
+    setup.mockInput.pressCtrlC();
+    expect(quits).toBe(1);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a paste keeps one line, cleans ESC and inserts at the caret", async () => {
+  const { setup, session } = await mount(100, 30);
+  try {
+    await setup.mockInput.pasteBracketedText("a\r\nb\u001Bc\nd");
+    expect(await frameOf(setup)).toContain("> a b?c d|");
+    setup.mockInput.pressEnter();
+    await setup.waitFor(() => session.sent.length === 1);
+    expect(session.sent).toEqual(["a b?c d"]);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a paste longer than MAX_MESSAGE_BYTES is cut before send", async () => {
+  const { setup, session } = await mount(100, 30);
+  try {
+    await setup.mockInput.pasteBracketedText("x".repeat(5000));
+    setup.mockInput.pressEnter();
+    await setup.waitFor(() => session.sent.length === 1);
+    expect(session.sent[0]).toBe("x".repeat(4096));
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("the right panel shows at 160 columns and not at 80", async () => {
+  const wide = await mount(160, 30);
+  try {
+    expect(await frameOf(wide.setup)).toContain("CONTEXT");
+  } finally {
+    await wide.setup.dispose();
+  }
+  const narrow = await mount(80, 30);
+  try {
+    expect(await frameOf(narrow.setup)).not.toContain("CONTEXT");
+  } finally {
+    await narrow.setup.dispose();
+  }
+});
+
+test("a full answer of MAX_ANSWER_CHARS shows to its end without ...", async () => {
+  const { setup, store } = await mount(100, 80);
+  try {
+    // 60 lines of 52 characters: about 3100 characters, past the default 512 and 8 lines.
+    const text = Array.from({ length: 60 }, (_, i) => `line ${i} ${"w".repeat(40)}`).join("\n");
+    store.dispatch({ type: "session/created", id: "a".repeat(32), model: "m-test" });
+    store.dispatch({ type: "stream/event", event: { type: "turn_done", turn: 1, seq: 2, text, model_calls: 1 } });
+    const frame = await frameOf(setup);
+    expect(frame).toContain("line 0 ");
+    expect(frame).toContain("line 59 ");
+    expect(frame).not.toContain("...");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a draft of MAX_MESSAGE_BYTES shows its end and the caret, with a marker above the cut", async () => {
+  const { setup } = await mount(100, 80);
+  try {
+    // "word " is 5 bytes: 800 words make 4000 bytes, under the 4096-byte limit with the end marker.
+    await setup.mockInput.pasteBracketedText("word ".repeat(800) + "END");
+    const frame = await frameOf(setup);
+    expect(frame).toContain("END|");
+    expect(frame).toContain("...");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a full draft at 80x24 keeps the timeline, the status and the caret on screen", async () => {
+  const { setup, store } = await mount(80, 24);
+  try {
+    store.dispatch({ type: "turn/submitted", turn: 1, text: "line one" });
+    await setup.mockInput.pasteBracketedText("word ".repeat(800) + "END");
+    const frame = await frameOf(setup);
+    expect(frame).toContain("line one");
+    expect(frame).toContain("status: idle");
+    expect(frame).toContain("END|");
+    expect(frame).toContain("...");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a refused send keeps the draft", async () => {
+  const { setup, session } = await mount(100, 30);
+  try {
+    session.refuse = true;
+    await setup.mockInput.typeText("abc");
+    setup.mockInput.pressEnter();
+    await setup.renderOnce();
+    expect(session.sent).toEqual([]);
+    expect(await frameOf(setup)).toContain("> abc|");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("keypad Enter sends like Enter", async () => {
+  const { setup, session } = await mount(100, 30);
+  try {
+    await setup.mockInput.typeText("kp");
+    await setup.mockInput.pressKeys(["\u001B[57414u"]);
+    await setup.waitFor(() => session.sent.length === 1);
+    expect(session.sent).toEqual(["kp"]);
+  } finally {
+    await setup.dispose();
+  }
+});
