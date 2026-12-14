@@ -31,6 +31,12 @@ class EmptyRequest(_Shape):
     """A POST with no fields. The body must still be JSON: `{}`."""
 
 
+class CancelRequest(_Shape):
+    """The turn to stop. A cancel for another turn is refused, so it cannot stop the next one."""
+
+    turn: int
+
+
 class TurnRequest(_Shape):
     message: str = Field(
         min_length=1,
@@ -144,6 +150,16 @@ class Deleted(_Shape):
     session_id: str = Field(pattern=r"^[0-9a-f]{32}$")
 
 
+class AwsView(_Shape):
+    """One AWS view (ADR 0041 D3). `text` is empty when `available` is false."""
+
+    ok: Literal[True]
+    command: Literal["status", "runs", "cost"]
+    source: Literal["recorded", "live"]
+    available: bool
+    text: str
+
+
 class Model(_Shape):
     id: str
     label: str
@@ -211,7 +227,7 @@ class ContextEvent(_Event):
 
 
 EVENTS = (TurnStarted, ContextEvent, ToolCallEvent, ToolResultEvent, TurnDone, TurnFailed)
-_REQUESTS = (SessionRequest, TurnRequest, EmptyRequest)
+_REQUESTS = (SessionRequest, TurnRequest, EmptyRequest, CancelRequest)
 _ANSWERS = (
     SessionCreated,
     TurnAccepted,
@@ -221,6 +237,7 @@ _ANSWERS = (
     HistoryPage,
     CancelAccepted,
     Deleted,
+    AwsView,
     *HISTORY_ITEMS,
 )
 
@@ -347,8 +364,13 @@ def document() -> dict:
         "Stop the running turn. It ends with turn_failed (cancelled). The session stays usable.",
         "202",
         _json(CancelAccepted, "Cancel requested."),
-        {**post, 404: "No session.", 409: "No turn running.", 503: "Not available."},
-        _ref(EmptyRequest),
+        {
+            **post,
+            404: "No session.",
+            409: "No turn running, or not this turn.",
+            503: "Not available.",
+        },
+        _ref(CancelRequest),
     )
     delete = _operation(
         "deleteSession",
@@ -358,6 +380,24 @@ def document() -> dict:
         {**post, 404: "No session.", 409: "Turn or stream running."},
         _ref(EmptyRequest),
     )
+    command = {
+        "name": "command",
+        "in": "path",
+        "required": True,
+        "description": "status (live, one read with confirm=1), runs or cost (recorded).",
+        "schema": {"type": "string", "enum": ["status", "runs", "cost"]},
+    }
+    aws = _operation(
+        "awsView",
+        "One AWS view. Shown to the owner only; never stored, never sent to a model.",
+        "200",
+        _json(AwsView, "The view."),
+        {**common, 404: "Unknown command."},
+    )
+    aws["parameters"] = [
+        command,
+        _query("confirm", "1 confirms one live status read (required for status).", 0, 1),
+    ]
     return {
         "openapi": "3.1.0",
         "info": {
@@ -374,6 +414,7 @@ def document() -> dict:
             "/api/inv/sessions/{session_id}/history": {"parameters": [session], "get": history},
             "/api/inv/sessions/{session_id}/cancel": {"parameters": [session], "post": cancel},
             "/api/inv/sessions/{session_id}/delete": {"parameters": [session], "post": delete},
+            "/api/inv/aws/{command}": {"get": aws},
         },
         "components": {
             "securitySchemes": {"token": {"type": "apiKey", "in": "header", "name": TOKEN_HEADER}},

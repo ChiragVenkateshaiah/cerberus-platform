@@ -1,4 +1,6 @@
+import json
 import re
+from pathlib import Path
 
 import pytest
 from fakes import FAKE_ACCOUNT
@@ -7,6 +9,11 @@ from hostile import DATA_STRINGS
 from cerberus_console import config, sanitize
 
 ALLOWED = re.compile(r"[\x20-\x7e\n]*")
+
+# The same cases run in client-core/src/sanitize.test.ts against the TypeScript port.
+PARITY_CASES = json.loads(
+    (Path(__file__).parent / "fixtures" / "sanitize_parity.json").read_text(encoding="utf-8")
+)
 
 
 @pytest.mark.parametrize("raw", DATA_STRINGS)
@@ -93,3 +100,8 @@ def test_account_id_in_arn_is_redacted():
     assert FAKE_ACCOUNT not in out
     assert out == "arn:aws:states:us-east-1:<ACCOUNT_ID>:execution:x"
     assert FAKE_ACCOUNT not in sanitize.clean_text(f"see {arn}")
+
+
+@pytest.mark.parametrize("case", PARITY_CASES, ids=lambda c: c["name"])
+def test_chars_matches_the_shared_parity_fixture(case):
+    assert sanitize._chars(case["input"]) == case["expected"]

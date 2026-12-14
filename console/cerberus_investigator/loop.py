@@ -95,13 +95,16 @@ def turns(records: list[dict]) -> int:
 
 
 def history(records: list[dict], current: int) -> list[dict]:
-    """The messages for the model: finished turns and the current one. A failed turn is left out."""
+    """The messages for the model: finished turns and the current one. A failed turn is left out.
+
+    A record with `source` "live" (an AWS read, ADR 0041 D3) never reaches the model.
+    """
     done = {r.get("turn") for r in records if r.get("t") == "turn_done"} | {current}
     roles = {"user": "user", "assistant": "assistant", "tool_result": "tool"}
     return [
         {**{k: v for k, v in r.items() if k not in ("t", "turn")}, "role": roles[r["t"]]}
         for r in records
-        if r.get("t") in roles and r.get("turn") in done
+        if r.get("t") in roles and r.get("turn") in done and r.get("source") != "live"
     ]
 
 

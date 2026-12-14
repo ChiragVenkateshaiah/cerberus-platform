@@ -16,6 +16,7 @@ import threading
 import time
 from pathlib import Path
 
+import fakes
 import pytest
 
 if os.environ.get("CERBERUS_REQUIRE_APP"):
@@ -33,7 +34,9 @@ from cerberus_agents.tools import build_registry
 from starlette.testclient import TestClient
 
 from cerberus_app import data as recorded
+from cerberus_app import live as live_mode
 from cerberus_app import server
+from cerberus_console import config
 from cerberus_investigator import app as inv_app
 from cerberus_investigator import loop, prompt, schema, store
 from cerberus_investigator.adapter import FAKE_ANSWER, FakeAdapter, ModelTurn, ToolCall
@@ -569,12 +572,16 @@ def test_the_openapi_file_is_current():
 def test_the_openapi_paths_are_the_served_routes():
     doc = schema.document()
     documented = {
-        (path.replace("{session_id}", UNKNOWN), method.upper())
+        (path.replace("{session_id}", UNKNOWN).replace("{command}", "status"), method.upper())
         for path, item in doc["paths"].items()
         for method in item
         if method != "parameters"
     }
-    served = {(p.pattern.replace("([0-9a-f]{32})", UNKNOWN), m) for p, m, _ in inv_app._ROUTES}
+    # The AWS route is one of three commands; the documented one is `status`.
+    served = {
+        (p.pattern.replace("([0-9a-f]{32})", UNKNOWN).replace("(status|runs|cost)", "status"), m)
+        for p, m, _ in inv_app._ROUTES
+    }
     assert documented == served
 
 
@@ -1010,8 +1017,9 @@ def history(client, sid, query="") -> dict:
     return resp.json()
 
 
-def cancel(client, sid):
-    return client.post(f"/api/inv/sessions/{sid}/cancel", content=b"{}", headers=JSON)
+def cancel(client, sid, turn=1):
+    body = json.dumps({"turn": turn}).encode()
+    return client.post(f"/api/inv/sessions/{sid}/cancel", content=body, headers=JSON)
 
 
 def delete(client, sid):
@@ -1131,6 +1139,47 @@ def test_a_cancel_with_no_turn_running_is_refused(built):
     resp = cancel(client, sid)
     assert resp.status_code == 409 and resp.json()["error"] == "not_running"
     assert cancel(client, UNKNOWN).status_code == 404
+
+
+class Held(FakeAdapter):
+    """While `hold` is set, every model call waits for `release`. Says when a call has entered."""
+
+    def __init__(self):
+        super().__init__()
+        self.hold = False
+        self.release = threading.Event()
+        self.entered = threading.Event()
+
+    def complete(self, *args):
+        if self.hold:
+            self.entered.set()
+            assert self.release.wait(10)
+        return super().complete(*args)
+
+
+def test_a_late_cancel_for_an_earlier_turn_is_refused_and_the_next_turn_runs(data, tmp_path):
+    adapter = Held()
+    inv, client = make(data, tmp_path, adapter)
+    sid = new_session(client)
+    assert turn(client, sid)[-1]["type"] == "turn_done"
+    adapter.hold = True
+    assert send(client, sid).status_code == 202
+    assert adapter.entered.wait(10)
+    resp = cancel(client, sid, turn=1)
+    assert resp.status_code == 409 and resp.json()["error"] == "not_running"
+    adapter.release.set()
+    events = stream(client, sid)
+    assert events[-1]["type"] == "turn_done" and events[-1]["turn"] == 2
+    ends = [(r["turn"], r["t"]) for r in inv.store.records(sid) if r["t"].startswith("turn_")]
+    assert ends == [(1, "turn_done"), (2, "turn_done")]
+
+
+@pytest.mark.parametrize("body", [b"{}", b'{"turn": "1"}', b'{"turn": true}'])
+def test_a_cancel_must_name_its_turn_as_an_integer(built, body):
+    _, client = built
+    sid = new_session(client)
+    resp = client.post(f"/api/inv/sessions/{sid}/cancel", content=body, headers=JSON)
+    assert resp.status_code == 400 and resp.json()["error"] == "refused"
 
 
 def test_a_cancel_racing_the_end_of_a_turn_leaves_a_terminal_event_and_a_usable_session(built):
@@ -1301,3 +1350,217 @@ def test_a_folder_with_a_session_name_does_not_fail_the_other_requests(built):
     assert [s["session_id"] for s in listed.json()["sessions"]] == [sid]
     assert history(client, sid)["total"] == 0
     assert client.get(f"/api/inv/sessions/{'c' * 32}/history", headers=AUTH).status_code == 404
+
+
+# ---- the AWS views (ADR 0041 D3) ----------------------------------------------------------
+
+MARKER = "LIVE-MARK-7"
+LIVE_OK = {"available": True, "command": "status", "data": {"marker": MARKER, "rows": [3]}}
+
+
+class FakeLive:
+    """A live reader with no AWS. Counts its calls; `fail` is raised by status()."""
+
+    def __init__(self, answer=LIVE_OK, fail=None):
+        self.answer, self.fail, self.calls = answer, fail, 0
+
+    def status(self):
+        self.calls += 1
+        if self.fail is not None:
+            raise self.fail
+        return self.answer
+
+
+class SpyAdapter(FakeAdapter):
+    """The fake model, with every history it was given kept."""
+
+    def __init__(self):
+        super().__init__()
+        self.seen = []
+
+    def complete(self, system, history, tools, max_output_tokens):
+        self.seen.append(history)
+        return super().complete(system, history, tools, max_output_tokens)
+
+
+def aws(client, path, headers=AUTH):
+    return client.get(f"/api/inv/aws/{path}", headers=headers)
+
+
+def test_an_aws_route_answers_nothing_without_the_token(built):
+    _, client = built
+    for path in ("status?confirm=1", "runs", "cost"):
+        resp = aws(client, path, headers={})
+        assert resp.status_code == 401
+        assert TOKEN not in resp.text
+
+
+def test_an_unknown_aws_command_is_404_and_a_write_is_405(built):
+    _, client = built
+    assert aws(client, "nope").status_code == 404
+    assert aws(client, "status/extra").status_code == 404
+    assert client.post("/api/inv/aws/status", content=b"{}", headers=JSON).status_code == 405
+
+
+@pytest.mark.parametrize("query", ["", "?confirm=0", "?confirm=2", "?confirm=1&confirm=1", "?x=1"])
+def test_status_without_confirm_is_400_and_reads_nothing(data, tmp_path, query):
+    live = FakeLive()
+    _, client = make(data, tmp_path, live=live)
+    resp = aws(client, "status" + query)
+    assert resp.status_code == 400
+    assert TOKEN not in resp.text
+    assert live.calls == 0
+
+
+def test_status_with_confirm_calls_the_reader_once_and_shows_sanitized_lines(data, tmp_path):
+    live = FakeLive()
+    _, client = make(data, tmp_path, live=live)
+    resp = aws(client, "status?confirm=1")
+    assert resp.status_code == 200
+    body = schema.AwsView.model_validate(resp.json())
+    assert (body.source, body.available) == ("live", True)
+    assert body.text == f"marker: {MARKER}\nrows.0: 3"
+    assert live.calls == 1
+
+
+def test_status_without_a_reader_is_a_fixed_message_and_no_call(built):
+    _, client = built
+    resp = aws(client, "status?confirm=1")
+    body = schema.AwsView.model_validate(resp.json())
+    assert (body.source, body.available, body.text) == ("live", False, inv_app.AWS_NO_LIVE)
+
+
+def test_a_status_that_fails_the_gate_gives_no_data(data, tmp_path):
+    live = FakeLive(fail=live_mode.LiveGateError("redaction gate failed on 1 live value(s)"))
+    _, client = make(data, tmp_path, live=live)
+    resp = aws(client, "status?confirm=1")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body == {
+        "ok": True,
+        "command": "status",
+        "source": "live",
+        "available": False,
+        "text": "",
+    }
+    assert live.calls == 1
+
+
+@pytest.mark.parametrize("command", ["runs", "cost"])
+def test_recorded_views_pass_the_gate_and_show_text(data, tmp_path, monkeypatch, command):
+    monkeypatch.setattr(config, "RUNS_DIR", fakes.materialize_runs(tmp_path / "runs"))
+    _, client = make(data, tmp_path, live=FakeLive())
+    resp = aws(client, command)
+    body = schema.AwsView.model_validate(resp.json())
+    assert (body.command, body.source, body.available) == (command, "recorded", True)
+    assert body.text
+
+
+def test_a_recorded_view_that_fails_the_gate_gives_no_text(data, tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "RUNS_DIR", fakes.materialize_runs(tmp_path / "runs"))
+
+    def refuse(body, account_id=None):
+        raise live_mode.LiveGateError("redaction gate failed on 1 live value(s)")
+
+    monkeypatch.setattr(live_mode, "gate", refuse)
+    _, client = make(data, tmp_path, live=FakeLive())
+    resp = aws(client, "runs")
+    body = resp.json()
+    assert body == {
+        "ok": True,
+        "command": "runs",
+        "source": "recorded",
+        "available": False,
+        "text": "",
+    }
+
+
+def test_aws_views_leave_the_session_files_and_the_model_alone(data, tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "RUNS_DIR", fakes.materialize_runs(tmp_path / "runs"))
+    spy, live = SpyAdapter(), FakeLive()
+    inv, client = make(data, tmp_path, adapter=spy, live=live)
+    sid = new_session(client)
+    turn(client, sid)
+    before = session_file(inv, sid).read_bytes()
+    calls = len(spy.seen)
+    for path in ("status?confirm=1", "runs", "cost"):
+        assert aws(client, path).status_code == 200
+    assert live.calls == 1
+    assert session_file(inv, sid).read_bytes() == before
+    assert len(spy.seen) == calls
+    turn(client, sid, message="and now?")
+    assert MARKER not in json.dumps(spy.seen)
+    assert MARKER not in session_file(inv, sid).read_text()
+
+
+def test_a_live_record_is_not_in_the_model_history():
+    records = [
+        {"t": "user", "turn": 1, "text": "first"},
+        {"t": "turn_done", "turn": 1},
+        {"t": "user", "turn": 2, "text": "second", "source": "live"},
+        {"t": "assistant", "turn": 2, "text": MARKER, "tool_calls": [], "source": "live"},
+        {"t": "turn_done", "turn": 2},
+    ]
+    shown = [m["text"] for m in loop.history(records, 2) if "text" in m]
+    assert shown == ["first"]
+
+
+def test_a_built_investigator_with_a_live_reader_reaches_the_aws_route(data, tmp_path):
+    live = FakeLive()
+    inv = inv_app.build(tmp_path / "state", live=live)
+    token = (tmp_path / "state" / store.TOKEN_FILE).read_text()
+    app = server.create_app(PORT, data=data, dist=tmp_path / "no-dist", investigator=inv)
+    client = TestClient(app, base_url=BASE, raise_server_exceptions=False)
+    resp = aws(client, "status?confirm=1", headers={schema.TOKEN_HEADER: token})
+    assert resp.status_code == 200
+    assert (resp.json()["source"], resp.json()["available"]) == ("live", True)
+    assert live.calls == 1
+
+
+def test_a_live_reader_that_is_unavailable_gives_no_text(data, tmp_path):
+    live = FakeLive(answer={"available": False})
+    _, client = make(data, tmp_path, live=live)
+    resp = aws(client, "status?confirm=1")
+    assert resp.status_code == 200
+    assert resp.json() == {
+        "ok": True,
+        "command": "status",
+        "source": "live",
+        "available": False,
+        "text": "",
+    }
+    assert live.calls == 1
+
+
+@pytest.mark.parametrize("path", ["runs?confirm=1", "cost?x=1", "cost?confirm=0"])
+def test_a_recorded_view_with_a_query_is_400_and_reads_nothing(data, tmp_path, path):
+    live = FakeLive()
+    _, client = make(data, tmp_path, live=live)
+    resp = aws(client, path)
+    assert resp.status_code == 400
+    assert TOKEN not in resp.text
+    assert live.calls == 0
+
+
+class Reply:
+    def __init__(self, body):
+        self.body = body
+
+
+def test_a_recorded_view_whose_dispatch_fails_gives_no_text(data, tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "RUNS_DIR", fakes.materialize_runs(tmp_path / "runs"))
+    monkeypatch.setattr(
+        inv_app.console_api,
+        "dispatch",
+        lambda argv, sources, now=None: Reply({"ok": False, "error": "unavailable"}),
+    )
+    _, client = make(data, tmp_path, live=FakeLive())
+    resp = aws(client, "cost")
+    assert resp.status_code == 200
+    assert resp.json() == {
+        "ok": True,
+        "command": "cost",
+        "source": "recorded",
+        "available": False,
+        "text": "",
+    }

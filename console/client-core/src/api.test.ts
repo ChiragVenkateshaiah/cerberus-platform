@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { ApiError, ConfigError, InputError, NetworkError, ProtocolError } from "./errors";
 import { createApi, type FetchLike } from "./api";
-import type { StreamEvent } from "./api-schema.gen";
+import type { AwsView, StreamEvent } from "./api-schema.gen";
 
 const TOKEN = "0123456789abcdef".repeat(4); // 64 hex characters, as the server writes it
 const BASE = "http://127.0.0.1:8765";
@@ -210,7 +210,7 @@ test("the session list, history, cancel and delete calls send the token in one h
   const api = createApi({ baseUrl: BASE, token: TOKEN, fetch });
   await api.listSessions();
   await api.getHistory(SID, { offset: 5, limit: 10 });
-  await api.cancelTurn(SID);
+  await api.cancelTurn(SID, 1);
   await api.deleteSession(SID);
   expect(calls.map((c) => c.url)).toEqual([
     `${BASE}/api/inv/sessions?limit=20`,
@@ -223,7 +223,7 @@ test("the session list, history, cancel and delete calls send the token in one h
     expect((call.init.headers as Record<string, string>)["X-Cerberus-Token"]).toBe(TOKEN);
   }
   expect(calls.slice(2).map((c) => c.init.method)).toEqual(["POST", "POST"]);
-  expect(calls[2].init.body).toBe("{}");
+  expect(calls[2].init.body).toBe('{"turn":1}');
 });
 
 test("the list and history bounds and the session id are checked before any request", async () => {
@@ -232,7 +232,9 @@ test("the list and history bounds and the session id are checked before any requ
   for (const limit of [0, 51, 1.5]) await expect(api.listSessions(limit)).rejects.toBeInstanceOf(InputError);
   await expect(api.getHistory(SID, { offset: -1 })).rejects.toBeInstanceOf(InputError);
   await expect(api.getHistory(SID, { limit: 0 })).rejects.toBeInstanceOf(InputError);
-  await expect(api.cancelTurn("../etc")).rejects.toBeInstanceOf(InputError);
+  await expect(api.cancelTurn("../etc", 1)).rejects.toBeInstanceOf(InputError);
+  await expect(api.cancelTurn(SID, 1.5)).rejects.toBeInstanceOf(InputError);
+  await expect(api.cancelTurn(SID, "1" as unknown as number)).rejects.toBeInstanceOf(InputError);
   await expect(api.deleteSession("A".repeat(32))).rejects.toBeInstanceOf(InputError);
   expect(calls).toHaveLength(0);
 });
@@ -240,8 +242,30 @@ test("the list and history bounds and the session id are checked before any requ
 test("a cancel with no turn running is a typed error", async () => {
   const { fetch } = fake(() => json(409, { ok: false, error: "not_running", text: "No turn is running." }));
   const api = createApi({ baseUrl: BASE, token: TOKEN, fetch });
-  const error = await api.cancelTurn(SID).catch((e: unknown) => e);
+  const error = await api.cancelTurn(SID, 2).catch((e: unknown) => e);
   expect(error).toBeInstanceOf(ApiError);
   expect((error as ApiError).code).toBe("not_running");
 });
 
+test("aws sends the view route, and confirm only with status (ADR 0041 D3)", async () => {
+  const view: AwsView = { ok: true, command: "runs", source: "recorded", available: true, text: "runs: 4" };
+  const { fetch, calls } = fake(() => json(200, view));
+  const api = createApi({ baseUrl: BASE, token: TOKEN, fetch });
+  const runs = await api.aws("runs");
+  await api.aws("status", true);
+  expect(runs).toEqual(view);
+  expect(calls.map((c) => c.url)).toEqual([`${BASE}/api/inv/aws/runs`, `${BASE}/api/inv/aws/status?confirm=1`]);
+  for (const call of calls) {
+    expect(call.init.method).toBe("GET");
+    expect(call.url).not.toContain(TOKEN);
+    expect((call.init.headers as Record<string, string>)["X-Cerberus-Token"]).toBe(TOKEN);
+  }
+});
+
+test("aws refuses an unknown command and confirm on a recorded view, before any call", async () => {
+  const { fetch, calls } = fake(() => json(200, {}));
+  const api = createApi({ baseUrl: BASE, token: TOKEN, fetch });
+  await expect(api.aws("nope" as unknown as "runs")).rejects.toBeInstanceOf(InputError);
+  await expect(api.aws("runs", true)).rejects.toBeInstanceOf(InputError);
+  expect(calls).toHaveLength(0);
+});

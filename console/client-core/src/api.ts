@@ -3,6 +3,7 @@ import {
   SCHEMAS,
   type CancelAccepted,
   type Deleted,
+  type AwsView,
   type ErrorBody,
   type HistoryPage,
   type ModelList,
@@ -25,6 +26,8 @@ const MODEL_MAX = 64;
 export const MAX_PAGE = 50;
 const MAX_OFFSET = 100000;
 const SESSION_ID = /^[0-9a-f]{32}$/;
+/** ADR 0041 D3: the AWS views. `status` is live (one read, with confirm); `runs` and `cost` are recorded. */
+export const AWS_COMMANDS = ["status", "runs", "cost"] as const;
 const SEQ = /^[0-9]{1,9}$/;
 // The server binds 127.0.0.1 only. "localhost" may resolve to ::1, where another process can
 // listen, so it is accepted as a spelling and the request still goes to 127.0.0.1.
@@ -70,10 +73,12 @@ export interface Api {
   listSessions(limit?: number, signal?: AbortSignal): Promise<SessionList>;
   /** One page of a stored session. Its text is masked by the server. */
   getHistory(sessionId: string, options?: HistoryOptions): Promise<HistoryPage>;
-  /** Stop the running turn. The turn then ends on the stream with turn_failed (cancelled). */
-  cancelTurn(sessionId: string, signal?: AbortSignal): Promise<CancelAccepted>;
+  /** Stop the running turn `turn`. The turn then ends on the stream with turn_failed (cancelled). Another turn is refused (409). */
+  cancelTurn(sessionId: string, turn: number, signal?: AbortSignal): Promise<CancelAccepted>;
   /** Delete the session file. The server refuses while a turn or a stream runs. */
   deleteSession(sessionId: string, signal?: AbortSignal): Promise<Deleted>;
+  /** One AWS view (ADR 0041 D3). `confirm` is sent only with status, and it is the one live read. */
+  aws(command: (typeof AWS_COMMANDS)[number], confirm?: boolean, signal?: AbortSignal): Promise<AwsView>;
 }
 
 function checkToken(token: unknown): string {
@@ -176,11 +181,21 @@ export function createApi(options: ClientOptions): Api {
   });
 
   async function send(
-    init: { method: string; route: keyof typeof OPERATIONS; sessionId?: string; query?: string; body?: unknown },
+    init: {
+      method: string;
+      route: keyof typeof OPERATIONS;
+      sessionId?: string;
+      command?: string;
+      query?: string;
+      body?: unknown;
+    },
     accept: string,
     signal?: AbortSignal,
   ): Promise<Response> {
-    const path = OPERATIONS[init.route].path.replace("{session_id}", init.sessionId ?? "") + (init.query ?? "");
+    const path =
+      OPERATIONS[init.route].path
+        .replace("{session_id}", init.sessionId ?? "")
+        .replace("{command}", init.command ?? "") + (init.query ?? "");
     const extra: Record<string, string> = { Accept: accept };
     let body: string | undefined;
     if (init.body !== undefined) {
@@ -266,10 +281,12 @@ export function createApi(options: ClientOptions): Api {
       );
     },
 
-    async cancelTurn(sessionId, signal) {
+    async cancelTurn(sessionId, turn, signal) {
       const id = checkSession(sessionId);
+      const body = { turn };
+      if (violation(SCHEMAS.CancelRequest, body) !== null) throw new InputError("The turn is not valid.");
       return json<CancelAccepted>(
-        { method: "POST", route: "cancelTurn", sessionId: id, body: {} },
+        { method: "POST", route: "cancelTurn", sessionId: id, body },
         202,
         "CancelAccepted",
         signal,
@@ -279,6 +296,13 @@ export function createApi(options: ClientOptions): Api {
     async deleteSession(sessionId, signal) {
       const id = checkSession(sessionId);
       return json<Deleted>({ method: "POST", route: "deleteSession", sessionId: id, body: {} }, 200, "Deleted", signal);
+    },
+
+    async aws(command, confirm = false, signal) {
+      if (!(AWS_COMMANDS as readonly string[]).includes(command)) throw new InputError("The command is not valid.");
+      if (confirm && command !== "status") throw new InputError("Only status takes confirm.");
+      const query = confirm ? "?confirm=1" : "";
+      return json<AwsView>({ method: "GET", route: "awsView", command, query }, 200, "AwsView", signal);
     },
 
     async streamEvents(sessionId, handlers, options = {}) {
