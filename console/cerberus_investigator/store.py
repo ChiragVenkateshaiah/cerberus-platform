@@ -3,7 +3,7 @@
 One session is one JSONL file, `sessions/<32 hex>.jsonl`: directory 0700, files 0600, no
 symlink followed. The server is the only writer, so a client cannot forge a tool result.
 Files older than 24 hours are deleted at start-up and on access; no daemon runs.
-Masking before the write is step 21.11b: until then the text must be synthetic.
+Text is masked before the write (`loop.bounded`, step 21.11b).
 """
 
 import json

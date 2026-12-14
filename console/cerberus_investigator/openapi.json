@@ -268,6 +268,7 @@
               "model_unavailable",
               "tool_limit",
               "call_limit",
+              "context_limit",
               "internal"
             ],
             "title": "Reason",

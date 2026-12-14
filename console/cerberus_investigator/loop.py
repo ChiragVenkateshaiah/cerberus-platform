@@ -3,17 +3,19 @@
 Limits (ADR 0035 D3, unchanged by ADR 0039): 12 model calls a session, 3 tool calls a turn,
 1024 output tokens a model call, a 4 KB message. Money caps and the kill switch belong to the
 `cerberus_core` ledger (step 20.2); the fake model costs nothing. Masking, the 12,000-token
-input budget, delimiters and compaction are step 21.11b.
+input budget, delimiters, compaction and the current turn's budget are in `context` (step 21.11b).
 
 Everything the model or a tool returns is untrusted: it is sanitised and bounded before it is
 written or sent. A limit or a fault fails the turn with fixed text.
 """
 
 import logging
+import string
 
 from cerberus_agents.tools import build_registry
 
 from cerberus_console import sanitize
+from cerberus_investigator import context
 from cerberus_investigator.adapter import ModelTurn
 from cerberus_investigator.prompt import PROMPT
 
@@ -26,22 +28,51 @@ MAX_OUTPUT_TOKENS = 1024
 MAX_ANSWER_CHARS = 4 * MAX_OUTPUT_TOKENS
 MAX_TOOL_BYTES = 16 * 1024
 MAX_ARGUMENTS = 4
+# What an account id, a token, a UUID or a `key=value` can consist of.
+_VALUE_CHARS = string.ascii_letters + string.digits + "_.=%+/-"
 
 FAILURES = {
     "model_unavailable": "The model did not answer.",
     "tool_limit": "The turn asked for too many tool calls.",
     "call_limit": "This session has used all of its model calls.",
+    "context_limit": "The context is too large for one model call. Start a new session.",
     "internal": "The turn failed.",
 }
 
 
 def bounded(text: str, cap: int) -> tuple[str, bool]:
-    """Printable ASCII and newline only, at most `cap` characters; and whether it was cut."""
+    """Printable ASCII, masked, at most `cap` characters; and whether it was cut."""
     text = text if isinstance(text, str) else ""
-    clean = sanitize.clean_str(text, cap=len(text) * 2 + 8)
+    clean = context.mask(sanitize.clean_str(text, cap=len(text) * 2 + 8))
     if len(clean) <= cap:
         return clean, False
+    if cap <= len(sanitize.TRUNCATED) + 1:
+        return "", True
     return clean[: cap - len(sanitize.TRUNCATED) - 1] + "\n" + sanitize.TRUNCATED, True
+
+
+def _drop_cut_tail(text: str) -> str:
+    """The registry cuts long output before anything is masked, so a value at the cut can be
+    left half, which no redaction rule matches. Drop the unfinished value before the marker."""
+    marker = "\n" + sanitize.TRUNCATED
+    if not isinstance(text, str) or not text.endswith(marker):
+        return text
+    return text[: -len(marker)].rstrip(_VALUE_CHARS) + marker
+
+
+def _within(text: str, room: int) -> tuple[str, bool]:
+    """`bounded` to 16 KiB, then to `room` as the input estimate counts it (JSON escapes)."""
+    cap = min(MAX_TOOL_BYTES, room)
+    output, cut = bounded(text, cap)
+    while cap and context.encoded_len(output) > room:
+        cap = max(0, cap - (context.encoded_len(output) - room))
+        output, cut = bounded(text, cap)
+    return output, cut
+
+
+def _argument(value: str, cap: int) -> str:
+    """Masked first and cut second: a cut first can leave half a value that no rule matches."""
+    return bounded(value, cap)[0] if len(value) <= MAX_TOOL_BYTES else "?"
 
 
 def _arguments(raw) -> dict:
@@ -50,8 +81,7 @@ def _arguments(raw) -> dict:
         return {}
     items = list(raw.items())[:MAX_ARGUMENTS]
     return {
-        bounded(str(k)[:64], 64)[0]: bounded(v[:200] if isinstance(v, str) else "?", 200)[0]
-        for k, v in items
+        _argument(str(k), 64): _argument(v if isinstance(v, str) else "?", 200) for k, v in items
     }
 
 
@@ -82,17 +112,25 @@ def _run(store, session_id, turn, adapter, registry, emit) -> dict:
     tools = registry.list_tools()
     names = {t["name"] for t in tools}
     used = calls_this_turn = 0  # every pass but the last uses a tool call, so the loop ends
+    spent = 0  # characters of this turn's tool outputs stored so far (a turn starts at zero)
     while True:
         records = store.records(session_id)
         if records is None:
             return _failed("internal")
         if model_calls(records) >= MAX_MODEL_CALLS:
             return _failed("call_limit")
+        current = {
+            r.get("id") for r in records if r.get("t") == "tool_result" and r.get("turn") == turn
+        }
+        try:
+            model_input = context.fit(PROMPT, history(records, turn), current, tools)
+        except context.ContextLimit:
+            return _failed("context_limit")
         # Recorded before the call, so a failed call still counts.
         store.append(session_id, {"t": "model_call", "turn": turn})
         calls_this_turn += 1
         try:
-            answer = adapter.complete(PROMPT, history(records, turn), tools, MAX_OUTPUT_TOKENS)
+            answer = adapter.complete(PROMPT, model_input, tools, MAX_OUTPUT_TOKENS)
             if not isinstance(answer, ModelTurn):
                 raise TypeError
             requested = list(answer.tool_calls)
@@ -130,7 +168,10 @@ def _run(store, session_id, turn, adapter, registry, emit) -> dict:
             # The registry gets the model's own arguments and checks them.
             result = registry.call(asked.name, asked.arguments)
             ok = result.get("ok") is True
-            output, cut = bounded(result.get("text", ""), MAX_TOOL_BYTES)
+            # The room left in this turn caps each output, so two full results still fit.
+            room = context.TURN_TOOL_CHARS - spent
+            output, cut = _within(context.escape(_drop_cut_tail(result.get("text", ""))), room)
+            spent += context.encoded_len(output)
             store.append(
                 session_id,
                 {

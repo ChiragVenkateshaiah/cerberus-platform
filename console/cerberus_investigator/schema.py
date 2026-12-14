@@ -98,7 +98,7 @@ class TurnDone(_Event):
 
 class TurnFailed(_Event):
     type: Literal["turn_failed"]
-    reason: Literal["model_unavailable", "tool_limit", "call_limit", "internal"]
+    reason: Literal["model_unavailable", "tool_limit", "call_limit", "context_limit", "internal"]
     text: str
 
 
