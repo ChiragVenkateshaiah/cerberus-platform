@@ -3192,7 +3192,16 @@
           "0041"
         ],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 329,
+            "pending": true
+          },
+          {
+            "number": 331,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -3201,7 +3210,7 @@
       "id": "21.12",
       "phase": 21,
       "title": "ADR 0040 to 0042: SolidJS front end, terminal client first, desktop and Rust later (3 h; Accepted 2026-12-13 as designs) Plan…",
-      "checked": false,
+      "checked": true,
       "links": {
         "adr": [
           "0040"
@@ -3209,7 +3218,12 @@
         "plan": [
           "docs/plans/2026-12-13-frontend-solid-tui.md"
         ],
-        "pr": [],
+        "pr": [
+          {
+            "number": 328,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -3218,13 +3232,18 @@
       "id": "21.13",
       "phase": 21,
       "title": "Bun workspace and supply-chain CI: frozen lockfile, no install scripts, registry check, audit (3 h; ADR 0040)",
-      "checked": false,
+      "checked": true,
       "links": {
         "adr": [
           "0040"
         ],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 330,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -3233,13 +3252,19 @@
       "id": "21.14",
       "phase": 21,
       "title": "`client-core`: types from the OpenAPI file, SSE event reducer, Solid stores (4 h; ADR 0040)",
-      "checked": false,
+      "checked": true,
       "links": {
         "adr": [
+          "0039",
           "0040"
         ],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 333,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
