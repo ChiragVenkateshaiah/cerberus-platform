@@ -1,13 +1,26 @@
 // The event reducer: a pure function from (state, action) to the next state. It never mutates
 // its input. Model and tool text is data: it is stored as the server sent it and never parsed,
 // rendered as markup or run. The UI shows it as plain text.
-import type { ModelList, StreamEvent } from "./api-schema.gen";
+import type { HistoryPage, ModelList, SessionSummary, StreamEvent } from "./api-schema.gen";
+import { MAX_PAGE } from "./api";
 
 export type Status = "idle" | "running" | "done" | "failed";
 
+/** A listed session, with the key the store reconciles on. */
+export type ListedSession = SessionSummary & { key: string };
+/** One stored item of a history page, with a key for the store. */
+export type HistoryItem = HistoryPage["items"][number] & { key: string };
+
+export interface HistoryView {
+  sessionId: string;
+  total: number;
+  offset: number;
+  items: HistoryItem[];
+}
+
 export interface TimelineEntry {
   key: string; // turn:seq, unique per event; a replayed event is not added twice
-  kind: "started" | "tool_call" | "tool_result" | "answer" | "failed";
+  kind: "started" | "context" | "tool_call" | "tool_result" | "answer" | "failed";
   turn: number;
   seq: number;
   text: string;
@@ -46,13 +59,21 @@ export interface ConsoleState {
   };
   timeline: TimelineEntry[];
   tools: ToolEntry[];
-  /** The server sends a model-call count per turn, and no token count. */
+  /** The server sends a model-call count per turn. Token counts are estimates (ADR 0039 D4). */
   context: {
     lastTurnModelCalls: number;
     modelCalls: number;
     toolResults: number;
     truncatedResults: number;
+    /** Estimated input tokens of the latest model call of the current turn, or null. */
+    lastInputTokens: number | null;
+    /** The input limit the server reports with each estimate, or null before the first call. */
+    limitTokens: number | null;
   };
+  /** The sessions of the last list request. */
+  sessions: ListedSession[];
+  /** The last history page read, or null. */
+  history: HistoryView | null;
   errors: ErrorEntry[];
 }
 
@@ -64,7 +85,10 @@ export type Action =
   // session is dropped and cannot take the place of a new event with the same seq.
   | { type: "stream/event"; event: StreamEvent; sessionId?: string }
   | { type: "stream/malformed"; reason: string }
-  | { type: "api/error"; code: string; text: string };
+  | { type: "api/error"; code: string; text: string }
+  | { type: "sessions/loaded"; sessions: SessionSummary[] }
+  | { type: "history/loaded"; page: HistoryPage }
+  | { type: "session/deleted"; id: string };
 
 /** Bounds for a server that sends without end. The oldest entry is dropped first. */
 export const MAX_TIMELINE = 1000;
@@ -75,7 +99,16 @@ export function initialState(): ConsoleState {
     session: { id: null, model: null, models: [], status: "idle", turn: 0 },
     timeline: [],
     tools: [],
-    context: { lastTurnModelCalls: 0, modelCalls: 0, toolResults: 0, truncatedResults: 0 },
+    context: {
+      lastTurnModelCalls: 0,
+      modelCalls: 0,
+      toolResults: 0,
+      truncatedResults: 0,
+      lastInputTokens: null,
+      limitTokens: null,
+    },
+    sessions: [],
+    history: null,
     errors: [],
   };
 }
@@ -163,13 +196,28 @@ function applyEvent(state: ConsoleState, event: StreamEvent): ConsoleState {
           modelCalls: state.context.modelCalls + event.model_calls,
         },
       };
+    case "context":
+      return {
+        ...state,
+        timeline: place(state.timeline, {
+          ...base,
+          kind: "context",
+          text: `estimate: ${event.input_tokens} of ${event.limit_tokens} input tokens`,
+        }),
+        context: {
+          ...state.context,
+          lastInputTokens: current ? event.input_tokens : state.context.lastInputTokens,
+          limitTokens: event.limit_tokens,
+        },
+      };
     case "turn_failed": {
       const next: ConsoleState = {
         ...state,
         session: session({ status: "failed" }),
         timeline: place(state.timeline, { ...base, kind: "failed", text: event.text }),
       };
-      return addError(next, "turn", event.reason, event.text);
+      // A cancel is what the user asked for, so it is not an error.
+      return event.reason === "cancelled" ? next : addError(next, "turn", event.reason, event.text);
     }
   }
 }
@@ -183,10 +231,16 @@ export function reduce(state: ConsoleState, action: Action): ConsoleState {
       return {
         ...initialState(),
         session: { id: action.id, model: action.model, models: state.session.models, status: "idle", turn: 0 },
+        sessions: state.sessions,
         errors: state.errors,
       };
     case "session/cleared":
-      return { ...initialState(), session: { ...initialState().session, models: state.session.models }, errors: state.errors };
+      return {
+        ...initialState(),
+        session: { ...initialState().session, models: state.session.models },
+        sessions: state.sessions,
+        errors: state.errors,
+      };
     case "stream/event":
       if (action.sessionId !== undefined && action.sessionId !== state.session.id) return state;
       return applyEvent(state, action.event);
@@ -194,5 +248,31 @@ export function reduce(state: ConsoleState, action: Action): ConsoleState {
       return addError(state, "stream", "malformed", action.reason);
     case "api/error":
       return addError(state, "api", action.code, action.text);
+    case "sessions/loaded":
+      return {
+        ...state,
+        sessions: action.sessions.slice(0, MAX_PAGE).map((s) => ({ ...s, key: s.session_id })),
+      };
+    case "history/loaded":
+      return {
+        ...state,
+        history: {
+          sessionId: action.page.session_id,
+          total: action.page.total,
+          offset: action.page.offset,
+          items: action.page.items.slice(0, MAX_PAGE).map((item, i) => ({ ...item, key: `h${action.page.offset + i}` })),
+        },
+      };
+    case "session/deleted": {
+      const current = state.session.id === action.id;
+      return {
+        ...state,
+        sessions: state.sessions.filter((s) => s.session_id !== action.id),
+        history: state.history?.sessionId === action.id ? null : state.history,
+        session: current ? { ...initialState().session, models: state.session.models } : state.session,
+        timeline: current ? [] : state.timeline,
+        tools: current ? [] : state.tools,
+      };
+    }
   }
 }

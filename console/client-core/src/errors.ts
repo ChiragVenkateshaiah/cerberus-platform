@@ -9,6 +9,7 @@ export const ERROR_CODES = [
   "not_found",
   "method_not_allowed",
   "busy",
+  "not_running",
   "session_ended",
   "session_limit",
   "too_large",

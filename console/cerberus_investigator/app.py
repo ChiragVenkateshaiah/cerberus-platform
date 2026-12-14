@@ -31,12 +31,20 @@ STREAM_IDLE_SECONDS = 60.0
 BODY_SECONDS = 10.0
 _POLL_SECONDS = 0.02
 _TERMINAL = ("turn_done", "turn_failed")
+# A stored text shown in a history page is cut to this many characters (about 2 KiB).
+HISTORY_TEXT_CHARS = 2048
+_HISTORY_TYPES = ("user", "model_call", "assistant", "tool_result", "turn_done", "turn_failed")
+_ID = "([0-9a-f]{32})"
 
 _ROUTES = (
     (re.compile(r"/api/inv/models"), "GET", "_models"),
+    (re.compile(r"/api/inv/sessions"), "GET", "_list"),
     (re.compile(r"/api/inv/sessions"), "POST", "_create"),
-    (re.compile(r"/api/inv/sessions/([0-9a-f]{32})/turns"), "POST", "_turn"),
-    (re.compile(r"/api/inv/sessions/([0-9a-f]{32})/events"), "GET", "_events"),
+    (re.compile(rf"/api/inv/sessions/{_ID}/turns"), "POST", "_turn"),
+    (re.compile(rf"/api/inv/sessions/{_ID}/events"), "GET", "_events"),
+    (re.compile(rf"/api/inv/sessions/{_ID}/history"), "GET", "_history"),
+    (re.compile(rf"/api/inv/sessions/{_ID}/cancel"), "POST", "_cancel"),
+    (re.compile(rf"/api/inv/sessions/{_ID}/delete"), "POST", "_delete"),
 )
 
 _TEXT = "That request is not allowed."
@@ -46,6 +54,7 @@ _ERRORS = {
     "not_found": (404, "Not found."),
     "method_not_allowed": (405, "That method is not allowed."),
     "busy": (409, "A turn or a stream is already running."),
+    "not_running": (409, "No turn is running."),
     "session_ended": (409, "This session has used all of its model calls."),
     "session_limit": (409, "There are too many sessions."),
     "too_large": (413, "The request is too large."),
@@ -70,6 +79,74 @@ class _Session:
         self.events: list[dict] = []  # the latest turn only
         self.busy = False
         self.streaming = False
+        self.turn = 0
+        self.cancel = threading.Event()  # set by POST .../cancel; cleared when a turn starts
+
+
+def _ints(scope, spec: dict[str, tuple[int, int, int]]) -> dict[str, int]:
+    """The query string: only the names in `spec`, each once, digits only, within bounds."""
+    values = {name: default for name, (_, _, default) in spec.items()}
+    seen = set()
+    for pair in scope.get("query_string", b"").decode("latin-1").split("&"):
+        if pair == "":
+            continue
+        name, sep, value = pair.partition("=")
+        if not sep or name not in spec or name in seen:
+            raise Refuse("refused")
+        seen.add(name)
+        low, high, _ = spec[name]
+        if not (value.isascii() and value.isdigit() and len(value) <= 6):
+            raise Refuse("refused")
+        if not low <= int(value) <= high:
+            raise Refuse("refused")
+        values[name] = int(value)
+    return values
+
+
+def _text(value) -> str:
+    """A stored text for a page: masked again, printable, cut to the page bound."""
+    return loop.bounded(value if isinstance(value, str) else "", HISTORY_TEXT_CHARS)[0]
+
+
+def _item(record: dict) -> dict | None:
+    """One stored record as a history item. Text is masked again here (ADR 0039 D4)."""
+    kind, turn = record.get("t"), record.get("turn")
+    if kind == "user":
+        return {"kind": kind, "turn": turn, "text": _text(record.get("text"))}
+    if kind == "model_call":
+        if not isinstance(record.get("input_tokens"), int):
+            return None  # written before the token counts existed
+        return {
+            "kind": kind,
+            "turn": turn,
+            "input_tokens": record["input_tokens"],
+            "limit_tokens": record["limit_tokens"],
+            "basis": "estimate",
+        }
+    if kind == "assistant":
+        calls = [
+            {
+                "id": str(c.get("id", "")),
+                "name": str(c.get("name", "")),
+                "arguments": {str(k): _text(str(v)) for k, v in c.get("arguments", {}).items()},
+            }
+            for c in record.get("tool_calls", [])
+        ]
+        return {"kind": kind, "turn": turn, "text": _text(record.get("text")), "tool_calls": calls}
+    if kind == "tool_result":
+        return {
+            "kind": kind,
+            "turn": turn,
+            "id": str(record.get("id", "")),
+            "name": str(record.get("name", "")),
+            "ok": record.get("ok") is True,
+            "text": _text(record.get("text")),
+        }
+    if kind == "turn_done":
+        return {"kind": kind, "turn": turn}
+    if kind == "turn_failed":
+        return {"kind": kind, "turn": turn, "reason": str(record.get("reason", ""))}
+    return None
 
 
 def _wire(body: dict) -> bytes:
@@ -141,14 +218,17 @@ class Investigator:
         try:
             if not self._authorised(scope):
                 raise Refuse("unauthorized")
+            allowed = []
             for pattern, method, name in _ROUTES:
                 match = pattern.fullmatch(scope["path"])
                 if match is None:
                     continue
-                if scope["method"] != method:
-                    raise Refuse("method_not_allowed", allow=method)
-                await getattr(self, name)(scope, receive, tracked, *match.groups())
-                return
+                if scope["method"] == method:
+                    await getattr(self, name)(scope, receive, tracked, *match.groups())
+                    return
+                allowed.append(method)
+            if allowed:
+                raise Refuse("method_not_allowed", allow=", ".join(allowed))
             raise Refuse("not_found")
         except Refuse as exc:
             status, text = _ERRORS[exc.error]
@@ -256,6 +336,8 @@ class Investigator:
             except (OSError, StoreError):
                 raise Refuse("unavailable") from None
             state.busy = True
+            state.turn = turn
+            state.cancel.clear()
             state.events = []
             self._emit(state, turn, {"type": "turn_started", "model": model})
         worker = threading.Thread(
@@ -274,7 +356,7 @@ class Investigator:
         """Add one event. Call with the lock held.
 
         seq is turn * 100 + position, so it keeps rising across a server restart (a turn has
-        at most eight events).
+        at most twelve events: a start, four context counts, three tool pairs and an end).
         """
         seq = turn * 100 + len(state.events) + 1
         state.events.append({**event, "seq": seq, "turn": turn})
@@ -285,11 +367,83 @@ class Investigator:
                 self._emit(state, turn, event)
 
         outcome = loop.run_turn(
-            self.store, session_id, turn, self.adapter, emit, self.registry_factory
+            self.store,
+            session_id,
+            turn,
+            self.adapter,
+            emit,
+            self.registry_factory,
+            cancelled=state.cancel.is_set,
         )
         with self._lock:  # free the session in the same step as the last event
             state.busy = False
             self._emit(state, turn, outcome)
+
+    async def _list(self, scope, receive, send):
+        limit = _ints(scope, {"limit": (1, 50, 20)})["limit"]
+        sessions = []
+        with self._lock:
+            self._purge()
+            for sid, header in self.store.listing()[:limit]:
+                records = self.store.records(sid)
+                if records is None:
+                    continue
+                state = self._sessions.get(sid)
+                sessions.append(
+                    {
+                        "session_id": sid,
+                        "created": int(header["created"]),
+                        "model": header["model"],
+                        "turns": loop.turns(records),
+                        "busy": state is not None and state.busy,
+                    }
+                )
+        await _send_json(send, 200, {"ok": True, "sessions": sessions})
+
+    async def _history(self, scope, receive, send, session_id):
+        page = _ints(scope, {"offset": (0, 100000, 0), "limit": (1, 50, 50)})
+        with self._lock:
+            state, records = self._state(session_id)
+            busy = state.busy
+        items = [i for r in records[1:] if (i := _item(r)) is not None]
+        shown = items[page["offset"] : page["offset"] + page["limit"]]
+        header = records[0]
+        body = {
+            "ok": True,
+            "session_id": session_id,
+            "model": header["model"],
+            "created": int(header["created"]),
+            "busy": busy,
+            "total": len(items),
+            "offset": page["offset"],
+            "items": shown,
+        }
+        await _send_json(send, 200, body)
+
+    async def _cancel(self, scope, receive, send, session_id):
+        await self._body(scope, receive, schema.EmptyRequest)
+        with self._lock:
+            state, _ = self._state(session_id)
+            if not state.busy:
+                raise Refuse("not_running")
+            state.cancel.set()  # the worker checks this at each safe point and ends the turn
+            turn = state.turn
+        await _send_json(send, 202, {"ok": True, "turn": turn})
+
+    async def _delete(self, scope, receive, send, session_id):
+        await self._body(scope, receive, schema.EmptyRequest)
+        with self._lock:
+            state, _ = self._state(session_id)
+            if state.busy or state.streaming:
+                raise Refuse("busy")
+            try:
+                deleted = self.store.delete(session_id)
+            except OSError:
+                raise Refuse("unavailable") from None
+            if not deleted:
+                raise Refuse("not_found")
+            self._sessions.pop(session_id, None)
+        await _send_json(send, 200, {"ok": True, "session_id": session_id})
 
     async def _events(self, scope, receive, send, session_id):
         last = _header(scope, b"last-event-id")

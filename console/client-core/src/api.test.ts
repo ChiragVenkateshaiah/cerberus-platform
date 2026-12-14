@@ -199,3 +199,49 @@ test("no call logs or prints the token, and no error message holds it", async ()
   await api.listModels().catch((e) => e);
   expect(JSON.stringify(logged)).not.toContain(TOKEN);
 });
+
+test("the session list, history, cancel and delete calls send the token in one header only", async () => {
+  const { fetch, calls } = fake((call) => {
+    if (call.url.endsWith("/cancel")) return json(202, { ok: true, turn: 1 });
+    if (call.url.endsWith("/delete")) return json(200, { ok: true, session_id: SID });
+    if (call.url.includes("/history")) return json(200, { ok: true, session_id: SID, model: "fake", created: 1, busy: false, total: 0, offset: 0, items: [] });
+    return json(200, { ok: true, sessions: [] });
+  });
+  const api = createApi({ baseUrl: BASE, token: TOKEN, fetch });
+  await api.listSessions();
+  await api.getHistory(SID, { offset: 5, limit: 10 });
+  await api.cancelTurn(SID);
+  await api.deleteSession(SID);
+  expect(calls.map((c) => c.url)).toEqual([
+    `${BASE}/api/inv/sessions?limit=20`,
+    `${BASE}/api/inv/sessions/${SID}/history?offset=5&limit=10`,
+    `${BASE}/api/inv/sessions/${SID}/cancel`,
+    `${BASE}/api/inv/sessions/${SID}/delete`,
+  ]);
+  for (const call of calls) {
+    expect(call.url).not.toContain(TOKEN);
+    expect((call.init.headers as Record<string, string>)["X-Cerberus-Token"]).toBe(TOKEN);
+  }
+  expect(calls.slice(2).map((c) => c.init.method)).toEqual(["POST", "POST"]);
+  expect(calls[2].init.body).toBe("{}");
+});
+
+test("the list and history bounds and the session id are checked before any request", async () => {
+  const { fetch, calls } = fake(() => json(200, {}));
+  const api = createApi({ baseUrl: BASE, token: TOKEN, fetch });
+  for (const limit of [0, 51, 1.5]) await expect(api.listSessions(limit)).rejects.toBeInstanceOf(InputError);
+  await expect(api.getHistory(SID, { offset: -1 })).rejects.toBeInstanceOf(InputError);
+  await expect(api.getHistory(SID, { limit: 0 })).rejects.toBeInstanceOf(InputError);
+  await expect(api.cancelTurn("../etc")).rejects.toBeInstanceOf(InputError);
+  await expect(api.deleteSession("A".repeat(32))).rejects.toBeInstanceOf(InputError);
+  expect(calls).toHaveLength(0);
+});
+
+test("a cancel with no turn running is a typed error", async () => {
+  const { fetch } = fake(() => json(409, { ok: false, error: "not_running", text: "No turn is running." }));
+  const api = createApi({ baseUrl: BASE, token: TOKEN, fetch });
+  const error = await api.cancelTurn(SID).catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(ApiError);
+  expect((error as ApiError).code).toBe("not_running");
+});
+

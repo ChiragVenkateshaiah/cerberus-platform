@@ -26,16 +26,20 @@ test("the generator refuses an open object", () => {
   expect(() => render(doc)).toThrow(/additionalProperties: false/);
 });
 
-test("the event names are the five the OpenAPI file lists", () => {
-  expect([...EVENT_TYPES].sort()).toEqual(["tool_call", "tool_result", "turn_done", "turn_failed", "turn_started"]);
+test("the event names are the six the OpenAPI file lists", () => {
+  expect([...EVENT_TYPES].sort()).toEqual(["context", "tool_call", "tool_result", "turn_done", "turn_failed", "turn_started"]);
 });
 
-test("the operation table has the four routes, each with its method", () => {
+test("the operation table has the eight routes, each with its method", () => {
   expect(OPERATIONS).toEqual({
     listModels: { method: "GET", path: "/api/inv/models" },
+    listSessions: { method: "GET", path: "/api/inv/sessions" },
     createSession: { method: "POST", path: "/api/inv/sessions" },
     createTurn: { method: "POST", path: "/api/inv/sessions/{session_id}/turns" },
     streamEvents: { method: "GET", path: "/api/inv/sessions/{session_id}/events" },
+    getHistory: { method: "GET", path: "/api/inv/sessions/{session_id}/history" },
+    cancelTurn: { method: "POST", path: "/api/inv/sessions/{session_id}/cancel" },
+    deleteSession: { method: "POST", path: "/api/inv/sessions/{session_id}/delete" },
   });
 });
 

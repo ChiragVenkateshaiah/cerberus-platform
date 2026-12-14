@@ -34,7 +34,14 @@ test("a turn builds the timeline, tool results and context counts in order", () 
   expect(state.session.status).toBe("done");
   expect(state.timeline.map((t) => t.kind)).toEqual(["started", "tool_call", "tool_result", "answer"]);
   expect(state.tools).toHaveLength(1);
-  expect(state.context).toEqual({ lastTurnModelCalls: 2, modelCalls: 2, toolResults: 1, truncatedResults: 1 });
+  expect(state.context).toEqual({
+    lastTurnModelCalls: 2,
+    modelCalls: 2,
+    toolResults: 1,
+    truncatedResults: 1,
+    lastInputTokens: null,
+    limitTokens: null,
+  });
 });
 
 test("model and tool text is stored exactly as sent", () => {
@@ -90,3 +97,75 @@ test("the Solid store applies the reducer and exposes the result", () => {
     dispose();
   });
 });
+
+test("a context event is an estimate of the input, shown with its limit", () => {
+  const state = run([
+    { type: "session/created", id: SID, model: "fake" },
+    { type: "stream/event", sessionId: SID, event: event({ seq: 101, turn: 1, type: "turn_started", model: "fake" }) },
+    {
+      type: "stream/event",
+      sessionId: SID,
+      event: event({ seq: 102, turn: 1, type: "context", input_tokens: 812, limit_tokens: 12000, basis: "estimate" }),
+    },
+  ]);
+  expect(state.timeline.map((t) => t.kind)).toEqual(["started", "context"]);
+  expect(state.timeline[1].text).toBe("estimate: 812 of 12000 input tokens");
+  expect(state.context.lastInputTokens).toBe(812);
+  expect(state.context.limitTokens).toBe(12000);
+});
+
+test("a cancelled turn ends as failed text but is not an error", () => {
+  const state = run([
+    { type: "session/created", id: SID, model: "fake" },
+    { type: "stream/event", sessionId: SID, event: event({ seq: 101, turn: 1, type: "turn_started", model: "fake" }) },
+    {
+      type: "stream/event",
+      sessionId: SID,
+      event: event({ seq: 102, turn: 1, type: "turn_failed", reason: "cancelled", text: "The turn was cancelled." }),
+    },
+  ]);
+  expect(state.session.status).toBe("failed");
+  expect(state.timeline.at(-1)?.kind).toBe("failed");
+  expect(state.errors).toEqual([]);
+});
+
+test("the session list and one history page are stored as data, keyed for the store", () => {
+  const sid = SID;
+  const state = run([
+    { type: "sessions/loaded", sessions: [{ session_id: sid, created: 1, model: "fake", turns: 1, busy: false }] },
+    {
+      type: "history/loaded",
+      page: {
+        ok: true,
+        session_id: sid,
+        model: "fake",
+        created: 1,
+        busy: false,
+        total: 1,
+        offset: 0,
+        items: [{ kind: "user", turn: 1, text: HOSTILE }],
+      },
+    },
+  ]);
+  expect(state.sessions).toEqual([{ session_id: sid, created: 1, model: "fake", turns: 1, busy: false, key: sid }]);
+  expect(state.history?.items).toEqual([{ kind: "user", turn: 1, text: HOSTILE, key: "h0" }]);
+});
+
+test("deleting the current session clears its view and keeps the other sessions listed", () => {
+  const other = "f".repeat(32);
+  const state = run([
+    {
+      type: "sessions/loaded",
+      sessions: [
+        { session_id: SID, created: 2, model: "fake", turns: 1, busy: false },
+        { session_id: other, created: 1, model: "fake", turns: 0, busy: false },
+      ],
+    },
+    { type: "session/created", id: SID, model: "fake" },
+    { type: "session/deleted", id: SID },
+  ]);
+  expect(state.session.id).toBeNull();
+  expect(state.timeline).toEqual([]);
+  expect(state.sessions.map((s) => s.session_id)).toEqual([other]);
+});
+

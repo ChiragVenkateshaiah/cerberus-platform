@@ -27,6 +27,10 @@ class SessionRequest(_Shape):
     model: str = Field(default=None, max_length=64)
 
 
+class EmptyRequest(_Shape):
+    """A POST with no fields. The body must still be JSON: `{}`."""
+
+
 class TurnRequest(_Shape):
     message: str = Field(
         min_length=1,
@@ -45,6 +49,99 @@ class SessionCreated(_Shape):
 class TurnAccepted(_Shape):
     ok: Literal[True]
     turn: int
+
+
+class SessionSummary(_Shape):
+    session_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    created: int
+    model: str
+    turns: int
+    busy: bool
+
+
+class SessionList(_Shape):
+    ok: Literal[True]
+    sessions: list[SessionSummary]
+
+
+class ToolCallRecord(_Shape):
+    id: str
+    name: str
+    arguments: dict[str, str]
+
+
+class HistoryUser(_Shape):
+    kind: Literal["user"]
+    turn: int
+    text: str
+
+
+class HistoryModelCall(_Shape):
+    kind: Literal["model_call"]
+    turn: int
+    input_tokens: int
+    limit_tokens: int
+    basis: Literal["estimate"]
+
+
+class HistoryAssistant(_Shape):
+    kind: Literal["assistant"]
+    turn: int
+    text: str
+    tool_calls: list[ToolCallRecord]
+
+
+class HistoryToolResult(_Shape):
+    kind: Literal["tool_result"]
+    turn: int
+    id: str
+    name: str
+    ok: bool
+    text: str
+
+
+class HistoryTurnDone(_Shape):
+    kind: Literal["turn_done"]
+    turn: int
+
+
+class HistoryTurnFailed(_Shape):
+    kind: Literal["turn_failed"]
+    turn: int
+    reason: str
+
+
+HISTORY_ITEMS = (
+    HistoryUser,
+    HistoryModelCall,
+    HistoryAssistant,
+    HistoryToolResult,
+    HistoryTurnDone,
+    HistoryTurnFailed,
+)
+
+
+class HistoryPage(_Shape):
+    """One page of a stored session. Text is masked; `items` is set in `document()`."""
+
+    ok: Literal[True]
+    session_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    model: str
+    created: int
+    busy: bool
+    total: int
+    offset: int
+    items: list[dict]
+
+
+class CancelAccepted(_Shape):
+    ok: Literal[True]
+    turn: int
+
+
+class Deleted(_Shape):
+    ok: Literal[True]
+    session_id: str = Field(pattern=r"^[0-9a-f]{32}$")
 
 
 class Model(_Shape):
@@ -98,13 +195,34 @@ class TurnDone(_Event):
 
 class TurnFailed(_Event):
     type: Literal["turn_failed"]
-    reason: Literal["model_unavailable", "tool_limit", "call_limit", "context_limit", "internal"]
+    reason: Literal[
+        "model_unavailable", "tool_limit", "call_limit", "context_limit", "cancelled", "internal"
+    ]
     text: str
 
 
-EVENTS = (TurnStarted, ToolCallEvent, ToolResultEvent, TurnDone, TurnFailed)
-_REQUESTS = (SessionRequest, TurnRequest)
-_ANSWERS = (SessionCreated, TurnAccepted, ModelList, Error)
+class ContextEvent(_Event):
+    """Sent before each model call. The count is an estimate (ADR 0039 D4), not a billed usage."""
+
+    type: Literal["context"]
+    input_tokens: int
+    limit_tokens: int
+    basis: Literal["estimate"]
+
+
+EVENTS = (TurnStarted, ContextEvent, ToolCallEvent, ToolResultEvent, TurnDone, TurnFailed)
+_REQUESTS = (SessionRequest, TurnRequest, EmptyRequest)
+_ANSWERS = (
+    SessionCreated,
+    TurnAccepted,
+    ModelList,
+    Error,
+    SessionList,
+    HistoryPage,
+    CancelAccepted,
+    Deleted,
+    *HISTORY_ITEMS,
+)
 
 
 def _ref(model) -> dict:
@@ -113,6 +231,16 @@ def _ref(model) -> dict:
 
 def _json(model, description: str) -> dict:
     return {"description": description, "content": {"application/json": {"schema": _ref(model)}}}
+
+
+def _query(name: str, description: str, low: int, high: int) -> dict:
+    return {
+        "name": name,
+        "in": "query",
+        "required": False,
+        "description": description,
+        "schema": {"type": "integer", "minimum": low, "maximum": high},
+    }
 
 
 def _operation(name, summary, ok_status, ok, errors, body=None) -> dict:
@@ -131,6 +259,15 @@ def document() -> dict:
         [(m, "validation") for m in (*_REQUESTS, *_ANSWERS, *EVENTS)],
         ref_template="#/components/schemas/{model}",
     )
+    # The history items are a union on `kind`. Pydantic cannot emit the discriminator the
+    # generator reads, so the array is written here.
+    defs["$defs"]["HistoryPage"]["properties"]["items"] = {
+        "type": "array",
+        "items": {
+            "oneOf": [_ref(m) for m in HISTORY_ITEMS],
+            "discriminator": {"propertyName": "kind"},
+        },
+    }
     session = {
         "name": "session_id",
         "in": "path",
@@ -185,6 +322,42 @@ def document() -> dict:
     models = _operation(
         "listModels", "The offered models.", "200", _json(ModelList, "Models."), common
     )
+    sessions = _operation(
+        "listSessions",
+        "Stored sessions, newest first. A bounded page; text is not included.",
+        "200",
+        _json(SessionList, "Sessions."),
+        common,
+    )
+    sessions["parameters"] = [_query("limit", "Sessions per page, 1 to 50 (default 20).", 1, 50)]
+    history = _operation(
+        "getHistory",
+        "One stored session: its masked turns, a bounded page at a time.",
+        "200",
+        _json(HistoryPage, "One page."),
+        {**common, 404: "No session."},
+    )
+    history["parameters"] = [
+        session,
+        _query("offset", "Items to skip, 0 to 100000 (default 0).", 0, 100000),
+        _query("limit", "Items per page, 1 to 50 (default 50).", 1, 50),
+    ]
+    cancel = _operation(
+        "cancelTurn",
+        "Stop the running turn. It ends with turn_failed (cancelled). The session stays usable.",
+        "202",
+        _json(CancelAccepted, "Cancel requested."),
+        {**post, 404: "No session.", 409: "No turn running.", 503: "Not available."},
+        _ref(EmptyRequest),
+    )
+    delete = _operation(
+        "deleteSession",
+        "Delete one session file. Refused while a turn or a stream runs.",
+        "200",
+        _json(Deleted, "Deleted."),
+        {**post, 404: "No session.", 409: "Turn or stream running."},
+        _ref(EmptyRequest),
+    )
     return {
         "openapi": "3.1.0",
         "info": {
@@ -195,9 +368,12 @@ def document() -> dict:
         "security": [{"token": []}],
         "paths": {
             "/api/inv/models": {"get": models},
-            "/api/inv/sessions": {"post": created},
+            "/api/inv/sessions": {"get": sessions, "post": created},
             "/api/inv/sessions/{session_id}/turns": {"parameters": [session], "post": turn},
             "/api/inv/sessions/{session_id}/events": {"parameters": [session], "get": events},
+            "/api/inv/sessions/{session_id}/history": {"parameters": [session], "get": history},
+            "/api/inv/sessions/{session_id}/cancel": {"parameters": [session], "post": cancel},
+            "/api/inv/sessions/{session_id}/delete": {"parameters": [session], "post": delete},
         },
         "components": {
             "securitySchemes": {"token": {"type": "apiKey", "in": "header", "name": TOKEN_HEADER}},

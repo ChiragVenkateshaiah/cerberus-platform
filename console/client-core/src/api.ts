@@ -1,9 +1,13 @@
 import {
   OPERATIONS,
   SCHEMAS,
+  type CancelAccepted,
+  type Deleted,
   type ErrorBody,
+  type HistoryPage,
   type ModelList,
   type SessionCreated,
+  type SessionList,
   type StreamEvent,
   type TurnAccepted,
 } from "./api-schema.gen";
@@ -17,6 +21,9 @@ export const TOKEN_HEADER = "X-Cerberus-Token";
 /** ADR 0039 D2: at most 4096 bytes of UTF-8 in one message. */
 export const MAX_MESSAGE_BYTES = 4096;
 const MODEL_MAX = 64;
+/** ADR 0039 D2 bounds of the list and history pages. The server refuses anything outside them. */
+export const MAX_PAGE = 50;
+const MAX_OFFSET = 100000;
 const SESSION_ID = /^[0-9a-f]{32}$/;
 const SEQ = /^[0-9]{1,9}$/;
 // The server binds 127.0.0.1 only. "localhost" may resolve to ::1, where another process can
@@ -42,6 +49,14 @@ export interface StreamHandlers {
   onMalformed?(reason: string): void;
 }
 
+export interface HistoryOptions {
+  /** Items to skip, 0 to 100000. */
+  offset?: number;
+  /** Items per page, 1 to 50. */
+  limit?: number;
+  signal?: AbortSignal;
+}
+
 export interface Api {
   listModels(signal?: AbortSignal): Promise<ModelList>;
   createSession(model?: string, signal?: AbortSignal): Promise<SessionCreated>;
@@ -51,6 +66,14 @@ export interface Api {
     handlers: StreamHandlers,
     options?: { lastEventId?: number; signal?: AbortSignal },
   ): Promise<void>;
+  /** Sessions, newest first. `limit` is 1 to 50 (default 20). Text is not included. */
+  listSessions(limit?: number, signal?: AbortSignal): Promise<SessionList>;
+  /** One page of a stored session. Its text is masked by the server. */
+  getHistory(sessionId: string, options?: HistoryOptions): Promise<HistoryPage>;
+  /** Stop the running turn. The turn then ends on the stream with turn_failed (cancelled). */
+  cancelTurn(sessionId: string, signal?: AbortSignal): Promise<CancelAccepted>;
+  /** Delete the session file. The server refuses while a turn or a stream runs. */
+  deleteSession(sessionId: string, signal?: AbortSignal): Promise<Deleted>;
 }
 
 function checkToken(token: unknown): string {
@@ -86,6 +109,13 @@ function checkMessage(message: unknown): string {
   const bytes = new TextEncoder().encode(message).byteLength;
   if (bytes < 1 || bytes > MAX_MESSAGE_BYTES) throw new InputError("The message is empty or too long.");
   return message;
+}
+
+function checkInt(value: unknown, low: number, high: number, what: string): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < low || value > high) {
+    throw new InputError(`The ${what} is not valid.`);
+  }
+  return value;
 }
 
 function checkModel(model: unknown): string | undefined {
@@ -146,11 +176,11 @@ export function createApi(options: ClientOptions): Api {
   });
 
   async function send(
-    init: { method: string; route: keyof typeof OPERATIONS; sessionId?: string; body?: unknown },
+    init: { method: string; route: keyof typeof OPERATIONS; sessionId?: string; query?: string; body?: unknown },
     accept: string,
     signal?: AbortSignal,
   ): Promise<Response> {
-    const path = OPERATIONS[init.route].path.replace("{session_id}", init.sessionId ?? "");
+    const path = OPERATIONS[init.route].path.replace("{session_id}", init.sessionId ?? "") + (init.query ?? "");
     const extra: Record<string, string> = { Accept: accept };
     let body: string | undefined;
     if (init.body !== undefined) {
@@ -217,6 +247,38 @@ export function createApi(options: ClientOptions): Api {
         "TurnAccepted",
         signal,
       );
+    },
+
+    async listSessions(limit, signal) {
+      const query = `?limit=${limit === undefined ? 20 : checkInt(limit, 1, MAX_PAGE, "limit")}`;
+      return json<SessionList>({ method: "GET", route: "listSessions", query }, 200, "SessionList", signal);
+    },
+
+    async getHistory(sessionId, options = {}) {
+      const id = checkSession(sessionId);
+      const offset = checkInt(options.offset ?? 0, 0, MAX_OFFSET, "offset");
+      const limit = checkInt(options.limit ?? MAX_PAGE, 1, MAX_PAGE, "limit");
+      return json<HistoryPage>(
+        { method: "GET", route: "getHistory", sessionId: id, query: `?offset=${offset}&limit=${limit}` },
+        200,
+        "HistoryPage",
+        options.signal,
+      );
+    },
+
+    async cancelTurn(sessionId, signal) {
+      const id = checkSession(sessionId);
+      return json<CancelAccepted>(
+        { method: "POST", route: "cancelTurn", sessionId: id, body: {} },
+        202,
+        "CancelAccepted",
+        signal,
+      );
+    },
+
+    async deleteSession(sessionId, signal) {
+      const id = checkSession(sessionId);
+      return json<Deleted>({ method: "POST", route: "deleteSession", sessionId: id, body: {} }, 200, "Deleted", signal);
     },
 
     async streamEvents(sessionId, handlers, options = {}) {
