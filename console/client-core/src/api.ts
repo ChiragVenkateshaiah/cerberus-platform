@@ -19,13 +19,17 @@ export const MAX_MESSAGE_BYTES = 4096;
 const MODEL_MAX = 64;
 const SESSION_ID = /^[0-9a-f]{32}$/;
 const SEQ = /^[0-9]{1,9}$/;
-const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
+// The server binds 127.0.0.1 only. "localhost" may resolve to ::1, where another process can
+// listen, so it is accepted as a spelling and the request still goes to 127.0.0.1.
+const LOOPBACK = new Set(["127.0.0.1", "localhost"]);
+/** A JSON reply is small. A longer body is dropped, not held in memory. */
+export const MAX_REPLY_BYTES = 1024 * 1024;
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
 export interface ClientOptions {
-  /** Only http on a loopback host (127.0.0.1, localhost or [::1]), with no path. */
+  /** Only http on 127.0.0.1 (or "localhost", sent to 127.0.0.1), with no path. */
   baseUrl: string;
   /** The token from ~/.cerberus/console.token. Held in memory; never printed or put in a URL. */
   token: string;
@@ -67,6 +71,7 @@ function checkBase(baseUrl: unknown): string {
   if (url.protocol !== "http:" || !LOOPBACK.has(url.hostname) || !plainPath || url.search || url.hash || url.username || url.password) {
     throw new ConfigError("The base URL must be http on a loopback host.");
   }
+  url.hostname = "127.0.0.1";
   return url.origin;
 }
 
@@ -98,12 +103,27 @@ function apiError(status: number, body: unknown): ApiError {
   return new ApiError(status, "unexpected", "");
 }
 
-async function readJson(res: Response): Promise<unknown> {
-  let text: string;
-  try {
-    text = await res.text();
-  } catch {
-    throw new NetworkError();
+async function readJson(res: Response, signal?: AbortSignal): Promise<unknown> {
+  let text = "";
+  if (res.body !== null) {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let size = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > MAX_REPLY_BYTES) return undefined; // not a reply of this server
+        text += decoder.decode(value, { stream: true });
+      }
+      text += decoder.decode();
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      throw new NetworkError();
+    } finally {
+      reader.cancel().catch(() => {});
+    }
   }
   try {
     return JSON.parse(text);
@@ -115,7 +135,10 @@ async function readJson(res: Response): Promise<unknown> {
 export function createApi(options: ClientOptions): Api {
   const origin = checkBase(options.baseUrl);
   const token = checkToken(options.token);
-  const fetchFn: FetchLike = options.fetch ?? ((input, init) => fetch(input, init));
+  // Bun sends even a loopback request through HTTP_PROXY, with the token header, and NO_PROXY
+  // does not stop it. `proxy: false` does. A browser ignores the key.
+  const fetchFn: FetchLike =
+    options.fetch ?? ((input, init) => fetch(input, { ...init, proxy: false } as RequestInit));
 
   const headers = (extra: Record<string, string> = {}): Record<string, string> => ({
     [TOKEN_HEADER]: token,
@@ -156,7 +179,7 @@ export function createApi(options: ClientOptions): Api {
     signal?: AbortSignal,
   ): Promise<T> {
     const res = await send(init, "application/json", signal);
-    const body = await readJson(res);
+    const body = await readJson(res, signal);
     if (res.status !== expectStatus) {
       if (!res.ok) throw apiError(res.status, body);
       throw new ProtocolError(init.route);
@@ -219,7 +242,7 @@ export function createApi(options: ClientOptions): Api {
         if (options.signal?.aborted) return;
         throw new NetworkError();
       }
-      if (!res.ok) throw apiError(res.status, await readJson(res));
+      if (!res.ok) throw apiError(res.status, await readJson(res, options.signal));
       const type = res.headers.get("content-type") ?? "";
       if (!type.startsWith("text/event-stream") || res.body === null) {
         throw new ProtocolError("streamEvents");
@@ -249,7 +272,8 @@ export function createApi(options: ClientOptions): Api {
         }
       } finally {
         parser.end();
-        reader.releaseLock();
+        // Close the connection too, also when a handler threw: the server holds one stream a session.
+        reader.cancel().catch(() => {});
       }
     },
   };

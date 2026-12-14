@@ -1,7 +1,7 @@
 // One test against the real server with the FAKE model (ADR 0039, step 21.14). It is skipped
 // unless the server runs. Start it, then run the test:
 //   make app-investigator            (in one terminal; it prints the URL it serves)
-//   CERBERUS_INV_URL=http://127.0.0.1:8765 bun test src/live.test.ts
+//   CERBERUS_INV_URL=http://127.0.0.1:8765 bun --conditions=browser test src/live.test.ts
 // The token is read from CERBERUS_INV_TOKEN_FILE, or ~/.cerberus/console.token. It is never printed.
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -57,6 +57,11 @@ live("the fake model answers a synthetic turn; replay and a wrong token behave",
   const tail: StreamEvent[] = [];
   await api.streamEvents(session.session_id, { onEvent: (e) => tail.push(e) }, { lastEventId: events[events.length - 2].seq });
   expect(tail.map((e) => e.seq)).toEqual([last]);
+
+  const missing = await api.createTurn("0".repeat(32), "Synthetic.").catch((e) => e);
+  expect([missing.status, missing.code]).toEqual([404, "not_found"]);
+  const badModel = await api.createSession("other").catch((e) => e);
+  expect([badModel.status, badModel.code]).toEqual([400, "refused"]);
 
   const wrong = createApi({ baseUrl: BASE as string, token: "f".repeat(64) });
   const err = await wrong.listModels().catch((e) => e);

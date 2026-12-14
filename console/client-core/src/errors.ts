@@ -1,10 +1,11 @@
 // Typed errors. Messages are fixed text: they never hold a token, a header, a URL or a value
 // from the server. The server's own text (ApiError.text) is data: show it as text, never as markup.
 
-/** The error codes the server sends (cerberus_investigator/app.py). Any other code is "unknown". */
+/** The error codes the server sends (cerberus_investigator/app.py and the Guard in cerberus_app/server.py). Any other code is "unknown". */
 export const ERROR_CODES = [
   "refused",
   "unauthorized",
+  "forbidden",
   "not_found",
   "method_not_allowed",
   "busy",

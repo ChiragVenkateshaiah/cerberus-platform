@@ -60,9 +60,15 @@ export type Action =
   | { type: "models/loaded"; models: ModelList["models"] }
   | { type: "session/created"; id: string; model: string }
   | { type: "session/cleared" }
-  | { type: "stream/event"; event: StreamEvent }
+  // Events carry no session id. Pass the id of the stream, so that a late event of an old
+  // session is dropped and cannot take the place of a new event with the same seq.
+  | { type: "stream/event"; event: StreamEvent; sessionId?: string }
   | { type: "stream/malformed"; reason: string }
   | { type: "api/error"; code: string; text: string };
+
+/** Bounds for a server that sends without end. The oldest entry is dropped first. */
+export const MAX_TIMELINE = 1000;
+export const MAX_ERRORS = 100;
 
 export function initialState(): ConsoleState {
   return {
@@ -75,28 +81,46 @@ export function initialState(): ConsoleState {
 }
 
 function addError(state: ConsoleState, source: ErrorEntry["source"], code: string, text: string): ConsoleState {
-  const entry: ErrorEntry = { key: `e${state.errors.length + 1}`, source, code, text };
-  return { ...state, errors: [...state.errors, entry] };
+  const last = state.errors.at(-1);
+  const entry: ErrorEntry = { key: `e${last === undefined ? 1 : Number(last.key.slice(1)) + 1}`, source, code, text };
+  return { ...state, errors: [...state.errors, entry].slice(-MAX_ERRORS) };
+}
+
+/** Insert in seq order (seq rises with the turn and the position), then apply the bound. */
+function place<T extends { seq: number }>(list: T[], entry: T): T[] {
+  let at = list.length;
+  while (at > 0 && list[at - 1].seq > entry.seq) at--;
+  return [...list.slice(0, at), entry, ...list.slice(at)].slice(-MAX_TIMELINE);
 }
 
 function applyEvent(state: ConsoleState, event: StreamEvent): ConsoleState {
   const key = `${event.turn}:${event.seq}`;
   if (state.timeline.some((entry) => entry.key === key)) return state; // a replay of a known event
+  const oldest = state.timeline[0];
+  if (state.timeline.length >= MAX_TIMELINE && oldest !== undefined && event.seq < oldest.seq) return state;
   const base = { key, turn: event.turn, seq: event.seq, text: "" };
+  // A late event of an older turn joins the timeline and changes nothing about the session.
+  const current = event.turn >= state.session.turn;
+  const ended = event.turn === state.session.turn && (state.session.status === "done" || state.session.status === "failed");
+  const session = (patch: Partial<ConsoleState["session"]>) =>
+    current ? { ...state.session, turn: event.turn, ...patch } : state.session;
   switch (event.type) {
     case "turn_started":
       return {
         ...state,
-        session: { ...state.session, status: "running", turn: event.turn, model: event.model },
-        timeline: [...state.timeline, { ...base, kind: "started", text: event.model }],
+        session: session({ status: ended ? state.session.status : "running", model: event.model }),
+        timeline: place(state.timeline, { ...base, kind: "started", text: event.model }),
       };
     case "tool_call":
       return {
         ...state,
-        timeline: [
-          ...state.timeline,
-          { ...base, kind: "tool_call", name: event.name, callId: event.call_id, arguments: { ...event.arguments } },
-        ],
+        timeline: place(state.timeline, {
+          ...base,
+          kind: "tool_call",
+          name: event.name,
+          callId: event.call_id,
+          arguments: { ...event.arguments },
+        }),
       };
     case "tool_result": {
       const tool: ToolEntry = {
@@ -111,11 +135,16 @@ function applyEvent(state: ConsoleState, event: StreamEvent): ConsoleState {
       };
       return {
         ...state,
-        timeline: [
-          ...state.timeline,
-          { ...base, kind: "tool_result", text: event.text, name: event.name, callId: event.call_id, ok: event.ok, truncated: event.truncated },
-        ],
-        tools: [...state.tools, tool],
+        timeline: place(state.timeline, {
+          ...base,
+          kind: "tool_result",
+          text: event.text,
+          name: event.name,
+          callId: event.call_id,
+          ok: event.ok,
+          truncated: event.truncated,
+        }),
+        tools: place(state.tools, tool),
         context: {
           ...state.context,
           toolResults: state.context.toolResults + 1,
@@ -126,19 +155,19 @@ function applyEvent(state: ConsoleState, event: StreamEvent): ConsoleState {
     case "turn_done":
       return {
         ...state,
-        session: { ...state.session, status: "done" },
-        timeline: [...state.timeline, { ...base, kind: "answer", text: event.text }],
+        session: session({ status: "done" }),
+        timeline: place(state.timeline, { ...base, kind: "answer", text: event.text }),
         context: {
           ...state.context,
-          lastTurnModelCalls: event.model_calls,
+          lastTurnModelCalls: current ? event.model_calls : state.context.lastTurnModelCalls,
           modelCalls: state.context.modelCalls + event.model_calls,
         },
       };
     case "turn_failed": {
       const next: ConsoleState = {
         ...state,
-        session: { ...state.session, status: "failed" },
-        timeline: [...state.timeline, { ...base, kind: "failed", text: event.text }],
+        session: session({ status: "failed" }),
+        timeline: place(state.timeline, { ...base, kind: "failed", text: event.text }),
       };
       return addError(next, "turn", event.reason, event.text);
     }
@@ -148,7 +177,8 @@ function applyEvent(state: ConsoleState, event: StreamEvent): ConsoleState {
 export function reduce(state: ConsoleState, action: Action): ConsoleState {
   switch (action.type) {
     case "models/loaded":
-      return { ...state, session: { ...state.session, models: action.models } };
+      // Copies: the store writes into the objects it holds, never into the caller's.
+      return { ...state, session: { ...state.session, models: action.models.map((m) => ({ ...m })) } };
     case "session/created":
       return {
         ...initialState(),
@@ -158,6 +188,7 @@ export function reduce(state: ConsoleState, action: Action): ConsoleState {
     case "session/cleared":
       return { ...initialState(), session: { ...initialState().session, models: state.session.models }, errors: state.errors };
     case "stream/event":
+      if (action.sessionId !== undefined && action.sessionId !== state.session.id) return state;
       return applyEvent(state, action.event);
     case "stream/malformed":
       return addError(state, "stream", "malformed", action.reason);

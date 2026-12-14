@@ -47,7 +47,8 @@ export function violation(node: Node, value: unknown, at = "$"): string | null {
     case "map": {
       if (!isPlainObject(value)) return `${at} is not an object`;
       for (const key of Object.keys(value)) {
-        const bad = violation(node.values, value[key], `${at}.${key}`);
+        // The key is model data, so the reason does not name it.
+        const bad = violation(node.values, value[key], `${at}.*`);
         if (bad !== null) return bad;
       }
       return null;
