@@ -1,0 +1,71 @@
+// Start-up settings of the terminal client: the server URL and the token. The token is read once
+// and held in memory. Its path, its size and its text are never printed; a refusal names no path.
+import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { ConfigError, type Api, type FetchLike, createApi } from "console-client-core";
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+/** The server default. createApi checks the value; only a loopback http URL is accepted. */
+export const DEFAULT_URL = "http://127.0.0.1:8765";
+/** A token is 64 hex characters. The bound stops a large file from being read. */
+export const MAX_TOKEN_BYTES = 256;
+// The default file name the server writes (ADR 0039 D3).
+const TOKEN_NAME = "console.token";
+
+/** The token file: CERBERUS_INV_TOKEN_FILE, or the default under the home folder. */
+export function tokenPath(env: Env = process.env): string {
+  const given = env.CERBERUS_INV_TOKEN_FILE;
+  return given !== undefined && given !== "" ? given : join(homedir(), ".cerberus", TOKEN_NAME);
+}
+
+/**
+ * Read the token without a check-then-read race: open without following a link, check the
+ * open descriptor, then read from that descriptor only.
+ */
+export function readToken(path: string): string {
+  let fd: number;
+  try {
+    // O_NONBLOCK: a FIFO at this path is refused at the fstat check, not waited on.
+    fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ELOOP") throw new ConfigError("The token file must not be a link.");
+    throw new ConfigError("The token file is missing or cannot be opened.");
+  }
+  try {
+    const info = fstatSync(fd);
+    if (!info.isFile()) throw new ConfigError("The token file must be a regular file.");
+    const uid = process.getuid?.();
+    if (uid === undefined || info.uid !== uid) {
+      throw new ConfigError("The token file must belong to the current user.");
+    }
+    if ((info.mode & 0o077) !== 0) {
+      throw new ConfigError("The token file must not be readable by group or others (use mode 0600).");
+    }
+    if (info.size > MAX_TOKEN_BYTES) throw new ConfigError("The token file is too large.");
+    const buffer = Buffer.alloc(MAX_TOKEN_BYTES + 1);
+    let total = 0;
+    for (;;) {
+      const count = readSync(fd, buffer, total, buffer.length - total, null);
+      if (count === 0) break;
+      total += count;
+      if (total > MAX_TOKEN_BYTES) throw new ConfigError("The token file is too large.");
+    }
+    return buffer.subarray(0, total).toString("utf8");
+  } catch (error) {
+    if (error instanceof ConfigError) throw error;
+    throw new ConfigError("The token file could not be read.");
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** The API client for the environment. createApi refuses a bad URL or a bad token. */
+export function loadApi(env: Env = process.env, fetchFn?: FetchLike): Api {
+  const given = env.CERBERUS_INV_URL;
+  const baseUrl = given !== undefined && given !== "" ? given : DEFAULT_URL;
+  const token = readToken(tokenPath(env));
+  return createApi({ baseUrl, token, fetch: fetchFn });
+}
