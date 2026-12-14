@@ -166,6 +166,47 @@ test("cancel names the turn that is running", async () => {
   expect(store.state.errors.length).toBe(0); // a cancel is not an error
 });
 
+/** Start a turn that stays open, change the screen with `change`, then cancel. Returns the cancel calls. */
+async function cancelAfter(change: (store: ReturnType<typeof createConsoleStore>) => void) {
+  const cancelCalls: [string, number][] = [];
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  let opened: () => void = () => {};
+  const streamOpened = new Promise<void>((resolve) => (opened = resolve));
+  const api = fakeApi({
+    createTurn: async () => ({ ok: true, turn: 4 }),
+    streamEvents: async (_id, handlers) => {
+      opened();
+      await gate;
+      handlers.onEvent(cancelled(4, 404));
+    },
+    cancelTurn: async (id, turn) => {
+      cancelCalls.push([id, turn]);
+      return { ok: true, turn };
+    },
+  });
+  const { store, session } = setup(api);
+  const sending = session.send("long task");
+  await streamOpened;
+  change(store);
+  await session.cancel();
+  release();
+  await sending;
+  return cancelCalls;
+}
+
+test("a cancel after /new does not cancel the turn of the old session", async () => {
+  const calls = await cancelAfter((store) => store.dispatch({ type: "session/cleared" }));
+  expect(calls).toEqual([]);
+});
+
+test("a cancel after an opened session does not cancel the turn of the old session", async () => {
+  const calls = await cancelAfter((store) =>
+    store.dispatch({ type: "session/opened", id: "b".repeat(32), model: "fake-1", turn: 0 }),
+  );
+  expect(calls).toEqual([]);
+});
+
 test("cancel with no running turn does nothing", async () => {
   let called = false;
   const api = fakeApi({

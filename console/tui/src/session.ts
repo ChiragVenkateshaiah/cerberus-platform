@@ -63,6 +63,8 @@ export interface ConsoleSession {
   send(text: string, onAccept?: () => void): Promise<void>;
   /** Cancel the running turn by its number. A turn that already ended is not an error. */
   cancel(): Promise<void>;
+  /** Set the model for the next new session and the next turn. A turn already sent keeps its model. */
+  setModel(model: string): void;
 }
 
 function isEnd(event: StreamEvent): boolean {
@@ -86,6 +88,11 @@ function textOf(error: unknown): string {
   return REQUEST_FAILED;
 }
 
+/** The code and the fixed text to show for an error. The server text is never used. */
+export function failureOf(error: unknown): { code: string; text: string } {
+  return { code: codeOf(error), text: textOf(error) };
+}
+
 export function createConsoleSession(options: SessionOptions): ConsoleSession {
   const { api, store } = options;
   const maxRetries = options.maxRetries ?? 3;
@@ -93,17 +100,20 @@ export function createConsoleSession(options: SessionOptions): ConsoleSession {
   const sleep =
     options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   let running = false;
-  // The number of the turn in progress, or null. Set only after the server accepts the turn.
-  let activeTurn: number | null = null;
+  // The turn in progress and its session, or null. Set only after the server accepts the turn.
+  // Cancel drops it when the screen shows another session (/new or an opened session).
+  let activeTurn: { sessionId: string; turn: number } | null = null;
+  // The model for the next session and turn. The caller changes it with setModel.
+  let model = options.model;
 
   function report(error: unknown): void {
-    store.dispatch({ type: "api/error", code: codeOf(error), text: textOf(error) });
+    store.dispatch({ type: "api/error", ...failureOf(error) });
   }
 
   async function ensureSession(): Promise<string> {
     const current = store.state.session.id;
     if (current !== null) return current;
-    const created = await api.createSession(options.model);
+    const created = await api.createSession(model);
     store.dispatch({ type: "session/created", id: created.session_id, model: created.model });
     return created.session_id;
   }
@@ -166,9 +176,9 @@ export function createConsoleSession(options: SessionOptions): ConsoleSession {
     let mayRun = false;
     try {
       const sessionId = await ensureSession();
-      const turn = await api.createTurn(sessionId, text, options.model);
+      const turn = await api.createTurn(sessionId, text, model);
       accepted = true;
-      activeTurn = turn.turn;
+      activeTurn = { sessionId, turn: turn.turn };
       store.dispatch({ type: "turn/submitted", turn: turn.turn, text, sessionId });
       onAccept?.();
       mayRun = await follow(sessionId, turn.turn);
@@ -183,11 +193,15 @@ export function createConsoleSession(options: SessionOptions): ConsoleSession {
   }
 
   async function cancel(): Promise<void> {
-    const sessionId = store.state.session.id;
-    const turn = activeTurn;
-    if (sessionId === null || turn === null) return;
+    const running = activeTurn;
+    if (running === null) return;
+    // The screen shows another session (/new or an opened session): drop the turn, do not cancel it.
+    if (running.sessionId !== store.state.session.id) {
+      activeTurn = null;
+      return;
+    }
     try {
-      await api.cancelTurn(sessionId, turn);
+      await api.cancelTurn(running.sessionId, running.turn);
     } catch (error) {
       if (error instanceof ApiError && error.code === "not_running") return;
       report(error);
@@ -200,5 +214,8 @@ export function createConsoleSession(options: SessionOptions): ConsoleSession {
     },
     send,
     cancel,
+    setModel(next: string) {
+      model = next;
+    },
   };
 }

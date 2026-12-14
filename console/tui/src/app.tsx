@@ -1,33 +1,76 @@
 // The terminal screen. It owns the draft and the keys. It sends turns through the session
 // controller, which the caller passes in, so a test can use a fake one.
-import { createSignal, Show } from "solid-js";
+import { createSignal, Match, Show, Switch, type Accessor } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { clean, MAX_MESSAGE_BYTES } from "console-client-core";
+import { clean, MAX_MESSAGE_BYTES, type Api, type SessionSummary } from "console-client-core";
 import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { Timeline } from "./timeline";
 import { Footer, SidePanel } from "./status";
 import type { ConsoleSession, ConsoleStore } from "./session";
+import {
+  AWS_BUSY_TEXT,
+  AWS_SOURCE,
+  AWS_TITLE,
+  BUSY_TEXT,
+  COMMANDS,
+  CONFIRM_TEXT,
+  HELP_BODY,
+  NO_SESSION_TEXT,
+  UNKNOWN_TEXT,
+  createCommands,
+  historyRows,
+  isBlockedWhileRunning,
+  isKnown,
+  modelRows,
+  sessionRows,
+  slashName,
+  slashRows,
+  type AwsCommand,
+} from "./commands";
 import { DIM } from "./colors";
+import { createFocusStack, FocusContext, type FocusStack } from "./ui/focus";
+import { EMPTY_TEXT, List } from "./ui/list";
+import { Dialog } from "./ui/dialog";
+import { AwsPanel, type AwsShown } from "./ui/aws";
 
 /** The width from which the right panel shows. */
 export const WIDE_COLUMNS = 120;
 const TOP_LINE = "FAKE MODEL - synthetic text only";
+const HISTORY_PENDING_TEXT = "Reading the history. Escape discards it.";
 const NEWLINES = /\r\n|\r|\n/g;
 // A key that types a character has no control character in it.
 const TYPED = /^[^\x00-\x1f\x7f]+$/;
+const HELP_LINES = HELP_BODY.split("\n").length;
+
+/** The menus and dialogs. Only one is open at a time. */
+type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "status" | "aws";
 
 export interface AppProps {
   session: ConsoleSession;
   store: ConsoleStore;
+  /** The API client. The slash commands use it for sessions, history and delete. */
+  api: Api;
   /** Called by Ctrl+C when the draft is empty. The caller restores the terminal. */
   onQuit: () => void;
+  /** The focus stack of the screen. The app makes its own when the caller passes none. */
+  focus?: FocusStack;
 }
 
 export function App(props: AppProps) {
+  const focus = props.focus ?? createFocusStack();
   const [draft, setDraft] = createSignal("");
   const [cursor, setCursor] = createSignal(0);
+  const [panel, setPanel] = createSignal<Panel | null>(null);
+  const commands = createCommands({ api: props.api, store: props.store, session: props.session });
+  const closePanel = () => setPanel(null);
+  const [aws, setAws] = createSignal<AwsShown | null>(null);
+  // The id of the newest AWS read. The reply of an older or discarded read is dropped.
+  let awsRequest = 0;
+  // The id of the newest history open. The reply of an older or discarded open is dropped.
+  let historyRequest = 0;
+  const [historyPending, setHistoryPending] = createSignal(false);
   let scroller: ScrollBoxRenderable | undefined;
   const dimensions = useTerminalDimensions();
   const wide = () => dimensions().width >= WIDE_COLUMNS;
@@ -47,9 +90,115 @@ export function App(props: AppProps) {
     setCursor(0);
   }
 
+  /** Read one AWS view and show it. The panel opens at once, pending; the reply fills it in. */
+  function openAws(command: AwsCommand, confirm: boolean): void {
+    // No second read while one is pending: the composer and the dialogs get no keys, so this is a guard.
+    if (commands.awsPending()) {
+      commands.notice(AWS_BUSY_TEXT);
+      return;
+    }
+    const id = ++awsRequest;
+    setAws({ title: AWS_TITLE[command], source: AWS_SOURCE[command], pending: true, text: "" });
+    setPanel("aws");
+    void commands.readAws(command, confirm).then((view) => {
+      if (id !== awsRequest) return;
+      // A failed read shows its text in the footer, and no panel stays open.
+      if (view === null) closeAws();
+      else setAws({ title: AWS_TITLE[command], source: view.source, pending: false, text: view.text });
+    });
+  }
+
+  /** Open a stored session and its history. The panel opens at once, pending; only the newest request may close it. */
+  function openHistory(summary: SessionSummary): void {
+    const id = ++historyRequest;
+    setHistoryPending(true);
+    setPanel("history");
+    void commands.openSession(summary).then((shown) => {
+      // The reply of an older or discarded request opens nothing and closes nothing.
+      if (id !== historyRequest) return;
+      setHistoryPending(false);
+      if (!shown && panel() === "history") closePanel();
+    });
+  }
+
+  /** Close the history panel. A reply still pending is discarded, so it opens nothing. */
+  function closeHistory(): void {
+    historyRequest += 1;
+    setHistoryPending(false);
+    closePanel();
+  }
+
+  /** Close the AWS panel. A read still pending is discarded, so its reply opens nothing. */
+  function closeAws(): void {
+    awsRequest += 1;
+    commands.discardAws();
+    setAws(null);
+    closePanel();
+  }
+
+  /** Run one slash command by its name. "" (a lone "/") opens the command menu. */
+  function runCommand(name: string): void {
+    if (name === "") {
+      setPanel("slash");
+      return;
+    }
+    if (!isKnown(name)) {
+      commands.notice(UNKNOWN_TEXT);
+      return;
+    }
+    if (isBlockedWhileRunning(name) && props.session.running) {
+      commands.notice(BUSY_TEXT);
+      return;
+    }
+    switch (name) {
+      case "model":
+        setPanel("models");
+        return;
+      case "sessions":
+        setPanel("sessions");
+        void commands.loadSessions();
+        return;
+      case "new":
+        props.store.dispatch({ type: "session/cleared" });
+        return;
+      case "delete":
+        if (props.store.state.session.id === null) commands.notice(NO_SESSION_TEXT);
+        else setPanel("delete");
+        return;
+      case "cancel":
+        void props.session.cancel();
+        return;
+      case "help":
+        setPanel("help");
+        return;
+      case "quit":
+        props.onQuit();
+        return;
+      case "status":
+        // Live status reads only after Yes in the confirm, every time (ADR 0039 D4).
+        setPanel("status");
+        return;
+      case "runs":
+        openAws("runs", false);
+        return;
+      case "cost":
+        openAws("cost", false);
+        return;
+      default:
+        commands.notice(UNKNOWN_TEXT);
+    }
+  }
+
   function submit(): void {
     const sent = draft();
     const text = clampBytes(clean(sent), MAX_MESSAGE_BYTES);
+    // Input that starts with "/" is a command. It is never sent as a message.
+    const name = slashName(text);
+    if (name !== null) {
+      clearDraft();
+      runCommand(name);
+      return;
+    }
     if (text.trim() === "") return;
     // The draft clears only after the server accepts the turn. A refused send leaves the draft as it is.
     // If the user typed more meanwhile, the draft is not cleared, so that typing is kept.
@@ -63,6 +212,8 @@ export function App(props: AppProps) {
   }
 
   useKeyboard((key) => {
+    // While a dialog or list is open, the composer gets no keys (ADR 0041 D5). The layer on top gets them.
+    if (focus.isOpen()) return;
     if (key.ctrl && key.name === "c") {
       if (draft() !== "") clearDraft();
       else props.onQuit();
@@ -105,25 +256,120 @@ export function App(props: AppProps) {
 
   usePaste((event) => {
     event.preventDefault();
+    // While a dialog or list is open, a paste does not reach the draft.
+    if (focus.isOpen()) return;
     // A line break in a paste is one space: the composer holds one line.
     insert(clean(new TextDecoder().decode(event.bytes).replace(NEWLINES, " ")));
   });
 
   return (
-    <box flexDirection="column" width="100%" height="100%">
-      <box flexShrink={0}>
-        <SafeText value={TOP_LINE} fg={DIM} />
-      </box>
-      <box flexDirection="row" flexGrow={1}>
-        <box flexDirection="column" flexGrow={1}>
-          <Timeline entries={props.store.state.timeline} scrollRef={(el) => (scroller = el)} />
+    <FocusContext.Provider value={focus}>
+      <box flexDirection="column" width="100%" height="100%">
+        <box flexShrink={0}>
+          <SafeText value={TOP_LINE} fg={DIM} />
         </box>
-        <Show when={wide()}>
-          <SidePanel state={props.store.state} />
-        </Show>
+        <box flexDirection="row" flexGrow={1}>
+          <box flexDirection="column" flexGrow={1}>
+            <Timeline entries={props.store.state.timeline} scrollRef={(el) => (scroller = el)} />
+          </box>
+          <Show when={wide()}>
+            <SidePanel state={props.store.state} />
+          </Show>
+        </box>
+        <Switch>
+          <Match when={panel() === "slash"}>
+            <List
+              items={slashRows()}
+              onSelect={(i) => {
+                setPanel(null);
+                runCommand(COMMANDS[i].name);
+              }}
+              onClose={closePanel}
+            />
+          </Match>
+          <Match when={panel() === "models"}>
+            <List
+              items={modelRows(props.store.state.session.models)}
+              onSelect={(i) => {
+                // The model is used by the next new session and the next turn.
+                props.session.setModel(props.store.state.session.models[i].id);
+                setPanel(null);
+              }}
+              onClose={closePanel}
+            />
+          </Match>
+          <Match when={panel() === "sessions"}>
+            <List
+              items={sessionRows(props.store.state.sessions)}
+              onSelect={(i) => {
+                const summary = props.store.state.sessions[i];
+                if (summary === undefined) return;
+                openHistory(summary);
+              }}
+              onClose={closePanel}
+            />
+          </Match>
+          <Match when={panel() === "history"}>
+            <List
+              items={historyRows(props.store.state.history)}
+              emptyText={historyPending() ? HISTORY_PENDING_TEXT : EMPTY_TEXT}
+              onSelect={(i) => {
+                const view = props.store.state.history;
+                // The row after the items is "more".
+                if (view !== null && i === view.items.length) void commands.loadMore();
+              }}
+              onClose={closeHistory}
+            />
+          </Match>
+          <Match when={panel() === "delete"}>
+            <Dialog
+              title="Delete this session?"
+              body={`Session ${props.store.state.session.id ?? "none"}. The server deletes the session file.`}
+              buttons={[
+                // The first button has focus, so the default is No.
+                { label: "No", onPress: closePanel },
+                {
+                  label: "Yes",
+                  onPress: () => {
+                    setPanel(null);
+                    const current = props.store.state.session.id;
+                    if (current !== null) void commands.deleteSession(current);
+                  },
+                },
+              ]}
+              onClose={closePanel}
+            />
+          </Match>
+          <Match when={panel() === "help"}>
+            <Dialog title="Help" body={HELP_BODY} bodyLines={HELP_LINES} onClose={closePanel} />
+          </Match>
+          <Match when={panel() === "status"}>
+            <Dialog
+              title="Live status"
+              body={CONFIRM_TEXT}
+              buttons={[
+                // The first button has focus, so the default is No. Only Yes reads the live status.
+                { label: "No", onPress: closePanel },
+                {
+                  label: "Yes",
+                  onPress: () => {
+                    setPanel(null);
+                    openAws("status", true);
+                  },
+                },
+              ]}
+              onClose={closePanel}
+            />
+          </Match>
+          <Match when={panel() === "aws"}>
+            <Show when={aws()}>
+              {(shown: Accessor<AwsShown>) => <AwsPanel shown={shown()} onClose={closeAws} />}
+            </Show>
+          </Match>
+        </Switch>
+        <Composer draft={draft()} cursor={cursor()} columns={dimensions().width} />
+        <Footer state={props.store.state} />
       </box>
-      <Composer draft={draft()} cursor={cursor()} columns={dimensions().width} />
-      <Footer state={props.store.state} />
-    </box>
+    </FocusContext.Provider>
   );
 }
