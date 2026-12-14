@@ -13,6 +13,24 @@ updates:
     groups:
       npm-all:
         patterns: ["*"]
+  # 21.13 (ADR 0040 D5): the Bun workspace in /console (bun.lock). Weekly, grouped, 7-day cooldown
+  # for version updates. Bun has no security updates in Dependabot (ADR 0040 D4), so `bun audit`
+  # in CI is the advisory signal for this lockfile.
+  - package-ecosystem: "bun"
+    directory: "/console"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    # ADR 0040 D1: no Solid 2 or Kobalte 2 until an amendment (OpenTUI needs Solid 1.9).
+    ignore:
+      - dependency-name: "solid-js"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@kobalte/core"
+        update-types: ["version-update:semver-major"]
+    groups:
+      bun-all:
+        patterns: ["*"]
   - package-ecosystem: "pip"
     directories:
       - "/"
