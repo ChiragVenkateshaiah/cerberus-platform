@@ -1,6 +1,51 @@
 {
   "components": {
     "schemas": {
+      "AwsView": {
+        "additionalProperties": false,
+        "description": "One AWS view (ADR 0041 D3). `text` is empty when `available` is false.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "command": {
+            "enum": [
+              "status",
+              "runs",
+              "cost"
+            ],
+            "title": "Command",
+            "type": "string"
+          },
+          "ok": {
+            "const": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "source": {
+            "enum": [
+              "recorded",
+              "live"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "command",
+          "source",
+          "available",
+          "text"
+        ],
+        "title": "AwsView",
+        "type": "object"
+      },
       "CancelAccepted": {
         "additionalProperties": false,
         "properties": {
@@ -19,6 +64,21 @@
           "turn"
         ],
         "title": "CancelAccepted",
+        "type": "object"
+      },
+      "CancelRequest": {
+        "additionalProperties": false,
+        "description": "The turn to stop. A cancel for another turn is refused, so it cannot stop the next one.",
+        "properties": {
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "turn"
+        ],
+        "title": "CancelRequest",
         "type": "object"
       },
       "ContextEvent": {
@@ -802,6 +862,91 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/inv/aws/{command}": {
+      "get": {
+        "operationId": "awsView",
+        "parameters": [
+          {
+            "description": "status (live, one read with confirm=1), runs or cost (recorded).",
+            "in": "path",
+            "name": "command",
+            "required": true,
+            "schema": {
+              "enum": [
+                "status",
+                "runs",
+                "cost"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 confirms one live status read (required for status).",
+            "in": "query",
+            "name": "confirm",
+            "required": false,
+            "schema": {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwsView"
+                }
+              }
+            },
+            "description": "The view."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Foreign Origin."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unknown command."
+          }
+        },
+        "summary": "One AWS view. Shown to the owner only; never stored, never sent to a model."
+      }
+    },
     "/api/inv/models": {
       "get": {
         "operationId": "listModels",
@@ -1025,7 +1170,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EmptyRequest"
+                "$ref": "#/components/schemas/CancelRequest"
               }
             }
           },
@@ -1090,7 +1235,7 @@
                 }
               }
             },
-            "description": "No turn running."
+            "description": "No turn running, or not this turn."
           },
           "413": {
             "content": {

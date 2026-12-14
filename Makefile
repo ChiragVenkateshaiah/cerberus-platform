@@ -293,7 +293,7 @@ status: ## READ-ONLY, owner-run: pipeline status from AMP + Step Functions + Ath
 # requirements files, so verify and the other CI jobs never need them.
 APP_VENV := .venv-app
 
-.PHONY: app app-live app-server-test app-investigator inv-token
+.PHONY: app app-live app-server-test app-investigator app-investigator-live inv-token
 app:## OFFLINE, local only: serve the local app on http://127.0.0.1:8765/ with recorded data, read only (PORT=8765; installs hash-pinned deps into .venv-app)
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt
@@ -308,6 +308,11 @@ app-investigator: ## OFFLINE, local only: like app, plus the token-checked inves
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt
 	cd console && PYTHONPATH=../agents ../$(APP_VENV)/bin/python -m cerberus_app --investigator --port $${PORT:-8765}
+
+app-investigator-live: ## LIVE READ-ONLY, owner-run, local only: app-investigator plus the live AWS views (ADR 0041 D3); refuses unless AWS_ACCESS_KEY_ID starts ASIA and AWS_SESSION_TOKEN is set; fake model; synthetic text only
+	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
+	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt -r console/requirements-app-live.txt
+	cd console && PYTHONPATH=../agents ../$(APP_VENV)/bin/python -m cerberus_app --live --investigator --port $${PORT:-8765}
 
 inv-token: ## OFFLINE: print the investigator token of the last app-investigator start (a secret; print it only when you need to paste it)
 	@cat "$$HOME/.cerberus/console.token" && echo

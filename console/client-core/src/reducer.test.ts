@@ -5,6 +5,8 @@ import { initialState, reduce, type Action, type ConsoleState } from "./reducer"
 import { createConsoleStore } from "./store";
 
 const HOSTILE = `<img src=x onerror="alert(1)"> \u001b[2J \${process.exit()} {{ x }} \u0000 ../../etc`;
+// HOSTILE after clean(): each control character becomes one "?".
+const CLEAN_HOSTILE = `<img src=x onerror="alert(1)"> ?[2J \${process.exit()} {{ x }} ? ../../etc`;
 
 function event(e: Record<string, unknown>): StreamEvent {
   return e as unknown as StreamEvent;
@@ -199,4 +201,35 @@ test("deleting the current session also resets the context counts", () => {
   state = run([{ type: "session/deleted", id: SID }], state);
   expect(state.context).toEqual(initialState().context);
   expect(state.timeline).toEqual([]);
+});
+
+test("opening a session clears the timeline and keeps the turn count of the server", () => {
+  let state = run([{ type: "session/created", id: SID, model: "fake" }]);
+  state = run(TURN.map((e) => ({ type: "stream/event" as const, event: e })), state);
+  state = run([{ type: "session/opened", id: SID, model: "fake", turn: 3 }], state);
+  expect(state.timeline).toEqual([]);
+  expect(state.session).toMatchObject({ id: SID, model: "fake", status: "idle", turn: 3 });
+});
+
+test("a submitted turn is a user entry before the events of its turn, and a repeat is not added twice", () => {
+  let state = run([{ type: "session/opened", id: SID, model: "fake", turn: 0 }]);
+  const submit: Action = { type: "turn/submitted", turn: 1, text: HOSTILE };
+  state = run([submit, submit]);
+  expect(state.timeline).toEqual([{ key: "1:100", kind: "user", turn: 1, seq: 100, text: CLEAN_HOSTILE }]);
+  state = run(TURN.map((e) => ({ type: "stream/event" as const, event: e })), state);
+  expect(state.timeline.map((t) => t.kind)).toEqual(["user", "started", "tool_call", "tool_result", "answer"]);
+  expect(state.timeline[0].text).toBe(CLEAN_HOSTILE);
+});
+
+test("a submitted turn of another session is dropped, the current session's turn is kept", () => {
+  let state = run([{ type: "session/opened", id: SID, model: "fake", turn: 0 }]);
+  state = run([{ type: "turn/submitted", turn: 1, text: "hello", sessionId: "f".repeat(32) }], state);
+  expect(state.timeline).toEqual([]);
+  state = run([{ type: "turn/submitted", turn: 1, text: "hello", sessionId: SID }], state);
+  expect(state.timeline.map((t) => t.text)).toEqual(["hello"]);
+});
+
+test("a submitted turn is cleaned: a control character or a non-ASCII character becomes one ?", () => {
+  const state = run([{ type: "turn/submitted", turn: 1, text: "a\u001b\tbé\n" }]);
+  expect(state.timeline[0].text).toBe("a? b?\n");
 });

@@ -128,8 +128,9 @@ Estimated from the code and the ADR 0024 price table; not measured (the owner's 
 `make app-investigator` starts the app with `--investigator`. The flag adds the `/api/inv/`
 routes of `console/cerberus_investigator`. Without it, the app is unchanged and read only.
 
-Only a **fake model** exists. It replays a fixed script and makes no model or AWS call. Masking is
-not built yet (step 21.11b), so **type synthetic text only** (ADR 0041). Text is kept on disk.
+Only a **fake model** exists. It replays a fixed script and makes no model or AWS call. The
+masking of the model input (step 21.11b) is narrow, so **type synthetic text only** (ADR 0041).
+Text is kept on disk.
 
 | Route | What it does |
 |---|---|
@@ -137,6 +138,7 @@ not built yet (step 21.11b), so **type synthetic text only** (ADR 0041). Text is
 | `POST /api/inv/sessions` | a new session, body `{}` |
 | `POST /api/inv/sessions/{id}/turns` | one message, body `{"message": "..."}`; answers 202 |
 | `GET /api/inv/sessions/{id}/events` | server-sent events of the latest turn |
+| `GET /api/inv/aws/{status\|runs\|cost}` | the AWS views for the owner; see below |
 
 - Every route needs the header `X-Cerberus-Token`. The token is new at each start, in
   `~/.cerberus/console.token` (0600); `make inv-token` prints it. A foreign `Origin` or a wrong
@@ -151,6 +153,22 @@ not built yet (step 21.11b), so **type synthetic text only** (ADR 0041). Text is
 - The API is described in `console/cerberus_investigator/openapi.json` (clients generate their
   types from it; no route serves it). Regenerate from `console/`:
   `../.venv-app/bin/python -m cerberus_investigator.schema > cerberus_investigator/openapi.json`
+
+### AWS views (ADR 0041 D3)
+
+`make app-investigator-live` is owner-run only. It starts `--live --investigator`: the investigator
+routes plus the live read-only AWS status. It needs the same short-lived ASIA session credentials
+as `make app-live` (see "Get session credentials" above); it refuses without them. It installs
+the same hash-pinned packages as `make app-live`.
+
+- `GET /api/inv/aws/status?confirm=1` reads live status. Each live read is an owner choice, and
+  each costs cents (see "Cost of one page load" above). Without `confirm=1` it answers 400 and
+  reads nothing. Without `--live` it answers a fixed message and reads nothing.
+- `GET /api/inv/aws/runs` and `GET /api/inv/aws/cost` show the recorded views. They take no query
+  string (400 otherwise).
+- The views keep the same token and Origin checks. A result that fails the gate gives
+  `available: false` and no text. The log holds a fixed sentence only.
+- The views are shown only. They are never stored in a session file and never sent to a model.
 
 ## Tests
 

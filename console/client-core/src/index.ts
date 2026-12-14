@@ -5,6 +5,7 @@ export type { Api, ClientOptions, FetchLike, StreamHandlers } from "./api";
 export { ApiError, ConfigError, ERROR_CODES, InputError, NetworkError, ProtocolError } from "./errors";
 export type { ErrorCode } from "./errors";
 export { decodeFrame, EVENT_TYPES } from "./events";
+export { clean } from "./sanitize";
 export { MAX_BYTES, SseParser } from "./sse";
 export type { SseItem } from "./sse";
 export { conforms, violation } from "./validate";

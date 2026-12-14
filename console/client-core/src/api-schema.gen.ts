@@ -4,8 +4,18 @@
 
 import type { Node } from "./node";
 
+export type AwsView = {
+  available: boolean;
+  command: "status" | "runs" | "cost";
+  ok: true;
+  source: "recorded" | "live";
+  text: string;
+};
 export type CancelAccepted = {
   ok: true;
+  turn: number;
+};
+export type CancelRequest = {
   turn: number;
 };
 export type ContextEvent = {
@@ -155,6 +165,7 @@ export type TurnStarted = {
 export type StreamEvent = TurnStarted | ContextEvent | ToolCallEvent | ToolResultEvent | TurnDone | TurnFailed;
 
 export const OPERATIONS = {
+  awsView: { method: "GET", path: "/api/inv/aws/{command}" },
   listModels: { method: "GET", path: "/api/inv/models" },
   listSessions: { method: "GET", path: "/api/inv/sessions" },
   createSession: { method: "POST", path: "/api/inv/sessions" },
@@ -166,7 +177,9 @@ export const OPERATIONS = {
 } as const;
 
 export const SCHEMAS: Readonly<Record<string, Node>> = {
+  "AwsView": { t: "object", props: { available: { t: "boolean" }, command: { t: "enum", values: ["status","runs","cost"] }, ok: { t: "const", v: true }, source: { t: "enum", values: ["recorded","live"] }, text: { t: "string" } }, required: ["ok","command","source","available","text"], closed: true },
   "CancelAccepted": { t: "object", props: { ok: { t: "const", v: true }, turn: { t: "integer" } }, required: ["ok","turn"], closed: true },
+  "CancelRequest": { t: "object", props: { turn: { t: "integer" } }, required: ["turn"], closed: true },
   "ContextEvent": { t: "object", props: { basis: { t: "const", v: "estimate" }, input_tokens: { t: "integer" }, limit_tokens: { t: "integer" }, seq: { t: "integer" }, turn: { t: "integer" }, type: { t: "const", v: "context" } }, required: ["seq","turn","type","input_tokens","limit_tokens","basis"], closed: true },
   "Deleted": { t: "object", props: { ok: { t: "const", v: true }, session_id: { t: "string", pattern: "^[0-9a-f]{32}$" } }, required: ["ok","session_id"], closed: true },
   "EmptyRequest": { t: "object", props: {  }, required: [], closed: true },

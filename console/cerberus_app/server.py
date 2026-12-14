@@ -442,7 +442,7 @@ def main(argv: list[str], environ=None) -> int:
                 sock = _bind(bind, port)
                 from cerberus_investigator.app import build
 
-                investigator = build()
+                investigator = build(live=reader)
             except ImportError:
                 print(
                     "Cannot start: the investigator needs agents on PYTHONPATH "

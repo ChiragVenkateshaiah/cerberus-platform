@@ -3,6 +3,7 @@
 // rendered as markup or run. The UI shows it as plain text.
 import type { HistoryPage, ModelList, SessionSummary, StreamEvent } from "./api-schema.gen";
 import { MAX_PAGE } from "./api";
+import { clean } from "./sanitize";
 
 export type Status = "idle" | "running" | "done" | "failed";
 
@@ -20,7 +21,7 @@ export interface HistoryView {
 
 export interface TimelineEntry {
   key: string; // turn:seq, unique per event; a replayed event is not added twice
-  kind: "started" | "context" | "tool_call" | "tool_result" | "answer" | "failed";
+  kind: "user" | "started" | "context" | "tool_call" | "tool_result" | "answer" | "failed";
   turn: number;
   seq: number;
   text: string;
@@ -80,6 +81,9 @@ export interface ConsoleState {
 export type Action =
   | { type: "models/loaded"; models: ModelList["models"] }
   | { type: "session/created"; id: string; model: string }
+  | { type: "session/opened"; id: string; model: string; turn: number }
+  // The id of the session the turn was sent to. A turn of another session is dropped, as a stream event is.
+  | { type: "turn/submitted"; turn: number; text: string; sessionId?: string }
   | { type: "session/cleared" }
   // Events carry no session id. Pass the id of the stream, so that a late event of an old
   // session is dropped and cannot take the place of a new event with the same seq.
@@ -240,6 +244,22 @@ export function reduce(state: ConsoleState, action: Action): ConsoleState {
         sessions: state.sessions,
         errors: state.errors,
       };
+    case "session/opened":
+      // An existing session keeps its turn count, so the next turn number continues from it.
+      return {
+        ...initialState(),
+        session: { id: action.id, model: action.model, models: state.session.models, status: "idle", turn: action.turn },
+        sessions: state.sessions,
+        errors: state.errors,
+      };
+    case "turn/submitted": {
+      if (action.sessionId !== undefined && action.sessionId !== state.session.id) return state;
+      // The user's text is cleaned like the output sanitiser does. Its key is unique per turn, as for server events.
+      const key = `${action.turn}:${action.turn * 100}`;
+      if (state.timeline.some((entry) => entry.key === key)) return state;
+      const entry: TimelineEntry = { key, kind: "user", turn: action.turn, seq: action.turn * 100, text: clean(action.text) };
+      return { ...state, timeline: place(state.timeline, entry) };
+    }
     case "session/cleared":
       return {
         ...initialState(),

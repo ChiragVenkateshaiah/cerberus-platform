@@ -19,6 +19,10 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from cerberus_app import live as live_mode
+from cerberus_console import api as console_api
+from cerberus_console import config, sanitize
+from cerberus_console.sources import Sources
 from cerberus_investigator import loop, schema
 from cerberus_investigator.adapter import FakeAdapter
 from cerberus_investigator.prompt import PROMPT_SHA256
@@ -35,6 +39,7 @@ _TERMINAL = ("turn_done", "turn_failed")
 HISTORY_TEXT_CHARS = 2048
 _HISTORY_TYPES = ("user", "model_call", "assistant", "tool_result", "turn_done", "turn_failed")
 _ID = "([0-9a-f]{32})"
+AWS_NO_LIVE = "Live status is off. Start the app with --live to read it."
 
 _ROUTES = (
     (re.compile(r"/api/inv/models"), "GET", "_models"),
@@ -45,6 +50,7 @@ _ROUTES = (
     (re.compile(rf"/api/inv/sessions/{_ID}/history"), "GET", "_history"),
     (re.compile(rf"/api/inv/sessions/{_ID}/cancel"), "POST", "_cancel"),
     (re.compile(rf"/api/inv/sessions/{_ID}/delete"), "POST", "_delete"),
+    (re.compile(r"/api/inv/aws/(status|runs|cost)"), "GET", "_aws"),
 )
 
 _TEXT = "That request is not allowed."
@@ -163,6 +169,26 @@ def _header(scope, name: bytes) -> list[str]:
     return [v.decode("latin-1") for k, v in scope["headers"] if k == name]
 
 
+def _aws_view(command: str, source: str, available: bool, text: str) -> dict:
+    return {
+        "ok": True,
+        "command": command,
+        "source": source,
+        "available": available,
+        "text": text,
+    }
+
+
+def _lines(value, path=()) -> list[str]:
+    """`path: value` lines of gated data, in key order. A list item is named by its index."""
+    if isinstance(value, dict):
+        return [line for k, v in value.items() for line in _lines(v, (*path, str(k)))]
+    if isinstance(value, list):
+        return [line for i, v in enumerate(value) for line in _lines(v, (*path, str(i)))]
+    shown = value if isinstance(value, str) else json.dumps(value)
+    return [f"{'.'.join(path) or '(root)'}: {shown}"]
+
+
 async def _send_json(send, status: int, body: dict, extra=()):
     raw = _wire(body)
     headers = [
@@ -195,6 +221,7 @@ class Investigator:
         registry_factory=loop.build_registry,
         stream_idle: float = STREAM_IDLE_SECONDS,
         body_seconds: float = BODY_SECONDS,
+        live=None,
     ):
         if len(token) < 32:
             raise ValueError("token too short")
@@ -204,6 +231,7 @@ class Investigator:
         self.registry_factory = registry_factory
         self.stream_idle = stream_idle
         self.body_seconds = body_seconds
+        self.live = live  # the `Live` reader of --live (ADR 0041 D3), or None
         self._lock = threading.Lock()
         self._sessions: dict[str, _Session] = {}
 
@@ -428,10 +456,10 @@ class Investigator:
         await _send_json(send, 200, body)
 
     async def _cancel(self, scope, receive, send, session_id):
-        await self._body(scope, receive, schema.EmptyRequest)
+        body = await self._body(scope, receive, schema.CancelRequest)
         with self._lock:
             state, _ = self._state(session_id)
-            if not state.busy:
+            if not state.busy or body.turn != state.turn:  # a late cancel never stops the next turn
                 raise Refuse("not_running")
             state.cancel.set()  # the worker checks this at each safe point and ends the turn
             turn = state.turn
@@ -502,10 +530,46 @@ class Investigator:
             if watcher is not None:
                 watcher.cancel()
 
+    async def _aws(self, scope, receive, send, command):
+        """ADR 0041 D3: the AWS views for the owner. Shown only; never stored or sent to a model."""
+        if command != "status":
+            _ints(scope, {})  # no query for the recorded views
+            sources = Sources(config.RUNS_DIR)
+            resp = await asyncio.to_thread(console_api.dispatch, [command], sources)
+            view = _aws_view(command, "recorded", False, "")
+            if resp.body.get("ok") is True:
+                try:
+                    live_mode.gate(resp.body["data"])
+                except live_mode.LiveGateError:
+                    log.warning("a recorded view failed the gate")  # fixed text: no result
+                else:
+                    view = _aws_view(command, "recorded", True, resp.body["text"])
+            await _send_json(send, 200, view)
+            return
+        confirm = _ints(scope, {"confirm": (0, 1, 0)})["confirm"]
+        if self.live is None:
+            await _send_json(send, 200, _aws_view(command, "live", False, AWS_NO_LIVE))
+            return
+        if confirm != 1:  # each live status read is an owner choice (ADR 0039 D4)
+            raise Refuse("refused")
+        view = _aws_view(command, "live", False, "")
+        try:
+            result = await asyncio.to_thread(self.live.status)
+        except live_mode.LiveGateError:
+            log.warning("a live result failed the gate")  # fixed text: no result
+            result = {"available": False}
+        if result.get("available") is True:
+            text = sanitize.clean_text("\n".join(_lines(result["data"])))
+            view = _aws_view(command, "live", True, text)
+        await _send_json(send, 200, view)
 
-def build(state_dir: Path | None = None) -> Investigator:
-    """Start-up: private folders, expired sessions deleted, a new token. Fake model only."""
+
+def build(state_dir: Path | None = None, *, live=None) -> Investigator:
+    """Start-up: private folders, expired sessions deleted, a new token. Fake model only.
+
+    `live` is the `Live` reader of --live, or None. It serves only the AWS status view.
+    """
     state_dir = state_dir or Path.home() / ".cerberus"
     store = Store(state_dir)
     store.purge()
-    return Investigator(write_token(state_dir), store)
+    return Investigator(write_token(state_dir), store, live=live)
