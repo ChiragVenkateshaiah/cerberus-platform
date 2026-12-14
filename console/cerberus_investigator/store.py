@@ -6,6 +6,7 @@ Files older than 24 hours are deleted at start-up and on access; no daemon runs.
 Text is masked before the write (`loop.bounded`, step 21.11b).
 """
 
+import contextlib
 import json
 import os
 import re
@@ -110,6 +111,10 @@ class Store:
             return None
         return header
 
+    def exists(self, session_id: str) -> bool:
+        """Whether the file is there with a readable header. Reads that line only."""
+        return self._header(self._path(session_id)) is not None
+
     def listing(self) -> list[tuple[str, dict]]:
         """Every readable session as (id, header), newest first. Headers only, no turns."""
         found = []
@@ -135,7 +140,9 @@ class Store:
                 continue
             header = self._header(path)
             if header is None or self.now() - header["created"] > TTL_SECONDS:
-                path.unlink(missing_ok=True)
+                # A folder with a session name cannot be unlinked. It must not fail every request.
+                with contextlib.suppress(OSError):
+                    path.unlink(missing_ok=True)
 
     def create(self, model: str, prompt_sha: str) -> str:
         if sum(1 for _ in self.root.glob("*.jsonl")) >= MAX_SESSIONS:

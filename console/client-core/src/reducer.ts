@@ -141,6 +141,8 @@ function applyEvent(state: ConsoleState, event: StreamEvent): ConsoleState {
     case "turn_started":
       return {
         ...state,
+        // A new turn has no estimate yet: the last one belongs to the turn before.
+        context: event.turn > state.session.turn ? { ...state.context, lastInputTokens: null } : state.context,
         session: session({ status: ended ? state.session.status : "running", model: event.model }),
         timeline: place(state.timeline, { ...base, kind: "started", text: event.model }),
       };
@@ -219,6 +221,10 @@ function applyEvent(state: ConsoleState, event: StreamEvent): ConsoleState {
       // A cancel is what the user asked for, so it is not an error.
       return event.reason === "cancelled" ? next : addError(next, "turn", event.reason, event.text);
     }
+    default:
+      // An event type this build does not know changes nothing. The check keeps the switch complete.
+      event satisfies never;
+      return state;
   }
 }
 
@@ -272,6 +278,7 @@ export function reduce(state: ConsoleState, action: Action): ConsoleState {
         session: current ? { ...initialState().session, models: state.session.models } : state.session,
         timeline: current ? [] : state.timeline,
         tools: current ? [] : state.tools,
+        context: current ? initialState().context : state.context,
       };
     }
   }

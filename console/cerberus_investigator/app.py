@@ -108,14 +108,20 @@ def _text(value) -> str:
     return loop.bounded(value if isinstance(value, str) else "", HISTORY_TEXT_CHARS)[0]
 
 
-def _item(record: dict) -> dict | None:
+def _shown(record: dict) -> bool:
+    """Whether a stored record is a history item. Cheap, so a page renders only its own items."""
+    kind = record.get("t")
+    if kind == "model_call":  # one written before the token counts existed has none
+        return isinstance(record.get("input_tokens"), int)
+    return kind in _HISTORY_TYPES
+
+
+def _item(record: dict) -> dict:
     """One stored record as a history item. Text is masked again here (ADR 0039 D4)."""
     kind, turn = record.get("t"), record.get("turn")
     if kind == "user":
         return {"kind": kind, "turn": turn, "text": _text(record.get("text"))}
     if kind == "model_call":
-        if not isinstance(record.get("input_tokens"), int):
-            return None  # written before the token counts existed
         return {
             "kind": kind,
             "turn": turn,
@@ -128,7 +134,9 @@ def _item(record: dict) -> dict | None:
             {
                 "id": str(c.get("id", "")),
                 "name": str(c.get("name", "")),
-                "arguments": {str(k): _text(str(v)) for k, v in c.get("arguments", {}).items()},
+                "arguments": {
+                    _text(str(k)): _text(str(v)) for k, v in c.get("arguments", {}).items()
+                },
             }
             for c in record.get("tool_calls", [])
         ]
@@ -144,9 +152,7 @@ def _item(record: dict) -> dict | None:
         }
     if kind == "turn_done":
         return {"kind": kind, "turn": turn}
-    if kind == "turn_failed":
-        return {"kind": kind, "turn": turn, "reason": str(record.get("reason", ""))}
-    return None
+    return {"kind": kind, "turn": turn, "reason": str(record.get("reason", ""))}  # turn_failed
 
 
 def _wire(body: dict) -> bytes:
@@ -293,7 +299,8 @@ class Investigator:
         self.store.purge(keep=busy)
         for sid in list(self._sessions):
             state = self._sessions[sid]
-            if not (state.busy or state.streaming) and self.store.records(sid) is None:
+            # The header only: a full read of every file on every request blocks the event loop.
+            if not (state.busy or state.streaming) and not self.store.exists(sid):
                 del self._sessions[sid]
 
     def _state(self, session_id: str) -> tuple[_Session, list[dict]]:
@@ -405,8 +412,8 @@ class Investigator:
         with self._lock:
             state, records = self._state(session_id)
             busy = state.busy
-        items = [i for r in records[1:] if (i := _item(r)) is not None]
-        shown = items[page["offset"] : page["offset"] + page["limit"]]
+        items = [r for r in records[1:] if _shown(r)]
+        shown = [_item(r) for r in items[page["offset"] : page["offset"] + page["limit"]]]
         header = records[0]
         body = {
             "ok": True,

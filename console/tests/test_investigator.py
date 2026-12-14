@@ -1186,3 +1186,118 @@ def test_delete_removes_the_file_and_refuses_while_a_turn_runs(data, tmp_path):
     assert sid not in {
         s["session_id"] for s in client.get("/api/inv/sessions", headers=AUTH).json()["sessions"]
     }
+
+
+class Counting(Blocking):
+    """As Blocking, and says when the first call has started."""
+
+    def __init__(self, release):
+        super().__init__(release)
+        self.started = threading.Event()
+
+    def complete(self, *args):
+        self.started.set()
+        return super().complete(*args)
+
+
+def test_a_cancel_before_the_first_model_call_writes_no_call(data, tmp_path):
+    release = threading.Event()
+
+    class SlowRegistry:
+        def list_tools(self):
+            assert release.wait(10)
+            return build_registry().list_tools()
+
+    inv, client = make(data, tmp_path, registry_factory=SlowRegistry)
+    sid = new_session(client)
+    assert send(client, sid).status_code == 202
+    assert cancel(client, sid).status_code == 202
+    assert cancel(client, sid).status_code == 202  # twice while running: the same answer
+    release.set()
+    events = stream(client, sid)
+    assert [e["type"] for e in events] == ["turn_started", "turn_failed"]
+    assert [r["t"] for r in inv.store.records(sid)] == ["session", "user", "turn_failed"]
+    assert cancel(client, sid).status_code == 409
+
+
+def test_a_cancel_with_a_stream_open_ends_it_and_a_new_turn_is_not_cancelled(data, tmp_path):
+    release = threading.Event()
+    adapter = Counting(release)
+    inv, client = make(data, tmp_path, adapter)
+    sid = new_session(client)
+    assert send(client, sid).status_code == 202
+    assert adapter.started.wait(10)
+    seen: list[dict] = []
+    reader = threading.Thread(target=lambda: seen.extend(stream(client, sid)))
+    reader.start()
+    assert cancel(client, sid).status_code == 202
+    assert send(client, sid).status_code == 409  # the cancelled turn still runs
+    release.set()
+    reader.join(10)
+    assert not reader.is_alive() and seen[-1]["reason"] == "cancelled"
+    assert turn(client, sid)[-1]["type"] == "turn_done"
+    ends = [(r["turn"], r["t"]) for r in inv.store.records(sid) if r["t"].startswith("turn_")]
+    assert ends == [(1, "turn_failed"), (2, "turn_done")]
+
+
+def test_a_history_page_renders_only_its_own_items(data, tmp_path, monkeypatch):
+    _, client = make(data, tmp_path)
+    sid = new_session(client)
+    turn(client, sid)
+    rendered = []
+    real = inv_app._item
+    monkeypatch.setattr(inv_app, "_item", lambda r: rendered.append(r) or real(r))
+    page = history(client, sid, "?offset=2&limit=1")
+    assert page["total"] == 10 and len(rendered) == 1
+
+
+def test_history_masks_a_stored_text_again_and_cuts_it(built):
+    inv, client = built
+    sid = new_session(client)
+    secret = f"account {'1' * 12} run {UUID} "
+    call = {"id": "c1-1", "name": "runs", "arguments": {UUID: secret}}
+    for record in (
+        {"t": "user", "turn": 1, "text": secret},
+        {"t": "assistant", "turn": 1, "text": secret, "tool_calls": [call]},
+        {
+            "t": "tool_result",
+            "turn": 1,
+            "id": "c1-1",
+            "name": "runs",
+            "ok": True,
+            "text": secret * 500,
+        },
+    ):
+        inv.store.append(sid, record)
+    page = history(client, sid)
+    assert UUID not in json.dumps(page) and "1" * 12 not in json.dumps(page)
+    assert len(page["items"][-1]["text"]) <= inv_app.HISTORY_TEXT_CHARS
+
+
+def test_a_linked_session_file_is_not_read_listed_or_followed_by_delete(built, tmp_path):
+    inv, client = built
+    target = tmp_path / "other.jsonl"
+    body = json.dumps({"t": "session", "created": time.time(), "model": "fake"}) + "\n"
+    target.write_text(body)
+    link = inv.store.root / f"{'b' * 32}.jsonl"
+    for call in (
+        lambda: client.get(f"/api/inv/sessions/{'b' * 32}/history", headers=AUTH),
+        lambda: delete(client, "b" * 32),
+    ):
+        link.symlink_to(target)
+        assert call().status_code == 404
+        assert target.read_text() == body
+        link.unlink(missing_ok=True)
+    link.symlink_to(target)
+    assert client.get("/api/inv/sessions", headers=AUTH).json()["sessions"] == []
+    assert target.read_text() == body
+
+
+def test_a_folder_with_a_session_name_does_not_fail_the_other_requests(built):
+    inv, client = built
+    sid = new_session(client)
+    (inv.store.root / f"{'c' * 32}.jsonl").mkdir()
+    listed = client.get("/api/inv/sessions", headers=AUTH)
+    assert [s["session_id"] for s in listed.json()["sessions"]] == [sid]
+    assert history(client, sid)["total"] == 0
+    assert client.get(f"/api/inv/sessions/{'c' * 32}/history", headers=AUTH).status_code == 404

@@ -58,6 +58,25 @@ live("the fake model answers a synthetic turn; replay and a wrong token behave",
   await api.streamEvents(session.session_id, { onEvent: (e) => tail.push(e) }, { lastEventId: events[events.length - 2].seq });
   expect(tail.map((e) => e.seq)).toEqual([last]);
 
+  const listed = await api.listSessions(50);
+  expect(listed.sessions.map((s) => s.session_id)).toContain(session.session_id);
+  const page = await api.getHistory(session.session_id, { limit: 50 });
+  expect(page.items.at(-1)?.kind).toBe("turn_done");
+  const idle = await api.cancelTurn(session.session_id).catch((e) => e);
+  expect([idle.status, idle.code]).toEqual([409, "not_running"]);
+  // Cancel, then retry. The fake model is fast, so the cancel may come after the end.
+  await api.createTurn(session.session_id, "Synthetic cancel.");
+  const cancelled = await api.cancelTurn(session.session_id).catch((e) => e);
+  if (cancelled instanceof ApiError) expect(cancelled.code).toBe("not_running");
+  await api.streamEvents(session.session_id, { onEvent() {} });
+  await api.createTurn(session.session_id, "Synthetic retry.");
+  const retry: StreamEvent[] = [];
+  await api.streamEvents(session.session_id, { onEvent: (e) => retry.push(e) });
+  expect(retry.at(-1)?.type).toBe("turn_done");
+  expect((await api.deleteSession(session.session_id)).session_id).toBe(session.session_id);
+  const gone = await api.getHistory(session.session_id).catch((e) => e);
+  expect([gone.status, gone.code]).toEqual([404, "not_found"]);
+
   const missing = await api.createTurn("0".repeat(32), "Synthetic.").catch((e) => e);
   expect([missing.status, missing.code]).toEqual([404, "not_found"]);
   const badModel = await api.createSession("other").catch((e) => e);

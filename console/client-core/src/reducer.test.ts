@@ -169,3 +169,34 @@ test("deleting the current session clears its view and keeps the other sessions 
   expect(state.sessions.map((s) => s.session_id)).toEqual([other]);
 });
 
+
+test("a new turn starts with no estimate, and a late event of a cancelled turn changes nothing", () => {
+  const ctx = (turn: number, n: number) =>
+    event({ seq: turn * 100 + 2, turn, type: "context", input_tokens: n, limit_tokens: 12000, basis: "estimate" });
+  const stream = (e: StreamEvent): Action => ({ type: "stream/event", event: e });
+  let state = run([
+    stream(event({ seq: 101, turn: 1, type: "turn_started", model: "fake" })),
+    stream(event({ seq: 201, turn: 2, type: "turn_started", model: "fake" })),
+  ]);
+  state = run([stream(ctx(1, 500))], state);
+  expect(state.context.lastInputTokens).toBeNull();
+  expect(state.session).toMatchObject({ turn: 2, status: "running" });
+  state = run([stream(ctx(2, 700)), stream(event({ seq: 301, turn: 3, type: "turn_started", model: "fake" }))], state);
+  expect(state.context.lastInputTokens).toBeNull();
+  state = run([stream(event({ seq: 103, turn: 1, type: "turn_failed", reason: "cancelled", text: "c" }))], state);
+  expect(state.session).toMatchObject({ turn: 3, status: "running" });
+  expect(state.errors).toEqual([]);
+});
+
+test("an unknown event type leaves the state as it was", () => {
+  const start = run([{ type: "stream/event", event: TURN[0] }]);
+  expect(run([{ type: "stream/event", event: event({ seq: 109, turn: 1, type: "later" }) }], start)).toBe(start);
+});
+
+test("deleting the current session also resets the context counts", () => {
+  let state = run([{ type: "session/created", id: SID, model: "fake" }]);
+  state = run(TURN.map((e) => ({ type: "stream/event" as const, event: e })), state);
+  state = run([{ type: "session/deleted", id: SID }], state);
+  expect(state.context).toEqual(initialState().context);
+  expect(state.timeline).toEqual([]);
+});
