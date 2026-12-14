@@ -1,0 +1,93 @@
+# Terminal client (21.15)
+
+A terminal client for the local console server. It talks to the investigator routes over
+loopback only (ADR 0040, ADR 0041). It shows synthetic text only, with a fake model.
+
+## Two terminals
+
+Run the server in one terminal, and the client in another.
+
+1. Start the server:
+
+   ```sh
+   make app-investigator
+   ```
+
+   It writes its token to `~/.cerberus/console.token`. The token is new at each start.
+
+2. In a second terminal, start the client:
+
+   ```sh
+   export PATH="$HOME/.bun/bin:$PATH"
+   make tui
+   ```
+
+Bun must be on `PATH`. The client reads `CERBERUS_INV_URL` (the server address) and
+`CERBERUS_INV_TOKEN_FILE` (the token file). Without them it uses the defaults in `src/config.ts`.
+If the settings are bad, the client prints one line and exits with status 1.
+
+## Live status (owner only)
+
+`make app-investigator-live` adds the live read-only AWS status. It needs short-lived ASIA session
+credentials, and it refuses to start without them (see `console/cerberus_app/README.md`). Each live
+read costs cents, so `/status` asks first every time.
+
+Without `--live`, Yes shows a fixed message, and the server reads nothing.
+
+## Slash commands
+
+Type `/` and press Enter to open the command menu.
+
+| Command | What it does |
+|---|---|
+| `/model` | choose the model for the next turn |
+| `/sessions` | open a stored session |
+| `/new` | start a new session |
+| `/delete` | delete this session (the default is No) |
+| `/cancel` | cancel the running turn |
+| `/help` | show the keys and the commands |
+| `/quit` | quit the terminal client |
+| `/status` | live AWS status. A confirm asks "Live read, costs cents. Run?" (default No) |
+| `/runs` | recorded AWS runs |
+| `/cost` | recorded AWS cost |
+
+`/sessions`, `/new` and `/delete` do not run during a turn. The client shows a fixed text instead.
+
+## Keys
+
+- Enter sends the draft, or presses the focused button.
+- Escape cancels a running turn. In a menu or dialog, it closes that menu or dialog.
+- Ctrl+C clears the draft. With an empty draft, it quits. In a menu or dialog, it closes that layer.
+- Up and Down move the marker in a menu. Home and End go to the first and the last row.
+- PageUp and PageDown scroll the timeline. In the AWS view they move one page of rows.
+- Tab moves between the buttons of a dialog.
+
+While a menu or dialog is open, typed text and paste do not reach the draft.
+
+## AWS views
+
+- `/status` opens a confirm. Only Yes sends one live read. No, or Escape, sends nothing.
+- `/runs` and `/cost` read the recorded views. No confirm is needed.
+- The view shows the source as `recorded` or `live`. Up, Down, PageUp, PageDown, Home and End scroll it.
+  Enter or Escape closes it.
+- While a read is pending, the view says `Reading`. Escape discards the read. A late reply opens nothing.
+- Only one read runs at a time.
+
+## Errors
+
+- `Token refused. Another server may have replaced it. Restart one server.` is the text for a
+  401 reply. Another server may have replaced the token. Restart one server.
+- Other errors show one fixed line in the footer. The server text is never shown.
+
+## Tests
+
+Run these in `console/tui`:
+
+```sh
+export PATH="$HOME/.bun/bin:$PATH"
+bun --conditions=browser test
+bun run typecheck
+```
+
+`src/source-scan.test.ts` checks the source. Only `src/safe.tsx` draws text, so every other screen
+shows text through `SafeText`. Every other rule in that file applies too.

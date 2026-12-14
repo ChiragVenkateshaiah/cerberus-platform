@@ -48,7 +48,10 @@ async function main(): Promise<void> {
   removeListenersSince(process, before);
   installCrashHandlers(process, crash);
   try {
-    await render(() => <App session={session} store={store} onQuit={() => renderer.destroy()} />, renderer);
+    await render(
+      () => <App session={session} store={store} api={api} onQuit={() => renderer.destroy()} />,
+      renderer,
+    );
   } catch {
     crash();
     return;

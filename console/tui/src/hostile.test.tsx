@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { testRender } from "@opentui/solid";
 import { TextRenderable, type Renderable } from "@opentui/core";
-import { createConsoleStore } from "console-client-core";
+import { createConsoleStore, type Api } from "console-client-core";
 import { App } from "./app";
 import type { ConsoleSession } from "./session";
 
@@ -59,10 +59,10 @@ function textNodes(root: Renderable): TextRenderable[] {
 }
 
 test("hostile server text in every shown field reaches the screen as printable ASCII", async () => {
-  const session = { running: false, send: async () => {}, cancel: async () => {} };
+  const session = { running: false, send: async () => {}, cancel: async () => {}, setModel: () => {} };
   const store = createConsoleStore();
   const setup = await testRender(
-    () => <App session={session as ConsoleSession} store={store} onQuit={() => {}} />,
+    () => <App session={session as ConsoleSession} store={store} api={{} as Api} onQuit={() => {}} />,
     { width: 160, height: 80, exitOnCtrlC: false },
   );
   try {

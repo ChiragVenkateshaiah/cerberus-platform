@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { testRender } from "@opentui/solid";
 import type { StreamEvent } from "console-client-core";
-import { createConsoleStore } from "console-client-core";
+import { createConsoleStore, type Api } from "console-client-core";
 import { App } from "./app";
 import type { ConsoleSession } from "./session";
 
@@ -25,6 +25,7 @@ function fakeSession() {
     async cancel() {
       fake.cancels += 1;
     },
+    setModel() {},
   };
   return fake;
 }
@@ -33,7 +34,7 @@ async function mount(width: number, height: number, onQuit: () => void = () => {
   const session = fakeSession();
   const store = createConsoleStore();
   const setup = await testRender(
-    () => <App session={session as ConsoleSession} store={store} onQuit={onQuit} />,
+    () => <App session={session as ConsoleSession} store={store} api={{} as Api} onQuit={onQuit} />,
     { width, height, exitOnCtrlC: false },
   );
   return { setup, session, store };
