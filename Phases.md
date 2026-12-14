@@ -768,7 +768,8 @@ hours._
       Sub-step 21.10f: README "Run in Docker" with the honest limits, acceptance rows
 - [ ] 21.11 Console Investigator: local server, CLI and web clients (about 39 h plus 20.2; ADR 0039 Accepted 2026-12-13 as a design)
       ADR 0039 was Accepted on 2026-12-13 as a design decision (owner answer: Accept, with both points noted);
-      nothing is built. Replaces 21.7. Gates (ADR 0039 D8, amended by ADR 0041 D6): no code, offline or not, before the E1 live
+      Replaces 21.7. 21.11a (#329) and 21.11b (#331) are merged, on a fake model only; 21.11e and 21.11f
+      are not built. Gates (ADR 0039 D8, amended by ADR 0041 D6): no code, offline or not, before the E1 live
       report is merged, except fake-adapter work; the employment-agreement check recorded before 20.2; 20.2 `cerberus_core` merged before any real model call (21.11a and the terminal client may merge on the fake adapter before 20.2 and the check, owner 2026-12-13);
       21.11f also needs a dated money OK. The 50% stop applies.
       Sub-step 21.11a: Server core, fake model adapter, sessions, SSE events, token, POST rules (Opus security pass)
@@ -782,13 +783,17 @@ hours._
       21.11a may start on the fake model before the E1 report and before 20.2; 20.2 and 21.11b are then
       merged before any real model call. Developer mode (21.16) does not wait for the E1 report
       (owner, 2026-12-13). The other gates above hold.
-- [ ] 21.12 ADR 0040 to 0042: SolidJS front end, terminal client first, desktop and Rust later (3 h; Accepted 2026-12-13 as designs)
+- [x] 21.12 ADR 0040 to 0042: SolidJS front end, terminal client first, desktop and Rust later (3 h; Accepted 2026-12-13 as designs)
       Plan: [docs/plans/2026-12-13-frontend-solid-tui.md](docs/plans/2026-12-13-frontend-solid-tui.md).
-      Nothing of 21.13 to 21.19 is built. Hours are estimates; the 50% stop applies.
+      Done 2026-12-13 (#328). Hours are estimates; the 50% stop applies.
       Order: 21.11a, 21.13, 21.14, 21.15, 20.2, 21.11b, 21.16, 21.17, 21.18, 21.19.
+      Actual order so far: 21.11a, 21.13, 21.11b, 21.14 (21.11b ran before 20.2). Next: 21.15.
       Once 21.19 lands, the React screens of 21.1 to 21.6 and 21.9g are superseded (their ticks stay).
-- [ ] 21.13 Bun workspace and supply-chain CI: frozen lockfile, no install scripts, registry check, audit (3 h; ADR 0040)
-- [ ] 21.14 `client-core`: types from the OpenAPI file, SSE event reducer, Solid stores (4 h; ADR 0040)
+- [x] 21.13 Bun workspace and supply-chain CI: frozen lockfile, no install scripts, registry check, audit (3 h; ADR 0040)
+      Done 2026-12-14 (#330). Dependabot has not yet run its `bun` entry.
+- [x] 21.14 `client-core`: types from the OpenAPI file, SSE event reducer, Solid stores (4 h; ADR 0040)
+      Done 2026-12-14 (#333), with the server's cancel, session list, history, delete and context-estimate
+      routes that the terminal client needs (dated note in ADR 0039).
 - [ ] 21.15 Terminal client `make tui`: timeline, input, status, AWS view, hostile-data tests (12 h; ADR 0041)
       Done only with keyboard tests for each dialog, menu and list (ADR 0041 D5).
 - [ ] 21.16 Developer mode: role-enable PR (owner applies; Sonnet security review) and adapter (2 + 5 h; ADR 0041)

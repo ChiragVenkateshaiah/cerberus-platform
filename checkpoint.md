@@ -8,42 +8,19 @@ pointer._
 
 ## Current phase
 
-**As of 2026-12-11 (end of the day):** Phase 17 (Launch Day) is complete. Phase 18
-(engagement E1, RTR participant readiness, for the fictional Kelvora Digital Bank)
-is in progress: the whole E1 build is merged (18.4 generator v4, 18.5 customer root
-and the `cerberus-admin-e1` policy file, 18.6 silver, gold, data quality and
-residency check, 18.7 rules fraud API and k6 test, 18.8 triage agent PRs A, B, C1
-and step E), but none of it has run on AWS. Phase 19 (Cerberus Console v2) is in
-progress: ADR 0035 is Accepted (2026-12-08), stage 1 is complete and live (19.1
-ticked), and 19.3 (PWA, #290) is merged and waits for the owner's install test before
-the tick. Phase 20 (Incident Replay Lab, Platform Ops pack) has ADR 0036 Accepted
-(2026-12-08, as a design decision) and the source cards merged (#286); the owner's ADR
-0031 D3 employment-agreement check is still pending and nothing builds on the cards
-until the owner records it. **Phase 21 (Cerberus Console local app) is in progress:**
-ADR 0037 is Accepted (2026-12-10) and steps 21.1 to 21.5 are merged (scaffold, local
-FastAPI server, E1 replay screen with Trusted Types, run explorer screen, design pass with
-dark and light themes). The app runs on 127.0.0.1 with recorded data; no live mode yet.
-21.6 (`--live` plus the `generated_from` fix) is merged (#305, Opus security pass
-APPROVE, findings applied) but not ticked: the first real `make app-live` run is the
-owner's. Open (U) items of
-ADR 0037: live Athena cost (21.6) and Playwright not yet in CI. The Ergo IAM grant
-(#292) is merged but not applied and still needs an Opus security pass. ADR 0032
-amendment 2 is Accepted (2026-12-07): Amazon Ergo is a pre-registered second model row
-and the AI ceiling is $3 for 2026-12 only. The ingestion Lambda cap was bumped to
-2027-01-31 (#289, applied by CI on 2026-12-09, the owner's decision; the date is the
-agent's default). The interactive landing page (9.4) is published. Phase 10 L2b is
-applied (#260); the lineage extractor and hook (#237, #239) and the API Gateway PR
-#236 stay open and parked.
-
-Open owner steps, in order (details in Next up): the E1 policy root paste, the
-account settings and the two inference-profile checks, the sealed data and snapshot,
-the O2 apply, the 18.6 live run, the 18.7 O3 run, `make triage-tools-check`, the
-triage dev run, the 19.3 install test and a try of the local app. PR C2 of 18.8 waits
-for the dev run and the profile check. Parked under ADR 0031: 9.6, 9.7, 11.2b onward,
-12, 13, 15, 16.3 and 16.4; 15.3 is replaced by 19.1. ADR 0034 (Databricks evaluation)
-is Proposed and starts after E1-Core is published. 37 ADRs exist: 0001-0033, 0035,
-0036 and 0037 are Accepted (0032 with two amendments); 0034 is Proposed. See
-[Phases.md](Phases.md) for the checklist.
+**As of 2026-12-14:** Phase 17 is complete. Phase 18 (engagement E1) is in progress: the
+build is merged and nothing of it has run on AWS. Phase 19: stage 1 is live; 19.3 waits for
+the owner's install test. Phase 20: ADR 0036 and the source cards are merged; the
+employment-agreement check is still pending. **Phase 21 is the active build.** The React
+local app (21.1 to 21.6, the Security checks screen of 21.9, the container flag and image
+of 21.10a to 21.10d) is merged and is now frozen. The owner rejected its look, so the
+console moves to SolidJS (ADR 0040 to 0042, Accepted 2026-12-13): terminal client first,
+then our own web components with Kobalte, desktop and Rust later, React retired only at
+parity of the replay, runs and security screens. Under ADR 0039, the local investigator
+server (21.11a), context limits and masking (21.11b), the Bun workspace (21.13) and
+`client-core` (21.14) are merged. All of it runs on a fake model: no Bedrock call, no AWS,
+synthetic text only. No terminal or web client exists yet. 42 ADRs exist; 0034 is
+Proposed, the rest are Accepted. See [Phases.md](Phases.md) for the checklist.
 
 **Phases 1–8 are all ✅ complete.** Phases 1–7 close the original roadmap;
 Phase 8 was added 2026-10-06 (see [Phases.md](Phases.md) for the subtask
@@ -341,29 +318,28 @@ Run `git fetch && git switch main && git pull` first; check `gh pr list`.
       `/api/runs` shows a `live` section and read `data.gold.bytes_scanned`; send back that
       number and any "unavailable" or 503 result (counts and codes only, no values). Then
       21.6 is ticked and the live Athena cost (U) item closes.
-2. **Agent work, no AWS writes (one PR at a time):**
-   - **21.5 design pass:** merged 2026-12-11 (#304, the agent's own dark-first palette;
-     no owner references yet). Two polish items: the hero headline is very large at 1280 px,
-     and the hero says "Nothing to install or set up", which is wrong for the local app.
-   - **21.6 `--live` mode** through `dispatch`, plus the `generated_from` fix:
-     `/api/runs` has no `generated_from`, so the React run explorer cannot check a
-     source path against it as the vanilla page does. Add the field to the endpoint
-     and show a path only if listed. The Opus security pass ran and approved.
-     Merged 2026-12-11 (#305). The owner runs it once for real (see the owner steps)
-     and sends back the `bytes_scanned` figure; then 21.6 is ticked.
-   - **The Ergo Opus security pass** on #292 (merged, not applied) after the owner sends
-     the profile output (step 1.2). Drop the row if there is no `us.` profile or a
-     route leaves `us-*` and `ca-*`. No apply before the pass.
-   - **18.8 PR C2** (Haiku and Ergo fields into `FROZEN.json`, `make triage-freeze`,
-     tag `e1-prompt-freeze`) after the dev run.
-   - **A small CI job for Playwright** (`make app-e2e` is local only today).
-   - Tick Phases.md as items merge. 9.2 close-out and the 9.4d tick after the sign-in
-     live check of the new page (needs a password). The 10.6 live check stays open.
-   **Gated:** 19.2 (chat), 20.2 (`cerberus_core`) and 21.7 (SSE chat) wait for the E1
-   live report (target about 2026-12-20); do not start any before. 20.1 stays open until
-   the owner records the employment-agreement check with a date. ADR 0034 is still
-   Proposed.
-3. **Decisions already taken (do not reopen):** Amazon Ergo is a second
+2. **Agent work, next first:**
+   - **21.15, the terminal client** (`make tui`, OpenTUI and Solid, in `console/tui`), on
+     `console/client-core`. Our own components; the sample in
+     `~/projects/cerberus-ui-spike` (outside the repo) shows the look the owner liked. Copy
+     nothing from it. Fix first: a late cancel names no turn and can stop the next one.
+     Then keyboard tests for each dialog, menu and list, and hostile-terminal-text tests.
+   - Then 21.17 (Solid web), 21.18 (rebuild replay, runs, security), 21.19 (retire React).
+   - **Before any real model call:** the employment-agreement check (owner), 20.2
+     `cerberus_core` (also the wider masking: AWS key ids, `token=` text, passwords,
+     emails), an adapter timeout so a hung call can be cancelled (21.11e), the role PR
+     (owner applies), and the Haiku profile id (owner reads it in the console). Developer
+     mode does not wait for the E1 report; its cap is $1 for December, already approved.
+   - Open PRs not chosen yet: #308 (CodeQL and pip-audit), #312 (threat model, written
+     before the Solid decision: recheck it), #316 (Actions bump), Dependabot #297, #299,
+     #320, #321. The deploy-workflow Actions bump waits for the owner's apply window
+     (after 2026-12-14). #236, #237 and #239 stay parked.
+   - Gated as before: 19.2 (chat, superseded in practice by 21.11) and ADR 0034.
+3. **Decisions already taken (do not reopen):** Model split from 2026-12-13: Haiku writes
+   code and runs git, Sonnet tests and reviews, Opus only plans decisions. Keep Haiku
+   tasks small. SkyWatch publishes Friday 2026-12-18; the Cerberus console post waits for
+   the new console (its draft needs a rewrite); the review story stays on 2026-12-22.
+   Amazon Ergo is a second
    pre-registered model row, with a $3 AI ceiling for 2026-12 only (ADR 0032
    amendment 2). ADR 0035 (console v2) is Accepted with its money rule: the chat
    spends $0 until stage 2 is enabled, and enabling it in a month where the caps
@@ -4474,6 +4450,32 @@ AWS change was applied: #292 is merged and not applied._
   confirmed empty afterward). `ingestion/scripts/ingest_weather.sh` itself
   was left in place, unscheduled — deleting it wasn't part of the request.
   Payments is now bronze's only active data source.
+
+### 2026-12-12 to 2026-12-14
+
+- **Security package and container (ADR 0037 amendment, ADR 0038):** browser tests in CI
+  (#309), the security snapshot with its gate and `/api/security` (#313), the Security
+  checks screen (#315), the `--container` flag and the console image with a CI smoke test
+  (#318, #319). LinkedIn drafts moved to 2026-12-18 and 2026-12-22 (#322); console polish
+  (#323, #326); the owner guide for the read-only MCP server (#324).
+- **Console Investigator (ADR 0039, #325):** a local headless server with CLI and web
+  clients, Bedrock later, a separate spend ledger.
+- **Front end decisions (ADR 0040, 0041, 0042, #328):** SolidJS with our own timeline and
+  components, terminal first (OpenTUI), desktop and Rust later, React retired at parity.
+  The owner waived the Opus review of the written records. ADR 0041 amends two ADR 0039
+  gates: the fake-model server does not wait for the E1 report or 20.2, and developer
+  mode does not wait for the E1 report.
+- **Model split changed (#327).**
+- **Built, fake model only:** server core (#329), context limits and masking (#331), Bun
+  workspace with supply-chain CI (#330), `client-core` plus cancel, session list, history,
+  delete and context-estimate routes (#333). Sonnet reviews found and fixed, among others,
+  the server token going through `HTTP_PROXY` under Bun, partial secrets leaking through
+  cut-before-mask, and forgeable tool-output delimiters.
+- **Left open:** late cancel can stop the next turn; a hung model call cannot be
+  cancelled; masking is narrow; a second server overwrites the first one's token file;
+  Dependabot has not run the `bun` entry.
+- **Housekeeping:** many locked agent worktrees under `.claude/worktrees/`; the UI sample
+  folder outside the repo is about 933 MB and can be deleted once the real client exists.
 
 ---
 
