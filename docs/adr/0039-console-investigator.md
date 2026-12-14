@@ -19,6 +19,10 @@ Amended by [ADR 0040](0040-console-frontend-stack.md) (Accepted, 2026-12-13): De
 
 Amended by [ADR 0041](0041-console-terminal-client.md) (Accepted, 2026-12-13): Decisions 2, 5, 8 and 9, and gate 2 of Decision 8 (owner, 2026-12-13: 21.11a and the terminal client on the fake adapter may merge before 20.2 and the employment-agreement check; the check is still recorded before 20.2). A terminal client, a capped developer mode, and a server and client build on the fake model before the E1 report. The Decision text is unchanged.
 
+Note (2026-12-14): the owner asked for four routes beyond the four of Decision 2 (list
+sessions, read history, cancel a turn, delete a session) and for a `context` event with
+token estimates, for the terminal client. The Decision text is unchanged.
+
 [ADR 0022](0022-live-observability-for-a-recorded-run.md),
 [ADR 0027](0027-public-showcase.md), [ADR 0031](0031-fde-engagement-program.md) and
 [ADR 0032](0032-e1-rtr-participant-readiness.md) do not change. Nothing is

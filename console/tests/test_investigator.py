@@ -105,6 +105,10 @@ ROUTES = [
     ("POST", "/api/inv/sessions"),
     ("POST", f"/api/inv/sessions/{UNKNOWN}/turns"),
     ("GET", f"/api/inv/sessions/{UNKNOWN}/events"),
+    ("GET", "/api/inv/sessions"),
+    ("GET", f"/api/inv/sessions/{UNKNOWN}/history"),
+    ("POST", f"/api/inv/sessions/{UNKNOWN}/cancel"),
+    ("POST", f"/api/inv/sessions/{UNKNOWN}/delete"),
     ("GET", "/api/inv/nope"),
     ("GET", "/api/inv"),
     ("DELETE", "/api/inv/sessions"),
@@ -273,8 +277,8 @@ def test_an_unknown_session_and_a_wrong_method(built):
     _, client = built
     assert send(client, UNKNOWN).status_code == 404
     assert client.get(f"/api/inv/sessions/{UNKNOWN}/events", headers=AUTH).status_code == 404
-    resp = client.get("/api/inv/sessions", headers=AUTH)
-    assert resp.status_code == 405 and resp.headers["allow"] == "POST"
+    resp = client.delete("/api/inv/sessions", headers=AUTH)
+    assert resp.status_code == 405 and resp.headers["allow"] == "GET, POST"
 
 
 def test_the_other_routes_stay_get_only(built):
@@ -302,12 +306,18 @@ def test_a_scripted_session_end_to_end(built):
     kinds = [e["type"] for e in events]
     assert kinds == [
         "turn_started",
+        "context",
         "tool_call",
         "tool_result",
+        "context",
         "tool_call",
         "tool_result",
+        "context",
         "turn_done",
     ]
+    counts = [e for e in events if e["type"] == "context"]
+    assert all(e["basis"] == "estimate" and e["limit_tokens"] == 12_000 for e in counts)
+    assert all(0 < e["input_tokens"] <= e["limit_tokens"] for e in counts)
     assert [e["name"] for e in events if e["type"] == "tool_call"] == ["runs", "review"]
     assert all(e["ok"] and e["text"] for e in events if e["type"] == "tool_result")
     assert events[-1]["text"] == FAKE_ANSWER and events[-1]["model_calls"] == 3
@@ -363,7 +373,8 @@ def test_hostile_model_output_is_bounded_and_sanitised(data, tmp_path):
     events = turn(client, sid, message=nasty)
     assert events[-1]["type"] == "turn_done"
     assert len(events[-1]["text"]) <= loop.MAX_ANSWER_CHARS
-    assert events[1]["name"] == "unknown"
+    calls = [e for e in events if e["type"] == "tool_call"]
+    assert calls[0]["name"] == "unknown"
     assert [e["ok"] for e in events if e["type"] == "tool_result"] == [False, False]
     raw = session_file(inv, sid).read_bytes() + json.dumps(events).encode()
     for bad in (b"\\u001b", b"\\u0007", b"\\u202e", b"\\u200b", b"\\u009b", b"\\u0000"):
@@ -982,3 +993,311 @@ def test_masking_a_large_hostile_input_stays_cheap(unit):
     loop.bounded(text, loop.MAX_TOOL_BYTES)
     loop._drop_cut_tail(text + "\n" + loop.sanitize.TRUNCATED)
     assert time.monotonic() - started < 10
+
+
+# ---- sessions: list, history, cancel, delete (ADR 0039 D2 to D4; token and POST rules) ----
+
+UUID = "3f2b8c1e-9a7d-4c2e-8f1a-0123456789ab"
+HISTORY_KINDS = {m.model_fields["kind"].annotation.__args__[0]: m for m in schema.HISTORY_ITEMS}
+
+
+def history(client, sid, query="") -> dict:
+    resp = client.get(f"/api/inv/sessions/{sid}/history{query}", headers=AUTH)
+    assert resp.status_code == 200, resp.text
+    page = schema.HistoryPage.model_validate(resp.json())
+    for item in page.items:
+        HISTORY_KINDS[item["kind"]].model_validate(item)
+    return resp.json()
+
+
+def cancel(client, sid):
+    return client.post(f"/api/inv/sessions/{sid}/cancel", content=b"{}", headers=JSON)
+
+
+def delete(client, sid):
+    return client.post(f"/api/inv/sessions/{sid}/delete", content=b"{}", headers=JSON)
+
+
+class Blocking(FakeAdapter):
+    """The first model call waits for `release`; later calls answer at once. Counts calls."""
+
+    def __init__(self, release: threading.Event, first: str = "late"):
+        super().__init__()
+        self.release = release
+        self.first = first
+        self.calls = 0
+
+    def complete(self, *args):
+        self.calls += 1
+        if self.calls == 1:
+            assert self.release.wait(10)
+            return ModelTurn(text=self.first)
+        return ModelTurn(text="second answer")
+
+
+def test_the_session_list_is_token_checked_and_bounded(built):
+    _, client = built
+    ids = {new_session(client) for _ in range(3)}
+    assert client.get("/api/inv/sessions").status_code == 401
+    page = schema.SessionList.model_validate(
+        client.get("/api/inv/sessions?limit=2", headers=AUTH).json()
+    )
+    assert len(page.sessions) == 2 and not any(s.busy for s in page.sessions)
+    everything = client.get("/api/inv/sessions", headers=AUTH).json()["sessions"]
+    assert {s["session_id"] for s in everything} == ids
+    for query in ("?limit=0", "?limit=51", "?limit=x", "?limit=1&limit=2", "?page=2", "?limit"):
+        resp = client.get(f"/api/inv/sessions{query}", headers=AUTH)
+        assert resp.status_code == 400 and resp.json()["error"] == "refused", query
+
+
+def test_history_is_masked_bounded_and_paged(data, tmp_path):
+    _, client = make(data, tmp_path)
+    sid = new_session(client)
+    turn(client, sid, message=f"check run {UUID} please")
+    page = history(client, sid)
+    assert page["total"] == 10 and page["offset"] == 0
+    assert UUID not in json.dumps(page)
+    assert [i["kind"] for i in page["items"]][0] == "user"
+    models = [i for i in page["items"] if i["kind"] == "model_call"]
+    assert len(models) == 3
+    assert all(m["basis"] == "estimate" and m["limit_tokens"] == 12_000 for m in models)
+    assert [m["input_tokens"] for m in models] == [
+        e["input_tokens"] for e in stream(client, sid) if e["type"] == "context"
+    ]
+    part = history(client, sid, "?offset=3&limit=3")
+    assert part["total"] == 10 and len(part["items"]) == 3 and part["offset"] == 3
+    assert len(history(client, sid, "?limit=50")["items"]) == 10
+    for query in ("?limit=0", "?limit=51", "?offset=-1", "?offset=x"):
+        assert (
+            client.get(f"/api/inv/sessions/{sid}/history{query}", headers=AUTH).status_code == 400
+        )
+
+
+def test_a_cancel_during_a_model_call_drops_the_answer_and_frees_the_session(data, tmp_path):
+    release = threading.Event()
+    adapter = Blocking(release)
+    inv, client = make(data, tmp_path, adapter)
+    sid = new_session(client)
+    assert send(client, sid, message="first question").status_code == 202
+    resp = cancel(client, sid)
+    assert resp.status_code == 202 and resp.json() == {"ok": True, "turn": 1}
+    release.set()
+    events = stream(client, sid)
+    assert events[-1]["type"] == "turn_failed" and events[-1]["reason"] == "cancelled"
+    assert events[-1]["text"] == loop.FAILURES["cancelled"]
+    records = inv.store.records(sid)
+    assert not any(r.get("t") == "assistant" for r in records)
+    assert loop.turns(records) == 1
+    second = turn(client, sid, message="second question")
+    assert second[-1]["type"] == "turn_done" and second[-1]["text"] == "second answer"
+    assert "first question" not in json.dumps(loop.history(inv.store.records(sid), 2))
+    assert history(client, sid)["busy"] is False
+
+
+def test_a_cancel_during_a_tool_call_stops_before_the_next_model_call(data, tmp_path):
+    release, started = threading.Event(), threading.Event()
+
+    class BlockingTool:
+        def list_tools(self):
+            return build_registry().list_tools()
+
+        def call(self, name, arguments):
+            started.set()
+            assert release.wait(10)
+            return {"ok": True, "text": "output"}
+
+    class OneTool(Blocking):
+        def complete(self, *args):
+            self.calls += 1
+            if self.calls == 1:
+                return ModelTurn(tool_calls=(ToolCall("runs", {}),))
+            return ModelTurn(text="never")
+
+    adapter = OneTool(release)
+    inv, client = make(data, tmp_path, adapter, registry_factory=BlockingTool)
+    sid = new_session(client)
+    assert send(client, sid).status_code == 202
+    assert started.wait(10)
+    assert cancel(client, sid).status_code == 202
+    release.set()
+    events = stream(client, sid)
+    assert events[-1]["type"] == "turn_failed" and events[-1]["reason"] == "cancelled"
+    assert adapter.calls == 1  # the second model call never started
+
+
+def test_a_cancel_with_no_turn_running_is_refused(built):
+    _, client = built
+    sid = new_session(client)
+    resp = cancel(client, sid)
+    assert resp.status_code == 409 and resp.json()["error"] == "not_running"
+    assert cancel(client, UNKNOWN).status_code == 404
+
+
+def test_a_cancel_racing_the_end_of_a_turn_leaves_a_terminal_event_and_a_usable_session(built):
+    inv, client = built
+    for _ in range(15):
+        sid = new_session(client)
+        assert send(client, sid).status_code == 202
+        resp = cancel(client, sid)
+        assert resp.status_code in (202, 409)
+        events = stream(client, sid)
+        assert events[-1]["type"] in ("turn_done", "turn_failed")
+        if events[-1]["type"] == "turn_failed":
+            assert events[-1]["reason"] == "cancelled"
+        assert history(client, sid)["busy"] is False
+        assert turn(client, sid)[-1]["type"] == "turn_done"
+
+
+@pytest.mark.parametrize("body", [b"", b"[]", b'{"model": "fake"}', b"{"])
+def test_cancel_and_delete_take_only_an_empty_json_object(built, body):
+    _, client = built
+    sid = new_session(client)
+    for action in ("cancel", "delete"):
+        resp = client.post(f"/api/inv/sessions/{sid}/{action}", content=body, headers=JSON)
+        assert resp.status_code == 400 and resp.json()["error"] == "refused"
+    assert session_file(built[0], sid).exists()
+
+
+@pytest.mark.parametrize("action", ["cancel", "delete"])
+def test_cancel_and_delete_refuse_a_foreign_origin(built, action):
+    _, client = built
+    sid = new_session(client)
+    headers = {**JSON, "origin": "http://evil.example"}
+    resp = client.post(f"/api/inv/sessions/{sid}/{action}", content=b"{}", headers=headers)
+    assert resp.status_code == 403
+
+
+def test_delete_removes_the_file_and_refuses_while_a_turn_runs(data, tmp_path):
+    release = threading.Event()
+    inv, client = make(data, tmp_path, Blocking(release))
+    sid = new_session(client)
+    assert send(client, sid).status_code == 202
+    resp = delete(client, sid)
+    assert resp.status_code == 409 and resp.json()["error"] == "busy"
+    release.set()
+    stream(client, sid)
+    assert session_file(inv, sid).exists()
+    resp = delete(client, sid)
+    assert resp.status_code == 200 and resp.json() == {"ok": True, "session_id": sid}
+    assert not session_file(inv, sid).exists()
+    assert client.get(f"/api/inv/sessions/{sid}/history", headers=AUTH).status_code == 404
+    assert client.get(f"/api/inv/sessions/{sid}/events", headers=AUTH).status_code == 404
+    assert delete(client, sid).status_code == 404
+    assert sid not in {
+        s["session_id"] for s in client.get("/api/inv/sessions", headers=AUTH).json()["sessions"]
+    }
+
+
+class Counting(Blocking):
+    """As Blocking, and says when the first call has started."""
+
+    def __init__(self, release):
+        super().__init__(release)
+        self.started = threading.Event()
+
+    def complete(self, *args):
+        self.started.set()
+        return super().complete(*args)
+
+
+def test_a_cancel_before_the_first_model_call_writes_no_call(data, tmp_path):
+    release = threading.Event()
+
+    class SlowRegistry:
+        def list_tools(self):
+            assert release.wait(10)
+            return build_registry().list_tools()
+
+    inv, client = make(data, tmp_path, registry_factory=SlowRegistry)
+    sid = new_session(client)
+    assert send(client, sid).status_code == 202
+    assert cancel(client, sid).status_code == 202
+    assert cancel(client, sid).status_code == 202  # twice while running: the same answer
+    release.set()
+    events = stream(client, sid)
+    assert [e["type"] for e in events] == ["turn_started", "turn_failed"]
+    assert [r["t"] for r in inv.store.records(sid)] == ["session", "user", "turn_failed"]
+    assert cancel(client, sid).status_code == 409
+
+
+def test_a_cancel_with_a_stream_open_ends_it_and_a_new_turn_is_not_cancelled(data, tmp_path):
+    release = threading.Event()
+    adapter = Counting(release)
+    inv, client = make(data, tmp_path, adapter)
+    sid = new_session(client)
+    assert send(client, sid).status_code == 202
+    assert adapter.started.wait(10)
+    seen: list[dict] = []
+    reader = threading.Thread(target=lambda: seen.extend(stream(client, sid)))
+    reader.start()
+    assert cancel(client, sid).status_code == 202
+    assert send(client, sid).status_code == 409  # the cancelled turn still runs
+    release.set()
+    reader.join(10)
+    assert not reader.is_alive() and seen[-1]["reason"] == "cancelled"
+    assert turn(client, sid)[-1]["type"] == "turn_done"
+    ends = [(r["turn"], r["t"]) for r in inv.store.records(sid) if r["t"].startswith("turn_")]
+    assert ends == [(1, "turn_failed"), (2, "turn_done")]
+
+
+def test_a_history_page_renders_only_its_own_items(data, tmp_path, monkeypatch):
+    _, client = make(data, tmp_path)
+    sid = new_session(client)
+    turn(client, sid)
+    rendered = []
+    real = inv_app._item
+    monkeypatch.setattr(inv_app, "_item", lambda r: rendered.append(r) or real(r))
+    page = history(client, sid, "?offset=2&limit=1")
+    assert page["total"] == 10 and len(rendered) == 1
+
+
+def test_history_masks_a_stored_text_again_and_cuts_it(built):
+    inv, client = built
+    sid = new_session(client)
+    secret = f"account {'1' * 12} run {UUID} "
+    call = {"id": "c1-1", "name": "runs", "arguments": {UUID: secret}}
+    for record in (
+        {"t": "user", "turn": 1, "text": secret},
+        {"t": "assistant", "turn": 1, "text": secret, "tool_calls": [call]},
+        {
+            "t": "tool_result",
+            "turn": 1,
+            "id": "c1-1",
+            "name": "runs",
+            "ok": True,
+            "text": secret * 500,
+        },
+    ):
+        inv.store.append(sid, record)
+    page = history(client, sid)
+    assert UUID not in json.dumps(page) and "1" * 12 not in json.dumps(page)
+    assert len(page["items"][-1]["text"]) <= inv_app.HISTORY_TEXT_CHARS
+
+
+def test_a_linked_session_file_is_not_read_listed_or_followed_by_delete(built, tmp_path):
+    inv, client = built
+    target = tmp_path / "other.jsonl"
+    body = json.dumps({"t": "session", "created": time.time(), "model": "fake"}) + "\n"
+    target.write_text(body)
+    link = inv.store.root / f"{'b' * 32}.jsonl"
+    for call in (
+        lambda: client.get(f"/api/inv/sessions/{'b' * 32}/history", headers=AUTH),
+        lambda: delete(client, "b" * 32),
+    ):
+        link.symlink_to(target)
+        assert call().status_code == 404
+        assert target.read_text() == body
+        link.unlink(missing_ok=True)
+    link.symlink_to(target)
+    assert client.get("/api/inv/sessions", headers=AUTH).json()["sessions"] == []
+    assert target.read_text() == body
+
+
+def test_a_folder_with_a_session_name_does_not_fail_the_other_requests(built):
+    inv, client = built
+    sid = new_session(client)
+    (inv.store.root / f"{'c' * 32}.jsonl").mkdir()
+    listed = client.get("/api/inv/sessions", headers=AUTH)
+    assert [s["session_id"] for s in listed.json()["sessions"]] == [sid]
+    assert history(client, sid)["total"] == 0
+    assert client.get(f"/api/inv/sessions/{'c' * 32}/history", headers=AUTH).status_code == 404

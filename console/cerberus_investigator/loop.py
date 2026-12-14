@@ -36,6 +36,7 @@ FAILURES = {
     "tool_limit": "The turn asked for too many tool calls.",
     "call_limit": "This session has used all of its model calls.",
     "context_limit": "The context is too large for one model call. Start a new session.",
+    "cancelled": "The turn was cancelled.",
     "internal": "The turn failed.",
 }
 
@@ -108,7 +109,7 @@ def _failed(reason: str) -> dict:
     return {"type": "turn_failed", "reason": reason, "text": FAILURES[reason]}
 
 
-def _run(store, session_id, turn, adapter, registry, emit) -> dict:
+def _run(store, session_id, turn, adapter, registry, emit, cancelled) -> dict:
     tools = registry.list_tools()
     names = {t["name"] for t in tools}
     used = calls_this_turn = 0  # every pass but the last uses a tool call, so the loop ends
@@ -126,9 +127,31 @@ def _run(store, session_id, turn, adapter, registry, emit) -> dict:
             model_input = context.fit(PROMPT, history(records, turn), current, tools)
         except context.ContextLimit:
             return _failed("context_limit")
+        if cancelled():
+            return _failed("cancelled")  # nothing of this call is written
+        # The estimate is of this call's input only (ADR 0039 D4). It is not a billed count.
+        estimate = context.size(PROMPT, model_input, tools)
+        limit = context.INPUT_TOKENS
         # Recorded before the call, so a failed call still counts.
-        store.append(session_id, {"t": "model_call", "turn": turn})
+        store.append(
+            session_id,
+            {
+                "t": "model_call",
+                "turn": turn,
+                "input_tokens": estimate,
+                "limit_tokens": limit,
+                "basis": "estimate",
+            },
+        )
         calls_this_turn += 1
+        emit(
+            {
+                "type": "context",
+                "input_tokens": estimate,
+                "limit_tokens": limit,
+                "basis": "estimate",
+            }
+        )
         try:
             answer = adapter.complete(PROMPT, model_input, tools, MAX_OUTPUT_TOKENS)
             if not isinstance(answer, ModelTurn):
@@ -137,6 +160,8 @@ def _run(store, session_id, turn, adapter, registry, emit) -> dict:
         except Exception as exc:
             log.warning("model call failed: %s", type(exc).__name__)
             return _failed("model_unavailable")
+        if cancelled():
+            return _failed("cancelled")  # the answer of a cancelled call is dropped
         text = bounded(answer.text, MAX_ANSWER_CHARS)[0]
         # The budget is checked before any call of this response runs.
         if used + len(requested) > MAX_TOOL_CALLS:
@@ -156,6 +181,8 @@ def _run(store, session_id, turn, adapter, registry, emit) -> dict:
             store.append(session_id, {"t": "turn_done", "turn": turn})
             return {"type": "turn_done", "text": text, "model_calls": calls_this_turn}
         for call, asked in zip(planned, requested, strict=True):
+            if cancelled():
+                return _failed("cancelled")
             used += 1
             emit(
                 {
@@ -195,10 +222,17 @@ def _run(store, session_id, turn, adapter, registry, emit) -> dict:
             )
 
 
-def run_turn(store, session_id, turn, adapter, emit, registry_factory=build_registry) -> dict:
-    """Run one turn. Returns the last event (turn_done or turn_failed); never raises."""
+def run_turn(
+    store, session_id, turn, adapter, emit, registry_factory=build_registry, cancelled=lambda: False
+) -> dict:
+    """Run one turn. Returns the last event (turn_done or turn_failed); never raises.
+
+    `cancelled` is checked before each model call, after it, and before each tool call. A
+    cancel ends the turn with turn_failed (reason cancelled); the turn is then left out of
+    the history, as any failed turn is.
+    """
     try:
-        outcome = _run(store, session_id, turn, adapter, registry_factory(), emit)
+        outcome = _run(store, session_id, turn, adapter, registry_factory(), emit, cancelled)
     except Exception as exc:  # fail closed; the type name only
         log.warning("turn failed: %s", type(exc).__name__)
         outcome = _failed("internal")

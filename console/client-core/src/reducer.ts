@@ -1,0 +1,285 @@
+// The event reducer: a pure function from (state, action) to the next state. It never mutates
+// its input. Model and tool text is data: it is stored as the server sent it and never parsed,
+// rendered as markup or run. The UI shows it as plain text.
+import type { HistoryPage, ModelList, SessionSummary, StreamEvent } from "./api-schema.gen";
+import { MAX_PAGE } from "./api";
+
+export type Status = "idle" | "running" | "done" | "failed";
+
+/** A listed session, with the key the store reconciles on. */
+export type ListedSession = SessionSummary & { key: string };
+/** One stored item of a history page, with a key for the store. */
+export type HistoryItem = HistoryPage["items"][number] & { key: string };
+
+export interface HistoryView {
+  sessionId: string;
+  total: number;
+  offset: number;
+  items: HistoryItem[];
+}
+
+export interface TimelineEntry {
+  key: string; // turn:seq, unique per event; a replayed event is not added twice
+  kind: "started" | "context" | "tool_call" | "tool_result" | "answer" | "failed";
+  turn: number;
+  seq: number;
+  text: string;
+  name?: string;
+  callId?: string;
+  ok?: boolean;
+  truncated?: boolean;
+  arguments?: Record<string, string>;
+}
+
+export interface ToolEntry {
+  key: string;
+  turn: number;
+  seq: number;
+  callId: string;
+  name: string;
+  ok: boolean;
+  text: string;
+  truncated: boolean;
+}
+
+export interface ErrorEntry {
+  key: string;
+  source: "api" | "stream" | "turn";
+  code: string;
+  text: string;
+}
+
+export interface ConsoleState {
+  session: {
+    id: string | null;
+    model: string | null;
+    models: ModelList["models"];
+    status: Status;
+    turn: number;
+  };
+  timeline: TimelineEntry[];
+  tools: ToolEntry[];
+  /** The server sends a model-call count per turn. Token counts are estimates (ADR 0039 D4). */
+  context: {
+    lastTurnModelCalls: number;
+    modelCalls: number;
+    toolResults: number;
+    truncatedResults: number;
+    /** Estimated input tokens of the latest model call of the current turn, or null. */
+    lastInputTokens: number | null;
+    /** The input limit the server reports with each estimate, or null before the first call. */
+    limitTokens: number | null;
+  };
+  /** The sessions of the last list request. */
+  sessions: ListedSession[];
+  /** The last history page read, or null. */
+  history: HistoryView | null;
+  errors: ErrorEntry[];
+}
+
+export type Action =
+  | { type: "models/loaded"; models: ModelList["models"] }
+  | { type: "session/created"; id: string; model: string }
+  | { type: "session/cleared" }
+  // Events carry no session id. Pass the id of the stream, so that a late event of an old
+  // session is dropped and cannot take the place of a new event with the same seq.
+  | { type: "stream/event"; event: StreamEvent; sessionId?: string }
+  | { type: "stream/malformed"; reason: string }
+  | { type: "api/error"; code: string; text: string }
+  | { type: "sessions/loaded"; sessions: SessionSummary[] }
+  | { type: "history/loaded"; page: HistoryPage }
+  | { type: "session/deleted"; id: string };
+
+/** Bounds for a server that sends without end. The oldest entry is dropped first. */
+export const MAX_TIMELINE = 1000;
+export const MAX_ERRORS = 100;
+
+export function initialState(): ConsoleState {
+  return {
+    session: { id: null, model: null, models: [], status: "idle", turn: 0 },
+    timeline: [],
+    tools: [],
+    context: {
+      lastTurnModelCalls: 0,
+      modelCalls: 0,
+      toolResults: 0,
+      truncatedResults: 0,
+      lastInputTokens: null,
+      limitTokens: null,
+    },
+    sessions: [],
+    history: null,
+    errors: [],
+  };
+}
+
+function addError(state: ConsoleState, source: ErrorEntry["source"], code: string, text: string): ConsoleState {
+  const last = state.errors.at(-1);
+  const entry: ErrorEntry = { key: `e${last === undefined ? 1 : Number(last.key.slice(1)) + 1}`, source, code, text };
+  return { ...state, errors: [...state.errors, entry].slice(-MAX_ERRORS) };
+}
+
+/** Insert in seq order (seq rises with the turn and the position), then apply the bound. */
+function place<T extends { seq: number }>(list: T[], entry: T): T[] {
+  let at = list.length;
+  while (at > 0 && list[at - 1].seq > entry.seq) at--;
+  return [...list.slice(0, at), entry, ...list.slice(at)].slice(-MAX_TIMELINE);
+}
+
+function applyEvent(state: ConsoleState, event: StreamEvent): ConsoleState {
+  const key = `${event.turn}:${event.seq}`;
+  if (state.timeline.some((entry) => entry.key === key)) return state; // a replay of a known event
+  const oldest = state.timeline[0];
+  if (state.timeline.length >= MAX_TIMELINE && oldest !== undefined && event.seq < oldest.seq) return state;
+  const base = { key, turn: event.turn, seq: event.seq, text: "" };
+  // A late event of an older turn joins the timeline and changes nothing about the session.
+  const current = event.turn >= state.session.turn;
+  const ended = event.turn === state.session.turn && (state.session.status === "done" || state.session.status === "failed");
+  const session = (patch: Partial<ConsoleState["session"]>) =>
+    current ? { ...state.session, turn: event.turn, ...patch } : state.session;
+  switch (event.type) {
+    case "turn_started":
+      return {
+        ...state,
+        // A new turn has no estimate yet: the last one belongs to the turn before.
+        context: event.turn > state.session.turn ? { ...state.context, lastInputTokens: null } : state.context,
+        session: session({ status: ended ? state.session.status : "running", model: event.model }),
+        timeline: place(state.timeline, { ...base, kind: "started", text: event.model }),
+      };
+    case "tool_call":
+      return {
+        ...state,
+        timeline: place(state.timeline, {
+          ...base,
+          kind: "tool_call",
+          name: event.name,
+          callId: event.call_id,
+          arguments: { ...event.arguments },
+        }),
+      };
+    case "tool_result": {
+      const tool: ToolEntry = {
+        key,
+        turn: event.turn,
+        seq: event.seq,
+        callId: event.call_id,
+        name: event.name,
+        ok: event.ok,
+        text: event.text,
+        truncated: event.truncated,
+      };
+      return {
+        ...state,
+        timeline: place(state.timeline, {
+          ...base,
+          kind: "tool_result",
+          text: event.text,
+          name: event.name,
+          callId: event.call_id,
+          ok: event.ok,
+          truncated: event.truncated,
+        }),
+        tools: place(state.tools, tool),
+        context: {
+          ...state.context,
+          toolResults: state.context.toolResults + 1,
+          truncatedResults: state.context.truncatedResults + (event.truncated ? 1 : 0),
+        },
+      };
+    }
+    case "turn_done":
+      return {
+        ...state,
+        session: session({ status: "done" }),
+        timeline: place(state.timeline, { ...base, kind: "answer", text: event.text }),
+        context: {
+          ...state.context,
+          lastTurnModelCalls: current ? event.model_calls : state.context.lastTurnModelCalls,
+          modelCalls: state.context.modelCalls + event.model_calls,
+        },
+      };
+    case "context":
+      return {
+        ...state,
+        timeline: place(state.timeline, {
+          ...base,
+          kind: "context",
+          text: `estimate: ${event.input_tokens} of ${event.limit_tokens} input tokens`,
+        }),
+        context: {
+          ...state.context,
+          lastInputTokens: current ? event.input_tokens : state.context.lastInputTokens,
+          limitTokens: event.limit_tokens,
+        },
+      };
+    case "turn_failed": {
+      const next: ConsoleState = {
+        ...state,
+        session: session({ status: "failed" }),
+        timeline: place(state.timeline, { ...base, kind: "failed", text: event.text }),
+      };
+      // A cancel is what the user asked for, so it is not an error.
+      return event.reason === "cancelled" ? next : addError(next, "turn", event.reason, event.text);
+    }
+    default:
+      // An event type this build does not know changes nothing. The check keeps the switch complete.
+      event satisfies never;
+      return state;
+  }
+}
+
+export function reduce(state: ConsoleState, action: Action): ConsoleState {
+  switch (action.type) {
+    case "models/loaded":
+      // Copies: the store writes into the objects it holds, never into the caller's.
+      return { ...state, session: { ...state.session, models: action.models.map((m) => ({ ...m })) } };
+    case "session/created":
+      return {
+        ...initialState(),
+        session: { id: action.id, model: action.model, models: state.session.models, status: "idle", turn: 0 },
+        sessions: state.sessions,
+        errors: state.errors,
+      };
+    case "session/cleared":
+      return {
+        ...initialState(),
+        session: { ...initialState().session, models: state.session.models },
+        sessions: state.sessions,
+        errors: state.errors,
+      };
+    case "stream/event":
+      if (action.sessionId !== undefined && action.sessionId !== state.session.id) return state;
+      return applyEvent(state, action.event);
+    case "stream/malformed":
+      return addError(state, "stream", "malformed", action.reason);
+    case "api/error":
+      return addError(state, "api", action.code, action.text);
+    case "sessions/loaded":
+      return {
+        ...state,
+        sessions: action.sessions.slice(0, MAX_PAGE).map((s) => ({ ...s, key: s.session_id })),
+      };
+    case "history/loaded":
+      return {
+        ...state,
+        history: {
+          sessionId: action.page.session_id,
+          total: action.page.total,
+          offset: action.page.offset,
+          items: action.page.items.slice(0, MAX_PAGE).map((item, i) => ({ ...item, key: `h${action.page.offset + i}` })),
+        },
+      };
+    case "session/deleted": {
+      const current = state.session.id === action.id;
+      return {
+        ...state,
+        sessions: state.sessions.filter((s) => s.session_id !== action.id),
+        history: state.history?.sessionId === action.id ? null : state.history,
+        session: current ? { ...initialState().session, models: state.session.models } : state.session,
+        timeline: current ? [] : state.timeline,
+        tools: current ? [] : state.tools,
+        context: current ? initialState().context : state.context,
+      };
+    }
+  }
+}

@@ -6,6 +6,7 @@ Files older than 24 hours are deleted at start-up and on access; no daemon runs.
 Text is masked before the write (`loop.bounded`, step 21.11b).
 """
 
+import contextlib
 import json
 import os
 import re
@@ -94,18 +95,42 @@ class Store:
             return None
         return found
 
-    def _created(self, path: Path) -> float | None:
-        """The creation time from the header line, or None. Reads that line only."""
+    def _header(self, path: Path) -> dict | None:
+        """The header line (creation time, model), or None. Reads that line only."""
         try:
             fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
             with os.fdopen(fd, "rb") as handle:
                 if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
                     return None
                 header = json.loads(handle.readline(4096))
-            created = header["created"]
-        except (OSError, ValueError, RecursionError, KeyError, TypeError):
+        except (OSError, ValueError, RecursionError):
             return None
-        return created if type(created) in (int, float) else None
+        if not isinstance(header, dict) or header.get("t") != "session":
+            return None
+        if type(header.get("created")) not in (int, float) or type(header.get("model")) is not str:
+            return None
+        return header
+
+    def exists(self, session_id: str) -> bool:
+        """Whether the file is there with a readable header. Reads that line only."""
+        return self._header(self._path(session_id)) is not None
+
+    def listing(self) -> list[tuple[str, dict]]:
+        """Every readable session as (id, header), newest first. Headers only, no turns."""
+        found = []
+        for path in self.root.glob("*.jsonl"):
+            header = self._header(path) if SESSION_ID.fullmatch(path.stem) else None
+            if header is not None:
+                found.append((path.stem, header))
+        return sorted(found, key=lambda item: item[1]["created"], reverse=True)
+
+    def delete(self, session_id: str) -> bool:
+        """Remove one session file. The id is checked by `_path`; no path comes from a client."""
+        try:
+            self._path(session_id).unlink()
+        except FileNotFoundError:
+            return False
+        return True
 
     def purge(self, keep=frozenset()) -> None:
         """Delete expired and unreadable session files. `keep` holds ids with a turn running."""
@@ -113,9 +138,11 @@ class Store:
             session_id = path.stem
             if not SESSION_ID.fullmatch(session_id) or session_id in keep:
                 continue
-            created = self._created(path)
-            if created is None or self.now() - created > TTL_SECONDS:
-                path.unlink(missing_ok=True)
+            header = self._header(path)
+            if header is None or self.now() - header["created"] > TTL_SECONDS:
+                # A folder with a session name cannot be unlinked. It must not fail every request.
+                with contextlib.suppress(OSError):
+                    path.unlink(missing_ok=True)
 
     def create(self, model: str, prompt_sha: str) -> str:
         if sum(1 for _ in self.root.glob("*.jsonl")) >= MAX_SESSIONS:
