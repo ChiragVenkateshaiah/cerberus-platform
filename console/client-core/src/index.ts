@@ -1,1 +1,14 @@
-export {};
+// The public surface of console/client-core (ADR 0040 D3). No UI code lives here.
+export * from "./api-schema.gen";
+export { createApi, MAX_MESSAGE_BYTES, TOKEN_HEADER } from "./api";
+export type { Api, ClientOptions, FetchLike, StreamHandlers } from "./api";
+export { ApiError, ConfigError, ERROR_CODES, InputError, NetworkError, ProtocolError } from "./errors";
+export type { ErrorCode } from "./errors";
+export { decodeFrame, EVENT_TYPES } from "./events";
+export { MAX_BYTES, SseParser } from "./sse";
+export type { SseItem } from "./sse";
+export { conforms, violation } from "./validate";
+export type { Node } from "./node";
+export { initialState, reduce } from "./reducer";
+export type { Action, ConsoleState, ErrorEntry, Status, TimelineEntry, ToolEntry } from "./reducer";
+export { createConsoleStore } from "./store";

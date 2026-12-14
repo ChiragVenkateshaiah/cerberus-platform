@@ -1,0 +1,256 @@
+import {
+  OPERATIONS,
+  SCHEMAS,
+  type ErrorBody,
+  type ModelList,
+  type SessionCreated,
+  type StreamEvent,
+  type TurnAccepted,
+} from "./api-schema.gen";
+import { ApiError, ConfigError, ERROR_CODES, type ErrorCode, InputError, NetworkError, ProtocolError } from "./errors";
+import { decodeFrame } from "./events";
+import { SseParser } from "./sse";
+import { violation } from "./validate";
+
+/** ADR 0039 D3: the one header that carries the token. Never a query string. */
+export const TOKEN_HEADER = "X-Cerberus-Token";
+/** ADR 0039 D2: at most 4096 bytes of UTF-8 in one message. */
+export const MAX_MESSAGE_BYTES = 4096;
+const MODEL_MAX = 64;
+const SESSION_ID = /^[0-9a-f]{32}$/;
+const SEQ = /^[0-9]{1,9}$/;
+const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
+
+export interface ClientOptions {
+  /** Only http on a loopback host (127.0.0.1, localhost or [::1]), with no path. */
+  baseUrl: string;
+  /** The token from ~/.cerberus/console.token. Held in memory; never printed or put in a URL. */
+  token: string;
+  fetch?: FetchLike;
+}
+
+export interface StreamHandlers {
+  onEvent(event: StreamEvent): void;
+  /** A frame that failed a check, or an oversize event. The reason is fixed text. */
+  onMalformed?(reason: string): void;
+}
+
+export interface Api {
+  listModels(signal?: AbortSignal): Promise<ModelList>;
+  createSession(model?: string, signal?: AbortSignal): Promise<SessionCreated>;
+  createTurn(sessionId: string, message: string, model?: string, signal?: AbortSignal): Promise<TurnAccepted>;
+  streamEvents(
+    sessionId: string,
+    handlers: StreamHandlers,
+    options?: { lastEventId?: number; signal?: AbortSignal },
+  ): Promise<void>;
+}
+
+function checkToken(token: unknown): string {
+  if (typeof token !== "string" || token.length < 32 || !/^[\x21-\x7e]+$/.test(token)) {
+    throw new ConfigError("The token is not valid.");
+  }
+  return token;
+}
+
+function checkBase(baseUrl: unknown): string {
+  let url: URL;
+  try {
+    url = new URL(String(baseUrl));
+  } catch {
+    throw new ConfigError("The base URL is not valid.");
+  }
+  const plainPath = url.pathname === "/" || url.pathname === "";
+  if (url.protocol !== "http:" || !LOOPBACK.has(url.hostname) || !plainPath || url.search || url.hash || url.username || url.password) {
+    throw new ConfigError("The base URL must be http on a loopback host.");
+  }
+  return url.origin;
+}
+
+function checkSession(id: unknown): string {
+  if (typeof id !== "string" || !SESSION_ID.test(id)) throw new InputError("The session id is not valid.");
+  return id;
+}
+
+function checkMessage(message: unknown): string {
+  if (typeof message !== "string") throw new InputError("The message must be text.");
+  if (LONE_SURROGATE.test(message)) throw new InputError("The message has a broken character.");
+  const bytes = new TextEncoder().encode(message).byteLength;
+  if (bytes < 1 || bytes > MAX_MESSAGE_BYTES) throw new InputError("The message is empty or too long.");
+  return message;
+}
+
+function checkModel(model: unknown): string | undefined {
+  if (model === undefined) return undefined;
+  if (typeof model !== "string" || model.length > MODEL_MAX) throw new InputError("The model is not valid.");
+  return model;
+}
+
+function apiError(status: number, body: unknown): ApiError {
+  if (violation(SCHEMAS.Error, body) === null) {
+    const err = body as ErrorBody;
+    const code = (ERROR_CODES as readonly string[]).includes(err.error) ? (err.error as ErrorCode) : "unknown";
+    return new ApiError(status, code, err.text);
+  }
+  return new ApiError(status, "unexpected", "");
+}
+
+async function readJson(res: Response): Promise<unknown> {
+  let text: string;
+  try {
+    text = await res.text();
+  } catch {
+    throw new NetworkError();
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+export function createApi(options: ClientOptions): Api {
+  const origin = checkBase(options.baseUrl);
+  const token = checkToken(options.token);
+  const fetchFn: FetchLike = options.fetch ?? ((input, init) => fetch(input, init));
+
+  const headers = (extra: Record<string, string> = {}): Record<string, string> => ({
+    [TOKEN_HEADER]: token,
+    ...extra,
+  });
+
+  async function send(
+    init: { method: string; route: keyof typeof OPERATIONS; sessionId?: string; body?: unknown },
+    accept: string,
+    signal?: AbortSignal,
+  ): Promise<Response> {
+    const path = OPERATIONS[init.route].path.replace("{session_id}", init.sessionId ?? "");
+    const extra: Record<string, string> = { Accept: accept };
+    let body: string | undefined;
+    if (init.body !== undefined) {
+      extra["Content-Type"] = "application/json; charset=utf-8";
+      body = JSON.stringify(init.body);
+    }
+    try {
+      return await fetchFn(origin + path, {
+        method: init.method,
+        headers: headers(extra),
+        body,
+        credentials: "omit",
+        redirect: "error",
+        signal,
+      });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      throw new NetworkError();
+    }
+  }
+
+  async function json<T>(
+    init: Parameters<typeof send>[0],
+    expectStatus: number,
+    shape: string,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    const res = await send(init, "application/json", signal);
+    const body = await readJson(res);
+    if (res.status !== expectStatus) {
+      if (!res.ok) throw apiError(res.status, body);
+      throw new ProtocolError(init.route);
+    }
+    if (violation(SCHEMAS[shape], body) !== null) throw new ProtocolError(init.route);
+    return body as T;
+  }
+
+  return {
+    async listModels(signal) {
+      return json<ModelList>({ method: "GET", route: "listModels" }, 200, "ModelList", signal);
+    },
+
+    async createSession(model, signal) {
+      const body: { model?: string } = {};
+      const chosen = checkModel(model);
+      if (chosen !== undefined) body.model = chosen;
+      return json<SessionCreated>(
+        { method: "POST", route: "createSession", body },
+        201,
+        "SessionCreated",
+        signal,
+      );
+    },
+
+    async createTurn(sessionId, message, model, signal) {
+      const id = checkSession(sessionId);
+      const body: { message: string; model?: string } = { message: checkMessage(message) };
+      const chosen = checkModel(model);
+      if (chosen !== undefined) body.model = chosen;
+      if (violation(SCHEMAS.TurnRequest, body) !== null) throw new InputError("The turn is not valid.");
+      return json<TurnAccepted>(
+        { method: "POST", route: "createTurn", sessionId: id, body },
+        202,
+        "TurnAccepted",
+        signal,
+      );
+    },
+
+    async streamEvents(sessionId, handlers, options = {}) {
+      const id = checkSession(sessionId);
+      const extra: Record<string, string> = { Accept: "text/event-stream" };
+      if (options.lastEventId !== undefined) {
+        if (!Number.isInteger(options.lastEventId) || !SEQ.test(String(options.lastEventId))) {
+          throw new InputError("The event id is not valid.");
+        }
+        extra["Last-Event-ID"] = String(options.lastEventId);
+      }
+      const path = OPERATIONS.streamEvents.path.replace("{session_id}", id);
+      let res: Response;
+      try {
+        res = await fetchFn(origin + path, {
+          method: "GET",
+          headers: headers(extra),
+          credentials: "omit",
+          redirect: "error",
+          signal: options.signal,
+        });
+      } catch (error) {
+        if (options.signal?.aborted) return;
+        throw new NetworkError();
+      }
+      if (!res.ok) throw apiError(res.status, await readJson(res));
+      const type = res.headers.get("content-type") ?? "";
+      if (!type.startsWith("text/event-stream") || res.body === null) {
+        throw new ProtocolError("streamEvents");
+      }
+      const reader = res.body.getReader();
+      const parser = new SseParser();
+      try {
+        for (;;) {
+          let chunk: { done: boolean; value?: Uint8Array };
+          try {
+            chunk = await reader.read();
+          } catch (error) {
+            if (options.signal?.aborted) return;
+            throw new NetworkError();
+          }
+          if (chunk.done) break;
+          if (chunk.value === undefined) continue;
+          for (const item of parser.push(chunk.value)) {
+            if (item.kind === "frame") {
+              const decoded = decodeFrame(item);
+              if (decoded.kind === "event") handlers.onEvent(decoded.event);
+              else handlers.onMalformed?.(decoded.reason);
+            } else {
+              handlers.onMalformed?.(item.kind === "oversize" ? "event too large" : "bad encoding");
+            }
+          }
+        }
+      } finally {
+        parser.end();
+        reader.releaseLock();
+      }
+    },
+  };
+}

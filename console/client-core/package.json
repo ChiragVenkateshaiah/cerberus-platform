@@ -6,6 +6,8 @@
   "main": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "generate": "bun scripts/generate-types.ts",
+    "check-generated": "bun scripts/generate-types.ts --check",
     "test": "bun test"
   },
   "dependencies": { "solid-js": "1.9.21" }
