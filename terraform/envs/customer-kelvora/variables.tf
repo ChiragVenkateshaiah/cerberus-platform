@@ -66,8 +66,8 @@ variable "ergo_source_region" {
   default     = ""
 
   validation {
-    condition     = var.ergo_source_region == "" || can(regex("^[a-z]{2}(-[a-z]+)+-[0-9]$", var.ergo_source_region))
-    error_message = "ergo_source_region must be empty, or a Region name such as ca-central-1. No wildcard."
+    condition     = var.ergo_source_region == "" || can(regex("^(us|ca)-[a-z]+-[0-9]$", var.ergo_source_region))
+    error_message = "ergo_source_region must be empty, or a us- or ca- Region name such as us-west-2. No wildcard, no other geography."
   }
 }
 
