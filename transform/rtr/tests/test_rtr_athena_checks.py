@@ -1381,3 +1381,33 @@ def test_residency_disabled_region_check_fails_closed_without_permission(capsys)
     got, out, _ = run_res(w, capsys, deny=("describe_regions",))
     assert got == 3
     assert "not swept" not in out.out
+
+
+def test_residency_stray_still_fails_while_a_region_is_skipped(capsys):
+    w = clean_world()
+    w["tag_fail"] = {"ca-west-1": RuntimeError("token is invalid")}
+    w["opt_in"] = {"ca-west-1": "not-opted-in"}
+    w["tagged"]["us-east-1"] = ["arn:aws:s3tables:us-east-1::bucket/x"]
+    got, out, _ = run_res(w, capsys)
+    assert got == 3
+    assert "FAIL tag_sweep_other_regions 1 tagged" in out.out
+
+
+def test_residency_empty_region_answer_fails(capsys, monkeypatch):
+    w = clean_world()
+    w["tag_fail"] = {"ca-west-1": RuntimeError("token is invalid")}
+    monkeypatch.setattr(FakeEc2, "describe_regions", lambda self, **kw: {"Regions": []})
+    got, out, _ = run_res(w, capsys)
+    assert got == 3
+    assert "not swept" not in out.out
+
+
+def test_residency_access_denied_in_a_disabled_region_still_fails(capsys):
+    w = clean_world()
+    w["opt_in"] = {"ca-west-1": "not-opted-in"}
+    denied = RuntimeError("denied")
+    denied.response = {"Error": {"Code": "AccessDeniedException"}}
+    w["tag_fail"] = {"ca-west-1": denied}
+    got, out, _ = run_res(w, capsys)
+    assert got == 3
+    assert "not swept" not in out.out

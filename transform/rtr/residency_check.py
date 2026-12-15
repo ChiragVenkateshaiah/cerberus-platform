@@ -19,6 +19,7 @@ in ca-central-1 and that none of it leaked to the us-east-1 platform buckets:
   7. Tagging sweep, tag engagement=e1: every ARN in ca-central-1 has region ca-central-1 or
      none (S3, IAM), then zero resources in us-east-1, us-east-2, us-west-2, eu-west-1 and
      ca-west-1. A swept region that EC2 reports as not-opted-in is skipped and named.
+     A skip proves nothing about resources made before a region was disabled.
      ARNs of global services (GLOBAL_SERVICES) are not counted there. Other regions are
      sampled, not exhaustive: the sweep proves nothing about them.
 
@@ -29,7 +30,9 @@ Unverified: the actions s3:ListAllMyBuckets and tag:GetResources are not in the 
 (iam/cerberus-admin/policies/cerberus-admin-e1.json). They exist account-wide in
 cerberus-admin-storage.json and cerberus-admin-iam-and-governance.json. That those policies
 are attached to the owner's role is not verified. s3:ListBucket on the platform buckets is
-also assumed. The list of "kelvora prefixes" (KELVORA_KEY_PREFIXES) is a choice of this file.
+also assumed. ec2:DescribeRegions (used only after a swept region fails) is in the
+console-host policy file, not in the E1 policy.
+The list of "kelvora prefixes" (KELVORA_KEY_PREFIXES) is a choice of this file.
 
 Exit codes: 0 all pass, 3 a check failed or AccessDenied, 2 usage or config error.
 """
@@ -56,7 +59,8 @@ DEFAULT_FUNCTION = "cerberus-kelvora-fraud-api"  # terraform/envs/customer-kelvo
 GLOBAL_SERVICES = frozenset(
     {"iam", "cloudfront", "route53", "route53domains", "organizations", "globalaccelerator", "waf"}
 )
-# OWNER DECISION (2026-12-06): these five regions, nothing more.
+# OWNER DECISION (2026-12-06): these five regions, nothing more. A region the account never
+# enabled is skipped and named in the output.
 SWEEP_REGIONS = ("us-east-1", "us-east-2", "us-west-2", "eu-west-1", "ca-west-1")
 
 
@@ -335,7 +339,7 @@ def main(argv=None, client=None, env=None) -> int:
     for name, ok, detail in results:
         print(f"{'PASS' if ok else 'FAIL'} {name} {detail}")
         failed += not ok
-    print("NOTE regions other than ca-central-1 and the five swept are sampled, not exhaustive")
+    print("NOTE regions other than ca-central-1 and those swept above are sampled, not exhaustive")
     print(f"residency_check: {len(results)} checks, {failed} failed")
     return 3 if failed else 0
 
