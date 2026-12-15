@@ -26,10 +26,11 @@ locals {
   inference_profile_arn = "arn:${local.partition}:bedrock:${var.bedrock_source_region}:${local.account_id}:inference-profile/${var.inference_profile_id}"
   foundation_model_arns = [for r in var.routed_regions : "arn:${local.partition}:bedrock:${r}::foundation-model/${local.model_id}"]
 
-  # Ergo (OFF unless the profile id is set). The foundation-model ARN form below is
-  # UNVERIFIED: it copies the Haiku form. The owner must confirm it against the output
-  # of `aws bedrock get-inference-profile` before any apply (the model ARNs listed
-  # there are the truth, and the model id may not equal the profile id minus us.).
+  # Ergo (OFF unless the profile id is set). The profile id us.amazon.ergo-1.0 and
+  # the model id amazon.ergo-1.0 are on the AWS model card (V, read 2026-12-14). The
+  # foundation-model ARN form copies the Haiku form and is not on that card (U). The
+  # routed Regions are a snapshot from the card; the smoke run confirms them, because
+  # the owner cannot run get-inference-profile (cerberus-admin has no bedrock permission).
   ergo_enabled               = var.ergo_inference_profile_id != ""
   ergo_model_id              = trimprefix(var.ergo_inference_profile_id, "us.")
   ergo_profile_arn           = "arn:${local.partition}:bedrock:${var.ergo_source_region}:${local.account_id}:inference-profile/${var.ergo_inference_profile_id}"
@@ -185,7 +186,7 @@ resource "aws_iam_role_policy" "triage_agent" {
           Resource = local.ergo_profile_arn
         },
         {
-          # UNVERIFIED ARN form (see locals). Limited to calls made through the Ergo profile.
+          # ARN form not on the model card (U, see locals). Only calls via the Ergo profile.
           Sid      = "InvokeErgoFoundationModelViaProfile"
           Effect   = "Allow"
           Action   = ["bedrock:InvokeModel"]

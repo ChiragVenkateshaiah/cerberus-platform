@@ -55,12 +55,14 @@ Marks: (V) verified from a file in the repository; (U) unverified.
    `var.routed_regions`, with condition `bedrock:InferenceProfileArn`.
    `variables.tf` checks the `us.` prefix (line 23). `routed_regions` (lines 38 to
    44) is checked only as a Region-name pattern. It is not limited to US and CA.
-8. (U, secondary sources only; the AWS primary page was not read) Ergo is an
+8. (Secondary sources, 2026-12-07. The AWS primary page was read 2026-12-14:
+   https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html
+   (V). It confirms the `us.` profile, the valid source Regions (not ca-central-1),
+   Converse and tool use, and the price. The routed Regions are a snapshot.) Ergo is an
    open-weight mixture-of-experts model with 1.1T parameters and 55B active. The
    price is $1 in and $3 out per million tokens. It offers US and Global
-   cross-Region inference. It was announced 2026-12-01. Unknown: whether a `us.`
-   profile exists, its routed Regions, the valid source Regions, Converse tool
-   use, determinism at temperature 0, and the Bedrock data terms.
+   cross-Region inference. It was announced 2026-12-01. (U) Unknown: the routed
+   Regions (snapshot), determinism at temperature 0, and the Bedrock data terms.
 9. (U) The Haiku price of $1 in and $5 out is also unverified.
 
 ### (U) Cost arithmetic (worst case, with the 10% premium; unverified prices)

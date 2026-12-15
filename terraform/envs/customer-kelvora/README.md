@@ -55,17 +55,29 @@ Three optional values add a second model grant on the same agent role (ADR 0032
 amendment 2). Set all three or none:
 
 ```
-export TF_VAR_ergo_inference_profile_id=<us. Ergo profile id>   # (U), default ""
-export TF_VAR_ergo_source_region=<Region>                       # (U), default ""
-export TF_VAR_ergo_routed_regions='["<us- or ca- Region>", "..."]'  # (U), default []
+export TF_VAR_ergo_inference_profile_id=<us. Ergo profile id>   # default ""
+export TF_VAR_ergo_source_region=<Region>                       # default ""
+export TF_VAR_ergo_routed_regions='["<us- or ca- Region>", "..."]'  # default []
 ```
+
+Example values, from the AWS model card (V, read 2026-12-14,
+https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html):
+
+```
+export TF_VAR_ergo_inference_profile_id=us.amazon.ergo-1.0
+export TF_VAR_ergo_source_region=us-east-1
+export TF_VAR_ergo_routed_regions='["us-east-1","us-east-2","us-west-1","us-west-2"]'
+```
+
+The routed list is a snapshot from that page and must include every destination, or calls
+fail with AccessDenied. The owner cannot run `get-inference-profile` (cerberus-admin has no
+bedrock permission), so the smoke run confirms the routing. ca-central-1 is not a valid
+Ergo source Region.
 
 Unset means no Ergo grant: the plan is the same as before and Haiku is untouched. A
 `global.` profile and any Region outside `us-` and `ca-` are refused. The foundation-model
-ARN form for Ergo copies the Haiku form and is UNVERIFIED. Before any apply, the owner
-must confirm the profile id, the source Region and each destination model ARN against
-`aws bedrock get-inference-profile` output. `customer-destroy` does not need these values.
-The Opus security pass is still required before apply.
+ARN form for Ergo copies the Haiku form and is not on the model card (U). `customer-destroy`
+does not need these values. The Opus security pass is still required before apply.
 
 `customer-plan` writes `.build/plan.out` and, only when the plan check passes,
 `.build/plan.ok`. `customer-apply` refuses without both, and refuses when a `.tf` or
