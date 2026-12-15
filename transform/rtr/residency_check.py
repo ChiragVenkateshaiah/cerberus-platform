@@ -57,7 +57,16 @@ DEFAULT_FUNCTION = "cerberus-kelvora-fraud-api"  # terraform/envs/customer-kelvo
 # e1-tagged bucket seen in a swept region is counted as a stray. If that is wrong the check
 # fails closed and the owner sees it.
 GLOBAL_SERVICES = frozenset(
-    {"iam", "cloudfront", "route53", "route53domains", "organizations", "globalaccelerator", "waf"}
+    {
+        "iam",
+        "cloudfront",
+        "route53",
+        "route53domains",
+        "organizations",
+        "globalaccelerator",
+        "waf",
+        "budgets",  # account-global, no region in the ARN; the E1 budget holds no E1 data
+    }
 )
 # OWNER DECISION (2026-12-06): these five regions, nothing more. A region the account never
 # enabled is skipped and named in the output.

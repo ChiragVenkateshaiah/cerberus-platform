@@ -1411,3 +1411,11 @@ def test_residency_access_denied_in_a_disabled_region_still_fails(capsys):
     got, out, _ = run_res(w, capsys)
     assert got == 3
     assert "not swept" not in out.out
+
+
+def test_residency_the_tagged_budget_is_a_global_service_not_a_stray(capsys):
+    w = clean_world()
+    w["tagged"]["us-east-1"] = ["arn:aws:budgets:::budget/cerberus-kelvora-e1"]
+    got, out, _ = run_res(w, capsys)
+    assert got == 0
+    assert "PASS tag_sweep_other_regions 0 tagged" in out.out
