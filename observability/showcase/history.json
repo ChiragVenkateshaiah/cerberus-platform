@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-10T09:22:28Z",
+  "generated_at": "2026-12-14T19:00:59Z",
   "phases": [
     {
       "number": 0,
@@ -3273,13 +3273,32 @@
       "id": "21.15",
       "phase": 21,
       "title": "Terminal client `make tui`: timeline, input, status, AWS view, hostile-data tests (12 h; ADR 0041) Done only with keyboard tests for each…",
-      "checked": false,
+      "checked": true,
       "links": {
         "adr": [
           "0041"
         ],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 335,
+            "title": "21.15 PR1: cancel names its turn, AWS view route, client-core text cleaner",
+            "date": "2026-12-14",
+            "merge": "ee324a2"
+          },
+          {
+            "number": 336,
+            "title": "21.15 PR2: terminal client core (make tui)",
+            "date": "2026-12-14",
+            "merge": "12e3443"
+          },
+          {
+            "number": 337,
+            "title": "21.15 PR3: slash menu, dialogs, sessions and AWS views in the terminal client",
+            "date": "2026-12-14",
+            "merge": "57179b0"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -4325,6 +4344,24 @@
       "title": "ADR 0037 (Proposed): Cerberus Console as a local product app",
       "date": "2026-12-10",
       "merge": "3e4002a"
+    },
+    {
+      "number": 335,
+      "title": "21.15 PR1: cancel names its turn, AWS view route, client-core text cleaner",
+      "date": "2026-12-14",
+      "merge": "ee324a2"
+    },
+    {
+      "number": 336,
+      "title": "21.15 PR2: terminal client core (make tui)",
+      "date": "2026-12-14",
+      "merge": "12e3443"
+    },
+    {
+      "number": 337,
+      "title": "21.15 PR3: slash menu, dialogs, sessions and AWS views in the terminal client",
+      "date": "2026-12-14",
+      "merge": "57179b0"
     }
   ]
 }

@@ -794,8 +794,10 @@ hours._
 - [x] 21.14 `client-core`: types from the OpenAPI file, SSE event reducer, Solid stores (4 h; ADR 0040)
       Done 2026-12-14 (#333), with the server's cancel, session list, history, delete and context-estimate
       routes that the terminal client needs (dated note in ADR 0039).
-- [ ] 21.15 Terminal client `make tui`: timeline, input, status, AWS view, hostile-data tests (12 h; ADR 0041)
+- [x] 21.15 Terminal client `make tui`: timeline, input, status, AWS view, hostile-data tests (12 h; ADR 0041)
       Done only with keyboard tests for each dialog, menu and list (ADR 0041 D5).
+      Done 2026-12-15 (#335, #336, #337), on the fake model only. The owner accepted the look on
+      2026-12-15 and wants fine-tuning towards OpenCode's functionality; no step is planned for it yet.
 - [ ] 21.16 Developer mode: role-enable PR (owner applies; Sonnet security review) and adapter (2 + 5 h; ADR 0041)
       Gated: the employment-agreement check, 20.2, 21.11b and the money OK; not the E1 report (owner, 2026-12-13).
 - [ ] 21.17 Solid web: our own timeline and components (25 h; ADR 0040)
