@@ -3,6 +3,7 @@
     python -m cerberus_app [--port 8765]      (make app)
     python -m cerberus_app --container        (inside the container image only)
     python -m cerberus_app --investigator     (make app-investigator)
+    python -m cerberus_app --frontend web     (make app-web; console/web/dist, not the container)
 
 Read only, except with `--investigator` (ADR 0039, step 21.11a): that flag adds the token-checked
 /api/inv/ routes of console/cerberus_investigator, POST included; every other route stays GET only,
@@ -60,6 +61,8 @@ CONTAINER_HOST = "0.0.0.0"  # noqa: S104 - reachable only through --container (A
 REFUSED_AWS_PREFIX = "AWS_"  # prefix, case-sensitive, any value including empty
 CONTAINER_WARNING = "Warning: publish with -p 127.0.0.1:PORT:PORT only (PORT is 8765)."
 DIST = Path(__file__).resolve().parents[1] / "app" / "dist"
+WEB_DIST = Path(__file__).resolve().parents[1] / "web" / "dist"  # --frontend web (ADR 0040)
+FRONTENDS = ("app", "web")  # a fixed choice; a path is never read from the command line
 NONCE_PLACEHOLDER = b"__CSP_NONCE__"
 
 CSP_TEMPLATE = (
@@ -358,9 +361,16 @@ def _container_refusal(args: argparse.Namespace, env) -> str | None:
         return "live mode is not allowed in container mode."
     if args.investigator:
         return "the investigator is not allowed in container mode."
+    if args.frontend == "web":
+        return "the web frontend is not in the container image."
     if any(name.startswith(REFUSED_AWS_PREFIX) for name in env):
         return "container mode does not start when an AWS environment variable is set."
     return None
+
+
+def _frontend_dir(choice: str) -> Path:
+    """The dist folder of a fixed frontend choice (ADR 0040 D8; app stays the default)."""
+    return WEB_DIST if choice == "web" else DIST
 
 
 def _bind(host: str, port: int) -> socket.socket:
@@ -394,7 +404,15 @@ def main(argv: list[str], environ=None) -> int:
         action="store_true",
         help="add the token-checked /api/inv routes (fake model only; synthetic text only)",
     )
+    parser.add_argument(
+        "--frontend",
+        default="app",
+        help="app (console/app/dist, default) or web (console/web/dist, make app-web)",
+    )
     args = parser.parse_args(argv)
+    if args.frontend not in FRONTENDS:  # fixed text: the value is not echoed
+        print("Refused: the frontend is app or web.", file=sys.stderr)
+        return 2
     container = args.container
     bind = CONTAINER_HOST if container else HOST
     if args.host is not None and args.host != bind:
@@ -413,6 +431,14 @@ def main(argv: list[str], environ=None) -> int:
     if not 1 <= port <= 65535:
         print("Refused: the port must be a number from 1 to 65535.", file=sys.stderr)
         return 2
+    dist = _frontend_dir(args.frontend)
+    if args.frontend == "web" and not (dist / "index.html").is_file():
+        # no fallback to the placeholder: the owner asked for the web build
+        print(
+            "Cannot start: console/web/dist/index.html is missing (run make web-build).",
+            file=sys.stderr,
+        )
+        return 1
     if args.live:
         try:
             live_mode.check_session_credentials(env)
@@ -456,7 +482,7 @@ def main(argv: list[str], environ=None) -> int:
                     file=sys.stderr,
                 )
                 return 1
-        app = create_app(port, data=store, live=reader, investigator=investigator)
+        app = create_app(port, data=store, dist=dist, live=reader, investigator=investigator)
     except recorded.DataError as exc:
         print(f"Cannot start: {exc}", file=sys.stderr)
         return 1

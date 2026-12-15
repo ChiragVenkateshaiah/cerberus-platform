@@ -128,6 +128,10 @@ console-bun-check: ## console Bun workspace, OFFLINE: typecheck, tests, exact-ve
 console-bun-audit: ## console Bun workspace: bun audit at high (needs network; CI runs it)
 	cd console && bun run audit
 
+.PHONY: web-build
+web-build: ## console/web: production build into console/web/dist (after console-bun-install; not served yet)
+	cd console/web && bun run build
+
 .PHONY: tui
 tui: ## LOCAL, no AWS: the terminal client on the local console server (CERBERUS_INV_URL, CERBERUS_INV_TOKEN_FILE; needs Bun; exits 1 with one line when the settings are bad)
 	cd console/tui && bun --conditions=browser src/main.tsx
@@ -297,7 +301,7 @@ status: ## READ-ONLY, owner-run: pipeline status from AMP + Step Functions + Ath
 # requirements files, so verify and the other CI jobs never need them.
 APP_VENV := .venv-app
 
-.PHONY: app app-live app-server-test app-investigator app-investigator-live inv-token
+.PHONY: app app-live app-server-test app-investigator app-investigator-live app-web inv-token
 app:## OFFLINE, local only: serve the local app on http://127.0.0.1:8765/ with recorded data, read only (PORT=8765; installs hash-pinned deps into .venv-app)
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt
@@ -312,6 +316,11 @@ app-investigator: ## OFFLINE, local only: like app, plus the token-checked inves
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt
 	cd console && PYTHONPATH=../agents ../$(APP_VENV)/bin/python -m cerberus_app --investigator --port $${PORT:-8765}
+
+app-web: web-build ## OFFLINE, local only: like app-investigator, but serves the web build in console/web/dist (--frontend web, ADR 0040); builds it first (make web-build); FAKE model; synthetic text only
+	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
+	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt
+	cd console && PYTHONPATH=../agents ../$(APP_VENV)/bin/python -m cerberus_app --investigator --frontend web --port $${PORT:-8765}
 
 app-investigator-live: ## LIVE READ-ONLY, owner-run, local only: app-investigator plus the live AWS views (ADR 0041 D3); refuses unless AWS_ACCESS_KEY_ID starts ASIA and AWS_SESSION_TOKEN is set; fake model; synthetic text only
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
