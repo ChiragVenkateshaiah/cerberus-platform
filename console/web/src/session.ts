@@ -22,6 +22,7 @@ export const STREAM_STOPPED =
   "The event stream stopped before the turn ended. No retries are left. The turn may still run. Press Escape to cancel it.";
 export const STREAM_BUSY = "The stream is busy. The turn may still run. Press Escape to cancel it.";
 export const REQUEST_FAILED = "The request failed.";
+export const NO_TURN_TO_CANCEL = "No turn to cancel yet.";
 
 /** The fixed text for each error code the server sends. The server text is never shown. */
 const CODE_TEXT: Record<ErrorCode, string> = {
@@ -195,7 +196,11 @@ export function createConsoleSession(options: SessionOptions): ConsoleSession {
 
   async function cancel(): Promise<void> {
     const current = activeTurn;
-    if (current === null) return;
+    if (current === null) {
+      // A send is under way, but the server has not given its turn number yet. Nothing is cancelled.
+      if (running) store.dispatch({ type: "api/error", code: "cancel", text: NO_TURN_TO_CANCEL });
+      return;
+    }
     // The screen shows another session (a new or an opened session): drop the turn, do not cancel it.
     if (current.sessionId !== store.state.session.id) {
       activeTurn = null;

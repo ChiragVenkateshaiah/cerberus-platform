@@ -2,6 +2,7 @@
 // form, so no default GET submit can put the token in the URL. Enter in the input connects.
 // The input is cleared when the request starts. The token lives only in the API client.
 import { createSignal, Show } from "solid-js";
+import { ChatView } from "./app";
 import { type ChatState, createChatState } from "./chat-state";
 import { connectWith, originOf, ORIGIN_REFUSED } from "./connect-logic";
 import { SafeText } from "./safe";
@@ -15,7 +16,7 @@ export function ConnectView() {
   let chat: ChatState | null = null;
   const [busy, setBusy] = createSignal(false);
   const [message, setMessage] = createSignal("");
-  const [count, setCount] = createSignal<number | null>(null);
+  const [connected, setConnected] = createSignal(false);
 
   // Reads the token and clears the input in one step.
   function takeToken(): string {
@@ -38,7 +39,8 @@ export function ConnectView() {
     setBusy(false);
     if (outcome.ok) {
       chat = createChatState(outcome.api);
-      setCount(outcome.count);
+      chat.store.dispatch({ type: "models/loaded", models: outcome.models });
+      setConnected(true);
     } else {
       setMessage(outcome.text);
     }
@@ -50,13 +52,11 @@ export function ConnectView() {
     void connect();
   }
 
+  // After Connect the chat screen replaces this view. The chat is read from the plain variable, not a signal.
   return (
-    <main class="mx-auto max-w-xl p-6">
-      <h1 class="text-2xl font-semibold">Cerberus Console</h1>
-      <Show
-        when={count() === null}
-        fallback={<SafeText value={`Connected. ${count()} models.`} />}
-      >
+    <Show when={!connected()} fallback={chat ? <ChatView chat={chat} /> : null}>
+      <main class="mx-auto max-w-xl p-6">
+        <h1 class="text-2xl font-semibold">Cerberus Console</h1>
         <div class="mt-4 flex flex-col gap-3">
           <h2 class="text-lg">Connect</h2>
           <p>Paste the console token. The page keeps it in memory only and asks again after a reload.</p>
@@ -84,7 +84,7 @@ export function ConnectView() {
             <SafeText value={message()} />
           </div>
         </div>
-      </Show>
-    </main>
+      </main>
+    </Show>
   );
 }

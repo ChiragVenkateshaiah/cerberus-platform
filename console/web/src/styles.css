@@ -1,1 +1,6 @@
 @import "tailwindcss";
+
+/* Light and dark colours follow the system setting (prefers-color-scheme). No web fonts: the system font stack. */
+:root {
+  color-scheme: light dark;
+}

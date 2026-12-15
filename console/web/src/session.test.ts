@@ -240,6 +240,32 @@ test("cancel with no running turn does nothing", async () => {
   expect(called).toBe(false);
 });
 
+test("cancel before the turn number is known shows the fixed text and cancels nothing", async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  let cancelled = false;
+  const api = fakeApi({
+    createTurn: async () => {
+      await gate;
+      return { ok: true, turn: 1 };
+    },
+    streamEvents: async (_id, handlers) => {
+      handlers.onEvent(done(1, 102));
+    },
+    cancelTurn: async () => {
+      cancelled = true;
+      return { ok: true, turn: 1 };
+    },
+  });
+  const { store, session } = setup(api);
+  const sending = session.send("hello");
+  await session.cancel();
+  release();
+  await sending;
+  expect(cancelled).toBe(false);
+  expect(store.state.errors.map((e) => e.text)).toEqual(["No turn to cancel yet."]);
+});
+
 test("a not_running answer to cancel is ignored", async () => {
   let release: () => void = () => {};
   const gate = new Promise<void>((resolve) => (release = resolve));

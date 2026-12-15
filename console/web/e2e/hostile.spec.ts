@@ -1,0 +1,198 @@
+import { expect, test, type Page, type Route } from "@playwright/test";
+
+// ADR 0040 D6. LOCAL ONLY (playwright.config.ts), not in CI or verify. The real SPA is served by the
+// real server, but every /api/inv/ call is answered here with hostile text in each shown field. The
+// token is fake: the answers do not check it. Nothing may become markup, run, navigate or open a dialog.
+
+const SESSION = "0".repeat(32);
+// The model id and the eval_status are server text too: hostile here, shown only as text (ADR 0040 D6).
+const HOSTILE_MODEL = "fake-" + "\u001b[31mid\u001b[0m <b>x</b>";
+const HOSTILE_EVAL = "not-a-model <img src=x onerror=\"window.__pwned=1\">";
+const ESC = "\u001b";
+const BEL = "\u0007";
+const RLO = "\u202e";
+const PDF = "\u202c";
+// Each marker is one kind of hostile text: ANSI colour, OSC 52 clipboard, bidi override, markup.
+const HOSTILE = [
+  `${ESC}[31mred${ESC}[0m`,
+  `${ESC}]52;c;cHduZWQ=${BEL}`,
+  `${RLO}evil${PDF}`,
+  `<img src=x onerror="window.__pwned=1">`,
+  `<script>window.__pwned=1</script>`,
+  `<a href="x">link</a>`,
+  `<iframe src="x"></iframe>`,
+].join(" ");
+// Clean turns each marker into plain ASCII, one "?" per character that is not printable ASCII.
+const SHOWN_ANSI = "?[31mred?[0m";
+const SHOWN_OSC = "?]52;c;cHduZWQ=?";
+const SHOWN_BIDI = "?evil?";
+const SHOWN_MARKUP = `<img src=x onerror="window.__pwned=1">`;
+// Source: a session event is at most 64 KB per line (MAX_BYTES in console/client-core/src/sse.ts).
+const TOOL_TEXT = HOSTILE + "y".repeat(50 * 1024);
+const LONG_LABEL = HOSTILE + "x".repeat(100 * 1024);
+
+function frame(seq: number, type: string, body: Record<string, unknown>): string {
+  return `id: ${seq}\nevent: ${type}\ndata: ${JSON.stringify({ seq, type, ...body })}\n\n`;
+}
+
+// Turn 1: a started turn, a tool call, a tool result and an answer. Turn 2: a failed turn.
+function frames(turn: number): string {
+  if (turn === 1) {
+    return [
+      frame(1, "turn_started", { turn, model: HOSTILE }),
+      frame(2, "tool_call", { turn, call_id: "c1", name: HOSTILE, arguments: { id: HOSTILE } }),
+      frame(3, "tool_result", { turn, call_id: "c1", name: HOSTILE, ok: true, text: TOOL_TEXT, truncated: false }),
+      frame(4, "turn_done", { turn, text: HOSTILE, model_calls: 1 }),
+    ].join("");
+  }
+  return [
+    frame(5, "turn_started", { turn, model: "fake" }),
+    frame(6, "turn_failed", { turn, reason: "internal", text: HOSTILE }),
+  ].join("");
+}
+
+async function answer(route: Route, status: number, body: unknown): Promise<void> {
+  await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+}
+
+// The hostile answers. Each route answers the call the client makes; the turn number counts turns.
+async function serveHostile(page: Page): Promise<void> {
+  let turn = 0;
+  await page.route(/\/api\/inv\//, async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() === "GET" && path === "/api/inv/models") {
+      return answer(route, 200, {
+        ok: true,
+        models: [{ id: HOSTILE_MODEL, label: LONG_LABEL, eval_status: HOSTILE_EVAL }],
+      });
+    }
+    if (request.method() === "POST" && path === "/api/inv/sessions") {
+      return answer(route, 201, { ok: true, session_id: SESSION, model: HOSTILE_MODEL });
+    }
+    if (request.method() === "POST" && path.endsWith("/turns")) {
+      turn += 1;
+      return answer(route, 202, { ok: true, turn });
+    }
+    if (request.method() === "GET" && path.endsWith("/events")) {
+      return route.fulfill({ status: 200, contentType: "text/event-stream", body: frames(turn) });
+    }
+    return answer(route, 404, { ok: false, error: "not_found", text: "not found" });
+  });
+}
+
+test("hostile text in every shown field stays text, and the page stays usable", async ({ page }) => {
+  const dialogs: string[] = [];
+  page.on("dialog", (d) => {
+    dialogs.push(d.message());
+    void d.dismiss();
+  });
+  const problems: string[] = [];
+  page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
+  page.on("console", (m) => {
+    if (m.type() === "error") problems.push(`console: ${m.text()}`);
+  });
+  let navigations = 0;
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) navigations += 1;
+  });
+  await page.addInitScript(() => {
+    (window as unknown as { __csp: string[] }).__csp = [];
+    document.addEventListener("securitypolicyviolation", (e) => {
+      (window as unknown as { __csp: string[] }).__csp.push(e.violatedDirective);
+    });
+  });
+  await serveHostile(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Connect" })).toBeVisible();
+  const input = page.getByLabel("Access token");
+  await input.fill("0".repeat(64));
+  await input.press("Enter");
+
+  const draft = page.getByLabel("Message");
+  await expect(draft).toBeFocused();
+  await draft.pressSequentially("hi");
+  await draft.press("Enter");
+  const log = page.getByRole("log", { name: "Timeline" });
+  await expect(log).toContainText(SHOWN_ANSI);
+  await expect(log).toContainText("Tool result");
+
+  await draft.pressSequentially("again");
+  await draft.press("Enter");
+  await expect(page.getByText(/^error: \?\[31mred/)).toBeVisible();
+
+  // No markup was made from the text: no injected image, frame, link, script or handler.
+  const dom = await page.evaluate(() => ({
+    injected: document.querySelectorAll("img, iframe, a, object, embed, form").length,
+    inlineScripts: [...document.querySelectorAll("script")].filter((s) => s.textContent !== "").length,
+    handlers: [...document.querySelectorAll("*")].filter((el) =>
+      [...el.attributes].some((a) => a.name.startsWith("on")),
+    ).length,
+    pwned: (window as unknown as { __pwned?: number }).__pwned === undefined,
+    text: document.body.textContent ?? "",
+    csp: (window as unknown as { __csp: string[] }).__csp,
+  }));
+  expect(dom.injected).toBe(0);
+  expect(dom.inlineScripts).toBe(0);
+  expect(dom.handlers).toBe(0);
+  expect(dom.pwned).toBe(true);
+  expect(dom.csp).toEqual([]);
+
+  // The text is shown as cleaned text: the escape codes and the bidi mark are "?".
+  expect(dom.text).toContain(SHOWN_ANSI);
+  expect(dom.text).toContain(SHOWN_OSC);
+  expect(dom.text).toContain(SHOWN_BIDI);
+  expect(dom.text).toContain(SHOWN_MARKUP);
+  expect(dom.text).not.toContain(ESC);
+  expect(dom.text).not.toContain(RLO);
+  // Bounded: the 100 KB label and the 50 KB result are cut, so the page text stays small.
+  expect(dom.text.length).toBeLessThan(60_000);
+
+  // The eval_status is not "not-a-model", so no fake-model banner is made from the hostile value.
+  expect(await page.getByRole("note").count()).toBe(0);
+
+  // No navigation and no dialog. The page still takes input.
+  expect(navigations).toBe(1);
+  expect(dialogs).toEqual([]);
+  await draft.fill("still here");
+  await expect(draft).toHaveValue("still here");
+  expect(problems).toEqual([]);
+});
+
+// A 4xx or 5xx answer with hostile text: the screen shows the fixed text of its error code only.
+const REFUSAL_MARK = "REFUSED-MARK";
+
+test("a refused request shows the fixed text, never the server text", async ({ page }) => {
+  const dialogs: string[] = [];
+  page.on("dialog", (d) => {
+    dialogs.push(d.message());
+    void d.dismiss();
+  });
+  const pageErrors: string[] = [];
+  page.on("pageerror", (e) => pageErrors.push(e.message));
+  await page.route(/\/api\/inv\//, async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (route.request().method() === "GET" && path === "/api/inv/models") {
+      return answer(route, 200, { ok: true, models: [{ id: "fake", label: "Fake", eval_status: "passed" }] });
+    }
+    return answer(route, 503, { ok: false, error: "unavailable", text: `${REFUSAL_MARK} ${HOSTILE}` });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Connect" })).toBeVisible();
+  const input = page.getByLabel("Access token");
+  await input.fill("0".repeat(64));
+  await input.press("Enter");
+
+  const draft = page.getByLabel("Message");
+  await expect(draft).toBeFocused();
+  await draft.pressSequentially("hi");
+  await draft.press("Enter");
+  await expect(page.getByText("error: The server is not available right now.")).toBeVisible();
+
+  const text = await page.evaluate(() => document.body.textContent ?? "");
+  expect(text).not.toContain(REFUSAL_MARK);
+  expect(text).not.toContain(ESC);
+  expect(text).not.toContain(RLO);
+  expect(dialogs).toEqual([]);
+  expect(pageErrors).toEqual([]);
+});
