@@ -210,9 +210,9 @@ def test_variable_regex_validations_exist_and_reject_wildcards():
     text = tf_text()["variables.tf"]
     # In the HCL string the backslash is doubled.
     assert PROFILE_RE.replace("\\", "\\\\") in text
-    assert (
-        text.count(REGION_RE) == 3
-    )  # bedrock_source_region, each routed region, ergo_source_region
+    # bedrock_source_region and each routed region; ergo_source_region has the stricter us-/ca-
+    # pattern (test_ergo_source_region_is_us_or_ca_only).
+    assert text.count(REGION_RE) == 2
     assert "alltrue([for r in var.routed_regions" in text
     for bad in ("*", "us.*", "", "us.", "global.x", "us.x*"):
         assert not re.match(PROFILE_RE, bad), bad
@@ -277,6 +277,16 @@ def test_ergo_validation_regexes():
     for ok in ("us-east-1", "us-west-2", "ca-central-1"):
         assert re.match(ERGO_REGION_RE, ok), ok
     for bad in ("", "*", "us-*", "eu-west-1", "global.x", "us.*"):
+        assert not re.match(ERGO_REGION_RE, bad), bad
+
+
+def test_ergo_source_region_is_us_or_ca_only():
+    text = tf_text()["variables.tf"]
+    block = re.search(r'variable "ergo_source_region" \{(.*?)\n\}', text, re.S).group(1)
+    assert ERGO_REGION_RE in block
+    for ok in ("us-east-1", "us-west-2", "ca-central-1"):
+        assert re.match(ERGO_REGION_RE, ok), ok
+    for bad in ("eu-west-1", "ap-south-1", "us-*", "", "global.x"):
         assert not re.match(ERGO_REGION_RE, bad), bad
 
 
