@@ -531,7 +531,7 @@ rtr-load: ## OWNER-RUN, READ-ONLY (S3): check the bronze files of RUN_ID=<id> ag
 
 rtr-silver: ## OWNER-RUN, AWS WRITE (Athena, S3): dbt build of the rtr_events silver model for the run ids in $(RTR_VARS); refuses unless rtr-load wrote that file
 	@test -f "$$RTR_VARS" || { echo "rtr-silver: no vars file at RTR_VARS; run make rtr-load first"; exit 1; }
-	$(RTR_DBT) build --select rtr_events --vars "$$(cat "$$RTR_VARS")" --project-dir transform/dbt_rtr --profiles-dir transform/dbt_rtr
+	$(RTR_DBT) build --select rtr_events --indirect-selection cautious --vars "$$(cat "$$RTR_VARS")" --project-dir transform/dbt_rtr --profiles-dir transform/dbt_rtr
 
 rtr-checks-test: ## OFFLINE, no AWS, no boto3: fake-client tests of rtr_athena, rtr_data_quality, reconcile and residency_check, and sqlglot parse of their queries
 	uv run --no-project --python 3.10 --with pytest==9.1.1 --with sqlglot==30.35.0 python -m pytest -q transform/rtr/tests/test_rtr_athena_checks.py
