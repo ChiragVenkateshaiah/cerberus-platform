@@ -553,7 +553,7 @@ stated here and is not made. Marks: (V) verified from a file in the repository;
   as a snapshot to confirm by the smoke; determinism at temperature 0; and the
   Bedrock data terms. The page states zero data retention and zero operator access;
   this is unproven. The Haiku price of $1 and $5 is also unverified.
-- (U) Worst-case cost with the 10% premium (it uses unverified prices). Ergo per investigation:
+- (U) Worst-case cost with the 10% premium (the Haiku price is unverified; the Ergo price and premium are (V), see above). Ergo per investigation:
   (20,000 x $1 + 1,500 x $3) / 1,000,000 = $0.0245, times 1.1 = $0.027. For 35
   windows: $0.94. A 2-window smoke adds about $0.05. Haiku live: 40 x $0.03025 =
   $1.21. Haiku live plus Ergo is $2.20 before dev spend, which breaks the $2
@@ -621,7 +621,7 @@ row (rejected by the owner).
 6. **Disclosure in the E1 report.** Two rows, with Haiku named primary. Pinned
    model ids, profile ids, source Region and routed Regions for each. Ergo has no
    Canadian route: its masked aggregate tool output goes to us-east-1 and the other
-   US destination Regions; Haiku routes include ca-central-1. Prompt v1
+   US destination Regions (the routed Regions are a snapshot, confirmed by the smoke run); Haiku routes include ca-central-1. Prompt v1
    was tuned on the Haiku dev run, a known bias against Ergo. AWS benchmark claims
    are self-reported and are not evidence. Both rows are published in full, with
    misses and stops, and no cherry-picking. The salt and the truth are published
