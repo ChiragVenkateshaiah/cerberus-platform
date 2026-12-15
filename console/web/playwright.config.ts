@@ -7,6 +7,9 @@ import { defineConfig } from "@playwright/test";
 const PORT = Number(process.env.WEB_E2E_PORT ?? 8792);
 // The server writes its token under HOME. A throwaway HOME keeps the real ~/.cerberus untouched.
 const E2E_HOME = join(tmpdir(), "cerberus-web-e2e-home");
+const CLEAR_SESSIONS = E2E_HOME.endsWith("cerberus-web-e2e-home")
+  ? `rm -rf "${E2E_HOME}/.cerberus/sessions"`
+  : "exit 1";
 
 export default defineConfig({
   testDir: "e2e",
@@ -15,7 +18,9 @@ export default defineConfig({
   reporter: "list",
   use: { baseURL: `http://127.0.0.1:${PORT}` },
   webServer: {
-    command: `CONSOLE_WEB_PROBE=1 bun run build && ../../.venv-app/bin/python e2e/serve.py ${PORT} --investigator`,
+    // The sessions folder of the throwaway HOME is cleared first: the server refuses a new session after 100 (MAX_SESSIONS).
+    // The path is explicit and guarded, never "$HOME": a missing HOME override must not reach the real home.
+    command: `${CLEAR_SESSIONS} && CONSOLE_WEB_PROBE=1 bun run build && ../../.venv-app/bin/python e2e/serve.py ${PORT} --investigator`,
     url: `http://127.0.0.1:${PORT}/api/health`,
     reuseExistingServer: false,
     timeout: 180_000,

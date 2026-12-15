@@ -15,7 +15,10 @@ const FAKE_REPLY = "This is a scripted reply from the fake model.";
 function watch(page: Page) {
   const problems: string[] = [];
   page.on("console", (m) => {
-    if (m.type() === "error") problems.push(`console: ${m.text()}`);
+    if (m.type() !== "error") return;
+    // Cancel after the turn ended answers 409, and the browser logs that failed request. Only that one is ignored.
+    if (m.location().url.endsWith("/cancel") && m.text().includes("409")) return;
+    problems.push(`console: ${m.text()}`);
   });
   page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
   return problems;
@@ -63,8 +66,12 @@ test("connect, send, see the scripted reply and the tool blocks, cancel, keyboar
   await draft.pressSequentially("second turn");
   await draft.press("Enter");
   await expect(log).toContainText("second turn");
-  // The fake turn can end before the click, so the server answer (202 or 409) is not checked here.
+  // Cancel sends a request only while a turn number is known. The fake turn can end before the click, so no
+  // request may come. When one comes, the server answer is 202 or 409. Any other status fails.
+  const answered = page.waitForResponse(/\/cancel$/, { timeout: 5_000 }).catch(() => null);
   await page.getByRole("button", { name: "Cancel" }).click();
+  const response = await answered;
+  if (response !== null) expect([202, 409]).toContain(response.status());
   await expect(page.getByRole("button", { name: "Send" })).toBeEnabled({ timeout: 15_000 });
   await expect(page.getByText("error: none")).toBeVisible();
   await expect(page.getByText("No turn to cancel yet.")).toHaveCount(0);
