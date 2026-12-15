@@ -126,6 +126,9 @@ test.describe("delete confirm", () => {
     const deletes = await recordDeletes(page);
     await page.getByRole("button", { name: "Delete session", exact: true }).click();
     await expect(page.getByRole("alertdialog", { name: DELETE_TITLE })).toBeVisible();
+    // Kobalte arms its outside-click listener a moment after it opens. No has focus only once the
+    // dialog is ready, so wait for that before the click (a click that comes too early is ignored).
+    await expect(page.getByRole("button", { name: "No", exact: true })).toBeFocused();
     // The corner is outside the centred dialog, so the click lands on the overlay.
     await page.mouse.click(5, 5);
     await expect(page.getByRole("alertdialog", { name: DELETE_TITLE })).toHaveCount(0);
@@ -208,6 +211,7 @@ test.describe("delete confirm", () => {
     });
     await page.getByRole("button", { name: "Sessions", exact: true }).click();
     await expect(page.getByRole("option").nth(0)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("option").first()).toHaveAttribute("aria-selected", "true"); // ready for keys
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog", { name: "Sessions" })).toHaveCount(0);
     await page.getByRole("button", { name: "Delete session", exact: true }).click();
@@ -280,6 +284,8 @@ test.describe("live status confirm", () => {
     const calls = await mockAws(page);
     await page.getByRole("button", { name: "Status", exact: true }).click();
     await expect(page.getByRole("alertdialog", { name: LIVE_TITLE })).toBeVisible();
+    // Wait until the dialog is ready (No has focus): see the delete test above.
+    await expect(page.getByRole("button", { name: "No", exact: true })).toBeFocused();
     await page.mouse.click(5, 5);
     await expect(page.getByRole("alertdialog", { name: LIVE_TITLE })).toHaveCount(0);
     await page.waitForTimeout(300);
@@ -375,7 +381,12 @@ test.describe("model select", () => {
   test("Enter chooses the marked model, closes the list, and shows its label", async ({ page }) => {
     await trigger(page).focus();
     await page.keyboard.press("Enter");
+    // The list takes the keys once it has the highlight; wait for it before the first key.
+    const first = await page.getByRole("option").first().getAttribute("id");
+    await expect.poll(() => highlightedId(page)).toBe(first);
+    const last = await page.getByRole("option").last().getAttribute("id");
     await page.keyboard.press("End");
+    await expect.poll(() => highlightedId(page)).toBe(last);
     await page.keyboard.press("Enter");
     await expect(page.getByRole("listbox")).toHaveCount(0);
     await expect(trigger(page)).toContainText("Third model");
@@ -386,6 +397,8 @@ test.describe("model select", () => {
     const before = await trigger(page).textContent();
     await trigger(page).focus();
     await page.keyboard.press("Enter");
+    const first = await page.getByRole("option").first().getAttribute("id");
+    await expect.poll(() => highlightedId(page)).toBe(first);
     await page.keyboard.press("End");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("listbox")).toHaveCount(0);
@@ -435,6 +448,7 @@ test.describe("sessions list", () => {
 
   test("ArrowDown and ArrowUp move the mark and stop at both ends", async ({ page }) => {
     await expect(rows(page).nth(1)).toBeVisible({ timeout: 10_000 });
+    await expect(rows(page).first()).toHaveAttribute("aria-selected", "true"); // the list is ready for keys
     await page.keyboard.press("ArrowDown");
     await expect(rows(page).nth(1)).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("ArrowUp");
@@ -445,6 +459,7 @@ test.describe("sessions list", () => {
 
   test("Home and End jump to the first and the last row", async ({ page }) => {
     await expect(rows(page).nth(1)).toBeVisible({ timeout: 10_000 });
+    await expect(rows(page).first()).toHaveAttribute("aria-selected", "true"); // the list is ready for keys
     await page.keyboard.press("End");
     await expect(rows(page).last()).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Home");
@@ -453,6 +468,7 @@ test.describe("sessions list", () => {
 
   test("Enter opens the marked session and closes the panel", async ({ page }) => {
     await expect(rows(page).nth(1)).toBeVisible({ timeout: 10_000 });
+    await expect(rows(page).first()).toHaveAttribute("aria-selected", "true"); // the list is ready for keys
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog", { name: "Sessions" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();
@@ -728,6 +744,9 @@ test.describe("sessions load", () => {
     await Promise.all([page.waitForRequest(/\/turns$/), draft.press("Enter")]);
     await page.getByRole("button", { name: "Sessions", exact: true }).click();
     await expect(page.getByRole("option").first()).toBeVisible({ timeout: 10_000 });
+    // The list takes the keys once it has the highlight; wait for it before Enter.
+    const firstRow = await page.getByRole("option").first().getAttribute("id");
+    await expect.poll(() => highlightedId(page)).toBe(firstRow);
     await page.keyboard.press("Enter");
     await expect(
       page.getByText("A turn is running. Wait for it to end, or press Escape to cancel it.", { exact: true }),
@@ -754,6 +773,8 @@ test("a hostile model list shows ? for each control character, and no markup", a
   await trigger.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("option").first()).toContainText("one ?[31mred");
+  const firstOption = await page.getByRole("option").first().getAttribute("id");
+  await expect.poll(() => highlightedId(page)).toBe(firstOption);
   await page.keyboard.press("Enter");
   await expect(trigger).toContainText("one ?[31mred");
   expect(await page.locator('[role="option"] img').count()).toBe(0);
@@ -781,7 +802,11 @@ test("a model id with markup is never a selector: the choice shows and no elemen
   await trigger.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("option", { name: /Hostile id/ })).toBeVisible();
+  const firstId = await page.getByRole("option").first().getAttribute("id");
+  await expect.poll(() => highlightedId(page)).toBe(firstId);
+  const lastId = await page.getByRole("option").last().getAttribute("id");
   await page.keyboard.press("End");
+  await expect.poll(() => highlightedId(page)).toBe(lastId);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("listbox")).toHaveCount(0);
   await expect(trigger).toContainText("Hostile id");

@@ -333,6 +333,10 @@ Terraform and the grammar) and `tests/js/terminal.test.js` (`node --test`:
 tokenise, base64url, the RFC 7636 PKCE vector, state and age checks, the deadline
 and the idle cut-over).
 
+## Web client (21.17)
+
+The Solid web client in `console/web`, served by `make app-web` on 127.0.0.1; see `console/web/README.md`.
+
 ## Live session link: `live.json`
 
 While a Grafana session runs, `terraform/envs/dev-console` writes `live.json` at

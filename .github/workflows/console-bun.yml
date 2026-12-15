@@ -47,6 +47,13 @@ jobs:
         working-directory: console
         run: bun install --frozen-lockfile --ignore-scripts
 
+      # 21.17 (ADR 0040 D2): the web build and its bundle budget (scripts/check-bundle-size.mjs).
+      - name: web build and bundle budget
+        working-directory: console/web
+        run: |
+          bun run build
+          bun run check-bundle
+
       - name: typecheck, tests, exact-version and lockfile checks
         run: make console-bun-check
 

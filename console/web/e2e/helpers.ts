@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,6 +12,14 @@ export const TOKEN_FILE = join(tmpdir(), "cerberus-web-e2e-home", ".cerberus", "
 export const FAKE_REPLY = "This is a scripted reply from the fake model.";
 // Long enough to scroll in the AWS panel at 1280 by 800.
 export const LONG_TEXT = Array.from({ length: 200 }, (_, i) => `aws row ${i}`).join("\n");
+
+/** The serious and critical violations of the page, as one line each. An empty list passes. No rule is disabled. */
+export async function blockingViolations(page: Page): Promise<string[]> {
+  const result = await new AxeBuilder({ page }).analyze();
+  return result.violations
+    .filter((v) => v.impact === "serious" || v.impact === "critical")
+    .map((v) => `${v.impact} ${v.id}: ${v.nodes.length} node(s)`);
+}
 
 /** Opens the page, pastes the token and connects. The composer has the focus after Connect. */
 export async function connect(page: Page): Promise<void> {

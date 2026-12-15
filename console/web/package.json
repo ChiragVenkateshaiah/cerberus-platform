@@ -6,6 +6,7 @@
   "main": "./src/index.ts",
   "scripts": {
     "build": "vite build",
+    "check-bundle": "bun scripts/check-bundle-size.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "bun test src",
     "e2e": "playwright test"

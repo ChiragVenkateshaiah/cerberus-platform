@@ -4,3 +4,17 @@
 :root {
   color-scheme: light dark;
 }
+
+/* The page sets its own background and text colour. The contrast checks (axe) read these, not the browser's
+   canvas, so a dark page without them is measured against white. */
+body {
+  background-color: #ffffff;
+  color: #111827;
+}
+
+@media (prefers-color-scheme: dark) {
+  body {
+    background-color: #0b1120;
+    color: #e5e7eb;
+  }
+}

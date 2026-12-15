@@ -130,7 +130,11 @@ console-bun-audit: ## console Bun workspace: bun audit at high (needs network; C
 
 .PHONY: web-build
 web-build: ## console/web: production build into console/web/dist (after console-bun-install; not served yet)
-	cd console/web && bun run build
+	cd console/web && bun run build && bun run check-bundle
+
+.PHONY: web-e2e
+web-e2e: ## LOCAL ONLY, not in CI or verify: Playwright on the console/web server (port WEB_E2E_PORT, default 8792): connect, chat, axe, theme, keyboard, reduced motion, CSP, hostile data (after console-bun-install; once: cd console/web && bun run playwright install chromium)
+	cd console/web && bun run e2e
 
 .PHONY: tui
 tui: ## LOCAL, no AWS: the terminal client on the local console server (CERBERUS_INV_URL, CERBERUS_INV_TOKEN_FILE; needs Bun; exits 1 with one line when the settings are bad)
