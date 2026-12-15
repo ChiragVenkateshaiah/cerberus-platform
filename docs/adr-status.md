@@ -159,12 +159,13 @@ Each line says what the decision gave up.
   a pre-registered second model row, Amazon Ergo, beside Haiku 4.5, first pass only
   (35 windows), through a `us.` profile, with the AI ceiling at $3 for 2026-12 only.
   Gave up: the same prompt tuned on Haiku biases against Ergo; one more IAM grant for
-  the secondary profile; $1 more AI spend; a 10% premium, and the prices are unverified
-  (U). Accepted because: the row is pre-registered before the freeze; no model is
+  the secondary profile; $1 more AI spend; a 10% premium, and the Haiku price is unverified
+  (U; the Ergo price is V). Accepted because: the row is pre-registered before the freeze; no model is
   chosen after the scores; it is a second pre-registered comparison, not a
   replacement; routes are US/CA only; the worst-case cost is $2.77, under the $3
-  ceiling. Still unproven: the Ergo `us.` profile and routes, Ergo Converse tool use,
-  the prices, and the IAM grants.
+  ceiling. Read 2026-12-14 from the AWS model card (V): the `us.amazon.ergo-1.0` profile,
+  its valid sources, Converse and tool use, and the Ergo price. Still unproven: the
+  routed Regions (a snapshot), determinism, the data terms, the Haiku price, and the IAM grants.
 
 ### December exception (Decision 11, as the owner approved it on 2026-12-02)
 
@@ -200,9 +201,9 @@ limit is what `describe-budgets` shows.
 | Day-1 `get-inference-profile` from `ca-central-1` | O1 check | documented (model card), live call denied |
 | Opus security pass (E1 policy, agent role) | `cerberus-admin-e1` and the agent role reviewed | done 2026-12-05, CHANGES, no BLOCK |
 | Opus plan and Opus review of the Ergo amendment | 11 findings applied to the plan and ADR text | tested |
-| Cost arithmetic $1.21 + $0.50 + $0.06 + $1.00 = $2.77, under the $3 ceiling | checked by hand from the plan figures (V); the Ergo and Haiku prices and the 10% premium (U) | checked by hand; prices not tested |
-| Ergo `us.` profile exists and routes only to US/CA | day-1 `get-inference-profile` check | not tested |
-| Ergo Converse tool use works | dev smoke before the freeze | not tested |
+| Cost arithmetic $1.21 + $0.50 + $0.06 + $1.00 = $2.77, under the $3 ceiling | checked by hand from the plan figures (V); the Haiku price (U); the Ergo price and the 10% premium (V, AWS model card, 2026-12-14) | checked by hand; prices not tested |
+| Ergo `us.` profile exists (V, AWS model card, 2026-12-14); routed Regions are US-only (snapshot) | smoke run confirms the routing | not tested |
+| Ergo Converse tool use works (documented, V, AWS model card, 2026-12-14) | dev smoke before the freeze | not tested |
 | IAM grants for the secondary profile | separate Terraform PR with an Opus security pass | not built |
 | `live.py` December ceiling $3 | 18.8 PR C step E | not built |
 | Two-row report | 18.8 / 18.9 report output | not built |

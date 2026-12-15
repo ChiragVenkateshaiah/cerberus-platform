@@ -47,10 +47,10 @@ variable "routed_regions" {
 
 # Amazon Ergo, the pre-registered second eval row (ADR 0032 amendment 2). All three
 # are OFF by default: with every value empty, no Ergo grant exists. All three must be
-# set together (a precondition in agent.tf checks it). UNVERIFIED until the owner
-# reads `aws bedrock get-inference-profile` output for the Ergo us. profile.
+# set together (a precondition in agent.tf checks it). The values are from the AWS model
+# card (V, read 2026-12-14). The routed list is a snapshot; the smoke run confirms it.
 variable "ergo_inference_profile_id" {
-  description = "Exact id of the us. Amazon Ergo inference profile, or empty for no Ergo grant. UNVERIFIED. A global. profile is refused."
+  description = "Exact id of the us. Amazon Ergo inference profile, or empty for no Ergo grant. us.amazon.ergo-1.0 per the AWS model card (V, read 2026-12-14). A global. profile is refused."
   type        = string
   default     = ""
 
@@ -61,7 +61,7 @@ variable "ergo_inference_profile_id" {
 }
 
 variable "ergo_source_region" {
-  description = "Region the agent calls Ergo from, and where the Ergo profile ARN lives, or empty. UNVERIFIED."
+  description = "Region the agent calls Ergo from, and where the Ergo profile ARN lives, or empty. A US Region per the AWS model card (V, read 2026-12-14; the value is in README.md); ca-central-1 is not a valid Ergo source."
   type        = string
   default     = ""
 
@@ -72,7 +72,7 @@ variable "ergo_source_region" {
 }
 
 variable "ergo_routed_regions" {
-  description = "Regions the Ergo profile routes to, as get-inference-profile lists them, or empty. Only us- and ca- Regions are accepted. UNVERIFIED."
+  description = "Regions the Ergo profile routes to, or empty. Snapshot from the AWS model card (V, read 2026-12-14; the list is in README.md); the smoke run confirms it. It must hold every destination. Only us- and ca- Regions are accepted."
   type        = list(string)
   default     = []
 

@@ -541,14 +541,19 @@ stated here and is not made. Marks: (V) verified from a file in the repository;
   the second with condition `bedrock:InferenceProfileArn`. `variables.tf` checks
   the `us.` prefix (line 23), but `routed_regions` (lines 38 to 44) checks only
   the Region-name pattern. It is not limited to US and CA.
-- (U, secondary sources only; the AWS primary page was not read) Ergo is an
-  open-weight mixture-of-experts model, 1.1T parameters and 55B active, at $1 in
-  and $3 out per million tokens, with US and Global cross-Region inference,
-  announced 2026-12-01. Unknown: whether a `us.` profile exists, its routed
-  Regions, the valid source Regions, Converse tool use, determinism at
-  temperature 0, and the Bedrock data terms. The Haiku price of $1 and $5 is also
-  unverified.
-- (U) Worst-case cost with the 10% premium (it uses unverified prices). Ergo per investigation:
+- Ergo is an open-weight mixture-of-experts model, 1.1T parameters and 55B active,
+  at $1 in and $3 out per million tokens, with US and Global cross-Region inference,
+  announced 2026-12-01 (secondary sources, 2026-12-07). (V, read 2026-12-14 from
+  https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html):
+  the `us.amazon.ergo-1.0` profile exists; the valid source Regions are us-east-1,
+  us-east-2, us-west-1 and us-west-2, and ca-central-1 is not one; in-Region
+  inference is not supported; Converse and client-side tool use are supported; the
+  US CRIS price is $1.10 in and $3.30 out, which is the $1.00 and $3.00 Global price
+  plus the 10% premium. (U) Still unknown: the routed Regions, which the page gives
+  as a snapshot to confirm by the smoke; determinism at temperature 0; and the
+  Bedrock data terms. The page states zero data retention and zero operator access;
+  this is unproven. The Haiku price of $1 and $5 is also unverified.
+- (U) Worst-case cost with the 10% premium (the Haiku price is unverified; the Ergo price and premium are (V), see above). Ergo per investigation:
   (20,000 x $1 + 1,500 x $3) / 1,000,000 = $0.0245, times 1.1 = $0.027. For 35
   windows: $0.94. A 2-window smoke adds about $0.05. Haiku live: 40 x $0.03025 =
   $1.21. Haiku live plus Ergo is $2.20 before dev spend, which breaks the $2
@@ -587,8 +592,9 @@ row (rejected by the owner).
    sealed set, because this set is spent. Both rows run before either is scored.
    No model choice is made after scores are seen.
 3. **Profile check** (read-only, before the freeze). Run
-   `aws bedrock list-inference-profiles` and `get-inference-profile` from
-   `ca-central-1`, with `us-east-1` as the fallback. Record the Ergo `us.`
+   `aws bedrock list-inference-profiles` and `get-inference-profile`. For Ergo,
+   run them from `us-east-1` only: ca-central-1 is not a valid source Region for
+   Ergo (V, AWS model card, read 2026-12-14). Record the Ergo `us.`
    profile id, the source Region and each destination model ARN (the routed
    Regions). Refuse the row if no `us.` profile exists, if only `global.` exists,
    or if any route is outside `us-*` or `ca-*`.
@@ -613,7 +619,9 @@ row (rejected by the owner).
 5. **Smoke.** It runs during the PR C dev run, before the freeze. Its only
    outcomes are keep or drop. It cannot change the prompt or the tools.
 6. **Disclosure in the E1 report.** Two rows, with Haiku named primary. Pinned
-   model ids, profile ids, source Region and routed Regions for each. Prompt v1
+   model ids, profile ids, source Region and routed Regions for each. Ergo has no
+   Canadian route: its masked aggregate tool output goes to us-east-1 and the other
+   US destination Regions (the routed Regions are a snapshot, confirmed by the smoke run); Haiku routes include ca-central-1. Prompt v1
    was tuned on the Haiku dev run, a known bias against Ergo. AWS benchmark claims
    are self-reported and are not evidence. Both rows are published in full, with
    misses and stops, and no cherry-picking. The salt and the truth are published
@@ -668,10 +676,11 @@ second row. Decision 9 keeps its bar and its first-pass rule for both rows.
   shows an unlisted profile is refused); (5) 18.9: the Haiku pass and repeat, then
   the Ergo pass, then score both, then publish (ledger total at most $3).
 - Open items: the `Phases.md` 18.8 and 18.9 sub-bullets and `checkpoint.md` are
-  updated by `/end-day`, not by this change. Unknowns (U): the Ergo `us.` profile,
-  routes and source Region; Ergo Converse tool use; the Ergo and Haiku prices and
-  the 10% premium; Ergo determinism at temperature 0; the Bedrock data terms for
-  an Amazon first-party model.
+  updated by `/end-day`, not by this change. Unknowns (U): the Ergo routed Regions
+  (a snapshot, confirmed by the smoke); the Haiku price and the 10% premium; Ergo
+  determinism at temperature 0; the Bedrock data terms for an Amazon first-party
+  model. The Ergo profile, sources, Converse tool use and price are (V) from the
+  AWS model card, read 2026-12-14.
 
 Status: Accepted (2026-12-07), as a design decision. The acceptance record is in
 [adr-status.md](../adr-status.md); build steps follow and the outcome evidence closes at 18.11.
