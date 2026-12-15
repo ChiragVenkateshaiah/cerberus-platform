@@ -936,6 +936,25 @@ def clean_world():
     }
 
 
+class FakeEc2(Fake):
+    allowed = ("describe_regions",)
+
+    def __init__(self, world, deny=()):
+        super().__init__(deny)
+        self.world = world
+
+    def describe_regions(self, RegionNames, AllRegions):
+        self._go("describe_regions")
+        assert AllRegions is True
+        status = self.world.get("opt_in", {})
+        return {
+            "Regions": [
+                {"RegionName": r, "OptInStatus": status.get(r, "opt-in-not-required")}
+                for r in RegionNames
+            ]
+        }
+
+
 def res_clients(w, deny=()):
     deny = set(deny)
     tagging = {}
@@ -951,6 +970,7 @@ def res_clients(w, deny=()):
         "lambda": FakeLambda(w, deny),
         "apigatewayv2": FakeApiGw(w, deny),
         "tagging": tag_for,
+        "ec2": FakeEc2(w, deny),
     }
     return clients, tagging
 
@@ -1342,3 +1362,60 @@ def test_a_valid_run_id_reaches_the_command_as_one_argument(stub_path):
     done = make(stub_path, "rtr-dq", RUN_ID="e1-dev-001")
     assert done.returncode == 0  # the stub uv ran in place of the real one
     assert (stub_path / "RAN").read_text().strip() == "uv"
+
+
+@pytest.mark.parametrize("status,code", [("not-opted-in", 0), ("opted-in", 3)])
+def test_residency_failed_sweep_region_is_skipped_only_when_not_enabled(capsys, status, code):
+    w = clean_world()
+    w["tag_fail"] = {"ca-west-1": RuntimeError("token is invalid")}
+    w["opt_in"] = {"ca-west-1": status}
+    got, out, _ = run_res(w, capsys)
+    assert got == code
+    assert ("not swept: ca-west-1" in out.out) == (code == 0)
+
+
+def test_residency_disabled_region_check_fails_closed_without_permission(capsys):
+    w = clean_world()
+    w["tag_fail"] = {"ca-west-1": RuntimeError("token is invalid")}
+    w["opt_in"] = {"ca-west-1": "not-opted-in"}
+    got, out, _ = run_res(w, capsys, deny=("describe_regions",))
+    assert got == 3
+    assert "not swept" not in out.out
+
+
+def test_residency_stray_still_fails_while_a_region_is_skipped(capsys):
+    w = clean_world()
+    w["tag_fail"] = {"ca-west-1": RuntimeError("token is invalid")}
+    w["opt_in"] = {"ca-west-1": "not-opted-in"}
+    w["tagged"]["us-east-1"] = ["arn:aws:s3tables:us-east-1::bucket/x"]
+    got, out, _ = run_res(w, capsys)
+    assert got == 3
+    assert "FAIL tag_sweep_other_regions 1 tagged" in out.out
+
+
+def test_residency_empty_region_answer_fails(capsys, monkeypatch):
+    w = clean_world()
+    w["tag_fail"] = {"ca-west-1": RuntimeError("token is invalid")}
+    monkeypatch.setattr(FakeEc2, "describe_regions", lambda self, **kw: {"Regions": []})
+    got, out, _ = run_res(w, capsys)
+    assert got == 3
+    assert "not swept" not in out.out
+
+
+def test_residency_access_denied_in_a_disabled_region_still_fails(capsys):
+    w = clean_world()
+    w["opt_in"] = {"ca-west-1": "not-opted-in"}
+    denied = RuntimeError("denied")
+    denied.response = {"Error": {"Code": "AccessDeniedException"}}
+    w["tag_fail"] = {"ca-west-1": denied}
+    got, out, _ = run_res(w, capsys)
+    assert got == 3
+    assert "not swept" not in out.out
+
+
+def test_residency_the_tagged_budget_is_a_global_service_not_a_stray(capsys):
+    w = clean_world()
+    w["tagged"]["us-east-1"] = ["arn:aws:budgets:::budget/cerberus-kelvora-e1"]
+    got, out, _ = run_res(w, capsys)
+    assert got == 0
+    assert "PASS tag_sweep_other_regions 0 tagged" in out.out

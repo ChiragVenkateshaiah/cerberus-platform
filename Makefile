@@ -550,7 +550,7 @@ rtr-reconcile: ## OWNER-RUN, READ-ONLY (S3 get and list, Athena): reconcile mani
 	@test -n "$$KELVORA_BRONZE_BUCKET" || { echo "rtr-reconcile: set KELVORA_BRONZE_BUCKET"; exit 1; }
 	uv run --no-project --python 3.10 --with boto3 python transform/rtr/reconcile.py --run-id "$$RUN_ID" --region ca-central-1
 
-rtr-residency: ## OWNER-RUN, READ-ONLY (S3, Glue, Athena, Lambda, API Gateway, tagging): check the E1 data stays in ca-central-1; needs KELVORA_BRONZE_BUCKET, KELVORA_SILVER_BUCKET, KELVORA_GOLD_BUCKET; no RUN_ID
+rtr-residency: ## OWNER-RUN, READ-ONLY (S3, Glue, Athena, Lambda, API Gateway, tagging, EC2): check the E1 data stays in ca-central-1; needs KELVORA_BRONZE_BUCKET, KELVORA_SILVER_BUCKET, KELVORA_GOLD_BUCKET; no RUN_ID
 	@test -n "$$KELVORA_BRONZE_BUCKET" -a -n "$$KELVORA_SILVER_BUCKET" -a -n "$$KELVORA_GOLD_BUCKET" || { echo "rtr-residency: set KELVORA_BRONZE_BUCKET, KELVORA_SILVER_BUCKET and KELVORA_GOLD_BUCKET"; exit 1; }
 	uv run --no-project --python 3.10 --with boto3 python transform/rtr/residency_check.py --region ca-central-1
 

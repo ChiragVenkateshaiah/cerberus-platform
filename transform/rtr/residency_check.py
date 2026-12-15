@@ -18,7 +18,9 @@ in ca-central-1 and that none of it leaked to the us-east-1 platform buckets:
   6. API Gateway v2 get_apis tagged engagement=e1: the endpoint is in ca-central-1.
   7. Tagging sweep, tag engagement=e1: every ARN in ca-central-1 has region ca-central-1 or
      none (S3, IAM), then zero resources in us-east-1, us-east-2, us-west-2, eu-west-1 and
-     ca-west-1. ARNs of global services (GLOBAL_SERVICES) are not counted there. Other regions are
+     ca-west-1. A swept region that EC2 reports as not-opted-in is skipped and named.
+     A skip proves nothing about resources made before a region was disabled.
+     ARNs of global services (GLOBAL_SERVICES) are not counted there. Other regions are
      sampled, not exhaustive: the sweep proves nothing about them.
 
 The output is PASS or FAIL per check with counts only. No bucket name, ARN or account id is
@@ -28,7 +30,9 @@ Unverified: the actions s3:ListAllMyBuckets and tag:GetResources are not in the 
 (iam/cerberus-admin/policies/cerberus-admin-e1.json). They exist account-wide in
 cerberus-admin-storage.json and cerberus-admin-iam-and-governance.json. That those policies
 are attached to the owner's role is not verified. s3:ListBucket on the platform buckets is
-also assumed. The list of "kelvora prefixes" (KELVORA_KEY_PREFIXES) is a choice of this file.
+also assumed. ec2:DescribeRegions (used only after a swept region fails) is in the
+console-host policy file, not in the E1 policy.
+The list of "kelvora prefixes" (KELVORA_KEY_PREFIXES) is a choice of this file.
 
 Exit codes: 0 all pass, 3 a check failed or AccessDenied, 2 usage or config error.
 """
@@ -53,9 +57,19 @@ DEFAULT_FUNCTION = "cerberus-kelvora-fraud-api"  # terraform/envs/customer-kelvo
 # e1-tagged bucket seen in a swept region is counted as a stray. If that is wrong the check
 # fails closed and the owner sees it.
 GLOBAL_SERVICES = frozenset(
-    {"iam", "cloudfront", "route53", "route53domains", "organizations", "globalaccelerator", "waf"}
+    {
+        "iam",
+        "cloudfront",
+        "route53",
+        "route53domains",
+        "organizations",
+        "globalaccelerator",
+        "waf",
+        "budgets",  # account-global, no region in the ARN; the E1 budget holds no E1 data
+    }
 )
-# OWNER DECISION (2026-12-06): these five regions, nothing more.
+# OWNER DECISION (2026-12-06): these five regions, nothing more. A region the account never
+# enabled is skipped and named in the output.
 SWEEP_REGIONS = ("us-east-1", "us-east-2", "us-west-2", "eu-west-1", "ca-west-1")
 
 
@@ -86,6 +100,16 @@ def call(action: str, fn, **kwargs):
         if code.startswith("AccessDenied") or code == "UnauthorizedOperation":
             raise Denied(action) from None
         raise Denied(action, type(exc).__name__) from None
+
+
+def not_opted_in(ec2, region: str) -> bool:
+    """True only when EC2 reports the region as not enabled for this account."""
+    found = call(
+        "ec2:DescribeRegions", ec2.describe_regions, RegionNames=[region], AllRegions=True
+    ).get("Regions", [])
+    return [(r.get("RegionName"), r.get("OptInStatus")) for r in found] == [
+        (region, "not-opted-in")
+    ]
 
 
 def bucket_of(url) -> str:
@@ -260,13 +284,22 @@ def run_checks(client: dict, env) -> list:
     wrong = sum(1 for a in home if region_of_arn(a) not in ("", REGION))
     add("tag_sweep_home_region", wrong == 0, f"{wrong} of {len(home)} ARNs in another region")
     stray = 0
+    disabled = []
     for region in SWEEP_REGIONS:
-        stray += sum(1 for a in tagged(region) if service_of_arn(a) not in GLOBAL_SERVICES)
-    add(
-        "tag_sweep_other_regions",
-        stray == 0,
-        f"{stray} tagged resource(s) in {len(SWEEP_REGIONS)} regions",
-    )
+        try:
+            arns = tagged(region)
+        except RegionError:
+            # A region the account never enabled rejects the credentials. Skip it only when
+            # EC2, asked from the home region, says so; anything else stays a failure.
+            if not not_opted_in(client["ec2"], region):
+                raise
+            disabled.append(region)
+            continue
+        stray += sum(1 for a in arns if service_of_arn(a) not in GLOBAL_SERVICES)
+    detail = f"{stray} tagged resource(s) in {len(SWEEP_REGIONS) - len(disabled)} regions"
+    if disabled:
+        detail += f"; not enabled for the account, not swept: {', '.join(disabled)}"
+    add("tag_sweep_other_regions", stray == 0, detail)
     return results
 
 
@@ -297,6 +330,7 @@ def main(argv=None, client=None, env=None) -> int:
             "lambda": boto3.client("lambda", region_name=REGION),
             "apigatewayv2": boto3.client("apigatewayv2", region_name=REGION),
             "tagging": lambda r: boto3.client("resourcegroupstaggingapi", region_name=r),
+            "ec2": boto3.client("ec2", region_name=REGION),
         }
     try:
         results = run_checks(client, env)
@@ -314,7 +348,7 @@ def main(argv=None, client=None, env=None) -> int:
     for name, ok, detail in results:
         print(f"{'PASS' if ok else 'FAIL'} {name} {detail}")
         failed += not ok
-    print("NOTE regions other than ca-central-1 and the five swept are sampled, not exhaustive")
+    print("NOTE regions other than ca-central-1 and those swept above are sampled, not exhaustive")
     print(f"residency_check: {len(results)} checks, {failed} failed")
     return 3 if failed else 0
 
