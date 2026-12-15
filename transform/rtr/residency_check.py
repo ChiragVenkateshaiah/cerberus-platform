@@ -18,7 +18,8 @@ in ca-central-1 and that none of it leaked to the us-east-1 platform buckets:
   6. API Gateway v2 get_apis tagged engagement=e1: the endpoint is in ca-central-1.
   7. Tagging sweep, tag engagement=e1: every ARN in ca-central-1 has region ca-central-1 or
      none (S3, IAM), then zero resources in us-east-1, us-east-2, us-west-2, eu-west-1 and
-     ca-west-1. ARNs of global services (GLOBAL_SERVICES) are not counted there. Other regions are
+     ca-west-1. A swept region that EC2 reports as not-opted-in is skipped and named.
+     ARNs of global services (GLOBAL_SERVICES) are not counted there. Other regions are
      sampled, not exhaustive: the sweep proves nothing about them.
 
 The output is PASS or FAIL per check with counts only. No bucket name, ARN or account id is
@@ -86,6 +87,16 @@ def call(action: str, fn, **kwargs):
         if code.startswith("AccessDenied") or code == "UnauthorizedOperation":
             raise Denied(action) from None
         raise Denied(action, type(exc).__name__) from None
+
+
+def not_opted_in(ec2, region: str) -> bool:
+    """True only when EC2 reports the region as not enabled for this account."""
+    found = call(
+        "ec2:DescribeRegions", ec2.describe_regions, RegionNames=[region], AllRegions=True
+    ).get("Regions", [])
+    return [(r.get("RegionName"), r.get("OptInStatus")) for r in found] == [
+        (region, "not-opted-in")
+    ]
 
 
 def bucket_of(url) -> str:
@@ -260,13 +271,22 @@ def run_checks(client: dict, env) -> list:
     wrong = sum(1 for a in home if region_of_arn(a) not in ("", REGION))
     add("tag_sweep_home_region", wrong == 0, f"{wrong} of {len(home)} ARNs in another region")
     stray = 0
+    disabled = []
     for region in SWEEP_REGIONS:
-        stray += sum(1 for a in tagged(region) if service_of_arn(a) not in GLOBAL_SERVICES)
-    add(
-        "tag_sweep_other_regions",
-        stray == 0,
-        f"{stray} tagged resource(s) in {len(SWEEP_REGIONS)} regions",
-    )
+        try:
+            arns = tagged(region)
+        except RegionError:
+            # A region the account never enabled rejects the credentials. Skip it only when
+            # EC2, asked from the home region, says so; anything else stays a failure.
+            if not not_opted_in(client["ec2"], region):
+                raise
+            disabled.append(region)
+            continue
+        stray += sum(1 for a in arns if service_of_arn(a) not in GLOBAL_SERVICES)
+    detail = f"{stray} tagged resource(s) in {len(SWEEP_REGIONS) - len(disabled)} regions"
+    if disabled:
+        detail += f"; not enabled for the account, not swept: {', '.join(disabled)}"
+    add("tag_sweep_other_regions", stray == 0, detail)
     return results
 
 
@@ -297,6 +317,7 @@ def main(argv=None, client=None, env=None) -> int:
             "lambda": boto3.client("lambda", region_name=REGION),
             "apigatewayv2": boto3.client("apigatewayv2", region_name=REGION),
             "tagging": lambda r: boto3.client("resourcegroupstaggingapi", region_name=r),
+            "ec2": boto3.client("ec2", region_name=REGION),
         }
     try:
         results = run_checks(client, env)
