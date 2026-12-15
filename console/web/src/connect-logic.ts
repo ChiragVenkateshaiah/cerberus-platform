@@ -10,6 +10,7 @@ import {
   type Api,
   type ErrorCode,
   type FetchLike,
+  type ModelList,
 } from "console-client-core";
 
 export const TOKEN_REFUSED = "Token refused. Another server may have replaced it. Restart one server.";
@@ -66,7 +67,9 @@ export function failureOf(error: unknown): { code: string; text: string } {
   return { code: "unknown", text: REQUEST_FAILED };
 }
 
-export type ConnectOutcome = { ok: true; api: Api; count: number } | { ok: false; code: string; text: string };
+export type ConnectOutcome =
+  | { ok: true; api: Api; count: number; models: ModelList["models"] }
+  | { ok: false; code: string; text: string };
 
 /**
  * Connect with one token and ask for the models. `takeToken` returns the token once, and the caller
@@ -85,7 +88,7 @@ export async function connectWith(
   }
   try {
     const list = await api.listModels();
-    return { ok: true, api, count: list.models.length };
+    return { ok: true, api, count: list.models.length, models: list.models };
   } catch (error) {
     return { ok: false, ...failureOf(error) };
   }

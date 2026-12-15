@@ -56,7 +56,7 @@ test("the right token connects with Enter, and the token is in no storage, cooki
   const input = page.getByLabel("Access token");
   await input.fill(token);
   await input.press("Enter");
-  await expect(page.getByText(/^Connected\. \d+ models\.$/)).toBeVisible();
+  await expect(page.getByRole("log", { name: "Timeline" })).toBeVisible();
   expect(await tokenExposure(page, token)).toEqual({ storage: false, cookie: false, url: false, markup: false, forms: 0 });
   expect(await cspViolations(page)).toEqual([]);
 });

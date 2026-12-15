@@ -1,0 +1,81 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+// ADR 0040 D2, D6. LOCAL ONLY (playwright.config.ts), not in CI or verify. The chat screen against the
+// real server with the fake model. The token is read from the throwaway HOME and never printed.
+
+const TOKEN_FILE = join(tmpdir(), "cerberus-web-e2e-home", ".cerberus", "console.token");
+const BANNER = "FAKE MODEL - synthetic text only";
+// Source: the scripted reply of FakeAdapter in console/cerberus_investigator/adapter.py.
+const FAKE_REPLY = "This is a scripted reply from the fake model.";
+
+// Records the page errors, the console errors and the CSP reports for one test.
+function watch(page: Page) {
+  const problems: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error") problems.push(`console: ${m.text()}`);
+  });
+  page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
+  return problems;
+}
+
+async function openConnect(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    (window as unknown as { __csp: string[] }).__csp = [];
+    document.addEventListener("securitypolicyviolation", (e) => {
+      (window as unknown as { __csp: string[] }).__csp.push(e.violatedDirective);
+    });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Connect" })).toBeVisible();
+}
+
+const cspViolations = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __csp: string[] }).__csp);
+
+test("connect, send, see the scripted reply and the tool blocks, cancel, keyboard only", async ({ page }) => {
+  const problems = watch(page);
+  await openConnect(page);
+  const token = readFileSync(TOKEN_FILE, "utf8").trim();
+  const input = page.getByLabel("Access token");
+  await input.fill(token);
+  await input.press("Enter");
+
+  const log = page.getByRole("log", { name: "Timeline" });
+  const draft = page.getByLabel("Message");
+  await expect(page.getByText(BANNER)).toBeVisible();
+  // The draft has focus after Connect, so the keyboard can type at once.
+  await expect(draft).toBeFocused();
+
+  await draft.pressSequentially("hello fake");
+  await draft.press("Enter");
+  await expect(log).toContainText("hello fake");
+  await expect(log.getByText(/^tool runs/)).toBeVisible();
+  // The scripted turn calls two tools, so two result blocks exist.
+  await expect(log.getByText("Tool result").first()).toBeVisible();
+  await expect(log).toContainText(FAKE_REPLY);
+  // The server accepted the turn, so the draft is cleared.
+  await expect(draft).toHaveValue("");
+
+  // Cancel once the server has the turn number. Before that the screen shows "No turn to cancel yet.".
+  await draft.pressSequentially("second turn");
+  await draft.press("Enter");
+  await expect(log).toContainText("second turn");
+  // The fake turn can end before the click, so the server answer (202 or 409) is not checked here.
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("button", { name: "Send" })).toBeEnabled({ timeout: 15_000 });
+  await expect(page.getByText("error: none")).toBeVisible();
+  await expect(page.getByText("No turn to cancel yet.")).toHaveCount(0);
+
+  // Keyboard only: Tab moves from the draft to Send, then to Cancel.
+  await draft.focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Send" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
+
+  expect(await cspViolations(page)).toEqual([]);
+  expect(problems).toEqual([]);
+});

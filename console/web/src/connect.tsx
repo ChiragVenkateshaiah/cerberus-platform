@@ -1,8 +1,9 @@
 // The Connect view, the first screen (ADR 0039 D3). The owner pastes the token once. The page has no
 // form, so no default GET submit can put the token in the URL. Enter in the input connects.
 // The input is cleared when the request starts. The token lives only in the API client.
-import type { Api } from "console-client-core";
 import { createSignal, Show } from "solid-js";
+import { ChatView } from "./app";
+import { type ChatState, createChatState } from "./chat-state";
 import { connectWith, originOf, ORIGIN_REFUSED } from "./connect-logic";
 import { SafeText } from "./safe";
 
@@ -11,11 +12,11 @@ const FOCUS =
 
 export function ConnectView() {
   let input: HTMLInputElement | undefined;
-  // The API client holds the token. No signal, store or storage holds it.
-  let api: Api | null = null;
+  // The chat state holds the API client, which holds the token. No signal, store or storage holds it.
+  let chat: ChatState | null = null;
   const [busy, setBusy] = createSignal(false);
   const [message, setMessage] = createSignal("");
-  const [count, setCount] = createSignal<number | null>(null);
+  const [connected, setConnected] = createSignal(false);
 
   // Reads the token and clears the input in one step.
   function takeToken(): string {
@@ -25,7 +26,7 @@ export function ConnectView() {
   }
 
   async function connect(): Promise<void> {
-    if (busy() || api !== null) return;
+    if (busy() || chat !== null) return;
     const baseUrl = originOf(window.location.origin);
     if (baseUrl === null) {
       takeToken();
@@ -37,8 +38,9 @@ export function ConnectView() {
     const outcome = await connectWith(baseUrl, takeToken);
     setBusy(false);
     if (outcome.ok) {
-      api = outcome.api;
-      setCount(outcome.count);
+      chat = createChatState(outcome.api);
+      chat.store.dispatch({ type: "models/loaded", models: outcome.models });
+      setConnected(true);
     } else {
       setMessage(outcome.text);
     }
@@ -50,13 +52,11 @@ export function ConnectView() {
     void connect();
   }
 
+  // After Connect the chat screen replaces this view. The chat is read from the plain variable, not a signal.
   return (
-    <main class="mx-auto max-w-xl p-6">
-      <h1 class="text-2xl font-semibold">Cerberus Console</h1>
-      <Show
-        when={count() === null}
-        fallback={<SafeText value={`Connected. ${count()} models.`} />}
-      >
+    <Show when={!connected()} fallback={chat ? <ChatView chat={chat} /> : null}>
+      <main class="mx-auto max-w-xl p-6">
+        <h1 class="text-2xl font-semibold">Cerberus Console</h1>
         <div class="mt-4 flex flex-col gap-3">
           <h2 class="text-lg">Connect</h2>
           <p>Paste the console token. The page keeps it in memory only and asks again after a reload.</p>
@@ -84,7 +84,7 @@ export function ConnectView() {
             <SafeText value={message()} />
           </div>
         </div>
-      </Show>
-    </main>
+      </main>
+    </Show>
   );
 }
