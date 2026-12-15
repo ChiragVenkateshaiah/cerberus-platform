@@ -1,8 +1,8 @@
 // The Connect view, the first screen (ADR 0039 D3). The owner pastes the token once. The page has no
 // form, so no default GET submit can put the token in the URL. Enter in the input connects.
 // The input is cleared when the request starts. The token lives only in the API client.
-import type { Api } from "console-client-core";
 import { createSignal, Show } from "solid-js";
+import { type ChatState, createChatState } from "./chat-state";
 import { connectWith, originOf, ORIGIN_REFUSED } from "./connect-logic";
 import { SafeText } from "./safe";
 
@@ -11,8 +11,8 @@ const FOCUS =
 
 export function ConnectView() {
   let input: HTMLInputElement | undefined;
-  // The API client holds the token. No signal, store or storage holds it.
-  let api: Api | null = null;
+  // The chat state holds the API client, which holds the token. No signal, store or storage holds it.
+  let chat: ChatState | null = null;
   const [busy, setBusy] = createSignal(false);
   const [message, setMessage] = createSignal("");
   const [count, setCount] = createSignal<number | null>(null);
@@ -25,7 +25,7 @@ export function ConnectView() {
   }
 
   async function connect(): Promise<void> {
-    if (busy() || api !== null) return;
+    if (busy() || chat !== null) return;
     const baseUrl = originOf(window.location.origin);
     if (baseUrl === null) {
       takeToken();
@@ -37,7 +37,7 @@ export function ConnectView() {
     const outcome = await connectWith(baseUrl, takeToken);
     setBusy(false);
     if (outcome.ok) {
-      api = outcome.api;
+      chat = createChatState(outcome.api);
       setCount(outcome.count);
     } else {
       setMessage(outcome.text);
