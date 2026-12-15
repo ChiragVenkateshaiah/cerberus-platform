@@ -109,5 +109,8 @@ console/app/node_modules/
 console/node_modules/
 console/*/node_modules/
 console/app/dist/
+console/web/dist/
+console/web/test-results/
+console/web/playwright-report/
 console/app/test-results/
 console/app/playwright-report/

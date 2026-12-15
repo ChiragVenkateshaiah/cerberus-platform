@@ -5,12 +5,14 @@ works on a machine that has not installed it. CI sets CERBERUS_REQUIRE_APP=1, an
 FastAPI is a failure, not a skip.
 """
 
+import fnmatch
 import http.client
 import json
 import os
 import socket
 import threading
 import time
+from pathlib import Path
 from urllib.parse import quote
 
 import hostile
@@ -776,3 +778,89 @@ def test_main_exits_1_when_the_snapshot_fails_the_gate(tmp_path, monkeypatch, ca
     monkeypatch.setattr(recorded, "SECURITY_PATH", bad)
     assert server.main(["--port", "8765"]) == 1
     assert "Cannot start" in capsys.readouterr().err
+
+
+# ---- frontend choice (ADR 0040 D8; step 21.17a) -----------------------------------------
+
+REPO = Path(__file__).resolve().parents[2]
+WEB_SAMPLES = (
+    "console/web/src/main.tsx",
+    "console/web/dist/index.html",
+    "console/web/package.json",
+    "console/web/e2e/page.spec.ts",
+)
+
+
+@pytest.fixture()
+def web_dist(tmp_path, monkeypatch):
+    dist = tmp_path / "web-dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text(
+        '<!doctype html><meta name="csp-nonce" content="__CSP_NONCE__"><div id=root></div>'
+    )
+    (dist / "assets" / "web.js").write_text("console.log(2)")
+    (dist / "secret.env").write_text("TOKEN=1")
+    monkeypatch.setattr(server, "WEB_DIST", dist)
+    return dist
+
+
+def test_frontend_web_serves_the_web_build_with_the_same_headers(started, web_dist):
+    assert server.main(["--frontend", "web"], environ={}) == 0
+    ((app, _kw),) = started
+    c = TestClient(app, base_url=BASE, raise_server_exceptions=False)
+    page = c.get("/")
+    assert page.status_code == 200
+    nonce = nonce_of(page)
+    assert f'content="{nonce}"' in page.text and "__CSP_NONCE__" not in page.text
+    check_headers(page)
+    js = c.get("/assets/web.js")
+    assert js.status_code == 200 and js.content == b"console.log(2)"
+    check_headers(js)
+    assert c.get("/secret.env").content == wire(NOT_FOUND)
+    assert c.get("/api/health").json()["frontend"] == "dist"
+
+
+@pytest.mark.parametrize("value", ["/abs/path", "../web", "WEB", "", "app/../web"])
+def test_an_unknown_frontend_choice_is_refused(started, capsys, value):
+    assert server.main(["--frontend", value], environ={}) == 2
+    assert not started
+    assert capsys.readouterr().err == "Refused: the frontend is app or web.\n"
+
+
+def test_container_mode_refuses_the_web_frontend(started, capsys):
+    assert server.main(["--container", "--frontend", "web"], environ={}) == 2
+    assert not started
+    assert capsys.readouterr().err == ("Refused: the web frontend is not in the container image.\n")
+
+
+def test_frontend_web_refuses_a_missing_build_and_does_not_fall_back(
+    started, monkeypatch, tmp_path, capsys
+):
+    monkeypatch.setattr(server, "WEB_DIST", tmp_path / "no-web-dist")
+    assert server.main(["--frontend", "web"], environ={}) == 1
+    assert not started
+    assert capsys.readouterr().err == (
+        "Cannot start: console/web/dist/index.html is missing (run make web-build).\n"
+    )
+
+
+def _reaches(source: str, sample: str) -> bool:
+    """True when a COPY or allowlist source could bring the sample path into the context."""
+    src = source.strip("/")
+    if src in ("", "."):
+        return True
+    return fnmatch.fnmatchcase(sample, src) or sample.startswith(src + "/")
+
+
+def test_the_image_context_never_takes_console_web():
+    ignore = (REPO / "console" / "Dockerfile.dockerignore").read_text().splitlines()
+    allowed = [line.strip()[1:] for line in ignore if line.strip().startswith("!")]
+    for sample in WEB_SAMPLES:
+        assert not any(fnmatch.fnmatchcase(sample, pattern) for pattern in allowed), sample
+    for line in (REPO / "console" / "Dockerfile").read_text().splitlines():
+        words = line.split()
+        if not words or words[0] != "COPY":
+            continue
+        for source in (w for w in words[1:-1] if not w.startswith("--")):
+            for sample in WEB_SAMPLES:
+                assert not _reaches(source, sample), (line, sample)
