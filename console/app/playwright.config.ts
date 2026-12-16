@@ -1,7 +1,8 @@
 import { defineConfig } from "@playwright/test";
 
-// The tests run against the BUILT app served by the real local server (`make app`), so the real
-// CSP, nonce and headers apply. Build first: `npm run build`. Spare port, not the default 8765.
+// The tests run against the BUILT app served by the real local server (`make app-react`),
+// so the real CSP, nonce and headers apply. Build first: `npm run build`.
+// Spare port, not the default 8765.
 const PORT = Number(process.env.E2E_PORT ?? 8791);
 
 export default defineConfig({
@@ -12,7 +13,7 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: { baseURL: `http://127.0.0.1:${PORT}` },
   webServer: {
-    command: `make -C ../.. app PORT=${PORT}`,
+    command: `make -C ../.. app-react PORT=${PORT}`,
     url: `http://127.0.0.1:${PORT}/api/health`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

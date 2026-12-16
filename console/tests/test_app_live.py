@@ -52,6 +52,18 @@ def runs_dir(tmp_path):
     return fakes.materialize_runs(tmp_path / "runs")
 
 
+@pytest.fixture()
+def built_web(tmp_path, monkeypatch):
+    # a start needs the web build (ADR 0040 D8); CI runs these tests without a build,
+    # so a minimal stand-in dist is written here and the real console/web/dist is not used
+    dist = tmp_path / "built-web"
+    dist.mkdir()
+    (dist / "index.html").write_text("<!doctype html><div id=root></div>")
+    (dist / "tt-allow.js").write_text("void 0;")
+    monkeypatch.setattr(server, "WEB_DIST", dist)
+    return dist
+
+
 class Clock:
     def __init__(self):
         self.t = 100.0
@@ -133,7 +145,7 @@ def test_main_exits_2_and_never_echoes_a_credential(env, monkeypatch, capsys):
 
 
 def test_main_starts_live_with_session_credentials_and_a_fake_source(
-    monkeypatch, capsys, runs_dir, caplog
+    monkeypatch, capsys, runs_dir, caplog, built_web
 ):
     captured = {}
     monkeypatch.setattr("uvicorn.run", lambda app, **kw: captured.update(app=app, **kw))
@@ -148,7 +160,9 @@ def test_main_starts_live_with_session_credentials_and_a_fake_source(
     assert client.get("/api/health").json()["mode"] == "live"
 
 
-def test_main_without_live_ignores_the_credentials_and_stays_recorded(monkeypatch, capsys):
+def test_main_without_live_ignores_the_credentials_and_stays_recorded(
+    monkeypatch, capsys, built_web
+):
     captured = {}
     monkeypatch.setattr("uvicorn.run", lambda app, **kw: captured.update(app=app))
     monkeypatch.setattr(live_mode, "build_sources", lambda: pytest.fail("no live sources"))
@@ -529,7 +543,7 @@ def test_a_live_read_after_expiry_succeeds_with_a_rebuilt_session(store, runs_di
     assert sts.assumed == 2
 
 
-def test_root_credentials_are_refused_with_a_fixed_message(monkeypatch, capsys):
+def test_root_credentials_are_refused_with_a_fixed_message(monkeypatch, capsys, built_web):
     clock = DtClock()
     sts = FakeSts("arn:aws:iam::" + fakes.FAKE_ACCOUNT + ":root", clock)
     with pytest.raises(live_mode.LiveRefused) as err:

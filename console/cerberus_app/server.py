@@ -435,6 +435,13 @@ def main(argv: list[str], environ=None) -> int:
     if not 1 <= port <= 65535:
         print("Refused: the port must be a number from 1 to 65535.", file=sys.stderr)
         return 2
+    if args.live:
+        try:
+            live_mode.check_session_credentials(env)
+        except live_mode.LiveRefused as exc:  # a fixed sentence, never a credential value
+            print(f"Refused: {exc} See console/cerberus_app/README.md.", file=sys.stderr)
+            return 2
+    # after the refusals above, so a refused start does not need a build
     dist = _frontend_dir(args.frontend)
     if args.frontend == "web" and not (dist / "index.html").is_file():
         # no fallback to the placeholder: the owner asked for the web build
@@ -443,12 +450,6 @@ def main(argv: list[str], environ=None) -> int:
             file=sys.stderr,
         )
         return 1
-    if args.live:
-        try:
-            live_mode.check_session_credentials(env)
-        except live_mode.LiveRefused as exc:  # a fixed sentence, never a credential value
-            print(f"Refused: {exc} See console/cerberus_app/README.md.", file=sys.stderr)
-            return 2
     try:
         store = recorded.load()
         reader = None
