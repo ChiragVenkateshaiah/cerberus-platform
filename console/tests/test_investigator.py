@@ -610,7 +610,19 @@ def free_port() -> int:
         return sock.getsockname()[1]
 
 
-def test_a_busy_port_does_not_replace_the_token(monkeypatch, tmp_path, capsys):
+@pytest.fixture()
+def built_web(tmp_path, monkeypatch):
+    # a start needs the web build (ADR 0040 D8); CI runs these tests without a build,
+    # so a minimal stand-in dist is written here and the real console/web/dist is not used
+    dist = tmp_path / "built-web"
+    dist.mkdir()
+    (dist / "index.html").write_text("<!doctype html><div id=root></div>")
+    (dist / "tt-allow.js").write_text("void 0;")
+    monkeypatch.setattr(server, "WEB_DIST", dist)
+    return dist
+
+
+def test_a_busy_port_does_not_replace_the_token(monkeypatch, tmp_path, capsys, built_web):
     monkeypatch.setenv("HOME", str(tmp_path))
     with socket.socket() as taken:
         taken.bind(("127.0.0.1", 0))
@@ -621,7 +633,7 @@ def test_a_busy_port_does_not_replace_the_token(monkeypatch, tmp_path, capsys):
     assert "failed to start" in capsys.readouterr().err
 
 
-def test_a_real_server_start_token_and_stream(monkeypatch, tmp_path, capsys):
+def test_a_real_server_start_token_and_stream(monkeypatch, tmp_path, capsys, built_web):
     """main() end to end on 127.0.0.1: the token file, a turn, one stream per session."""
     monkeypatch.setenv("HOME", str(tmp_path))
     servers = []
@@ -762,7 +774,7 @@ def test_a_turn_needs_no_cloud_sdk(built, monkeypatch):
     assert events[-1]["type"] == "turn_done"
 
 
-def test_ctrl_c_ends_the_start_without_a_traceback(monkeypatch, tmp_path):
+def test_ctrl_c_ends_the_start_without_a_traceback(monkeypatch, tmp_path, built_web):
     """uvicorn's Server.run raises the signal again as KeyboardInterrupt after its shutdown."""
     monkeypatch.setenv("HOME", str(tmp_path))
 

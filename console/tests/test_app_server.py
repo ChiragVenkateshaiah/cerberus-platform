@@ -497,7 +497,7 @@ def test_a_bad_port_is_refused(monkeypatch):
         assert server.main(["--port", port]) == 2
 
 
-def test_main_binds_loopback_only(monkeypatch):
+def test_main_binds_loopback_only(monkeypatch, web_build):
     seen = {}
     monkeypatch.setattr(uvicorn, "run", lambda app, **k: seen.update(k))
     assert server.main(["--port", "9123"]) == 0
@@ -549,7 +549,17 @@ def test_a_real_socket_is_bound_to_loopback_and_guards_host(store, tmp_path):
 
 
 @pytest.fixture()
-def started(monkeypatch):
+def web_build(tmp_path, monkeypatch):
+    # the default frontend is the web build (ADR 0040 D8): a start needs its index.html
+    dist = tmp_path / "built-web"
+    dist.mkdir()
+    (dist / "index.html").write_text("<!doctype html><div id=root></div>")
+    monkeypatch.setattr(server, "WEB_DIST", dist)
+    return dist
+
+
+@pytest.fixture()
+def started(monkeypatch, web_build):
     calls = []
     monkeypatch.setattr(uvicorn, "run", lambda app, **k: calls.append((app, k)))
     return calls
@@ -799,7 +809,7 @@ def test_the_server_refuses_to_load_a_snapshot_that_fails_the_gate(tmp_path):
         recorded.load(security_path=tmp_path / "missing.json")
 
 
-def test_main_exits_1_when_the_snapshot_fails_the_gate(tmp_path, monkeypatch, capsys):
+def test_main_exits_1_when_the_snapshot_fails_the_gate(web_build, tmp_path, monkeypatch, capsys):
     bad = _write(tmp_path / "bad.json", {"schema_version": 1})
     monkeypatch.setattr(recorded, "SECURITY_PATH", bad)
     assert server.main(["--port", "8765"]) == 1
@@ -809,12 +819,6 @@ def test_main_exits_1_when_the_snapshot_fails_the_gate(tmp_path, monkeypatch, ca
 # ---- frontend choice (ADR 0040 D8; step 21.17a) -----------------------------------------
 
 REPO = Path(__file__).resolve().parents[2]
-WEB_SAMPLES = (
-    "console/web/src/main.tsx",
-    "console/web/dist/index.html",
-    "console/web/package.json",
-    "console/web/e2e/page.spec.ts",
-)
 
 
 @pytest.fixture()
@@ -853,10 +857,41 @@ def test_an_unknown_frontend_choice_is_refused(started, capsys, value):
     assert capsys.readouterr().err == "Refused: the frontend is app or web.\n"
 
 
-def test_container_mode_refuses_the_web_frontend(started, capsys):
-    assert server.main(["--container", "--frontend", "web"], environ={}) == 2
+def test_the_default_frontend_is_the_web_build(started, web_dist):
+    assert server.main([], environ={}) == 0
+    ((app, _kw),) = started
+    c = TestClient(app, base_url=BASE, raise_server_exceptions=False)
+    assert c.get("/api/health").json()["frontend"] == "dist"
+    assert c.get("/assets/web.js").content == b"console.log(2)"
+
+
+def test_container_mode_serves_the_web_build_by_default(started, web_dist):
+    assert server.main(["--container"], environ={}) == 0
+    ((app, kw),) = started
+    assert kw["host"] == ALL_INTERFACES and kw["port"] == 8765
+    c = TestClient(app, base_url=BASE, raise_server_exceptions=False)
+    assert c.get("/api/health").json()["frontend"] == "dist"
+    assert c.get("/assets/web.js").content == b"console.log(2)"
+
+
+def test_container_mode_refuses_the_app_frontend(started, capsys):
+    assert server.main(["--container", "--frontend", "app"], environ={}) == 2
     assert not started
-    assert capsys.readouterr().err == ("Refused: the web frontend is not in the container image.\n")
+    assert capsys.readouterr().err == ("Refused: the app frontend is not in the container image.\n")
+
+
+def test_frontend_app_stays_available_outside_the_container(started, monkeypatch, tmp_path):
+    monkeypatch.setattr(server, "DIST", tmp_path / "no-app-dist")  # the placeholder, not the repo
+    assert server.main(["--frontend", "app"], environ={}) == 0
+    ((app, _kw),) = started
+    c = TestClient(app, base_url=BASE, raise_server_exceptions=False)
+    assert c.get("/api/health").json()["frontend"] == "placeholder"
+
+
+def test_container_mode_refuses_the_investigator(started, capsys):
+    assert server.main(["--container", "--investigator"], environ={}) == 2
+    assert not started
+    assert "the investigator is not allowed in container mode" in capsys.readouterr().err
 
 
 def test_frontend_web_refuses_a_missing_build_and_does_not_fall_back(
@@ -878,15 +913,65 @@ def _reaches(source: str, sample: str) -> bool:
     return fnmatch.fnmatchcase(sample, src) or sample.startswith(src + "/")
 
 
-def test_the_image_context_never_takes_console_web():
+WEB_ALLOWED = (
+    "console/package.json",
+    "console/bun.lock",
+    "console/bunfig.toml",
+    "console/tsconfig.base.json",
+    "console/client-core/package.json",
+    "console/client-core/tsconfig.json",
+    "console/client-core/src/**",
+    "console/tui/package.json",
+    "console/web/package.json",
+    "console/web/tsconfig.json",
+    "console/web/vite.config.ts",
+    "console/web/tt-allow-plugin.ts",
+    "console/web/index.html",
+    "console/web/src/**",
+    "console/web/scripts/check-bundle-size.mjs",
+)
+WEB_NEVER = (
+    "console/web/e2e/page.spec.ts",
+    "console/web/dist/index.html",
+    "console/web/node_modules/x/index.js",
+    "console/client-core/node_modules/x/index.js",
+    "console/client-core/src/api.test.ts",
+    "console/app/package.json",
+    "console/app/src/main.tsx",
+)
+
+
+def _in_context(ignore: list[str], sample: str) -> bool:
+    """True when the .dockerignore rules keep the sample; a later matching rule wins."""
+    kept = False
+    for line in ignore:
+        rule = line.strip()
+        if not rule or rule.startswith("#"):
+            continue
+        if rule.startswith("!"):
+            if fnmatch.fnmatchcase(sample, rule[1:]):
+                kept = True
+        elif fnmatch.fnmatchcase(sample, rule):
+            kept = False
+    return kept
+
+
+def test_the_image_context_takes_only_the_web_build_inputs():
     ignore = (REPO / "console" / "Dockerfile.dockerignore").read_text().splitlines()
     allowed = [line.strip()[1:] for line in ignore if line.strip().startswith("!")]
-    for sample in WEB_SAMPLES:
-        assert not any(fnmatch.fnmatchcase(sample, pattern) for pattern in allowed), sample
-    for line in (REPO / "console" / "Dockerfile").read_text().splitlines():
+    frontend = allowed[allowed.index("console/package.json") :]  # the Bun build stage lines
+    assert frontend == list(WEB_ALLOWED)
+    for sample in WEB_NEVER:
+        assert not _in_context(ignore, sample), sample
+
+
+def test_the_image_names_no_app_and_copies_only_the_web_dist_out_of_the_build():
+    lines = (REPO / "console" / "Dockerfile").read_text().splitlines()
+    assert not any("console/app" in line for line in lines)
+    assert "COPY --from=build /src/console/web/dist/ console/web/dist/" in lines
+    for line in lines:
         words = line.split()
-        if not words or words[0] != "COPY":
+        if not words or words[0] != "COPY" or "--from" in line:
             continue
         for source in (w for w in words[1:-1] if not w.startswith("--")):
-            for sample in WEB_SAMPLES:
-                assert not _reaches(source, sample), (line, sample)
+            assert not _reaches(source, "console/app/package.json"), (line, source)

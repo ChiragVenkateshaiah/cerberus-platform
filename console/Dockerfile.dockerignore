@@ -10,13 +10,21 @@
 !observability/showcase/explorer.json
 !observability/showcase/security.json
 
-# The frontend build stage.
-!console/app/.npmrc
-!console/app/package.json
-!console/app/package-lock.json
-!console/app/tsconfig.json
-!console/app/vite.config.ts
-!console/app/index.html
-!console/app/src/**
-!console/app/public/**
-!console/app/scripts/check-bundle-size.mjs
+# The frontend build stage (console/web, ADR 0040). Nothing from console/app, no e2e, no tests.
+!console/package.json
+!console/bun.lock
+!console/bunfig.toml
+!console/tsconfig.base.json
+!console/client-core/package.json
+!console/client-core/tsconfig.json
+!console/client-core/src/**
+# The client-core unit tests are not web build inputs (later line wins over the one above).
+console/client-core/src/*.test.ts
+!console/tui/package.json
+!console/web/package.json
+!console/web/tsconfig.json
+!console/web/vite.config.ts
+!console/web/tt-allow-plugin.ts
+!console/web/index.html
+!console/web/src/**
+!console/web/scripts/check-bundle-size.mjs

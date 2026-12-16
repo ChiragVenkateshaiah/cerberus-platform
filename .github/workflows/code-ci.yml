@@ -429,7 +429,7 @@ jobs:
           retention-days: 30
 
   # 21.9b (ADR 0037): the Playwright browser tests (21.3) on the built app, served by the real
-  # local server (`make app`, recorded data, read only). Chromium only. No --live tests, no
+  # local server (`make app-react`, recorded data, read only). Chromium only. No --live tests, no
   # secrets, no AWS. NOT a required check yet: the owner promotes it after 3 green runs.
   console-app-e2e:
     runs-on: ubuntu-latest
@@ -444,7 +444,7 @@ jobs:
         with:
           node-version-file: console/app/.nvmrc
 
-      # `make app` needs uv. astral-sh/setup-uv v10.4.0, pinned by commit SHA.
+      # `make app-react` needs uv. astral-sh/setup-uv v10.4.0, pinned by commit SHA.
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
       - name: npm ci --ignore-scripts
@@ -455,7 +455,7 @@ jobs:
         working-directory: console/app
         run: npm run build
 
-      # No separate server-install step: Playwright starts `make app`, which creates .venv-app
+      # No separate server-install step: Playwright starts `make app-react`, which creates .venv-app
       # and installs the hash-pinned console/requirements-app.txt with --require-hashes (uv).
 
       - name: Playwright version from the lockfile

@@ -112,7 +112,7 @@ app-test: ## console/app: typecheck, lint, tests (incl. source scan), lockfile c
 app-build: ## console/app: production build plus the 300 KB gzip bundle budget (after app-install)
 	cd console/app && npm run build
 
-app-e2e: ## LOCAL ONLY, not in CI or verify: build, then Playwright on the real local server (make app, port E2E_PORT=8791): journey, axe, keyboard, CSP, reduced motion, hostile data (after app-install; once: cd console/app && npx playwright install chromium)
+app-e2e: ## LOCAL ONLY, not in CI or verify: build, then Playwright on the real local server (make app-react, port E2E_PORT=8791): journey, axe, keyboard, CSP, reduced motion, hostile data (after app-install; once: cd console/app && npx playwright install chromium)
 	cd console/app && npm run build && npx playwright test
 
 # 21.13 (ADR 0040 D4 and D5): the Bun workspace in console/ (console/client-core, console/tui,
@@ -129,7 +129,7 @@ console-bun-audit: ## console Bun workspace: bun audit at high (needs network; C
 	cd console && bun run audit
 
 .PHONY: web-build
-web-build: ## console/web: production build into console/web/dist (after console-bun-install; not served yet)
+web-build: ## console/web: production build into console/web/dist (after console-bun-install; served by make app and the console image, ADR 0040 D8)
 	cd console/web && bun run build && bun run check-bundle
 
 .PHONY: web-e2e
@@ -305,28 +305,33 @@ status: ## READ-ONLY, owner-run: pipeline status from AMP + Step Functions + Ath
 # requirements files, so verify and the other CI jobs never need them.
 APP_VENV := .venv-app
 
-.PHONY: app app-live app-server-test app-investigator app-investigator-live app-web inv-token
-app:## OFFLINE, local only: serve the local app on http://127.0.0.1:8765/ with recorded data, read only (PORT=8765; installs hash-pinned deps into .venv-app)
+.PHONY: app app-react app-live app-server-test app-investigator app-investigator-live app-web inv-token
+app: web-build ## OFFLINE, local only: serve the local app on http://127.0.0.1:8765/ with recorded data, read only, the web build in console/web/dist (PORT=8765; builds it first; installs hash-pinned deps into .venv-app)
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt
 	cd console && ../$(APP_VENV)/bin/python -m cerberus_app --port $${PORT:-8765}
 
-app-live: ## LIVE READ-ONLY, owner-run, local only: like app, but reads live sources through the console dispatch; refuses unless AWS_ACCESS_KEY_ID starts ASIA and AWS_SESSION_TOKEN is set (see console/cerberus_app/README.md)
+# TEMPORARY (21.19): the old React app in console/app on --frontend app, with no web build. The
+# console-app-e2e CI job starts it (console/app/playwright.config.ts). Removed in 21.19 PR C with
+# console/app. The server refuses --frontend app in container mode.
+app-react: ## TEMPORARY, OFFLINE, local only: the old React app (console/app/dist, --frontend app) with recorded data, read only (PORT=8765; installs hash-pinned deps into .venv-app); removed in 21.19 PR C
+	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
+	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt
+	cd console && ../$(APP_VENV)/bin/python -m cerberus_app --frontend app --port $${PORT:-8765}
+
+app-live: web-build ## LIVE READ-ONLY, owner-run, local only: like app, but reads live sources through the console dispatch; refuses unless AWS_ACCESS_KEY_ID starts ASIA and AWS_SESSION_TOKEN is set (see console/cerberus_app/README.md)
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt -r console/requirements-app-live.txt
 	cd console && ../$(APP_VENV)/bin/python -m cerberus_app --live --port $${PORT:-8765}
 
-app-investigator: ## OFFLINE, local only: like app, plus the token-checked investigator routes with the FAKE model (ADR 0039, 21.11a); writes under ~/.cerberus; synthetic text only
+app-investigator: web-build ## OFFLINE, local only: like app, plus the token-checked investigator routes with the FAKE model (ADR 0039, 21.11a); writes under ~/.cerberus; synthetic text only
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt
 	cd console && PYTHONPATH=../agents ../$(APP_VENV)/bin/python -m cerberus_app --investigator --port $${PORT:-8765}
 
-app-web: web-build ## OFFLINE, local only: like app-investigator, but serves the web build in console/web/dist (--frontend web, ADR 0040); builds it first (make web-build); FAKE model; synthetic text only
-	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
-	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt
-	cd console && PYTHONPATH=../agents ../$(APP_VENV)/bin/python -m cerberus_app --investigator --frontend web --port $${PORT:-8765}
+app-web: app-investigator ## OFFLINE, local only: an alias of app-investigator (the web build is the default frontend, ADR 0040 D8); kept for existing commands
 
-app-investigator-live: ## LIVE READ-ONLY, owner-run, local only: app-investigator plus the live AWS views (ADR 0041 D3); refuses unless AWS_ACCESS_KEY_ID starts ASIA and AWS_SESSION_TOKEN is set; fake model; synthetic text only
+app-investigator-live: web-build ## LIVE READ-ONLY, owner-run, local only: app-investigator plus the live AWS views (ADR 0041 D3); refuses unless AWS_ACCESS_KEY_ID starts ASIA and AWS_SESSION_TOKEN is set; fake model; synthetic text only
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt -r console/requirements-app-live.txt
 	cd console && PYTHONPATH=../agents ../$(APP_VENV)/bin/python -m cerberus_app --live --investigator --port $${PORT:-8765}
