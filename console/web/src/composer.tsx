@@ -8,7 +8,7 @@ import type { ConsoleSession } from "./session";
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
 
-export function Composer(props: { session: ConsoleSession }) {
+export function Composer(props: { session: ConsoleSession; locked?: boolean }) {
   let area: HTMLTextAreaElement | undefined;
   // True from the send until the turn ends. The textarea is read-only then, so it keeps its focus.
   const [busy, setBusy] = createSignal(false);
@@ -60,7 +60,7 @@ export function Composer(props: { session: ConsoleSession }) {
         id="draft"
         rows={3}
         maxLength={MAX_MESSAGE_BYTES}
-        readOnly={busy()}
+        readOnly={busy() || props.locked === true}
         aria-busy={busy()}
         aria-describedby="draft-help"
         class={`w-full resize-y rounded border px-2 py-1 font-mono text-sm ${FOCUS}`}

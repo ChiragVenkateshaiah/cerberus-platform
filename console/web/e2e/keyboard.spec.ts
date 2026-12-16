@@ -1,0 +1,790 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { connect, LONG_TEXT, mockAws, newSessionWithTurn, withExtraModels } from "./helpers";
+
+// ADR 0040 D2. LOCAL ONLY (playwright.config.ts), not in CI or verify. Keyboard cases of each dialog, panel
+// and list, against the real server with the fake model. The AWS reads are answered by page.route (helpers.ts),
+// so no AWS call is made. Model and session lists are made with page.route only where a case needs a second
+// model or hostile text. Each case that does not apply to a component is named "not applicable: reason".
+
+const DELETE_TITLE = "Delete this session?";
+const LIVE_TITLE = "Live status";
+const LIVE_BODY = "Live read, costs cents. Run?";
+const ESC = "\u001b";
+const RLO = "\u202e";
+
+/** Each delete request is recorded and then sent on, so the real server deletes the session. */
+async function recordDeletes(page: Page): Promise<string[]> {
+  const deletes: string[] = [];
+  await page.route(/\/api\/inv\/sessions\/[^/]+\/delete$/, async (route) => {
+    deletes.push(route.request().url());
+    await route.continue();
+  });
+  return deletes;
+}
+
+/** True when the focus is inside a dialog or an alert dialog. */
+async function focusInsideLayer(page: Page): Promise<boolean> {
+  return page.evaluate(() => !!document.activeElement?.closest('[role="dialog"], [role="alertdialog"]'));
+}
+
+async function outlineOf(locator: Locator): Promise<string> {
+  return locator.evaluate((el) => getComputedStyle(el).outlineWidth);
+}
+
+/** Typing and paste (insertText) while a layer is open must not change the composer. */
+// No space in the typed text: a space on a focused button presses it, and that would close the layer.
+async function expectComposerUntouched(page: Page): Promise<void> {
+  await expect.poll(() => focusInsideLayer(page)).toBe(true);
+  await page.keyboard.type("typedwhileopen");
+  await page.keyboard.insertText("pastedwhileopen");
+  await expect.poll(() => focusInsideLayer(page)).toBe(true);
+  // Each test checks the composer value after the layer closes.
+}
+
+/** The id of the option that is highlighted: the focused option, or the one named by the listbox (virtual focus). */
+async function highlightedId(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const active = document.activeElement;
+    if (active?.getAttribute("role") === "option") return active.id;
+    return document.querySelector('[role="listbox"]')?.getAttribute("aria-activedescendant") ?? null;
+  });
+}
+
+/**
+ * Holds the reply of the Runs read until the returned function is called. The reply is the mock text,
+ * so no AWS call is made. Used by the cases where a late reply meets another layer or an Escape.
+ */
+async function holdRuns(page: Page): Promise<() => void> {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/api\/inv\/aws\/runs$/, async (route) => {
+    await held;
+    const body = { ok: true, command: "runs", source: "recorded", available: true, text: LONG_TEXT };
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  });
+  return () => release();
+}
+
+/** Every open dialog and alert dialog. One layer at a time means this count is at most 1. */
+const layers = (page: Page) => page.locator('[role="dialog"], [role="alertdialog"]');
+
+// ---------- The two confirm dialogs ----------
+
+test.describe("delete confirm", () => {
+  test.beforeEach(async ({ page }) => {
+    await connect(page);
+    await newSessionWithTurn(page, "delete me");
+  });
+
+  test("open: the title and the body show, and the dialog has the focus", async ({ page }) => {
+    await page.getByRole("button", { name: "Delete session", exact: true }).click();
+    const dialog = page.getByRole("alertdialog", { name: DELETE_TITLE });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("The server deletes the session file.");
+    expect(await focusInsideLayer(page)).toBe(true);
+  });
+
+  test("default button is No: No has the focus at open", async ({ page }) => {
+    await page.getByRole("button", { name: "Delete session", exact: true }).click();
+    await expect(page.getByRole("button", { name: "No", exact: true })).toBeFocused();
+  });
+
+  test("Enter on No closes with no DELETE request, and focus returns to the opener", async ({ page }) => {
+    const deletes = await recordDeletes(page);
+    const opener = page.getByRole("button", { name: "Delete session", exact: true });
+    await opener.click();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alertdialog", { name: DELETE_TITLE })).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    expect(deletes).toEqual([]);
+  });
+
+  test("Yes sends exactly one DELETE request and closes", async ({ page }) => {
+    const deletes = await recordDeletes(page);
+    await page.getByRole("button", { name: "Delete session", exact: true }).click();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Yes", exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alertdialog", { name: DELETE_TITLE })).toHaveCount(0);
+    await expect.poll(() => deletes.length).toBe(1);
+    // A second request would show here after a short wait.
+    await page.waitForTimeout(300);
+    expect(deletes.length).toBe(1);
+  });
+
+  test("Escape closes with no DELETE request, and focus returns to the opener", async ({ page }) => {
+    const deletes = await recordDeletes(page);
+    const opener = page.getByRole("button", { name: "Delete session", exact: true });
+    await opener.click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("alertdialog", { name: DELETE_TITLE })).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    expect(deletes).toEqual([]);
+  });
+
+  test("a click on the overlay closes with no DELETE request", async ({ page }) => {
+    const deletes = await recordDeletes(page);
+    await page.getByRole("button", { name: "Delete session", exact: true }).click();
+    await expect(page.getByRole("alertdialog", { name: DELETE_TITLE })).toBeVisible();
+    // The corner is outside the centred dialog, so the click lands on the overlay.
+    await page.mouse.click(5, 5);
+    await expect(page.getByRole("alertdialog", { name: DELETE_TITLE })).toHaveCount(0);
+    await page.waitForTimeout(300);
+    expect(deletes).toEqual([]);
+  });
+
+  test("a double Enter on Yes sends exactly one DELETE request", async ({ page }) => {
+    const deletes = await recordDeletes(page);
+    await page.getByRole("button", { name: "Delete session", exact: true }).click();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Yes", exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+    // The second Enter lands on the opener after the first dialog closes. It may open the confirm again,
+    // with No as the default, but it sends no second request.
+    expect(deletes.length).toBe(1);
+  });
+
+  test("Enter and Space on the opener while the dialog is open do nothing", async ({ page }) => {
+    const deletes = await recordDeletes(page);
+    await page.getByRole("button", { name: "Delete session", exact: true }).click();
+    await expect(page.getByRole("button", { name: "No", exact: true })).toBeFocused();
+    // The modal hides the opener from the accessibility tree, so the locator must include hidden elements.
+    // A script focus can reach the opener, although Tab cannot leave the dialog. The keys then act on it.
+    const opener = page.getByRole("button", { name: "Delete session", exact: true, includeHidden: true });
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Space");
+    await page.waitForTimeout(300);
+    // Enter and Space never start a DELETE, and never stack a second dialog.
+    expect(deletes).toEqual([]);
+    expect(await page.getByRole("alertdialog", { name: DELETE_TITLE }).count()).toBeLessThanOrEqual(1);
+  });
+
+  test("focus trapped: Tab and Shift+Tab stay inside the dialog", async ({ page }) => {
+    await page.getByRole("button", { name: "Delete session", exact: true }).click();
+    for (let i = 0; i < 4; i += 1) {
+      await page.keyboard.press("Tab");
+      expect(await focusInsideLayer(page)).toBe(true);
+    }
+    for (let i = 0; i < 4; i += 1) {
+      await page.keyboard.press("Shift+Tab");
+      expect(await focusInsideLayer(page)).toBe(true);
+    }
+  });
+
+  test("typing and paste while open do not reach the composer", async ({ page }) => {
+    await page.getByRole("button", { name: "Delete session", exact: true }).click();
+    await expectComposerUntouched(page);
+    await page.keyboard.press("Escape");
+    await expect(page.getByLabel("Message")).toHaveValue("");
+  });
+
+  test("visible focus: the focused No button has a 2px outline", async ({ page }) => {
+    // Opened by the keyboard, so the focus ring is the keyboard one.
+    await page.getByRole("button", { name: "Delete session", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    const no = page.getByRole("button", { name: "No", exact: true });
+    await expect(no).toBeFocused();
+    expect(await outlineOf(no)).toBe("2px");
+  });
+
+  test("ArrowUp and ArrowDown: not applicable: a confirm has two buttons and no list", async () => {
+    // Nothing to test: the confirm has no list.
+  });
+
+  test("Home and End: not applicable: a confirm has two buttons and no list", async () => {
+    // Nothing to test: the confirm has no list.
+  });
+
+  test("a late history reply never replaces the open delete confirm", async ({ page }) => {
+    // Opens the first session from the Sessions list, with its history reply held back.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/api\/inv\/sessions\/[^/]+\/history/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.getByRole("button", { name: "Sessions", exact: true }).click();
+    await expect(page.getByRole("option").nth(0)).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: "Sessions" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Delete session", exact: true }).click();
+    const dialog = page.getByRole("alertdialog", { name: DELETE_TITLE });
+    await expect(dialog).toBeVisible();
+    release();
+    // The history page arrives and is shown behind the layer. The layer stays open and keeps the focus.
+    await expect(page.getByText("History", { exact: true })).toHaveCount(1);
+    await expect(dialog).toBeVisible();
+    await expect(page.getByRole("button", { name: "No", exact: true })).toBeFocused();
+  });
+});
+
+test.describe("live status confirm", () => {
+  test.beforeEach(async ({ page }) => {
+    await connect(page);
+  });
+
+  test("open: the live title and the cost text show, and the dialog has the focus", async ({ page }) => {
+    const calls = await mockAws(page);
+    await page.getByRole("button", { name: "Status", exact: true }).click();
+    const dialog = page.getByRole("alertdialog", { name: LIVE_TITLE });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText(LIVE_BODY);
+    expect(await focusInsideLayer(page)).toBe(true);
+    expect(calls).toEqual([]);
+  });
+
+  test("default button is No: No has the focus at open, every time", async ({ page }) => {
+    const calls = await mockAws(page);
+    await page.getByRole("button", { name: "Status", exact: true }).click();
+    await expect(page.getByRole("button", { name: "No", exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Status", exact: true }).click();
+    await expect(page.getByRole("button", { name: "No", exact: true })).toBeFocused();
+    expect(calls).toEqual([]);
+  });
+
+  test("Enter on No closes with no status request, and focus returns to the opener", async ({ page }) => {
+    const calls = await mockAws(page);
+    const opener = page.getByRole("button", { name: "Status", exact: true });
+    await opener.click();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alertdialog", { name: LIVE_TITLE })).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    expect(calls).toEqual([]);
+  });
+
+  test("Yes sends exactly one status request with confirm, and opens the live view", async ({ page }) => {
+    const calls = await mockAws(page);
+    await page.getByRole("button", { name: "Status", exact: true }).click();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: "Status" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Status" })).toContainText("live");
+    expect(calls).toEqual(["/api/inv/aws/status?confirm=1"]);
+  });
+
+  test("Escape closes with no status request, and focus returns to the opener", async ({ page }) => {
+    const calls = await mockAws(page);
+    const opener = page.getByRole("button", { name: "Status", exact: true });
+    await opener.click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("alertdialog", { name: LIVE_TITLE })).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    expect(calls).toEqual([]);
+  });
+
+  test("a click on the overlay closes with no status request", async ({ page }) => {
+    const calls = await mockAws(page);
+    await page.getByRole("button", { name: "Status", exact: true }).click();
+    await expect(page.getByRole("alertdialog", { name: LIVE_TITLE })).toBeVisible();
+    await page.mouse.click(5, 5);
+    await expect(page.getByRole("alertdialog", { name: LIVE_TITLE })).toHaveCount(0);
+    await page.waitForTimeout(300);
+    expect(calls).toEqual([]);
+  });
+
+  test("focus trapped: Tab and Shift+Tab stay inside the dialog", async ({ page }) => {
+    await mockAws(page);
+    await page.getByRole("button", { name: "Status", exact: true }).click();
+    for (let i = 0; i < 4; i += 1) {
+      await page.keyboard.press("Tab");
+      expect(await focusInsideLayer(page)).toBe(true);
+    }
+    for (let i = 0; i < 4; i += 1) {
+      await page.keyboard.press("Shift+Tab");
+      expect(await focusInsideLayer(page)).toBe(true);
+    }
+  });
+
+  test("typing and paste while open do not reach the composer", async ({ page }) => {
+    await mockAws(page);
+    await page.getByRole("button", { name: "Status", exact: true }).click();
+    await expectComposerUntouched(page);
+    await page.keyboard.press("Escape");
+    await expect(page.getByLabel("Message")).toHaveValue("");
+  });
+
+  test("visible focus: the focused No button has a 2px outline", async ({ page }) => {
+    await mockAws(page);
+    // Opened by the keyboard, so the focus ring is the keyboard one.
+    await page.getByRole("button", { name: "Status", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    const no = page.getByRole("button", { name: "No", exact: true });
+    await expect(no).toBeFocused();
+    expect(await outlineOf(no)).toBe("2px");
+  });
+
+  test("ArrowUp and ArrowDown: not applicable: a confirm has two buttons and no list", async () => {
+    // Nothing to test: the confirm has no list.
+  });
+
+  test("Home and End: not applicable: a confirm has two buttons and no list", async () => {
+    // Nothing to test: the confirm has no list.
+  });
+});
+
+// ---------- The model Select ----------
+
+test.describe("model select", () => {
+  test.beforeEach(async ({ page }) => {
+    await withExtraModels(page);
+    await connect(page);
+  });
+
+  // Kobalte gives the Select trigger the button role. Its name is the label, then the chosen value.
+  const trigger = (page: Page) => page.getByRole("button", { name: /^Model/ });
+
+  test("open: Enter on the trigger opens the list with its options", async ({ page }) => {
+    await trigger(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("option", { name: /Second model/ })).toBeVisible();
+    await expect(page.getByRole("option", { name: /Third model/ })).toBeVisible();
+  });
+
+  test("ArrowUp and ArrowDown move through the models and stop at both ends", async ({ page }) => {
+    await trigger(page).focus();
+    await page.keyboard.press("Enter");
+    const options = page.getByRole("option");
+    const count = await options.count();
+    expect(count).toBeGreaterThanOrEqual(3);
+    const last = await options.last().getAttribute("id");
+    const first = await options.first().getAttribute("id");
+    // The list takes the keys once it has the highlight; wait for it before the first key.
+    await expect.poll(() => highlightedId(page)).toBe(first);
+    for (let i = 0; i < count + 2; i += 1) await page.keyboard.press("ArrowDown");
+    await expect.poll(() => highlightedId(page)).toBe(last);
+    for (let i = 0; i < count + 2; i += 1) await page.keyboard.press("ArrowUp");
+    await expect.poll(() => highlightedId(page)).toBe(first);
+  });
+
+  test("Home and End jump to the first and the last model", async ({ page }) => {
+    await trigger(page).focus();
+    await page.keyboard.press("Enter");
+    const last = await page.getByRole("option").last().getAttribute("id");
+    const first = await page.getByRole("option").first().getAttribute("id");
+    await expect.poll(() => highlightedId(page)).toBe(first);
+    await page.keyboard.press("End");
+    await expect.poll(() => highlightedId(page)).toBe(last);
+    await page.keyboard.press("Home");
+    await expect.poll(() => highlightedId(page)).toBe(first);
+  });
+
+  test("Enter chooses the marked model, closes the list, and shows its label", async ({ page }) => {
+    await trigger(page).focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(trigger(page)).toContainText("Third model");
+    await expect(trigger(page)).toBeFocused();
+  });
+
+  test("Escape closes the list without a change, and focus returns to the trigger", async ({ page }) => {
+    const before = await trigger(page).textContent();
+    await trigger(page).focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("End");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(trigger(page)).toBeFocused();
+    await expect(trigger(page)).toHaveText(before ?? "");
+  });
+
+  test("focus trapped: not applicable: the model list is a popup, not a dialog; Tab leaves it", async () => {
+    // Nothing to test here: the trap is a dialog rule (ADR 0040 D2). The list closes on Tab.
+  });
+
+  test("typing and paste do not reach the composer: not applicable: the list has no text input", async () => {
+    // Nothing to test here: the list has no text input. The composer cases are in the dialog tests.
+  });
+
+  test("visible focus: the trigger has a 2px outline when focused", async ({ page }) => {
+    await trigger(page).focus();
+    await expect(trigger(page)).toBeFocused();
+    expect(await outlineOf(trigger(page))).toBe("2px");
+  });
+
+  test("default button is No: not applicable: a Select has no default button", async () => {
+    // Nothing to test here: a Select has no buttons.
+  });
+});
+
+// ---------- The sessions List ----------
+
+test.describe("sessions list", () => {
+  test.beforeEach(async ({ page }) => {
+    await connect(page);
+    await newSessionWithTurn(page, "first session");
+    await newSessionWithTurn(page, "second session");
+    await page.getByRole("button", { name: "Sessions", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Sessions" })).toBeVisible();
+  });
+
+  const rows = (page: Page) => page.getByRole("option");
+  const marked = (page: Page) => page.locator('[role="option"][aria-selected="true"]');
+
+  test("open: the list shows the sessions and the first row is marked", async ({ page }) => {
+    await expect(rows(page).nth(1)).toBeVisible({ timeout: 10_000 });
+    await expect(marked(page)).toHaveCount(1);
+    await expect(rows(page).first()).toHaveAttribute("aria-selected", "true");
+    expect(await focusInsideLayer(page)).toBe(true);
+  });
+
+  test("ArrowDown and ArrowUp move the mark and stop at both ends", async ({ page }) => {
+    await expect(rows(page).nth(1)).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press("ArrowDown");
+    await expect(rows(page).nth(1)).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("ArrowUp");
+    await expect(rows(page).first()).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("ArrowUp");
+    await expect(rows(page).first()).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("Home and End jump to the first and the last row", async ({ page }) => {
+    await expect(rows(page).nth(1)).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press("End");
+    await expect(rows(page).last()).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Home");
+    await expect(rows(page).first()).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("Enter opens the marked session and closes the panel", async ({ page }) => {
+    await expect(rows(page).nth(1)).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: "Sessions" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();
+  });
+
+  test("Escape closes the panel, and focus returns to the Sessions button", async ({ page }) => {
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Sessions" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Sessions", exact: true })).toBeFocused();
+  });
+
+  test("focus trapped: Tab and Shift+Tab stay inside the panel", async ({ page }) => {
+    for (let i = 0; i < 4; i += 1) {
+      await page.keyboard.press("Tab");
+      expect(await focusInsideLayer(page)).toBe(true);
+    }
+    for (let i = 0; i < 4; i += 1) {
+      await page.keyboard.press("Shift+Tab");
+      expect(await focusInsideLayer(page)).toBe(true);
+    }
+  });
+
+  test("typing and paste while open do not reach the composer", async ({ page }) => {
+    await expectComposerUntouched(page);
+    await page.keyboard.press("Escape");
+    await expect(page.getByLabel("Message")).toHaveValue("");
+  });
+
+  test("visible focus: the marker of the marked row shows without colour", async ({ page }) => {
+    await expect(rows(page).nth(1)).toBeVisible({ timeout: 10_000 });
+    await expect(marked(page).getByText(">")).toBeVisible();
+  });
+
+  test("default button is No: not applicable: the list has no default button; Enter opens the mark", async () => {
+    // Nothing to test here: the panel has no confirm. Enter is the Enter case above.
+  });
+
+  test("hostile session rows show ? for each control character and no markup", async ({ page }) => {
+    await page.route(/\/api\/inv\/sessions(\?.*)?$/, async (route) => {
+      const body = {
+        ok: true,
+        sessions: [
+          {
+            session_id: "1".repeat(32),
+            model: `x ${ESC}[31mred <img src=x onerror="window.__pwned=1">`,
+            created: 1,
+            turns: 1,
+            busy: false,
+          },
+          {
+            session_id: "2".repeat(32),
+            model: `y ${RLO}evil`,
+            created: 2,
+            turns: 2,
+            busy: false,
+          },
+        ],
+      };
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    });
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Sessions", exact: true }).click();
+    await expect(rows(page).nth(1)).toBeVisible({ timeout: 10_000 });
+    await expect(rows(page).first()).toContainText("?[31mred");
+    expect(await page.locator('[role="option"] img').count()).toBe(0);
+    expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
+    const text = await page.evaluate(() => document.body.textContent ?? "");
+    expect(text).not.toContain(ESC);
+    expect(text).not.toContain(RLO);
+  });
+});
+
+// ---------- The AWS view panel (Runs, Cost, and Status after its confirm) ----------
+
+test.describe("AWS view", () => {
+  test.beforeEach(async ({ page }) => {
+    await connect(page);
+  });
+
+  const region = (page: Page) => page.getByRole("region", { name: "Result text" });
+  const close = (page: Page) => page.getByRole("button", { name: "Close", exact: true });
+
+  test("open: Runs shows the recorded label, and Close has the focus", async ({ page }) => {
+    const calls = await mockAws(page);
+    await page.getByRole("button", { name: "Runs", exact: true }).click();
+    const panel = page.getByRole("dialog", { name: "Runs" });
+    await expect(panel).toBeVisible();
+    await expect(panel).toContainText("recorded");
+    await expect(close(page)).toBeFocused();
+    expect(calls).toEqual(["/api/inv/aws/runs"]);
+  });
+
+  test("Cost opens with the recorded label and no confirm", async ({ page }) => {
+    const calls = await mockAws(page);
+    await page.getByRole("button", { name: "Cost", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Cost" })).toContainText("recorded");
+    expect(calls).toEqual(["/api/inv/aws/cost"]);
+  });
+
+  test("focus trapped: Tab and Shift+Tab stay inside the panel", async ({ page }) => {
+    await mockAws(page);
+    await page.getByRole("button", { name: "Runs", exact: true }).click();
+    // Close has the focus after the open; the first Tab starts from there.
+    await expect(close(page)).toBeFocused();
+    for (let i = 0; i < 4; i += 1) {
+      await page.keyboard.press("Tab");
+      expect(await focusInsideLayer(page)).toBe(true);
+    }
+    for (let i = 0; i < 4; i += 1) {
+      await page.keyboard.press("Shift+Tab");
+      expect(await focusInsideLayer(page)).toBe(true);
+    }
+  });
+
+  test("ArrowDown and ArrowUp scroll the text by one step", async ({ page }) => {
+    await mockAws(page);
+    await page.getByRole("button", { name: "Runs", exact: true }).click();
+    await expect(region(page)).toBeVisible();
+    await expect(close(page)).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(region(page)).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(() => region(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    const down = await region(page).evaluate((el) => el.scrollTop);
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(() => region(page).evaluate((el) => el.scrollTop)).toBeLessThan(down);
+  });
+
+  test("PageDown and PageUp scroll by one page", async ({ page }) => {
+    await mockAws(page);
+    await page.getByRole("button", { name: "Runs", exact: true }).click();
+    await expect(close(page)).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(region(page)).toBeFocused();
+    await page.keyboard.press("PageDown");
+    await expect.poll(() => region(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(200);
+    await page.keyboard.press("PageUp");
+    await expect.poll(() => region(page).evaluate((el) => el.scrollTop)).toBe(0);
+  });
+
+  test("Home and End jump to the top and the bottom of the text", async ({ page }) => {
+    await mockAws(page);
+    await page.getByRole("button", { name: "Runs", exact: true }).click();
+    await expect(close(page)).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(region(page)).toBeFocused();
+    await page.keyboard.press("End");
+    await expect.poll(() => region(page).evaluate((el) => el.scrollTop + el.clientHeight >= el.scrollHeight - 1)).toBe(true);
+    await page.keyboard.press("Home");
+    await expect.poll(() => region(page).evaluate((el) => el.scrollTop)).toBe(0);
+  });
+
+  test("Enter on Close closes the panel, and focus returns to Runs", async ({ page }) => {
+    await mockAws(page);
+    const opener = page.getByRole("button", { name: "Runs", exact: true });
+    await opener.click();
+    await expect(close(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: "Runs" })).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  });
+
+  test("Escape closes the panel, and focus returns to Runs", async ({ page }) => {
+    await mockAws(page);
+    const opener = page.getByRole("button", { name: "Runs", exact: true });
+    await opener.click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Runs" })).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  });
+
+  test("visible focus: Close has a 2px outline when focused", async ({ page }) => {
+    await mockAws(page);
+    // Opened by the keyboard, so the focus ring is the keyboard one.
+    await page.getByRole("button", { name: "Runs", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(close(page)).toBeFocused();
+    expect(await outlineOf(close(page))).toBe("2px");
+  });
+
+  test("typing and paste while open do not reach the composer", async ({ page }) => {
+    await mockAws(page);
+    await page.getByRole("button", { name: "Runs", exact: true }).click();
+    await expectComposerUntouched(page);
+    await page.keyboard.press("Escape");
+    await expect(page.getByLabel("Message")).toHaveValue("");
+  });
+
+  test("default button is No: not applicable: the AWS view has no confirm; Close has the focus at open", async () => {
+    // Nothing to test here: no answer is asked. The open case checks that Close has the focus.
+  });
+
+  test("a late AWS reply never stacks on the open Status confirm", async ({ page }) => {
+    const release = await holdRuns(page);
+    await page.getByRole("button", { name: "Runs", exact: true }).click();
+    await page.getByRole("button", { name: "Status", exact: true }).click();
+    await expect(page.getByRole("alertdialog", { name: LIVE_TITLE })).toBeVisible();
+    release();
+    await page.waitForTimeout(300);
+    await expect(page.getByRole("dialog", { name: "Runs" })).toHaveCount(0);
+    expect(await layers(page).count()).toBe(1);
+    await expect(page.getByRole("alertdialog", { name: LIVE_TITLE })).toBeVisible();
+  });
+
+  test("Escape discards a pending AWS read, and no dialog opens after it", async ({ page }) => {
+    const release = await holdRuns(page);
+    await page.getByRole("button", { name: "Runs", exact: true }).click();
+    await page.keyboard.press("Escape");
+    release();
+    await page.waitForTimeout(300);
+    expect(await layers(page).count()).toBe(0);
+  });
+
+  test("the Escape that closes a confirm does not discard a pending AWS read", async ({ page }) => {
+    const release = await holdRuns(page);
+    await page.getByRole("button", { name: "Runs", exact: true }).click();
+    await page.getByRole("button", { name: "Status", exact: true }).click();
+    await expect(page.getByRole("alertdialog", { name: LIVE_TITLE })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("alertdialog", { name: LIVE_TITLE })).toHaveCount(0);
+    release();
+    // The read was not discarded, so its reply now opens the Runs view.
+    await expect(page.getByRole("dialog", { name: "Runs" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Runs" })).toContainText("recorded");
+  });
+});
+
+// ---------- The sessions load and a turn that runs ----------
+
+test.describe("sessions load", () => {
+  test.beforeEach(async ({ page }) => {
+    await connect(page);
+    await newSessionWithTurn(page, "first session");
+  });
+
+  test("a late sessions load never stacks on the open Status confirm", async ({ page }) => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/api\/inv\/sessions(\?.*)?$/, async (route) => {
+      const response = await route.fetch();
+      await held;
+      await route.fulfill({ response });
+    });
+    await page.getByRole("button", { name: "Sessions", exact: true }).click();
+    await page.getByRole("button", { name: "Status", exact: true }).click();
+    await expect(page.getByRole("alertdialog", { name: LIVE_TITLE })).toBeVisible();
+    release();
+    await page.waitForTimeout(300);
+    await expect(page.getByRole("dialog", { name: "Sessions" })).toHaveCount(0);
+    expect(await layers(page).count()).toBe(1);
+  });
+
+  test("a failed sessions load opens no panel", async ({ page }) => {
+    await page.route(/\/api\/inv\/sessions(\?.*)?$/, async (route) => {
+      await route.fulfill({ status: 500, contentType: "application/json", body: "{}" });
+    });
+    await page.getByRole("button", { name: "Sessions", exact: true }).click();
+    await page.waitForTimeout(300);
+    expect(await layers(page).count()).toBe(0);
+  });
+
+  test("switching session while a turn runs is refused with the fixed text", async ({ page }) => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    // The turn request is held, so the turn stays running until it is released.
+    await page.route(/\/api\/inv\/sessions\/[^/]+\/turns$/, async (route) => {
+      await held;
+      await route.abort();
+    });
+    const draft = page.getByLabel("Message");
+    await draft.focus();
+    await draft.pressSequentially("held turn");
+    await Promise.all([page.waitForRequest(/\/turns$/), draft.press("Enter")]);
+    await page.getByRole("button", { name: "Sessions", exact: true }).click();
+    await expect(page.getByRole("option").first()).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByText("A turn is running. Wait for it to end, or press Escape to cancel it.", { exact: true }),
+    ).toBeVisible();
+    release();
+  });
+});
+
+// ---------- Hostile model list ----------
+
+test("a hostile model list shows ? for each control character, and no markup", async ({ page }) => {
+  await page.route(/\/api\/inv\/models$/, async (route) => {
+    const body = {
+      ok: true,
+      models: [
+        { id: "a", label: `one ${ESC}[31mred <img src=x onerror="window.__pwned=1">`, eval_status: "passed" },
+        { id: "b", label: `two ${RLO}evil`, eval_status: "passed" },
+      ],
+    };
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  });
+  await connect(page);
+  const trigger = page.getByRole("button", { name: /^Model/ });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("option").first()).toContainText("one ?[31mred");
+  await page.keyboard.press("Enter");
+  await expect(trigger).toContainText("one ?[31mred");
+  expect(await page.locator('[role="option"] img').count()).toBe(0);
+  expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
+  const text = await page.evaluate(() => document.body.textContent ?? "");
+  expect(text).not.toContain(ESC);
+  expect(text).not.toContain(RLO);
+});
+
+test("a model id with markup is never a selector: the choice shows and no element is added", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route(/\/api\/inv\/models$/, async (route) => {
+    const body = {
+      ok: true,
+      models: [
+        { id: "safe-one", label: "Safe one", eval_status: "passed" },
+        { id: `"]<b>`, label: "Hostile id", eval_status: "passed" },
+      ],
+    };
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  });
+  await connect(page);
+  const trigger = page.getByRole("button", { name: /^Model/ });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("option", { name: /Hostile id/ })).toBeVisible();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(trigger).toContainText("Hostile id");
+  expect(await page.evaluate(() => document.querySelectorAll("b").length)).toBe(0);
+  expect(errors).toEqual([]);
+});

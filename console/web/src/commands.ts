@@ -1,0 +1,302 @@
+// The commands of the web console (ADR 0041 D3 and D5, ADR 0040 D2). A port of the terminal client's
+// command logic (console/tui/src/commands.ts) for the browser. No JSX and no DOM, so bun test runs it with
+// fakes. The screen opens the dialogs, the list and the select, and calls these functions.
+// Fixed texts only. Server text is returned as data and is shown through SafeText, never as a fixed text.
+import type { Api, AwsView, ConsoleState, HistoryPage, Model, SessionSummary } from "console-client-core";
+import { failureOf, type ConsoleSession, type ConsoleStore } from "./session";
+
+export const BUSY_TEXT = "A turn is running. Wait for it to end, or press Escape to cancel it.";
+export const NO_SESSION_TEXT = "There is no session to delete.";
+export const DELETE_TITLE = "Delete this session?";
+export const DELETE_BODY = "The server deletes the session file.";
+export const LIVE_TITLE = "Live status";
+/** ADR 0041 D3: status is a live read, so it asks first. The text is fixed and the default is No. */
+export const CONFIRM_TEXT = "Live read, costs cents. Run?";
+export const AWS_BUSY_TEXT = "A read is already running. Press Escape to discard it.";
+export type AwsCommand = AwsView["command"];
+export const AWS_TITLE: Record<AwsCommand, string> = { status: "Status", runs: "Runs", cost: "Cost" };
+/** The source each command reads. The reply carries the same value. */
+export const AWS_SOURCE: Record<AwsCommand, AwsView["source"]> = { status: "live", runs: "recorded", cost: "recorded" };
+/** The last row of a history list when the server has more items. */
+export const MORE_ROW = "more";
+/** ADR 0039 D2: one history page holds 1 to 50 items (MAX_PAGE in client-core api.ts). */
+const PAGE_LIMIT = 50;
+
+/** The outcome of one AWS read. Only "done" carries a reply, and its text is data for SafeText. */
+export type AwsOutcome =
+  /** Status was not confirmed. No read was sent; the caller shows CONFIRM_TEXT with No focused. */
+  | { kind: "ask" }
+  /** Another read is pending. The notice is set and no read was sent. */
+  | { kind: "busy" }
+  /** The server replied. The view is shown as it is, also when available is false. */
+  | { kind: "done"; view: AwsView }
+  /** The read failed. The notice is set with the fixed text of the error. */
+  | { kind: "failed" }
+  /** Escape discarded the read. Its reply, if it comes, is dropped. */
+  | { kind: "discarded" };
+
+/** Only status asks first. The other views are recorded and need no confirm. */
+export function asksFirst(command: AwsCommand): boolean {
+  return command === "status";
+}
+
+export function modelRows(models: Model[]): string[] {
+  return models.map((model) => `${model.label}  ${model.eval_status}`);
+}
+
+export function sessionRows(sessions: SessionSummary[]): string[] {
+  return sessions.map((s) => `${s.model}  ${s.turns} turns${s.busy ? "  busy" : ""}  ${s.session_id}`);
+}
+
+export function historyRow(item: HistoryPage["items"][number]): string {
+  switch (item.kind) {
+    case "user":
+      return `you: ${item.text}`;
+    case "assistant":
+      return `assistant: ${item.text}`;
+    case "tool_result":
+      return `tool ${item.name}: ${item.text}`;
+    case "model_call":
+      return `estimate: ${item.input_tokens} input tokens`;
+    case "turn_done":
+      return `turn ${item.turn} done`;
+    case "turn_failed":
+      return `turn ${item.turn} failed: ${item.reason}`;
+  }
+}
+
+/** The rows of the history list: the items of the page, then MORE_ROW when the server has more. */
+export function historyRows(view: ConsoleState["history"]): string[] {
+  if (view === null) return [];
+  const rows = view.items.map((item) => historyRow(item));
+  if (view.offset + view.items.length < view.total) rows.push(MORE_ROW);
+  return rows;
+}
+
+/** The body of the delete confirm. The session id is data; the rest is fixed. */
+export function deleteBody(sessionId: string): string {
+  return `Session ${sessionId}. ${DELETE_BODY}`;
+}
+
+export interface CommandDeps {
+  api: Api;
+  store: ConsoleStore;
+  session: ConsoleSession;
+}
+
+export function createCommands(deps: CommandDeps) {
+  const { api, store, session } = deps;
+
+  /** The history request in progress. Each open or load takes a new id; a reply of an older id is dropped. */
+  let historyRequest = 0;
+  let historyPendingNow = false;
+  /** The AWS read in progress, or null. Only one runs at a time. */
+  let pendingAws: AbortController | null = null;
+
+  /** Show a fixed text in the footer. */
+  function notice(text: string): void {
+    store.dispatch({ type: "api/error", code: "command", text });
+  }
+
+  function failed(error: unknown): void {
+    store.dispatch({ type: "api/error", ...failureOf(error) });
+  }
+
+  /** True when no turn runs. Otherwise the busy text is set and the caller stops. */
+  function idleOrNotice(): boolean {
+    if (session.running) {
+      notice(BUSY_TEXT);
+      return false;
+    }
+    return true;
+  }
+
+  /** Escape before the history reply: the request in progress is dropped, and its reply opens nothing. */
+  function discardHistory(): void {
+    historyRequest += 1;
+    historyPendingNow = false;
+  }
+
+  async function loadModels(): Promise<void> {
+    try {
+      const list = await api.listModels();
+      store.dispatch({ type: "models/loaded", models: list.models });
+    } catch (error) {
+      failed(error);
+    }
+  }
+
+  /** Set the model for the next session and the next turn. A turn already sent keeps its model. */
+  function chooseModel(index: number): boolean {
+    const model = store.state.session.models[index];
+    if (model === undefined) return false;
+    session.setModel(model.id);
+    return true;
+  }
+
+  /** Load the stored sessions. Returns true when the list is loaded; a failed load shows its notice and returns false. */
+  async function loadSessions(): Promise<boolean> {
+    try {
+      const list = await api.listSessions();
+      store.dispatch({ type: "sessions/loaded", sessions: list.sessions });
+      return true;
+    } catch (error) {
+      failed(error);
+      return false;
+    }
+  }
+
+  /**
+   * Open a stored session and load its first history page. Returns true when the page is shown.
+   * A reply of an older request, or of a discarded one, is dropped.
+   */
+  async function openSession(summary: SessionSummary): Promise<boolean> {
+    if (!idleOrNotice()) return false;
+    const id = ++historyRequest;
+    historyPendingNow = true;
+    store.dispatch({ type: "session/opened", id: summary.session_id, model: summary.model, turn: summary.turns });
+    let page: HistoryPage;
+    try {
+      page = await api.getHistory(summary.session_id, { limit: PAGE_LIMIT });
+    } catch (error) {
+      if (id === historyRequest) {
+        historyPendingNow = false;
+        failed(error);
+      }
+      return false;
+    }
+    if (id !== historyRequest) return false;
+    historyPendingNow = false;
+    // A page of a session that is no longer open is dropped.
+    if (store.state.session.id !== page.session_id) return false;
+    store.dispatch({ type: "history/loaded", page });
+    return true;
+  }
+
+  /** Load the next history page. The reducer keeps only the newest page. Returns true when it is shown. */
+  async function loadMore(): Promise<boolean> {
+    const view = store.state.history;
+    if (view === null) return false;
+    const id = ++historyRequest;
+    historyPendingNow = true;
+    let page: HistoryPage;
+    try {
+      page = await api.getHistory(view.sessionId, {
+        offset: view.offset + view.items.length,
+        limit: PAGE_LIMIT,
+      });
+    } catch (error) {
+      if (id === historyRequest) {
+        historyPendingNow = false;
+        failed(error);
+      }
+      return false;
+    }
+    if (id !== historyRequest) return false;
+    historyPendingNow = false;
+    if (store.state.session.id !== page.session_id) return false;
+    store.dispatch({ type: "history/loaded", page });
+    return true;
+  }
+
+  /** True while a history reply is awaited. */
+  function historyPending(): boolean {
+    return historyPendingNow;
+  }
+
+  /** Start a new session. Refused while a turn runs. */
+  function newSession(): boolean {
+    if (!idleOrNotice()) return false;
+    discardHistory();
+    store.dispatch({ type: "session/cleared" });
+    return true;
+  }
+
+  /**
+   * The id of the session to delete, for the confirm. Null after a notice: a turn runs, or no session is open.
+   * Nothing is deleted here; the screen asks, and confirmDelete does the work.
+   */
+  function startDelete(): string | null {
+    if (!idleOrNotice()) return null;
+    const current = store.state.session.id;
+    if (current === null) {
+      notice(NO_SESSION_TEXT);
+      return null;
+    }
+    return current;
+  }
+
+  /**
+   * Delete the session after the confirm. Only an explicit true deletes: the default answer is No.
+   * A turn that runs now, or a session that is no longer the open one, deletes nothing.
+   */
+  async function confirmDelete(sessionId: string, yes: boolean): Promise<boolean> {
+    if (yes !== true) return false;
+    if (!idleOrNotice()) return false;
+    if (store.state.session.id !== sessionId) return false;
+    try {
+      await api.deleteSession(sessionId);
+      store.dispatch({ type: "session/deleted", id: sessionId });
+      return true;
+    } catch (error) {
+      failed(error);
+      return false;
+    }
+  }
+
+  /** True while an AWS read is pending. */
+  function awsPending(): boolean {
+    return pendingAws !== null;
+  }
+
+  /** Discard the AWS read in progress, if any. Its reply is then dropped. */
+  function discardAws(): void {
+    pendingAws?.abort();
+    pendingAws = null;
+  }
+
+  /**
+   * Read one AWS view. For status, confirmed must be true, and only then is the live read sent.
+   * Without it the result is "ask" and no read is sent. Runs and cost are recorded and take no confirm.
+   */
+  async function readAws(command: AwsCommand, confirmed: boolean): Promise<AwsOutcome> {
+    if (asksFirst(command) && confirmed !== true) return { kind: "ask" };
+    if (pendingAws !== null) {
+      notice(AWS_BUSY_TEXT);
+      return { kind: "busy" };
+    }
+    const controller = new AbortController();
+    pendingAws = controller;
+    try {
+      const view = asksFirst(command)
+        ? await api.aws("status", true, controller.signal)
+        : await api.aws(command, false, controller.signal);
+      if (controller.signal.aborted) return { kind: "discarded" };
+      return { kind: "done", view };
+    } catch (error) {
+      if (controller.signal.aborted) return { kind: "discarded" };
+      failed(error);
+      return { kind: "failed" };
+    } finally {
+      if (pendingAws === controller) pendingAws = null;
+    }
+  }
+
+  return {
+    notice,
+    idleOrNotice,
+    loadModels,
+    chooseModel,
+    loadSessions,
+    openSession,
+    loadMore,
+    historyPending,
+    discardHistory,
+    newSession,
+    startDelete,
+    confirmDelete,
+    awsPending,
+    discardAws,
+    readAws,
+  };
+}

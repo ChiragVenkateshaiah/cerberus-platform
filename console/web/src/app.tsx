@@ -1,19 +1,207 @@
-// The connected screen (ADR 0040 D2): the banner, the status bar, the timeline and the composer, all
-// wired to the chat state. No slash commands and no dialogs yet (the next PR).
+// The connected screen (ADR 0040 D2): the banner, the toolbar, the status bar, the history list, the timeline,
+// the composer and a footer notice line. The toolbar opens the confirm dialogs, the sessions panel and the AWS
+// view panel. While a layer is open the composer is read-only, and Escape discards a pending AWS read.
+// Each dialog and list is tested with the keyboard in e2e/keyboard.spec.ts (ADR 0040 D2).
+import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import type { AwsView } from "console-client-core";
+import { AwsPanel } from "./aws-view";
 import type { ChatState } from "./chat-state";
+import { ConfirmDialog } from "./dialog";
 import { Composer } from "./composer";
+import {
+  type AwsCommand,
+  CONFIRM_TEXT,
+  DELETE_TITLE,
+  LIVE_TITLE,
+  MORE_ROW,
+  deleteBody,
+  historyRows,
+  sessionRows,
+} from "./commands";
+import { List } from "./list";
+import { modelOf } from "./model-of";
+import { SafeText } from "./safe";
+import { ModelSelect } from "./select";
+import { SessionsPanel } from "./sessions";
 import { Banner, StatusBar } from "./status";
 import { Timeline } from "./timeline";
 
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
+const BUTTON = `rounded border px-3 py-1 ${FOCUS}`;
+
+/** A confirm the screen shows: the delete of one session, or the live status read (asked every time). */
+type Confirm = { kind: "delete"; sessionId: string } | { kind: "status" };
+
 export function ChatView(props: { chat: ChatState }) {
   const state = props.chat.store.state;
+  const commands = props.chat.commands;
+  const [confirm, setConfirm] = createSignal<Confirm | null>(null);
+  const [sessionsOpen, setSessionsOpen] = createSignal(false);
+  const [view, setView] = createSignal<AwsView | null>(null);
+  // True while an AWS read is pending. Escape then discards it (AWS_BUSY_TEXT says so).
+  const [reading, setReading] = createSignal(false);
+  const [chosen, setChosen] = createSignal<string | null>(null);
+  // The id of the AWS read in progress. Escape takes a new id too, so a reply of a discarded read is dropped.
+  let viewRequest = 0;
+  // The id of the sessions load in progress. Only the newest load may open the panel.
+  let sessionsRequest = 0;
+
+  // True while any layer is open. The composer is then read-only, so typing and paste do not reach it.
+  const layerOpen = () => confirm() !== null || sessionsOpen() || view() !== null;
+  const modelId = () => chosen() ?? modelOf(state)?.id ?? null;
+  const notice = () => state.errors.filter((e) => e.code === "command").at(-1)?.text ?? "";
+  const confirmHeading = () => {
+    const c = confirm();
+    return c?.kind === "status" ? LIVE_TITLE : c?.kind === "delete" ? DELETE_TITLE : "";
+  };
+  const confirmBody = () => {
+    const c = confirm();
+    return c?.kind === "status" ? CONFIRM_TEXT : c?.kind === "delete" ? deleteBody(c.sessionId) : "";
+  };
+
+  function focusDraft(): void {
+    document.getElementById("draft")?.focus();
+  }
+
+  function askDelete(): void {
+    const sessionId = commands.startDelete();
+    if (sessionId !== null) setConfirm({ kind: "delete", sessionId });
+  }
+
+  function onConfirm(): void {
+    const c = confirm();
+    setConfirm(null);
+    if (c?.kind === "delete") void commands.confirmDelete(c.sessionId, true);
+    if (c?.kind === "status") void readView("status", true);
+  }
+
+  // One AWS read. A busy call only sets the busy notice; the read in progress keeps the reading flag.
+  async function readView(command: AwsCommand, confirmed: boolean): Promise<void> {
+    if (commands.awsPending()) {
+      await commands.readAws(command, confirmed);
+      return;
+    }
+    const id = ++viewRequest;
+    setReading(true);
+    const outcome = await commands.readAws(command, confirmed);
+    // A discarded read, or a read that a newer id replaced, changes no flag and shows nothing.
+    if (id !== viewRequest) return;
+    setReading(false);
+    // One layer at a time: a reply that comes while another layer is open is dropped.
+    if (outcome.kind === "done" && !layerOpen()) setView(outcome.view);
+  }
+
+  // The list is loaded before the panel opens, so the rows do not change under the focus of the panel.
+  // The panel opens only when the load worked, it is the newest load, and no other layer is open.
+  async function openSessions(): Promise<void> {
+    const id = ++sessionsRequest;
+    const loaded = await commands.loadSessions();
+    if (!loaded || id !== sessionsRequest || layerOpen()) return;
+    setSessionsOpen(true);
+  }
+
+  function openRow(index: number): void {
+    const summary = state.sessions[index];
+    setSessionsOpen(false);
+    if (summary !== undefined) void commands.openSession(summary);
+  }
+
+  // The last history row is the "more" row: it loads the next page. Other rows only show text.
+  function onHistoryRow(index: number): void {
+    const rows = historyRows(state.history);
+    if (index === rows.length - 1 && rows[index] === MORE_ROW) void commands.loadMore();
+  }
+
+  function onModel(id: string): void {
+    const index = state.session.models.findIndex((m) => m.id === id);
+    if (index < 0) return;
+    setChosen(id);
+    commands.chooseModel(index);
+  }
+
+  function discardRead(): void {
+    viewRequest += 1;
+    commands.discardAws();
+    setReading(false);
+  }
+
+  // The listener runs in the capture phase, before a dialog handles the key. So a layer that this Escape
+  // closes is still open here, and its Escape does not discard the read.
+  function onKeyDown(event: KeyboardEvent): void {
+    if (event.key !== "Escape" || !reading() || layerOpen() || event.defaultPrevented) return;
+    discardRead();
+  }
+
+  onMount(() => window.addEventListener("keydown", onKeyDown, true));
+  onCleanup(() => window.removeEventListener("keydown", onKeyDown, true));
+
   return (
     <main class="mx-auto flex h-dvh max-w-4xl flex-col gap-3 p-4">
       <h1 class="sr-only">Cerberus Console</h1>
       <Banner state={state} />
+      <div class="flex flex-wrap items-end gap-2">
+        <div class="w-56">
+          <ModelSelect
+            models={state.session.models}
+            value={modelId()}
+            onChange={onModel}
+            disabled={state.session.models.length <= 1}
+          />
+        </div>
+        <button type="button" class={BUTTON} onClick={() => void openSessions()}>
+          Sessions
+        </button>
+        <button type="button" class={BUTTON} onClick={() => commands.newSession()}>
+          New session
+        </button>
+        <button type="button" class={BUTTON} onClick={askDelete}>
+          Delete session
+        </button>
+        <button type="button" class={BUTTON} onClick={() => void readView("runs", false)}>
+          Runs
+        </button>
+        <button type="button" class={BUTTON} onClick={() => void readView("cost", false)}>
+          Cost
+        </button>
+        <button type="button" class={BUTTON} onClick={() => setConfirm({ kind: "status" })}>
+          Status
+        </button>
+      </div>
       <StatusBar state={state} />
+      <Show when={state.history !== null}>
+        <section class="flex max-h-40 flex-col gap-1">
+          <h2 id="history-title" class="text-sm font-medium">
+            History
+          </h2>
+          <div class="min-h-0 overflow-y-auto">
+            <List
+              rows={historyRows(state.history)}
+              labelledBy="history-title"
+              onSelect={onHistoryRow}
+              onClose={focusDraft}
+            />
+          </div>
+        </section>
+      </Show>
       <Timeline state={state} />
-      <Composer session={props.chat.session} />
+      <Composer session={props.chat.session} locked={layerOpen()} />
+      <p role="status" class="text-sm">
+        <SafeText value={notice()} />
+      </p>
+      <ConfirmDialog
+        open={confirm() !== null}
+        heading={confirmHeading()}
+        body={confirmBody()}
+        onConfirm={onConfirm}
+        onCancel={() => setConfirm(null)}
+      />
+      <SessionsPanel
+        open={sessionsOpen()}
+        rows={sessionRows(state.sessions)}
+        onOpen={openRow}
+        onClose={() => setSessionsOpen(false)}
+      />
+      <AwsPanel view={view()} onClose={() => setView(null)} />
     </main>
   );
 }
