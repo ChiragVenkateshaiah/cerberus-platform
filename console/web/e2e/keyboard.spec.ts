@@ -42,6 +42,16 @@ async function expectComposerUntouched(page: Page): Promise<void> {
 }
 
 /** The id of the option that is highlighted: the focused option, or the one named by the listbox (virtual focus). */
+/**
+ * Kobalte arms its "click outside" listener inside `setTimeout(0)` after a dialog mounts (see
+ * createInteractOutside in @kobalte/core). A page timer scheduled now runs after that one
+ * (same delay, first in first out), so awaiting it means the listener is armed. On a slow CI runner
+ * the dialog can be visible and focused before this timer has run, and an early click is ignored.
+ */
+async function outsideClickIsArmed(page: Page): Promise<void> {
+  for (let i = 0; i < 2; i += 1) await page.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+}
+
 async function highlightedId(page: Page): Promise<string | null> {
   return page.evaluate(() => {
     const active = document.activeElement;
@@ -129,6 +139,7 @@ test.describe("delete confirm", () => {
     // Kobalte arms its outside-click listener a moment after it opens. No has focus only once the
     // dialog is ready, so wait for that before the click (a click that comes too early is ignored).
     await expect(page.getByRole("button", { name: "No", exact: true })).toBeFocused();
+    await outsideClickIsArmed(page);
     // The corner is outside the centred dialog, so the click lands on the overlay.
     await page.mouse.click(5, 5);
     await expect(page.getByRole("alertdialog", { name: DELETE_TITLE })).toHaveCount(0);
@@ -286,6 +297,7 @@ test.describe("live status confirm", () => {
     await expect(page.getByRole("alertdialog", { name: LIVE_TITLE })).toBeVisible();
     // Wait until the dialog is ready (No has focus): see the delete test above.
     await expect(page.getByRole("button", { name: "No", exact: true })).toBeFocused();
+    await outsideClickIsArmed(page);
     await page.mouse.click(5, 5);
     await expect(page.getByRole("alertdialog", { name: LIVE_TITLE })).toHaveCount(0);
     await page.waitForTimeout(300);
