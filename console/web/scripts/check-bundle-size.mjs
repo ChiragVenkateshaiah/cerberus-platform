@@ -3,12 +3,14 @@
 // and the probe pages (CONSOLE_WEB_PROBE=1 builds, used by e2e only).
 // How the budgets were chosen: the build of 2026-12-15 measured JS 52.39 KB and CSS 3.50 KB gzip (this script, KB = 1024 bytes). Each budget is
 // that size plus about 20 percent, rounded up to 0.5 KB. Raise a budget only with a reason written in the PR.
+// The CSS budget was raised from 4.5 KB to 5.5 KB on 2026-12-16. Three screens were added (Replay, Runs, Security),
+// and the first writer had to strip the usability styles (hover and disabled states) to stay at 4.5 KB. The styles are back.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 
 export const JS_BUDGET_BYTES = 64512; // 63 KB
-export const CSS_BUDGET_BYTES = 4608; // 4.5 KB
+export const CSS_BUDGET_BYTES = 5632; // 5.5 KB
 
 /** True when a file under dist/ is part of the shipped app (not the policy script, not a probe page). */
 export function isShipped(relPath) {

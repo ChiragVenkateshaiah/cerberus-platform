@@ -68,11 +68,11 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
             <AlertDialog.CloseButton
               ref={(el) => (cancel = el)}
               aria-label="No"
-              class={`rounded border px-3 py-1 ${FOCUS}`}
+              class={`rounded border px-3 py-1 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
             >
               No
             </AlertDialog.CloseButton>
-            <button type="button" class={`rounded border px-3 py-1 ${FOCUS}`} onClick={() => props.onConfirm()}>
+            <button type="button" class={`rounded border px-3 py-1 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`} onClick={() => props.onConfirm()}>
               Yes
             </button>
           </div>

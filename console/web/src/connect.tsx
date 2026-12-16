@@ -27,7 +27,7 @@ export function ConnectView() {
 
   async function connect(): Promise<void> {
     if (busy() || chat !== null) return;
-    const baseUrl = originOf(window.location.origin);
+    const baseUrl = originOf(window.origin);
     if (baseUrl === null) {
       takeToken();
       setMessage(ORIGIN_REFUSED);
@@ -55,7 +55,7 @@ export function ConnectView() {
   // After Connect the chat screen replaces this view. The chat is read from the plain variable, not a signal.
   return (
     <Show when={!connected()} fallback={chat ? <ChatView chat={chat} /> : null}>
-      <main class="mx-auto max-w-xl p-6">
+      <div class="mx-auto max-w-xl p-6">
         <h1 class="text-2xl font-semibold">Cerberus Console</h1>
         <div class="mt-4 flex flex-col gap-3">
           <h2 class="text-lg">Connect</h2>
@@ -74,7 +74,7 @@ export function ConnectView() {
           />
           <button
             type="button"
-            class={`w-fit rounded border px-3 py-1 ${FOCUS}`}
+            class={`w-fit rounded border px-3 py-1 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
             disabled={busy()}
             onClick={() => void connect()}
           >
@@ -84,7 +84,7 @@ export function ConnectView() {
             <SafeText value={message()} />
           </div>
         </div>
-      </main>
+      </div>
     </Show>
   );
 }

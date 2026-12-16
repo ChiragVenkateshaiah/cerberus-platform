@@ -16,7 +16,7 @@ async function openConnect(page: Page): Promise<void> {
       (window as unknown as { __csp: string[] }).__csp.push(e.violatedDirective);
     });
   });
-  await page.goto("/");
+  await page.goto("/#/investigator");
   await expect(page.getByRole("heading", { name: "Connect" })).toBeVisible();
 }
 

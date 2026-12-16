@@ -27,7 +27,7 @@ import { Banner, StatusBar } from "./status";
 import { Timeline } from "./timeline";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
-const BUTTON = `rounded border px-3 py-1 ${FOCUS}`;
+const BUTTON = `rounded border px-3 py-1 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
 
 /** A confirm the screen shows: the delete of one session, or the live status read (asked every time). */
 type Confirm = { kind: "delete"; sessionId: string } | { kind: "status" };
@@ -136,7 +136,7 @@ export function ChatView(props: { chat: ChatState }) {
   onCleanup(() => window.removeEventListener("keydown", onKeyDown, true));
 
   return (
-    <main class="mx-auto flex h-dvh max-w-4xl flex-col gap-3 p-4">
+    <div class="mx-auto flex h-full max-w-4xl flex-col gap-3 p-4">
       <h1 class="sr-only">Cerberus Console</h1>
       <Banner state={state} />
       <div class="flex flex-wrap items-end gap-2">
@@ -202,6 +202,6 @@ export function ChatView(props: { chat: ChatState }) {
         onClose={() => setSessionsOpen(false)}
       />
       <AwsPanel view={view()} onClose={() => setView(null)} />
-    </main>
+    </div>
   );
 }

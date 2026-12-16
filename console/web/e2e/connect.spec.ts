@@ -17,7 +17,7 @@ async function openConnect(page: Page): Promise<void> {
       (window as unknown as { __csp: string[] }).__csp.push(e.violatedDirective);
     });
   });
-  await page.goto("/");
+  await page.goto("/#/investigator");
   await expect(page.getByRole("heading", { name: "Connect" })).toBeVisible();
 }
 
@@ -63,8 +63,11 @@ test("the right token connects with Enter, and the token is in no storage, cooki
 
 test("Tab reaches the input with a visible focus outline", async ({ page }) => {
   await openConnect(page);
-  await page.keyboard.press("Tab");
+  // The section buttons come first in the Tab order, so Tab until the input has the focus.
   const input = page.getByLabel("Access token");
+  for (let i = 0; i < 12 && !(await input.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press("Tab");
+  }
   await expect(input).toBeFocused();
   expect(await input.evaluate((el) => getComputedStyle(el).outlineWidth)).toBe("2px");
 });

@@ -103,7 +103,7 @@ test("hostile text in every shown field stays text, and the page stays usable", 
     });
   });
   await serveHostile(page);
-  await page.goto("/");
+  await page.goto("/#/investigator");
   await expect(page.getByRole("heading", { name: "Connect" })).toBeVisible();
   const input = page.getByLabel("Access token");
   await input.fill("0".repeat(64));
@@ -177,7 +177,7 @@ test("a refused request shows the fixed text, never the server text", async ({ p
     }
     return answer(route, 503, { ok: false, error: "unavailable", text: `${REFUSAL_MARK} ${HOSTILE}` });
   });
-  await page.goto("/");
+  await page.goto("/#/investigator");
   await expect(page.getByRole("heading", { name: "Connect" })).toBeVisible();
   const input = page.getByLabel("Access token");
   await input.fill("0".repeat(64));
