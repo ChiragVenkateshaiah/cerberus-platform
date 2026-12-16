@@ -95,7 +95,6 @@ here, with the reason. The web has no DOM test library, so component tests are P
   decides when it becomes one. The React e2e job (`console-app-e2e`, `code-ci.yml`) is not required either.
 - No token-equality test (React `app/src/lib/contrast.test.ts`). The web has no colour token module yet. A test
   is needed when one appears.
-- The navigation does not hide Investigator when `/api/inv` is absent. This comes with 21.19 (the container image).
 
 ## Known gaps of the scan
 
@@ -118,7 +117,6 @@ ADR 0040 D7 removes `console/app`. Each item below is checked against the repo. 
 - `.github/workflows/code-ci.yml`: jobs `console-app` (line 310) and `console-app-e2e` (line 434), and the comment at line 277.
 - `.github/dependabot.yml`: the npm entry for `/console/app` (lines 7 to 15), and the docker `node` ignore rule (lines 69 to 70).
 - `.github/workflows/code-ci.yml`, `console-image` job, step "did the image or its test change?": the filter matches all of `console/`. Review it. No path is named for `console/app`.
-- `console/app/scripts/gen_hostile_fixture.py`: move it to `console/tests` first. `console/app/README.md` (line 41) and ADR 0040 (line 204) name it.
+- `console/app/scripts/gen_hostile_fixture.py`: DONE in 21.19 PR A (now `console/tests/gen_hostile_fixture.py`, with a drift test). ADR 0040 (line 204) still names the old path: historical.
 - Threat-model PR #312: ADR 0040 (line 274) says its paths cite `console/app`. The PR is not in the repo, so its paths are unverified here.
-- The Investigator nav button: `src/shell.tsx` (line 46) always shows it. Hide it when `/api/inv` is absent (a web probe or a health flag).
 - The folder `console/app/` itself, with its `.nvmrc` and `.npmrc`.

@@ -81,7 +81,7 @@ export function parseRunDetail(body: unknown, id: string): RunDetail {
   };
 }
 
-function settings(opts: RecordedOptions): Required<RecordedOptions> {
+export function settings(opts: RecordedOptions): Required<RecordedOptions> {
   return {
     fetchImpl: opts.fetchImpl ?? ((url, init) => fetch(url, init)),
     timeoutMs: opts.timeoutMs ?? TIMEOUT_MS,
@@ -117,7 +117,7 @@ async function readBounded(res: Response, maxBytes: number): Promise<string> {
 }
 
 /** GET one path. The request ends at the timeout. Any failure throws RecordedError. */
-async function getJson(url: string, opts: Required<RecordedOptions>): Promise<unknown> {
+export async function getJson(url: string, opts: Required<RecordedOptions>): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs);
   try {
