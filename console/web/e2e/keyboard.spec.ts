@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { connect, LONG_TEXT, mockAws, newSessionWithTurn, withExtraModels } from "./helpers";
 
-// ADR 0040 D2. LOCAL ONLY (playwright.config.ts), not in CI or verify. Keyboard cases of each dialog, panel
+// ADR 0040 D2. Runs locally (make web-e2e) and in CI (job web-e2e); not in make verify. Keyboard cases of each dialog, panel
 // and list, against the real server with the fake model. The AWS reads are answered by page.route (helpers.ts),
 // so no AWS call is made. Model and session lists are made with page.route only where a case needs a second
 // model or hostile text. Each case that does not apply to a component is named "not applicable: reason".

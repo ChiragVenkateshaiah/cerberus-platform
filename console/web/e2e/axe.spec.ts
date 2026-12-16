@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { blockingViolations, connect, mockAws, newSessionWithTurn, withExtraModels } from "./helpers";
 
-// ADR 0040 D2. LOCAL ONLY (playwright.config.ts), not in CI or verify. The axe scan of the connect view, the
+// ADR 0040 D2. Runs locally (make web-e2e) and in CI (job web-e2e); not in make verify. The axe scan of the connect view, the
 // chat view and each dialog or panel open, at a desktop width and a phone width. The gate is 0 serious and 0
 // critical violations. No rule is disabled. Each fixed name of a control is checked by its own rule.
 

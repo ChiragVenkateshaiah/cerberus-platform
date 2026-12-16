@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
 import { connect } from "./helpers";
 import { expect, expectAxeClean, test } from "./fixtures";
 
-// ADR 0040 D2, D6. LOCAL ONLY (playwright.config.ts), not in CI or verify. The shell, the Security checks screen
+// ADR 0040 D2, D6. Runs locally (make web-e2e) and in CI (job web-e2e); not in make verify. The shell, the Security checks screen
 // and the states of that screen, against the real server. The snapshot is the committed one, as the server loads
 // it. A hostile body is served through page.route, so the check shows only the fixed text.
 
@@ -292,6 +292,28 @@ test("hostile text in every slot of a snapshot shows no markup and no hostile st
   expect(await page.evaluate(() => document.querySelectorAll("#root script, #root img, #root iframe, #root a, #root [onerror], #root [href], #root [src]").length)).toBe(0);
   await expectAxeClean(page);
   await noSidewaysScroll(page);
+});
+
+test("a finding with an unknown tool, severity and state shows the fixed fallback text, not the server text", async ({ page }) => {
+  const doc = variant();
+  const finding = { ...(doc.findings as Record<string, unknown>[])[0], tool: "not-a-tool", severity: "weird", state: "weird" };
+  await serve(page, { ...doc, findings: [finding] });
+  await page.goto("/#/security");
+  const findings = page.getByTestId("findings");
+  await expect(findings).toContainText("A tool the app does not know");
+  await expect(findings).toContainText("A severity the app does not know");
+  await expect(findings).toContainText("A state the app does not know");
+  await expect(findings).not.toContainText("weird");
+  await expect(findings).not.toContainText("not-a-tool");
+});
+
+test("a snapshot with no tools and no summary shows the screen with empty tables and no crash", async ({ page }) => {
+  await serve(page, { ...snap, tools: [], summary: [] });
+  await page.goto("/#/security");
+  await expect(page.getByTestId("headline-count")).toHaveText("0");
+  await expect(page.getByTestId("tools").getByRole("row")).toHaveCount(1);
+  await expect(page.getByTestId("summary").getByRole("listitem")).toHaveCount(0);
+  await expectAxeClean(page);
 });
 
 test("a failed /api/security shows the fixed message, and Try again loads the snapshot", async ({ page, guard }) => {

@@ -2,7 +2,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { defineConfig } from "@playwright/test";
 
-// LOCAL ONLY, not in CI or verify (ADR 0040 D6). Builds the probe pages into dist, then serves
+// Runs locally (make web-e2e) and in CI (job web-e2e, console-bun.yml; not a required check), not in
+// verify (ADR 0040 D6, D7). Builds the probe pages into dist, then serves
 // dist with the real server (cerberus_app.server, the real CSP). Spare port, not 8765 or 8791.
 const PORT = Number(process.env.WEB_E2E_PORT ?? 8792);
 // The server writes its token under HOME. A throwaway HOME keeps the real ~/.cerberus untouched.

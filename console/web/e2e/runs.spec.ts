@@ -4,7 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { expect, expectAxeClean, test } from "./fixtures";
 
-// ADR 0040 D2, D6. LOCAL ONLY (playwright.config.ts), not in CI or verify. The Runs screen against the real server:
+// ADR 0040 D2, D6. Runs locally (make web-e2e) and in CI (job web-e2e); not in make verify. The Runs screen against the real server:
 // the three groups and their lists, a run opened by click, by keys and by hash, the facts and the source line, the
 // scale chart and its table, the notices, hostile text in a modified /api/runs, and the phone layout. The counts and
 // the numbers come from the recorded snapshot (observability/showcase/explorer.json), so a new recording changes the checks.
@@ -176,6 +176,16 @@ test("the three groups show the recorded counts, and each list holds its rows", 
   await expect(row(page, "w04")).toContainText("Stopped");
   await expect(row(page, "w01")).toContainText("Answered");
   await expect(figure(page)).toHaveCount(0);
+});
+
+test("a group with no runs says so, and its list is empty", async ({ page }) => {
+  await routeRuns(page, (body) => {
+    body.runs = body.runs.filter((r) => r.family !== "launch");
+  });
+  await page.goto("/#/runs");
+  await group(page).getByRole("button", { name: /^Launch Day/ }).click();
+  await expect(page.getByText("No runs in this group.")).toBeVisible();
+  await expect(list(page).getByRole("button")).toHaveCount(0);
 });
 
 test("a run in the hash opens with its group, and a window in the hash opens with the E1 group", async ({ page }) => {

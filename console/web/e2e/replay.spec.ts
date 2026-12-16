@@ -4,7 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { expect, expectAxeClean, test } from "./fixtures";
 
-// ADR 0040 D2, D6. LOCAL ONLY (playwright.config.ts), not in CI or verify. The Replay screen against the real server:
+// ADR 0040 D2, D6. Runs locally (make web-e2e) and in CI (job web-e2e); not in make verify. The Replay screen against the real server:
 // the library, the player, the evidence, the not-found and load-failure notices, hostile text in the recorded bodies,
 // and the phone layout. Ported from console/app/e2e (journey, hostile, keyboard, theme). The windows are the recorded
 // ones (observability/showcase/explorer.json). The player timer runs on page.clock, so no case waits on real time.

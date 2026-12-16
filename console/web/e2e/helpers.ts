@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// ADR 0040 D2. LOCAL ONLY (playwright.config.ts): shared by the keyboard and the axe specs. The token is read
+// ADR 0040 D2. Runs locally and in CI (job web-e2e) (playwright.config.ts): shared by the keyboard and the axe specs. The token is read
 // from the throwaway HOME and never printed. The AWS reads are answered by page.route, so no AWS call is made.
 
 export const TOKEN_FILE = join(tmpdir(), "cerberus-web-e2e-home", ".cerberus", "console.token");

@@ -1,7 +1,7 @@
-"""Serves console/web/dist with the real server (ADR 0040 D6 proof). Local only, one port.
+"""Serves console/web/dist with the real server (ADR 0040 D6 proof). One port.
 
 Usage (from console/web): python e2e/serve.py PORT [--investigator].
-Used by playwright.config.ts; not in CI.
+Used by playwright.config.ts, locally and in CI (job web-e2e, console-bun.yml).
 --investigator adds the token-checked /api/inv routes with the fake model. The token file is written
 under HOME (playwright.config.ts sets HOME to a throwaway folder), never under the real home.
 """
