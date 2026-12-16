@@ -276,6 +276,8 @@ def create_app(
                 "ok": True,
                 "mode": "live" if live is not None else "recorded",
                 "frontend": "dist" if has_dist else "placeholder",
+                # Set at start-up by create_app. No request sets it.
+                "investigator": investigator is not None,
             },
         )
 

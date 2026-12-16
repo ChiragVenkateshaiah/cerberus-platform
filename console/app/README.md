@@ -38,7 +38,8 @@ per-response nonce, and no inline script or style.
   and the hostile corpus as text. The recorded windows are read from
   `observability/showcase/explorer.json`, the file the server loads. The hostile strings are
   `console/tests/hostile.py` `DATA_STRINGS`, written to `src/test/hostile.json` by
-  `python3 console/app/scripts/gen_hostile_fixture.py` (`--check` finds a stale copy).
+  `python3 console/tests/gen_hostile_fixture.py --app-copy` (`--check` finds a stale copy;
+  the generator writes the web copy, `console/web/src/test/hostile.json`, by default).
 - `make app-e2e` (local only, see below): Playwright against the built app on the real server.
 
 ### Playwright (`make app-e2e`, local only)

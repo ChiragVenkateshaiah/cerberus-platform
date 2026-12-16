@@ -167,6 +167,7 @@ def test_health_says_live_and_recorded_stays_recorded(store, runs_dir, tmp_path)
         "ok": True,
         "mode": "live",
         "frontend": "placeholder",
+        "investigator": False,
     }
     plain = TestClient(create_app(PORT, data=store, dist=tmp_path / "x"), base_url=BASE)
     assert plain.get("/api/health").json()["mode"] == "recorded"

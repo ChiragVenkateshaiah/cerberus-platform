@@ -256,7 +256,33 @@ def test_runs_and_replay_come_from_the_recorded_data(client, store):
         "ok": True,
         "mode": "recorded",
         "frontend": "placeholder",
+        "investigator": False,
     }
+
+
+async def _stub_investigator(scope, receive, send):
+    """A stand-in for the investigator app: it answers every /api/inv path with 200."""
+    await send(
+        {
+            "type": "http.response.start",
+            "status": 200,
+            "headers": [(b"content-type", b"text/plain")],
+        }
+    )
+    await send({"type": "http.response.body", "body": b"stub"})
+
+
+def test_health_says_whether_the_investigator_is_mounted(store, tmp_path):
+    off = TestClient(create_app(PORT, data=store, dist=tmp_path / "x"), base_url=BASE)
+    assert off.get("/api/health").json()["investigator"] is False
+    on_app = create_app(PORT, data=store, dist=tmp_path / "x", investigator=_stub_investigator)
+    on = TestClient(on_app, base_url=BASE)
+    body = on.get("/api/health").json()
+    assert body == {"ok": True, "mode": "recorded", "frontend": "placeholder", "investigator": True}
+    assert type(body["investigator"]) is bool
+    assert on.get("/api/inv/x").status_code == 200  # the routes are mounted
+    # a query string never sets the flag
+    assert on.get("/api/health?investigator=0").json()["investigator"] is True
 
 
 def test_runs_carry_generated_from_as_gated(client, store):
