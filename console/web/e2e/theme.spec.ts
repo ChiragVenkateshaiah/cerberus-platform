@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { blockingViolations, connect, FAKE_REPLY, newSessionWithTurn } from "./helpers";
 
-// ADR 0040 D2, D6. LOCAL ONLY (playwright.config.ts), not in CI or verify. The web follows the system colour
+// ADR 0040 D2, D6. Runs locally (make web-e2e) and in CI (job web-e2e); not in make verify. The web follows the system colour
 // scheme (styles.css); it has no toggle. Light and dark are set with emulateMedia. On the connect view, the
 // chat view and an open confirm dialog: the text and the controls show, the focus ring shows, axe has 0
 // serious and 0 critical violations, and the page has no CSP violation.
@@ -166,3 +166,13 @@ for (const scheme of ["light", "dark"] as const) {
     });
   });
 }
+
+// The page follows the system scheme while it is open: a change of the OS setting reaches the colours (styles.css).
+test("a change of the system colour scheme while the page is open is followed", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await openConnect(page);
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(11, 17, 32)");
+  expect(await cspViolations(page)).toEqual([]);
+});

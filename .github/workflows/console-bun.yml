@@ -18,6 +18,14 @@ on:
       - "console/web/**"
       - "console/tests/fixtures/sanitize_parity.json"
       - "console/cerberus_investigator/openapi.json"
+      # 21.18 (web-e2e job): the server that serves console/web/dist and the packages it imports.
+      - "console/requirements-app.txt"
+      - "console/cerberus_app/**"
+      - "console/cerberus_console/**"
+      - "console/cerberus_investigator/**"
+      - "console/cerberus_landing/**"
+      - "console/cerberus_live_check/**"
+      - "agents/**"
       - "Makefile"
       - ".github/workflows/console-bun.yml"
   schedule:
@@ -59,3 +67,73 @@ jobs:
 
       - name: bun audit (fails at high)
         run: make console-bun-audit
+
+  # 21.18 (ADR 0040 D7): the Playwright browser tests of console/web (Solid), on the real local
+  # server (e2e/serve.py: the real CSP, recorded data, the fake model). Chromium only. No AWS, no
+  # secrets. NOT a required check yet, like console-app-e2e in code-ci.yml. playwright.config.ts
+  # builds the client and starts the server on port 8792.
+  web-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      # actions/checkout v4.4.0, pinned by commit SHA.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      # oven-sh/setup-bun v2.2.0, pinned by commit SHA. Same Bun version as bun-workspace.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: "1.4.4"
+
+      - name: install (frozen lockfile, no lifecycle scripts)
+        working-directory: console
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      # astral-sh/setup-uv v10.4.0, pinned by commit SHA (as in code-ci.yml).
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+      # The server venv, created as `make app` does it (Makefile): .venv-app at the repo root,
+      # from the hash-pinned requirements. playwright.config.ts starts ../../.venv-app/bin/python.
+      - name: server venv (hash-pinned, as make app)
+        run: |
+          uv venv -q --python 3.12 .venv-app
+          uv pip install -q --python .venv-app/bin/python --require-hashes -r console/requirements-app.txt
+
+      - name: Playwright version from the web package
+        id: pw
+        working-directory: console/web
+        run: |
+          echo "version=$(sed -n 's/.*"@playwright\/test": "\([0-9.]*\)".*/\1/p' package.json | head -n 1)" >> "$GITHUB_OUTPUT"
+
+      # actions/cache v4 (tag, as in code-ci.yml; the repo has no commit SHA for it).
+      - name: cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+
+      - name: install Chromium and system libraries
+        working-directory: console/web
+        run: bun x playwright install --with-deps chromium
+
+      - name: Playwright e2e (console/web)
+        working-directory: console/web
+        env:
+          CI: "true"
+        run: bun run e2e
+
+      # actions/upload-artifact v7.0.2, pinned by commit SHA (as in the console-image job).
+      - name: upload Playwright report and test results (failure only)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-playwright-report
+          path: |
+            console/web/playwright-report/
+            console/web/test-results/
+          retention-days: 7
+          if-no-files-found: ignore

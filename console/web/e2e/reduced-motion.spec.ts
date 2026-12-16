@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { connect, mockAws, newSessionWithTurn } from "./helpers";
 
-// ADR 0040 D2. LOCAL ONLY (playwright.config.ts), not in CI or verify. With the reduced-motion preference, no CSS
+// ADR 0040 D2. Runs locally (make web-e2e) and in CI (job web-e2e); not in make verify. With the reduced-motion preference, no CSS
 // animation and no CSS transition runs. The scan reads the computed style of every element and of its ::before
 // and ::after, on the connect view, the chat view and the open dialogs.
 

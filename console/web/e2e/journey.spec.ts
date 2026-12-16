@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// ADR 0040 D2, D6. LOCAL ONLY (playwright.config.ts), not in CI or verify. The chat screen against the
+// ADR 0040 D2, D6. Runs locally (make web-e2e) and in CI (job web-e2e); not in make verify. The chat screen against the
 // real server with the fake model. The token is read from the throwaway HOME and never printed.
 
 const TOKEN_FILE = join(tmpdir(), "cerberus-web-e2e-home", ".cerberus", "console.token");

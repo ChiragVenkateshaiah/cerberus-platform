@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// ADR 0039 D3, ADR 0040 D2 and D6. LOCAL ONLY (playwright.config.ts), not in CI or verify.
+// ADR 0039 D3, ADR 0040 D2 and D6. Runs locally (make web-e2e) and in CI (job web-e2e); not in make verify.
 // The Connect view against the real server with the fake model. The server writes its token under
 // the throwaway HOME of playwright.config.ts; this spec reads it from there and never prints it.
 

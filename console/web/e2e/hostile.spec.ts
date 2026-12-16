@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-// ADR 0040 D6. LOCAL ONLY (playwright.config.ts), not in CI or verify. The real SPA is served by the
+// ADR 0040 D6. Runs locally (make web-e2e) and in CI (job web-e2e); not in make verify. The real SPA is served by the
 // real server, but every /api/inv/ call is answered here with hostile text in each shown field. The
 // token is fake: the answers do not check it. Nothing may become markup, run, navigate or open a dialog.
 
