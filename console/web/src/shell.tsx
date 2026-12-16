@@ -6,8 +6,9 @@ import { ConnectView } from "./connect";
 import { ReplayScreen } from "./replay-screen";
 import { createRoute, goTo, type Route } from "./route";
 import { SafeText } from "./safe";
+import { RunsScreen } from "./runs-screen";
 import { SecurityScreen } from "./security-screen";
-import { Badge, StateCard } from "./ui";
+import { Badge } from "./ui";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
 
@@ -50,9 +51,7 @@ export function Shell() {
           <ReplayScreen route={route} />
         </Show>
         <Show when={screen() === "runs"}>
-          <div class="mx-auto max-w-4xl p-4">
-            <StateCard tone="empty" heading="Runs: coming next" body="This screen is built in a later step." />
-          </div>
+          <RunsScreen route={route} />
         </Show>
         <Show when={screen() === "security"}>
           <SecurityScreen />

@@ -980,3 +980,89 @@ test.describe("replay tool card and evidence", () => {
 
   test("ArrowDown, ArrowUp, Home and End: not applicable: a tool card and a chip are single buttons", async () => {});
 });
+
+// ---------- The Runs screen (ADR 0040 D2) ----------
+
+const RUNS_ROWS = (page: Page) => page.getByRole("list", { name: "Run list" }).getByRole("button");
+
+/** Tab until the target has the focus (the same rule as the Replay cases above). */
+async function tabToTarget(page: Page, target: Locator, max = 80) {
+  for (let i = 0; i < max; i++) {
+    if (await target.evaluate((n) => n === document.activeElement)) return;
+    await page.keyboard.press("Tab");
+  }
+  throw new Error("the focus never reached the target");
+}
+
+test.describe("runs screen", () => {
+  test("run list: Down, Up, Home and End move the focus and stop at both ends", async ({ page }) => {
+    await page.goto("/#/runs");
+    const rows = RUNS_ROWS(page);
+    await expect(rows.first()).toBeVisible();
+    await tabToTarget(page, rows.first());
+    await page.keyboard.press("ArrowUp");
+    await expect(rows.first()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(rows.nth(1)).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(rows.last()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(rows.last()).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(rows.first()).toBeFocused();
+  });
+
+  test("run list: Enter opens the focused run and moves the focus to its heading", async ({ page }) => {
+    await page.goto("/#/runs");
+    const rows = RUNS_ROWS(page);
+    await tabToTarget(page, rows.first());
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("facts").getByRole("heading", { level: 3 })).toBeFocused();
+    await expect(page).toHaveURL(/#\/runs\/[^/]+$/);
+  });
+
+  test("group tabs: Enter and Space switch the group and set aria-pressed", async ({ page }) => {
+    await page.goto("/#/runs");
+    const launch = page.getByRole("button", { name: /^Launch Day \(/ });
+    await tabToTarget(page, launch);
+    await page.keyboard.press("Enter");
+    await expect(launch).toHaveAttribute("aria-pressed", "true");
+    const e1 = page.getByRole("button", { name: /^E1 windows \(/ });
+    await tabToTarget(page, e1);
+    await page.keyboard.press("Space");
+    await expect(e1).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("list", { name: "Run list" }).getByRole("button").first()).toContainText("w01");
+  });
+
+  test("the chart's data table: Enter and Space open and close the details", async ({ page }) => {
+    await page.goto("/#/runs");
+    const summary = page.getByText("Data table of the chart");
+    await tabToTarget(page, summary);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("table")).toBeVisible();
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("table")).toBeHidden();
+  });
+
+  test("Open replay: Tab to the button, Enter opens the replay of the window", async ({ page }) => {
+    await page.goto("/#/runs/w02");
+    const open = page.getByTestId("facts").getByRole("button", { name: "Open replay", exact: true });
+    await tabToTarget(page, open);
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/#\/replay\/w02$/);
+    await expect(page.getByRole("heading", { name: "Replay of window w02" })).toBeVisible();
+  });
+
+  test("ArrowLeft and ArrowRight: not applicable: the group buttons are plain buttons, not a tab list", async () => {
+    // Nothing to test here: each group is a toggle button (aria-pressed), so the arrows do not move between groups.
+  });
+
+  test("Home and End on the group buttons: not applicable: the group buttons are not a list", async () => {
+    // Nothing to test here: the run list has the Home and End keys (above); the group buttons do not.
+  });
+
+  test("Escape: not applicable: the Runs screen has no dialog or popup to close", async () => {
+    // Nothing to test here: the screen has no layer.
+  });
+});

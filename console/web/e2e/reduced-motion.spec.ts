@@ -96,3 +96,27 @@ test("replay under reduced motion: every item at once, Play disabled, no timer",
   await expect(items).toHaveCount(4);
   expect(await runningMotion(page)).toEqual([]);
 });
+
+// The Runs screen (ADR 0040 D2): the list, a run open with its facts, and the chart with its table open.
+const MOTION_RUN = "exercise-20261007T145442Z";
+test("runs screen with a run open: no animation and no transition", async ({ page }) => {
+  await page.goto(`/#/runs/${MOTION_RUN}`);
+  await expect(page.getByTestId("facts").getByText("Checks", { exact: true })).toBeVisible();
+  expect(await runningMotion(page)).toEqual([]);
+});
+
+test("runs chart with its table open: no animation and no transition", async ({ page }) => {
+  await page.goto("/#/runs");
+  await expect(page.getByRole("figure")).toBeVisible();
+  await page.getByText("Data table of the chart").click();
+  await expect(page.getByRole("table")).toBeVisible();
+  expect(await runningMotion(page)).toEqual([]);
+});
+
+test("runs E1 window open: no animation and no transition", async ({ page }) => {
+  await page.goto("/#/runs");
+  await page.getByRole("button", { name: /^E1 windows \(/ }).click();
+  await page.getByRole("button", { name: /^w03/ }).click();
+  await expect(page.getByTestId("facts").getByText("Truth", { exact: true })).toBeVisible();
+  expect(await runningMotion(page)).toEqual([]);
+});

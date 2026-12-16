@@ -18,3 +18,22 @@ body {
     color: #e5e7eb;
   }
 }
+
+/* The scale chart fills (runs/scale-chart.tsx). A class, not a style attribute, so the page keeps no inline style. */
+.chart-track {
+  fill: #e5e7eb;
+}
+
+.chart-bar {
+  fill: #2563eb;
+}
+
+@media (prefers-color-scheme: dark) {
+  .chart-track {
+    fill: #1f2937;
+  }
+
+  .chart-bar {
+    fill: #60a5fa;
+  }
+}

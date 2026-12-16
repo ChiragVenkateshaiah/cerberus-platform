@@ -13,8 +13,10 @@ import {
   kindText,
   ladderBars,
   listedSource,
+  listLines,
   sourcePath,
   statusInfo,
+  truthLine,
 } from "./runs";
 import { parseRuns } from "../recorded-api";
 import { GENERATED_FROM, runsBody, RUNS, WINDOWS } from "../test/data";
@@ -92,6 +94,35 @@ describe("groups and source", () => {
   });
 });
 
+describe("list lines and truth items", () => {
+  it("builds the two lines of a scale, launch and window row", () => {
+    const scale = {
+      id: "exercise-1",
+      family: "scale",
+      kind: "exercise",
+      start: "2026-10-07T14:54:42Z",
+      size_events: 1000,
+      run_seconds: 4.3,
+      cost_usd: 0.0868,
+      cost_estimated: true,
+    };
+    expect(listLines("scale", scale)).toEqual([
+      "Exercise - 2026-10-07 14:54 UTC",
+      "1,000 events - 4.3 s - $0.0868 (estimated)",
+    ]);
+    const launch = { id: "dl-1", family: "launch", kind: "launch_exercise", start: "x", size_events: 5, dq: { passed: true, warnings: 1 } };
+    expect(listLines("launch", launch)).toEqual(["Launch exercise - x", "5 events - data checks: Passed, 1 warning"]);
+    const win = { id: "w01", status: "answered", truth: [{ issuer: "Acme", type: "fraud", grade: "x" }], answer: { finding: true }, steps: [{}, {}] };
+    expect(listLines("e1", win)).toEqual(["Acme, fraud, x", "Finding - 2 steps"]);
+  });
+  it("joins the parts of a truth item and drops the empty ones", () => {
+    expect(truthLine({ issuer: "A", kind: "k" })).toBe("A, k");
+    expect(truthLine({ issuer: "A", type: "", grade: "g" })).toBe("A, g");
+    expect(truthLine({})).toBe("Not recorded");
+    expect(truthLine({ type: 3 })).toBe("Not recorded");
+  });
+});
+
 describe("the chart data", () => {
   it("orders the scale runs by event count and drops runs without a size or time", () => {
     const bars = ladderBars(RUNS);
@@ -104,6 +135,22 @@ describe("the chart data", () => {
     expect(barPercent(0, 100)).toBe(0);
     expect(barPercent(5, 0)).toBe(0);
     expect(barPercent(500, 100)).toBe(100);
+  });
+  it("gives a bar length in 0 to 100 for any input, and never NaN", () => {
+    expect(barPercent(NaN, 100)).toBe(0);
+    expect(barPercent(Infinity, Infinity)).toBe(0);
+    expect(barPercent(-Infinity, 100)).toBe(0);
+    expect(barPercent(-5, 100)).toBe(0);
+    expect(barPercent(0, 0)).toBe(0);
+    expect(barPercent(5, 0)).toBe(0);
+    expect(barPercent(1e308, 1e308)).toBe(100);
+    expect(barPercent(1e308, 1e-308)).toBe(100);
+    expect(barPercent(1, 1e308)).toBe(0);
+    expect(barPercent("5", 100)).toBe(0);
+    expect(barPercent(5, null)).toBe(0);
+    expect(barPercent(null, 100)).toBe(0);
+  });
+  it("states the chart extremes", () => {
     const bars = ladderBars(RUNS);
     expect(chartSummary(bars)).toContain("longest run took");
     expect(chartSummary([])).toBe("No scale run has a recorded size and run time.");
