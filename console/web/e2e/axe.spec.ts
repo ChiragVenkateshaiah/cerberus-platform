@@ -1,6 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
-import { connect, mockAws, newSessionWithTurn, withExtraModels } from "./helpers";
+import { expect, test } from "@playwright/test";
+import { blockingViolations, connect, mockAws, newSessionWithTurn, withExtraModels } from "./helpers";
 
 // ADR 0040 D2. LOCAL ONLY (playwright.config.ts), not in CI or verify. The axe scan of the connect view, the
 // chat view and each dialog or panel open, at a desktop width and a phone width. The gate is 0 serious and 0
@@ -10,14 +9,6 @@ const VIEWPORTS = [
   { name: "desktop 1280", width: 1280, height: 800 },
   { name: "phone 390", width: 390, height: 844 },
 ];
-
-/** The serious and critical violations of the page, as one line each. An empty list passes. */
-async function blockingViolations(page: Page): Promise<string[]> {
-  const result = await new AxeBuilder({ page }).analyze();
-  return result.violations
-    .filter((v) => v.impact === "serious" || v.impact === "critical")
-    .map((v) => `${v.impact} ${v.id}: ${v.nodes.length} node(s)`);
-}
 
 for (const viewport of VIEWPORTS) {
   test.describe(`axe at ${viewport.name}`, () => {

@@ -1,0 +1,109 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { blockingViolations, connect, FAKE_REPLY, newSessionWithTurn } from "./helpers";
+
+// ADR 0040 D2, D6. LOCAL ONLY (playwright.config.ts), not in CI or verify. The web follows the system colour
+// scheme (styles.css); it has no toggle. Light and dark are set with emulateMedia. On the connect view, the
+// chat view and an open confirm dialog: the text and the controls show, the focus ring shows, axe has 0
+// serious and 0 critical violations, and the page has no CSP violation.
+
+const DELETE_TITLE = "Delete this session?";
+
+/** The page loads with the CSP listener of connect.spec.ts and helpers.ts, so a violation is recorded. */
+async function openConnect(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    (window as unknown as { __csp: string[] }).__csp = [];
+    document.addEventListener("securitypolicyviolation", (e) => {
+      (window as unknown as { __csp: string[] }).__csp.push(e.violatedDirective);
+    });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Connect" })).toBeVisible();
+}
+
+const cspViolations = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __csp: string[] }).__csp);
+
+/** True when the element has the focus, the browser shows the focus state, and the outline is 2 px or more. */
+async function ringShows(locator: Locator): Promise<boolean> {
+  return locator.evaluate((n) => {
+    const s = getComputedStyle(n);
+    return (
+      n === document.activeElement &&
+      n.matches(":focus-visible") &&
+      s.outlineStyle !== "none" &&
+      parseFloat(s.outlineWidth) >= 2
+    );
+  });
+}
+
+/**
+ * Gives the element the focus by keyboard. A click or a script focus does not always show the focus ring on a
+ * button, so Shift+Tab and Tab move the focus to the element the way a keyboard user does.
+ */
+async function focusByKeyboard(page: Page, locator: Locator): Promise<void> {
+  await locator.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+}
+
+/** The colour scheme that the test set is the one the page sees. */
+async function schemeIs(page: Page, scheme: "light" | "dark"): Promise<boolean> {
+  return page.evaluate((s) => matchMedia(`(prefers-color-scheme: ${s})`).matches, scheme);
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  test.describe(`${scheme} colour scheme`, () => {
+    test.use({ colorScheme: scheme });
+
+    test("connect view: text, field and button show, the focus ring shows, axe is clean, no CSP violation", async ({
+      page,
+    }) => {
+      await openConnect(page);
+      expect(await schemeIs(page, scheme)).toBe(true);
+      await expect(page.getByRole("heading", { name: "Connect" })).toBeVisible();
+      const field = page.getByLabel("Access token");
+      await expect(field).toBeVisible();
+      const button = page.getByRole("button", { name: "Connect", exact: true });
+      await expect(button).toBeVisible();
+      await field.focus();
+      expect(await ringShows(field)).toBe(true);
+      expect(await blockingViolations(page)).toEqual([]);
+      expect(await cspViolations(page)).toEqual([]);
+    });
+
+    test("chat view: text and controls show, the focus ring shows, axe is clean, no CSP violation", async ({
+      page,
+    }) => {
+      await connect(page);
+      await newSessionWithTurn(page, "theme check");
+      expect(await schemeIs(page, scheme)).toBe(true);
+      await expect(page.getByRole("log", { name: "Timeline" })).toContainText(FAKE_REPLY);
+      await expect(page.getByLabel("Message")).toBeVisible();
+      const newSession = page.getByRole("button", { name: "New session", exact: true });
+      await expect(newSession).toBeVisible();
+      await focusByKeyboard(page, newSession);
+      expect(await ringShows(newSession)).toBe(true);
+      expect(await blockingViolations(page)).toEqual([]);
+      expect(await cspViolations(page)).toEqual([]);
+    });
+
+    test("open confirm dialog: text and controls show, the focus ring shows, axe is clean, no CSP violation", async ({
+      page,
+    }) => {
+      await connect(page);
+      await newSessionWithTurn(page, "theme dialog");
+      await page.getByRole("button", { name: "Delete session", exact: true }).click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByText(DELETE_TITLE)).toBeVisible();
+      const no = dialog.getByRole("button", { name: "No", exact: true });
+      const yes = dialog.getByRole("button", { name: "Yes", exact: true });
+      await expect(no).toBeVisible();
+      await expect(yes).toBeVisible();
+      await focusByKeyboard(page, no);
+      expect(await ringShows(no)).toBe(true);
+      expect(await blockingViolations(page)).toEqual([]);
+      expect(await cspViolations(page)).toEqual([]);
+    });
+  });
+}

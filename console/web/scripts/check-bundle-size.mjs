@@ -1,0 +1,73 @@
+// Bundle-size budget for console/web (ADR 0040 D2, Well-Architected Performance). The budget is the gzip
+// bytes of the shipped JS and CSS under dist/. Excluded: dist/tt-allow.js (the Trusted Types policy, ADR 0040 D6)
+// and the probe pages (CONSOLE_WEB_PROBE=1 builds, used by e2e only).
+// How the budgets were chosen: the build of 2026-12-15 measured JS 52.39 KB and CSS 3.50 KB gzip (this script, KB = 1024 bytes). Each budget is
+// that size plus about 20 percent, rounded up to 0.5 KB. Raise a budget only with a reason written in the PR.
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { gzipSync } from "node:zlib";
+
+export const JS_BUDGET_BYTES = 64512; // 63 KB
+export const CSS_BUDGET_BYTES = 4608; // 4.5 KB
+
+/** True when a file under dist/ is part of the shipped app (not the policy script, not a probe page). */
+export function isShipped(relPath) {
+  const posix = relPath.split(path.sep).join("/");
+  const name = path.posix.basename(posix);
+  if (posix.startsWith("e2e/")) return false;
+  if (name === "tt-allow.js" || name.startsWith("probe-")) return false;
+  return name.endsWith(".js") || name.endsWith(".css");
+}
+
+/** Gzip size of every shipped JS and CSS file, as [{ file, kind, bytes }], sorted by file name. */
+export function collectSizes(distDir) {
+  const out = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir)) {
+      const full = path.join(dir, entry);
+      if (statSync(full).isDirectory()) {
+        walk(full);
+        continue;
+      }
+      const rel = path.relative(distDir, full);
+      if (!isShipped(rel)) continue;
+      const kind = rel.endsWith(".css") ? "css" : "js";
+      out.push({ file: rel.split(path.sep).join("/"), kind, bytes: gzipSync(readFileSync(full)).length });
+    }
+  };
+  walk(distDir);
+  return out.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
+}
+
+/** The problems with the sizes against the budgets. An empty list passes. */
+export function checkBudget(sizes, budgets = { js: JS_BUDGET_BYTES, css: CSS_BUDGET_BYTES }) {
+  const totals = { js: 0, css: 0 };
+  for (const s of sizes) totals[s.kind] += s.bytes;
+  const problems = [];
+  if (!sizes.some((s) => s.kind === "js")) problems.push("no JS found in dist");
+  if (!sizes.some((s) => s.kind === "css")) problems.push("no CSS found in dist");
+  for (const kind of ["js", "css"]) {
+    if (totals[kind] > budgets[kind]) {
+      problems.push(`${kind.toUpperCase()} gzip ${(totals[kind] / 1024).toFixed(1)} KB is over the ${(budgets[kind] / 1024).toFixed(1)} KB budget`);
+    }
+  }
+  return problems;
+}
+
+if (import.meta.main) {
+  const dist = path.resolve(import.meta.dirname, "..", "dist");
+  const sizes = collectSizes(dist);
+  for (const s of sizes) console.log(`  ${s.file}  ${(s.bytes / 1024).toFixed(2)} KB gzip`);
+  const js = sizes.filter((s) => s.kind === "js").reduce((n, s) => n + s.bytes, 0);
+  const css = sizes.filter((s) => s.kind === "css").reduce((n, s) => n + s.bytes, 0);
+  console.log(
+    `JS gzip ${(js / 1024).toFixed(2)} KB, budget ${(JS_BUDGET_BYTES / 1024).toFixed(1)} KB; ` +
+      `CSS gzip ${(css / 1024).toFixed(2)} KB, budget ${(CSS_BUDGET_BYTES / 1024).toFixed(1)} KB`,
+  );
+  const problems = checkBudget(sizes);
+  if (problems.length > 0) {
+    for (const p of problems) console.error(`bundle budget: ${p}`);
+    process.exit(1);
+  }
+  console.log("bundle budget: ok");
+}
