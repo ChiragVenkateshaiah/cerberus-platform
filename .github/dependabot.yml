@@ -57,8 +57,11 @@ updates:
       actions-all:
         patterns: ["*"]
   # 21.10d (ADR 0038 D8): the base image digests in console/Dockerfile. `default-days` cooldown is
-  # documented for docker; the semver cooldown keys are not (checked 2026-12-13). A new Node major
-  # or Python minor is a choice of its own (.nvmrc, engines, CI), so those are not proposed.
+  # documented for docker; the semver cooldown keys are not (checked 2026-12-13). A new Bun major
+  # or minor is a choice of its own (bun.lock, the Bun pin in CI), so those are not proposed
+  # (21.19 PR B, ADR 0040 D8). A Bun patch bump moves the pin in three places together:
+  # console/Dockerfile (digest and tag comment), .github/workflows/console-bun.yml (bun-version in
+  # both jobs) and @types/bun in console/package.json. A new Python minor is a choice of its own too.
   - package-ecosystem: "docker"
     directory: "/console"
     schedule:
@@ -66,8 +69,8 @@ updates:
     cooldown:
       default-days: 7
     ignore:
-      - dependency-name: "node"
-        update-types: ["version-update:semver-major"]
+      - dependency-name: "oven/bun"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: "python"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:

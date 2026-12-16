@@ -25,6 +25,8 @@ To build only, run `make web-build`. It runs the build and the bundle budget.
   or submit data, and APIs that could keep or show the token.
 - Kobalte is pinned to exact version 0.13.15 in `package.json`. Dialogs and lists use Kobalte. The timeline is our own code.
 - The Bun install runs with `--frozen-lockfile --ignore-scripts`, and `trustedDependencies` is empty (ADR 0040 D5).
+- A Bun patch bump moves the pin in three places together: `console/Dockerfile` (the digest and the tag
+  comment), `.github/workflows/console-bun.yml` (`bun-version` in both jobs) and `@types/bun` in `console/package.json`.
 
 ## Tests
 
@@ -108,14 +110,14 @@ The CSP, Trusted Types and code review are the real controls. The scan cannot se
 
 ADR 0040 D7 removes `console/app`. Each item below is checked against the repo. Remove or change each one in the 21.19 PR.
 
-- `console/Dockerfile`: stage 1 builds `console/app` (`WORKDIR /src/console/app`), and `COPY --from=build` takes `console/app/dist/`.
-- `console/Dockerfile.dockerignore`: the `!console/app/...` allow-list lines.
-- `console/docker_smoke.sh`: line 61 checks `"frontend":"dist"`. The image must ship the web build.
+- `console/Dockerfile`: DONE in 21.19 PR B. Stage 1 is the Bun image and builds `console/web`; `COPY --from=build` takes `console/web/dist/`.
+- `console/Dockerfile.dockerignore`: DONE in 21.19 PR B. The allow-list names the web build inputs only.
+- `console/docker_smoke.sh`: DONE in 21.19 PR B. It checks `"frontend":"dist"`, the investigator flag, `tt-allow.js` and the Trusted Types CSP. The image ships the web build.
 - `make app-docker-smoke` (`Makefile`) and the `console-image` job in `code-ci.yml` (line 380). Only the frontend step changes.
-- `console/cerberus_app/server.py`: `DIST` (line 63), `FRONTENDS` (line 65), the default `--frontend app` (line 409), and the placeholder text at line 201 that names `console/app/dist`.
+- `console/cerberus_app/server.py`: DONE in 21.19 PR B for the default (`--frontend web`), the container refusal and the placeholder text. `DIST`, `FRONTENDS` and `--frontend app` stay until PR C.
 - `Makefile`: targets `app-install`, `app-test`, `app-build` and `app-e2e` (lines 105 to 118).
 - `.github/workflows/code-ci.yml`: jobs `console-app` (line 310) and `console-app-e2e` (line 434), and the comment at line 277.
-- `.github/dependabot.yml`: the npm entry for `/console/app` (lines 7 to 15), and the docker `node` ignore rule (lines 69 to 70).
+- `.github/dependabot.yml`: the docker `node` ignore rule is DONE in 21.19 PR B (now `oven/bun`). The npm entry for `/console/app` stays until PR C.
 - `.github/workflows/code-ci.yml`, `console-image` job, step "did the image or its test change?": the filter matches all of `console/`. Review it. No path is named for `console/app`.
 - `console/app/scripts/gen_hostile_fixture.py`: DONE in 21.19 PR A (now `console/tests/gen_hostile_fixture.py`, with a drift test). ADR 0040 (line 204) still names the old path: historical.
 - Threat-model PR #312: ADR 0040 (line 274) says its paths cite `console/app`. The PR is not in the repo, so its paths are unverified here.

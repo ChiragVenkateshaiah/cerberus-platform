@@ -3,7 +3,8 @@
     python -m cerberus_app [--port 8765]      (make app)
     python -m cerberus_app --container        (inside the container image only)
     python -m cerberus_app --investigator     (make app-investigator)
-    python -m cerberus_app --frontend web     (make app-web; console/web/dist, not the container)
+    python -m cerberus_app --frontend app     (outside the container only; console/app/dist,
+                                              until 21.19 PR C)
 
 Read only, except with `--investigator` (ADR 0039, step 21.11a): that flag adds the token-checked
 /api/inv/ routes of console/cerberus_investigator, POST included; every other route stays GET only,
@@ -21,11 +22,12 @@ Layers, outside in:
                       static files.
   /api/inv/*          only with --investigator: cerberus_investigator, inside the same Guard.
 
-Frontend contract: the built app lives in console/app/dist. Its index.html may hold the literal
-`__CSP_NONCE__` (for example `<meta name="csp-nonce" content="__CSP_NONCE__">`); the server
-replaces every occurrence with the nonce of that response. The same nonce is in the
-`style-src` of the CSP header. A page without the placeholder is served unchanged. With no
-dist, the server generates a small placeholder page.
+Frontend contract: the built app lives in console/web/dist (the default, ADR 0040 D8). Its
+index.html may hold the literal `__CSP_NONCE__` (for example
+`<meta name="csp-nonce" content="__CSP_NONCE__">`); the server replaces every occurrence with
+the nonce of that response. The same nonce is in the `style-src` of the CSP header. A page
+without the placeholder is served unchanged. With no dist, the server generates a small
+placeholder page.
 
 On an unhandled error Starlette sends the fixed 500 body and re-raises, so uvicorn may print a
 traceback to local stderr only, never into a body.
@@ -198,7 +200,7 @@ body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding
 </head>
 <body>
 <h1>Cerberus local app</h1>
-<p>The server is running on recorded data. The frontend is not built yet (console/app/dist).</p>
+<p>The server is running on recorded data. The frontend is not built yet (console/web/dist).</p>
 <p>Read-only endpoints: /api/health, /api/runs, /api/runs/{id}, /api/replay/{id}, /api/security.</p>
 </body>
 </html>
@@ -363,15 +365,15 @@ def _container_refusal(args: argparse.Namespace, env) -> str | None:
         return "live mode is not allowed in container mode."
     if args.investigator:
         return "the investigator is not allowed in container mode."
-    if args.frontend == "web":
-        return "the web frontend is not in the container image."
+    if args.frontend == "app":
+        return "the app frontend is not in the container image."
     if any(name.startswith(REFUSED_AWS_PREFIX) for name in env):
         return "container mode does not start when an AWS environment variable is set."
     return None
 
 
 def _frontend_dir(choice: str) -> Path:
-    """The dist folder of a fixed frontend choice (ADR 0040 D8; app stays the default)."""
+    """The dist folder of a fixed frontend choice (ADR 0040 D8; web is the default)."""
     return WEB_DIST if choice == "web" else DIST
 
 
@@ -408,8 +410,8 @@ def main(argv: list[str], environ=None) -> int:
     )
     parser.add_argument(
         "--frontend",
-        default="app",
-        help="app (console/app/dist, default) or web (console/web/dist, make app-web)",
+        default="web",
+        help="web (console/web/dist, default) or app (console/app/dist, outside the container)",
     )
     args = parser.parse_args(argv)
     if args.frontend not in FRONTENDS:  # fixed text: the value is not echoed

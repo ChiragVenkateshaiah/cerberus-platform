@@ -41,7 +41,7 @@ fi
 
 docker run -d --name "$name" --network "$APP_NETWORK" -p 127.0.0.1:8765:8765 \
   "${run_flags[@]}" "$APP_IMAGE" >/dev/null ||
-  fail "the container did not start (is something else on port 8765?)"
+  fail "port 8765 may be in use by another process; the container did not start"
 
 health=""
 for _ in $(seq 1 60); do
@@ -59,7 +59,8 @@ ok "published on 127.0.0.1 only"
 [ "$(status "$url/api/health")" = 200 ] || fail "health with the right Host is not 200"
 grep -q '"mode":"recorded"' "$work/body" || fail "health does not say mode recorded"
 grep -q '"frontend":"dist"' "$work/body" || fail "the built frontend is not in the image"
-ok "health: 200, mode recorded, built frontend"
+grep -q '"investigator":false' "$work/body" || fail "the investigator is on in the image"
+ok "health: 200, mode recorded, built frontend, investigator off"
 
 for path in /api/runs /api/security /api/replay/w01; do
   [ "$(status "$url$path")" = 200 ] || fail "$path is not 200"
@@ -77,9 +78,15 @@ ok "foreign Origin: 403"
 [ "$(status "$url/")" = 200 ] || fail "the page is not 200"
 grep -qi "^content-security-policy:.*style-src 'self' 'nonce-" "$work/headers" ||
   fail "no CSP with a nonce"
+grep -qi "^content-security-policy:.*require-trusted-types-for 'script'" "$work/headers" ||
+  fail "no Trusted Types directive in the CSP"
 grep -qi '^x-content-type-options: nosniff' "$work/headers" || fail "no nosniff header"
 grep -q '__CSP_NONCE__' "$work/body" && fail "the nonce placeholder is still in the page"
-ok "CSP with a nonce, and nosniff"
+grep -q '/assets/' "$work/body" || fail "the page does not reference the web build assets"
+ok "CSP with a nonce and Trusted Types, nosniff, the web build page"
+
+[ "$(status "$url/tt-allow.js")" = 200 ] || fail "the Trusted Types policy file is not 200"
+ok "tt-allow.js: 200"
 
 [ "$(docker exec "$name" id -u)" = 10001 ] || fail "the process is not uid 10001"
 [ "$(docker exec "$name" id -g)" = 10001 ] || fail "the process is not gid 10001"
@@ -117,5 +124,6 @@ expect_refusal "-e AWS_PROFILE" -e AWS_PROFILE=smoke-canary "$APP_IMAGE"
 expect_refusal "-e AWS_CONTAINER_CREDENTIALS_FULL_URI" -e AWS_CONTAINER_CREDENTIALS_FULL_URI= "$APP_IMAGE"
 expect_refusal "--live" "$APP_IMAGE" --live
 expect_refusal "--port" "$APP_IMAGE" --port 9000
+expect_refusal "--investigator" "$APP_IMAGE" --investigator
 
 echo "smoke: all checks passed"

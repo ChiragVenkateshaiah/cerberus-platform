@@ -6,14 +6,22 @@
 # Base images are pinned by digest (multi-platform index digest); the tag is in the comment.
 # Dependabot (/console, docker) proposes new digests.
 
-# Stage 1: build the React app. Nothing from this stage but dist/ reaches the final image.
-# node:24-bookworm-slim
-FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS build
-WORKDIR /src/console/app
-COPY console/app/package.json console/app/package-lock.json console/app/.npmrc ./
-RUN npm ci --ignore-scripts
-COPY console/app/ ./
-RUN npm run build
+# Stage 1: build the web app (console/web, ADR 0040) with Bun. Nothing from this stage but dist/
+# reaches the final image.
+# oven/bun:1.4.4-slim
+FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4 AS build
+WORKDIR /src/console
+# A frozen install needs the root, every workspace member (client-core, tui, web) and the lockfile.
+COPY console/package.json console/bun.lock console/bunfig.toml console/tsconfig.base.json ./
+COPY console/client-core/package.json client-core/package.json
+COPY console/client-core/tsconfig.json client-core/tsconfig.json
+COPY console/client-core/src/ client-core/src/
+COPY console/tui/package.json tui/package.json
+COPY console/web/package.json web/package.json
+RUN bun install --frozen-lockfile --ignore-scripts
+COPY console/web/ web/
+WORKDIR /src/console/web
+RUN bun run build && bun run check-bundle
 
 # Stage 2: the runtime. No ARG here, no ENV that holds a secret, no VOLUME.
 # python:3.12-slim-bookworm
@@ -30,7 +38,7 @@ COPY console/cerberus_app/ console/cerberus_app/
 COPY console/cerberus_console/ console/cerberus_console/
 COPY console/cerberus_landing/ console/cerberus_landing/
 COPY observability/showcase/explorer.json observability/showcase/security.json observability/showcase/
-COPY --from=build /src/console/app/dist/ console/app/dist/
+COPY --from=build /src/console/web/dist/ console/web/dist/
 # Read for everyone, write for nobody but root, whatever the umask of the build host was.
 RUN chmod -R u=rwX,go=rX /app
 
