@@ -3,6 +3,7 @@
 // and is hidden when another screen shows, so its token and chat survive navigation.
 import { Show } from "solid-js";
 import { ConnectView } from "./connect";
+import { ReplayScreen } from "./replay-screen";
 import { createRoute, goTo, type Route } from "./route";
 import { SafeText } from "./safe";
 import { SecurityScreen } from "./security-screen";
@@ -46,9 +47,7 @@ export function Shell() {
       </header>
       <main id="main" class="min-h-0 flex-1 overflow-y-auto">
         <Show when={screen() === "replay"}>
-          <div class="mx-auto max-w-4xl p-4">
-            <StateCard tone="empty" heading="Replay: coming next" body="This screen is built in a later step." />
-          </div>
+          <ReplayScreen route={route} />
         </Show>
         <Show when={screen() === "runs"}>
           <div class="mx-auto max-w-4xl p-4">

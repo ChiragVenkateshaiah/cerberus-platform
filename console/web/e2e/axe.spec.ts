@@ -70,3 +70,56 @@ for (const viewport of VIEWPORTS) {
     });
   });
 }
+
+// The Replay screen (ADR 0040 D2): the hero, the library, the player with a cited cell and an open tool card, the
+// unsupported number, the stopped notice and the not-found notice, at both widths and both colour schemes. The same
+// gate: 0 serious and 0 critical violations, and no rule is disabled.
+for (const viewport of VIEWPORTS) {
+  for (const scheme of ["light", "dark"] as const) {
+    test.describe(`replay at ${viewport.name}, ${scheme}`, () => {
+      test.use({ colorScheme: scheme });
+      test.beforeEach(async ({ page }) => {
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      });
+
+      test("hero has no serious or critical violation", async ({ page }) => {
+        await page.goto("/#/replay");
+        await expect(page.getByRole("button", { name: "Replay an incident" })).toBeVisible();
+        expect(await blockingViolations(page)).toEqual([]);
+      });
+
+      test("library has no serious or critical violation", async ({ page }) => {
+        await page.goto("/#/replay");
+        if (viewport.width < 768) await page.getByRole("group", { name: "Console views" }).getByRole("button", { name: "Windows", exact: true }).click();
+        await expect(page.getByRole("button", { name: /^w08/ })).toBeVisible();
+        expect(await blockingViolations(page)).toEqual([]);
+      });
+
+      test("player with a cited cell and an open tool card has no serious or critical violation", async ({ page }) => {
+        await page.goto("/#/replay/w01");
+        await page.getByRole("group", { name: "Replay controls" }).getByRole("button", { name: "Show all", exact: true }).click();
+        await page.getByRole("button", { name: /^t1 window_overview/ }).click();
+        await page.getByRole("button", { name: "Show evidence t1 for number 1", exact: true }).click();
+        await expect(page.getByTestId("evidence")).toBeVisible();
+        expect(await blockingViolations(page)).toEqual([]);
+      });
+
+      test("unsupported number and stopped notice have no serious or critical violation", async ({ page }) => {
+        await page.goto("/#/replay/w07");
+        await page.getByRole("group", { name: "Replay controls" }).getByRole("button", { name: "Show all", exact: true }).click();
+        await expect(page.locator("[data-unsupported]")).toBeVisible();
+        expect(await blockingViolations(page)).toEqual([]);
+        await page.goto("/#/replay/w04");
+        await page.getByRole("group", { name: "Replay controls" }).getByRole("button", { name: "Show all", exact: true }).click();
+        await expect(page.getByRole("group", { name: "Stopped window" })).toBeVisible();
+        expect(await blockingViolations(page)).toEqual([]);
+      });
+
+      test("not-found notice has no serious or critical violation", async ({ page }) => {
+        await page.goto("/#/replay/w99");
+        await expect(page.getByText("That window is not in the loaded list.")).toBeVisible();
+        expect(await blockingViolations(page)).toEqual([]);
+      });
+    });
+  }
+}

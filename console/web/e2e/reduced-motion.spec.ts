@@ -66,3 +66,33 @@ test("open sessions panel: no animation and no transition", async ({ page }) => 
   await expect(page.getByRole("dialog", { name: "Sessions" })).toBeVisible();
   expect(await runningMotion(page)).toEqual([]);
 });
+
+test("replay library: no animation and no transition", async ({ page }) => {
+  await page.goto("/#/replay");
+  await expect(page.getByRole("button", { name: /^w08/ })).toBeVisible();
+  expect(await runningMotion(page)).toEqual([]);
+});
+
+test("replay player with every item and an open tool card: no animation and no transition", async ({ page }) => {
+  // Under reduced motion every item shows at once, so Show all is disabled: no click on it here.
+  await page.goto("/#/replay/w01");
+  await expect(page.getByTestId("thread").locator("> *")).toHaveCount(4);
+  await page.getByRole("button", { name: /^t1 window_overview/ }).click();
+  await expect(page.getByRole("button", { name: /^t1 window_overview/ })).toHaveAttribute("aria-expanded", "true");
+  expect(await runningMotion(page)).toEqual([]);
+});
+
+// Reduced motion (ADR 0040 D2): every item shows at once, the note shows, Play is disabled, and no timer runs.
+test("replay under reduced motion: every item at once, Play disabled, no timer", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-16T12:00:00Z") });
+  await page.goto("/#/replay/w01");
+  const items = page.getByTestId("thread").locator("> *");
+  await expect(items).toHaveCount(4);
+  await page.clock.pauseAt(new Date("2026-12-16T13:00:00Z"));
+  await expect(page.getByRole("group", { name: "Replay controls" }).getByRole("button", { name: "Play", exact: true })).toBeDisabled();
+  await expect(page.getByText("Reduced motion is on: every item is shown at once.")).toBeVisible();
+  await expect(page.getByTestId("live")).toHaveText("All 4 items shown.");
+  await page.clock.runFor(3000);
+  await expect(items).toHaveCount(4);
+  expect(await runningMotion(page)).toEqual([]);
+});
