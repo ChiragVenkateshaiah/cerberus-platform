@@ -51,3 +51,11 @@ the repo yet; `bun pm untrusted` must show 0.
 - No IME (input method) test.
 - No mouse-focus test: the focus ring after a click is not checked.
 - The history "more" row has no browser test.
+
+## Known gaps of the scan
+
+The source scan (`src/source-scan.test.ts`) is a tripwire for honest mistakes. It is not a barrier.
+The CSP, Trusted Types and code review are the real controls. The scan cannot see:
+
+- Indirect access through a computed property name, such as `window["loc" + "ation"]`.
+- A getter chain built at runtime, where a banned object is read through a value the scan does not name.

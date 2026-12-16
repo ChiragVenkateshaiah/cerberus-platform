@@ -17,7 +17,7 @@ for (const viewport of VIEWPORTS) {
     });
 
     test("connect view has no serious or critical violation", async ({ page }) => {
-      await page.goto("/");
+      await page.goto("/#/investigator");
       await expect(page.getByRole("heading", { name: "Connect" })).toBeVisible();
       expect(await blockingViolations(page)).toEqual([]);
     });
@@ -55,7 +55,7 @@ for (const viewport of VIEWPORTS) {
     test("AWS view open has no serious or critical violation", async ({ page }) => {
       await mockAws(page);
       await connect(page);
-      await page.getByRole("button", { name: "Runs", exact: true }).click();
+      await page.getByRole("main").getByRole("button", { name: "Runs", exact: true }).click();
       await expect(page.getByRole("dialog", { name: "Runs" })).toBeVisible();
       expect(await blockingViolations(page)).toEqual([]);
     });

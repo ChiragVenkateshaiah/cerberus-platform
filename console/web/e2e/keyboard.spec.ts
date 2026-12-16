@@ -553,7 +553,7 @@ test.describe("AWS view", () => {
 
   test("open: Runs shows the recorded label, and Close has the focus", async ({ page }) => {
     const calls = await mockAws(page);
-    await page.getByRole("button", { name: "Runs", exact: true }).click();
+    await page.getByRole("main").getByRole("button", { name: "Runs", exact: true }).click();
     const panel = page.getByRole("dialog", { name: "Runs" });
     await expect(panel).toBeVisible();
     await expect(panel).toContainText("recorded");
@@ -570,7 +570,7 @@ test.describe("AWS view", () => {
 
   test("focus trapped: Tab and Shift+Tab stay inside the panel", async ({ page }) => {
     await mockAws(page);
-    await page.getByRole("button", { name: "Runs", exact: true }).click();
+    await page.getByRole("main").getByRole("button", { name: "Runs", exact: true }).click();
     // Close has the focus after the open; the first Tab starts from there.
     await expect(close(page)).toBeFocused();
     for (let i = 0; i < 4; i += 1) {
@@ -585,7 +585,7 @@ test.describe("AWS view", () => {
 
   test("ArrowDown and ArrowUp scroll the text by one step", async ({ page }) => {
     await mockAws(page);
-    await page.getByRole("button", { name: "Runs", exact: true }).click();
+    await page.getByRole("main").getByRole("button", { name: "Runs", exact: true }).click();
     await expect(region(page)).toBeVisible();
     await expect(close(page)).toBeFocused();
     await page.keyboard.press("Shift+Tab");
@@ -599,7 +599,7 @@ test.describe("AWS view", () => {
 
   test("PageDown and PageUp scroll by one page", async ({ page }) => {
     await mockAws(page);
-    await page.getByRole("button", { name: "Runs", exact: true }).click();
+    await page.getByRole("main").getByRole("button", { name: "Runs", exact: true }).click();
     await expect(close(page)).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await expect(region(page)).toBeFocused();
@@ -611,7 +611,7 @@ test.describe("AWS view", () => {
 
   test("Home and End jump to the top and the bottom of the text", async ({ page }) => {
     await mockAws(page);
-    await page.getByRole("button", { name: "Runs", exact: true }).click();
+    await page.getByRole("main").getByRole("button", { name: "Runs", exact: true }).click();
     await expect(close(page)).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await expect(region(page)).toBeFocused();
@@ -623,7 +623,7 @@ test.describe("AWS view", () => {
 
   test("Enter on Close closes the panel, and focus returns to Runs", async ({ page }) => {
     await mockAws(page);
-    const opener = page.getByRole("button", { name: "Runs", exact: true });
+    const opener = page.getByRole("main").getByRole("button", { name: "Runs", exact: true });
     await opener.click();
     await expect(close(page)).toBeFocused();
     await page.keyboard.press("Enter");
@@ -633,7 +633,7 @@ test.describe("AWS view", () => {
 
   test("Escape closes the panel, and focus returns to Runs", async ({ page }) => {
     await mockAws(page);
-    const opener = page.getByRole("button", { name: "Runs", exact: true });
+    const opener = page.getByRole("main").getByRole("button", { name: "Runs", exact: true });
     await opener.click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Runs" })).toHaveCount(0);
@@ -643,7 +643,7 @@ test.describe("AWS view", () => {
   test("visible focus: Close has a 2px outline when focused", async ({ page }) => {
     await mockAws(page);
     // Opened by the keyboard, so the focus ring is the keyboard one.
-    await page.getByRole("button", { name: "Runs", exact: true }).focus();
+    await page.getByRole("main").getByRole("button", { name: "Runs", exact: true }).focus();
     await page.keyboard.press("Enter");
     await expect(close(page)).toBeFocused();
     expect(await outlineOf(close(page))).toBe("2px");
@@ -651,7 +651,7 @@ test.describe("AWS view", () => {
 
   test("typing and paste while open do not reach the composer", async ({ page }) => {
     await mockAws(page);
-    await page.getByRole("button", { name: "Runs", exact: true }).click();
+    await page.getByRole("main").getByRole("button", { name: "Runs", exact: true }).click();
     await expectComposerUntouched(page);
     await page.keyboard.press("Escape");
     await expect(page.getByLabel("Message")).toHaveValue("");
@@ -663,7 +663,7 @@ test.describe("AWS view", () => {
 
   test("a late AWS reply never stacks on the open Status confirm", async ({ page }) => {
     const release = await holdRuns(page);
-    await page.getByRole("button", { name: "Runs", exact: true }).click();
+    await page.getByRole("main").getByRole("button", { name: "Runs", exact: true }).click();
     await page.getByRole("button", { name: "Status", exact: true }).click();
     await expect(page.getByRole("alertdialog", { name: LIVE_TITLE })).toBeVisible();
     release();
@@ -675,7 +675,7 @@ test.describe("AWS view", () => {
 
   test("Escape discards a pending AWS read, and no dialog opens after it", async ({ page }) => {
     const release = await holdRuns(page);
-    await page.getByRole("button", { name: "Runs", exact: true }).click();
+    await page.getByRole("main").getByRole("button", { name: "Runs", exact: true }).click();
     await page.keyboard.press("Escape");
     release();
     await page.waitForTimeout(300);
@@ -684,7 +684,7 @@ test.describe("AWS view", () => {
 
   test("the Escape that closes a confirm does not discard a pending AWS read", async ({ page }) => {
     const release = await holdRuns(page);
-    await page.getByRole("button", { name: "Runs", exact: true }).click();
+    await page.getByRole("main").getByRole("button", { name: "Runs", exact: true }).click();
     await page.getByRole("button", { name: "Status", exact: true }).click();
     await expect(page.getByRole("alertdialog", { name: LIVE_TITLE })).toBeVisible();
     await page.keyboard.press("Escape");

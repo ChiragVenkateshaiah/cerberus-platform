@@ -29,7 +29,7 @@ export async function connect(page: Page): Promise<void> {
       (window as unknown as { __csp: string[] }).__csp.push(e.violatedDirective);
     });
   });
-  await page.goto("/");
+  await page.goto("/#/investigator");
   await expect(page.getByRole("heading", { name: "Connect" })).toBeVisible();
   const token = readFileSync(TOKEN_FILE, "utf8").trim();
   const input = page.getByLabel("Access token");

@@ -30,7 +30,7 @@ test("the browser reports the reduced-motion preference", async ({ page }) => {
 });
 
 test("connect view: no animation and no transition", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/#/investigator");
   await expect(page.getByRole("heading", { name: "Connect" })).toBeVisible();
   expect(await runningMotion(page)).toEqual([]);
 });
@@ -54,7 +54,7 @@ test("open confirm dialog: no animation and no transition", async ({ page }) => 
 test("open AWS view: no animation and no transition", async ({ page }) => {
   await mockAws(page);
   await connect(page);
-  await page.getByRole("button", { name: "Runs", exact: true }).click();
+  await page.getByRole("main").getByRole("button", { name: "Runs", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Runs" })).toBeVisible();
   expect(await runningMotion(page)).toEqual([]);
 });

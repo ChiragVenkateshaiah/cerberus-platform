@@ -112,7 +112,7 @@ export function AwsPanel(props: AwsPanelProps) {
                   <Dialog.CloseButton
                     ref={(el) => (close = el)}
                     aria-label="Close"
-                    class={`rounded border px-3 py-1 ${FOCUS}`}
+                    class={`rounded border px-3 py-1 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
                   >
                     Close
                   </Dialog.CloseButton>

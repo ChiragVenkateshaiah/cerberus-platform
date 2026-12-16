@@ -63,8 +63,48 @@ const RULES: { rule: string; re: RegExp; skipIn?: string[] }[] = [
   { rule: "sessionStorage", re: /\bsessionStorage\b/ },
   { rule: "indexedDB", re: /\bindexedDB\b/ },
   { rule: "document.cookie", re: /\bdocument\s*\.\s*cookie\b/ },
-  // Only location.origin is read (the page origin for the API base URL). Any other use is banned.
-  { rule: "location", re: /\blocation\b(?!\s*\.\s*origin\b)/ },
+  // The bare browser global `location` is banned, except `location.origin`. A property named `location`
+  // is banned by the "location property" rule below. route.ts is the one file that reads and writes the
+  // hash (location.hash). Its other members are checked by a test below, so these bare rules skip it.
+  // The bare name is the browser global. A name after a dot is a data field (f.location), so it is not
+  // banned here. A key (`location: string`) is not banned either, unless a `?` or `:` comes before it:
+  // that is a ternary branch (`ok ? location : x`), and it stays banned.
+  {
+    rule: "location",
+    re: /(?<![\w$.])location\b(?!\s*\.\s*origin\b)(?!\s*\??\s*:)|(?<=[?:]\s*)(?<![\w$.])location\b(?!\s*\.\s*origin\b)/,
+    skipIn: ["route.ts"],
+  },
+  // The browser's location object, read through a browser global (`window.location`, `window?.location`).
+  {
+    rule: "location of a browser global",
+    re: /\b(?:window|document|self|globalThis|top|parent|frames)\s*\??\.\s*location\b(?!\s*\.\s*origin\b)/,
+    skipIn: ["route.ts"],
+  },
+  // A destructuring pattern with `location` in it, taken from a browser global (`{ location: l } = window`).
+  { rule: "location destructured from a browser global", re: /\{[^{}]*\blocation\b[^{}]*\}\s*=\s*(?:window|document|self|globalThis|top|parent|frames)\b/ },
+  // Any property read named `location`: `x.location`, `x?.location`, `(x).location`, `x!.location`, `x as T).location`,
+  // `x /*c*/ .location`. Only the data fields in lib/security.ts and test/data.ts may use the name. The hash
+  // is the one exception, and only route.ts may read it (next rule).
+  {
+    rule: "location property",
+    re: /\.\s*location\b(?!\s*\.\s*hash\b)/,
+    skipIn: ["lib/security.ts", "test/data.ts"],
+  },
+  // `.location.hash` is read and written by route.ts alone. Every other file, including lib/security.ts, is checked.
+  {
+    rule: "location.hash outside route.ts",
+    re: /\.\s*location\b\s*\.\s*hash\b/,
+    skipIn: ["route.ts"],
+  },
+  // The browser's history, read through a global. The history can be changed only through pushState or
+  // replaceState, and those are banned in every file (the next rule). A bare `history.` is banned above.
+  { rule: "history of a browser global", re: /\b(?:window|self|globalThis|top|parent|frames)\s*\??\.\s*history\b/ },
+  { rule: "pushState or replaceState", re: /\b(?:pushState|replaceState)\b/ },
+  // Other ways to reach a window or a document from an element or an event: the location is then one dot away.
+  { rule: "defaultView", re: /\.\s*defaultView\b/ },
+  { rule: "ownerDocument", re: /\.\s*ownerDocument\b/ },
+  { rule: "contentWindow", re: /\.\s*contentWindow\b/ },
+  { rule: "contentDocument", re: /\.\s*contentDocument\b/ },
   { rule: "history.", re: /\bhistory\s*\./ },
   // Ways to send the token out: a beacon, a new window, a message, a referrer, a socket or a request.
   { rule: "sendBeacon", re: /\bsendBeacon\b/ },
@@ -193,6 +233,53 @@ test("the scan catches each banned pattern in a bad sample", () => {
     ["screen.ts", `window.location = url;`, "location"],
     ["screen.ts", `location.hash = "x";`, "location"],
     ["screen.ts", `location\n  .hash = "x";`, "location"],
+    ["screen.ts", `location = "x";`, "location"],
+    ["screen.ts", `const h = ok ? location : null;`, "location"],
+    ["screen.ts", `const h = ok ?\n  location : null;`, "location"],
+    ["screen.ts", `const h = { a: location };`, "location"],
+    ["screen.ts", `const x = { location };`, "location"],
+    ["screen.ts", `const x = {\n  location\n};`, "location"],
+    ["screen.ts", `const h = window.location.hash;`, "location"],
+    ["screen.ts", `const h = window.location.hash;`, "location of a browser global"],
+    // Every property named location is banned, in any file but the two data-field files.
+    ["screen.ts", `const h = window.location.href;`, "location property"],
+    ["screen.ts", `const o = window.location.origin;`, "location property"],
+    ["screen.ts", `const o = window\n  .location.origin;`, "location property"],
+    ["route.ts", `const h = window.location.href;`, "location property"],
+    ["screen.ts", `const h = this.location;`, "location property"],
+    ["screen.ts", `const h = f?.location;`, "location property"],
+    ["lib/security.ts", `const h = f.location.hash;`, "location.hash outside route.ts"],
+    ["test/data.ts", `const h = f.location.hash;`, "location.hash outside route.ts"],
+    // The probe lines from the review: each one must be a hit.
+    ["screen.ts", `(window).location.hash=1;`, "location"],
+    ["screen.ts", `window!.location.hash=1;`, "location"],
+    ["screen.ts", `(window as Window).location.hash=1;`, "location"],
+    ["screen.ts", `document.defaultView.location.hash=1;`, "defaultView"],
+    ["screen.ts", `const w=window; w.location.hash=1;`, "location"],
+    ["screen.ts", `e.view.location.hash=1;`, "location"],
+    ["screen.ts", `el.ownerDocument.location.hash=1;`, "ownerDocument"],
+    ["screen.ts", `this.location.hash=1;`, "location"],
+    ["screen.ts", `window /*c*/ .location.hash=1;`, "location"],
+    ["screen.ts", `window.history.pushState({}, "", "#x");`, "history of a browser global"],
+    ["screen.ts", `window.history.pushState({}, "", "#x");`, "pushState"],
+    ["screen.ts", `self.history.back();`, "history of a browser global"],
+    ["screen.ts", `globalThis.history.replaceState({}, "");`, "replaceState"],
+    ["screen.ts", `const w = frame.contentWindow;`, "contentWindow"],
+    ["screen.ts", `const d = frame.contentDocument;`, "contentDocument"],
+    ["screen.ts", `const h = window\n  .location.hash;`, "location of a browser global"],
+    ["screen.ts", `const h = window?.location.href;`, "location of a browser global"],
+    ["screen.ts", `const h = document.location.href;`, "location of a browser global"],
+    ["screen.ts", `const h = document\n  .location.href;`, "location of a browser global"],
+    ["screen.ts", `const h = self.location;`, "location of a browser global"],
+    ["screen.ts", `const h = globalThis.location;`, "location of a browser global"],
+    ["screen.ts", `const h = top.location;`, "location of a browser global"],
+    ["screen.ts", `const h = parent.location;`, "location of a browser global"],
+    ["screen.ts", `const h = frames.location;`, "location of a browser global"],
+    ["screen.ts", `const { location } = window;`, "location"],
+    ["screen.ts", `const { location } = window;`, "location destructured"],
+    ["screen.ts", `const { location: loc } = window;`, "location destructured"],
+    ["screen.ts", `({ location } = window);`, "location destructured"],
+    ["screen.ts", `const { location }\n  = window;`, "location destructured"],
     ["screen.ts", `history.pushState({}, "", "/");`, "history."],
     ["screen.ts", `navigator.sendBeacon(url, body);`, "sendBeacon"],
     ["screen.ts", `window.open(url);`, "window.open"],
@@ -242,8 +329,17 @@ test("the scan allows look-alike names, origin reads and excused data children",
     ["screen.tsx", `return <basement />;`],
     ["screen.tsx", `const next = { ...state, open: true };`],
     ["screen.tsx", `const parts = [...items];`],
-    ["screen.ts", `const origin = window.location.origin;`],
-    ["screen.ts", `const origin = window\n  .location.origin;`],
+    ["screen.ts", `const origin = location.origin;`],
+    ["lib/security.ts", `const x = f.location;`],
+    ["lib/security.ts", `const x = f\n  .location;`],
+    ["lib/security.ts", `const x = f?.location;`],
+    ["lib/security.ts", `const x = finding.location.path;`],
+    ["test/data.ts", `const x = f.location;`],
+    ["screen.ts", `interface Finding {\n  location: string;\n}`],
+    ["screen.ts", `interface Finding {\n  id?: string;\n  location?: string;\n}`],
+    ["lib/security.ts", `const x = { location: f.location };`],
+    ["lib/security.ts", `const x = {\n  id: 1,\n  location: f.location,\n};`],
+    ["screen.ts", `type T = { location?: string };`],
     ["screen.ts", `const x = relocation(1);`],
     ["screen.ts", `const x = locationName;`],
     ["screen.ts", `const x = evaluate(1);`],
@@ -272,4 +368,28 @@ test("the scan allows look-alike names, origin reads and excused data children",
   for (const [name, text] of ok) {
     expect(scanSource(name, text)).toEqual([]);
   }
+});
+
+test("the location exemption covers route.ts only, and the other rules still apply to it", () => {
+  const bad: [string, string, string][] = [
+    ["route.ts", `el.innerHTML = x;`, "innerHTML"],
+    ["route.ts", `eval(code);`, "eval"],
+    ["route.ts", `window.open(url);`, "window.open"],
+    ["route-view.ts", `window.location.hash = "#/runs";`, "location"],
+    ["screen.ts", `const h = window.location.hash;`, "location"],
+  ];
+  for (const [name, text, rule] of bad) {
+    expect(scanSource(name, text).some((h) => h.includes(rule))).toBe(true);
+  }
+  expect(scanSource("route.ts", `const h = window.location.hash;`)).toEqual([]);
+  expect(scanSource("route.ts", `window.location.hash = "#/runs";`)).toEqual([]);
+});
+
+test("route.ts uses no other location member and no history or state API", () => {
+  const text = readFileSync(join(SRC, "route.ts"), "utf8");
+  const other = [...text.matchAll(/\blocation\b(?!\s*\.\s*hash\b)/g)];
+  expect(other.map((m) => m.index)).toEqual([]);
+  expect(text).not.toMatch(/\bhistory\s*\./);
+  expect(text).not.toMatch(/\bpushState\b/);
+  expect(text).not.toMatch(/\breplaceState\b/);
 });

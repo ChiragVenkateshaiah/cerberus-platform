@@ -79,13 +79,13 @@ export function Composer(props: { session: ConsoleSession; locked?: boolean }) {
       <div class="flex gap-2">
         <button
           type="button"
-          class={`rounded border px-3 py-1 disabled:opacity-50 ${FOCUS}`}
+          class={`rounded border px-3 py-1 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
           disabled={busy()}
           onClick={() => void submit()}
         >
           Send
         </button>
-        <button type="button" class={`rounded border px-3 py-1 ${FOCUS}`} onClick={() => void props.session.cancel()}>
+        <button type="button" class={`rounded border px-3 py-1 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`} onClick={() => void props.session.cancel()}>
           Cancel
         </button>
       </div>
