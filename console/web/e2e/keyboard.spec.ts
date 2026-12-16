@@ -813,3 +813,170 @@ test("a model id with markup is never a selector: the choice shows and no elemen
   expect(await page.evaluate(() => document.querySelectorAll("b").length)).toBe(0);
   expect(errors).toEqual([]);
 });
+
+// Replay screen (ADR 0040 D2). Keyboard only after page.goto: Tab reaches the rows and the controls, and the keys
+// act on the focused control. The timer runs on page.clock, so no case waits on real time.
+const replayControl = (page: Page, name: string) =>
+  page.getByRole("group", { name: "Replay controls" }).getByRole("button", { name, exact: true });
+const replayRow = (page: Page, id: string) => page.getByRole("button", { name: new RegExp(`^${id}`) });
+const replayHeading = (page: Page, id: string) => page.getByRole("heading", { name: `Replay of window ${id}` });
+
+async function tabTo(page: Page, target: Locator, max = 80) {
+  for (let i = 0; i < max; i++) {
+    if (await target.evaluate((n) => n === document.activeElement)) return;
+    await page.keyboard.press("Tab");
+  }
+  throw new Error("the focus never reached the target");
+}
+
+/** Only one row is in the tab order, so Tab reaches the first row, and Down moves to the row named id. */
+async function tabToRow(page: Page, id: string) {
+  await tabTo(page, replayRow(page, "w01"));
+  for (let i = 1; i < Number(id.slice(1)); i++) await page.keyboard.press("ArrowDown");
+  await expect(replayRow(page, id)).toBeFocused();
+}
+
+test.describe("replay library", () => {
+  test("open: Enter on the focused row opens the window and moves the focus to its heading", async ({ page }) => {
+    await page.goto("/#/replay");
+    await tabToRow(page, "w03");
+    await page.keyboard.press("Enter");
+    await expect(replayHeading(page, "w03")).toBeFocused();
+    await expect(page).toHaveURL(/#\/replay\/w03$/);
+  });
+
+  test("open: Space on the focused row opens the window", async ({ page }) => {
+    await page.goto("/#/replay");
+    await tabToRow(page, "w02");
+    await page.keyboard.press("Space");
+    await expect(replayHeading(page, "w02")).toBeFocused();
+  });
+
+  test("ArrowDown and ArrowUp move the focus one row and stop at both ends", async ({ page }) => {
+    await page.goto("/#/replay");
+    await tabTo(page, replayRow(page, "w01"));
+    await page.keyboard.press("ArrowUp");
+    await expect(replayRow(page, "w01")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(replayRow(page, "w02")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(replayRow(page, "w03")).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(replayRow(page, "w02")).toBeFocused();
+  });
+
+  test("Home and End jump to the first and the last row", async ({ page }) => {
+    await page.goto("/#/replay");
+    await tabToRow(page, "w03");
+    await page.keyboard.press("End");
+    await expect(replayRow(page, "w08")).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(replayRow(page, "w01")).toBeFocused();
+  });
+
+  test("visible focus: the focused row has a 2px outline", async ({ page }) => {
+    await page.goto("/#/replay");
+    await tabTo(page, replayRow(page, "w01"));
+    expect(await outlineOf(replayRow(page, "w01"))).toBe("2px");
+  });
+});
+
+test.describe("replay player", () => {
+  test("Tab order: All windows, then Play, then Step; Enter on Step reveals one item", async ({ page }) => {
+    await page.goto("/#/replay/w01");
+    await tabTo(page, page.getByRole("button", { name: "All windows" }));
+    await page.keyboard.press("Tab");
+    await expect(replayControl(page, "Play")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(replayControl(page, "Step")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("thread").locator("> *")).toHaveCount(2);
+  });
+
+  test("focus kept: a Step that turns disabled moves the focus to Restart", async ({ page }) => {
+    await page.goto("/#/replay/w01");
+    await tabTo(page, replayControl(page, "Step"));
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("thread").locator("> *")).toHaveCount(4);
+    await expect(replayControl(page, "Restart")).toBeFocused();
+  });
+
+  test("Enter on Play runs the timer; Pause, focused by the app, stops it on Space", async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-12-16T12:00:00Z") });
+    await page.goto("/#/replay/w01");
+    await expect(replayHeading(page, "w01")).toBeVisible(); // loaded first: a clock jump before the load would fire its timeout
+    await page.clock.pauseAt(new Date("2026-12-16T13:00:00Z"));
+    await tabTo(page, replayControl(page, "Play"));
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("thread").locator("> *")).toHaveCount(2);
+    await page.clock.runFor(1200);
+    await expect(page.getByTestId("thread").locator("> *")).toHaveCount(3);
+    await expect(replayControl(page, "Pause")).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(page.getByTestId("live")).toHaveText("Paused.");
+    await expect(replayControl(page, "Play")).toBeFocused();
+  });
+
+  test("visible focus: a focused control has a 2px outline", async ({ page }) => {
+    await page.goto("/#/replay/w01");
+    await tabTo(page, replayControl(page, "Step"));
+    expect(await outlineOf(replayControl(page, "Step"))).toBe("2px");
+  });
+
+  test("ArrowUp and ArrowDown: not applicable: the controls are buttons in a row, not a list", async () => {});
+
+  test("Home and End: not applicable: the controls are buttons in a row, not a list", async () => {});
+
+  test("hero: Enter on Replay an incident opens the first window", async ({ page }) => {
+    await page.goto("/#/replay");
+    await tabTo(page, page.getByRole("button", { name: "Replay an incident" }));
+    await page.keyboard.press("Enter");
+    await expect(replayHeading(page, "w01")).toBeFocused();
+  });
+});
+
+test.describe("replay tool card and evidence", () => {
+  test("Enter and Space toggle a tool card, and the focus stays on it", async ({ page }) => {
+    await page.goto("/#/replay/w01");
+    await tabTo(page, replayControl(page, "Show all"));
+    await page.keyboard.press("Enter");
+    const card = page.getByRole("button", { name: /^t1 window_overview/ });
+    await tabTo(page, card);
+    await page.keyboard.press("Space");
+    await expect(card).toHaveAttribute("aria-expanded", "true");
+    await expect(card).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(card).toHaveAttribute("aria-expanded", "false");
+    await expect(card).toBeFocused();
+  });
+
+  test("Enter on a cite chip shows its evidence and marks the chip pressed", async ({ page }) => {
+    await page.goto("/#/replay/w01");
+    await tabTo(page, replayControl(page, "Show all"));
+    await page.keyboard.press("Enter");
+    const chip = page.getByRole("button", { name: "Show evidence t1 for number 1", exact: true });
+    await tabTo(page, chip);
+    await page.keyboard.press("Enter");
+    await expect(chip).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("evidence")).toBeVisible();
+  });
+
+  test("the evidence region is a focus stop and shows a ring", async ({ page }) => {
+    await page.goto("/#/replay/w01");
+    await tabTo(page, replayControl(page, "Show all"));
+    await page.keyboard.press("Enter");
+    await tabTo(page, page.getByRole("button", { name: "Show evidence t1 for number 1", exact: true }));
+    await page.keyboard.press("Enter");
+    const region = page.getByRole("region", { name: "Rows of tool result t1" });
+    await tabTo(page, region);
+    const ring = await region.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return s.boxShadow !== "none" || s.outlineStyle !== "none";
+    });
+    expect(ring).toBe(true);
+  });
+
+  test("ArrowDown, ArrowUp, Home and End: not applicable: a tool card and a chip are single buttons", async () => {});
+});

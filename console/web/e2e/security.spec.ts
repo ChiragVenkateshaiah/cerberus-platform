@@ -64,7 +64,7 @@ async function noSidewaysScroll(page: Page) {
 test("journey: the first screen is Replay, then the Security checks screen from the nav", async ({ page }) => {
   await page.goto("/");
   await expect(nav(page).getByRole("button", { name: "Replay" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByText("Replay: coming next")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Watch an incident investigation, step by step" })).toBeVisible();
   await nav(page).getByRole("button", { name: "Security" }).click();
   await expect(page).toHaveURL(/#\/security$/);
   await expect(page.getByRole("heading", { level: 2, name: "Security checks" })).toBeVisible();
@@ -99,7 +99,7 @@ test("the screen opens from the hash, and an unknown hash shows Replay", async (
   await page.goto("/#/security");
   await expect(page.getByRole("heading", { level: 2, name: "Security checks" })).toBeVisible();
   await page.goto("/#/nothing-here");
-  await expect(page.getByText("Replay: coming next")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Watch an incident investigation, step by step" })).toBeVisible();
 });
 
 test("the Investigator stays connected: it is hidden on other screens and shown again", async ({ page }) => {
@@ -218,7 +218,7 @@ test("the screen reloads its snapshot each time it opens", async ({ page }) => {
   await page.goto("/#/security");
   await expect(page.getByTestId("tools")).toBeVisible();
   await page.goto("/#/replay");
-  await expect(page.getByText("Replay: coming next")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Watch an incident investigation, step by step" })).toBeVisible();
   await page.goto("/#/security");
   await expect(page.getByTestId("tools")).toBeVisible();
   expect(requests.length).toBe(2);

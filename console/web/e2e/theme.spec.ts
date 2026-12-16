@@ -107,3 +107,36 @@ for (const scheme of ["light", "dark"] as const) {
     });
   });
 }
+
+// The Replay screen: the player with its controls, the cited cell and the open tool card, in each colour scheme.
+for (const scheme of ["light", "dark"] as const) {
+  test.describe(`${scheme} colour scheme, replay`, () => {
+    test.use({ colorScheme: scheme });
+
+    test("replay player: text and controls show, the focus ring shows, axe is clean, no CSP violation", async ({
+      page,
+    }) => {
+      await page.addInitScript(() => {
+        (window as unknown as { __csp: string[] }).__csp = [];
+        document.addEventListener("securitypolicyviolation", (e) => {
+          (window as unknown as { __csp: string[] }).__csp.push(e.violatedDirective);
+        });
+      });
+      await page.goto("/#/replay/w01");
+      await expect(page.getByRole("heading", { name: "Replay of window w01" })).toBeVisible();
+      expect(await schemeIs(page, scheme)).toBe(true);
+      await expect(page.getByTestId("live")).toBeAttached();
+      const controls = page.getByRole("group", { name: "Replay controls" });
+      const step = controls.getByRole("button", { name: "Step", exact: true });
+      await expect(step).toBeVisible();
+      await focusByKeyboard(page, step);
+      expect(await ringShows(step)).toBe(true);
+      await controls.getByRole("button", { name: "Show all", exact: true }).click();
+      await page.getByRole("button", { name: /^t1 window_overview/ }).click();
+      await page.getByRole("button", { name: "Show evidence t1 for number 1", exact: true }).click();
+      await expect(page.getByTestId("evidence")).toBeVisible();
+      expect(await blockingViolations(page)).toEqual([]);
+      expect(await cspViolations(page)).toEqual([]);
+    });
+  });
+}
