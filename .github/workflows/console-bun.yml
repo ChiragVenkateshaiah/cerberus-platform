@@ -41,7 +41,7 @@ jobs:
     timeout-minutes: 10
     steps:
       # actions/checkout v4.4.0, pinned by commit SHA.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
@@ -79,7 +79,7 @@ jobs:
       contents: read
     steps:
       # actions/checkout v4.4.0, pinned by commit SHA.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
@@ -93,7 +93,7 @@ jobs:
         run: bun install --frozen-lockfile --ignore-scripts
 
       # astral-sh/setup-uv v10.4.0, pinned by commit SHA (as in code-ci.yml).
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       # The server venv, created as `make app` does it (Makefile): .venv-app at the repo root,
       # from the hash-pinned requirements. playwright.config.ts starts ../../.venv-app/bin/python.
@@ -111,7 +111,7 @@ jobs:
       # actions/cache v4 (tag, as in code-ci.yml; the repo has no commit SHA for it).
       - name: cache Playwright browsers
         id: pw-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
