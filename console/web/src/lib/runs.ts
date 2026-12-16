@@ -2,14 +2,17 @@
 // Values come from recorded JSON, so every input is `unknown` and checked before use.
 // Nothing here builds markup: every function returns plain strings or plain data.
 import {
+  findingText,
   fmtInt,
   fmtText,
+  fmtTime,
   ID_RE,
   isNum,
   isObject,
   NOT_RECORDED,
   plural,
   type Rec,
+  truthText,
   type Tone,
   type Win,
 } from "./replay";
@@ -141,6 +144,31 @@ export function dqText(dq: unknown): string {
   return isNum(dq.errors) ? `Failed, ${plural(dq.errors, "error")}` : "Failed";
 }
 
+/** One truth item of a window: issuer, type or kind, grade. Empty parts are dropped. */
+export function truthLine(item: Rec): string {
+  return (
+    [item.issuer, item.type ?? item.kind, item.grade]
+      .filter((v): v is string => typeof v === "string" && v !== "")
+      .join(", ") || NOT_RECORDED
+  );
+}
+
+/** The two text lines under the id of a list row. Each value comes from a fmt helper or a fixed word. */
+export function listLines(group: Group, row: Run): [string, string] {
+  if (group === "e1") {
+    const steps = Array.isArray(row.steps) ? row.steps.length : null;
+    return [truthText(row), `${findingText(row)} - ${fmtInt(steps)} steps`];
+  }
+  const head = `${kindText(row.kind)} - ${fmtTime(row.start)}`;
+  if (group === "launch") {
+    return [head, `${fmtInt(row.size_events)} events - data checks: ${dqText(row.dq)}`];
+  }
+  return [
+    head,
+    `${fmtInt(row.size_events)} events - ${fmtDuration(row.run_seconds)} - ${fmtUsd(row.cost_usd, row.cost_estimated)}`,
+  ];
+}
+
 // ---- Groups and lookups ----
 
 export function runsOf(runs: Run[], group: Exclude<Group, "e1">): Run[] {
@@ -186,10 +214,11 @@ export function ladderBars(runs: Run[]): Bar[] {
     .sort((a, b) => a.events - b.events || a.seconds - b.seconds);
 }
 
-/** Bar length as a percent of the longest run time, 0 to 100. */
-export function barPercent(seconds: number, max: number): number {
-  if (!(max > 0) || !(seconds > 0)) return 0;
-  return Math.min(100, Math.round((seconds / max) * 1000) / 10);
+/** Bar length as a percent of the longest run time, 0 to 100. Any input that is not a finite number gives 0. */
+export function barPercent(seconds: unknown, max: unknown): number {
+  if (!isNum(seconds) || !isNum(max) || max <= 0) return 0;
+  const percent = Math.round((seconds / max) * 1000) / 10;
+  return Math.max(0, Math.min(100, percent));
 }
 
 /** The text alternative of the chart: what it shows and the extremes. */

@@ -140,3 +140,29 @@ for (const scheme of ["light", "dark"] as const) {
     });
   });
 }
+
+// The Runs screen (ADR 0040 D2): a run open with its facts and its chart. The focus ring shows on the open row, and
+// axe and the CSP are clean, in each colour scheme.
+const THEME_RUN = "exercise-20261007T145442Z";
+for (const scheme of ["light", "dark"] as const) {
+  test.describe(`${scheme} colour scheme, runs`, () => {
+    test.use({ colorScheme: scheme });
+
+    test("runs: text and controls show, the focus ring shows on the open row, axe is clean, no CSP violation", async ({
+      page,
+    }) => {
+      await openConnect(page);
+      await page.goto(`/#/runs/${THEME_RUN}`);
+      await expect(page.getByRole("heading", { name: "Run explorer" })).toBeVisible();
+      expect(await schemeIs(page, scheme)).toBe(true);
+      const open = page.getByRole("list", { name: "Run list" }).getByRole("button", { name: new RegExp(`^${THEME_RUN}`) });
+      await expect(open).toBeVisible();
+      await expect(page.getByTestId("facts").getByText("Checks", { exact: true })).toBeVisible();
+      await expect(page.getByRole("figure")).toBeVisible();
+      await focusByKeyboard(page, open);
+      expect(await ringShows(open)).toBe(true);
+      expect(await blockingViolations(page)).toEqual([]);
+      expect(await cspViolations(page)).toEqual([]);
+    });
+  });
+}

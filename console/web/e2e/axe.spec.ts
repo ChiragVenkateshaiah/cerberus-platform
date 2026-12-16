@@ -123,3 +123,61 @@ for (const viewport of VIEWPORTS) {
     });
   }
 }
+
+// The Runs screen (ADR 0040 D2): each group, a run or a window open, and the scale chart's table, at both widths and both
+// colour schemes. The same gate: 0 serious and 0 critical violations, and no rule is disabled.
+const RUNS_RUN = "exercise-20261007T145442Z";
+for (const viewport of VIEWPORTS) {
+  for (const scheme of ["light", "dark"] as const) {
+    test.describe(`runs at ${viewport.name}, ${scheme}`, () => {
+      test.use({ colorScheme: scheme });
+      test.beforeEach(async ({ page }) => {
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      });
+
+      test("scale group has no serious or critical violation", async ({ page }) => {
+        await page.goto("/#/runs");
+        await expect(page.getByRole("button", { name: /^Scale runs \(/ })).toHaveAttribute("aria-pressed", "true");
+        await expect(page.getByRole("list", { name: "Run list" })).toBeVisible();
+        expect(await blockingViolations(page)).toEqual([]);
+      });
+
+      test("scale run open, with the chart table open, has no serious or critical violation", async ({ page }) => {
+        await page.goto(`/#/runs/${RUNS_RUN}`);
+        await expect(page.getByTestId("facts").getByText("Checks", { exact: true })).toBeVisible();
+        await page.getByText("Data table of the chart").click();
+        await expect(page.getByRole("table")).toBeVisible();
+        expect(await blockingViolations(page)).toEqual([]);
+      });
+
+      test("launch group has no serious or critical violation", async ({ page }) => {
+        await page.goto("/#/runs");
+        await page.getByRole("button", { name: /^Launch Day \(/ }).click();
+        await expect(page.getByRole("list", { name: "Run list" }).getByRole("button").first()).toBeVisible();
+        expect(await blockingViolations(page)).toEqual([]);
+      });
+
+      test("launch run open has no serious or critical violation", async ({ page }) => {
+        await page.goto("/#/runs");
+        await page.getByRole("button", { name: /^Launch Day \(/ }).click();
+        await page.getByRole("list", { name: "Run list" }).getByRole("button").first().click();
+        await expect(page.getByTestId("facts")).toBeVisible();
+        expect(await blockingViolations(page)).toEqual([]);
+      });
+
+      test("E1 group and a window open have no serious or critical violation", async ({ page }) => {
+        await page.goto("/#/runs");
+        await page.getByRole("button", { name: /^E1 windows \(/ }).click();
+        await page.getByRole("button", { name: /^w03/ }).click();
+        await expect(page.getByTestId("facts").getByText("Truth", { exact: true })).toBeVisible();
+        expect(await blockingViolations(page)).toEqual([]);
+      });
+
+      test("not-found notice has no serious or critical violation", async ({ page }) => {
+        await page.goto("/#/runs/not-a-real-run");
+        await expect(page.getByText("That run is not in the loaded list.")).toBeVisible();
+        expect(await blockingViolations(page)).toEqual([]);
+      });
+    });
+  }
+}
