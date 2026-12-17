@@ -3,8 +3,6 @@
     python -m cerberus_app [--port 8765]      (make app)
     python -m cerberus_app --container        (inside the container image only)
     python -m cerberus_app --investigator     (make app-investigator)
-    python -m cerberus_app --frontend app     (outside the container only; console/app/dist,
-                                              until 21.19 PR C)
 
 Read only, except with `--investigator` (ADR 0039, step 21.11a): that flag adds the token-checked
 /api/inv/ routes of console/cerberus_investigator, POST included; every other route stays GET only,
@@ -22,7 +20,7 @@ Layers, outside in:
                       static files.
   /api/inv/*          only with --investigator: cerberus_investigator, inside the same Guard.
 
-Frontend contract: the built app lives in console/web/dist (the default, ADR 0040 D8). Its
+Frontend contract: the built app lives in console/web/dist (ADR 0040 D8). Its
 index.html may hold the literal `__CSP_NONCE__` (for example
 `<meta name="csp-nonce" content="__CSP_NONCE__">`); the server replaces every occurrence with
 the nonce of that response. The same nonce is in the `style-src` of the CSP header. A page
@@ -62,9 +60,7 @@ DEFAULT_PORT = 8765
 CONTAINER_HOST = "0.0.0.0"  # noqa: S104 - reachable only through --container (ADR 0038 D1)
 REFUSED_AWS_PREFIX = "AWS_"  # prefix, case-sensitive, any value including empty
 CONTAINER_WARNING = "Warning: publish with -p 127.0.0.1:PORT:PORT only (PORT is 8765)."
-DIST = Path(__file__).resolve().parents[1] / "app" / "dist"
-WEB_DIST = Path(__file__).resolve().parents[1] / "web" / "dist"  # --frontend web (ADR 0040)
-FRONTENDS = ("app", "web")  # a fixed choice; a path is never read from the command line
+WEB_DIST = Path(__file__).resolve().parents[1] / "web" / "dist"  # the Solid build (ADR 0040 D8)
 NONCE_PLACEHOLDER = b"__CSP_NONCE__"
 
 CSP_TEMPLATE = (
@@ -233,7 +229,7 @@ def create_app(
     port: int = DEFAULT_PORT,
     *,
     data: recorded.Data | None = None,
-    dist: Path = DIST,
+    dist: Path = WEB_DIST,
     live: live_mode.Live | None = None,
     investigator=None,
 ):
@@ -365,16 +361,9 @@ def _container_refusal(args: argparse.Namespace, env) -> str | None:
         return "live mode is not allowed in container mode."
     if args.investigator:
         return "the investigator is not allowed in container mode."
-    if args.frontend == "app":
-        return "the app frontend is not in the container image."
     if any(name.startswith(REFUSED_AWS_PREFIX) for name in env):
         return "container mode does not start when an AWS environment variable is set."
     return None
-
-
-def _frontend_dir(choice: str) -> Path:
-    """The dist folder of a fixed frontend choice (ADR 0040 D8; web is the default)."""
-    return WEB_DIST if choice == "web" else DIST
 
 
 def _bind(host: str, port: int) -> socket.socket:
@@ -408,15 +397,7 @@ def main(argv: list[str], environ=None) -> int:
         action="store_true",
         help="add the token-checked /api/inv routes (fake model only; synthetic text only)",
     )
-    parser.add_argument(
-        "--frontend",
-        default="web",
-        help="web (console/web/dist, default) or app (console/app/dist, outside the container)",
-    )
     args = parser.parse_args(argv)
-    if args.frontend not in FRONTENDS:  # fixed text: the value is not echoed
-        print("Refused: the frontend is app or web.", file=sys.stderr)
-        return 2
     container = args.container
     bind = CONTAINER_HOST if container else HOST
     if args.host is not None and args.host != bind:
@@ -442,8 +423,8 @@ def main(argv: list[str], environ=None) -> int:
             print(f"Refused: {exc} See console/cerberus_app/README.md.", file=sys.stderr)
             return 2
     # after the refusals above, so a refused start does not need a build
-    dist = _frontend_dir(args.frontend)
-    if args.frontend == "web" and not (dist / "index.html").is_file():
+    dist = WEB_DIST
+    if not (dist / "index.html").is_file():
         # no fallback to the placeholder: the owner asked for the web build
         print(
             "Cannot start: console/web/dist/index.html is missing (run make web-build).",

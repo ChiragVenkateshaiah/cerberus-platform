@@ -802,10 +802,13 @@ hours._
       Gated: the employment-agreement check, 20.2, 21.11b and the money OK; not the E1 report (owner, 2026-12-13).
 - [ ] 21.17 Solid web: our own timeline and components (25 h; ADR 0040)
       Kobalte for dialogs, menus and lists; each is done only with its keyboard tests (ADR 0040 D2).
+      Built and merged; waiting for the owner's look at make app-web before the tick.
 - [ ] 21.18 Solid web: rebuild the replay, runs and security screens with their tests (12 h; ADR 0040)
-- [ ] 21.19 Retire the React app after parity and switch the image to the Solid build (3 h; ADR 0040)
-      Trigger: the three screens rebuilt with their tests passing in CI. Until then `console/app` is
-      frozen (no new features; its CI jobs and Dependabot entry stay).
+      Built and merged; waiting for the owner's look at make app-web before the tick.
+- [x] 21.19 Retire the React app after parity and switch the image to the Solid build (3 h; ADR 0040)
+      Done 2026-12-17: PRs #351 and #352, and PR C (`console/app` deleted; the image builds `console/web`).
+      The owner accepted the 211.7 MB image (#356). Leftovers, with reasons, are in `console/web/README.md`:
+      the npm-audit row of the security snapshot, the PR #312 threat-model paths, and the LinkedIn article paths.
 
 ---
 

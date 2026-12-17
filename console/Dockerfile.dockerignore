@@ -10,7 +10,7 @@
 !observability/showcase/explorer.json
 !observability/showcase/security.json
 
-# The frontend build stage (console/web, ADR 0040). Nothing from console/app, no e2e, no tests.
+# The frontend build stage (console/web, ADR 0040). Nothing from the retired React app, no e2e, no tests.
 !console/package.json
 !console/bun.lock
 !console/bunfig.toml

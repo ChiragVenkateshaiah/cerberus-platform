@@ -441,6 +441,12 @@ at acceptance; the owner merges it after this record. Code starts at step 21.10a
   figure was an estimate, not a rule; ADR 0038's Decision text is not edited. If the image grows past the
   measured size by a large step (for example a second base image or a new runtime), bring it back to the owner.
 
+### Note, 2026-12-17: image switch to the Solid build (21.19)
+
+- The image now builds `console/web` in the Bun stage. It measured 211.7 MB (211,714,880 bytes), the
+  same figure as the 2026-12-16 note. Owner acceptance: #356, 2026-12-17. Evidence only; the Decision
+  text is not edited.
+
 ## Acceptance record: 0039 (Accepted 2026-12-13, design stage)
 
 Design acceptance only (owner answer: "Accept, with both points noted", 2026-12-13). PR
@@ -507,3 +513,12 @@ says. The main session merges it when CI is green.
 | Plan claims | checked against the repository, npm, and GitHub and Bun docs; corrections are in each ADR's Context | read, not run |
 | Solid under Trusted Types, OpenTUI, Bun controls, keyboard tests, prices, role state in AWS, hours | see "Acceptance evidence" in each ADR | not tested (U) |
 | Clients, developer mode, parity, removal | 21.11a, 21.13 to 21.19 | not built |
+
+### Note, 2026-12-17: React app retired (21.19)
+
+| Claim | Evidence | State |
+|---|---|---|
+| Client core, web screens, parity, removal, image switch | PRs #347, #348, #349, #350, #351, #352 and PR C (`console/app` deleted); image 211.7 MB, owner accepted (#356) | done, 2026-12-17; the owner's look at `make app-web` is pending for 21.17 and 21.18 |
+| Developer mode | 21.16 | not built |
+
+- Evidence only. The Decision text of ADR 0040 is not edited. Leftovers are listed in `console/web/README.md`.

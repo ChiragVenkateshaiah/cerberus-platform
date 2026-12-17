@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
 
 // Every test fails on a CSP violation, a console error, a page error, a dialog or a request that leaves the
-// origin. The listener is installed before any page script runs. Copied in shape from console/app/e2e/fixtures.ts.
+// origin. The listener is installed before any page script runs. Copied in shape from the retired React app's e2e fixtures.
 type Guard = { csp: string[]; errors: string[]; external: string[]; allowCsp: boolean };
 
 export const test = base.extend<{ guard: Guard }>({

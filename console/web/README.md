@@ -1,7 +1,7 @@
 # Console web client (21.17)
 
 The Solid web client of the local investigator console (ADR 0040). The server `cerberus_app`
-serves its build with `--frontend web`. The build goes to `dist/`. Nothing is deployed from here.
+serves its build by default. The build goes to `dist/`. Nothing is deployed from here.
 
 ## Run it
 
@@ -55,6 +55,7 @@ the repo yet; `bun pm untrusted` must show 0.
 ADR 0040 D7 retires `console/app` only when the Solid client has an equivalent of each React test
 file or spec, or a written reason. The table has one row per React file. "Dropped" means no test
 here, with the reason. The web has no DOM test library, so component tests are Playwright tests.
+`console/app` is gone (21.19). Its last commit is the commit before the PR C merge. The table is kept as history.
 
 | React file | Solid counterpart (file, test) | Result |
 |---|---|---|
@@ -106,19 +107,18 @@ The CSP, Trusted Types and code review are the real controls. The scan cannot se
 - Indirect access through a computed property name, such as `window["loc" + "ation"]`.
 - A getter chain built at runtime, where a banned object is read through a value the scan does not name.
 
-## Needed at 21.19 (retirement of the React app)
+## Done in 21.19 (PR #351, #352 and this PR)
 
-ADR 0040 D7 removes `console/app`. Each item below is checked against the repo. Remove or change each one in the 21.19 PR.
+ADR 0040 D7 removed `console/app`. The list below is what the repo shows.
 
-- `console/Dockerfile`: DONE in 21.19 PR B. Stage 1 is the Bun image and builds `console/web`; `COPY --from=build` takes `console/web/dist/`.
-- `console/Dockerfile.dockerignore`: DONE in 21.19 PR B. The allow-list names the web build inputs only.
-- `console/docker_smoke.sh`: DONE in 21.19 PR B. It checks `"frontend":"dist"`, the investigator flag, `tt-allow.js` and the Trusted Types CSP. The image ships the web build.
-- `make app-docker-smoke` (`Makefile`) and the `console-image` job in `code-ci.yml` (line 380). Only the frontend step changes.
-- `console/cerberus_app/server.py`: DONE in 21.19 PR B for the default (`--frontend web`), the container refusal and the placeholder text. `DIST`, `FRONTENDS` and `--frontend app` stay until PR C.
-- `Makefile`: targets `app-install`, `app-test`, `app-build` and `app-e2e` (lines 105 to 118).
-- `.github/workflows/code-ci.yml`: jobs `console-app` (line 310) and `console-app-e2e` (line 434), and the comment at line 277.
-- `.github/dependabot.yml`: the docker `node` ignore rule is DONE in 21.19 PR B (now `oven/bun`). The npm entry for `/console/app` stays until PR C.
-- `.github/workflows/code-ci.yml`, `console-image` job, step "did the image or its test change?": the filter matches all of `console/`. Review it. No path is named for `console/app`.
-- `console/app/scripts/gen_hostile_fixture.py`: DONE in 21.19 PR A (now `console/tests/gen_hostile_fixture.py`, with a drift test). ADR 0040 (line 204) still names the old path: historical.
-- Threat-model PR #312: ADR 0040 (line 274) says its paths cite `console/app`. The PR is not in the repo, so its paths are unverified here.
-- The folder `console/app/` itself, with its `.nvmrc` and `.npmrc`.
+- PR #351 (PR A): `console/app/scripts/gen_hostile_fixture.py` is now `console/tests/gen_hostile_fixture.py`, with a drift test.
+- PR #352 (PR B): `console/Dockerfile` builds `console/web` in a Bun stage. `console/Dockerfile.dockerignore` and `console/docker_smoke.sh` match the web build. `console/cerberus_app/server.py` serves the web build by default. The Dependabot docker ignore rule names `oven/bun`.
+- This PR (PR C): `console/app/` is deleted. `server.py` no longer has `DIST`, `FRONTENDS` or `--frontend app`. `Makefile` no longer has `app-install`, `app-test`, `app-build`, `app-e2e` or the temporary `app-react`. `code-ci.yml` no longer has the `console-app` and `console-app-e2e` jobs. `dependabot.yml` no longer has the `/console/app` npm entry. The docs are updated.
+- The `console-image` filter in `code-ci.yml` names no path under `console/app`. No change is needed.
+
+Leftovers, and why they remain:
+
+- `observability/showcase/security.json`: the npm-audit row stays as committed (commit `6d323aa`, 2026-12-11, `ran: true`, from the removed React app). It is stale: nothing runs `npm audit` now. It changes only in a follow-up with its own security pass (a bun-audit tool; the owner may also set the row to `ran: false` as a data change).
+- Threat-model PR #312: ADR 0040 (line 274) cites `console/app` paths. PR #312 is not in this repo, so its paths must be rechecked there.
+- `articles/linkedin/2026-12-18-console.md` cites `console/app` paths. Re-cite them by commit or by the parity table above, before the post.
+- ADR 0040 (line 204) names the old `console/app` path. That is history, so the text stays.

@@ -1,5 +1,5 @@
 // ADR 0040 D5: every package in bun.lock comes from the npm registry, with an
-// integrity hash. Ported from console/app/scripts/check-lockfile.mjs (ADR 0037 D3).
+// integrity hash. Ported from the retired React app's lockfile check (ADR 0037 D3).
 // A default-registry entry in bun.lock has an EMPTY registry field, not the URL,
 // so the check accepts "" or the URL. Workspace links (`name@workspace:...`) are local.
 // Needs Bun (Bun.TOML).
