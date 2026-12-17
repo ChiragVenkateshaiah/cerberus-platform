@@ -429,7 +429,7 @@ at acceptance; the owner merges it after this record. Code starts at step 21.10a
 | Code claims: bind refusal `return 2`, Guard Host and Origin, `AKIA` refusal | read in `server.py` lines 100, 101, 339 to 341 and `live.py` lines 37, 60 to 74 on 2026-12-12 | tested (read) |
 | `make verify`, `make traceability-check` | run on 2026-12-12 on the branch | tested |
 | CI on #314 | `gh pr checks 314`: 14 of 14 pass on 4dda06a | tested |
-| Docker bridge address and `ufw`, Docker Desktop host mode, Trivy report, `cooldown`, image size, CI minutes | 21.10b to 21.10d | not tested (U) |
+| Docker bridge address and `ufw`, Docker Desktop host mode, Trivy report, `cooldown`, CI minutes | 21.10b to 21.10d | not tested (U) |
 | Flag and refusals, image, smoke tests, scan, release, README | 21.10a to 21.10f | not built |
 
 ### Note, 2026-12-16: image size
@@ -437,7 +437,9 @@ at acceptance; the owner merges it after this record. Code starts at step 21.10a
 - The image measured 211,714,880 bytes (about 212 MB) with the Bun build stage (`docker image inspect`
   on a local build, 2026-12-16). The 200 MB figure in the ADR was an unverified estimate (U).
 - Our layers add about 20 MB (19 MB of pip packages, 0.3 MB of web dist). The rest is `python:3.12-slim`.
-- The owner decides whether to amend the 200 MB target. ADR 0038 is not edited here.
+- Owner decision, 2026-12-17: the owner accepts an image above 200 MB (about 212 MB measured). The 200 MB
+  figure was an estimate, not a rule; ADR 0038's Decision text is not edited. If the image grows past the
+  measured size by a large step (for example a second base image or a new runtime), bring it back to the owner.
 
 ## Acceptance record: 0039 (Accepted 2026-12-13, design stage)
 
