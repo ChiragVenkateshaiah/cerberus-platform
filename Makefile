@@ -104,7 +104,7 @@ exercise-check: ## read-only preflight for an exercise: no cluster, empty dev-co
 # console/web). Installs run with scripts off and a frozen lockfile. The check is offline after the
 # install. The audit needs the registry, so it is NOT in make verify; CI runs it.
 .PHONY: console-bun-install console-bun-check console-bun-audit
-console-bun-install: ## console Bun workspace: bun install --frozen-lockfile --ignore-scripts (needs network; Bun 1.4.4 in CI)
+console-bun-install: ## console Bun workspace: bun install --frozen-lockfile --ignore-scripts (needs network; Bun 1.4.5 in CI)
 	cd console && bun install --frozen-lockfile --ignore-scripts
 
 console-bun-check: ## console Bun workspace, OFFLINE: typecheck, tests, exact-version and lockfile checks (after console-bun-install)
