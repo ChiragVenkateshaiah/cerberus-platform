@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-14T19:00:59Z",
+  "generated_at": "2026-12-17T07:40:28Z",
   "phases": [
     {
       "number": 0,
@@ -3336,7 +3336,7 @@
     {
       "id": "21.18",
       "phase": 21,
-      "title": "Solid web: rebuild the replay, runs and security screens with their tests (12 h; ADR 0040)",
+      "title": "Solid web: rebuild the replay, runs and security screens with their tests (12 h; ADR 0040) Built and merged; waiting for the owner's look…",
       "checked": false,
       "links": {
         "adr": [
@@ -3351,14 +3351,37 @@
     {
       "id": "21.19",
       "phase": 21,
-      "title": "Retire the React app after parity and switch the image to the Solid build (3 h; ADR 0040) Trigger: the three screens rebuilt with their…",
-      "checked": false,
+      "title": "Retire the React app after parity and switch the image to the Solid build (3 h; ADR 0040)",
+      "checked": true,
       "links": {
         "adr": [
           "0040"
         ],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 312,
+            "pending": true
+          },
+          {
+            "number": 351,
+            "title": "21.19 PR A: groundwork to retire the React app (hostile fixture generator, health flag, nav hides without /api/inv)",
+            "date": "2026-12-16",
+            "merge": "65e622e"
+          },
+          {
+            "number": 352,
+            "title": "21.19 PR B: the container image builds the Solid client on a Bun stage, and the default frontend is web",
+            "date": "2026-12-16",
+            "merge": "e11ff7e"
+          },
+          {
+            "number": 356,
+            "title": "ADR 0038 status: the owner accepts an image above 200 MB",
+            "date": "2026-12-17",
+            "merge": "047feb0"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -4362,6 +4385,24 @@
       "title": "21.15 PR3: slash menu, dialogs, sessions and AWS views in the terminal client",
       "date": "2026-12-14",
       "merge": "57179b0"
+    },
+    {
+      "number": 351,
+      "title": "21.19 PR A: groundwork to retire the React app (hostile fixture generator, health flag, nav hides without /api/inv)",
+      "date": "2026-12-16",
+      "merge": "65e622e"
+    },
+    {
+      "number": 352,
+      "title": "21.19 PR B: the container image builds the Solid client on a Bun stage, and the default frontend is web",
+      "date": "2026-12-16",
+      "merge": "e11ff7e"
+    },
+    {
+      "number": 356,
+      "title": "ADR 0038 status: the owner accepts an image above 200 MB",
+      "date": "2026-12-17",
+      "merge": "047feb0"
     }
   ]
 }

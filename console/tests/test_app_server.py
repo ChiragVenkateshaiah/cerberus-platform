@@ -816,7 +816,7 @@ def test_main_exits_1_when_the_snapshot_fails_the_gate(web_build, tmp_path, monk
     assert "Cannot start" in capsys.readouterr().err
 
 
-# ---- frontend choice (ADR 0040 D8; step 21.17a) -----------------------------------------
+# ---- the web build (ADR 0040 D8; step 21.17a) -----------------------------------------
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -834,8 +834,8 @@ def web_dist(tmp_path, monkeypatch):
     return dist
 
 
-def test_frontend_web_serves_the_web_build_with_the_same_headers(started, web_dist):
-    assert server.main(["--frontend", "web"], environ={}) == 0
+def test_the_web_build_is_served_with_the_same_headers(started, web_dist):
+    assert server.main([], environ={}) == 0
     ((app, _kw),) = started
     c = TestClient(app, base_url=BASE, raise_server_exceptions=False)
     page = c.get("/")
@@ -850,11 +850,12 @@ def test_frontend_web_serves_the_web_build_with_the_same_headers(started, web_di
     assert c.get("/api/health").json()["frontend"] == "dist"
 
 
-@pytest.mark.parametrize("value", ["/abs/path", "../web", "WEB", "", "app/../web"])
-def test_an_unknown_frontend_choice_is_refused(started, capsys, value):
-    assert server.main(["--frontend", value], environ={}) == 2
+def test_the_frontend_option_is_gone(started):
+    # the React app and its --frontend choice were removed (21.19 PR C): argparse refuses it
+    with pytest.raises(SystemExit) as refused:
+        server.main(["--frontend", "web"], environ={})
+    assert refused.value.code == 2
     assert not started
-    assert capsys.readouterr().err == "Refused: the frontend is app or web.\n"
 
 
 def test_the_default_frontend_is_the_web_build(started, web_dist):
@@ -874,31 +875,17 @@ def test_container_mode_serves_the_web_build_by_default(started, web_dist):
     assert c.get("/assets/web.js").content == b"console.log(2)"
 
 
-def test_container_mode_refuses_the_app_frontend(started, capsys):
-    assert server.main(["--container", "--frontend", "app"], environ={}) == 2
-    assert not started
-    assert capsys.readouterr().err == ("Refused: the app frontend is not in the container image.\n")
-
-
-def test_frontend_app_stays_available_outside_the_container(started, monkeypatch, tmp_path):
-    monkeypatch.setattr(server, "DIST", tmp_path / "no-app-dist")  # the placeholder, not the repo
-    assert server.main(["--frontend", "app"], environ={}) == 0
-    ((app, _kw),) = started
-    c = TestClient(app, base_url=BASE, raise_server_exceptions=False)
-    assert c.get("/api/health").json()["frontend"] == "placeholder"
-
-
 def test_container_mode_refuses_the_investigator(started, capsys):
     assert server.main(["--container", "--investigator"], environ={}) == 2
     assert not started
     assert "the investigator is not allowed in container mode" in capsys.readouterr().err
 
 
-def test_frontend_web_refuses_a_missing_build_and_does_not_fall_back(
+def test_a_missing_web_build_is_refused_and_does_not_fall_back(
     started, monkeypatch, tmp_path, capsys
 ):
     monkeypatch.setattr(server, "WEB_DIST", tmp_path / "no-web-dist")
-    assert server.main(["--frontend", "web"], environ={}) == 1
+    assert server.main([], environ={}) == 1
     assert not started
     assert capsys.readouterr().err == (
         "Cannot start: console/web/dist/index.html is missing (run make web-build).\n"

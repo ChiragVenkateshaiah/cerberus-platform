@@ -187,18 +187,16 @@ Make the inputs by hand, then run the generator. Nothing is committed for you.
 
 ```sh
 uvx pip-audit -r console/requirements-app.txt --require-hashes --no-deps --disable-pip -f json -o /tmp/pip-app.json
-(cd console/app && npm audit --json > /tmp/npm.json)
 gh api repos/<owner>/<repo>/code-scanning/alerts --paginate > /tmp/codeql.json   # optional
 echo '{"version": "1.66.0", "exit_code": 0}' > /tmp/playwright.json              # optional
-make security-snapshot SEC_ARGS="--pip-audit /tmp/pip-app.json --npm-audit /tmp/npm.json \
-  --tool-version pip-audit=2.10.1 --tool-version npm-audit=11.19.0 \
-  --tool-exit pip-audit=0 --tool-exit npm-audit=0"
+make security-snapshot SEC_ARGS="--pip-audit /tmp/pip-app.json \
+  --tool-version pip-audit=2.10.1 --tool-exit pip-audit=0"
 ```
 
-`--pip-audit` may repeat. An empty code-scanning list is not proof that CodeQL ran: pass
+`--pip-audit` may repeat. The `npm-audit` row stays as committed (`ran: true`, 2026-12-11, from the React app that 21.19 removed). It is stale: nothing runs `npm audit` now, and it changes only in a follow-up step that adds a bun-audit tool. An empty code-scanning list is not proof that CodeQL ran: pass
 `--codeql` only when the workflow ran. A GitHub alert with state `fixed` stays `open` until
 `security-states.json` names the fixing PR, for example `{"states": [{"id": "<sha256>", "state":
 "fixed", "fixed_in_pr": 310}]}` or `"state": "accepted", "accepted_reason": "dev_only"`. The ids
 are in the snapshot (HMAC: they match only while the key is the same). The first snapshot (2026-12-11) ran pip-audit on the three hash-pinned app
-requirement files and npm audit on `console/app`. CodeQL and the Playwright CSP check did not
+requirement files and npm audit on the React app that 21.19 PR C removed. CodeQL and the Playwright CSP check did not
 run, so they read `ran: false`.

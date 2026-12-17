@@ -70,7 +70,7 @@ jobs:
 
   # 21.18 (ADR 0040 D7): the Playwright browser tests of console/web (Solid), on the real local
   # server (e2e/serve.py: the real CSP, recorded data, the fake model). Chromium only. No AWS, no
-  # secrets. NOT a required check yet, like console-app-e2e in code-ci.yml. playwright.config.ts
+  # secrets. NOT a required check yet. playwright.config.ts
   # builds the client and starts the server on port 8792.
   web-e2e:
     runs-on: ubuntu-latest

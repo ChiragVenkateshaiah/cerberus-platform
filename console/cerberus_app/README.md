@@ -1,6 +1,6 @@
 # Cerberus local app server (ADR 0037)
 
-`python -m cerberus_app` (`make app`) serves the React app and a read-only JSON API on
+`python -m cerberus_app` (`make app`) serves the Solid web client (`console/web`, ADR 0040) and a read-only JSON API on
 `127.0.0.1` only (the one exception is container mode, below), from the recorded data in `observability/showcase/explorer.json`. No AWS, no
 network. The recorded data passes the explorer redaction gate at start-up (fail closed).
 
@@ -37,8 +37,8 @@ make app-docker-smoke   # build, run the checks of ADR 0038 D5, remove the test 
 docker compose -f console/compose.yaml up --build   # the same run, with Compose
 ```
 
-`console/Dockerfile` builds the web app (`console/web`, ADR 0040) in a Bun stage and runs the server
-as uid 10001 on a Python slim base, both pinned by digest. The image holds the three Python packages,
+`console/Dockerfile` builds the web app (`console/web`, ADR 0040) in a Bun stage. The server serves
+that build by default, and runs as uid 10001 on a Python slim base, both pinned by digest. The image holds the three Python packages,
 the two recorded JSON files (`explorer.json`, `security.json`), `console/web/dist/` and the
 hash-pinned `requirements-app.txt` packages. It does not hold boto3. `make app-docker` runs it on its own
 network `cerberus-console`, with `--read-only --tmpfs /tmp --cap-drop ALL

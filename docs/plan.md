@@ -803,8 +803,8 @@ _Added 2026-12-10. Decision: ADR 0037 (Accepted 2026-12-10). The plan is `docs/p
 
 - **Goal:** A polished local product app that the owner starts on the laptop before
   a demo or a video. The public serverless edge stays a viewer.
-- **Stack:** React 19, Vite, TypeScript, Tailwind, shadcn/ui, TanStack Query,
-  Recharts and Playwright in `console/app/`; a FastAPI server in
+- **Stack:** SolidJS, Kobalte, Vite, TypeScript, Bun and Playwright in `console/web/`
+  (ADR 0040; the React app in `console/app/` was retired in 21.19); a FastAPI server in
   `console/cerberus_app/` on 127.0.0.1 only. No AWS resource, no Terraform.
 - **Steps:** 21.0 to 21.8, and 21.9 (security evidence, about 15 h, Proposed 2026-12-11). About 43 h for 21.0 to 21.6, and about 25 h for a
   demo-ready first cut (21.0 to 21.3). The 20.8 and 20.9 console stages are built
