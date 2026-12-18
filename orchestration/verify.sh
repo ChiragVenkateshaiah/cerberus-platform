@@ -137,6 +137,13 @@ else
   skip "traceability" "not on this branch"
 fi
 
+# E1 report drafts (18.10/18.11): every number needs a (src:) or a [[LIVE:]] mark.
+if [ -f orchestration/check_e1_drafts.py ]; then
+  check "e1 drafts" make e1-drafts-check
+else
+  skip "e1 drafts" "not on this branch"
+fi
+
 if [ -f console/cerberus_landing/showcase.py ]; then
   check "showcase snapshot" make showcase-check
 else
