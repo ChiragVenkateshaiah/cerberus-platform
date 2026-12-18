@@ -193,7 +193,7 @@ make security-snapshot SEC_ARGS="--pip-audit /tmp/pip-app.json \
   --tool-version pip-audit=2.10.1 --tool-exit pip-audit=0"
 ```
 
-`--pip-audit` may repeat. The `npm-audit` row stays as committed (`ran: true`, 2026-12-11, from the React app that 21.19 removed). It is stale: nothing runs `npm audit` now, and it changes only in a follow-up step that adds a bun-audit tool. An empty code-scanning list is not proof that CodeQL ran: pass
+`--pip-audit` may repeat. The `npm-audit` row reads `ran: false` since 2026-12-17 (the owner's decision after 21.19 removed the React app; it had been `ran: true`, exit 0, on 2026-12-11). Nothing runs `npm audit` now. A follow-up step may add a bun-audit tool, with its own security pass. An empty code-scanning list is not proof that CodeQL ran: pass
 `--codeql` only when the workflow ran. A GitHub alert with state `fixed` stays `open` until
 `security-states.json` names the fixing PR, for example `{"states": [{"id": "<sha256>", "state":
 "fixed", "fixed_in_pr": 310}]}` or `"state": "accepted", "accepted_reason": "dev_only"`. The ids

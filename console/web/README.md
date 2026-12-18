@@ -118,7 +118,7 @@ ADR 0040 D7 removed `console/app`. The list below is what the repo shows.
 
 Leftovers, and why they remain:
 
-- `observability/showcase/security.json`: the npm-audit row stays as committed (commit `6d323aa`, 2026-12-11, `ran: true`, from the removed React app). It is stale: nothing runs `npm audit` now. It changes only in a follow-up with its own security pass (a bun-audit tool; the owner may also set the row to `ran: false` as a data change).
+- `observability/showcase/security.json`: the npm-audit row reads `ran: false` since 2026-12-17 (owner decision; it was `ran: true` from the removed React app). A bun-audit tool would be a follow-up with its own security pass.
 - Threat-model PR #312: ADR 0040 (line 274) cites `console/app` paths. PR #312 is not in this repo, so its paths must be rechecked there.
 - `articles/linkedin/2026-12-18-console.md` cites `console/app` paths. Re-cite them by commit or by the parity table above, before the post.
 - ADR 0040 (line 204) names the old `console/app` path. That is history, so the text stays.

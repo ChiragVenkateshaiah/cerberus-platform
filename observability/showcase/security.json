@@ -17,9 +17,9 @@
     },
     {
       "name": "npm-audit",
-      "version": "11.19.0",
-      "ran": true,
-      "exit_code": 0
+      "version": "unknown",
+      "ran": false,
+      "exit_code": null
     },
     {
       "name": "playwright-csp",
@@ -53,7 +53,7 @@
       "finding_ids": []
     },
     {
-      "text_key": "tool_reported",
+      "text_key": "tool_not_run",
       "tool": "npm-audit",
       "finding_ids": []
     },
