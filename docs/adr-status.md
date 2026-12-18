@@ -406,6 +406,15 @@ the owner asked to merge #309 only. Code starts at step 21.9b.
 | Banned words and 0-high rule | text-table test, 21.9g | not built |
 | Playwright in CI; STRIDE and summary; hours | 21.9b; 21.9h; sub-step records | not built; estimate (U) |
 
+
+### Note, 2026-12-18: threat model
+
+- The STRIDE threat model of step 21.9h was rewritten from the current code (the first attempt, #312, went
+  stale after the React app was removed): `docs/security/console-threat-model.md`, with a rot guard
+  (`make threat-model-check`, part of `make verify`) that fails when a cited path or test name does not exist.
+  Evidence only; no status change. The CodeQL workflow (#308) is merged; the first run on `main` is the evidence
+  for the `codeql` row of the snapshot, which still reads `ran: false` until a new snapshot is made.
+
 ## Acceptance record: 0038 (Accepted 2026-12-12, design stage)
 
 Design acceptance only (owner answer: "Accept", 2026-12-12). PR #314 is not merged

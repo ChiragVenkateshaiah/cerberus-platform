@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-17T07:40:28Z",
+  "generated_at": "2026-12-18T08:38:33Z",
   "phases": [
     {
       "number": 0,
@@ -3151,7 +3151,12 @@
           "0037"
         ],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 312,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -3169,7 +3174,9 @@
         "pr": [
           {
             "number": 308,
-            "pending": true
+            "title": "21.9c: report-only security workflow (CodeQL + pip-audit)",
+            "date": "2026-12-18",
+            "merge": "84a1d0f"
           },
           {
             "number": 310,
@@ -4367,6 +4374,12 @@
       "title": "ADR 0037 (Proposed): Cerberus Console as a local product app",
       "date": "2026-12-10",
       "merge": "3e4002a"
+    },
+    {
+      "number": 308,
+      "title": "21.9c: report-only security workflow (CodeQL + pip-audit)",
+      "date": "2026-12-18",
+      "merge": "84a1d0f"
     },
     {
       "number": 335,
