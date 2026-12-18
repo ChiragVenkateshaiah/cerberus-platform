@@ -1,0 +1,135 @@
+# 21.9c: REPORT-ONLY security scans. Not a required check. Results go to the
+# Security tab (CodeQL SARIF) and to a job summary plus artifacts (pip-audit).
+#
+# !!! IMPORTANT: GitHub's CodeQL "default setup" MUST STAY OFF. !!!
+# This workflow file is the CodeQL setup (owner decision). If default setup is
+# on (Settings > Code security > Code scanning), the SARIF upload is refused.
+# The `continue-on-error` flags below hide that failure from the check status,
+# so read the job summary. See docs/security/github-settings.md.
+name: security
+
+on:
+  pull_request:
+    paths:
+      - "console/**"
+      - "requirements*.txt"
+      - ".github/workflows/security.yml"
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 5 * * 1" # Monday 05:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  codeql:
+    name: codeql (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, python]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+
+      - name: Initialize CodeQL
+        id: init
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        continue-on-error: true
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+
+      - name: Analyze
+        id: analyze
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        continue-on-error: true
+        with:
+          category: "/language:${{ matrix.language }}"
+
+      - name: Report result in job summary
+        if: always()
+        run: |
+          {
+            echo "### CodeQL (${{ matrix.language }})"
+            echo "- init: \`${{ steps.init.outcome }}\`"
+            echo "- analyze + SARIF upload: \`${{ steps.analyze.outcome }}\`"
+            if [ "${{ steps.init.outcome }}" != "success" ] || [ "${{ steps.analyze.outcome }}" != "success" ]; then
+              echo ""
+              echo "**FAILED (report-only, check not blocked).** Open the step log. If the message says default setup is enabled, turn CodeQL default setup OFF (Settings > Code security > Code scanning)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  pip-audit:
+    name: pip-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        continue-on-error: true
+        with:
+          python-version: "3.12"
+
+      - name: Install pip-audit (pinned, hashes required)
+        id: install
+        continue-on-error: true
+        run: python -m pip install --require-hashes -r console/requirements-security.txt
+
+      - name: Audit requirement files
+        id: audit
+        continue-on-error: true
+        run: |
+          mkdir -p pip-audit-out
+          rc_all=0
+          {
+            echo "### pip-audit"
+            echo "| file | exit code | vulnerabilities |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for f in requirements-app requirements-app-live requirements-app-test; do
+            rc=0
+            pip-audit --require-hashes --no-deps --disable-pip \
+              -f json -o "pip-audit-out/$f.json" -r "console/$f.txt" || rc=$?
+            n=$(python -c "import json,sys;d=json.load(open(sys.argv[1]));print(sum(len(x.get('vulns',[])) for x in d['dependencies']))" "pip-audit-out/$f.json" 2>/dev/null || echo "n/a")
+            echo "| console/$f.txt | $rc | $n |" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$rc" != "0" ]; then rc_all=1; fi
+          done
+          if [ "$rc_all" != "0" ]; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "**FINDINGS OR ERRORS (report-only, check not blocked).** See the JSON artifact." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$rc_all"
+
+      - name: Upload JSON reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
+        with:
+          name: pip-audit-json
+          path: pip-audit-out/
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Report result in job summary
+        if: always()
+        run: |
+          echo "- install: \`${{ steps.install.outcome }}\`, audit: \`${{ steps.audit.outcome }}\`" >> "$GITHUB_STEP_SUMMARY"
