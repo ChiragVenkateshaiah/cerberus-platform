@@ -1,4 +1,4 @@
 -r requirements-app.in
 httpx2
-pytest==9.1.1
-PyYAML==6.0.3
+pytest==9.2.0
+PyYAML==6.0.4
