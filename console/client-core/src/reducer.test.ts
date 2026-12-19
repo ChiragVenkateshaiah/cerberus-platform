@@ -134,7 +134,7 @@ test("a cancelled turn ends as failed text but is not an error", () => {
 test("the session list and one history page are stored as data, keyed for the store", () => {
   const sid = SID;
   const state = run([
-    { type: "sessions/loaded", sessions: [{ session_id: sid, created: 1, model: "fake", turns: 1, busy: false }] },
+    { type: "sessions/loaded", sessions: [{ session_id: sid, created: 1, model: "fake", turns: 1, busy: false, title: "t", preview: "" }] },
     {
       type: "history/loaded",
       page: {
@@ -149,7 +149,7 @@ test("the session list and one history page are stored as data, keyed for the st
       },
     },
   ]);
-  expect(state.sessions).toEqual([{ session_id: sid, created: 1, model: "fake", turns: 1, busy: false, key: sid }]);
+  expect(state.sessions).toEqual([{ session_id: sid, created: 1, model: "fake", turns: 1, busy: false, title: "t", preview: "", key: sid }]);
   expect(state.history?.items).toEqual([{ kind: "user", turn: 1, text: HOSTILE, key: "h0" }]);
 });
 
@@ -159,8 +159,8 @@ test("deleting the current session clears its view and keeps the other sessions 
     {
       type: "sessions/loaded",
       sessions: [
-        { session_id: SID, created: 2, model: "fake", turns: 1, busy: false },
-        { session_id: other, created: 1, model: "fake", turns: 0, busy: false },
+        { session_id: SID, created: 2, model: "fake", turns: 1, busy: false, title: "t", preview: "" },
+        { session_id: other, created: 1, model: "fake", turns: 0, busy: false, title: "t", preview: "" },
       ],
     },
     { type: "session/created", id: SID, model: "fake" },

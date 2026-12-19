@@ -24,6 +24,8 @@ export const MAX_MESSAGE_BYTES = 4096;
 const MODEL_MAX = 64;
 /** ADR 0039 D2 bounds of the list and history pages. The server refuses anything outside them. */
 export const MAX_PAGE = 50;
+/** The session list holds 1 to 100 rows (server limit, card 21.20a). */
+export const MAX_SESSIONS = 100;
 const MAX_OFFSET = 100000;
 const SESSION_ID = /^[0-9a-f]{32}$/;
 /** ADR 0041 D3: the AWS views. `status` is live (one read, with confirm); `runs` and `cost` are recorded. */
@@ -264,7 +266,7 @@ export function createApi(options: ClientOptions): Api {
     },
 
     async listSessions(limit, signal) {
-      const query = `?limit=${limit === undefined ? 20 : checkInt(limit, 1, MAX_PAGE, "limit")}`;
+      const query = `?limit=${limit === undefined ? 20 : checkInt(limit, 1, MAX_SESSIONS, "limit")}`;
       return json<SessionList>({ method: "GET", route: "listSessions", query }, 200, "SessionList", signal);
     },
 

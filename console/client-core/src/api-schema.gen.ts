@@ -108,7 +108,9 @@ export type SessionSummary = {
   busy: boolean;
   created: number;
   model: string;
+  preview: string;
   session_id: string;
+  title: string;
   turns: number;
 };
 export type ToolCallEvent = {
@@ -196,7 +198,7 @@ export const SCHEMAS: Readonly<Record<string, Node>> = {
   "SessionCreated": { t: "object", props: { model: { t: "string" }, ok: { t: "const", v: true }, session_id: { t: "string", pattern: "^[0-9a-f]{32}$" } }, required: ["ok","session_id","model"], closed: true },
   "SessionList": { t: "object", props: { ok: { t: "const", v: true }, sessions: { t: "array", items: { t: "ref", name: "SessionSummary" } } }, required: ["ok","sessions"], closed: true },
   "SessionRequest": { t: "object", props: { model: { t: "string", maxLength: 64 } }, required: [], closed: true },
-  "SessionSummary": { t: "object", props: { busy: { t: "boolean" }, created: { t: "integer" }, model: { t: "string" }, session_id: { t: "string", pattern: "^[0-9a-f]{32}$" }, turns: { t: "integer" } }, required: ["session_id","created","model","turns","busy"], closed: true },
+  "SessionSummary": { t: "object", props: { busy: { t: "boolean" }, created: { t: "integer" }, model: { t: "string" }, preview: { t: "string", maxLength: 80 }, session_id: { t: "string", pattern: "^[0-9a-f]{32}$" }, title: { t: "string", maxLength: 60 }, turns: { t: "integer" } }, required: ["session_id","created","model","turns","busy","title","preview"], closed: true },
   "ToolCallEvent": { t: "object", props: { arguments: { t: "map", values: { t: "string" } }, call_id: { t: "string" }, name: { t: "string" }, seq: { t: "integer" }, turn: { t: "integer" }, type: { t: "const", v: "tool_call" } }, required: ["seq","turn","type","call_id","name","arguments"], closed: true },
   "ToolCallRecord": { t: "object", props: { arguments: { t: "map", values: { t: "string" } }, id: { t: "string" }, name: { t: "string" } }, required: ["id","name","arguments"], closed: true },
   "ToolResultEvent": { t: "object", props: { call_id: { t: "string" }, name: { t: "string" }, ok: { t: "boolean" }, seq: { t: "integer" }, text: { t: "string" }, truncated: { t: "boolean" }, turn: { t: "integer" }, type: { t: "const", v: "tool_result" } }, required: ["seq","turn","type","call_id","name","ok","text","truncated"], closed: true },

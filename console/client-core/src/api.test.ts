@@ -235,7 +235,7 @@ test("the session list, history, cancel and delete calls send the token in one h
 test("the list and history bounds and the session id are checked before any request", async () => {
   const { fetch, calls } = fake(() => json(200, {}));
   const api = createApi({ baseUrl: BASE, token: TOKEN, fetch });
-  for (const limit of [0, 51, 1.5]) await expect(api.listSessions(limit)).rejects.toBeInstanceOf(InputError);
+  for (const limit of [0, 101, 1.5]) await expect(api.listSessions(limit)).rejects.toBeInstanceOf(InputError);
   await expect(api.getHistory(SID, { offset: -1 })).rejects.toBeInstanceOf(InputError);
   await expect(api.getHistory(SID, { limit: 0 })).rejects.toBeInstanceOf(InputError);
   await expect(api.cancelTurn("../etc", 1)).rejects.toBeInstanceOf(InputError);
