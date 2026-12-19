@@ -237,20 +237,20 @@ def _validation_regex(block_name: str, var_name: str) -> str:
     return match.group(1)
 
 
-def test_bedrock_source_region_and_routed_regions_validation_text():
-    source = _validation_regex("bedrock_source_region", "var.bedrock_source_region")
-    assert source == "^(ca-central-1|us-(east|west)-[0-9])$"
-    routed = _validation_regex("routed_regions", "r")
-    assert routed == "^(us|ca)-[a-z]+-[0-9]$"
-    assert routed == checker_region_pattern()
-
-
 def checker_region_pattern() -> str:
     # freeze.py holds the same rule as ROUTED_REGION_RE; read it from there.
     freeze = (REPO / "agents" / "triage" / "freeze.py").read_text(encoding="utf-8")
     match = re.search(r're\.compile\(r"(.+?)"\)', freeze)
     assert match and "ROUTED_REGION_RE" in freeze
     return match.group(1)
+
+
+def test_bedrock_source_region_and_routed_regions_validation_text():
+    source = _validation_regex("bedrock_source_region", "var.bedrock_source_region")
+    assert source == "^(ca-central-1|us-(east|west)-[0-9])$"
+    routed = _validation_regex("routed_regions", "r")
+    assert routed == "^(us|ca)-[a-z]+-[0-9]$"
+    assert routed == checker_region_pattern()
 
 
 def test_no_literal_us_east_1_in_variables_tf():
@@ -260,17 +260,26 @@ def test_no_literal_us_east_1_in_variables_tf():
 def test_bedrock_source_region_pattern_accepts_only_ca_central_or_a_us_region():
     pattern = _validation_regex("bedrock_source_region", "var.bedrock_source_region")
     for ok in ("ca-central-1", "us-east-2", "us-west-1", "us-west-2"):
-        assert re.match(pattern, ok), ok
-    for bad in ("eu-west-1", "global.x", "ap-south-1", "ca-west-1", "us-*", "", "us-east-1 "):
-        assert not re.match(pattern, bad), bad
+        assert re.fullmatch(pattern, ok), ok
+    for bad in (
+        "eu-west-1",
+        "global.x",
+        "ap-south-1",
+        "ca-west-1",
+        "us-*",
+        "",
+        "us-east-1 ",
+        "ca-central-1\n",
+    ):
+        assert not re.fullmatch(pattern, bad), bad
 
 
 def test_routed_regions_pattern_accepts_us_and_ca_only():
     pattern = _validation_regex("routed_regions", "r")
     for ok in ("ca-central-1", "us-east-2", "us-west-1", "us-west-2"):
-        assert re.match(pattern, ok), ok
-    for bad in ("eu-west-1", "global.x", "ap-south-1", "us-*", "", "us."):
-        assert not re.match(pattern, bad), bad
+        assert re.fullmatch(pattern, ok), ok
+    for bad in ("eu-west-1", "global.x", "ap-south-1", "us-*", "", "us.", "ca-central-1\n"):
+        assert not re.fullmatch(pattern, bad), bad
 
 
 # Amazon Ergo grant (ADR 0032 amendment 2) -------------------------------------

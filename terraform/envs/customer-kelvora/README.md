@@ -118,9 +118,11 @@ these for the fallback:
 
 ```
 export TF_VAR_bedrock_source_region=us-east-1
-export TF_VAR_routed_regions='["us-east-1","us-east-2","us-west-1","us-west-2"]'
+export TF_VAR_routed_regions='["us-east-1","us-east-2","us-west-2"]'
 # TF_VAR_inference_profile_id stays unchanged (the us. profile id).
 ```
+
+The routed list is unverified until the smoke run confirms it.
 
 Then run the two steps in this order:
 
