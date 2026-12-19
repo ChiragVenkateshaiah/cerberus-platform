@@ -5,4 +5,4 @@
 # ../requirements.txt (the CLI script's .venv) by hand -- same
 # no-shared-source tradeoff this project already accepts for
 # transform/scripts/promote_payments.py's PARQUET_COLUMNS.
-Faker==26.0.0
+Faker==40.69.0
