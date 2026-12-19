@@ -19,6 +19,7 @@ is the multi-turn call of the triage tool loop (toolConfig in, the assistant mes
 `tool_result_message` builds the user message that returns a tool result.
 """
 
+import os
 import re
 
 from .prompt import MAX_OUTPUT_TOKENS
@@ -41,9 +42,18 @@ def _error_name(exc):
     response = getattr(exc, "response", None)
     if isinstance(response, dict) and isinstance(response.get("Error"), dict):
         code = response["Error"].get("Code")
+    text = name
     if isinstance(code, str) and re.fullmatch(r"[A-Za-z]{3,64}", code):
-        return f"{name} ({code})"
-    return name
+        text = f"{name} ({code})"
+    # Opt in with CERBERUS_AI_SHOW_ERROR=1 to also print AWS's own message, masked and cut.
+    if os.environ.get("CERBERUS_AI_SHOW_ERROR") == "1" and isinstance(response, dict):
+        message = (response.get("Error") or {}).get("Message")
+        if isinstance(message, str):
+            message = re.sub(r"arn:[^\s'\"]+", "<arn>", message)
+            message = re.sub(r"\d{12}", "<account>", message)
+            message = re.sub(r"[^\x20-\x7e]", "?", message)[:240]
+            text += f": {message}"
+    return text
 
 
 class BedrockError(RuntimeError):
