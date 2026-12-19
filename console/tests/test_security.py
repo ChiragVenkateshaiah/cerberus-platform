@@ -34,12 +34,16 @@ def pip_doc(*vulns, name="somepkg"):
     }
 
 
-def npm_doc(*vias):
+def bun_file(**counts):
+    """A valid bun-audit counts file (what bun_audit.py writes), counts only."""
+    full = dict.fromkeys(security.SEVERITY_KEYS, 0) | counts
     return {
-        "auditReportVersion": 2,
-        "vulnerabilities": {
-            "left-pad": {"name": "left-pad", "severity": "high", "via": list(vias) + ["inner"]}
-        },
+        "ran": True,
+        "version": "1.5.0",
+        "date": WHEN,
+        "exit_code": 1 if any(full.values()) else 0,
+        "counts": full,
+        "dropped": 0,
     }
 
 
@@ -66,11 +70,11 @@ def fixed_good():
     }
     return build(
         pip_audit=[pip_doc({"id": "PYSEC-1", "aliases": [CVE]})],
-        npm_audit=npm_doc({"name": "left-pad", "severity": "high", "url": f"https://x/{GHSA}"}),
+        bun_audit=bun_file(high=1),
         codeql=[[alert(), alert(rule="py/sql-injection", state="fixed", n=2, line=9)]],
         playwright=("1.66.0", 0),
-        versions={"pip-audit": "2.10.1", "npm-audit": "11.19.0"},
-        exits={"pip-audit": 1, "npm-audit": 1, "codeql": 0},
+        versions={"pip-audit": "2.10.1"},
+        exits={"pip-audit": 1, "codeql": 0},
         states=states,
     )
 
@@ -78,18 +82,11 @@ def fixed_good():
 def good():
     return build(
         pip_audit=[pip_doc({"id": "PYSEC-1", "aliases": [CVE], "description": "RAW TEXT"})],
-        npm_audit=npm_doc(
-            {
-                "name": "left-pad",
-                "severity": "high",
-                "url": f"https://github.com/advisories/{GHSA}",
-                "title": "RAW",
-            }
-        ),
+        bun_audit=bun_file(high=1),
         codeql=[[alert(), alert(rule="py/sql-injection", state="fixed", n=2, line=9)]],
         playwright=("1.66.0", 0),
-        versions={"pip-audit": "2.10.1", "npm-audit": "11.19.0"},
-        exits={"pip-audit": 1, "npm-audit": 1, "codeql": 0},
+        versions={"pip-audit": "2.10.1"},
+        exits={"pip-audit": 1, "codeql": 0},
         states={},
     )
 
@@ -101,9 +98,12 @@ def test_the_committed_snapshot_passes_the_gate_and_is_honest():
     doc = security.check_committed()
     assert re.fullmatch(r"[0-9a-f]{40}", doc["commit_sha"])
     assert [t["name"] for t in doc["tools"]] == list(security.TOOLS)
+    assert "npm-audit" not in json.dumps(doc)
     for tool in doc["tools"]:
         if not tool["ran"]:
-            assert tool["exit_code"] is None
+            assert tool["exit_code"] is None and tool["reason"] is not None
+        else:
+            assert tool["reason"] is None
     assert doc["counts"]["total"] == len(doc["findings"])
 
 
@@ -129,7 +129,7 @@ def test_the_generator_output_passes_the_gate_and_never_holds_scanner_text():
     # Owner rule: an open finding carries no package and no advisory id.
     for f in doc["findings"]:
         assert f["state"] == "open" and f["package"] is None and f["advisory_id"] is None
-    assert by_tool["npm-audit"]["severity"] == "high"
+    assert by_tool["bun-audit"]["severity"] == "high"
     assert by_tool["pip-audit"]["severity"] == "unknown"
     assert doc["counts"]["total"] == 4
     assert doc["counts"]["open_unknown"] == 1  # 21.9g counts an open unknown like a high one
@@ -141,8 +141,9 @@ def test_package_and_advisory_appear_once_fixed_or_accepted():
     assert by_tool["pip-audit"]["state"] == "fixed"
     assert by_tool["pip-audit"]["advisory_id"] == CVE  # PYSEC is not allowed; the alias is
     assert by_tool["pip-audit"]["package"] == "somepkg"
-    assert by_tool["npm-audit"]["advisory_id"] == GHSA
-    assert by_tool["npm-audit"]["package"] == "left-pad"
+    # bun-audit is counts only: its rows stay open, with no package and no advisory, even when
+    # a states entry names an id that looks like one of them.
+    assert by_tool["bun-audit"]["state"] == "open" and by_tool["bun-audit"]["package"] is None
     pip = next(f for f in good()["findings"] if f["tool"] == "pip-audit")
     acc = build(
         pip_audit=[pip_doc({"id": "PYSEC-1", "aliases": [CVE]})],
@@ -266,7 +267,7 @@ def test_hostile_tool_output_is_dropped_or_refused():
     odd_path = alert(path="/etc/passwd")
     assert build(codeql=[[odd_path]])["findings"][0]["location"] is None
     with pytest.raises(ShowcaseError):
-        security.parse_npm_audit({"nope": 1})
+        security.parse_bun_counts({"ran": True, "version": "1.5.0"})
     with pytest.raises(ShowcaseError):
         security.parse_playwright({"version": "1.0", "exit_code": 0, "extra": 1})
     with pytest.raises(ShowcaseError):

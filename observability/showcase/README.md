@@ -155,7 +155,8 @@ counts and fixed wording keys, not scanner text. Written by `make security-snaps
 commits it.
 
 Fields: `schema_version`, `generated_at`, `commit_sha` (40 hex), `tools[]` (`name`: `codeql`,
-`pip-audit`, `npm-audit` or `playwright-csp`; `version`; `ran`; `exit_code`), `findings[]` (`id`
+`pip-audit`, `bun-audit` or `playwright-csp`; `version`; `ran`; `exit_code`; `reason`, a fixed word
+when `ran` is false), `findings[]` (`id`
 = HMAC-SHA256 of tool, rule and location under an owner-local key, opaque; `tool`; `rule_id`;
 `severity`; `state`; `advisory_id`, GHSA or CVE only; `package`; `location`; `fixed_in_pr`;
 `accepted_reason`), `counts`, and `summary[]`
@@ -173,7 +174,9 @@ Rules, enforced by `security.gate()`. It fails closed in the generator, in `make
   has an integer `exit_code` (`--tool-exit NAME=N` is required for it).
 - No absolute path, no URL, no 12-digit run, no scanner text. At most 500 findings, a package of
   at most 100 characters, a version of at most 32.
-- A tool that did not run is `ran: false` with `exit_code: null`. A result is never invented.
+- A tool that did not run is `ran: false` with `exit_code: null` and a `reason`: `not_collected`
+  (no file given), or `missing`, `failed`, `timeout` or `bad_output` (the bun-audit collector). A
+  tool that ran has no `reason`. A result is never invented.
 - Zero findings mean "the tool reported 0". Screenshots come only from a snapshot with 0 open
   findings at severity `high` or above (and 0 `unknown`). Step 21.9g must treat an open `unknown`
   as `high`; `counts.open_unknown` is already in the snapshot for it.
@@ -193,7 +196,20 @@ make security-snapshot SEC_ARGS="--pip-audit /tmp/pip-app.json \
   --tool-version pip-audit=2.10.1 --tool-exit pip-audit=0"
 ```
 
-`--pip-audit` may repeat. The `npm-audit` row reads `ran: false` since 2026-12-17 (the owner's decision after 21.19 removed the React app; it had been `ran: true`, exit 0, on 2026-12-11). Nothing runs `npm audit` now. A follow-up step may add a bun-audit tool, with its own security pass. An empty code-scanning list is not proof that CodeQL ran: pass
+`--pip-audit` may repeat.
+
+The `bun-audit` row is counts only. Run the live collector (owner, or CI job `bun-audit` in
+`security.yml`), then pass its file to the generator:
+
+```sh
+make security-collect-bun                          # writes /tmp/cerberus-bun-audit.json, counts only
+make security-snapshot SEC_ARGS="--bun-audit /tmp/cerberus-bun-audit.json ..."
+```
+
+`bun audit --json` exit 0 means no findings; exit 1 means findings. Any other exit, a missing bun
+or a bad output writes `ran: false` with a reason. The collector file holds the version, the UTC
+date, the exit code and the count per severity only. A bun-audit row never takes a `security-states.json`
+entry: a count has no identity to mark. The `npm-audit` row was removed when the React app left (2026-12-17). An empty code-scanning list is not proof that CodeQL ran: pass
 `--codeql` only when the workflow ran. A GitHub alert with state `fixed` stays `open` until
 `security-states.json` names the fixing PR, for example `{"states": [{"id": "<sha256>", "state":
 "fixed", "fixed_in_pr": 310}]}` or `"state": "accepted", "accepted_reason": "dev_only"`. The ids

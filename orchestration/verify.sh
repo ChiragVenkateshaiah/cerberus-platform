@@ -115,6 +115,9 @@ check "customer root tests" uv run --no-project --python 3.12 \
 # would pass silently.
 check "doc guard tests" uv run --no-project --python 3.12 \
   --with pytest==9.1.1 python -m pytest -q orchestration/test_check_e1_drafts.py orchestration/test_check_threat_model.py orchestration/test_customer_env.py
+# Lane D: the bun-audit collector (its subprocess calls are fake bun scripts; no network, no AWS).
+check "bun audit collector tests" env PYTHONPATH=console uv run --no-project --python 3.12 \
+  --with pytest==9.1.1 python -m pytest -q orchestration/test_bun_audit_collect.py
 # 18.5 PR2: the temporary E1 admin policy (ADR 0032 Action 10), read as JSON. No AWS.
 # Remove this check with the policy at teardown.
 if [ -f iam/cerberus-admin/policies/cerberus-admin-e1.json ]; then

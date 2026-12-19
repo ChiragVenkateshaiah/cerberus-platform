@@ -6,7 +6,7 @@
 // id, a path or a line, even if the data carries them.
 import { isObject, type Rec } from "./replay";
 
-export const TOOLS = ["codeql", "pip-audit", "npm-audit", "playwright-csp"] as const;
+export const TOOLS = ["codeql", "pip-audit", "bun-audit", "playwright-csp"] as const;
 export const SEVERITIES = ["critical", "high", "medium", "low", "unknown"] as const;
 export const STATES = ["open", "fixed", "accepted"] as const;
 export const SUMMARY_KEYS = [
@@ -35,7 +35,7 @@ export type Reason = (typeof ACCEPTED_REASONS)[number];
 export const TOOL_TEXT: Record<Tool, string> = {
   codeql: "CodeQL, code analysis",
   "pip-audit": "pip-audit, Python package advisories",
-  "npm-audit": "npm audit, JavaScript package advisories",
+  "bun-audit": "Bun audit, JavaScript package advisories",
   "playwright-csp": "Playwright policy test, browser content policy",
 };
 export const SEVERITY_TEXT: Record<Severity, string> = {

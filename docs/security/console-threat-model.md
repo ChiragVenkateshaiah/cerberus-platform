@@ -12,8 +12,8 @@ Scope: the local console app and its terminal client, as they are in the reposit
 - The tools named here are CodeQL, pip-audit, bun audit and Playwright.
 - The snapshot `observability/showcase/security.json` is dated 2026-12-11.
 - In that snapshot, only pip-audit ran. It exited 0 and reported zero findings.
-- The snapshot also lists CodeQL, npm-audit and the Playwright CSP check. None of them ran.
-- The snapshot has no bun audit entry. Bun audit runs in the `console-bun.yml` workflow, and its result is not in the snapshot.
+- The snapshot also lists CodeQL and the Playwright CSP check. None of them ran. Its `npm-audit` row was renamed to `bun-audit` on 2026-12-19 (lane D). Both are ran:false.
+- The snapshot row `bun-audit` reads ran:false (not collected) as of 2026-12-19. Bun audit also runs in the `console-bun.yml` workflow. Its result is not in the snapshot.
 - This is a list of controls I added and tested. It is not a claim that the app is protected against attack.
 
 Open items are in the Open list below. The rows marked `open` or `partly` are the open items. Row 19 is `accepted`. Row 22 is not a security control.
@@ -142,7 +142,7 @@ Accepted, not open:
 Other open items:
 
 - No outside person has tested the app. There was no penetration test.
-- CodeQL, npm-audit and the Playwright CSP check did not run in the 2026-12-11 snapshot.
+- CodeQL and the Playwright CSP check did not run in the 2026-12-11 snapshot. Its npm-audit row (renamed bun-audit on 2026-12-19) did not run either.
 - Bun audit has no result in `observability/showcase/security.json`.
 
 ## Sources

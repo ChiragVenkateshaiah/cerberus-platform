@@ -1,6 +1,6 @@
 """The security snapshot: data contract, gate and generator (ADR 0037 amendment, step 21.9f).
 
-    python -m cerberus_landing.security --pip-audit FILE ... [--npm-audit FILE]
+    python -m cerberus_landing.security --pip-audit FILE ... [--bun-audit FILE]
         [--codeql FILE] [--playwright FILE] [--tool-version NAME=V] [--tool-exit NAME=N]
         [--states FILE] [--id-key-file FILE] --commit-sha SHA [--date ISO] [--out FILE] [--check]
     (make security-snapshot)
@@ -64,8 +64,13 @@ MAX_FILE_BYTES = 262144
 MAX_INPUT_BYTES = 8 * 1024 * 1024
 MAX_PR = 99999
 
-TOOLS = ("codeql", "pip-audit", "npm-audit", "playwright-csp")
+TOOLS = ("codeql", "pip-audit", "bun-audit", "playwright-csp")
 SEVERITIES = ("critical", "high", "medium", "low", "unknown")
+SEVERITY_KEYS = SEVERITIES  # the counts file uses the same five keys
+# Why a tool did not run. `not_collected`: no result file was given. The rest come from the
+# bun-audit counts file (bun_audit.py). A tool that ran has no reason.
+TOOL_REASONS = ("not_collected", "missing", "failed", "timeout", "bad_output")
+BUN_REASONS = TOOL_REASONS[1:]
 STATES = ("open", "fixed", "accepted")
 ACCEPTED_REASONS = (
     "false_positive",
@@ -96,6 +101,7 @@ PATH_ROOTS = (
 )
 
 _HEX64 = r"[0-9a-f]{64}"
+_DATE = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z"
 _SHA40 = r"[0-9a-f]{40}"
 _VERSION = r"[0-9A-Za-z][0-9A-Za-z.+_~-]{0,31}"
 _PACKAGE = r"(@[a-z0-9][a-z0-9._-]*/)?[A-Za-z0-9][A-Za-z0-9._-]*"
@@ -113,6 +119,7 @@ _ADVISORY_RE = re.compile(_ADVISORY)
 _PATH_RE = re.compile(_PATH)
 _HEX64_RE = re.compile(_HEX64)
 _SHA40_RE = re.compile(_SHA40)
+_DATE_RE = re.compile(_DATE)
 _ADVISORY_FIND = re.compile(r"GHSA(?:-[23456789cfghjmpqrvwx]{4}){3}|CVE-\d{4}-\d{4,7}")
 
 _STR, _ENUM, _OBJ, _LIST = showcase._str, showcase._enum, showcase._obj, showcase._list
@@ -129,6 +136,7 @@ def _schema():
         version=_STR(_VERSION),
         ran=_BOOL,
         exit_code=_OPT(_INT),
+        reason=_OPT(_ENUM(*TOOL_REASONS)),
     )
     location = _OBJ(path=_STR(_PATH), line=_INT)
     finding = _OBJ(
@@ -267,6 +275,10 @@ def _semantic(doc, problems) -> None:
             problems.append("security.json: a tool that did not run has an exit code")
         if t["ran"] and type(t["exit_code"]) is not int:
             problems.append("security.json: a tool that ran has no integer exit code")
+        if t["ran"] and t["reason"] is not None:
+            problems.append(f"security.json: a tool that ran has a reason: {t['name']}")
+        if not t["ran"] and t["reason"] is None:
+            problems.append(f"security.json: a tool that did not run has no reason: {t['name']}")
     if doc["counts"] != _counts(findings, doc["counts"].get("dropped", 0)):
         problems.append("security.json: counts do not equal the findings")
 
@@ -469,32 +481,38 @@ def parse_pip_audit(docs) -> tuple[list[dict], int]:
     return out, dropped
 
 
-def parse_npm_audit(doc) -> tuple[list[dict], int]:
-    """Findings from `npm audit --json` (report version 2). Only the `via` objects count."""
-    vulns = doc.get("vulnerabilities") if isinstance(doc, dict) else None
-    if not isinstance(vulns, dict):
-        raise ShowcaseError("the npm audit file has no vulnerabilities object")
-    out, dropped = [], 0
-    for entry in vulns.values():
-        for via in entry.get("via", []) if isinstance(entry, dict) else []:
-            if not isinstance(
-                via, dict
-            ):  # a string names another package: its own entry has the advisory
-                continue
-            package = _package(via.get("name"))
-            if package is None:
-                dropped += 1
-                continue
-            out.append(
-                _raw(
-                    "npm-audit",
-                    "vulnerable-dependency",
-                    _sev(via.get("severity")),
-                    advisory=_advisory(via.get("url"), via.get("source")),
-                    package=package,
-                )
-            )
-    return out, dropped
+def parse_bun_counts(doc) -> dict:
+    """The bun-audit counts file (written by bun_audit.py). Counts only, and strict: any other
+    shape raises ShowcaseError. It holds no package name, advisory id, title or URL."""
+    if not isinstance(doc, dict) or not isinstance(doc.get("ran"), bool):
+        raise ShowcaseError("the bun-audit file has no ran flag")
+    version, date = doc.get("version"), doc.get("date")
+    if not (isinstance(version, str) and _VERSION_RE.fullmatch(version)):
+        raise ShowcaseError("the bun-audit version is not allowed")
+    if not (isinstance(date, str) and _DATE_RE.fullmatch(date)):
+        raise ShowcaseError("the bun-audit date is not allowed")
+    try:  # the regex shape is not enough: 2026-99-99 must fail too
+        datetime.strptime(date, "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        raise ShowcaseError("the bun-audit date is not a real date") from None
+    if doc["ran"] is False:
+        if set(doc) != {"ran", "version", "date", "reason"} or doc["reason"] not in BUN_REASONS:
+            raise ShowcaseError("the bun-audit file has a bad reason")
+        return dict(doc)
+    counts, dropped = doc.get("counts"), doc.get("dropped")
+    if set(doc) != {"ran", "version", "date", "exit_code", "counts", "dropped"}:
+        raise ShowcaseError("the bun-audit file has the wrong fields")
+    if type(doc["exit_code"]) is not int or doc["exit_code"] not in (0, 1):
+        raise ShowcaseError("the bun-audit exit code is not allowed")
+    if not isinstance(counts, dict) or set(counts) != set(SEVERITY_KEYS):
+        raise ShowcaseError("the bun-audit counts have the wrong keys")
+    if not all(type(n) is int and 0 <= n <= MAX_FINDINGS for n in counts.values()):
+        raise ShowcaseError("the bun-audit counts are not whole numbers in range")
+    if sum(counts.values()) > MAX_FINDINGS:
+        raise ShowcaseError("the bun-audit counts are over the finding cap")
+    if type(dropped) is not int or dropped < 0:
+        raise ShowcaseError("the bun-audit dropped count is not allowed")
+    return dict(doc)
 
 
 def parse_codeql(docs) -> tuple[list[dict], int, str | None]:
@@ -631,7 +649,7 @@ def build(
     commit_sha: str,
     generated_at: str,
     pip_audit: list | None = None,
-    npm_audit=None,
+    bun_audit: dict | None = None,
     codeql: list | None = None,
     playwright=None,
     versions: dict | None = None,
@@ -672,18 +690,32 @@ def build(
             "version": ver("pip-audit"),
             "ran": bool(pip_audit),
             "exit_code": code("pip-audit") if pip_audit else None,
+            "reason": None if pip_audit else "not_collected",
         }
     )
-    if npm_audit is not None:
-        found, d = parse_npm_audit(npm_audit)
-        rows += found
-        dropped += d
+    bun = parse_bun_counts(bun_audit) if bun_audit is not None else None
+    if bun is not None and bun["ran"]:
+        for sev in SEVERITY_KEYS:
+            for i in range(bun["counts"][sev]):
+                # Counts only: no package, advisory or location. The id is keyed by severity and
+                # index, so a states entry never applies to a bun-audit row (see the loop below).
+                row = _raw("bun-audit", "vulnerable-dependency", sev)
+                row["_where"] = f"{sev}:{i}"
+                rows.append(row)
+        dropped += bun["dropped"]
+    if bun is None:
+        bun_row = ("unknown", False, None, "not_collected")
+    elif bun["ran"]:
+        bun_row = (bun["version"], True, bun["exit_code"], None)
+    else:
+        bun_row = (bun["version"], False, None, bun["reason"])
     tools.append(
         {
-            "name": "npm-audit",
-            "version": ver("npm-audit"),
-            "ran": npm_audit is not None,
-            "exit_code": code("npm-audit") if npm_audit is not None else None,
+            "name": "bun-audit",
+            "version": bun_row[0],
+            "ran": bun_row[1],
+            "exit_code": bun_row[2],
+            "reason": bun_row[3],
         }
     )
     cq_version = None
@@ -697,12 +729,19 @@ def build(
             "version": ver("codeql", cq_version or "unknown") if codeql is not None else "unknown",
             "ran": codeql is not None,
             "exit_code": code("codeql") if codeql is not None else None,
+            "reason": None if codeql is not None else "not_collected",
         }
     )
     if playwright is not None:
         pw_version, pw_code = playwright
         tools.append(
-            {"name": "playwright-csp", "version": pw_version, "ran": True, "exit_code": pw_code}
+            {
+                "name": "playwright-csp",
+                "version": pw_version,
+                "ran": True,
+                "exit_code": pw_code,
+                "reason": None,
+            }
         )
         if pw_code != 0:
             rows.append(
@@ -717,7 +756,13 @@ def build(
             )
     else:
         tools.append(
-            {"name": "playwright-csp", "version": "unknown", "ran": False, "exit_code": None}
+            {
+                "name": "playwright-csp",
+                "version": "unknown",
+                "ran": False,
+                "exit_code": None,
+                "reason": "not_collected",
+            }
         )
     tools.sort(key=lambda t: TOOLS.index(t["name"]))
 
@@ -731,7 +776,8 @@ def build(
     ):
         loc, state = row["_location"], row["state"]
         fixed_in_pr = accepted_reason = None
-        mark = states.get(row["id"])
+        # A bun-audit row is a count, not an advisory, so a states entry never names it.
+        mark = None if row["tool"] == "bun-audit" else states.get(row["id"])
         if mark is not None:
             state = mark["state"]
             fixed_in_pr = mark.get("fixed_in_pr")
@@ -816,7 +862,7 @@ def _kv(items, what):
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="cerberus_landing.security", allow_abbrev=False)
     parser.add_argument("--pip-audit", action="append", default=[], type=Path)
-    parser.add_argument("--npm-audit", type=Path)
+    parser.add_argument("--bun-audit", type=Path)  # the counts file: make security-collect-bun
     parser.add_argument("--codeql", type=Path)
     parser.add_argument("--playwright", type=Path)
     parser.add_argument("--tool-version", action="append", default=[])
@@ -842,7 +888,7 @@ def main(argv: list[str]) -> int:
             commit_sha=sha,
             generated_at=date,
             pip_audit=[_read_json(p, "pip-audit") for p in args.pip_audit] or None,
-            npm_audit=_read_json(args.npm_audit, "npm audit") if args.npm_audit else None,
+            bun_audit=_read_json(args.bun_audit, "bun-audit") if args.bun_audit else None,
             codeql=_read_json(args.codeql, "code-scanning", many=True) if args.codeql else None,
             playwright=parse_playwright(_read_json(args.playwright, "playwright"))
             if args.playwright
