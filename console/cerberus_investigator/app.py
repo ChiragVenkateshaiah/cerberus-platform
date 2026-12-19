@@ -114,6 +114,21 @@ def _text(value) -> str:
     return loop.bounded(value if isinstance(value, str) else "", HISTORY_TEXT_CHARS)[0]
 
 
+def _title_preview(records: list[dict]) -> tuple[str, str]:
+    """The list title (first user message) and preview (last message), both masked and cut.
+
+    Whitespace is collapsed, so a title is one line. No message gives the fixed title.
+    """
+
+    def flat(record: dict) -> str:
+        return " ".join(_text(record.get("text")).split())
+
+    texts = [r for r in records if r.get("t") in ("user", "assistant")]
+    first = next((flat(r) for r in records if r.get("t") == "user" and flat(r)), "")
+    last = next((flat(r) for r in reversed(texts) if flat(r)), "")
+    return (first[: schema.TITLE_CHARS] or "(no message yet)", last[: schema.PREVIEW_CHARS])
+
+
 def _shown(record: dict) -> bool:
     """Whether a stored record is a history item. Cheap, so a page renders only its own items."""
     kind = record.get("t")
@@ -415,7 +430,7 @@ class Investigator:
             self._emit(state, turn, outcome)
 
     async def _list(self, scope, receive, send):
-        limit = _ints(scope, {"limit": (1, 50, 20)})["limit"]
+        limit = _ints(scope, {"limit": (1, 100, 20)})["limit"]
         sessions = []
         with self._lock:
             self._purge()
@@ -424,6 +439,7 @@ class Investigator:
                 if records is None:
                     continue
                 state = self._sessions.get(sid)
+                title, preview = _title_preview(records)
                 sessions.append(
                     {
                         "session_id": sid,
@@ -431,6 +447,8 @@ class Investigator:
                         "model": header["model"],
                         "turns": loop.turns(records),
                         "busy": state is not None and state.busy,
+                        "title": title,
+                        "preview": preview,
                     }
                 )
         await _send_json(send, 200, {"ok": True, "sessions": sessions})

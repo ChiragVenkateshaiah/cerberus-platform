@@ -555,9 +555,21 @@
             "title": "Model",
             "type": "string"
           },
+          "preview": {
+            "description": "The last message text, cut; masked.",
+            "maxLength": 80,
+            "title": "Preview",
+            "type": "string"
+          },
           "session_id": {
             "pattern": "^[0-9a-f]{32}$",
             "title": "Session Id",
+            "type": "string"
+          },
+          "title": {
+            "description": "The first user message, cut; masked.",
+            "maxLength": 60,
+            "title": "Title",
             "type": "string"
           },
           "turns": {
@@ -570,7 +582,9 @@
           "created",
           "model",
           "turns",
-          "busy"
+          "busy",
+          "title",
+          "preview"
         ],
         "title": "SessionSummary",
         "type": "object"
