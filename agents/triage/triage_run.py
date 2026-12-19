@@ -162,15 +162,18 @@ def make_record(window, outcome, cost):
     }
 
 
-def plan_text(todo, total, prices, cap, spent, ledger, repeat, ceiling=None, row="primary"):
+def plan_text(
+    todo, total, prices, cap, spent, ledger, repeat, ceiling=None, row="primary", recorded=None
+):
     ceiling = live.MONTHLY_CEILING_USD if ceiling is None else ceiling
     worst = worst_case_usd(prices)
+    done = total - len(todo) if recorded is None else recorded
     return "\n".join(
         [
             "triage_run: DRY RUN (no call made, no boto3, no STS)",
             *([f"  row: {row} (first pass only; not the E1 result)"] if row != "primary" else []),
             f"  windows: {total}; to run now: {len(todo)}"
-            f"{' (the repeat set)' if repeat else ''}; already recorded: {total - len(todo)}",
+            f"{' (the repeat set)' if repeat else ''}; already recorded: {done}",
             f"  per window: at most {triage_loop.MAX_CALLS} model calls, "
             f"{triage_loop.MAX_IN_TOKENS} tokens in, {triage_loop.MAX_OUT_TOKENS} out",
             f"  worst case: ${worst:.4f} each, ${worst * len(todo):.4f} for this run",
@@ -309,6 +312,7 @@ def main(argv=None, *, client_factory=None, tools_factory=None, env=None, now=No
         else:
             only = None
         todo = pending(windows, directory, only)
+        recorded = len(only or windows) - len(todo)  # before --limit trims the list
         if args.limit is not None:
             todo = todo[: args.limit]
         month = now().strftime("%Y-%m")
@@ -318,7 +322,7 @@ def main(argv=None, *, client_factory=None, tools_factory=None, env=None, now=No
         if not args.live:
             prices, cap = resolve_prices(args, run_id, cap, root, strict=False)
             shape = (todo, total, prices, cap, spent, ledger_path, args.repeat)
-            print(plan_text(*shape, ceiling, args.row))
+            print(plan_text(*shape, ceiling, args.row, recorded=recorded))
             print("  " + freeze_gate(run_id, args, root)[0])
             if not Path(ledger_path).exists():
                 print("  ledger missing: a live run needs --init-ledger (nothing created now)")
@@ -357,7 +361,7 @@ def main(argv=None, *, client_factory=None, tools_factory=None, env=None, now=No
         except BedrockError as exc:
             print(f"triage run refused: {exc}", file=sys.stderr)
             return 2
-        print(plan_text(*shape, ceiling, args.row))
+        print(plan_text(*shape, ceiling, args.row, recorded=recorded))
         return _live_run(todo, client, tools, prices, cap, ledger_path, kill_file, directory,
                          env, now, run_id)  # fmt: skip
     finally:
