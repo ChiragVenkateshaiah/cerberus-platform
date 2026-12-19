@@ -22,6 +22,11 @@ in ca-central-1 and that none of it leaked to the us-east-1 platform buckets:
      A skip proves nothing about resources made before a region was disabled.
      ARNs of global services (GLOBAL_SERVICES) are not counted there. Other regions are
      sampled, not exhaustive: the sweep proves nothing about them.
+  8. inference_region_declared (local file, no AWS): the source_region of the primary and
+     secondary rows of agents/triage/FROZEN.json is ca-central-1 or us-east-1. A us-east-1
+     row is the owner's declared fallback (2026-12-19): Bedrock is called with the us. profile
+     and the data stays in ca-central-1. A missing secondary row passes. An unreadable or
+     malformed file fails with a fixed message. The file content is never printed.
 
 The output is PASS or FAIL per check with counts only. No bucket name, ARN or account id is
 printed. AccessDenied exits 3 and names the action only.
@@ -38,10 +43,16 @@ Exit codes: 0 all pass, 3 a check failed or AccessDenied, 2 usage or config erro
 """
 
 import argparse
+import json
 import os
 import sys
+from pathlib import Path
 
 REGION = "ca-central-1"
+FROZEN_PATH = Path(__file__).resolve().parents[2] / "agents/triage/FROZEN.json"
+INFERENCE_REGIONS = ("ca-central-1", "us-east-1")
+FALLBACK_TEXT = "declared fallback, data stays in ca-central-1"
+FROZEN_MALFORMED = "FROZEN.json unreadable or malformed"
 E1_PREFIX = "cerberus-kelvora-"
 E1_KINDS = ("bronze", "silver", "gold", "athena-results")
 PLATFORM_PREFIX = "cerberus-platform-"
@@ -168,6 +179,44 @@ def _pages(fn, action, key, token_in, token_out, **kwargs):
         token = page.get(token_out)
         if not token:
             return
+
+
+def _row_text(name: str, region) -> str:
+    if region == "us-east-1":
+        return f"{name}=us-east-1 ({FALLBACK_TEXT})"
+    if region in INFERENCE_REGIONS:
+        return f"{name}={region}"
+    return f"{name}=not-allowed"
+
+
+def inference_region(path) -> tuple:
+    """(ok, detail) for the Bedrock Region declared in FROZEN.json. Fails closed.
+
+    Reads the local file only. A malformed file gives the fixed FROZEN_MALFORMED text: the
+    file content and the exception text are never printed.
+    """
+    try:
+        rows = json.loads(Path(path).read_text(encoding="utf-8"))["models"]
+        if not isinstance(rows, list):
+            raise ValueError("models is not a list")
+        by_row = {}
+        for row in rows:
+            name = row.get("row") if isinstance(row, dict) else None
+            if name not in ("primary", "secondary") or name in by_row:
+                raise ValueError("unknown or repeated row")
+            if not isinstance(row.get("source_region"), str):
+                raise ValueError("source_region is not a string")
+            by_row[name] = row["source_region"]
+        if "primary" not in by_row:
+            raise ValueError("no primary row")
+    except (OSError, ValueError, TypeError, KeyError):
+        return False, FROZEN_MALFORMED
+    ok = all(region in INFERENCE_REGIONS for region in by_row.values())
+    parts = [
+        _row_text(name, by_row[name]) if name in by_row else f"{name}=absent"
+        for name in ("primary", "secondary")
+    ]
+    return ok, " ".join(parts)
 
 
 def run_checks(client: dict, env) -> list:
@@ -300,6 +349,10 @@ def run_checks(client: dict, env) -> list:
     if disabled:
         detail += f"; not enabled for the account, not swept: {', '.join(disabled)}"
     add("tag_sweep_other_regions", stray == 0, detail)
+
+    # 8. declared inference Region (local file, not AWS)
+    ok, detail = inference_region(FROZEN_PATH)
+    add("inference_region_declared", ok, detail)
     return results
 
 
