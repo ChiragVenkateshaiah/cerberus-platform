@@ -126,7 +126,7 @@ tui: ## LOCAL, no AWS: the terminal client on the local console server (CERBERUS
 	cd console/tui && bun --conditions=browser src/main.tsx
 
 .PHONY: verify verify-full
-verify: ## OFFLINE, no AWS: the standard checks for a change (ruff, console/status/grafana tests, terraform fmt, console JavaScript, shell syntax, account-number scan); skips what is not on the branch
+verify: ## OFFLINE, no AWS: the standard checks for a change (ruff, console/status/grafana tests, app server tests as CI runs them, terraform fmt, console JavaScript, shell syntax, account-number scan); skips what is not on the branch. One run at a time per repository: the lock .git/cerberus-verify.lock is shared by all worktrees and waits up to 90 minutes (VERIFY_NO_LOCK=1 bypasses it). Each step prints its time, then the skipped checks, the 5 slowest steps and the total. A skip of a step that CI runs fails the run unless VERIFY_ALLOW_SKIP=1
 	orchestration/verify.sh
 
 verify-full: ## OFFLINE, Docker: verify plus the alert-rule, e2e and dashboard-render checks
