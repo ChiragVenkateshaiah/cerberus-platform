@@ -29,13 +29,14 @@ verify_init
 check "ruff check" uvx ruff@0.16.4 check -q .
 check "ruff format" uvx ruff@0.16.4 format --check -q .
 
-# The app server tests need FastAPI: they run in the step "app server tests" below, the way CI runs them.
+# The app server tests need FastAPI: they run in the step "app server tests" below.
 check "console tests" bash -c 'cd console && uv run --no-project --python 3.12 \
   --with pytest==9.1.1 --with PyYAML==6.0.3 python -m pytest -q \
   --ignore=tests/test_app_server.py --ignore=tests/test_app_live.py --ignore=tests/test_app_closure.py \
   --ignore=tests/test_investigator.py --ignore=tests/test_hostile_fixture.py'
-# The app server tests (ADR 0037, 21.2): the way CI runs them (job console-app-tests, CERBERUS_REQUIRE_APP=1),
-# with the same venv and hash-pinned install as `make app-server-test`. A skipped test fails the step.
+# The app server tests (ADR 0037, 21.2): like `make app-server-test` (the same venv and hash-pinned install,
+# CERBERUS_REQUIRE_APP=1), and CI job console-app-tests, which runs the same files except test_investigator.py.
+# A skipped test fails the step.
 check_strict "app server tests" bash -c 'test -x .venv-app/bin/python || uv venv -q --python 3.12 .venv-app
   uv pip install -q --python .venv-app/bin/python --require-hashes -r console/requirements-app-test.txt
   cd console && CERBERUS_REQUIRE_APP=1 ../.venv-app/bin/python -m pytest -q tests/test_app_server.py \

@@ -161,7 +161,7 @@ def test_lock_waits_then_times_out_with_a_fixed_message(tmp_path):
             )
             == 1
         )
-        assert "gave up after 90 minutes" in res.stdout
+        assert "gave up after 0s waiting for another verify run" in res.stdout
         assert "rc=1" in res.stdout
     finally:
         holder_proc.wait(timeout=30)

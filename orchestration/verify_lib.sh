@@ -45,7 +45,7 @@ verify_lock() {
   if ! flock -n 9; then
     echo "verify: waiting for another verify run (lock: .git/cerberus-verify.lock)"
     if ! flock -w "${VERIFY_LOCK_WAIT:-5400}" 9; then
-      echo "verify: gave up after 90 minutes waiting for another verify run"
+      echo "verify: gave up after ${VERIFY_LOCK_WAIT:-5400}s waiting for another verify run"
       return 1
     fi
   fi
