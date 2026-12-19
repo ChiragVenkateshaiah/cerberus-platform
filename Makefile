@@ -388,7 +388,8 @@ security-check: ## OFFLINE: fail unless the committed observability/showcase/sec
 	PYTHONPATH=console uv run --no-project --python 3.12 python -m cerberus_landing.security --check
 
 # Lane D: the bun audit row. The collector runs `bun audit --json` in console/ (needs the npm
-# registry, read-only) and writes a counts-only file. It is report-only; nothing is committed.
+# registry audit endpoint: it sends package names and versions there) and writes a counts-only
+# file. It is report-only; nothing is committed.
 BUN_AUDIT_OUT ?= /tmp/cerberus-bun-audit.json
 .PHONY: security-collect-bun
 security-collect-bun: ## LIVE, not in verify: run bun audit --json in console/ (needs bun and the npm registry) and write counts only to BUN_AUDIT_OUT; ran: false with a reason if bun fails (21.9 lane D)

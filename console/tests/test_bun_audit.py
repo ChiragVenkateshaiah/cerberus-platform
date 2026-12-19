@@ -137,3 +137,49 @@ def test_a_bun_run_that_failed_is_ran_false_with_its_reason():
     bun = next(t for t in doc["tools"] if t["name"] == "bun-audit")
     assert bun["ran"] is False and bun["reason"] == "missing" and bun["exit_code"] is None
     assert doc["counts"]["total"] == 0
+
+
+def test_a_repeated_package_name_is_bad_output():
+    text = '{"pkg": [{"severity": "low"}], "pkg": [{"severity": "critical"}]}'
+    doc = bun_audit.summarize(text, 1, "1.5.0", WHEN)
+    assert doc == {"ran": False, "version": "1.5.0", "date": WHEN, "reason": "bad_output"}
+
+
+def test_exit_zero_with_findings_is_bad_output():
+    doc = bun_audit.summarize(SAMPLE_TEXT, 0, "1.5.0", WHEN)
+    assert doc["ran"] is False and doc["reason"] == "bad_output"
+
+
+def test_exit_one_with_no_findings_and_no_dropped_entries_is_bad_output():
+    doc = bun_audit.summarize("{}", 1, "1.5.0", WHEN)
+    assert doc["ran"] is False and doc["reason"] == "bad_output"
+
+
+def test_exit_one_with_only_dropped_entries_is_a_result():
+    doc = bun_audit.summarize('{"pkg": [5]}', 1, "1.5.0", WHEN)
+    assert doc["ran"] is True and doc["dropped"] == 1 and set(doc["counts"].values()) == {0}
+
+
+def _counts_file(**over):
+    good = bun_audit.summarize("{}", 0, "1.5.0", WHEN)
+    return {**good, **over}
+
+
+def test_an_impossible_calendar_date_is_refused():
+    for date in ("2026-99-99T00:00:00Z", "2026-02-30T10:00:00Z", "2026-12-19T25:00:00Z"):
+        with pytest.raises(ShowcaseError):
+            security.parse_bun_counts(_counts_file(date=date))
+    security.parse_bun_counts(_counts_file(date="2026-12-19T23:59:59Z"))
+
+
+@pytest.mark.parametrize("value", [True, False, 1.0, -0.0, 10**9, security.MAX_FINDINGS + 1])
+def test_a_count_that_is_a_bool_a_float_or_huge_is_refused(value):
+    counts = {**bun_audit.summarize("{}", 0, "1.5.0", WHEN)["counts"], "high": value}
+    with pytest.raises(ShowcaseError):
+        security.parse_bun_counts(_counts_file(counts=counts))
+
+
+def test_a_total_over_the_cap_is_refused():
+    counts = dict.fromkeys(security.SEVERITY_KEYS, security.MAX_FINDINGS)
+    with pytest.raises(ShowcaseError):
+        security.parse_bun_counts(_counts_file(exit_code=1, counts=counts))

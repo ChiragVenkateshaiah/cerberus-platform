@@ -491,6 +491,10 @@ def parse_bun_counts(doc) -> dict:
         raise ShowcaseError("the bun-audit version is not allowed")
     if not (isinstance(date, str) and _DATE_RE.fullmatch(date)):
         raise ShowcaseError("the bun-audit date is not allowed")
+    try:  # the regex shape is not enough: 2026-99-99 must fail too
+        datetime.strptime(date, "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        raise ShowcaseError("the bun-audit date is not a real date") from None
     if doc["ran"] is False:
         if set(doc) != {"ran", "version", "date", "reason"} or doc["reason"] not in BUN_REASONS:
             raise ShowcaseError("the bun-audit file has a bad reason")
@@ -502,8 +506,8 @@ def parse_bun_counts(doc) -> dict:
         raise ShowcaseError("the bun-audit exit code is not allowed")
     if not isinstance(counts, dict) or set(counts) != set(SEVERITY_KEYS):
         raise ShowcaseError("the bun-audit counts have the wrong keys")
-    if not all(type(n) is int and 0 <= n for n in counts.values()):
-        raise ShowcaseError("the bun-audit counts are not whole numbers")
+    if not all(type(n) is int and 0 <= n <= MAX_FINDINGS for n in counts.values()):
+        raise ShowcaseError("the bun-audit counts are not whole numbers in range")
     if sum(counts.values()) > MAX_FINDINGS:
         raise ShowcaseError("the bun-audit counts are over the finding cap")
     if type(dropped) is not int or dropped < 0:

@@ -21,17 +21,31 @@ def failed(version: str, date: str, reason: str) -> dict:
     return {"ran": False, "version": version, "date": date, "reason": reason}
 
 
+def _no_duplicate_keys(pairs):
+    """An object hook: a repeated package name is a bad report (it could hide a count)."""
+    out = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError("duplicate key")
+        out[key] = value
+    return out
+
+
 def summarize(text: str, exit_code: int, version: str, date: str) -> dict:
     """Counts from the `bun audit --json` text.
 
     Exit 0 means no findings and exit 1 means findings; both are results. Any other exit is a
     failed run. A report that is not JSON, or is not an object of lists, is `bad_output`. A list
-    entry that is not an object is counted as dropped.
+    entry that is not an object is counted as dropped. A repeated package name, or an exit code
+    that disagrees with the counts (exit 0 with findings, exit 1 with none and no dropped entry),
+    is `bad_output`.
     """
     if exit_code not in (0, 1):
         return failed(version, date, "failed")
     try:
-        report = json.loads(text, parse_constant=security._no_constant)
+        report = json.loads(
+            text, parse_constant=security._no_constant, object_pairs_hook=_no_duplicate_keys
+        )
     except (ValueError, RecursionError):
         return failed(version, date, "bad_output")
     if not isinstance(report, dict) or not all(isinstance(v, list) for v in report.values()):
@@ -44,6 +58,11 @@ def summarize(text: str, exit_code: int, version: str, date: str) -> dict:
                 dropped += 1
                 continue
             counts[security._sev(advisory.get("severity"))] += 1
+    total = sum(counts.values())
+    # The exit code and the report must agree: exit 0 means no findings, and exit 1 means some.
+    # A disagreement is a bad report, not a result.
+    if (exit_code == 0 and total > 0) or (exit_code == 1 and total == 0 and dropped == 0):
+        return failed(version, date, "bad_output")
     return {
         "ran": True,
         "version": version,

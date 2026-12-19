@@ -136,7 +136,7 @@ jobs:
 
   # Lane D: bun audit at the counts level (report-only). The job runs `make security-collect-bun`,
   # which writes counts only (no package, advisory or URL) and never fails on findings. Bun 1.5.0
-  # as in console-bun.yml. No secrets. The live call needs the npm registry, read-only.
+  # as in console-bun.yml. No secrets. The live call sends package names and versions to the npm registry audit endpoint.
   bun-audit:
     name: bun-audit (counts only)
     runs-on: ubuntu-latest
