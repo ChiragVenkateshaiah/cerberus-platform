@@ -26,6 +26,10 @@ Bun must be on `PATH`. The client reads `CERBERUS_INV_URL` (the server address) 
 `CERBERUS_INV_TOKEN_FILE` (the token file). Without them it uses the defaults in `src/config.ts`.
 If the settings are bad, the client prints one line and exits with status 1.
 
+`make tui ARGS=--last` opens the newest stored session at start. With no session, the client
+shows "No session to resume." The only option is `--last`; any other argument prints one line and
+exits with status 1.
+
 ## Live status (owner only)
 
 `make app-investigator-live` adds the live read-only AWS status. It needs short-lived ASIA session
@@ -41,7 +45,7 @@ Type `/` and press Enter to open the command menu.
 | Command | What it does |
 |---|---|
 | `/model` | choose the model for the next turn |
-| `/sessions` | open a stored session |
+| `/sessions` | open a stored session. Type to filter by title or preview; Escape clears the filter, then closes |
 | `/new` | start a new session |
 | `/delete` | delete this session (the default is No) |
 | `/cancel` | cancel the running turn |
