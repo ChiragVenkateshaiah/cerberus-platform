@@ -9,7 +9,7 @@ Can the console app ship as a Docker image when ADR 0037 D5 says it binds 127.0.
 ## 2. Facts
 
 - `console/cerberus_app/server.py` main: a `--host` other than `127.0.0.1` returns 2; `uvicorn.run(host=HOST, proxy_headers=False, ws="none")` (V, server.py:318-379).
-- `Guard` allows only the Host values `127.0.0.1:<port>` and `localhost:<port>` and only the matching Origin values (V, server.py:97-135), so `-p 127.0.0.1:9000:8765` gets a 400: the host port must equal `--port`.
+- `Guard` allows only the Host value `127.0.0.1:<port>` and only the matching Origin value (V, server.py:97-135), so `-p 127.0.0.1:9000:8765` gets a 400: the host port must equal `--port`.
 - The recorded data is `observability/showcase/explorer.json` (96 KB, already in the public repo); it passes `explorer.gate` at start (V, data.py). The image needs `cerberus_landing` and `cerberus_console` (stdlib imports only, V) and `console/app/dist` (372 KB, V).
 - Live mode needs boto3 from `requirements-app-live.txt` and refuses `AKIA` keys (V, live.py:37-72). `requirements-app.txt` is hash-pinned (V).
 - There is no Dockerfile or `.dockerignore` today. Dependabot covers npm, pip and github-actions, not docker (V). `code-ci.yml` pins only `setup-node` by SHA; `checkout@v4` and `setup-python@v5` are tag-pinned (V).
