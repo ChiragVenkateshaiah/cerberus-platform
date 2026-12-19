@@ -155,6 +155,7 @@ def test_allowed_hosts(client, host):
         "localhost",
         f"localhost:{PORT}",
         f"LOCALHOST:{PORT}",
+        f"127.0.0.1.:{PORT}",
         "127.0.0.1:1",
         f"127.0.0.1:{PORT}.evil.example",
         f"[::1]:{PORT}",
@@ -212,7 +213,6 @@ def test_foreign_origin_is_a_fixed_403(client, origin):
         assert resp.content == wire(FORBIDDEN)
 
 
-@pytest.mark.parametrize("origin", [BASE])
 @pytest.mark.parametrize(
     "origin", [f"http://localhost:{PORT}", f"http://LOCALHOST:{PORT}", "http://localhost"]
 )
@@ -223,6 +223,7 @@ def test_localhost_origin_is_a_fixed_403(client, origin):
         assert resp.content == wire(FORBIDDEN)
 
 
+@pytest.mark.parametrize("origin", [BASE])
 def test_own_origin_is_allowed_and_no_cors_headers(client, origin):
     resp = client.get("/api/health", headers={"origin": origin})
     assert resp.status_code == 200
