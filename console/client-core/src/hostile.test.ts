@@ -22,7 +22,7 @@ const apply = (state: ConsoleState, ...events: StreamEvent[]) =>
   events.reduce((s, event) => reduce(s, { type: "stream/event", event }), state);
 
 test("the request goes to 127.0.0.1 for each accepted spelling, and no other host is accepted", async () => {
-  for (const baseUrl of ["http://localhost:8765", "http://LOCALHOST:8765/", "http://127.1:8765", "http://127.0.0.1:8765"]) {
+  for (const baseUrl of ["http://127.1:8765", "http://127.0.0.1:8765"]) {
     let url = "";
     const fetch: FetchLike = async (input) => {
       url = input;
@@ -35,6 +35,8 @@ test("the request goes to 127.0.0.1 for each accepted spelling, and no other hos
     "http://[::1]:8765",
     "http://0.0.0.0:8765",
     "http://127.0.0.2:8765",
+    "http://localhost:8765",
+    "http://LOCALHOST:8765/",
     "http://localhost.:8765",
     "http://127.0.0.1.example.com",
     "http://localhost.example.com",
@@ -97,7 +99,7 @@ test("an HTTP proxy in the environment never gets the request or the token", asy
   });
   try {
     const code = `import { createApi } from ${JSON.stringify(join(import.meta.dir, "api.ts"))};
-      const api = createApi({ baseUrl: "http://localhost:${server.port}", token: "${TOKEN}" });
+      const api = createApi({ baseUrl: "http://127.0.0.1:${server.port}", token: "${TOKEN}" });
       await api.listModels();
       await api.streamEvents("${SID}", { onEvent() {} }).catch(() => {});`;
     const address = `http://127.0.0.1:${proxy.port}`;
