@@ -67,7 +67,7 @@ Decision sentences:
 5. Reports claim that data at rest and processing are in `ca-central-1` and name the inference
    Region. Reports do not claim Canadian-only inference. A real Canadian bank would need its own
    approval for US inference.
-6. Terraform: `bedrock_source_region` accepts only `ca-central-1` or `us-east-1`;
+6. Terraform: `bedrock_source_region` accepts only `ca-central-1` or a US Region (`us-east-1` is the one used);
    `routed_regions` accepts only `us-` or `ca-` Regions. The grants stay two statements. The
    values are set with `TF_VAR_` only. The owner runs `make customer-plan`, reads the plan, then
    runs `make customer-apply`.
