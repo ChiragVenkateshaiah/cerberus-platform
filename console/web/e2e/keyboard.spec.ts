@@ -192,7 +192,7 @@ test.describe("delete confirm", () => {
     await page.getByRole("button", { name: "Delete session", exact: true }).click();
     await expectComposerUntouched(page);
     await page.keyboard.press("Escape");
-    await expect(page.getByLabel("Message")).toHaveValue("");
+    await expect(page.getByLabel("Message", { exact: true })).toHaveValue("");
   });
 
   test("visible focus: the focused No button has a 2px outline", async ({ page }) => {
@@ -323,7 +323,7 @@ test.describe("live status confirm", () => {
     await page.getByRole("button", { name: "Status", exact: true }).click();
     await expectComposerUntouched(page);
     await page.keyboard.press("Escape");
-    await expect(page.getByLabel("Message")).toHaveValue("");
+    await expect(page.getByLabel("Message", { exact: true })).toHaveValue("");
   });
 
   test("visible focus: the focused No button has a 2px outline", async ({ page }) => {
@@ -504,7 +504,7 @@ test.describe("sessions filter", () => {
     await filter(page).fill("abc");
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
-    await expect(page.getByLabel("Message")).toHaveValue("");
+    await expect(page.getByLabel("Message", { exact: true })).toHaveValue("");
   });
 });
 
@@ -578,7 +578,7 @@ test.describe("sessions list", () => {
   test("typing and paste while open do not reach the composer", async ({ page }) => {
     await expectComposerUntouched(page);
     await page.keyboard.press("Escape");
-    await expect(page.getByLabel("Message")).toHaveValue("");
+    await expect(page.getByLabel("Message", { exact: true })).toHaveValue("");
   });
 
   test("visible focus: the marker of the marked row shows without colour", async ({ page }) => {
@@ -743,7 +743,7 @@ test.describe("AWS view", () => {
     await page.getByRole("main").getByRole("button", { name: "Runs", exact: true }).click();
     await expectComposerUntouched(page);
     await page.keyboard.press("Escape");
-    await expect(page.getByLabel("Message")).toHaveValue("");
+    await expect(page.getByLabel("Message", { exact: true })).toHaveValue("");
   });
 
   test("default button is No: not applicable: the AWS view has no confirm; Close has the focus at open", async () => {
@@ -827,7 +827,7 @@ test.describe("sessions load", () => {
       await held;
       await route.abort();
     });
-    const draft = page.getByLabel("Message");
+    const draft = page.getByLabel("Message", { exact: true });
     await draft.focus();
     await draft.pressSequentially("held turn");
     await Promise.all([page.waitForRequest(/\/turns$/), draft.press("Enter")]);
