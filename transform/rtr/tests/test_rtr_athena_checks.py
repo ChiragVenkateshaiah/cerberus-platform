@@ -1207,12 +1207,12 @@ def test_residency_usage_errors_are_exit_2_before_any_call(capsys, argv, env):
 
 
 # --- inference_region_declared: FROZEN.json, a local file, no AWS -----------------------
-def write_frozen(path, models=None, raw=None):
+def write_frozen(path, models=None, raw=None, state="draft"):
     """Write a FROZEN.json-shaped file: models is a list of rows, or raw text."""
     if raw is not None:
         path.write_text(raw)
     else:
-        path.write_text(json.dumps({"schema": 1, "state": "draft", "models": models}))
+        path.write_text(json.dumps({"schema": 1, "state": state, "models": models}))
     return path
 
 
@@ -1275,6 +1275,43 @@ def test_inference_region_secondary_absent_passes(capsys, frozen_file):
     code, out, _ = run_res(clean_world(), capsys)
     assert code == 0
     assert "PASS inference_region_declared primary=ca-central-1 secondary=absent" in out.out
+
+
+def test_inference_region_draft_placeholder_passes_without_region(capsys, frozen_file):
+    write_frozen(frozen_file, [row("primary", "UNSET"), row("secondary", "UNSET")])
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 0
+    line = next(x for x in out.out.splitlines() if "inference_region_declared" in x)
+    assert line == (
+        "PASS inference_region_declared primary=not set yet (draft freeze) "
+        "secondary=not set yet (draft freeze)"
+    )
+
+
+@pytest.mark.parametrize("state", ["frozen", "unknown", None])
+def test_inference_region_placeholder_fails_unless_draft(capsys, frozen_file, state):
+    write_frozen(frozen_file, [row("primary", "UNSET")], state=state)
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 3
+    assert "FAIL inference_region_declared primary=placeholder not allowed" in out.out
+    assert "not set yet" not in out.out
+
+
+def test_inference_region_missing_state_fails_placeholder(capsys, frozen_file):
+    path = write_frozen(frozen_file, [row("primary", "UNSET")])
+    doc = json.loads(path.read_text())
+    del doc["state"]
+    path.write_text(json.dumps(doc))
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 3
+    assert "FAIL inference_region_declared primary=placeholder not allowed" in out.out
+
+
+def test_inference_region_bad_value_still_fails_in_draft(capsys, frozen_file):
+    write_frozen(frozen_file, [row("primary", "UNSET"), row("secondary", "eu-west-1")])
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 3
+    assert "secondary=not-allowed" in out.out and "eu-west-1" not in out.out
 
 
 @pytest.mark.parametrize(

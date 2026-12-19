@@ -25,8 +25,10 @@ in ca-central-1 and that none of it leaked to the us-east-1 platform buckets:
   8. inference_region_declared (local file, no AWS): the source_region of the primary and
      secondary rows of agents/triage/FROZEN.json is ca-central-1 or us-east-1. A us-east-1
      row is the owner's declared fallback (2026-12-19): Bedrock is called with the us. profile
-     and the data stays in ca-central-1. A missing secondary row passes. An unreadable or
-     malformed file fails with a fixed message. The file content is never printed.
+     and the data stays in ca-central-1. A missing secondary row passes. The placeholder
+     UNSET passes only in a draft file ("not set yet (draft freeze)", no Region printed); in a
+     frozen, unknown or missing state it fails. An unreadable or malformed file fails with a
+     fixed message. The file content is never printed.
 
 The output is PASS or FAIL per check with counts only. No bucket name, ARN or account id is
 printed. AccessDenied exits 3 and names the action only.
@@ -53,6 +55,9 @@ FROZEN_PATH = Path(__file__).resolve().parents[2] / "agents/triage/FROZEN.json"
 INFERENCE_REGIONS = ("ca-central-1", "us-east-1")
 FALLBACK_TEXT = "declared fallback, data stays in ca-central-1"
 FROZEN_MALFORMED = "FROZEN.json unreadable or malformed"
+PLACEHOLDER = "UNSET"  # agents/triage/freeze.py PLACEHOLDER
+DRAFT_STATE = "draft"  # agents/triage/freeze.py DRAFT
+DRAFT_TEXT = "not set yet (draft freeze)"
 E1_PREFIX = "cerberus-kelvora-"
 E1_KINDS = ("bronze", "silver", "gold", "athena-results")
 PLATFORM_PREFIX = "cerberus-platform-"
@@ -181,22 +186,29 @@ def _pages(fn, action, key, token_in, token_out, **kwargs):
             return
 
 
-def _row_text(name: str, region) -> str:
+def _row_text(name: str, region: str, draft: bool) -> tuple:
+    """(ok, text) for one row. The placeholder prints no Region."""
+    if region == PLACEHOLDER:
+        if draft:
+            return True, f"{name}={DRAFT_TEXT}"
+        return False, f"{name}=placeholder not allowed"
     if region == "us-east-1":
-        return f"{name}=us-east-1 ({FALLBACK_TEXT})"
+        return True, f"{name}=us-east-1 ({FALLBACK_TEXT})"
     if region in INFERENCE_REGIONS:
-        return f"{name}={region}"
-    return f"{name}=not-allowed"
+        return True, f"{name}={region}"
+    return False, f"{name}=not-allowed"
 
 
 def inference_region(path) -> tuple:
     """(ok, detail) for the Bedrock Region declared in FROZEN.json. Fails closed.
 
     Reads the local file only. A malformed file gives the fixed FROZEN_MALFORMED text: the
-    file content and the exception text are never printed.
+    file content and the exception text are never printed. The placeholder passes only in a
+    draft file; in a frozen, unknown or missing state it fails.
     """
     try:
-        rows = json.loads(Path(path).read_text(encoding="utf-8"))["models"]
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        rows = data["models"]
         if not isinstance(rows, list):
             raise ValueError("models is not a list")
         by_row = {}
@@ -211,12 +223,13 @@ def inference_region(path) -> tuple:
             raise ValueError("no primary row")
     except (OSError, ValueError, TypeError, KeyError):
         return False, FROZEN_MALFORMED
-    ok = all(region in INFERENCE_REGIONS for region in by_row.values())
-    parts = [
-        _row_text(name, by_row[name]) if name in by_row else f"{name}=absent"
+    draft = isinstance(data, dict) and data.get("state") == DRAFT_STATE
+    results = [
+        _row_text(name, by_row[name], draft) if name in by_row else (True, f"{name}=absent")
         for name in ("primary", "secondary")
     ]
-    return ok, " ".join(parts)
+    ok = all(row_ok for row_ok, _ in results)
+    return ok, " ".join(text for _, text in results)
 
 
 def run_checks(client: dict, env) -> list:
