@@ -358,3 +358,18 @@ def test_the_error_name_adds_a_plain_aws_error_code_and_nothing_else():
     assert _error_name(E("AccessDeniedException")) == "E (AccessDeniedException)"
     assert _error_name(E("bad code with arn:aws:x")) == "E"  # not a plain word: dropped
     assert _error_name(ValueError("x")) == "ValueError"
+
+
+def test_the_aws_message_shows_only_when_asked_and_is_masked(monkeypatch):
+    from agent_eval.bedrock import _error_name
+
+    message = "bad id arn:aws:bedrock:us-east-1:123456789012:x 123456789012"
+
+    class E(Exception):
+        response = {"Error": {"Code": "ValidationException", "Message": message}}
+
+    monkeypatch.delenv("CERBERUS_AI_SHOW_ERROR", raising=False)
+    assert _error_name(E()) == "E (ValidationException)"
+    monkeypatch.setenv("CERBERUS_AI_SHOW_ERROR", "1")
+    out = _error_name(E())
+    assert "bad id <arn> <account>" in out and "1234" not in out and "arn:aws" not in out
