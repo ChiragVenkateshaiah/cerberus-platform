@@ -8,37 +8,41 @@
 #   orchestration/verify.sh --full    also the Docker checks (alerts, e2e, render,
 #                                     downloads silver job) and the dbt gating parse
 #
+# One run at a time per repository: the lock is .git/cerberus-verify.lock, shared by all
+# worktrees (VERIFY_NO_LOCK=1 skips it). Each step prints its time; the end prints the 5
+# slowest steps, the skipped checks and the total. The helpers are in verify_lib.sh.
+# A skip of a step that CI runs fails the run unless VERIFY_ALLOW_SKIP=1.
+#
 # VERIFY_BASE (default origin/main) is the base for the account-number scan.
 set -uo pipefail
 
 cd "$(git rev-parse --show-toplevel)" || exit 2
+# shellcheck source=orchestration/verify_lib.sh
+. orchestration/verify_lib.sh
 BASE="${VERIFY_BASE:-origin/main}"
 FULL=0
 [ "${1:-}" = "--full" ] && FULL=1
 
-LOG="$(mktemp)"
-trap 'rm -f "$LOG"' EXIT
-fail=0
-
-check() { # check "name" command...
-  local name="$1"
-  shift
-  if "$@" >"$LOG" 2>&1; then
-    echo "ok    $name"
-  else
-    echo "FAIL  $name"
-    tail -n 15 "$LOG"
-    fail=1
-  fi
-}
-
-skip() { echo "skip  $1 ($2)"; }
+verify_lock || exit 1
+verify_init
 
 check "ruff check" uvx ruff@0.16.4 check -q .
 check "ruff format" uvx ruff@0.16.4 format --check -q .
 
+# The app server tests need FastAPI: they run in the step "app server tests" below.
 check "console tests" bash -c 'cd console && uv run --no-project --python 3.12 \
-  --with pytest==9.1.1 --with PyYAML==6.0.3 python -m pytest -q'
+  --with pytest==9.1.1 --with PyYAML==6.0.3 python -m pytest -q \
+  --ignore=tests/test_app_server.py --ignore=tests/test_app_live.py --ignore=tests/test_app_closure.py \
+  --ignore=tests/test_investigator.py --ignore=tests/test_hostile_fixture.py'
+# The app server tests (ADR 0037, 21.2): like `make app-server-test` (the same venv and hash-pinned install,
+# CERBERUS_REQUIRE_APP=1), and CI job console-app-tests, which runs the same files except test_investigator.py.
+# A skipped test fails the step.
+check_strict "app server tests" bash -c 'test -x .venv-app/bin/python || uv venv -q --python 3.12 .venv-app
+  uv pip install -q --python .venv-app/bin/python --require-hashes -r console/requirements-app-test.txt
+  cd console && CERBERUS_REQUIRE_APP=1 ../.venv-app/bin/python -m pytest -q tests/test_app_server.py \
+    tests/test_app_live.py tests/test_app_closure.py tests/test_investigator.py tests/test_hostile_fixture.py'
+check "verify lib tests" uv run --no-project --python 3.12 \
+  --with pytest==9.1.1 python -m pytest -q orchestration/test_verify_lib.py
 check "verify_scan tests" uv run --no-project --python 3.12 \
   --with pytest==9.1.1 python -m pytest -q orchestration/test_verify_scan.py
 # 18.8 PR B: the triage tools share transform/rtr/rtr_athena.py (PYTHONPATH) and the tool SQL is
@@ -179,7 +183,7 @@ fi
 if command -v terraform >/dev/null 2>&1; then
   check "terraform fmt" terraform fmt -check -recursive terraform
 else
-  skip "terraform fmt" "terraform not installed"
+  skip_ci "terraform fmt" "terraform not installed"
 fi
 
 # 9.4a: the console's two browser scripts (plain JavaScript, no toolchain).
@@ -191,7 +195,7 @@ if command -v node >/dev/null 2>&1; then
     node --check console/cerberus_landing/static/sw.js'
   check "console JS node tests" node --test console/tests/js/*.test.js
 else
-  skip "console JS" "node not installed"
+  skip_ci "console JS" "node not installed"
 fi
 
 # 21.13 (ADR 0040 D5): the console Bun workspace. Needs bun and the install (make console-bun-install);
@@ -199,7 +203,7 @@ fi
 if command -v bun >/dev/null 2>&1 && [ -d console/node_modules ]; then
   check "console Bun workspace" make console-bun-check
 else
-  skip "console Bun workspace" "bun or console/node_modules missing (make console-bun-install)"
+  skip "console Bun workspace" "bun or console/node_modules missing (make console-bun-install); CI job bun-workspace covers it"
 fi
 
 # 17.3b (ADR 0030): the launch edge. validate needs the provider from the
@@ -218,7 +222,7 @@ if [ -d terraform/envs/dev-launch ]; then
   if command -v node >/dev/null 2>&1; then
     check "terraform module node tests" node --test terraform/modules/launch_edge/function/license.test.mjs terraform/modules/launch_edge/static.test.mjs terraform/modules/s3_medallion/static.test.mjs
   else
-    skip "terraform module node tests" "node not installed"
+    skip_ci "terraform module node tests" "node not installed"
   fi
 fi
 
@@ -259,9 +263,5 @@ if [ "$FULL" = 1 ]; then
     transform/dbt/check_gating.sh
 fi
 
-if [ "$fail" = 0 ]; then
-  echo "verify: all checks passed"
-else
-  echo "verify: FAILED"
-fi
+verify_finish
 exit "$fail"

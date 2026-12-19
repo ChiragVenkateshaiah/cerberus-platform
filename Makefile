@@ -126,7 +126,7 @@ tui: ## LOCAL, no AWS: the terminal client on the local console server (CERBERUS
 	cd console/tui && bun --conditions=browser src/main.tsx
 
 .PHONY: verify verify-full
-verify: ## OFFLINE, no AWS: the standard checks for a change (ruff, console/status/grafana tests, terraform fmt, console JavaScript, shell syntax, account-number scan); skips what is not on the branch
+verify: ## OFFLINE, no AWS: the standard checks for a change, one run at a time per repository (see orchestration/verify.sh)
 	orchestration/verify.sh
 
 verify-full: ## OFFLINE, Docker: verify plus the alert-rule, e2e and dashboard-render checks
