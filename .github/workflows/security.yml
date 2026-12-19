@@ -133,3 +133,45 @@ jobs:
         if: always()
         run: |
           echo "- install: \`${{ steps.install.outcome }}\`, audit: \`${{ steps.audit.outcome }}\`" >> "$GITHUB_STEP_SUMMARY"
+
+  # Lane D: bun audit at the counts level (report-only). The job runs `make security-collect-bun`,
+  # which writes counts only (no package, advisory or URL) and never fails on findings. Bun 1.5.0
+  # as in console-bun.yml. No secrets. The live call needs the npm registry, read-only.
+  bun-audit:
+    name: bun-audit (counts only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        id: bun
+        continue-on-error: true
+        with:
+          bun-version: "1.5.0"
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        continue-on-error: true
+
+      - name: Collect bun audit (counts only, report-only)
+        id: collect
+        continue-on-error: true
+        run: make security-collect-bun BUN_AUDIT_OUT="$RUNNER_TEMP/bun-audit.json"
+
+      - name: Upload counts file
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
+        with:
+          name: bun-audit-json
+          path: ${{ runner.temp }}/bun-audit.json
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Report result in job summary
+        if: always()
+        run: |
+          echo "- bun audit (counts only): setup \`${{ steps.bun.outcome }}\`, collect \`${{ steps.collect.outcome }}\`" >> "$GITHUB_STEP_SUMMARY"
