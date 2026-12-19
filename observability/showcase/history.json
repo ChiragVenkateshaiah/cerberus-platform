@@ -3175,6 +3175,10 @@
             "title": "21.9c: report-only security workflow (CodeQL + pip-audit)",
             "date": "2026-12-18",
             "merge": "84a1d0f"
+          },
+          {
+            "number": 312,
+            "pending": true
           }
         ],
         "runs": []

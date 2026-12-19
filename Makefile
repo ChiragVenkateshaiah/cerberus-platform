@@ -136,6 +136,10 @@ verify-full: ## OFFLINE, Docker: verify plus the alert-rule, e2e and dashboard-r
 e1-drafts-check: ## OFFLINE, no AWS: fail when an E1 report draft states a number with no (src: ...) or [[LIVE: ...]] on its line (orchestration/check_e1_drafts.py); skips drafts not on the branch
 	python3 orchestration/check_e1_drafts.py
 
+.PHONY: threat-model-check
+threat-model-check: ## OFFLINE, no AWS: fail when the console threat model names a path, symbol or line that does not exist (orchestration/check_threat_model.py); skips the doc when it is not on the branch
+	python3 orchestration/check_threat_model.py
+
 .PHONY: mcp
 mcp: ## OFFLINE, no AWS: the local stdio MCP server for the review tools (14.2c); reads stdin, writes stdout; a client such as Claude Code starts it as a stdio command (see agents/README.md)
 	@PYTHONPATH=agents:console uv run --no-project --python 3.12 python -m cerberus_agents.mcp_server

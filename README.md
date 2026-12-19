@@ -258,6 +258,7 @@ articles/        weekly engineering write-ups
 - [docs/slo.md](docs/slo.md): service level objectives and error-budget policy
 - [docs/lineage.md](docs/lineage.md): data lineage at table and column granularity
 - [docs/cost-security-summary.md](docs/cost-security-summary.md): what the build cost, how every caller authenticates, and the accepted residual risks
+- [docs/security/console-threat-model.md](docs/security/console-threat-model.md): STRIDE threat model of the local console: each control, the test that covers it, and the open risks. Not a penetration test; no outside person has tested it.
 - [docs/demo-recording.md](docs/demo-recording.md): the runbook for recording the 100M take
 - [docs/launch-day-results.md](docs/launch-day-results.md): the Launch Day results, six charts and every number with its source
 - [docs/console-mcp-demo.md](docs/console-mcp-demo.md): try the read-only MCP server from an agent client you already use
