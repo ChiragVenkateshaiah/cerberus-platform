@@ -111,12 +111,20 @@ def test_headers_on_errors(client):
     check_headers(client.get("/api/health", headers={"origin": "http://evil.example"}))  # 403
 
 
-def test_headers_on_a_server_error(store, tmp_path, monkeypatch):
+def test_headers_on_a_server_error(store, tmp_path, monkeypatch, caplog):
     app = create_app(PORT, data=store, dist=tmp_path / "no-dist")
-    monkeypatch.setattr(type(store), "runs_body", lambda self: 1 / 0)
-    resp = TestClient(app, base_url=BASE, raise_server_exceptions=False).get("/api/runs")
+    marker = "private words 7731"
+
+    def fail(self):
+        raise RuntimeError("failed on " + marker)
+
+    monkeypatch.setattr(type(store), "runs_body", fail)
+    client = TestClient(app, base_url=BASE, raise_server_exceptions=False)
+    resp = client.request("GET", "/api/runs", content=marker.encode())
     assert resp.status_code == 500
     assert resp.content == wire(UNAVAILABLE)
+    assert marker.encode() not in resp.content and b"traceback" not in resp.content.lower()
+    assert marker not in caplog.text  # the type name only in the log
     check_headers(resp)
 
 
@@ -141,7 +149,7 @@ def test_nonce_changes_per_response_and_is_in_header_and_html(client):
 # ---- Host and Origin --------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("host", [f"127.0.0.1:{PORT}", f"localhost:{PORT}", f"LOCALHOST:{PORT}"])
+@pytest.mark.parametrize("host", [f"127.0.0.1:{PORT}"])
 def test_allowed_hosts(client, host):
     assert client.get("/api/health", headers={"host": host}).status_code == 200
 
@@ -153,6 +161,9 @@ def test_allowed_hosts(client, host):
         f"evil.example:{PORT}",
         "127.0.0.1",
         "localhost",
+        f"localhost:{PORT}",
+        f"LOCALHOST:{PORT}",
+        f"127.0.0.1.:{PORT}",
         "127.0.0.1:1",
         f"127.0.0.1:{PORT}.evil.example",
         f"[::1]:{PORT}",
@@ -210,7 +221,17 @@ def test_foreign_origin_is_a_fixed_403(client, origin):
         assert resp.content == wire(FORBIDDEN)
 
 
-@pytest.mark.parametrize("origin", [BASE, f"http://localhost:{PORT}"])
+@pytest.mark.parametrize(
+    "origin", [f"http://localhost:{PORT}", f"http://LOCALHOST:{PORT}", "http://localhost"]
+)
+def test_localhost_origin_is_a_fixed_403(client, origin):
+    for method in ("get", "post"):
+        resp = getattr(client, method)("/api/health", headers={"origin": origin})
+        assert resp.status_code == 403
+        assert resp.content == wire(FORBIDDEN)
+
+
+@pytest.mark.parametrize("origin", [BASE])
 def test_own_origin_is_allowed_and_no_cors_headers(client, origin):
     resp = client.get("/api/health", headers={"origin": origin})
     assert resp.status_code == 200
@@ -389,18 +410,37 @@ def test_hostile_query_strings_change_nothing(client, text):
         assert resp.content == base  # the query changes nothing, so nothing is reflected
 
 
-@pytest.mark.parametrize("text", HOSTILE)
-def test_hostile_headers_get_fixed_answers(client, text):
+def printable_header(text):
+    """The part of `text` that can be sent as a header value (printable ASCII)."""
     safe = text.encode("latin-1", "ignore").decode("latin-1")
-    safe = "".join(c for c in safe if 32 <= ord(c) < 127)
-    if not safe:
-        pytest.skip("nothing printable survives as a header value")
+    return "".join(c for c in safe if 32 <= ord(c) < 127)
+
+
+# Split by whether a header value survives. Both lists are parametrized, so nothing skips.
+HEADER_HOSTILE = [t for t in HOSTILE if printable_header(t)]
+NO_HEADER_TEXT = [t for t in HOSTILE if not printable_header(t)]
+
+
+@pytest.mark.parametrize("text", HEADER_HOSTILE)
+def test_hostile_headers_get_fixed_answers(client, text):
+    safe = printable_header(text)
     for header, status in (("host", 400), ("origin", 403)):
         for path in ENDPOINTS:
             resp = client.get(path, headers={header: safe})
             assert resp.status_code == status
             assert resp.content in FIXED
             assert not reflects(resp, safe)
+            check_headers(resp)
+
+
+@pytest.mark.parametrize("text", NO_HEADER_TEXT)
+def test_hostile_text_without_printable_bytes_gets_fixed_answers(client, text):
+    # Nothing printable survives, so the header is sent empty: it must still get a fixed answer.
+    for header, status in (("host", 400), ("origin", 403)):
+        for path in ENDPOINTS:
+            resp = client.get(path, headers={header: ""})
+            assert resp.status_code == status
+            assert resp.content in FIXED
             check_headers(resp)
 
 
@@ -470,6 +510,20 @@ def test_dist_serves_only_allowlisted_files(dist_client):
     for path in ("/secret.env", "/assets/app.js.map", "/assets/link.js", "/assets/missing.js"):
         resp = dist_client.get(path)
         assert resp.status_code == 404 and resp.content == wire(NOT_FOUND)
+
+
+def test_a_folder_linked_from_dist_serves_no_file(store, tmp_path):
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text('<meta name="csp-nonce" content="__CSP_NONCE__">')
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "leak.js").write_text("leak")
+    (dist / "linked").symlink_to(outside, target_is_directory=True)
+    client = TestClient(create_app(PORT, data=store, dist=dist), base_url=BASE)
+    resp = client.get("/linked/leak.js")
+    assert resp.status_code == 404 and resp.content == wire(NOT_FOUND)
+    assert b"leak" not in resp.content
 
 
 def test_client_routes_fall_back_to_the_page_but_api_does_not(dist_client):

@@ -126,7 +126,7 @@ tui: ## LOCAL, no AWS: the terminal client on the local console server (CERBERUS
 	cd console/tui && bun --conditions=browser src/main.tsx
 
 .PHONY: verify verify-full
-verify: ## OFFLINE, no AWS: the standard checks for a change (ruff, console/status/grafana tests, terraform fmt, console JavaScript, shell syntax, account-number scan); skips what is not on the branch
+verify: ## OFFLINE, no AWS: the standard checks for a change, one run at a time per repository (see orchestration/verify.sh)
 	orchestration/verify.sh
 
 verify-full: ## OFFLINE, Docker: verify plus the alert-rule, e2e and dashboard-render checks
@@ -379,13 +379,21 @@ explorer-check: ## OFFLINE, git only: fail if the committed observability/showca
 
 .PHONY: security-snapshot security-check
 # Inputs are files you made by hand (see observability/showcase/README.md). A tool with no file is
-# written as ran: false. Nothing is committed for you. SEC_ARGS holds the --pip-audit, --npm-audit,
+# written as ran: false. Nothing is committed for you. SEC_ARGS holds the --pip-audit, --bun-audit,
 # --codeql, --playwright, --tool-version and --tool-exit flags.
-security-snapshot: ## OFFLINE: write observability/showcase/security.json from tool result files (SEC_ARGS="--pip-audit f.json --npm-audit n.json ..."), gated, atomic, never auto-committed (21.9f; no AWS)
+security-snapshot: ## OFFLINE: write observability/showcase/security.json from tool result files (SEC_ARGS="--pip-audit f.json --bun-audit b.json ..."), gated, atomic, never auto-committed (21.9f; no AWS)
 	PYTHONPATH=console uv run --no-project --python 3.12 python -m cerberus_landing.security --commit-sha "$$(git rev-parse HEAD)" $(SEC_ARGS)
 
 security-check: ## OFFLINE: fail unless the committed observability/showcase/security.json passes the security gate (21.9f; no AWS); also run in make verify
 	PYTHONPATH=console uv run --no-project --python 3.12 python -m cerberus_landing.security --check
+
+# Lane D: the bun audit row. The collector runs `bun audit --json` in console/ (needs the npm
+# registry audit endpoint: it sends package names and versions there) and writes a counts-only
+# file. It is report-only; nothing is committed.
+BUN_AUDIT_OUT ?= /tmp/cerberus-bun-audit.json
+.PHONY: security-collect-bun
+security-collect-bun: ## LIVE, not in verify: run bun audit --json in console/ (needs bun and the npm registry) and write counts only to BUN_AUDIT_OUT; ran: false with a reason if bun fails (21.9 lane D)
+	PYTHONPATH=console uv run --no-project --python 3.12 python orchestration/bun_audit_collect.py --out "$(BUN_AUDIT_OUT)"
 
 .PHONY: fmt
 fmt: ## terraform fmt across the whole terraform/ tree

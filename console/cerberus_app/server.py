@@ -111,8 +111,8 @@ class Guard:
 
     def __init__(self, app, port: int):
         self.app = app
-        self.hosts = frozenset({f"{HOST}:{port}", f"localhost:{port}"})
-        self.origins = frozenset({f"http://{HOST}:{port}", f"http://localhost:{port}"})
+        self.hosts = frozenset({f"{HOST}:{port}"})
+        self.origins = frozenset({f"http://{HOST}:{port}"})
 
     @staticmethod
     def _values(scope, name: bytes) -> list[str]:

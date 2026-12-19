@@ -989,7 +989,7 @@ def run_res(w, capsys, env=RES_ENV, deny=(), argv=()):
 def test_residency_clean_passes(capsys):
     code, out, tagging = run_res(clean_world(), capsys)
     assert code == 0
-    assert "FAIL" not in out.out and out.out.count("PASS") == 11
+    assert "FAIL" not in out.out and out.out.count("PASS") == 12
     assert "sampled, not exhaustive" in out.out
     assert set(tagging) == {"ca-central-1", *rc.SWEEP_REGIONS}
     assert set(rc.SWEEP_REGIONS) == {
@@ -1204,6 +1204,232 @@ def test_residency_usage_errors_are_exit_2_before_any_call(capsys, argv, env):
     clients, _ = res_clients(clean_world())
     assert rc.main(argv, client=clients, env=env) == 2
     assert clients["s3"].calls == []
+
+
+# --- inference_region_declared: FROZEN.json, a local file, no AWS -----------------------
+def write_frozen(path, models=None, raw=None, state="draft"):
+    """Write a FROZEN.json-shaped file: models is a list of rows, or raw text."""
+    if raw is not None:
+        path.write_text(raw)
+    else:
+        path.write_text(json.dumps({"schema": 1, "state": state, "models": models}))
+    return path
+
+
+def row(name, region):
+    return {"row": name, "model_id": "UNSET", "profile_id": "UNSET", "source_region": region}
+
+
+@pytest.fixture(autouse=True)
+def frozen_file(tmp_path_factory, monkeypatch):
+    """The residency runs read FROZEN.json: point it at a valid file unless a test sets one.
+
+    Its own directory: a test that counts the files in tmp_path must not see this one.
+    """
+    folder = tmp_path_factory.mktemp("frozen")
+    path = write_frozen(folder / "FROZEN.json", [row("primary", "ca-central-1")])
+    monkeypatch.setattr(rc, "FROZEN_PATH", path)
+    return path
+
+
+def test_inference_region_ca_central_1_passes(capsys, frozen_file):
+    write_frozen(frozen_file, [row("primary", "ca-central-1"), row("secondary", "ca-central-1")])
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 0
+    assert "PASS inference_region_declared primary=ca-central-1 secondary=ca-central-1" in out.out
+    assert "declared fallback" not in out.out
+    assert out.out.count("PASS") == 12 and "FAIL" not in out.out
+
+
+def test_inference_region_us_east_1_passes_with_fallback_text(capsys, frozen_file):
+    write_frozen(frozen_file, [row("primary", "ca-central-1"), row("secondary", "us-east-1")])
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 0
+    line = next(x for x in out.out.splitlines() if "inference_region_declared" in x)
+    assert line.startswith("PASS inference_region_declared")
+    assert "secondary=us-east-1 (declared fallback, data stays in ca-central-1)" in line
+    assert "FAIL" not in out.out
+
+
+def test_inference_region_primary_us_east_1_passes_with_fallback_text(capsys, frozen_file):
+    write_frozen(frozen_file, [row("primary", "us-east-1")])
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 0
+    assert "primary=us-east-1 (declared fallback, data stays in ca-central-1)" in out.out
+
+
+@pytest.mark.parametrize("bad", ["eu-west-1", "ca-west-1", "CA-CENTRAL-1", "us-east-2"])
+@pytest.mark.parametrize("name", ["primary", "secondary"])
+def test_inference_region_bad_region_fails_without_echo(capsys, frozen_file, name, bad):
+    rows = [row("primary", "ca-central-1"), row("secondary", "ca-central-1")]
+    rows[0 if name == "primary" else 1]["source_region"] = bad
+    write_frozen(frozen_file, rows)
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 3
+    assert "FAIL inference_region_declared" in out.out
+    assert f"{name}=not-allowed" in out.out
+    assert bad not in out.out
+
+
+def test_inference_region_secondary_absent_passes(capsys, frozen_file):
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 0
+    assert "PASS inference_region_declared primary=ca-central-1 secondary=absent" in out.out
+
+
+def test_inference_region_draft_placeholder_passes_without_region(capsys, frozen_file):
+    write_frozen(frozen_file, [row("primary", "UNSET"), row("secondary", "UNSET")])
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 0
+    line = next(x for x in out.out.splitlines() if "inference_region_declared" in x)
+    assert line == (
+        "PASS inference_region_declared primary=not set yet (draft freeze) "
+        "secondary=not set yet (draft freeze)"
+    )
+
+
+@pytest.mark.parametrize("state", ["frozen", "unknown"])
+def test_inference_region_placeholder_fails_unless_draft(capsys, frozen_file, state):
+    write_frozen(frozen_file, [row("primary", "UNSET")], state=state)
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 3
+    assert "FAIL inference_region_declared primary=placeholder not allowed" in out.out
+    assert "not set yet" not in out.out
+
+
+def test_inference_region_missing_state_fails_placeholder(capsys, frozen_file):
+    path = write_frozen(frozen_file, [row("primary", "UNSET")])
+    doc = json.loads(path.read_text())
+    del doc["state"]
+    path.write_text(json.dumps(doc))
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 3
+    assert "FAIL inference_region_declared primary=placeholder not allowed" in out.out
+
+
+def test_inference_region_bad_value_still_fails_in_draft(capsys, frozen_file):
+    write_frozen(frozen_file, [row("primary", "UNSET"), row("secondary", "eu-west-1")])
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 3
+    assert "secondary=not-allowed" in out.out and "eu-west-1" not in out.out
+
+
+@pytest.mark.parametrize("state", [5, ["draft"]])
+def test_inference_region_non_string_state_is_malformed(capsys, frozen_file, state):
+    path = write_frozen(frozen_file, [row("primary", "ca-central-1")])
+    doc = json.loads(path.read_text())
+    doc["state"] = state
+    path.write_text(json.dumps(doc))
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 3
+    assert "FAIL inference_region_declared FROZEN.json unreadable or malformed" in out.out
+
+
+@pytest.mark.parametrize("region", ["ca-central-1 ", "ca-central-1\n", " us-east-1"])
+def test_inference_region_padded_region_fails(capsys, frozen_file, region):
+    write_frozen(frozen_file, [row("primary", region)])
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 3
+    assert "primary=not-allowed" in out.out
+    assert "FAIL inference_region_declared" in out.out
+
+
+def test_inference_region_symlink_to_a_valid_file_fails(capsys, frozen_file, tmp_path, monkeypatch):
+    link = tmp_path / "link.json"
+    link.symlink_to(frozen_file)
+    monkeypatch.setattr(rc, "FROZEN_PATH", link)
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 3
+    assert "FAIL inference_region_declared FROZEN.json unreadable or malformed" in out.out
+
+
+def test_inference_region_directory_path_fails(capsys, frozen_file, tmp_path, monkeypatch):
+    folder = tmp_path / "as_dir.json"
+    folder.mkdir()
+    monkeypatch.setattr(rc, "FROZEN_PATH", folder)
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 3
+    assert "FAIL inference_region_declared FROZEN.json unreadable or malformed" in out.out
+
+
+def test_inference_region_oversize_file_fails(capsys, frozen_file):
+    doc = {"schema": 1, "state": "draft", "models": [row("primary", "ca-central-1")]}
+    frozen_file.write_text(json.dumps(doc) + " " * (rc.FROZEN_MAX_BYTES + 1 - len(json.dumps(doc))))
+    assert frozen_file.stat().st_size == rc.FROZEN_MAX_BYTES + 1
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 3
+    assert "FAIL inference_region_declared FROZEN.json unreadable or malformed" in out.out
+
+
+def test_inference_region_deeply_nested_json_fails_closed(capsys, frozen_file):
+    frozen_file.write_text("[" * 60000)
+    assert frozen_file.stat().st_size <= rc.FROZEN_MAX_BYTES
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 3
+    assert "FAIL inference_region_declared FROZEN.json unreadable or malformed" in out.out
+    assert "Traceback" not in out.err
+
+
+def test_inference_region_bad_frozen_with_a_real_data_failure_prints_both(capsys, frozen_file):
+    write_frozen(frozen_file, [row("primary", "eu-west-1")])
+    w = clean_world()
+    for b in w["buckets"]:
+        if b["Name"] == E1_BUCKETS["silver"]:
+            b["BucketRegion"] = "us-east-1"
+    code, out, _ = run_res(w, capsys)
+    assert code == 3
+    assert "FAIL e1_bucket_region" in out.out
+    assert "FAIL inference_region_declared primary=not-allowed" in out.out
+
+
+def test_inference_region_bad_frozen_with_access_denied_elsewhere_stops_the_run(
+    capsys, frozen_file
+):
+    frozen_file.write_text("[" * 10)
+    code, out, _ = run_res(clean_world(), capsys, deny=("list_buckets",))
+    assert code == 3
+    assert "inference_region_declared" not in out.out + out.err
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "missing_file",
+        "not_json",
+        "models_not_list",
+        "row_not_dict",
+        "row_unknown_name",
+        "row_repeated",
+        "source_region_not_string",
+        "no_primary",
+        "empty_models",
+    ],
+)
+def test_inference_region_malformed_file_fails_closed(capsys, frozen_file, monkeypatch, case):
+    marker = "SECRETMARK-do-not-print"
+    if case == "missing_file":
+        monkeypatch.setattr(rc, "FROZEN_PATH", frozen_file.parent / "absent.json")
+    elif case == "not_json":
+        write_frozen(frozen_file, raw=f"{{ {marker}")
+    elif case == "models_not_list":
+        write_frozen(frozen_file, raw=json.dumps({"models": {"row": marker}}))
+    elif case == "row_not_dict":
+        write_frozen(frozen_file, raw=json.dumps({"models": [marker]}))
+    elif case == "row_unknown_name":
+        write_frozen(frozen_file, [row(marker, "ca-central-1")])
+    elif case == "row_repeated":
+        write_frozen(frozen_file, [row("primary", "ca-central-1"), row("primary", "us-east-1")])
+    elif case == "source_region_not_string":
+        write_frozen(frozen_file, [{"row": "primary", "source_region": [marker]}])
+    elif case == "no_primary":
+        write_frozen(frozen_file, [row("secondary", "ca-central-1")])
+    elif case == "empty_models":
+        write_frozen(frozen_file, [])
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 3
+    assert "FAIL inference_region_declared FROZEN.json unreadable or malformed" in out.out
+    assert marker not in out.out + out.err
+    assert "Traceback" not in out.err
 
 
 # === The make targets and the three-way separation =======================================

@@ -7,25 +7,29 @@
       "name": "codeql",
       "version": "unknown",
       "ran": false,
-      "exit_code": null
+      "exit_code": null,
+      "reason": "not_collected"
     },
     {
       "name": "pip-audit",
       "version": "2.10.1",
       "ran": true,
-      "exit_code": 0
+      "exit_code": 0,
+      "reason": null
     },
     {
-      "name": "npm-audit",
+      "name": "bun-audit",
       "version": "unknown",
       "ran": false,
-      "exit_code": null
+      "exit_code": null,
+      "reason": "not_collected"
     },
     {
       "name": "playwright-csp",
       "version": "unknown",
       "ran": false,
-      "exit_code": null
+      "exit_code": null,
+      "reason": "not_collected"
     }
   ],
   "findings": [],
@@ -54,7 +58,7 @@
     },
     {
       "text_key": "tool_not_run",
-      "tool": "npm-audit",
+      "tool": "bun-audit",
       "finding_ids": []
     },
     {

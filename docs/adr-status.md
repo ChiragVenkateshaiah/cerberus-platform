@@ -210,6 +210,24 @@ limit is what `describe-budgets` shows.
 | Two-row report | 18.8 / 18.9 report output | not built |
 | dbt-athena `merge` for silver | 18.6 first silver build | not tested |
 
+### Note, 2026-12-19: Bedrock source Region
+
+- Decision (owner): the Bedrock source Region is `ca-central-1` first. A US source Region
+  (`us-east-1`, with the `us.` profile) is used only when the account cannot use
+  `ca-central-1`, per engagement. The rule is in ADR 0032, "Amendment (2026-12-19, Accepted)".
+- The amendment is Accepted by the owner's answer of 2026-12-19: approve by default and
+  start the development. ADR 0032 Decision text is not rewritten. ADR 0039 has one pointer line.
+- Evidence the acceptance rested on:
+  - (V) The first live dev run, 2026-12-19: Converse from `ca-central-1` returned
+    `ValidationException: Operation not allowed`, with 0 calls and a settled cost of $0.
+  - (V) One `us.` call from `us-east-1` on 2026-11-28 (ADR 0032 Context).
+  - (V) ADR 0032 Decision 8 already allowed a `us-east-1` fallback. Its only trigger was the
+    day-1 `GetInferenceProfile` check; a refused Converse call was not a named trigger.
+- Built: nothing. The Terraform validations, the residency line `inference_region_declared`
+  and the adapter Region config come in later PRs.
+- Unverified (U): the cause of the refusal. It is probably account-wide (a quota or an
+  entitlement), but this is not confirmed.
+
 ## Acceptance record: 0035 (Accepted 2026-12-08, design stage)
 
 Design acceptance only (owner answer: "Accept: merge #278"). Code starts with

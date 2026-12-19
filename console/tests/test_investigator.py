@@ -5,6 +5,7 @@ Needs FastAPI (console/requirements-app-test.txt); without it the tests skip, as
 test_app_server.py. CI sets CERBERUS_REQUIRE_APP=1.
 """
 
+import asyncio
 import hashlib
 import http.client
 import json
@@ -266,6 +267,40 @@ def test_oversize_bodies_and_messages(built):
     stream(client, sid)
 
 
+def test_a_stalled_body_is_refused_within_the_limit(data, tmp_path):
+    """Row 7: a Content-Length, then no more bytes. The answer comes, and it is an error."""
+    inv = inv_app.Investigator(
+        TOKEN, store.Store(tmp_path / "state"), FakeAdapter(), body_seconds=0.2
+    )
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": f"/api/inv/sessions/{UNKNOWN}/turns",
+        "headers": [
+            (schema.TOKEN_HEADER.lower().encode(), TOKEN.encode()),
+            (b"content-type", b"application/json"),
+            (b"content-length", b"100"),
+        ],
+    }
+    parts = [{"type": "http.request", "body": b'{"message":"a', "more_body": True}]
+    sent = []
+
+    async def receive():
+        if parts:
+            return parts.pop()
+        await asyncio.Event().wait()  # the client sends no more bytes
+        return {}
+
+    async def send(message):
+        sent.append(message)
+
+    started = time.monotonic()
+    asyncio.run(asyncio.wait_for(inv(scope, receive, send), timeout=5))
+    assert time.monotonic() - started < 5
+    assert sent[0]["status"] == 400
+    assert json.loads(sent[1]["body"])["error"] == "refused"
+
+
 @pytest.mark.parametrize(
     "sid", ["..", "%2e%2e%2f%2e%2e%2fetc", "A" * 32, "0" * 31, "0" * 33, "0" * 32 + "%00"]
 )
@@ -475,6 +510,24 @@ def test_a_failed_turn_is_fixed_text_counted_and_left_out_of_history(data, tmp_p
     adapter.fail = False
     assert turn(client, sid, message="again")[-1]["type"] == "turn_done"
     assert adapter.seen[-1] == [{"role": "user", "text": "again"}]
+
+
+def test_a_handler_error_gives_fixed_text_and_no_request_or_error_text(built, monkeypatch, caplog):
+    """Row 27: a failing handler gives fixed text. No request text, no error text."""
+    _, client = built
+    sid = new_session(client)
+    marker = "private words 7731"
+
+    def fail(self, *args, **kwargs):
+        raise RuntimeError("failed on " + marker)
+
+    monkeypatch.setattr(store.Store, "append", fail)
+    resp = send(client, sid, marker)
+    assert resp.status_code == 503  # the investigator's fixed "unavailable" answer
+    assert resp.json() == {"ok": False, "error": "unavailable", "text": "Not available right now."}
+    assert marker not in resp.text and "traceback" not in resp.text.lower()
+    assert marker not in caplog.text
+    assert "RuntimeError" in caplog.text  # the type name only: the failure did happen
 
 
 def test_one_turn_in_flight(data, tmp_path):
