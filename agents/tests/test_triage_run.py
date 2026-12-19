@@ -248,7 +248,9 @@ def test_limit_runs_only_the_first_n_pending_windows(home):
 
 def test_limit_shows_in_the_dry_run_and_must_be_one_to_eight(home, capsys):
     assert run_main(home, "--limit", "3", tools=False)[0] == 0
-    assert "to run now: 3" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "to run now: 3" in out
+    assert "already recorded: 0" in out  # --limit trims the list; it records nothing
     for bad in ("0", "9", "-1"):
         assert run_main(home, "--limit", bad, tools=False)[0] == 2
     assert "--limit must be from 1 to 8" in capsys.readouterr().err
@@ -336,3 +338,10 @@ def test_a_sealed_id_cannot_use_limit_or_repeat(sealed_home, tmp_path, capsys):
         assert code == 2 and "e1-dev-* run ids only" in capsys.readouterr().err
         no_side_effects(sealed_home, client)
     assert run_main(sealed_home, "--limit", "2", tools=False, run=SEALED, root=root)[0] == 2
+
+
+def test_the_default_role_is_the_customer_root_triage_role_not_the_ops_agent(home):
+    from triage import triage_run
+
+    args = triage_run.parse_args(["--run-id", RUN])
+    assert args.role_name == "cerberus-kelvora-triage-agent"
