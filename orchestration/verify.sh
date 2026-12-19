@@ -114,7 +114,7 @@ check "customer root tests" uv run --no-project --python 3.12 \
 # The tests of the two documentation guards (E1 drafts, threat model): without them a broken guard
 # would pass silently.
 check "doc guard tests" uv run --no-project --python 3.12 \
-  --with pytest==9.1.1 python -m pytest -q orchestration/test_check_e1_drafts.py orchestration/test_check_threat_model.py
+  --with pytest==9.1.1 python -m pytest -q orchestration/test_check_e1_drafts.py orchestration/test_check_threat_model.py orchestration/test_customer_env.py
 # 18.5 PR2: the temporary E1 admin policy (ADR 0032 Action 10), read as JSON. No AWS.
 # Remove this check with the policy at teardown.
 if [ -f iam/cerberus-admin/policies/cerberus-admin-e1.json ]; then
