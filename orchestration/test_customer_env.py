@@ -25,7 +25,10 @@ class CustomerEnvTest(unittest.TestCase):
         self.assertTrue(any(x.startswith("export API_URL=https://") for x in out))
 
     def test_shell_text_in_a_value_is_refused(self):
-        bad = {**GOOD, "bucket_names": {"value": {**GOOD["bucket_names"]["value"], "gold": "x; rm -rf ~"}}}
+        bad = {
+            **GOOD,
+            "bucket_names": {"value": {**GOOD["bucket_names"]["value"], "gold": "x; rm -rf ~"}},
+        }
         with self.assertRaises(ValueError):
             lines(bad)
 
