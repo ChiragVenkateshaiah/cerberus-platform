@@ -642,6 +642,9 @@ customer-destroy: ## AWS WRITE, owner-run only: destroy customer-kelvora (the te
 	TF_VAR_routed_regions="$${TF_VAR_routed_regions:-[\"us-east-1\"]}" \
 	$(TF_BIN) -chdir=$(TF_CUSTOMER_DIR) destroy
 
+customer-env: ## READ-ONLY, no AWS call: print export lines (bucket names, API_URL) from the customer-kelvora Terraform outputs; use: eval "$$(make -s customer-env)"
+	@$(TF_BIN) -chdir=$(TF_CUSTOMER_DIR) output -json | python3 orchestration/customer_env.py
+
 customer-clean: ## OFFLINE: delete the saved customer-kelvora plan and its marker (the plan holds the alert email in plaintext)
 	rm -f $(TF_CUSTOMER_DIR)/.build/plan.out $(TF_CUSTOMER_DIR)/.build/plan.ok
 
