@@ -107,6 +107,30 @@ proof. The proof is the post-apply residency check (ADR 0032 Decision 6).
 `.tf` files (one provider, a literal Region, no `us-east-1` outside the backend
 comment, `engagement=e1` in `default_tags`, no 12-digit run, no email address).
 
+## Inference Region fallback (2026-12-19)
+
+Owner decision, 2026-12-19: the agent calls Bedrock from `ca-central-1` when the
+account can use the inference profile there. Otherwise it calls from a US Region, and
+the `us.` profile routes in US Regions. The fallback uses `us-east-1` as the source.
+
+The three values come from `TF_VAR` only. No file in the repository holds them. Set
+these for the fallback:
+
+```
+export TF_VAR_bedrock_source_region=us-east-1
+export TF_VAR_routed_regions='["us-east-1","us-east-2","us-west-1","us-west-2"]'
+# TF_VAR_inference_profile_id stays unchanged (the us. profile id).
+```
+
+Then run the two steps in this order:
+
+1. `make customer-plan`. Read the plan first. Only the two Bedrock statements in the
+   agent policy may change.
+2. `make customer-apply`. Run it only after the plan is correct.
+
+The provider stays in `ca-central-1`. The plan checker accepts Bedrock ARNs in another
+Region only in the agent policy, so the fallback passes it.
+
 ## Agent results prefix (Opus security pass 2026-12-05)
 
 The agent role reads and writes the results bucket under the prefix `agent/` only

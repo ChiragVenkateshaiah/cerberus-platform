@@ -210,16 +210,67 @@ def test_variable_regex_validations_exist_and_reject_wildcards():
     text = tf_text()["variables.tf"]
     # In the HCL string the backslash is doubled.
     assert PROFILE_RE.replace("\\", "\\\\") in text
-    # bedrock_source_region and each routed region; ergo_source_region has the stricter us-/ca-
-    # pattern (test_ergo_source_region_is_us_or_ca_only).
-    assert text.count(REGION_RE) == 2
     assert "alltrue([for r in var.routed_regions" in text
+    # The Region validations are the 2026-12-19 patterns (see the tests below); the old
+    # generic Region pattern is gone from variables.tf.
+    assert text.count(REGION_RE) == 0
     for bad in ("*", "us.*", "", "us.", "global.x", "us.x*"):
         assert not re.match(PROFILE_RE, bad), bad
     for bad in ("*", "", "ca-central-*", "*-1", "us-east-*"):
         assert not re.match(REGION_RE, bad), bad
     assert re.match(PROFILE_RE, "us.example-model-v1:0")
     assert re.match(REGION_RE, "ca-central-1") and re.match(REGION_RE, "us-east-2")
+
+
+# Inference Region fallback (2026-12-19): bedrock_source_region is ca-central-1 or a US
+# Region; routed_regions entries are us- or ca- Regions (freeze.py uses the same rule).
+# The literal us-east-1 is never written in a .tf file; these tests use other names.
+
+
+def _validation_regex(block_name: str, var_name: str) -> str:
+    text = tf_text()["variables.tf"]
+    block = re.search(rf'variable "{block_name}" \{{(.*?)\n\}}', text, re.S).group(1)
+    assert "validation {" in block, block_name
+    assert "error_message" in block, block_name
+    match = re.search(rf'can\(regex\("(.+?)", {re.escape(var_name)}\)\)', block)
+    assert match, block_name
+    return match.group(1)
+
+
+def test_bedrock_source_region_and_routed_regions_validation_text():
+    source = _validation_regex("bedrock_source_region", "var.bedrock_source_region")
+    assert source == "^(ca-central-1|us-(east|west)-[0-9])$"
+    routed = _validation_regex("routed_regions", "r")
+    assert routed == "^(us|ca)-[a-z]+-[0-9]$"
+    assert routed == checker_region_pattern()
+
+
+def checker_region_pattern() -> str:
+    # freeze.py holds the same rule as ROUTED_REGION_RE; read it from there.
+    freeze = (REPO / "agents" / "triage" / "freeze.py").read_text(encoding="utf-8")
+    match = re.search(r're\.compile\(r"(.+?)"\)', freeze)
+    assert match and "ROUTED_REGION_RE" in freeze
+    return match.group(1)
+
+
+def test_no_literal_us_east_1_in_variables_tf():
+    assert "us-east-1" not in tf_text()["variables.tf"]
+
+
+def test_bedrock_source_region_pattern_accepts_only_ca_central_or_a_us_region():
+    pattern = _validation_regex("bedrock_source_region", "var.bedrock_source_region")
+    for ok in ("ca-central-1", "us-east-2", "us-west-1", "us-west-2"):
+        assert re.match(pattern, ok), ok
+    for bad in ("eu-west-1", "global.x", "ap-south-1", "ca-west-1", "us-*", "", "us-east-1 "):
+        assert not re.match(pattern, bad), bad
+
+
+def test_routed_regions_pattern_accepts_us_and_ca_only():
+    pattern = _validation_regex("routed_regions", "r")
+    for ok in ("ca-central-1", "us-east-2", "us-west-1", "us-west-2"):
+        assert re.match(pattern, ok), ok
+    for bad in ("eu-west-1", "global.x", "ap-south-1", "us-*", "", "us."):
+        assert not re.match(pattern, bad), bad
 
 
 # Amazon Ergo grant (ADR 0032 amendment 2) -------------------------------------
