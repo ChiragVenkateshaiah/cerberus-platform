@@ -26,22 +26,22 @@ variable "inference_profile_id" {
 }
 
 variable "bedrock_source_region" {
-  description = "Region the agent calls Bedrock from, and where the inference profile ARN lives: ca-central-1 if the O1 check passes, otherwise the Region of the existing Bedrock use. UNVERIFIED. No default on purpose."
+  description = "Region the agent calls Bedrock from, and where the inference profile ARN lives: ca-central-1 when the account can use Bedrock there, otherwise a US Region with the us. profile routed in US Regions (owner decision 2026-12-19; see README.md). No default on purpose."
   type        = string
 
   validation {
-    condition     = can(regex("^[a-z]{2}(-[a-z]+)+-[0-9]$", var.bedrock_source_region))
-    error_message = "bedrock_source_region must be a Region name such as ca-central-1. No wildcard, no empty value."
+    condition     = can(regex("^(ca-central-1|us-(east|west)-[0-9])$", var.bedrock_source_region))
+    error_message = "bedrock_source_region must be ca-central-1, or a US Region such as us-west-2. No wildcard, no empty value, no other geography."
   }
 }
 
 variable "routed_regions" {
-  description = "Regions the inference profile routes to, as the Bedrock console lists them. UNVERIFIED. No default on purpose."
+  description = "Regions the inference profile routes to, as the Bedrock console lists them. UNVERIFIED. No default on purpose. The US fallback sets US Regions here (README.md, Inference Region fallback)."
   type        = list(string)
 
   validation {
-    condition     = length(var.routed_regions) > 0 && alltrue([for r in var.routed_regions : can(regex("^[a-z]{2}(-[a-z]+)+-[0-9]$", r))])
-    error_message = "routed_regions needs at least one Region, and each must be a Region name such as ca-central-1. No wildcard, no empty value."
+    condition     = length(var.routed_regions) > 0 && alltrue([for r in var.routed_regions : can(regex("^(us|ca)-[a-z]+-[0-9]$", r))])
+    error_message = "routed_regions needs at least one Region, and each entry must be a us- or ca- Region name such as ca-central-1. No wildcard, no empty value, no other geography."
   }
 }
 
