@@ -581,8 +581,9 @@ plan is
 - [ ] 18.5 Customer root `envs/customer-kelvora` in `ca-central-1`
       PR1 merged 2026-12-05 (#256, Terraform only, nothing applied). PR2, the
       `cerberus-admin-e1` policy file, merged as #257 (Opus security pass applied,
-      6,140 of 6,144 characters); the owner's root paste, the first apply (O2) and
-      the post-apply residency check are pending. #254 (Service Quotas grant, only
+      6,140 of 6,144 characters); the owner's root paste and the first apply (O2) are done: the
+      customer root was applied in `ca-central-1` (42 resources) in the live run of 2026-12-14 to 2026-12-15. The post-apply residency
+      check failed twice and was fixed (#340); its re-run is pending. #254 (Service Quotas grant, only
       needed if the policy must be split) merged. CI path filters and a `customer-root`
       job for the root (#259) and the E1 policy test (#266) merged
 - [ ] 18.6 Silver, gold, reconciliation, data quality and residency check
@@ -591,9 +592,9 @@ plan is
       Glue table, the manifest-gated loader `rtr_load.py`, and the owner-run
       `rtr-upload`, `rtr-load`, `rtr-silver` and `rtr-gold` targets, #267) and PR C
       (live data quality, reconciliation classes, residency check, injection-safe
-      `rtr` targets, #269) are merged. All of it is offline: nothing ran on AWS.
+      `rtr` targets, #269) are merged. The live run (owner) has started: upload, load, silver, gold, data quality and reconciliation have run (fixes #339, #340); the residency re-run is open.
       PR C also adds `rtr-reconcile` and `rtr-checks-test`, beyond the plan's list of
-      make targets. The live run (owner) is pending
+      make targets
 - [ ] 18.7 Rules fraud API and k6 latency test
       Plan card and owner answers 2026-12-05 (plan card in `docs/plans`).
       PR1 (rules API, snapshot builder, counts-only eval, #262) and PR2 (k6 latency
@@ -751,7 +752,7 @@ hours._
       About 15 h with the 50% stop. The ADR 0037 amendment was Accepted on 2026-12-11 as a design decision (owner answer: Accept); no sub-step is built.
       Sub-step 21.9a: Pin Actions by SHA in the CI workflows (code-ci, terraform-plan, console-terminal, dbt-docs) (**deferred, not approved**)
       Sub-step 21.9b: Playwright in CI
-      Sub-step 21.9c: `security.yml`: CodeQL workflow plus `pip-audit`, report-only
+      Sub-step 21.9c: `security.yml`: CodeQL workflow plus `pip-audit`, report-only (merged 2026-12-18, #308)
       Sub-step 21.9d: Pin Actions by SHA in the two workflows that touch AWS or deploy (terraform-apply, console-site) (**deferred, not approved**)
       Sub-step 21.9e: The ADR 0037 amendment (Accepted 2026-12-11 as a design)
       Sub-step 21.9f: Snapshot generator, `security.gate`, `/api/security`, header test (Opus security pass)

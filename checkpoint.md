@@ -8,19 +8,23 @@ pointer._
 
 ## Current phase
 
-**As of 2026-12-14:** Phase 17 is complete. Phase 18 (engagement E1) is in progress: the
-build is merged and nothing of it has run on AWS. Phase 19: stage 1 is live; 19.3 waits for
-the owner's install test. Phase 20: ADR 0036 and the source cards are merged; the
-employment-agreement check is still pending. **Phase 21 is the active build.** The React
-local app (21.1 to 21.6, the Security checks screen of 21.9, the container flag and image
-of 21.10a to 21.10d) is merged and is now frozen. The owner rejected its look, so the
-console moves to SolidJS (ADR 0040 to 0042, Accepted 2026-12-13): terminal client first,
-then our own web components with Kobalte, desktop and Rust later, React retired only at
-parity of the replay, runs and security screens. Under ADR 0039, the local investigator
-server (21.11a), context limits and masking (21.11b), the Bun workspace (21.13) and
-`client-core` (21.14) are merged. All of it runs on a fake model: no Bedrock call, no AWS,
-synthetic text only. No terminal or web client exists yet. 42 ADRs exist; 0034 is
-Proposed, the rest are Accepted. See [Phases.md](Phases.md) for the checklist.
+**As of 2026-12-19:** Phase 17 is complete. Phase 18 (engagement E1) is in progress: the
+build is merged, the customer root is applied in `ca-central-1` (run id `e1-sealed-001`), and the
+18.6 steps (upload, load, silver, gold, data quality, reconcile) have run live. The residency check
+needed two fixes (#340). Its re-run, the fraud API k6 test (18.7), the triage dev run and live eval
+(18.8, 18.9) and the teardown are the owner's open steps (target about 2026-12-20). Offline drafts
+of the four E1 reports (18.10) are merged, with 37 `[[LIVE: ...]]` placeholders and a guard.
+Phase 19: stage 1 is live; 19.3 waits for the owner's install test. Phase 20: ADR 0036 and the
+source cards are merged; the employment-agreement check is still pending. **Phase 21 is the
+active build.** The Solid web client (`console/web`: chat, replay, runs and security screens,
+Kobalte dialogs, Trusted Types, about 260 browser tests, now in CI) and the terminal client
+(`make tui`) are merged and run on the fake model only. The React app was retired in 21.19
+(`console/app` deleted), and the container image builds the Solid client (211.7 MB, accepted by the
+owner). 21.17 and 21.18 are built but not ticked: they wait for the owner's look at `make app-web`.
+A report-only CodeQL and pip-audit workflow is merged (#308). Waiting for the owner's merge: #365
+(Actions bump pinned by SHA) and #366 (the threat model, rewritten from the current code, with a
+guard in `make verify`). 42 ADRs exist; 0034 is Proposed, the rest are Accepted. See
+[Phases.md](Phases.md) for the checklist.
 
 **Phases 1–8 are all ✅ complete.** Phases 1–7 close the original roadmap;
 Phase 8 was added 2026-10-06 (see [Phases.md](Phases.md) for the subtask
@@ -261,84 +265,49 @@ numbers.
 
 Run `git fetch && git switch main && git pull` first; check `gh pr list`.
 
-1. **Owner terminal steps, in this order (E1-Core target about 2026-12-20).** Use tmux
-   for the long ones. Send back counts, errors, profile ids, routes and prices only:
-   no account ids, no ARNs and no transcripts.
-   1. **E1 policy root paste.** Policy file `iam/cerberus-admin/policies/cerberus-admin-e1.json`
-      (runbook: `iam/cerberus-admin/README.md`, "E1 policy"). Check first that 9
-      managed policies are attached to `cerberus-admin`; after the attach there are
-      10. Render the file with the account number as `cerberus-admin`; the counted
-      size must print `6140` (limit 6144). Copy the rendered JSON to the clipboard
-      with `\cat "$F"` (`cat` is an alias for `bat` here, so `\cat` gives the plain
-      file). Skip `access-analyzer:ValidatePolicy`: it is denied for `cerberus-admin`.
-      If the root console editor refuses the `apigateway:TagResource` and
-      `UntagResource` names, stop before saving and use the CloudShell fallback
-      (`aws iam create-policy --policy-name cerberus-admin-e1`); never widen to a
-      wildcard. Then attach the policy to the user.
-   2. **Account settings.** Activate the cost-allocation tag `engagement=e1` in
-      Billing (about 24 hours). Raise the Budgets alert to $40. Run the two
-      inference-profile checks from `ca-central-1` (`aws bedrock
-      get-inference-profile`, read-only): one for Claude Haiku 4.5 (a `us.`
-      profile) and one for Amazon Ergo. Send the Ergo output back (id, routed
-      Regions, source Region, prices): the Ergo Opus pass waits for it. The visitor check is done: `make console-check`
-      reports `enabled_users` 0.
-   3. **Sealed data and snapshot.** `make rtr-sealed RUN_ID=<id> OUT=<dir>` with
-      `E1_SALT` set (the salt stays out of the repo); then build the snapshot with
-      `transform/rtr/fraud_api/build_snapshot.py` into
-      `~/.cerberus/e1-snapshot/snapshot.json.gz`. Neither is committed.
-   4. **O2 apply.** Set the four `TF_VAR` values and add a dated ledger line, then
-      `make customer-plan`, read it, then `make customer-apply`.
-   5. **18.6 live run.** `make rtr-upload`, `make rtr-load`, `make rtr-silver` (twice,
-      because the Iceberg MERGE is proved only by a double run), `make rtr-gold`,
-      `make rtr-dq`, `make rtr-reconcile`, `make rtr-residency` (each with its
-      `RUN_ID` and bucket variables; see the `Makefile` help). Send back counts and
-      exit codes.
-   6. **18.7 O3.** Follow `docs/engagements/e1-rtr/o3-fraud-api-runbook.md`: `make
-      fraud-package`, apply, then `make fraud-k6-warm` and `make fraud-k6-cold` (each
-      needs `API_URL` and `CONFIRM=yes`). Skip runbook step h (destroy) for now.
-   7. **`make triage-tools-check`** with `RUN_ID`, `FROM` and `TO` (shapes and sizes
-      only). This also proves the #273 agent policy change (it is not applied yet).
-   8. **Dev run.** `make triage-dev-run`: first the dry run, then a 2-window smoke,
-      then 8 windows capped at $0.30 (`MAX_USD`), then `make triage-dev-report`.
-      The Ergo smoke is `ROW=secondary`.
-   9. **19.3 install test** (the console-site publish of #290 succeeded). Desktop
-      (Chrome or Edge): open `/console/index.html`, reload once, install, check the
-      replay still works. Phone: install and check the maskable icon crop. Offline:
-      load once, go offline, reload; the shell shows the offline banner. Headers:
-      `curl -sI` the `sw.js` (no-cache, `text/javascript`, CSP) and the manifest
-      (`application/manifest+json`). If install is not offered, stop: adding
-      `manifest-src 'self'; worker-src 'self'` is an edge change that needs a
-      decision. Report the result, then tick 19.3.
-   10. **Try the local app** (Node 24 needed): `make app-install`, `make app-build`,
-      `make app`, then open http://127.0.0.1:8765/. Check the Replay and Runs screens.
-      Report what looks wrong or unclear (the design pass is merged; polish PRs use it).
-   11. **First live run (21.6):** export short-lived session credentials (`aws sts
-      get-session-token` with MFA, or SSO; keys must start `ASIA`, with a session token;
-      not the root account), then `make app-live` and open the printed address. Check that
-      `/api/runs` shows a `live` section and read `data.gold.bytes_scanned`; send back that
-      number and any "unavailable" or 503 result (counts and codes only, no values). Then
-      21.6 is ticked and the live Athena cost (U) item closes.
+1. **Owner terminal steps (E1-Core target about 2026-12-20).** Use tmux for long runs. Send back
+   counts, errors, ids and prices only: no account ids, no ARNs, no transcripts. Mask 12-digit numbers
+   (`sed -u -E 's/[0-9]{12}/<account>/g'`). Done already: the E1 policy paste, the budget at $40, the
+   sealed data, `make customer-apply`, and the 18.6 steps up to reconcile.
+   1. `make rtr-residency` from `main` (it has the #340 fix). Send the exit code and counts.
+   2. **18.7:** `docs/engagements/e1-rtr/o3-fraud-api-runbook.md`: `make fraud-package`, apply, then
+      `make fraud-k6-warm` and `make fraud-k6-cold` (each needs `API_URL` and `CONFIRM=yes`). Skip
+      runbook step h (destroy).
+   3. **18.8:** `make triage-tools-check` (`RUN_ID`, `FROM`, `TO`), then `make triage-dev-run` (dry run,
+      2-window smoke, 8 windows capped by `MAX_USD` 0.30), then `make triage-dev-report`. Optional
+      Ergo row: set `TF_VAR_ergo_inference_profile_id=us.amazon.ergo-1.0`,
+      `TF_VAR_ergo_source_region=us-east-1` and
+      `TF_VAR_ergo_routed_regions='["us-east-1","us-east-2","us-west-1","us-west-2"]'`, run
+      `make customer-plan`, read it, then apply. Ergo has no Canadian route: say so in the report.
+   4. **18.9:** live eval on 30 incidents, then `make customer-destroy` and `make customer-check`.
+      Activate the `engagement` cost-allocation tag in Billing (root; about a day after the apply).
+   5. **Look at `make app-web`** and tell the agent "tick 21.17 and 21.18", or what looks wrong.
+   6. **19.3 install test** (desktop, phone, offline, `curl -sI` of `sw.js` and the manifest), then
+      tick 19.3.
+   7. **Housekeeping:** `bun upgrade` (the shell has 1.4.4, the repo pins 1.4.5); `git pull` in the
+      main checkout (its `observability/launch/ledger.jsonl` has an uncommitted E1 line: keep it);
+      check branch protection for the removed check names `console-app` and `console-app-e2e`.
 2. **Agent work, next first:**
-   - **21.15, the terminal client** (`make tui`, OpenTUI and Solid, in `console/tui`), on
-     `console/client-core`. Our own components; the sample in
-     `~/projects/cerberus-ui-spike` (outside the repo) shows the look the owner liked. Copy
-     nothing from it. Fix first: a late cancel names no turn and can stop the next one.
-     Then keyboard tests for each dialog, menu and list, and hostile-terminal-text tests.
-   - Then 21.17 (Solid web), 21.18 (rebuild replay, runs, security), 21.19 (retire React).
-   - **Before any real model call:** the employment-agreement check (owner), 20.2
-     `cerberus_core` (also the wider masking: AWS key ids, `token=` text, passwords,
-     emails), an adapter timeout so a hung call can be cancelled (21.11e), the role PR
-     (owner applies), and the Haiku profile id (owner reads it in the console). Developer
-     mode does not wait for the E1 report; its cap is $1 for December, already approved.
-   - Open PRs not chosen yet: #308 (CodeQL and pip-audit), #312 (threat model, written
-     before the Solid decision: recheck it), #316 (Actions bump), Dependabot #297, #299,
-     #320, #321. The deploy-workflow Actions bump waits for the owner's apply window
-     (after 2026-12-14). #236, #237 and #239 stay parked.
-   - Gated as before: 19.2 (chat, superseded in practice by 21.11) and ADR 0034.
+   - Merge #365 and #366 when the owner says so. Close Dependabot #358 (it overlaps #365). #363
+     (TypeScript 6.0.3 to 7.0.2, a major bump) needs a check against our build before any merge.
+     #354, #299 and #364 may be stale: check each against `main`.
+   - After the E1 numbers come back: fill the 37 `[[LIVE: ...]]` placeholders in the four drafts
+     (`make e1-drafts-check` must print ok), write 18.11 (Well-Architected ADR via `/decision`),
+     then tick 18.x as the evidence allows.
+   - Open rows of the threat model (`docs/security/console-threat-model.md`, after #366): 16 are
+     partly or open and none is fixed yet; each is a small PR.
+   - A bun-audit tool for the security snapshot (the `npm-audit` row reads `ran:false`).
+   - **Fine-tuning towards OpenCode's functionality** (owner, 2026-12-15): no step is planned yet. Ask
+     the owner for a list after the look at `make app-web`.
+   - **Before any real model call:** the employment-agreement check (owner), 20.2 `cerberus_core`
+     (also the wider masking: AWS key ids, `token=` text, passwords, emails), an adapter timeout
+     (21.11e), the role PR (owner applies). Developer mode (21.16) does not wait for the E1 report;
+     its cap is $1 for December, already approved.
+   - Gated as before: 19.2, 20.2, 21.11e and 21.11f, and ADR 0034. #236, #237 and #239 stay parked.
 3. **Decisions already taken (do not reopen):** Model split from 2026-12-13: Haiku writes
    code and runs git, Sonnet tests and reviews, Opus only plans decisions. Keep Haiku
-   tasks small. SkyWatch publishes Friday 2026-12-18; the Cerberus console post waits for
-   the new console (its draft needs a rewrite); the review story stays on 2026-12-22.
+   tasks small. SkyWatch publishes Friday 2026-12-18 (owner); the Cerberus console post waits for
+   the new console (its draft needs a rewrite; the 12-18 article still cites `console/app` paths); the review story stays on 2026-12-22.
    Amazon Ergo is a second
    pre-registered model row, with a $3 AI ceiling for 2026-12 only (ADR 0032
    amendment 2). ADR 0035 (console v2) is Accepted with its money rule: the chat
@@ -4040,6 +4009,10 @@ AWS change was applied: #292 is merged and not applied._
 
 ## Notes / blockers
 
+- **Pending merges and checks (2026-12-19).** #365 and #366 are open with CI green and wait for the
+  owner's merge. The 21.17 and 21.18 ticks wait for the owner's look. Check that branch protection does
+  not require the removed checks `console-app` and `console-app-e2e`. The ADR 0032 D7 "tests in CI"
+  condition is met only since the `web-e2e` job (#350).
 - **Employment-agreement check (ADR 0031 D3), owner step, open (noted 2026-12-09).**
   Nothing builds on the Phase 20 cards until the owner records `done <date>`. Record
   no detail of any agreement here or in the repo.
@@ -4476,6 +4449,40 @@ AWS change was applied: #292 is merged and not applied._
   Dependabot has not run the `bun` entry.
 - **Housekeeping:** many locked agent worktrees under `.claude/worktrees/`; the UI sample
   folder outside the repo is about 933 MB and can be deleted once the real client exists.
+
+### 2026-12-15 to 2026-12-19
+
+- **E1 live run (owner, guided):** policy paste, budget $40, sealed data `e1-sealed-001`,
+  `make customer-apply` (42 resources, `ca-central-1`), then 18.6 up to reconcile. Fixes from the
+  run: silver test selection (`--indirect-selection cautious`, #339); the residency sweep skips a
+  Region the account never enabled and treats `budgets` as global, still fail-closed otherwise (#340).
+- **Ergo facts (#342, #343):** profile `us.amazon.ergo-1.0`; source Regions us-east-1, us-east-2,
+  us-west-1, us-west-2; it routes to the same four US Regions (no Canadian route); price $1/$3 plus a
+  10% premium. The Terraform grant stays off until the owner sets the three variables.
+  `cerberus-admin` has no `bedrock:*`, so the profile CLI fails.
+- **Terminal client (21.15):** #335 to #337 merged; the owner accepted the look on 2026-12-15 (#338).
+- **Solid web client (21.17, 21.18):** scaffold with Trusted Types and a token held only in a closure
+  (#341), chat (#344), Kobalte dialogs and model switch (#345), budgets and theme (#346), hash routes,
+  recorded data and Security screen (#347), Replay (#348), Runs (#349), parity table, CSP tests and the
+  `web-e2e` CI job (#350). Flaky keyboard tests were fixed at the cause (Kobalte arms its outside-click
+  listener in `setTimeout(0)`). Not ticked: the owner's look is pending.
+- **Retire React (21.19):** #351 (groundwork), #352 (the image builds a Bun stage, the default
+  frontend is web), #357 (`console/app` deleted, two CI jobs removed). The owner accepted 211.7 MB
+  (#356). Ticked.
+- **Security:** #308 merged (CodeQL and pip-audit, report-only); the snapshot `npm-audit` row reads
+  `ran:false` (#360). The old threat model (#312) and Actions bump (#316) were closed and redone as
+  #366 and #365. The new threat model has 27 rows; a Sonnet skeptical review lowered three rows and
+  added three missing threats. Its guard (`make threat-model-check`) and the tests of both doc guards
+  now run in `make verify`. #365 pins five Actions by verified SHA (the AWS credentials action and the
+  deploy workflows are left for the apply window).
+- **Other merges:** Bun 1.4.5 pin moved together (#361, supersedes Dependabot #353); E1 report drafts
+  and `make e1-drafts-check` (#362). The public site was published from `main`.
+- **Owner decisions (2026-12-18):** merge #308; close and redo #312 and #316; set the npm-audit row to
+  `ran:false`; accept the image size; do not tick 21.17 and 21.18 until the look.
+- **Learned:** the `console site publish` workflow refuses a commit that is not `main`'s head (a
+  designed guard): re-run it after the last merge. A background-job session cannot run git outside its
+  own worktree, so `/end-day` there uses a branch in that worktree.
+- **Left open:** see Next up. The late-cancel and hung-model-call gaps of 2026-12-14 are unchanged.
 
 ---
 

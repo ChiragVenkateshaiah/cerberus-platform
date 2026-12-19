@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-17T07:40:28Z",
+  "generated_at": "2026-12-18T08:38:33Z",
   "phases": [
     {
       "number": 0,
@@ -2533,6 +2533,12 @@
             "title": "CI: run the E1 admin policy test in the customer-root job",
             "date": "2026-12-06",
             "merge": "6ccf47d"
+          },
+          {
+            "number": 340,
+            "title": "18.6: residency sweep skips a region the account never enabled",
+            "date": "2026-12-15",
+            "merge": "a145479"
           }
         ],
         "runs": []
@@ -2565,6 +2571,18 @@
             "title": "18.6 PR C: E1 live data quality, reconciliation, residency check (offline, owner-run); injection-safe rtr targets",
             "date": "2026-12-07",
             "merge": "7049bb7"
+          },
+          {
+            "number": 339,
+            "title": "18.6: fix rtr-silver test selection",
+            "date": "2026-12-15",
+            "merge": "9176d9f"
+          },
+          {
+            "number": 340,
+            "title": "18.6: residency sweep skips a region the account never enabled",
+            "date": "2026-12-15",
+            "merge": "a145479"
           }
         ],
         "runs": []
@@ -3151,7 +3169,14 @@
           "0037"
         ],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 308,
+            "title": "21.9c: report-only security workflow (CodeQL + pip-audit)",
+            "date": "2026-12-18",
+            "merge": "84a1d0f"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -3169,7 +3194,9 @@
         "pr": [
           {
             "number": 308,
-            "pending": true
+            "title": "21.9c: report-only security workflow (CodeQL + pip-audit)",
+            "date": "2026-12-18",
+            "merge": "84a1d0f"
           },
           {
             "number": 310,
@@ -4369,6 +4396,12 @@
       "merge": "3e4002a"
     },
     {
+      "number": 308,
+      "title": "21.9c: report-only security workflow (CodeQL + pip-audit)",
+      "date": "2026-12-18",
+      "merge": "84a1d0f"
+    },
+    {
       "number": 335,
       "title": "21.15 PR1: cancel names its turn, AWS view route, client-core text cleaner",
       "date": "2026-12-14",
@@ -4385,6 +4418,18 @@
       "title": "21.15 PR3: slash menu, dialogs, sessions and AWS views in the terminal client",
       "date": "2026-12-14",
       "merge": "57179b0"
+    },
+    {
+      "number": 339,
+      "title": "18.6: fix rtr-silver test selection",
+      "date": "2026-12-15",
+      "merge": "9176d9f"
+    },
+    {
+      "number": 340,
+      "title": "18.6: residency sweep skips a region the account never enabled",
+      "date": "2026-12-15",
+      "merge": "a145479"
     },
     {
       "number": 351,
