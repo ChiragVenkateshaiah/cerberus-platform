@@ -199,7 +199,7 @@ fi
 if command -v bun >/dev/null 2>&1 && [ -d console/node_modules ]; then
   check "console Bun workspace" make console-bun-check
 else
-  skip "console Bun workspace" "bun or console/node_modules missing (make console-bun-install)"
+  skip "console Bun workspace" "bun or console/node_modules missing (make console-bun-install); CI job bun-workspace covers it"
 fi
 
 # 17.3b (ADR 0030): the launch edge. validate needs the provider from the
