@@ -74,6 +74,26 @@ test("a token file with mode 0644 is refused", async () => {
   expect(message).not.toContain(TOKEN);
 });
 
+test("a token file with a group or a world read bit is refused", async () => {
+  for (const mode of [0o640, 0o604]) {
+    const path = tokenFile(`open-${mode}.token`, TOKEN, mode);
+    const message = await refusal(path);
+    expect(message).toContain("mode 0600");
+    expect(message).not.toContain(TOKEN);
+  }
+});
+
+test("a token file of another user is refused", async () => {
+  const path = tokenFile("other.token", TOKEN, 0o600);
+  const realGetuid = process.getuid;
+  process.getuid = () => (realGetuid ? realGetuid.call(process) : 0) + 1;
+  try {
+    expect(await refusal(path)).toBe("The token file must belong to the current user.");
+  } finally {
+    process.getuid = realGetuid;
+  }
+});
+
 test("a directory at the token path is refused", async () => {
   const path = join(dir, "dir.token");
   mkdirSync(path, { mode: 0o700 });
