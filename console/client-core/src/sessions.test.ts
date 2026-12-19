@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { filterSessions, MAX_QUERY, MAX_RESULTS, NO_MESSAGE, normaliseQuery, sessionTitle, TITLE_CHARS } from "./sessions";
+import { filterSessions, MAX_QUERY, MAX_RESULTS, NO_MESSAGE, normaliseQuery, sessionLine, sessionTitle, TITLE_CHARS } from "./sessions";
 
 const row = (title: string, preview = "", id = "0".repeat(32)) => ({ session_id: id, title, preview });
 const rows = [
@@ -68,4 +68,10 @@ test("the filter never calls the API: its source has no network or client call",
   for (const word of ["fetch", "createApi", "XMLHttpRequest", "WebSocket", "EventSource", "sendBeacon", "api."]) {
     expect(source).not.toContain(word);
   }
+});
+
+test("a session row is the title, the model, the turns, busy and the id prefix", () => {
+  const id = "0123456789abcdef0123456789abcdef";
+  expect(sessionLine({ session_id: id, title: "Why", preview: "", model: "m-a", created: 1, turns: 2, busy: false })).toBe("Why  m-a  2 turns  01234567");
+  expect(sessionLine({ session_id: id, title: "Why", preview: "", model: "m-a", created: 1, turns: 2, busy: true })).toBe("Why  m-a  2 turns  busy  01234567");
 });

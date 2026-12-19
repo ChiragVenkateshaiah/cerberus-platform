@@ -2,6 +2,7 @@
 // token numbers are estimates from the server (ADR 0039 D4).
 import type { ConsoleState } from "console-client-core";
 import { SafeText } from "./safe";
+import { modelOf } from "./model-of";
 import { ACCENT, DIM, ERROR, TEXT } from "./colors";
 
 /** The model calls one session may make. Source: MAX_MODEL_CALLS in console/cerberus_investigator/loop.py. */
@@ -14,6 +15,11 @@ function tokensText(state: ConsoleState): string {
   return `${used} of ${limit} tokens (estimate)`;
 }
 
+/** The label of the model, else its raw id, else "none". */
+function modelLabel(state: ConsoleState): string {
+  return modelOf(state)?.label ?? state.session.model ?? "none";
+}
+
 function evalStatusOf(state: ConsoleState): string {
   const model = state.session.models.find((m) => m.id === state.session.model);
   return model?.eval_status ?? "-";
@@ -24,7 +30,7 @@ export function Footer(props: { state: ConsoleState }) {
     const s = props.state;
     return [
       `status: ${s.session.status}`,
-      `model: ${s.session.model ?? "none"}`,
+      `model: ${modelLabel(s)}`,
       `eval_status: ${evalStatusOf(s)}`,
       tokensText(s),
       `model calls ${s.context.modelCalls} of ${MAX_MODEL_CALLS}`,

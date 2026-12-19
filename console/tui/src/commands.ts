@@ -1,12 +1,14 @@
 // The slash commands of the terminal client. Input that starts with "/" is a command and is never
 // sent as a message. This file holds the names, the fixed texts, the rows of the menus and the async
 // steps. The screen (app.tsx) opens the menus and runs the commands through these functions.
-import type { Api, AwsView, ConsoleState, HistoryPage, Model, SessionSummary } from "console-client-core";
+import { sessionLine, type Api, type AwsView, type ConsoleState, type HistoryPage, type Model, type SessionSummary } from "console-client-core";
 import { failureOf, type ConsoleSession, type ConsoleStore } from "./session";
 
 export const UNKNOWN_TEXT = "Unknown command. Type / and press Enter to see the commands.";
 export const BUSY_TEXT = "A turn is running. Wait for it to end, or press Escape to cancel it.";
 export const NO_SESSION_TEXT = "There is no session to delete.";
+/** The text when --last finds no session, or the list call fails (card 21.20a). */
+export const NO_SESSION_TO_RESUME = "No session to resume.";
 /** ADR 0041 D3: the AWS views. Status is live and asks first; runs and cost are recorded. */
 export type AwsCommand = AwsView["command"];
 export const CONFIRM_TEXT = "Live read, costs cents. Run?";
@@ -79,8 +81,13 @@ export function modelRows(models: Model[]): string[] {
   return models.map((model) => `${model.label}  ${model.eval_status}`);
 }
 
+/** One session row (the shared row text of client-core: title, model, turns, busy, id prefix). */
+export function sessionRow(s: SessionSummary): string {
+  return sessionLine(s);
+}
+
 export function sessionRows(sessions: SessionSummary[]): string[] {
-  return sessions.map((s) => `${s.model}  ${s.turns} turns${s.busy ? "  busy" : ""}  ${s.session_id}`);
+  return sessions.map((s) => sessionRow(s));
 }
 
 export function historyRow(item: HistoryPage["items"][number]): string {
@@ -132,6 +139,18 @@ export function createCommands(deps: CommandDeps) {
       store.dispatch({ type: "sessions/loaded", sessions: list.sessions });
     } catch (error) {
       failed(error);
+    }
+  }
+
+  /** --last: open the newest session. With none, or on a failed call, the notice shows and no session opens. */
+  async function resumeLast(): Promise<void> {
+    try {
+      const list = await api.listSessions(1);
+      const newest = list.sessions[0];
+      if (newest === undefined) notice(NO_SESSION_TO_RESUME);
+      else await openSession(newest);
+    } catch {
+      notice(NO_SESSION_TO_RESUME);
     }
   }
 
@@ -218,5 +237,5 @@ export function createCommands(deps: CommandDeps) {
     }
   }
 
-  return { notice, loadSessions, openSession, loadMore, deleteSession, awsPending, discardAws, readAws };
+  return { notice, loadSessions, resumeLast, openSession, loadMore, deleteSession, awsPending, discardAws, readAws };
 }

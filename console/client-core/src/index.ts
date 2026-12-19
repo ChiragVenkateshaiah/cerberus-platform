@@ -6,7 +6,7 @@ export { ApiError, ConfigError, ERROR_CODES, InputError, NetworkError, ProtocolE
 export type { ErrorCode } from "./errors";
 export { decodeFrame, EVENT_TYPES } from "./events";
 export { clean } from "./sanitize";
-export { filterSessions, MAX_QUERY, MAX_RESULTS, NO_MESSAGE, normaliseQuery, sessionTitle, TITLE_CHARS } from "./sessions";
+export { filterSessions, MAX_QUERY, MAX_RESULTS, NO_MESSAGE, normaliseQuery, sessionLine, sessionTitle, TITLE_CHARS } from "./sessions";
 export { MAX_BYTES, SseParser } from "./sse";
 export type { SseItem } from "./sse";
 export { conforms, violation } from "./validate";

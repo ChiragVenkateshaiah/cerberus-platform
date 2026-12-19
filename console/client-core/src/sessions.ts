@@ -9,6 +9,8 @@ export const MAX_QUERY = 40;
 export const MAX_RESULTS = 100;
 /** The longest title a row shows. The server cuts to the same bound. */
 export const TITLE_CHARS = 60;
+/** The characters of the id that a row shows. */
+const ID_PREFIX = 8;
 /** The title of a session with no message. */
 export const NO_MESSAGE = "(no message yet)";
 
@@ -21,6 +23,11 @@ function oneLine(text: string): string {
 export function sessionTitle(session: Pick<SessionSummary, "title">): string {
   const title = [...oneLine(session.title)].slice(0, TITLE_CHARS).join("");
   return title === "" ? NO_MESSAGE : title;
+}
+
+/** One session row as text: title, model, turns, busy, and the first 8 characters of the id. */
+export function sessionLine(s: SessionSummary): string {
+  return `${sessionTitle(s)}  ${s.model}  ${s.turns} turns${s.busy ? "  busy" : ""}  ${s.session_id.slice(0, ID_PREFIX)}`;
 }
 
 /** The query as the filter uses it: cleaned, trimmed, cut to 40 characters. */
