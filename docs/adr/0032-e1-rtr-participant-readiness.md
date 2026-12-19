@@ -24,6 +24,10 @@ file in the repository or a read-only AWS read; (U) unverified.
 Amended 2026-12-05 (Accepted 2026-12-05): three payload keys in Decision 2, see the
 Amendment section.
 
+Amended 2026-12-19 (Accepted, owner answer 2026-12-19): Bedrock source Region, Canada first
+with a US fallback per engagement. See the Amendment (2026-12-19) section. The Decision
+text is unchanged.
+
 Wording corrected 2026-12-05 after the Opus security pass: the inference Region lines
 in Decision 8, "Given up" and "Honest limits" (source: AWS Bedrock Haiku 4.5 model
 card; the live `get-inference-profile` call was denied for `cerberus-admin`).
@@ -801,3 +805,98 @@ For [adr-status.md](../adr-status.md):
 | Bedrock, Athena, S3 and API Gateway prices in `ca-central-1` | U (not read) | none |
 | S3 Standard about $0.023 per GB-month | U (from memory) | none |
 | Bucket sizes by prefix, 2026-12-02 | V (read-only, owner machine; not committed) | owner read |
+
+## Amendment (2026-12-19, Accepted): Bedrock source Region, Canada first, US fallback
+
+Status: Accepted (2026-12-19) by the owner's answer, quoted below. The plan is
+[2026-12-19-bedrock-source-region-fallback.md](../plans/2026-12-19-bedrock-source-region-fallback.md).
+It amends Decision 8 (the model bullet), action 5 and action 7 of this ADR by name.
+Earlier text is not rewritten. Marks: (V) verified from a file in the repository or
+from a recorded run; (U) unverified.
+
+### Context
+
+- (V) Decision 8 has one fallback trigger: the day-1 `GetInferenceProfile` check from
+  `ca-central-1`. A refused Converse call is not a named trigger. This gap is the reason
+  for this amendment.
+- (V) The first live dev run, 2026-12-19: Converse from `ca-central-1` returned
+  `ValidationException: Operation not allowed`, with 0 calls and a settled cost of $0.
+- (U) The cause of that refusal is not confirmed. It is probably an account-level quota
+  or entitlement.
+- (V) One `us.` call from `us-east-1` succeeded on 2026-11-28 (Context, above).
+- (V) Decision 8 already allows a `us-east-1` fallback. This amendment adds a second
+  trigger and a rule for the choice.
+- (V) Haiku inference cannot be pinned to Canada. AWS picks from us-east-1, us-east-2,
+  us-west-2 and ca-central-1 (AWS Bedrock Haiku 4.5 model card). E1 never claimed
+  Canadian-only inference.
+- (V) Ergo is US-only. Its valid source Regions are US Regions (amendment of 2026-12-07).
+- (V) `agents/triage/freeze.py` accepts `ca-central-1` or `us-east-1` as `source_region` of the
+  secondary row (`check_secondary`). No range check of the primary row's `source_region` was found.
+  `terraform/envs/customer-kelvora/variables.tf` accepts any Region name for
+  `bedrock_source_region` and `routed_regions`. The Terraform change comes in a later PR.
+- (V) ADR 0039 says model inference is in US Regions. ADR 0025 and ADR 0031 set no Region.
+
+The owner answered on 2026-12-19. The owner's words, verbatim:
+
+> We will fall to USA only if we do not have access to Canada region. We should not stop building console with regions. Let's continue development in us region. Change in ADRs and I approve that by default and start the development.
+
+### Decision
+
+These sentences govern the Bedrock source Region for E1 and for the console.
+
+1. The Bedrock source Region is `ca-central-1` when the account can call the model
+   there. A US source Region is used only when `ca-central-1` is not available to the
+   account. Not available means the `GetInferenceProfile` check fails, or Converse
+   refuses the call with an account-level error (for example `ValidationException:
+   Operation not allowed`).
+2. The fallback is `us-east-1` with the `us.` profile. Its routed Regions are the US
+   Regions that the Haiku 4.5 model card lists for a us-east-1 source (us-east-1,
+   us-east-2 and us-west-2; us-west-1 is in the Ergo card only; unverified until the smoke
+   run). A `global.` profile stays refused.
+3. The choice is made per engagement. The engagement report and `FROZEN.json` name the
+   source Region, the routed Regions and the reason.
+4. Data at rest, Athena, Glue, Lambda and the API stay in `ca-central-1`. Only the
+   prompt, the tool results and the model reply cross to the US. The tools return
+   aggregates only: a fixed key allowlist, and the only strings are issuer names (p01 to
+   p08), metric names and times (Decision 8; `agents/triage/rtr_tools.py`).
+5. Reports claim that data at rest and processing are in `ca-central-1` and name the
+   inference Region. Reports do not claim Canadian-only inference. A real Canadian bank
+   would need its own approval for US inference.
+6. Terraform: `bedrock_source_region` accepts only `ca-central-1` or `us-east-1`.
+   `routed_regions` accepts only `us-` or `ca-` Regions. The grants stay two statements.
+   The values are set with `TF_VAR_` only. The owner runs `make customer-plan`, reads the
+   plan, then runs `make customer-apply`.
+7. The console investigator Bedrock adapter (ADR 0039, step 21.11e) reads its Region from
+   config. The default is `us-east-1` until Canada access is confirmed. The same
+   Canada-first rule applies.
+8. `residency_check.py` adds a line `inference_region_declared`. It reads the
+   `source_region` values of the primary and secondary rows from
+   `agents/triage/FROZEN.json`, prints them, and passes for `ca-central-1`, or for
+   `us-east-1` with a reason recorded in the report. It does not count toward data
+   residency.
+9. Revert: when the owner confirms Canada access (a root-console quota check or one
+   successful Converse call from `ca-central-1`), the next engagement and the next console
+   config go back to `ca-central-1`. A dated note under this amendment records the switch.
+   A frozen E1 run is not relabelled. Default, not yet confirmed by the owner: a frozen run is
+   not repeated for the new Region.
+
+### Consequences
+
+- The build continues on a path the account has used before. No new resource is added,
+  and the idle cost stays $0.
+- (U) E1 Haiku inference likely has no Canadian route from `us-east-1`. Reports say so.
+- (U) The cause of the refusal may be account-wide. One smoke call comes first. The plan
+  books a worst case of about $0.03 (plan figure, unverified price).
+- Given up: a Canadian-only inference claim for any engagement or console run that uses
+  the US source Region.
+- Amends by name: ADR 0032 Decision 8 (the model bullet), action 5 and action 7. Pointer
+  only: ADR 0039 Status.
+
+Unverified (U), listed for the owner:
+
+- The routed Regions of the `us.` Haiku profile from a us-east-1 source (us-east-1, us-east-2
+  and us-west-2 on the model card) until the smoke run confirms them.
+- Whether `GetInferenceProfile` from `ca-central-1` passes for this account. The
+  2026-12-05 read was denied for `cerberus-admin`, so it is not known.
+- The cause of the 2026-12-19 refusal.
+- The Haiku price used in Decision 10.
