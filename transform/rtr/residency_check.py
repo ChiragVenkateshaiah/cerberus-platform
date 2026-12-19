@@ -51,7 +51,9 @@ import sys
 from pathlib import Path
 
 REGION = "ca-central-1"
-FROZEN_PATH = Path(__file__).resolve().parents[2] / "agents/triage/FROZEN.json"
+# Not resolved: a symlink at this path must stay visible to the check.
+FROZEN_PATH = Path(__file__).absolute().parents[2] / "agents/triage/FROZEN.json"
+FROZEN_MAX_BYTES = 65536
 INFERENCE_REGIONS = ("ca-central-1", "us-east-1")
 FALLBACK_TEXT = "declared fallback, data stays in ca-central-1"
 FROZEN_MALFORMED = "FROZEN.json unreadable or malformed"
@@ -202,15 +204,26 @@ def _row_text(name: str, region: str, draft: bool) -> tuple:
 def inference_region(path) -> tuple:
     """(ok, detail) for the Bedrock Region declared in FROZEN.json. Fails closed.
 
-    Reads the local file only. A malformed file gives the fixed FROZEN_MALFORMED text: the
-    file content and the exception text are never printed. The placeholder passes only in a
-    draft file; in a frozen, unknown or missing state it fails.
+    Reads the local file only. The path is tested before any resolve: a symlink, a directory or
+    anything that is not a regular file fails. The file is read up to FROZEN_MAX_BYTES; a larger
+    file fails. A malformed file gives the fixed FROZEN_MALFORMED text: the file content and the
+    exception text are never printed. The placeholder passes only in a draft file; in a frozen,
+    unknown or missing state it fails. A non-string state is malformed.
     """
+    p = Path(path)
+    if p.is_symlink() or not p.is_file():
+        return False, FROZEN_MALFORMED
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        with open(p, "rb") as handle:
+            raw = handle.read(FROZEN_MAX_BYTES + 1)
+        if len(raw) > FROZEN_MAX_BYTES:
+            raise ValueError("file too large")
+        data = json.loads(raw.decode("utf-8"))
         rows = data["models"]
         if not isinstance(rows, list):
             raise ValueError("models is not a list")
+        if "state" in data and not isinstance(data["state"], str):
+            raise ValueError("state is not a string")
         by_row = {}
         for row in rows:
             name = row.get("row") if isinstance(row, dict) else None
@@ -221,9 +234,9 @@ def inference_region(path) -> tuple:
             by_row[name] = row["source_region"]
         if "primary" not in by_row:
             raise ValueError("no primary row")
-    except (OSError, ValueError, TypeError, KeyError):
+    except (OSError, ValueError, TypeError, KeyError, RecursionError, MemoryError):
         return False, FROZEN_MALFORMED
-    draft = isinstance(data, dict) and data.get("state") == DRAFT_STATE
+    draft = data.get("state") == DRAFT_STATE
     results = [
         _row_text(name, by_row[name], draft) if name in by_row else (True, f"{name}=absent")
         for name in ("primary", "secondary")
