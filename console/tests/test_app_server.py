@@ -149,7 +149,7 @@ def test_nonce_changes_per_response_and_is_in_header_and_html(client):
 # ---- Host and Origin --------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("host", [f"127.0.0.1:{PORT}", f"localhost:{PORT}", f"LOCALHOST:{PORT}"])
+@pytest.mark.parametrize("host", [f"127.0.0.1:{PORT}"])
 def test_allowed_hosts(client, host):
     assert client.get("/api/health", headers={"host": host}).status_code == 200
 
@@ -161,6 +161,9 @@ def test_allowed_hosts(client, host):
         f"evil.example:{PORT}",
         "127.0.0.1",
         "localhost",
+        f"localhost:{PORT}",
+        f"LOCALHOST:{PORT}",
+        f"127.0.0.1.:{PORT}",
         "127.0.0.1:1",
         f"127.0.0.1:{PORT}.evil.example",
         f"[::1]:{PORT}",
@@ -218,7 +221,17 @@ def test_foreign_origin_is_a_fixed_403(client, origin):
         assert resp.content == wire(FORBIDDEN)
 
 
-@pytest.mark.parametrize("origin", [BASE, f"http://localhost:{PORT}"])
+@pytest.mark.parametrize(
+    "origin", [f"http://localhost:{PORT}", f"http://LOCALHOST:{PORT}", "http://localhost"]
+)
+def test_localhost_origin_is_a_fixed_403(client, origin):
+    for method in ("get", "post"):
+        resp = getattr(client, method)("/api/health", headers={"origin": origin})
+        assert resp.status_code == 403
+        assert resp.content == wire(FORBIDDEN)
+
+
+@pytest.mark.parametrize("origin", [BASE])
 def test_own_origin_is_allowed_and_no_cors_headers(client, origin):
     resp = client.get("/api/health", headers={"origin": origin})
     assert resp.status_code == 200

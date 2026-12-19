@@ -59,7 +59,13 @@ test("the base URL must be http on a loopback host with no path", () => {
   for (const baseUrl of ["https://127.0.0.1:8765", "http://example.com", "http://10.0.0.1", "http://127.0.0.1:8765/x", "http://127.0.0.1?x=1", "not a url"]) {
     expect(() => createApi({ baseUrl, token: TOKEN, fetch: fake(() => json(200, {})).fetch })).toThrow(ConfigError);
   }
-  expect(() => createApi({ baseUrl: "http://localhost:9", token: TOKEN })).not.toThrow();
+  expect(() => createApi({ baseUrl: "http://127.0.0.1:9", token: TOKEN })).not.toThrow();
+});
+
+test("localhost is refused, because it may resolve to ::1", () => {
+  for (const baseUrl of ["http://localhost:9", "http://LOCALHOST:9/", "http://localhost"]) {
+    expect(() => createApi({ baseUrl, token: TOKEN })).toThrow(ConfigError);
+  }
 });
 
 test("a short or broken token is refused, and the message does not name it", () => {
