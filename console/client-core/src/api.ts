@@ -30,8 +30,8 @@ const SESSION_ID = /^[0-9a-f]{32}$/;
 export const AWS_COMMANDS = ["status", "runs", "cost"] as const;
 const SEQ = /^[0-9]{1,9}$/;
 // The server binds 127.0.0.1 only. "localhost" may resolve to ::1, where another process can
-// listen, so it is accepted as a spelling and the request still goes to 127.0.0.1.
-const LOOPBACK = new Set(["127.0.0.1", "localhost"]);
+// listen, so only the literal 127.0.0.1 is accepted.
+const LOOPBACK_HOST = "127.0.0.1";
 /** A JSON reply is small. A longer body is dropped, not held in memory. */
 export const MAX_REPLY_BYTES = 1024 * 1024;
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
@@ -39,7 +39,7 @@ const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
 export interface ClientOptions {
-  /** Only http on 127.0.0.1 (or "localhost", sent to 127.0.0.1), with no path. */
+  /** Only http on the literal 127.0.0.1 ("localhost" is refused), with no path. */
   baseUrl: string;
   /** The token from ~/.cerberus/console.token. Held in memory; never printed or put in a URL. */
   token: string;
@@ -96,10 +96,9 @@ function checkBase(baseUrl: unknown): string {
     throw new ConfigError("The base URL is not valid.");
   }
   const plainPath = url.pathname === "/" || url.pathname === "";
-  if (url.protocol !== "http:" || !LOOPBACK.has(url.hostname) || !plainPath || url.search || url.hash || url.username || url.password) {
-    throw new ConfigError("The base URL must be http on a loopback host.");
+  if (url.protocol !== "http:" || url.hostname !== LOOPBACK_HOST || !plainPath || url.search || url.hash || url.username || url.password) {
+    throw new ConfigError("The base URL must be http on 127.0.0.1.");
   }
-  url.hostname = "127.0.0.1";
   return url.origin;
 }
 

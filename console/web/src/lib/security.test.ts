@@ -125,7 +125,7 @@ describe("parseSecurity", () => {
   it("reads the committed snapshot", () => {
     const s = parseSecurity(body());
     expect(s.tools).toHaveLength(4);
-    expect(s.tools.filter((t) => !t.ran).map((t) => t.name)).toEqual(["codeql", "npm-audit", "playwright-csp"]);
+    expect(s.tools.filter((t) => !t.ran).map((t) => t.name)).toEqual(["codeql", "bun-audit", "playwright-csp"]);
     expect(s.findings).toEqual([]);
     expect(shortSha(s.sha)).toBe((SNAPSHOT.commit_sha as string).slice(0, 7));
     expect(s.date).toBe((SNAPSHOT.generated_at as string).slice(0, 10));
