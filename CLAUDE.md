@@ -1,8 +1,6 @@
 # CLAUDE.md
 
-## Purpose
-
-- A solo AWS data platform portfolio, evidence-first. The repo is public.
+A solo AWS data platform portfolio, evidence-first. The repo is public.
 
 ## Model split
 
@@ -37,6 +35,10 @@
 - Each PR records its idea source and states that the code is ours.
 - See ADR 0043 (Proposed) D2. Until that ADR is accepted, this rule is proposed.
 
+## Inference Region
+
+- Bedrock calls use `ca-central-1` when the account can use it, else `us-east-1` with a recorded reason (ADR 0032, amendment of 2026-12-19). Data stays in `ca-central-1`. Reports never claim Canadian-only inference.
+
 ## Safety
 
 - Never print or store secrets, keys, tokens, ARNs or account IDs. Mask 12-digit numbers in pasted output.
@@ -46,14 +48,7 @@
 - Budget: $20 a month and $0 idle (ADR 0037).
 - A step that passes 150 percent of its hours stops for an owner decision (ADR 0039 D9).
 
-## Checks
+## Checks and style
 
-- Run `make verify` before a PR.
-- CI is the real gate.
-- A check that skips is not a pass.
-
-## Style
-
-- One PR per step.
-- Use plain technical English in files.
-- Write absolute dates (YYYY-MM-DD).
+- Run `make verify` before a PR. CI is the real gate. A check that skips is not a pass.
+- One PR per step. Use plain technical English in files. Write absolute dates (YYYY-MM-DD).
