@@ -22,6 +22,13 @@ in ca-central-1 and that none of it leaked to the us-east-1 platform buckets:
      A skip proves nothing about resources made before a region was disabled.
      ARNs of global services (GLOBAL_SERVICES) are not counted there. Other regions are
      sampled, not exhaustive: the sweep proves nothing about them.
+  8. inference_region_declared (local file, no AWS): the source_region of the primary and
+     secondary rows of agents/triage/FROZEN.json is ca-central-1 or us-east-1. A us-east-1
+     row is the owner's declared fallback (2026-12-19): Bedrock is called with the us. profile
+     and the data stays in ca-central-1. A missing secondary row passes. The placeholder
+     UNSET passes only in a draft file ("not set yet (draft freeze)", no Region printed); in a
+     frozen, unknown or missing state it fails. An unreadable or malformed file fails with a
+     fixed message. The file content is never printed.
 
 The output is PASS or FAIL per check with counts only. No bucket name, ARN or account id is
 printed. AccessDenied exits 3 and names the action only.
@@ -38,10 +45,21 @@ Exit codes: 0 all pass, 3 a check failed or AccessDenied, 2 usage or config erro
 """
 
 import argparse
+import json
 import os
 import sys
+from pathlib import Path
 
 REGION = "ca-central-1"
+# Not resolved: a symlink at this path must stay visible to the check.
+FROZEN_PATH = Path(__file__).absolute().parents[2] / "agents/triage/FROZEN.json"
+FROZEN_MAX_BYTES = 65536
+INFERENCE_REGIONS = ("ca-central-1", "us-east-1")
+FALLBACK_TEXT = "declared fallback, data stays in ca-central-1"
+FROZEN_MALFORMED = "FROZEN.json unreadable or malformed"
+PLACEHOLDER = "UNSET"  # agents/triage/freeze.py PLACEHOLDER
+DRAFT_STATE = "draft"  # agents/triage/freeze.py DRAFT
+DRAFT_TEXT = "not set yet (draft freeze)"
 E1_PREFIX = "cerberus-kelvora-"
 E1_KINDS = ("bronze", "silver", "gold", "athena-results")
 PLATFORM_PREFIX = "cerberus-platform-"
@@ -168,6 +186,63 @@ def _pages(fn, action, key, token_in, token_out, **kwargs):
         token = page.get(token_out)
         if not token:
             return
+
+
+def _row_text(name: str, region: str, draft: bool) -> tuple:
+    """(ok, text) for one row. The placeholder prints no Region."""
+    if region == PLACEHOLDER:
+        if draft:
+            return True, f"{name}={DRAFT_TEXT}"
+        return False, f"{name}=placeholder not allowed"
+    if region == "us-east-1":
+        return True, f"{name}=us-east-1 ({FALLBACK_TEXT})"
+    if region in INFERENCE_REGIONS:
+        return True, f"{name}={region}"
+    return False, f"{name}=not-allowed"
+
+
+def inference_region(path) -> tuple:
+    """(ok, detail) for the Bedrock Region declared in FROZEN.json. Fails closed.
+
+    Reads the local file only. The path is tested before any resolve: a symlink, a directory or
+    anything that is not a regular file fails. The file is read up to FROZEN_MAX_BYTES; a larger
+    file fails. A malformed file gives the fixed FROZEN_MALFORMED text: the file content and the
+    exception text are never printed. The placeholder passes only in a draft file; in a frozen,
+    unknown or missing state it fails. A non-string state is malformed.
+    """
+    p = Path(path)
+    if p.is_symlink() or not p.is_file():
+        return False, FROZEN_MALFORMED
+    try:
+        with open(p, "rb") as handle:
+            raw = handle.read(FROZEN_MAX_BYTES + 1)
+        if len(raw) > FROZEN_MAX_BYTES:
+            raise ValueError("file too large")
+        data = json.loads(raw.decode("utf-8"))
+        rows = data["models"]
+        if not isinstance(rows, list):
+            raise ValueError("models is not a list")
+        if "state" in data and not isinstance(data["state"], str):
+            raise ValueError("state is not a string")
+        by_row = {}
+        for row in rows:
+            name = row.get("row") if isinstance(row, dict) else None
+            if name not in ("primary", "secondary") or name in by_row:
+                raise ValueError("unknown or repeated row")
+            if not isinstance(row.get("source_region"), str):
+                raise ValueError("source_region is not a string")
+            by_row[name] = row["source_region"]
+        if "primary" not in by_row:
+            raise ValueError("no primary row")
+    except (OSError, ValueError, TypeError, KeyError, RecursionError, MemoryError):
+        return False, FROZEN_MALFORMED
+    draft = data.get("state") == DRAFT_STATE
+    results = [
+        _row_text(name, by_row[name], draft) if name in by_row else (True, f"{name}=absent")
+        for name in ("primary", "secondary")
+    ]
+    ok = all(row_ok for row_ok, _ in results)
+    return ok, " ".join(text for _, text in results)
 
 
 def run_checks(client: dict, env) -> list:
@@ -300,6 +375,10 @@ def run_checks(client: dict, env) -> list:
     if disabled:
         detail += f"; not enabled for the account, not swept: {', '.join(disabled)}"
     add("tag_sweep_other_regions", stray == 0, detail)
+
+    # 8. declared inference Region (local file, not AWS)
+    ok, detail = inference_region(FROZEN_PATH)
+    add("inference_region_declared", ok, detail)
     return results
 
 
