@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { connect } from "./helpers";
 
 // ADR 0040 D6. Runs locally (make web-e2e) and in CI (job web-e2e); not in make verify. The real SPA is served by the
 // real server, but every /api/inv/ call is answered here with hostile text in each shown field. The
@@ -193,6 +194,59 @@ test("a refused request shows the fixed text, never the server text", async ({ p
   expect(text).not.toContain(REFUSAL_MARK);
   expect(text).not.toContain(ESC);
   expect(text).not.toContain(RLO);
+  expect(dialogs).toEqual([]);
+  expect(pageErrors).toEqual([]);
+});
+
+// Hostile session titles in the Sessions dialog (card 21.20a). The server cuts titles to 60 characters, so the
+// longest valid title is 60. An over-limit title is refused by the client schema: a unit test covers that.
+test("hostile session titles show as text, and the filter keeps them", async ({ page }) => {
+  const dialogs: string[] = [];
+  page.on("dialog", (d) => {
+    dialogs.push(d.message());
+    void d.dismiss();
+  });
+  const pageErrors: string[] = [];
+  page.on("pageerror", (e) => pageErrors.push(e.message));
+  await connect(page);
+  const titles = [
+    `${ESC}[31mred`,
+    "nul\u0000byte",
+    "zero\u200bwidth\u200d",
+    "\u05d0\u05d1\u05d2 rtl",
+    "",
+    `<script>window.__pwned=1</script>`,
+    `<img src=x onerror="window.__pwned=1">`,
+    `${RLO}evil`,
+    "q".repeat(60),
+  ];
+  await page.route(/\/api\/inv\/sessions(\?.*)?$/, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const sessions = titles.map((title, i) => ({
+      session_id: String(i).padStart(32, "0"),
+      model: "fake-model",
+      created: 100 - i,
+      turns: 1,
+      busy: false,
+      title,
+      preview: "",
+    }));
+    return answer(route, 200, { ok: true, sessions });
+  });
+  await page.getByRole("button", { name: "Sessions", exact: true }).click();
+  const list = page.getByRole("dialog", { name: "Sessions" });
+  await expect(list).toBeVisible({ timeout: 10_000 });
+  await expect(list.getByRole("option")).toHaveCount(titles.length);
+  await expect(list.getByText("(no message yet)")).toBeVisible();
+  expect(await list.locator("option img, option script, [role=option] img, [role=option] script").count()).toBe(0);
+  const text = await list.textContent();
+  expect(text ?? "").toContain("?[31mred");
+  expect(text ?? "").not.toContain(ESC);
+  expect(text ?? "").not.toContain(RLO);
+  // The filter finds a hostile title by its visible characters, and no hidden character matches.
+  await list.getByRole("textbox", { name: "Filter sessions" }).fill("zerowidth");
+  await expect(list.getByRole("option")).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
   expect(dialogs).toEqual([]);
   expect(pageErrors).toEqual([]);
 });

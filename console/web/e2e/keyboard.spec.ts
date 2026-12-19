@@ -487,6 +487,19 @@ test.describe("sessions filter", () => {
     await expect(page.getByRole("button", { name: "Sessions", exact: true })).toBeFocused();
   });
 
+  test("Escape in the list clears an active filter first, then the next Escape closes", async ({ page }) => {
+    await expect(rows(page).nth(1)).toBeVisible({ timeout: 10_000 });
+    await filter(page).fill(`beta ${tag}`);
+    await expect(rows(page)).toHaveCount(1);
+    await page.keyboard.press("ArrowDown");
+    await expect(rows(page).first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(filter(page)).toHaveValue("");
+    await expect(page.getByRole("dialog", { name: "Sessions" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Sessions" })).toHaveCount(0);
+  });
+
   test("typing in the filter does not reach the composer", async ({ page }) => {
     await filter(page).fill("abc");
     await page.keyboard.press("Escape");
