@@ -111,6 +111,10 @@ check "launch_exercise tests (stubs)" uv run --no-project --python 3.12 \
 # 18.5: the customer root, read as text, and its plan checker. No terraform, no AWS.
 check "customer root tests" uv run --no-project --python 3.12 \
   --with pytest==9.1.1 python -m pytest -q orchestration/test_customer_root.py
+# The tests of the two documentation guards (E1 drafts, threat model): without them a broken guard
+# would pass silently.
+check "doc guard tests" uv run --no-project --python 3.12 \
+  --with pytest==9.1.1 python -m pytest -q orchestration/test_check_e1_drafts.py orchestration/test_check_threat_model.py
 # 18.5 PR2: the temporary E1 admin policy (ADR 0032 Action 10), read as JSON. No AWS.
 # Remove this check with the policy at teardown.
 if [ -f iam/cerberus-admin/policies/cerberus-admin-e1.json ]; then
@@ -142,6 +146,13 @@ if [ -f orchestration/check_e1_drafts.py ]; then
   check "e1 drafts" make e1-drafts-check
 else
   skip "e1 drafts" "not on this branch"
+fi
+
+# Console threat model (21.15): every path, symbol and line it names must exist.
+if [ -f orchestration/check_threat_model.py ]; then
+  check "threat model" make threat-model-check
+else
+  skip "threat model" "not on this branch"
 fi
 
 if [ -f console/cerberus_landing/showcase.py ]; then
