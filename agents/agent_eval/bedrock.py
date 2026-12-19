@@ -34,6 +34,18 @@ REGION_RE = re.compile(r"[a-z]{2}-[a-z]+-[0-9]")
 PROFILE_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9.\-]{2,120}(:[0-9]{1,3})?")
 
 
+def _error_name(exc):
+    """The exception type, plus the AWS error code when it is a plain word (no ARN, no text)."""
+    name = type(exc).__name__
+    code = None
+    response = getattr(exc, "response", None)
+    if isinstance(response, dict) and isinstance(response.get("Error"), dict):
+        code = response["Error"].get("Code")
+    if isinstance(code, str) and re.fullmatch(r"[A-Za-z]{3,64}", code):
+        return f"{name} ({code})"
+    return name
+
+
 class BedrockError(RuntimeError):
     """A client or setup failure. The text is fixed: it never echoes a reply or an ARN."""
 
@@ -78,7 +90,7 @@ class BedrockClient:
                 inferenceConfig={"temperature": 0, "maxTokens": MAX_OUTPUT_TOKENS},
             )
         except Exception as exc:  # fixed text only: the message may hold an ARN
-            raise BedrockError(f"the Converse call failed: {type(exc).__name__}") from exc
+            raise BedrockError(f"the Converse call failed: {_error_name(exc)}") from exc
         return _unpack(response)
 
     def converse_turn(self, system, messages, tool_config, max_tokens):
@@ -96,7 +108,7 @@ class BedrockClient:
                 inferenceConfig={"temperature": 0, "maxTokens": max_tokens},
             )
         except Exception as exc:  # fixed text only: the message may hold an ARN
-            raise BedrockError(f"the Converse call failed: {type(exc).__name__}") from exc
+            raise BedrockError(f"the Converse call failed: {_error_name(exc)}") from exc
         try:
             message = response["output"]["message"]
             usage = response["usage"]
@@ -174,4 +186,4 @@ def make_runtime(
             aws_session_token=creds["SessionToken"],
         )
     except Exception as exc:  # fixed text only: never echo an ARN or a key
-        raise BedrockError(f"cannot assume the ops-agent role: {type(exc).__name__}") from exc
+        raise BedrockError(f"cannot assume the agent role: {_error_name(exc)}") from exc
