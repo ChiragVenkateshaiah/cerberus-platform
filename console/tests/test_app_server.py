@@ -213,7 +213,9 @@ def test_foreign_origin_is_a_fixed_403(client, origin):
 
 
 @pytest.mark.parametrize("origin", [BASE])
-@pytest.mark.parametrize("origin", [f"http://localhost:{PORT}", f"http://LOCALHOST:{PORT}", "http://localhost"])
+@pytest.mark.parametrize(
+    "origin", [f"http://localhost:{PORT}", f"http://LOCALHOST:{PORT}", "http://localhost"]
+)
 def test_localhost_origin_is_a_fixed_403(client, origin):
     for method in ("get", "post"):
         resp = getattr(client, method)("/api/health", headers={"origin": origin})
