@@ -111,12 +111,20 @@ def test_headers_on_errors(client):
     check_headers(client.get("/api/health", headers={"origin": "http://evil.example"}))  # 403
 
 
-def test_headers_on_a_server_error(store, tmp_path, monkeypatch):
+def test_headers_on_a_server_error(store, tmp_path, monkeypatch, caplog):
     app = create_app(PORT, data=store, dist=tmp_path / "no-dist")
-    monkeypatch.setattr(type(store), "runs_body", lambda self: 1 / 0)
-    resp = TestClient(app, base_url=BASE, raise_server_exceptions=False).get("/api/runs")
+    marker = "private words 7731"
+
+    def fail(self):
+        raise RuntimeError("failed on " + marker)
+
+    monkeypatch.setattr(type(store), "runs_body", fail)
+    client = TestClient(app, base_url=BASE, raise_server_exceptions=False)
+    resp = client.request("GET", "/api/runs", content=marker.encode())
     assert resp.status_code == 500
     assert resp.content == wire(UNAVAILABLE)
+    assert marker.encode() not in resp.content and b"traceback" not in resp.content.lower()
+    assert marker not in caplog.text  # the type name only in the log
     check_headers(resp)
 
 
@@ -470,6 +478,20 @@ def test_dist_serves_only_allowlisted_files(dist_client):
     for path in ("/secret.env", "/assets/app.js.map", "/assets/link.js", "/assets/missing.js"):
         resp = dist_client.get(path)
         assert resp.status_code == 404 and resp.content == wire(NOT_FOUND)
+
+
+def test_a_folder_linked_from_dist_serves_no_file(store, tmp_path):
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text('<meta name="csp-nonce" content="__CSP_NONCE__">')
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "leak.js").write_text("leak")
+    (dist / "linked").symlink_to(outside, target_is_directory=True)
+    client = TestClient(create_app(PORT, data=store, dist=dist), base_url=BASE)
+    resp = client.get("/linked/leak.js")
+    assert resp.status_code == 404 and resp.content == wire(NOT_FOUND)
+    assert b"leak" not in resp.content
 
 
 def test_client_routes_fall_back_to_the_page_but_api_does_not(dist_client):
