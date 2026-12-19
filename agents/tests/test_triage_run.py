@@ -176,7 +176,7 @@ def test_the_run_cap_stops_before_a_window_that_could_break_it(home, capsys):
     assert "run_cap" in capsys.readouterr().out
 
 
-def test_the_first_client_error_stops_the_run_and_books_the_worst_case(home):
+def test_the_first_client_error_stops_the_run_and_books_the_worst_case(home, capsys):
     from agent_eval.bedrock import BedrockError
 
     class Boom:
@@ -192,6 +192,7 @@ def test_the_first_client_error_stops_the_run_and_books_the_worst_case(home):
         now=lambda: NOW,  # fmt: skip
     )
     assert code == 1
+    assert "stopped on w01: the Converse call failed: X" in capsys.readouterr().err
     stub = json.loads((home / "e1-answers" / RUN / "w01.json").read_text())
     assert stub["status"] == "stopped" and stub["stop_reason"] == "client_error"
     assert len(list((home / "e1-answers").glob(f"{RUN}/w*.json"))) == 1  # then the run stopped
@@ -345,3 +346,15 @@ def test_the_default_role_is_the_customer_root_triage_role_not_the_ops_agent(hom
 
     args = triage_run.parse_args(["--run-id", RUN])
     assert args.role_name == "cerberus-kelvora-triage-agent"
+
+
+def test_the_error_name_adds_a_plain_aws_error_code_and_nothing_else():
+    from agent_eval.bedrock import _error_name
+
+    class E(Exception):
+        def __init__(self, code):
+            self.response = {"Error": {"Code": code, "Message": "arn:aws:iam::1:role/x"}}
+
+    assert _error_name(E("AccessDeniedException")) == "E (AccessDeniedException)"
+    assert _error_name(E("bad code with arn:aws:x")) == "E"  # not a plain word: dropped
+    assert _error_name(ValueError("x")) == "ValueError"

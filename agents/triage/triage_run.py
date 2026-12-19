@@ -395,8 +395,9 @@ def _live_run(
                 )
                 write_record(directory, make_record(window, outcome, cost))
                 done += 1
-            except BedrockError:
+            except BedrockError as exc:
                 halt = "client_error"  # usage unknown: the worst case stays booked
+                print(f"  stopped on {window['id']}: {exc}", file=sys.stderr)  # fixed text only
             except KeyboardInterrupt:
                 halt = "interrupted"
             except Exception:  # no echo; the worst case stays booked
