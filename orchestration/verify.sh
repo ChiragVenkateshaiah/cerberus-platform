@@ -118,7 +118,7 @@ check "customer root tests" uv run --no-project --python 3.12 \
 # The tests of the two documentation guards (E1 drafts, threat model): without them a broken guard
 # would pass silently.
 check "doc guard tests" uv run --no-project --python 3.12 \
-  --with pytest==9.1.1 python -m pytest -q orchestration/test_check_e1_drafts.py orchestration/test_check_threat_model.py orchestration/test_customer_env.py
+  --with pytest==9.1.1 python -m pytest -q orchestration/test_check_e1_drafts.py orchestration/test_check_threat_model.py orchestration/test_customer_env.py orchestration/test_claude_md.py
 # Lane D: the bun-audit collector (its subprocess calls are fake bun scripts; no network, no AWS).
 check "bun audit collector tests" env PYTHONPATH=console uv run --no-project --python 3.12 \
   --with pytest==9.1.1 python -m pytest -q orchestration/test_bun_audit_collect.py
