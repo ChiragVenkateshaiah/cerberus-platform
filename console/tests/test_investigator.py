@@ -1154,7 +1154,9 @@ def test_the_list_masks_cuts_and_flattens_the_title(built):
     secret = f"account {'1' * 12} run {UUID} "
     inv.store.append(sid, {"t": "user", "turn": 1, "text": "x" * 300 + "\n\n  tail  "})
     inv.store.append(sid, {"t": "user", "turn": 2, "text": secret + "y" * 3000})
-    inv.store.append(sid, {"t": "assistant", "turn": 2, "text": "line one\n\nline   two", "tool_calls": []})
+    inv.store.append(
+        sid, {"t": "assistant", "turn": 2, "text": "line one\n\nline   two", "tool_calls": []}
+    )
     (row,) = [s for s in listed_sessions(client) if s["session_id"] == sid]
     assert row["title"] == "x" * 60
     assert len(row["preview"]) <= schema.PREVIEW_CHARS and row["preview"] == "line one line two"

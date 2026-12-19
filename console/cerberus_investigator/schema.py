@@ -66,7 +66,9 @@ class SessionSummary(_Shape):
     turns: int
     busy: bool
     title: str = Field(max_length=TITLE_CHARS, description="The first user message, cut; masked.")
-    preview: str = Field(max_length=PREVIEW_CHARS, description="The last message text, cut; masked.")
+    preview: str = Field(
+        max_length=PREVIEW_CHARS, description="The last message text, cut; masked."
+    )
 
 
 class SessionList(_Shape):
