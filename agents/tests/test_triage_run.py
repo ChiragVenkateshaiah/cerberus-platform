@@ -338,3 +338,10 @@ def test_a_sealed_id_cannot_use_limit_or_repeat(sealed_home, tmp_path, capsys):
         assert code == 2 and "e1-dev-* run ids only" in capsys.readouterr().err
         no_side_effects(sealed_home, client)
     assert run_main(sealed_home, "--limit", "2", tools=False, run=SEALED, root=root)[0] == 2
+
+
+def test_the_default_role_is_the_customer_root_triage_role_not_the_ops_agent(home):
+    from triage import triage_run
+
+    args = triage_run.parse_args(["--run-id", RUN])
+    assert args.role_name == "cerberus-kelvora-triage-agent"

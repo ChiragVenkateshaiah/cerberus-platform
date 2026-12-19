@@ -64,7 +64,6 @@ from pathlib import Path
 
 from agent_eval import live
 from agent_eval.bedrock import (
-    ROLE_NAME,
     BedrockClient,
     BedrockError,
     check_profile_id,
@@ -73,6 +72,7 @@ from agent_eval.bedrock import (
 )
 
 from . import triage_loop, triage_windows
+from .athena_reader import ROLE_NAME as TRIAGE_ROLE_NAME  # the E1 role in the customer root
 
 SCHEMA = 1
 REPEAT_DIR = "repeat"
@@ -202,7 +202,7 @@ def parse_args(argv):
     parser.add_argument("--row", choices=ROWS, default="primary", help="the model row")
     parser.add_argument("--profile-id", default=None, help="the inference profile id")
     parser.add_argument("--region", default=None, help="the Bedrock source region")
-    parser.add_argument("--role-name", default=ROLE_NAME)
+    parser.add_argument("--role-name", default=TRIAGE_ROLE_NAME)
     # None means "not given": a sealed run takes the prices from the FROZEN.json row
     parser.add_argument("--price-in", type=float, default=None)
     parser.add_argument("--price-out", type=float, default=None)
