@@ -2,7 +2,7 @@
 // command logic (console/tui/src/commands.ts) for the browser. No JSX and no DOM, so bun test runs it with
 // fakes. The screen opens the dialogs, the list and the select, and calls these functions.
 // Fixed texts only. Server text is returned as data and is shown through SafeText, never as a fixed text.
-import type { Api, AwsView, ConsoleState, HistoryPage, Model, SessionSummary } from "console-client-core";
+import { sessionLine, type Api, type AwsView, type ConsoleState, type HistoryPage, type Model, type SessionSummary } from "console-client-core";
 import { failureOf, type ConsoleSession, type ConsoleStore } from "./session";
 
 export const BUSY_TEXT = "A turn is running. Wait for it to end, or press Escape to cancel it.";
@@ -45,7 +45,7 @@ export function modelRows(models: Model[]): string[] {
 }
 
 export function sessionRows(sessions: SessionSummary[]): string[] {
-  return sessions.map((s) => `${s.model}  ${s.turns} turns${s.busy ? "  busy" : ""}  ${s.session_id}`);
+  return sessions.map((s) => sessionLine(s));
 }
 
 export function historyRow(item: HistoryPage["items"][number]): string {

@@ -31,7 +31,7 @@ const unused = (name: string) => () => {
 };
 
 function summary(id: string, over: Partial<SessionSummary> = {}): SessionSummary {
-  return { busy: false, created: 1, model: "fake-1", session_id: id, turns: 2, ...over };
+  return { busy: false, created: 1, model: "fake-1", session_id: id, turns: 2, title: "a title", preview: "", ...over };
 }
 
 function page(id: string, offset = 0, items: HistoryPage["items"] = [], total = items.length): HistoryPage {
@@ -116,8 +116,8 @@ test("chooseModel sets the model for the next turn, and a bad index sets nothing
   expect(models).toEqual(["fake-1"]);
 });
 
-test("sessionRows shows the model, the turns, the busy flag and the id", () => {
-  expect(sessionRows([summary(A, { busy: true, turns: 3 })])).toEqual([`fake-1  3 turns  busy  ${A}`]);
+test("sessionRows shows the title, the model, the turns, the busy flag and the id prefix", () => {
+  expect(sessionRows([summary(A, { busy: true, turns: 3 })])).toEqual([`a title  fake-1  3 turns  busy  ${A.slice(0, 8)}`]);
 });
 
 test("loadSessions stores the list of sessions", async () => {

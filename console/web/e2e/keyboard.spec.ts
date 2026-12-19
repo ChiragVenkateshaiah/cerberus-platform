@@ -222,6 +222,7 @@ test.describe("delete confirm", () => {
     });
     await page.getByRole("button", { name: "Sessions", exact: true }).click();
     await expect(page.getByRole("option").nth(0)).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press("ArrowDown"); // the filter has the focus at open; one ArrowDown enters the list
     await expect(page.getByRole("option").first()).toHaveAttribute("aria-selected", "true"); // ready for keys
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog", { name: "Sessions" })).toHaveCount(0);
@@ -439,6 +440,61 @@ test.describe("model select", () => {
 
 // ---------- The sessions List ----------
 
+test.describe("sessions filter", () => {
+  // A tag per test: the server keeps the sessions of earlier tests, so each filter needs its own words.
+  let tag = "";
+  test.beforeEach(async ({ page }) => {
+    tag = Math.random().toString(36).slice(2, 10);
+    await connect(page);
+    await newSessionWithTurn(page, `alpha ${tag}`);
+    await newSessionWithTurn(page, `beta ${tag}`);
+    await page.getByRole("button", { name: "Sessions", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Sessions" })).toBeVisible();
+  });
+
+  const filter = (page: Page) => page.getByRole("textbox", { name: "Filter sessions" });
+  const rows = (page: Page) => page.getByRole("option");
+
+  test("focus lands on the filter at open", async ({ page }) => {
+    await expect(filter(page)).toBeFocused();
+    expect(await focusInsideLayer(page)).toBe(true);
+  });
+
+  test("ArrowDown in the filter reaches the list", async ({ page }) => {
+    await expect(rows(page).nth(1)).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press("ArrowDown");
+    await expect(rows(page).first()).toBeFocused();
+  });
+
+  test("a filtered Enter opens the session the filter shows", async ({ page }) => {
+    await expect(rows(page).nth(1)).toBeVisible({ timeout: 10_000 });
+    await filter(page).fill(`beta ${tag}`);
+    await expect(rows(page)).toHaveCount(1);
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: "Sessions" })).toHaveCount(0);
+    await expect(page.getByText(`beta ${tag}`).first()).toBeVisible();
+  });
+
+  test("Escape clears the filter first, the next Escape closes, and focus returns to the opener", async ({ page }) => {
+    await filter(page).fill("zzz");
+    await expect(page.getByText("No session matches the filter.")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(filter(page)).toHaveValue("");
+    await expect(page.getByRole("dialog", { name: "Sessions" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Sessions" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Sessions", exact: true })).toBeFocused();
+  });
+
+  test("typing in the filter does not reach the composer", async ({ page }) => {
+    await filter(page).fill("abc");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.getByLabel("Message")).toHaveValue("");
+  });
+});
+
 test.describe("sessions list", () => {
   test.beforeEach(async ({ page }) => {
     await connect(page);
@@ -446,6 +502,9 @@ test.describe("sessions list", () => {
     await newSessionWithTurn(page, "second session");
     await page.getByRole("button", { name: "Sessions", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Sessions" })).toBeVisible();
+    // The filter has the focus at open. One ArrowDown moves it into the list, so the list cases below start there.
+    await expect(page.getByRole("option").nth(1)).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press("ArrowDown");
   });
 
   const rows = (page: Page) => page.getByRole("option");
@@ -529,6 +588,8 @@ test.describe("sessions list", () => {
             created: 1,
             turns: 1,
             busy: false,
+            title: `${ESC}[31mred <img src=x onerror="window.__pwned=1">`,
+            preview: "",
           },
           {
             session_id: "2".repeat(32),
@@ -536,6 +597,9 @@ test.describe("sessions list", () => {
             created: 2,
             turns: 2,
             busy: false,
+            // The server cuts titles to 60 characters; a longer one is refused by the client check (ADR 0040 D6).
+            title: `${RLO}evil ${"q".repeat(50)}`,
+            preview: "",
           },
         ],
       };
@@ -756,6 +820,8 @@ test.describe("sessions load", () => {
     await Promise.all([page.waitForRequest(/\/turns$/), draft.press("Enter")]);
     await page.getByRole("button", { name: "Sessions", exact: true }).click();
     await expect(page.getByRole("option").first()).toBeVisible({ timeout: 10_000 });
+    // The filter has the focus at open: one ArrowDown moves it into the list.
+    await page.keyboard.press("ArrowDown");
     // The list takes the keys once it has the highlight; wait for it before Enter.
     const firstRow = await page.getByRole("option").first().getAttribute("id");
     await expect.poll(() => highlightedId(page)).toBe(firstRow);
