@@ -8,8 +8,8 @@
 
 # Stage 1: build the web app (console/web, ADR 0040) with Bun. Nothing from this stage but dist/
 # reaches the final image.
-# oven/bun:1.4.5-slim
-FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS build
+# oven/bun:1.5.0-slim
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS build
 WORKDIR /src/console
 # A frozen install needs the root, every workspace member (client-core, tui, web) and the lockfile.
 COPY console/package.json console/bun.lock console/bunfig.toml console/tsconfig.base.json ./
