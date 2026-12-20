@@ -497,6 +497,7 @@ function slashFake(over: { running?: boolean; session?: boolean; models?: Model[
     exportSession: () => calls.push("export"),
     retry: () => calls.push("retry"),
     toggleTools: () => calls.push("tools"),
+    openRun: () => calls.push("run"),
   };
   return { deps, calls, notes };
 }
@@ -511,6 +512,7 @@ test("runSlash maps each command to its action, the same as the buttons", () => 
     ["runs", "", ["view runs"]],
     ["cost", "", ["view cost"]],
     ["tools", "", ["tools"]],
+    ["run", "", ["run"]],
     ["model", "", ["focus model"]],
     ["model", "m-b", ["choose m-b"]],
     ["model", "Model A", ["choose m-a"]],

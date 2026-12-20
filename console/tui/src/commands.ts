@@ -24,6 +24,7 @@ import {
   type ConsoleState,
   type HistoryPage,
   type Model,
+  type RunView,
   type SessionSummary,
 } from "console-client-core";
 import { ExportFolderError } from "./export-file";
@@ -38,6 +39,8 @@ export const EXPORT_FAILED_TEXT = "Export failed. Nothing was saved.";
 export type ExportWriter = (name: string, text: string) => Promise<string>;
 /** The text when --last finds no session, or the list call fails (card 21.20a). */
 export const NO_SESSION_TO_RESUME = "No session to resume.";
+/** The notice of /run with no session open (card 21.20n). */
+export const NO_RUN_TEXT = "No session is open. Open a session to see its run.";
 /** ADR 0041 D3: the AWS views. Status is live and asks first; runs and cost are recorded. */
 export type AwsCommand = AwsView["command"];
 export const CONFIRM_TEXT = "Live read, costs cents. Run?";
@@ -141,6 +144,16 @@ export function createCommands(deps: CommandDeps) {
       store.dispatch({ type: "sessions/loaded", sessions: list.sessions });
     } catch (error) {
       failed(error);
+    }
+  }
+
+  /** The run of one session (card 21.20n). Returns the view, or null with the failure shown in the footer. */
+  async function loadRun(sessionId: string): Promise<RunView | null> {
+    try {
+      return await api.getRun(sessionId);
+    } catch (error) {
+      failed(error);
+      return null;
     }
   }
 
@@ -318,6 +331,7 @@ export function createCommands(deps: CommandDeps) {
   return {
     notice,
     loadSessions,
+    loadRun,
     resumeLast,
     openSession,
     loadMore,

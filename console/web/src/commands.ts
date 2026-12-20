@@ -21,12 +21,15 @@ import {
   type ConsoleState,
   type HistoryPage,
   type Model,
+  type RunView,
   type SessionSummary,
 } from "console-client-core";
 import { failureOf, type ConsoleSession, type ConsoleStore } from "./session";
 
 export const BUSY_TEXT = "A turn is running. Wait for it to end, or press Escape to cancel it.";
 export const NO_SESSION_TEXT = "There is no session to delete.";
+/** The notice of /run with no session open (card 21.20n). */
+export const NO_RUN_TEXT = "No session is open. Open a session to see its run.";
 export const DELETE_TITLE = "Delete this session?";
 export const DELETE_BODY = "The server deletes the session file.";
 export const LIVE_TITLE = "Live status";
@@ -163,6 +166,21 @@ export function createCommands(deps: CommandDeps) {
     } catch (error) {
       failed(error);
       return false;
+    }
+  }
+
+  /** The run of the open session (card 21.20n). Returns the view, or null with the notice or failure shown. */
+  async function loadRun(): Promise<RunView | null> {
+    const id = store.state.session.id;
+    if (id === null) {
+      notice(NO_RUN_TEXT);
+      return null;
+    }
+    try {
+      return await api.getRun(id);
+    } catch (error) {
+      failed(error);
+      return null;
     }
   }
 
@@ -381,6 +399,7 @@ export function createCommands(deps: CommandDeps) {
     loadModels,
     chooseModel,
     loadSessions,
+    loadRun,
     openSession,
     loadMore,
     historyPending,
@@ -433,6 +452,8 @@ export interface SlashDeps {
   retry(): void;
   /** Open every tool block, or fold them all when any is open (card 21.20d). */
   toggleTools(): void;
+  /** Open the run view of the open session (card 21.20n). */
+  openRun(): void;
 }
 
 /** The notice of a command that needs a session and has none. */
@@ -503,6 +524,9 @@ export function runSlash(name: string, arg: string, deps: SlashDeps): void {
       return;
     case "tools":
       deps.toggleTools();
+      return;
+    case "run":
+      deps.openRun();
       return;
     case "export":
       deps.exportSession();

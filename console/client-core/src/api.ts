@@ -7,6 +7,7 @@ import {
   type ErrorBody,
   type HistoryPage,
   type ModelList,
+  type RunView,
   type SessionCreated,
   type SessionList,
   type StreamEvent,
@@ -73,6 +74,8 @@ export interface Api {
   ): Promise<void>;
   /** Sessions, newest first. `limit` is 1 to 50 (default 20). Text is not included. */
   listSessions(limit?: number, signal?: AbortSignal): Promise<SessionList>;
+  /** The steps of one session (card 21.20n): kind, name, status, stop reason, tokens and time. Aggregates only. */
+  getRun(sessionId: string, signal?: AbortSignal): Promise<RunView>;
   /** One page of a stored session. Its text is masked by the server. */
   getHistory(sessionId: string, options?: HistoryOptions): Promise<HistoryPage>;
   /** Stop the running turn `turn`. The turn then ends on the stream with turn_failed (cancelled). Another turn is refused (409). */
@@ -268,6 +271,11 @@ export function createApi(options: ClientOptions): Api {
     async listSessions(limit, signal) {
       const query = `?limit=${limit === undefined ? 20 : checkInt(limit, 1, MAX_SESSIONS, "limit")}`;
       return json<SessionList>({ method: "GET", route: "listSessions", query }, 200, "SessionList", signal);
+    },
+
+    async getRun(sessionId, signal) {
+      const id = checkSession(sessionId);
+      return json<RunView>({ method: "GET", route: "getRun", sessionId: id }, 200, "RunView", signal);
     },
 
     async getHistory(sessionId, options = {}) {

@@ -29,6 +29,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
   { name: "tools", summary: "open or fold every tool block" },
   { name: "export", summary: "save this session as text", needsSession: true, blockedWhileRunning: true },
   { name: "retry", summary: "send the last turn again", needsSession: true, blockedWhileRunning: true },
+  { name: "run", summary: "steps of this session, read only" },
 ];
 
 /** The notice of /quit on the web console, which has no process to quit. */

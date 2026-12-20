@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { testRender } from "@opentui/solid";
 import { TextRenderable, type Renderable } from "@opentui/core";
-import { createConsoleStore, type Api } from "console-client-core";
+import { createConsoleStore, type Api, type RunView } from "console-client-core";
 import { App } from "./app";
 import type { ConsoleSession } from "./session";
 
@@ -122,6 +122,51 @@ test("hostile server text in every shown field reaches the screen as printable A
       expect(ownText).not.toMatch(FORBIDDEN);
       expect(ownText).toMatch(PRINTABLE);
     }
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("hostile step names in the run panel reach the screen as printable ASCII, and no timing shows as text", async () => {
+  const session = { running: false, send: async () => {}, cancel: async () => {}, setModel: () => {} };
+  const store = createConsoleStore();
+  const id = "e".repeat(32);
+  const view: RunView = {
+    ok: true,
+    session_id: id,
+    model: "fake-model",
+    created: 1,
+    busy: false,
+    turns: 1,
+    total: 2,
+    truncated: false,
+    cost: "none",
+    steps: [
+      { kind: "tool_call", turn: 1, name: HOSTILE, status: "failed", stop_reason: "internal", tokens_in: 1, tokens_out: 0, timed: true, duration_ms: 5 },
+      { kind: "model_call", turn: 1, name: HOSTILE, status: "ok", stop_reason: "end_turn", tokens_in: 2, tokens_out: 3, timed: false, duration_ms: 0 },
+    ],
+  };
+  const api = { getRun: async () => view } as unknown as Api;
+  const setup = await testRender(
+    () => <App session={session as ConsoleSession} store={store} api={api} onQuit={() => {}} />,
+    { width: 160, height: 80, exitOnCtrlC: false },
+  );
+  try {
+    store.dispatch({ type: "session/created", id, model: "fake-model" });
+    await setup.mockInput.typeText("/run");
+    setup.mockInput.pressEnter();
+    await setup.renderOnce();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await setup.renderOnce();
+
+    const texts = textNodes(setup.renderer.root).map(textOf);
+    for (const text of texts) {
+      expect(text).toMatch(PRINTABLE);
+    }
+    const frame = setup.captureCharFrame();
+    expect(frame).not.toMatch(FORBIDDEN);
+    expect(frame).toContain("5 ms");
+    expect(frame).toContain("no timing");
   } finally {
     await setup.dispose();
   }
