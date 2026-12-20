@@ -526,6 +526,44 @@ def test_a_folder_linked_from_dist_serves_no_file(store, tmp_path):
     assert b"leak" not in resp.content
 
 
+def test_a_file_that_resolves_outside_dist_is_skipped(tmp_path, monkeypatch):
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<html>")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "leak.js").write_text("leak")
+    (dist / "linked").symlink_to(outside, target_is_directory=True)
+    root = dist.resolve()
+    walk = Path.rglob
+
+    def fake_walk(self, pattern):
+        # The walk on this Python does not descend a linked folder. The fake walk adds the path
+        # that the resolved-root check (server._static_files) must refuse.
+        if self == root:
+            return [*walk(self, pattern), self / "linked" / "leak.js"]
+        return walk(self, pattern)
+
+    monkeypatch.setattr(Path, "rglob", fake_walk)
+    assert sorted(server._static_files(dist)) == ["index.html"]
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/assets/../secret.env",
+        "/assets/../../outside.js",
+        "/assets/link.js/../app.js",
+        "/%2e%2e/secret.env",
+        "/assets/%2e%2e%2fsecret.env",
+    ],
+)
+def test_traversal_through_dist_serves_no_secret(dist_client, path):
+    resp = dist_client.get(path)
+    assert b"TOKEN=1" not in resp.content and b"leak" not in resp.content
+    no_leak(resp)
+
+
 def test_client_routes_fall_back_to_the_page_but_api_does_not(dist_client):
     page = dist_client.get("/replay/w01")
     assert page.status_code == 200 and "csp-nonce" in page.text
