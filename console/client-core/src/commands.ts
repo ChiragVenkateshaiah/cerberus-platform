@@ -14,7 +14,7 @@ export interface CommandSpec {
   blockedWhileRunning?: boolean;
 }
 
-/** The commands in menu order (card 21.20b; export and retry in card 21.20c; theme in card 21.20e, last). */
+/** The commands in menu order (card 21.20b; export and retry in card 21.20c; compare in card 21.20j; theme in card 21.20e, last). */
 export const COMMAND_SPECS: readonly CommandSpec[] = [
   { name: "model", summary: "choose the model for the next turn", arg: "<name>" },
   { name: "sessions", summary: "open a stored session", blockedWhileRunning: true },
@@ -30,6 +30,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
   { name: "export", summary: "save this session as text", needsSession: true, blockedWhileRunning: true },
   { name: "retry", summary: "send the last turn again", needsSession: true, blockedWhileRunning: true },
   { name: "run", summary: "steps of this session, read only" },
+  { name: "compare", summary: "compare the steps of two runs, read only", arg: "<id> [id]" },
   { name: "theme", summary: "choose the colour theme, dark or light", arg: "<name>" },
 ];
 

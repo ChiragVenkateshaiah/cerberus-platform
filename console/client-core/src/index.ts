@@ -41,4 +41,18 @@ export type { Action, ConsoleState, ErrorEntry, Status, TimelineEntry, ToolEntry
 export { toolHeader, toolPairs, TOOL_NAME_CHARS } from "./tools";
 export type { ToolHeader, ToolPairs } from "./tools";
 export { createConsoleStore } from "./store";
-export { compareRuns, parseCompareArgs, replyMismatch, type CompareArgs, type CompareResult } from "./compare";
+export {
+  BAD_ID_TEXT,
+  COST_TEXT,
+  NO_OPEN_SESSION_TEXT,
+  NO_DIFFERENCES_TEXT,
+  REPLY_MISMATCH_TEXT,
+  SAME_SESSION_TEXT,
+  TIMING_TEXT,
+  USAGE_TEXT,
+  compareRuns,
+  parseCompareArgs,
+  replyMismatch,
+  type CompareArgs,
+  type CompareResult,
+} from "./compare";

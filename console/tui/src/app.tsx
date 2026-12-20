@@ -3,13 +3,14 @@
 import { createEffect, createSignal, Match, on, Show, Switch, type Accessor } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { clean, DEFAULT_KEYMAP, matchAction, MAX_MESSAGE_BYTES, toolHeader, toolPairs, type Api, type Keymap, type RunView, type SessionSummary, type TimelineEntry } from "console-client-core";
+import { clean, DEFAULT_KEYMAP, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, toolHeader, toolPairs, type Api, type CompareResult, type Keymap, type RunView, type SessionSummary, type TimelineEntry } from "console-client-core";
 import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { Timeline } from "./timeline";
 import { Footer, SidePanel } from "./status";
 import { SessionsPanel } from "./sessions-panel";
 import { RunPanel } from "./run-panel";
+import { ComparePanel } from "./compare-panel";
 import type { ConsoleSession, ConsoleStore } from "./session";
 import {
   AWS_BUSY_TEXT,
@@ -49,7 +50,7 @@ const TYPED = /^[^\x00-\x1f\x7f]+$/;
 const HELP_LINES = HELP_BODY.split("\n").length;
 
 /** The menus and dialogs. Only one is open at a time. */
-type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "status" | "aws" | "run";
+type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "status" | "aws" | "run" | "compare";
 
 export interface AppProps {
   session: ConsoleSession;
@@ -183,8 +184,24 @@ export function App(props: AppProps) {
     setPanel("run");
   }
 
-  /** Run one slash command by its name. "" (a lone "/") opens the command menu. */
-  function runCommand(name: string): void {
+  // The result of the last /compare (card 21.20j). It is read once when the panel opens, as the run is.
+  const [compare, setCompare] = createSignal<CompareResult | null>(null);
+
+  /** Parse "/compare <id> [id]", fetch both runs, then show the compare. A bad line shows its notice and fetches nothing. */
+  async function openCompare(text: string): Promise<void> {
+    const parsed = parseCompareArgs(text, props.store.state.session.id);
+    if (parsed.kind === "notice") {
+      commands.notice(parsed.text);
+      return;
+    }
+    const result = await commands.loadCompare(parsed.left, parsed.right);
+    if (result === null || panel() !== null) return;
+    setCompare(result);
+    setPanel("compare");
+  }
+
+  /** Run one slash command by its name. "" (a lone "/") opens the command menu. The text is the whole line (for /compare). */
+  function runCommand(name: string, text = ""): void {
     if (name === "") {
       setPanel("slash");
       return;
@@ -207,6 +224,9 @@ export function App(props: AppProps) {
         return;
       case "run":
         void openRun();
+        return;
+      case "compare":
+        void openCompare(text);
         return;
       case "new":
         props.store.dispatch({ type: "session/cleared" });
@@ -263,7 +283,7 @@ export function App(props: AppProps) {
     if (name !== null) {
       // A known command clears the draft. An unknown one keeps it, so the text is not lost.
       if (name === "" || isKnown(name)) clearDraft();
-      runCommand(name);
+      runCommand(name, text);
       return;
     }
     if (text.trim() === "") return;
@@ -376,6 +396,9 @@ export function App(props: AppProps) {
           </Match>
           <Match when={panel() === "run"}>
             <Show when={run()}>{(view: Accessor<RunView>) => <RunPanel view={view()} onClose={closePanel} />}</Show>
+          </Match>
+          <Match when={panel() === "compare"}>
+            <Show when={compare()}>{(result: Accessor<CompareResult>) => <ComparePanel result={result()} onClose={closePanel} />}</Show>
           </Match>
           <Match when={panel() === "history"}>
             <List

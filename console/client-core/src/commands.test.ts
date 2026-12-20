@@ -16,7 +16,7 @@ import {
 
 const names = (query: string) => filterCommands(query).map((spec) => spec.name);
 
-test("the registry lists the terminal commands in order, then tools, export, retry, run and theme", () => {
+test("the registry lists the terminal commands in order, then tools, export, retry, run, compare and theme", () => {
   expect(COMMAND_SPECS.map((spec) => spec.name)).toEqual([
     "model",
     "sessions",
@@ -32,12 +32,13 @@ test("the registry lists the terminal commands in order, then tools, export, ret
     "export",
     "retry",
     "run",
+    "compare",
     "theme",
   ]);
 });
 
-test("only model takes an argument, and only delete needs a session", () => {
-  expect(COMMAND_SPECS.filter((spec) => spec.arg !== undefined).map((spec) => spec.name)).toEqual(["model", "theme"]);
+test("model, compare and theme take an argument, and only delete, export and retry need a session", () => {
+  expect(COMMAND_SPECS.filter((spec) => spec.arg !== undefined).map((spec) => spec.name)).toEqual(["model", "compare", "theme"]);
   expect(COMMAND_SPECS.filter((spec) => spec.needsSession === true).map((spec) => spec.name)).toEqual(["delete", "export", "retry"]);
 });
 
