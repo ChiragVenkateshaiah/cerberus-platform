@@ -76,6 +76,11 @@ from .athena_reader import ROLE_NAME as TRIAGE_ROLE_NAME  # the E1 role in the c
 
 SCHEMA = 1
 REPEAT_DIR = "repeat"
+LATENCY_DIR = "latency"  # a sidecar folder inside each answers folder (row or repeat); not a record
+LATENCY_MAX_MS = 3_600_000
+LATENCY_MAX_MODEL_CALLS = 6
+LATENCY_MAX_TOOL_CALLS = 18
+LATENCY_KEY_CHARS = 40
 DEV_PREFIX = "e1-dev-"
 MAX_LIMIT = 8
 ROWS = ("primary", "secondary")
@@ -146,6 +151,67 @@ def write_record(directory, record):
     text = json.dumps(record, sort_keys=True, indent=2, ensure_ascii=True, allow_nan=False) + "\n"
     tmp = path.with_suffix(".tmp")
     tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
+    return path
+
+
+def _ms(value):
+    """An int milliseconds clamped to 0..LATENCY_MAX_MS, or None (no bool, float or string)."""
+    if type(value) is not int:
+        return None
+    return min(max(value, 0), LATENCY_MAX_MS)
+
+
+def _call_id(key):
+    """The call id cut to 40 characters, or None unless it is printable ASCII."""
+    if not isinstance(key, str):
+        return None
+    text = key[:LATENCY_KEY_CHARS]
+    return text if text and all(" " <= ch <= "~" for ch in text) else None
+
+
+def latency_doc(window_id, timings):
+    """The sidecar body for one window, or None when there is no valid latency to store."""
+    if not isinstance(timings, dict):
+        return None
+    calls = timings.get("model_calls")
+    tools = timings.get("tools")
+    models = []
+    if isinstance(calls, list):
+        models = [m for m in map(_ms, calls[:LATENCY_MAX_MODEL_CALLS]) if m is not None]
+    names = {}
+    if isinstance(tools, dict):
+        for key, value in list(tools.items())[:LATENCY_MAX_TOOL_CALLS]:
+            name, ms = _call_id(key), _ms(value)
+            if name is not None and ms is not None:
+                names[name] = ms
+    if not models and not names:
+        return None
+    return {
+        "schema": SCHEMA,
+        "window_id": window_id,
+        "latency_ms": {"model_calls": models, "tools": names},
+    }
+
+
+def write_latency(directory, window_id, timings):
+    """Write `<directory>/latency/<window_id>.json` (folder 0700, file 0600).
+
+    Returns the path, or None when there is nothing to store. A sidecar only: nothing reads it
+    for the score, the report or the resume list.
+    """
+    doc = latency_doc(window_id, timings)
+    if doc is None:
+        return None
+    folder = Path(directory) / LATENCY_DIR
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path = folder / f"{window_id}.json"
+    text = json.dumps(doc, sort_keys=True, indent=2, ensure_ascii=True, allow_nan=False) + "\n"
+    tmp = path.with_suffix(".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        os.fchmod(fd, 0o600)
+        fh.write(text)
     os.replace(tmp, path)
     return path
 
@@ -394,6 +460,10 @@ def _live_run(
                     outcome["usage"]["input_tokens"], outcome["usage"]["output_tokens"]
                 )
                 write_record(directory, make_record(window, outcome, cost))
+                try:
+                    write_latency(directory, window["id"], outcome.get("latency_ms"))
+                except OSError:  # the record is saved; a missing sidecar never costs a window
+                    print(f"  latency not written for {window['id']}", file=sys.stderr)
                 done += 1
             except BedrockError as exc:
                 halt = "client_error"  # usage unknown: the worst case stays booked

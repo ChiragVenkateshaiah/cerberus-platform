@@ -188,3 +188,37 @@ def test_budget_class_basics():
     b = tl.Budget()
     assert (b.max_in, b.max_out, b.max_calls) == (20_000, 1_500, 6)
     assert b.refuse(20_001) == "input_cap" and b.refuse(20_000) is None
+
+
+def test_latency_is_kept_per_model_call_and_per_tool_call():
+    ticks = iter([0, 1.2, 2.0, 2.3, 3.0, 3.75])  # the fake clock: start and end of each call
+    client = ScriptedClient(
+        [tool_use_turn(("series", {"issuer": "p03"})), answer_turn(good_answer())]
+    )
+    tools = tl.bind_tools("run-1", impls(RESULT))
+    out = tl.investigate(client, WINDOW, tools, clock=lambda: next(ticks))
+    assert out["status"] == "answered"
+    assert out["latency_ms"] == {"model_calls": [1200, 750], "tools": {"t1": 300}}
+
+
+@pytest.mark.parametrize(
+    "ticks", [[5, 1], [0, float("nan")], [0, float("inf")], [0, "later"], [0, 10**30]]
+)
+def test_a_hostile_clock_is_dropped_or_kept_as_an_int_and_the_answer_stands(ticks):
+    feed = iter(ticks)
+    client = ScriptedClient([answer_turn(good_answer())])
+    out = tl.investigate(client, WINDOW, tl.bind_tools("run-1", impls()), clock=lambda: next(feed))
+    assert out["status"] == "answered" and out["raw_answer"]["issuer"] == "p03"
+    assert all(type(ms) is int for ms in out["latency_ms"]["model_calls"])
+    assert out["latency_ms"]["tools"] == {}
+
+
+def test_the_record_and_the_scorer_do_not_see_the_latency():
+    from triage import triage_run, triage_score
+
+    client = ScriptedClient([answer_turn(good_answer())])
+    out = tl.investigate(client, WINDOW, tl.bind_tools("run-1", impls()))
+    assert "latency_ms" in out
+    record = triage_run.make_record(WINDOW, out, 0.01)
+    assert set(record) == triage_score.RECORD_KEYS
+    triage_score.check_record(record, WINDOW["id"])  # raises if a key is extra

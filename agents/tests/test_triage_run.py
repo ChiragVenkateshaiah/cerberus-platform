@@ -2,6 +2,7 @@
 
 import importlib
 import json
+import stat
 import sys
 from datetime import UTC, datetime
 
@@ -373,3 +374,99 @@ def test_the_aws_message_shows_only_when_asked_and_is_masked(monkeypatch):
     monkeypatch.setenv("CERBERUS_AI_SHOW_ERROR", "1")
     out = _error_name(E())
     assert "bad id <arn> <account>" in out and "1234" not in out and "arn:aws" not in out
+
+
+def test_sidecar_content_folder_and_file_modes(tmp_path):
+    timings = {"model_calls": [1200, 750], "tools": {"t1": 300}}
+    path = triage_run.write_latency(tmp_path, "w01", timings)
+    assert path == tmp_path / "latency" / "w01.json"
+    assert json.loads(path.read_text(encoding="utf-8")) == {
+        "schema": 1,
+        "window_id": "w01",
+        "latency_ms": timings,
+    }
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert stat.S_IMODE((tmp_path / "latency").stat().st_mode) == 0o700
+    assert not list((tmp_path / "latency").glob("*.tmp"))
+
+
+def test_a_leftover_tmp_file_with_a_loose_mode_is_replaced_at_0600(tmp_path):
+    folder = tmp_path / "latency"
+    folder.mkdir(mode=0o700)
+    (folder / "w01.tmp").write_text("old")
+    (folder / "w01.tmp").chmod(0o644)
+    path = triage_run.write_latency(tmp_path, "w01", {"model_calls": [5], "tools": {}})
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert json.loads(path.read_text())["latency_ms"] == {"model_calls": [5], "tools": {}}
+
+
+def test_hostile_values_are_clamped_or_dropped(tmp_path):
+    doc = triage_run.latency_doc(
+        "w01",
+        {
+            "model_calls": [-5, 3_600_001, True, 1.5, float("nan"), "7"],
+            "tools": {
+                "t1": 9_999_999,
+                "t2": True,
+                "t3": 2.5,
+                "x" * 41: 1,
+                "bad\n": 4,
+                7: 5,
+                "é": 6,
+                "": 7,
+            },
+        },
+    )
+    assert doc["latency_ms"] == {
+        "model_calls": [0, 3_600_000],
+        "tools": {"t1": 3_600_000, "x" * 40: 1},
+    }
+
+
+def test_the_bounds_keep_six_model_calls_and_eighteen_tools(tmp_path):
+    doc = triage_run.latency_doc(
+        "w01",
+        {"model_calls": [1] * 10, "tools": {f"t{n}": 1 for n in range(30)}},
+    )
+    assert len(doc["latency_ms"]["model_calls"]) == 6
+    assert len(doc["latency_ms"]["tools"]) == 18
+
+
+@pytest.mark.parametrize(
+    "timings",
+    [None, "x", [], {}, {"model_calls": [], "tools": {}}, {"model_calls": "1", "tools": 2}],
+)
+def test_no_usable_latency_writes_nothing(tmp_path, timings):
+    assert triage_run.write_latency(tmp_path, "w01", timings) is None
+    assert not (tmp_path / "latency").exists()
+
+
+def test_a_live_run_writes_one_sidecar_per_window_and_the_records_are_unchanged(home, capsys):
+    code, client = run_main(home, *LIVE, "--init-ledger", "--allow-higher-cap",
+                            turns=one_window_turns(6))  # fmt: skip
+    assert code == 0
+    base = home / "e1-answers" / RUN
+    assert len(list(base.glob("w*.json"))) == 6
+    sidecars = sorted((base / "latency").glob("w*.json"))
+    assert [p.name for p in sidecars] == [f"w{n:02d}.json" for n in range(1, 7)]
+    doc = json.loads(sidecars[0].read_text())
+    assert set(doc) == {"schema", "window_id", "latency_ms"}
+    assert len(doc["latency_ms"]["model_calls"]) == 2
+    assert list(doc["latency_ms"]["tools"]) == ["t1"]
+    assert all(type(ms) is int and 0 <= ms <= 3_600_000 for ms in doc["latency_ms"]["model_calls"])
+    rec = json.loads((base / "w01.json").read_text())
+    assert set(rec) == {"schema", "window_id", "status", "stop_reason", "raw_answer",
+                        "transcript", "usage"}  # fmt: skip
+    assert len(client.calls) == 12
+
+
+def test_a_failed_sidecar_write_keeps_the_saved_record(home, monkeypatch, capsys):
+    def broken(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(triage_run, "write_latency", broken)
+    code, _ = run_main(home, *LIVE, "--init-ledger", "--allow-higher-cap",
+                       turns=one_window_turns(6))  # fmt: skip
+    base = home / "e1-answers" / RUN
+    assert code == 0 and len(list(base.glob("w*.json"))) == 6
+    assert "latency not written for w01" in capsys.readouterr().err
