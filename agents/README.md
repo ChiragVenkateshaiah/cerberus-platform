@@ -263,6 +263,14 @@ the second row is scored on the same bar and is "secondary, not the E1 result".
   `--check`, `--regen` and `--freeze` enforce these rules; `--freeze` refuses a placeholder in any
   row. A primary-only file hashes as before; a second row changes only `hashes.models` and
   `freeze_hash`. If the profile is unknown at the freeze, leave the row out (it is never added later).
+- Both rows follow the same rules (`freeze.check_row`), including `primary`. A row with source
+  Region `us-east-1` needs a non-empty `region_reason` (ADR 0032 amendment 2026-12-19, item 3). The
+  reason is optional for `ca-central-1`. The text `UNSET` is the placeholder: it passes only in a
+  draft. Keep real reason text out of the repo until the owner fills it before the freeze.
+- The freeze hash has a `harness` component: the sorted hashes of the code that writes the records,
+  the ledger and the report (`freeze.HARNESS_FILES`). `freeze.py` hashes its own bytes.
+- Prices are base prices (USD per million tokens). The premium is a separate fraction, applied once
+  by `agent_eval/live.py`: cost = base x (1 + premium). Never record a price with the premium in it.
 - `triage_run --row primary|secondary` (default `primary`). After the freeze a sealed run refuses a
   row that is not in `FROZEN.json`, and a profile id or region that is not that row's entry (exit 2,
   before any client call or ledger write). Dev run ids (`e1-dev-*`) are always allowed, so the Ergo
@@ -282,9 +290,13 @@ the second row is scored on the same bar and is "secondary, not the E1 result".
   single-row report and `docs/eval/triage-frozen-report.{md,json}` are unchanged).
   `python -m triage.triage_report --run-id <id> --truth <file>` (or `make triage-report RUN_ID=<id>
   TRUTH=<file>`, offline, optional `BASELINES` and `OUT`) is the entry point: with no records in
-  `row-secondary/` it prints the single-row report (a missing primary record is an error); with
-  records there it prints the two-row report and fills a never-run window of either row as
-  stopped, a miss. Score only after both rows have run (ADR 0032 amendment).
+  `row-secondary/` and no secondary row in `FROZEN.json` it prints the single-row report (a missing
+  primary record is an error). A listed secondary row, or records in `row-secondary/`, gives the
+  two-row report, and a never-run window of either row is filled as stopped, a miss. An unreadable
+  `FROZEN.json` refuses the report. Score only after both rows have run (ADR 0032 amendment).
+- The ledger rows of a live run carry `row` and `pass` (first or repeat). For a sealed first pass,
+  the report refuses a window with more than one `reserve` row (a dev run `e1-dev-*` is exempt).
+  A row without these keys counts as primary and first.
   `triage_report.fill_missing` turns a window with no record into a `stopped` record (`not_run`),
   so a stopped row is published as stopped, each remaining window a miss.
 

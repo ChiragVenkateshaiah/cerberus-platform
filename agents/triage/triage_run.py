@@ -462,14 +462,19 @@ def main(argv=None, *, client_factory=None, tools_factory=None, env=None, now=No
             return 2
         print(plan_text(*shape, ceiling, args.row, recorded=recorded))
         return _live_run(todo, client, tools, prices, cap, ledger_path, kill_file, directory,
-                         env, now, run_id)  # fmt: skip
+                         env, now, run_id, row=args.row,
+                         is_repeat=args.repeat)  # fmt: skip
     finally:
         stack.close()
 
 
 def _live_run(
-    todo, client, tools, prices, cap, ledger_path, kill_file, directory, env, now, run_id
-):
+    todo, client, tools, prices, cap, ledger_path, kill_file, directory, env, now, run_id,
+    row="primary", is_repeat=False,
+):  # fmt: skip
+    """Run the windows in `todo`. Each ledger row carries `row` (primary or secondary) and `pass`
+    (first or repeat), so triage_report can check that a sealed first pass books each window
+    once. Extra keys are additive: live.month_total reads only cost_usd, date and kind."""
     worst = round(worst_case_usd(prices), 6)
     run_cost, stop, done = 0.0, None, 0
     try:
@@ -484,8 +489,9 @@ def _live_run(
                 stop = "monthly_ceiling"
             if stop:
                 break
-            row = {"date": now().strftime("%Y-%m-%d"), "sweep_id": run_id, "case_id": window["id"]}
-            live.append_ledger(ledger_path, {**row, "kind": "reserve", "cost_usd": worst})
+            key = {"date": now().strftime("%Y-%m-%d"), "sweep_id": run_id, "case_id": window["id"],
+                   "row": row, "pass": "repeat" if is_repeat else "first"}  # fmt: skip
+            live.append_ledger(ledger_path, {**key, "kind": "reserve", "cost_usd": worst})
             cost, halt = worst, None
             try:
                 outcome = triage_loop.investigate(client, window, tools)
@@ -516,7 +522,7 @@ def _live_run(
             live.append_ledger(
                 ledger_path,
                 {
-                    **row,
+                    **key,
                     "kind": "settle",
                     "cost_usd": round(round(cost, 6) - worst, 6),
                     "booked": "usage" if halt is None else "worst_case_estimate",

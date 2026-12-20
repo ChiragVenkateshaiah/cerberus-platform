@@ -246,7 +246,7 @@ jobs:
       - name: triage eval (frozen sample, offline)
         run: PYTHONPATH=agents:console python -m triage.frozen > /dev/null
 
-      # 18.8 PR C: FROZEN.json equals a fresh hash of the prompt, tools, loop, scorer, params
+      # 18.8 PR C: FROZEN.json equals a fresh hash of the prompt, tools, loop, scorer, harness, params
       # and models. Offline: no model, no AWS, no boto3.
       - name: triage freeze (FROZEN.json, offline)
         run: PYTHONPATH=agents:console:transform/rtr python -m triage.freeze --check

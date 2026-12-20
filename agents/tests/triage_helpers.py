@@ -95,6 +95,7 @@ GOOD_MODEL = {
     "price_out": 5.0,
     "premium": 0.1,
     "max_usd": 0.5,
+    "region_reason": None,
 }
 
 
@@ -108,7 +109,12 @@ def freeze_root(tmp_path, models=None, state="draft"):
 
     from triage import freeze
 
-    for rel in (*freeze.TOOL_FILES, *freeze.LOOP_FILES, *freeze.SCORER_FILES):
+    for rel in (
+        *freeze.TOOL_FILES,
+        *freeze.LOOP_FILES,
+        *freeze.SCORER_FILES,
+        *freeze.HARNESS_FILES,
+    ):
         target = Path(tmp_path) / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(freeze.ROOT / rel, target)

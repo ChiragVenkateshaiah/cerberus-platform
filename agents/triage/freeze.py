@@ -1,7 +1,8 @@
 """`python -m triage.freeze`: the prompt freeze of the triage eval (plan 18.8 PR C, ADR 0032 D9).
 
 FROZEN.json (agents/triage/FROZEN.json) records the hashes of everything that decides a score:
-the prompt, the tools, the loop, the scorer, the run parameters and the model rows. The sealed
+the prompt, the tools, the loop, the scorer, the harness (the code that writes records and the
+ledger), the run parameters and the model rows. The sealed
 run (any run id that does not start with `e1-dev-`) refuses to start unless the file is in state
 `frozen` and a fresh recompute equals it. Stdlib only here: no subprocess, no boto3, no git.
 
@@ -30,17 +31,32 @@ HASH PROCEDURE (every hash is the text `sha256:` and a lowercase sha256 hex dige
 - loop    = sha256(canon of the file hashes of triage_loop.py and agent_eval/bedrock.py).
 - scorer  = sha256(canon of the file hashes of triage_score.py, triage_answer.py,
   transform/rtr/calibrate.py and transform/rtr/baselines.py).
+- harness = sha256(canon of the file hashes of HARNESS_FILES, in sorted path order): the code
+  that writes the records, the ledger and the report (triage_run.py, triage_windows.py,
+  athena_reader.py, transform/rtr/rtr_athena.py, triage_report.py, freeze.py, agent_eval/live.py,
+  transform/rtr/rtr_windows.py). freeze.py hashes its own bytes; FROZEN.json is in no hash.
 - params  = sha256(canon({temperature: 0, attempts: 1, max_calls, max_in_tokens, max_out_tokens,
   result_chars, max_tools_per_turn, chars_per_token, pad_min, tolerance_min, bar_correct,
   bar_incidents, bar_clean, bar_false_findings, repeat_count})), read from the module constants.
 - models  = sha256(canon(the `models` list, in file order)).
-- freeze_hash = sha256(canon({schema, prompt, tools, loop, scorer, params, models})).
+- freeze_hash = sha256(canon({schema, prompt, tools, loop, scorer, harness, params, models})).
 The `files` map (path -> file hash) is for diagnosis only; the hashes above decide. A second
 model row changes only `hashes.models` and `freeze_hash`. `window_pad_min` (60 minutes, the
 disclosed and fixed window padding) is a top-level copy of the pad_min constant.
 
 Only the row names `primary` and `secondary` are allowed. A model row holds: row, profile_id,
-model_id, source_region, routed_regions, price_in, price_out, premium, max_usd.
+model_id, source_region, routed_regions, price_in, price_out, premium, max_usd, region_reason.
+Both rows follow the same rules (check_row): profile_id starts with `us.` (a `global.` id is
+refused); source_region is ca-central-1 or us-east-1; every routed Region matches
+ROUTED_REGION_RE (^(us|ca)-[a-z]+-[0-9]$); a set row has at least one routed Region. A row with
+source_region us-east-1 needs a non-empty region_reason (ADR 0032 amendment 2026-12-19, item 3:
+FROZEN.json names the source Region, the routed Regions and the reason). The reason is optional
+for ca-central-1. The text UNSET is the placeholder: it passes only in a draft.
+
+PRICES (plain words): record base prices, the USD per million tokens from the Bedrock price
+list. The premium is a separate field (a fraction, 0.1 is 10%). The premium is applied once, by
+agent_eval/live.py: cost = base x (1 + premium). Never write a price with the premium already in
+it, or the premium counts twice. Record base prices; the premium is applied once by live.py.
 While a field still holds its placeholder (text "UNSET", an empty routed_regions list, a null
 number) `--freeze` refuses (in any row) and the sealed gate refuses.
 
@@ -90,16 +106,30 @@ SCORER_FILES = (
     "transform/rtr/calibrate.py",
     "transform/rtr/baselines.py",
 )
-COMPONENTS = ("prompt", "tools", "loop", "scorer", "params", "models")
+# The harness: the code that writes records, the ledger and the report. Sorted by path (fixed).
+HARNESS_FILES = (
+    "agents/agent_eval/live.py",
+    "agents/triage/athena_reader.py",
+    "agents/triage/freeze.py",
+    "agents/triage/triage_report.py",
+    "agents/triage/triage_run.py",
+    "agents/triage/triage_windows.py",
+    "transform/rtr/rtr_athena.py",
+    "transform/rtr/rtr_windows.py",
+)
+COMPONENTS = ("prompt", "tools", "loop", "scorer", "harness", "params", "models")
 HASH_KEYS = (*COMPONENTS, "freeze_hash")
 TOP_KEYS = {"schema", "state", "window_pad_min", "files", "hashes", "models"}
 MODEL_STR_KEYS = ("row", "profile_id", "model_id", "source_region")
 MODEL_NUM_KEYS = ("price_in", "price_out", "premium", "max_usd")
-MODEL_KEYS = {*MODEL_STR_KEYS, "routed_regions", *MODEL_NUM_KEYS}
+# region_reason: text. Required (non-empty) when source_region is us-east-1 (ADR 0032 amendment
+# 2026-12-19, item 3); optional for ca-central-1. The owner fills it; the file never holds it now.
+MODEL_KEYS = {*MODEL_STR_KEYS, "routed_regions", *MODEL_NUM_KEYS, "region_reason"}
 
-# The secondary row (ADR 0032 amendment 2026-12-07): the rules the file must keep.
+# Both model rows (ADR 0032 amendment 2026-12-07, and the primary row of the 2026-12-19 amendment).
 PRIMARY, SECONDARY = "primary", "secondary"
-SECONDARY_SOURCE_REGIONS = ("ca-central-1", "us-east-1")
+SOURCE_REGIONS = ("ca-central-1", "us-east-1")
+FALLBACK_SOURCE_REGION = "us-east-1"  # the source Region that needs a region_reason
 ROUTED_REGION_RE = re.compile(r"^(us|ca)-[a-z]+-[0-9]$")
 SECONDARY_MAX_USD = 1.00
 
@@ -144,12 +174,15 @@ def placeholder_model(row=PRIMARY):
         "price_out": None,
         "premium": None,
         "max_usd": None,
+        "region_reason": PLACEHOLDER,
     }
 
 
 def is_placeholder(model):
     """True when any field of a model row still holds its placeholder."""
     if any(model.get(k) in (PLACEHOLDER, "", None) for k in MODEL_STR_KEYS):
+        return True
+    if model.get("region_reason") == PLACEHOLDER:
         return True
     if not model.get("routed_regions"):
         return True
@@ -160,25 +193,41 @@ def _num(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
-def check_secondary(model):
-    """FreezeError unless the row `secondary` keeps the amendment rules. A field that still holds
-    its placeholder is skipped here: `--freeze` and the sealed gate refuse a placeholder."""
+def check_row(model):
+    """FreezeError unless the row keeps the amendment rules. The same rules for both rows.
+
+    A row is set when its profile id is not the placeholder. A field that still holds its
+    placeholder (UNSET for a Region or the profile, an empty routed list before the row is set)
+    is skipped here: `--freeze` and the sealed gate refuse any placeholder (see is_placeholder).
+    """
+    row = model["row"]
     pid = model["profile_id"]
-    if pid != PLACEHOLDER and not (isinstance(pid, str) and pid.startswith("us.")):
-        raise FreezeError("the secondary profile id must start with us. (global. is refused)")
-    if model["source_region"] not in (PLACEHOLDER, *SECONDARY_SOURCE_REGIONS):
-        raise FreezeError("the secondary source region must be ca-central-1 or us-east-1")
-    for region in model["routed_regions"]:
+    is_set = pid != PLACEHOLDER
+    if is_set and not (isinstance(pid, str) and pid.startswith("us.") and len(pid) > 3):
+        raise FreezeError(f"the {row} profile id must start with us. (global. is refused)")
+    if model["source_region"] not in (PLACEHOLDER, *SOURCE_REGIONS):
+        raise FreezeError(f"the {row} source region must be ca-central-1 or us-east-1")
+    routed = model["routed_regions"]
+    if is_set and not routed:
+        raise FreezeError(f"the {row} routed regions are empty")
+    for region in routed:
         if not isinstance(region, str) or not ROUTED_REGION_RE.fullmatch(region):
-            raise FreezeError("a secondary routed region is not a us-* or ca-* region")
+            raise FreezeError(f"a {row} routed region is not a us-* or ca-* region")
     for key in MODEL_NUM_KEYS:
         if model[key] is not None and not _num(model[key]):
-            raise FreezeError(f"the secondary {key} must be a number")
-    cap = model["max_usd"]
-    if cap is not None and not 0 < cap <= SECONDARY_MAX_USD:
-        raise FreezeError(
-            f"the secondary max_usd must be above 0 and at most {SECONDARY_MAX_USD:.2f}"
-        )
+            raise FreezeError(f"the {row} {key} must be a number")
+    reason = model["region_reason"]
+    if model["source_region"] == FALLBACK_SOURCE_REGION:
+        if not isinstance(reason, str) or not reason.strip():
+            raise FreezeError(f"the {row} row needs a region_reason: source region is us-east-1")
+    elif reason is not None and not isinstance(reason, str):
+        raise FreezeError(f"the {row} region_reason must be text or null")
+    if row == SECONDARY:
+        cap = model["max_usd"]
+        if cap is not None and not 0 < cap <= SECONDARY_MAX_USD:
+            raise FreezeError(
+                f"the secondary max_usd must be above 0 and at most {SECONDARY_MAX_USD:.2f}"
+            )
 
 
 def check_models(models):
@@ -202,8 +251,7 @@ def check_models(models):
                 raise FreezeError(
                     f"the {model['row']} row {key} must be null or a finite number of 0 or more"
                 )
-        if model["row"] == SECONDARY:
-            check_secondary(model)
+        check_row(model)
     return models
 
 
@@ -236,6 +284,7 @@ def compute(root=ROOT, models=None, state=DRAFT):
     tool_files = _file_hashes(root, TOOL_FILES)
     loop_files = _file_hashes(root, LOOP_FILES)
     scorer_files = _file_hashes(root, SCORER_FILES)
+    harness_files = _file_hashes(root, HARNESS_FILES)
     hashes = {
         "prompt": sha(
             canon(
@@ -251,6 +300,7 @@ def compute(root=ROOT, models=None, state=DRAFT):
         "tools": sha(canon({"specs": rtr_tools.SPECS, "files": tool_files})),
         "loop": sha(canon(loop_files)),
         "scorer": sha(canon(scorer_files)),
+        "harness": sha(canon(harness_files)),
         "params": sha(canon(params())),
         "models": sha(canon(models)),
     }
@@ -260,7 +310,7 @@ def compute(root=ROOT, models=None, state=DRAFT):
         "schema": SCHEMA,
         "state": state,
         "window_pad_min": triage_score.PAD_MIN,
-        "files": {**tool_files, **loop_files, **scorer_files},
+        "files": {**tool_files, **loop_files, **scorer_files, **harness_files},
         "hashes": hashes,
         "models": models,
     }
@@ -311,6 +361,7 @@ def check(root=ROOT):
 
 
 def write(doc, root=ROOT):
+    # Record base prices; the premium is applied once by live.py (cost = base x (1 + premium)).
     path = path_of(root)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(dumps(doc), encoding="utf-8")

@@ -137,6 +137,7 @@ def markdown(report, label):
 
 PRIMARY_LABEL = "primary"
 SECONDARY_LABEL = "secondary, not the E1 result"
+SECONDARY_LABEL_ROW = "secondary"
 NOT_RUN = "not_run"
 DISCLOSURE = (
     "Both rows used the same prompt v1, tool specs, scorer, token caps, temperature 0, one "
@@ -271,13 +272,72 @@ def _present(directory, windows):
 
 
 def _models(root):
-    """The model rows of FROZEN.json, or an empty list when it cannot be read."""
+    """The model rows of FROZEN.json. ScoreError when it cannot be read: a report must not
+    treat an unreadable file as "no secondary row" (fail closed)."""
     try:
         from . import freeze
 
         return freeze.load(freeze.ROOT if root is None else root)["models"]
-    except (ImportError, ValueError):  # transform/rtr not on the path, or no usable file
-        return []
+    except ImportError:  # transform/rtr not on the path
+        raise triage_score.ScoreError(
+            "cannot read FROZEN.json: put transform/rtr on PYTHONPATH"
+        ) from None
+    except ValueError:  # FreezeError is a ValueError: a missing or malformed file
+        raise triage_score.ScoreError(
+            "cannot read FROZEN.json: the secondary row cannot be ruled out"
+        ) from None
+
+
+FIRST = "first"  # the value of a first-pass ledger row (a missing key means first)
+PRIMARY_ROW = "primary"  # the value of a primary ledger row (a missing key means primary)
+
+
+def first_pass_reserves(ledger_path, run_id):
+    """{(row, window id): reserve rows} of the sealed first pass of `run_id` in the spend ledger.
+
+    Only `reserve` rows of this run id with pass `first` count. A row without the `row` or `pass`
+    key (written before the keys were added) counts as primary and first. A bad ledger line is a
+    ScoreError: the report does not guess.
+    """
+    counts = {}
+    path = Path(ledger_path)
+    if not path.exists():
+        return counts
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, ValueError) as exc:
+        raise triage_score.ScoreError("cannot read the spend ledger") from exc
+    for line in lines:
+        if not line.strip():
+            continue
+        try:
+            entry = json.loads(line)
+        except ValueError as exc:
+            raise triage_score.ScoreError("the spend ledger has a bad line") from exc
+        if not isinstance(entry, dict) or "ledger_header" in entry:
+            continue
+        if entry.get("kind") != "reserve" or entry.get("sweep_id") != run_id:
+            continue
+        if entry.get("pass", FIRST) != FIRST:
+            continue
+        key = (entry.get("row", PRIMARY_ROW), entry.get("case_id"))
+        counts[key] = counts.get(key, 0) + 1
+    return counts
+
+
+def check_one_reserve_per_window(ledger_path, run_id):
+    """ScoreError when a sealed first-pass (run, row, window) has more than one reserve row.
+
+    A dev run (e1-dev-*) is exempt and is never checked here (the caller skips it). Two reserve
+    rows for one window mean the window was booked twice: the report is refused, with counts only.
+    """
+    counts = first_pass_reserves(ledger_path, run_id)
+    twice = sorted(k for k, n in counts.items() if n > 1)
+    if twice:
+        raise triage_score.ScoreError(
+            f"the spend ledger has {len(twice)} sealed first-pass window(s) with more than one "
+            "reserve row: the report is refused"
+        )
 
 
 def run_report(run_id, truth_path, baselines_path=None, home=None, root=None, label=None):
@@ -294,6 +354,8 @@ def run_report(run_id, truth_path, baselines_path=None, home=None, root=None, la
 
     env = None if home is None else {live.HOME_ENV: str(home)}
     windows = triage_windows.load_windows(run_id, home=live.ai_home(env))
+    if not triage_run.is_dev(run_id):
+        check_one_reserve_per_window(live.default_ledger(env), run_id)
     truth = triage_score.load_truth(truth_path)
     base = {"b0_findings": [], "survivors": []}
     if baselines_path is not None:
@@ -311,10 +373,13 @@ def run_report(run_id, truth_path, baselines_path=None, home=None, root=None, la
             records = fill_missing(records, windows, triage_run.make_record)
         return triage_score.score(truth, windows, records, base["b0_findings"], base["survivors"])
 
-    if not (dir_s.is_dir() and _present(dir_s, windows)):
+    models = _models(root)
+    listed = _model(models, SECONDARY_LABEL_ROW) is not None
+    if not listed and not (dir_s.is_dir() and _present(dir_s, windows)):
         report = score_of(dir_p, False)
         return markdown(report, label), json_text(report)
-    models = _models(root)
+    # A listed secondary row is always scored in full: a window with no record is a not_run miss,
+    # so the two rows are never scored one at a time (both rows run before either is scored).
     primary, secondary = score_of(dir_p, True), score_of(dir_s, True)
     return (
         two_row_markdown(primary, secondary, models, label),

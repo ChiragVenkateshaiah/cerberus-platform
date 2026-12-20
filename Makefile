@@ -193,7 +193,7 @@ triage-tools-check: ## OWNER-RUN, READ-ONLY (STS assume-role, Athena): run the 5
 # runs in verify and CI. The others are owner-run. No shell text below uses make's dollar-paren
 # expansion (a test greps for it): the guards read the environment with case and test.
 .PHONY: triage-freeze-check triage-freeze-regen triage-freeze triage-dev-run triage-dev-report triage-report
-triage-freeze-check: ## OFFLINE, no AWS: FROZEN.json equals a fresh hash of the prompt, tools, loop, scorer, params and models (exit 1 on drift); also run in make verify and CI
+triage-freeze-check: ## OFFLINE, no AWS: FROZEN.json equals a fresh hash of the prompt, tools, loop, scorer, harness, params and models (exit 1 on drift); also run in make verify and CI
 	@PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 python -m triage.freeze --check
 
 triage-freeze-regen: ## OFFLINE, owner: rewrite the hashes of FROZEN.json from the files; refuses once the state is frozen
