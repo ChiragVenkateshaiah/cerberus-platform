@@ -18,7 +18,7 @@ tracks what is open and why each newly Accepted ADR was accepted.
 | 0037 | Accepted (2026-12-10), design stage: Cerberus Console as a local product app (React and FastAPI on 127.0.0.1). Amends 0024, 0035 (D1, D2, D4, D5, D6) and 0036 (D8, D9); one "Amended by" line in each. 0022, 0027, 0031 and 0032 unchanged. Evidence: the record below and "Acceptance evidence" in the ADR. Code starts at 21.1; open items close at 21.1 to 21.3 |
 | 0037 amendment | Accepted (2026-12-11), design stage: step 21.9, security evidence and a recorded Security checks screen (a committed `security.json` snapshot, `security.gate`, D13 and D14; amends 0037 D3, D6 and D9). About 15 h. Evidence: the record below and "Acceptance evidence" in the ADR. Code starts at 21.9b; open items close at 21.9b to 21.9h |
 | 0038 | Accepted (2026-12-12), design stage: console container image, local and recorded data only (a `--container` flag, no live mode in the image, publish to `127.0.0.1` only; GHCR, SBOM and provenance later). Amends 0037 D3, D5, D6, D9, D11 (and the out-of-scope list of the merged 21.9 amendment, #310); 0024, 0022, 0031 unchanged. Step 21.10, about 13 h. Evidence: the record below and "Acceptance evidence" in the ADR. Code starts at 21.10a; open items close at 21.10a to 21.10f |
-| 0039 | Accepted (2026-12-13), design stage: Cerberus Console Investigator, a local headless server with CLI and web clients (sessions, context management, an evaluated-model switch, Bedrock). No investigator or `cerberus_core` code before the E1 live report is merged; the live enable also needs a dated money OK. Amends 0024, 0025, 0035, 0036, 0037 and 0038 (one "Amended by" line in each). Step 21.11, about 39 h plus 20.2. Two open points close at 21.11b and 21.11f. Evidence: the record below and "Acceptance evidence" in the ADR. Nothing is built |
+| 0039 | Accepted (2026-12-13), design stage: Cerberus Console Investigator, a local headless server with CLI and web clients (sessions, context management, an evaluated-model switch, Bedrock). No investigator or `cerberus_core` code before the E1 live report is merged (gate 1 amended by ADR 0041 D6); the live enable also needs a dated money OK. Amends 0024, 0025, 0035, 0036, 0037 and 0038 (one "Amended by" line in each). Step 21.11, about 39 h plus 20.2. Two open points close at 21.11b and 21.11f. Evidence: the record below and "Acceptance evidence" in the ADR. Nothing is built |
 | 0040 | Accepted (2026-12-13), design stage: the Cerberus Console front end in SolidJS with our own components (Kobalte for dialogs, menus and lists, each with keyboard tests), a Bun workspace, and the React app frozen until the Solid replay, runs and security screens reach parity. Amends 0035, 0037, 0038 and 0039. Evidence: the record below and "Acceptance evidence" in the ADR. Opus plan ran; the owner waived the Opus review of the written record. Nothing is built; runtime items unverified |
 | 0041 | Accepted (2026-12-13), design stage: a terminal client first (OpenTUI, with a line-CLI fallback) and a developer mode on Claude Haiku 4.5. Amends 0035, 0037 and 0039, and ADR 0039 D8 gate 2 (owner order, 2026-12-13: 21.11a and the terminal client on the fake adapter may merge before 20.2 and the employment-agreement check; the check is still recorded before 20.2, and 20.2 is merged before developer mode or any real Bedrock call; gate 1 lifted for fake-adapter work). Dated money OK (owner, 2026-12-13): up to $1 for developer mode in December 2026, on top of the $3 E1 ceiling, in the console ledger; it lapses at the end of December and opens no gate. No spend has happened. Evidence: the record below and "Acceptance evidence" in the ADR. Opus plan ran; the owner waived the Opus review of the written record. Nothing is built; runtime items unverified |
 | 0042 | Accepted (2026-12-13), design stage: no desktop application and no Rust until a named trigger. Amends nothing. Evidence: the record below and "Acceptance evidence" in the ADR. Opus plan ran; the owner waived the Opus review of the written record |
@@ -43,6 +43,7 @@ Tool answers, the read-back and milestone 9 (owner's chosen order).
 - The 17.10 Well-Architected ADR took 0033 (Accepted 2026-12-02).
 - 0001–0029 were accepted before this rule and are not back-filled. Some of
   them (0027, 0028) were accepted as designs before they were built.
+- Since 2026-12-13, an Opus security pass named in ADR 0036 and ADR 0039 is done as a Sonnet security review (owner model split). The Decision text is unchanged.
 
 ## Goals
 
@@ -554,7 +555,7 @@ says. The main session merges it when CI is green.
 
 ## Proposed record: 0043 (Proposed 2026-12-19, design stage)
 
-Not Accepted. The owner decides acceptance. No 21.20 row is added to Phases.md until then.
+Not Accepted. The owner decides acceptance. Phase A steps 21.20a, 21.20b, 21.20d and the 21.20n-b latency sidecar are merged under the parity plan (PRs #385, #387, #392, #389); 21.20c is in PR #393.
 
 Update 2026-12-20: the owner asked for the 21.20 steps to be tracked in Phases.md while ADR 0043 is still Proposed; they are listed open (21.20 unticked). The landing builder parses them (make verify).
 

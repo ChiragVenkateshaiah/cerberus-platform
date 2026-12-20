@@ -4,8 +4,9 @@ Date: 2026-12-19
 
 ## Status
 
-Proposed (2026-12-19). The owner decides acceptance. Nothing is built, and no 21.20 row is added to Phases.md until then.
+Proposed (2026-12-19). The owner decides acceptance. Phase A steps 21.20a, 21.20b, 21.20d and the 21.20n-b latency sidecar are merged under the parity plan (PRs #385, #387, #392, #389); 21.20c is in PR #393.
 This ADR amends [ADR 0040](0040-console-frontend-stack.md) by name, for its Decision 2: the no-copy wording is replaced, and the `@opencode/ui` allowance is withdrawn. Decisions 1 and 4 of [ADR 0039](0039-console-investigator.md) are unchanged.
+Through [ADR 0040](0040-console-frontend-stack.md) D2, the no-copy rule of ADR 0035 D1, ADR 0037 D1 and ADR 0039 D1 takes the ADR 0043 D2 wording. Their other text is unchanged.
 The facts and steps are in [the plan](../plans/2026-12-19-console-feature-scope.md). Marks: (V) verified from a file or public source on 2026-12-19; (U) unverified.
 
 ## Context
@@ -21,8 +22,8 @@ Facts this ADR relies on.
 - (V) Owner answer 3: phase B starts when ADR 0041 D6 allows a real model call.
 - (V) OpenCode is MIT, per the parity plan (PR #376), read from the public repository LICENSE on 2026-12-19; not re-read for this ADR (idea only; nothing copied).
 - (V) ADR 0040 D2 allows layout inspiration; no code, names, logos, icons, themes or wording.
-- (V) ADR 0039 D1 and D4, and ADR 0036: no shell, no file write, aggregates only, local sessions.
-- (U) PR #376 has 24 gap rows and steps 21.20a to 21.20m.
+- (V) ADR 0039 D1 and D4, and ADR 0032 Decision 8, carried into the console by ADR 0037 (Context): no shell, no file write, aggregates only, local sessions.
+- (V) PR #376 has 24 gap rows and steps 21.20a to 21.20m.
 
 ## Decision
 
@@ -44,7 +45,9 @@ The `generic` scope never ships outside the laptop: not in the container image a
 
 ### D4. ADR 0039 is not loosened
 
-This ADR does not amend ADR 0039 D1 or D4, or the ADR 0036 aggregates-only rule. Phase A builds only functions that keep them.
+This ADR does not amend ADR 0039 D1 or D4, or the aggregates-only rule of ADR 0032 Decision 8 (carried into the console by ADR 0037). Phase A builds only functions that keep them.
+
+Aggregate means a tool result with a fixed key allowlist and no data-plane record (no transaction, uetr or remittance text). Telemetry of our own agent (model calls, tool calls, tokens, cost, latency, stop reason) is not row-level data. It may be shown masked.
 
 ### D5. Gates unchanged
 
@@ -52,7 +55,7 @@ The gates of ADR 0039 D8, as amended by ADR 0041 D6, hold in both phases and sco
 
 ### D6. Hours
 
-21.20a to 21.20e are about 26 h, on the fake model, now. 21.20f to 21.20k are about 31 h. 21.20l and 21.20m (18 h) wait for the model gates; only 21.20m also needs a decision record. The scope switch (about 6 h) is counted in the first gated function's step. A step at 150 percent of its hours stops for an owner decision (ADR 0039 D9). The E1 owner steps come first in any week.
+21.20a to 21.20e are about 26 h, on the fake model, now. 21.20f to 21.20k are about 31 h. 21.20l and 21.20m (18 h) wait for the model gates; only 21.20m also needs a decision record. 21.20n (9 h) is on the fake model and has no gate. The scope switch (about 6 h) is counted in the first gated function's step. A step at 150 percent of its hours stops for an owner decision (ADR 0039 D9). The E1 owner steps come first in any week.
 
 ## Consequences
 
