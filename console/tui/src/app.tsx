@@ -17,6 +17,7 @@ import {
   BUSY_TEXT,
   COMMANDS,
   CONFIRM_TEXT,
+  EXPORT_NOTICE,
   HELP_BODY,
   NO_SESSION_TEXT,
   UNKNOWN_TEXT,
@@ -186,6 +187,10 @@ export function App(props: AppProps) {
         return;
       case "cost":
         openAws("cost", false);
+        return;
+      case "export":
+        // Export arrives in 21.20c. Until then the command only shows its notice.
+        commands.notice(EXPORT_NOTICE);
         return;
       default:
         commands.notice(UNKNOWN_TEXT);
