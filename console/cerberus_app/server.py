@@ -152,8 +152,8 @@ class Guard:
         else:
             try:
                 await self.app(scope, receive, send_with_headers)
-            except Exception as exc:  # the re-raise ends here: no traceback on stderr
-                log.warning("request failed: %s", type(exc).__name__)  # the type name only
+            except Exception as exc:  # BaseException (cancel, shutdown) still passes
+                log.warning("request failed after the handler: %s", type(exc).__name__)
                 if not started:  # a stream that failed after its start keeps the sent status
                     await self._refuse(500, UNAVAILABLE, send_with_headers)
 
