@@ -4,6 +4,7 @@ import { createCliRenderer, type CliRenderer } from "@opentui/core";
 import { render } from "@opentui/solid";
 import { createConsoleStore, type Api } from "console-client-core";
 import { App } from "./app";
+import { writeExport } from "./export-file";
 import { loadApi } from "./config";
 import { crashListenerSnapshot, installCrashHandlers, makeCrashHandler, removeListenersSince } from "./crash";
 import { createConsoleSession, REQUEST_FAILED } from "./session";
@@ -58,7 +59,14 @@ async function main(): Promise<void> {
   try {
     await render(
       () => (
-        <App session={session} store={store} api={api} onQuit={() => renderer.destroy()} resumeLast={resumeLast} />
+        <App
+          session={session}
+          store={store}
+          api={api}
+          onQuit={() => renderer.destroy()}
+          resumeLast={resumeLast}
+          writeExport={writeExport}
+        />
       ),
       renderer,
     );

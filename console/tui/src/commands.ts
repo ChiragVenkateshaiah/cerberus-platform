@@ -25,6 +25,7 @@ import {
   type Model,
   type SessionSummary,
 } from "console-client-core";
+import { ExportFolderError } from "./export-file";
 import { failureOf, type ConsoleSession, type ConsoleStore } from "./session";
 
 export const UNKNOWN_TEXT = "Unknown command. Type / and press Enter to see the commands.";
@@ -265,8 +266,8 @@ export function createCommands(deps: CommandDeps) {
       const saved = await write(exportName(sessionId, now), built.text);
       notice(`Exported ${saved}`);
       return saved;
-    } catch {
-      notice(EXPORT_FAILED_TEXT);
+    } catch (error) {
+      notice(error instanceof ExportFolderError ? error.notice : EXPORT_FAILED_TEXT);
       return null;
     }
   }
