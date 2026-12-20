@@ -8,6 +8,7 @@ import { AwsPanel } from "./aws-view";
 import type { ChatState } from "./chat-state";
 import { ConfirmDialog } from "./dialog";
 import { download } from "./download";
+import { setTheme } from "./theme";
 import { Composer, type ComposerHandle } from "./composer";
 import {
   type AwsCommand,
@@ -199,6 +200,7 @@ export function ChatView(props: { chat: ChatState }) {
       retry: () => void commands.retryLast(),
       toggleTools: () => tools.toggleAll(),
       openRun: () => void openRun(),
+      setTheme: (name) => setTheme(name),
     };
   }
 

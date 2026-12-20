@@ -5,7 +5,8 @@ import { render } from "@opentui/solid";
 import { createConsoleStore, type Api } from "console-client-core";
 import { App } from "./app";
 import { writeExport } from "./export-file";
-import { loadApi } from "./config";
+import { loadApi, readConsoleConfig } from "./config";
+import { applyTheme } from "./colors";
 import { crashListenerSnapshot, installCrashHandlers, makeCrashHandler, removeListenersSince } from "./crash";
 import { createConsoleSession, REQUEST_FAILED } from "./session";
 
@@ -20,6 +21,8 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   const resumeLast = args[0] === "--last";
+  // The theme comes from the settings file before the first render. A bad file gives the dark default.
+  applyTheme(readConsoleConfig().theme);
   let api: Api;
   try {
     api = loadApi();

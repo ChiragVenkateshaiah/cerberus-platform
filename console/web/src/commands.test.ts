@@ -24,6 +24,7 @@ import {
   HELP_WEB_TEXT,
   NO_MODEL_TEXT,
   runSlash,
+  THEME_BAD_TEXT,
   type SlashDeps,
   UNKNOWN_WEB_TEXT,
 } from "./commands";
@@ -498,6 +499,7 @@ function slashFake(over: { running?: boolean; session?: boolean; models?: Model[
     retry: () => calls.push("retry"),
     toggleTools: () => calls.push("tools"),
     openRun: () => calls.push("run"),
+    setTheme: (name) => calls.push(`theme ${name}`),
   };
   return { deps, calls, notes };
 }
@@ -513,6 +515,8 @@ test("runSlash maps each command to its action, the same as the buttons", () => 
     ["cost", "", ["view cost"]],
     ["tools", "", ["tools"]],
     ["run", "", ["run"]],
+    ["theme", "light", ["theme light"]],
+    ["theme", "dark", ["theme dark"]],
     ["model", "", ["focus model"]],
     ["model", "m-b", ["choose m-b"]],
     ["model", "Model A", ["choose m-a"]],
@@ -524,6 +528,14 @@ test("runSlash maps each command to its action, the same as the buttons", () => 
     expect(fake.calls).toEqual(expected);
     expect(fake.notes).toEqual([]);
   }
+});
+
+// The theme argument is one built-in name. Any other text shows the fixed notice and is never shown back (card 21.20e).
+test("a theme name that is not built in shows the fixed notice and never the typed text", () => {
+  const fake = slashFake();
+  runSlash("theme", "body{background:red}", fake.deps);
+  expect(fake.calls).toEqual([]);
+  expect(fake.notes).toEqual([THEME_BAD_TEXT]);
 });
 
 test("a model name that no model has shows the fixed notice and never the typed text", () => {

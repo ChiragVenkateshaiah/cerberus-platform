@@ -26,6 +26,15 @@ Bun must be on `PATH`. The client reads `CERBERUS_INV_URL` (the server address) 
 `CERBERUS_INV_TOKEN_FILE` (the token file). Without them it uses the defaults in `src/config.ts`.
 If the settings are bad, the client prints one line and exits with status 1.
 
+Optional settings file: `~/.cerberus/console.json` (card 21.20e). It holds no token. Only the
+`theme` key is read: `"dark"` (the default) or `"light"`. Any other value, unknown keys, bad JSON,
+a file over 4096 bytes, a link or a file of another user give the defaults, with no message. The
+theme is read at start. `/theme` only says how to change it. Example:
+
+```json
+{ "theme": "light" }
+```
+
 `make tui ARGS=--last` opens the newest stored session at start. With no session, the client
 shows "No session to resume." The only option is `--last`; any other argument prints one line and
 exits with status 1.

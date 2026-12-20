@@ -21,6 +21,7 @@ import {
   HELP_BODY,
   NO_RUN_TEXT,
   NO_SESSION_TEXT,
+  THEME_RESTART_TEXT,
   UNKNOWN_TEXT,
   createCommands,
   historyRows,
@@ -242,6 +243,10 @@ export function App(props: AppProps) {
         // The history of an opened session may still load: the retry waits for it, as the other actions do.
         if (historyPending()) commands.notice(HISTORY_PENDING_TEXT);
         else void commands.retryLast();
+        return;
+      case "theme":
+        // The theme is fixed at start-up from the settings file, so this client only says how to change it.
+        commands.notice(THEME_RESTART_TEXT);
         return;
       default:
         commands.notice(UNKNOWN_TEXT);

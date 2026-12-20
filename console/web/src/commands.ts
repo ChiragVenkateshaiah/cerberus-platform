@@ -23,7 +23,9 @@ import {
   type Model,
   type RunView,
   type SessionSummary,
+  type ThemeName,
 } from "console-client-core";
+import { themeArgument } from "./theme";
 import { failureOf, type ConsoleSession, type ConsoleStore } from "./session";
 
 export const BUSY_TEXT = "A turn is running. Wait for it to end, or press Escape to cancel it.";
@@ -421,6 +423,8 @@ export const HELP_WEB_TEXT = "Press Ctrl+K for the command list.";
 export const CLEAR_FIRST_TEXT = "Clear the message first, then choose /model";
 /** The notice of /model with a name that no model has. The typed text is never shown. */
 export const NO_MODEL_TEXT = "No such model.";
+/** The notice of /theme with a name that is not dark or light. The typed text is never shown. */
+export const THEME_BAD_TEXT = "Choose dark or light.";
 /** The notice of /retry and Export while a history read is pending (the read is waited for, not sent again). */
 export const HISTORY_WAIT_TEXT = "Wait for the stored messages to load first.";
 
@@ -454,6 +458,8 @@ export interface SlashDeps {
   toggleTools(): void;
   /** Open the run view of the open session (card 21.20n). */
   openRun(): void;
+  /** Show a built-in theme on this page only (card 21.20e). */
+  setTheme(name: ThemeName): void;
 }
 
 /** The notice of a command that needs a session and has none. */
@@ -534,6 +540,12 @@ export function runSlash(name: string, arg: string, deps: SlashDeps): void {
     case "retry":
       deps.retry();
       return;
+    case "theme": {
+      const theme = themeArgument(arg);
+      if (theme === null) deps.notice(THEME_BAD_TEXT);
+      else deps.setTheme(theme);
+      return;
+    }
     default:
       deps.notice(UNKNOWN_WEB_TEXT);
   }
