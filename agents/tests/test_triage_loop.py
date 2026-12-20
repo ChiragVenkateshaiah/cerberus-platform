@@ -202,15 +202,83 @@ def test_latency_is_kept_per_model_call_and_per_tool_call():
 
 
 @pytest.mark.parametrize(
-    "ticks", [[5, 1], [0, float("nan")], [0, float("inf")], [0, "later"], [0, 10**30]]
+    "ticks, model_calls",
+    [
+        ([5, 1], [-4000]),  # a clock that runs backwards: kept as an int, clamped by the writer
+        ([0, float("nan")], []),
+        ([0, float("inf")], []),
+        ([0, "later"], []),
+        ([0, 10**30], [10**33]),  # huge int: kept, clamped by the writer
+    ],
 )
-def test_a_hostile_clock_is_dropped_or_kept_as_an_int_and_the_answer_stands(ticks):
+def test_a_hostile_clock_is_dropped_or_kept_as_an_int_and_the_answer_stands(ticks, model_calls):
     feed = iter(ticks)
     client = ScriptedClient([answer_turn(good_answer())])
     out = tl.investigate(client, WINDOW, tl.bind_tools("run-1", impls()), clock=lambda: next(feed))
     assert out["status"] == "answered" and out["raw_answer"]["issuer"] == "p03"
+    assert out["latency_ms"] == {"model_calls": model_calls, "tools": {}}
+
+
+def scripted_clock(*items):
+    """A clock that returns each item in turn; an Exception instance is raised instead."""
+    feed = iter(items)
+
+    def clock():
+        item = next(feed)  # an exhausted feed raises StopIteration
+        if isinstance(item, BaseException):
+            raise item
+        return item
+
+    return clock
+
+
+BROKEN_CLOCKS = [
+    pytest.param(scripted_clock(RuntimeError("down"), 1), id="start-read-raises"),
+    pytest.param(scripted_clock(0, RuntimeError("down")), id="end-read-raises"),
+    pytest.param(scripted_clock(0), id="exhausted-iterator"),
+    pytest.param(scripted_clock(RuntimeError("a"), RuntimeError("b")), id="both-raise"),
+]
+
+
+def _run_with_clock(clock):
+    client = ScriptedClient(
+        [tool_use_turn(("series", {"issuer": "p03"})), answer_turn(good_answer())]
+    )
+    tools = tl.bind_tools("run-1", impls(RESULT))
+    out = tl.investigate(client, WINDOW, tools, clock=clock)
+    return client, out
+
+
+@pytest.mark.parametrize("clock", BROKEN_CLOCKS)
+def test_a_broken_clock_never_changes_the_answer_transcript_or_usage(clock):
+    good_client, good = _run_with_clock(scripted_clock(0, 1, 2, 3, 4, 5))
+    client, out = _run_with_clock(clock)
+    keys = ("status", "stop_reason", "raw_answer", "transcript", "usage", "validation")
+    assert {k: out[k] for k in keys} == {k: good[k] for k in keys}
+    assert out["status"] == "answered" and len(client.calls) == len(good_client.calls) == 2
     assert all(type(ms) is int for ms in out["latency_ms"]["model_calls"])
-    assert out["latency_ms"]["tools"] == {}
+
+
+def test_a_model_call_that_raises_propagates_unchanged_and_runs_once():
+    class Failing(ScriptedClient):
+        def converse_turn(self, system, messages, tool_config, max_tokens):
+            self.calls.append("called")
+            raise RuntimeError("model down")
+
+    client = Failing([])
+    with pytest.raises(RuntimeError, match="model down"):
+        tl.investigate(client, WINDOW, tl.bind_tools("run-1", impls()), clock=scripted_clock(0, 1))
+    assert client.calls == ["called"]
+
+
+def test_a_keyboard_interrupt_from_the_clock_is_not_swallowed():
+    with pytest.raises(KeyboardInterrupt):
+        tl.investigate(
+            ScriptedClient([answer_turn(good_answer())]),
+            WINDOW,
+            tl.bind_tools("run-1", impls()),
+            clock=scripted_clock(KeyboardInterrupt()),
+        )
 
 
 def test_the_record_and_the_scorer_do_not_see_the_latency():

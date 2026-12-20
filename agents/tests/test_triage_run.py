@@ -2,6 +2,7 @@
 
 import importlib
 import json
+import os
 import stat
 import sys
 from datetime import UTC, datetime
@@ -460,9 +461,10 @@ def test_a_live_run_writes_one_sidecar_per_window_and_the_records_are_unchanged(
     assert len(client.calls) == 12
 
 
-def test_a_failed_sidecar_write_keeps_the_saved_record(home, monkeypatch, capsys):
+@pytest.mark.parametrize("exc", [OSError("disk full"), RuntimeError("odd")])
+def test_a_failed_sidecar_write_keeps_the_saved_record(home, monkeypatch, capsys, exc):
     def broken(*args, **kwargs):
-        raise OSError("disk full")
+        raise exc
 
     monkeypatch.setattr(triage_run, "write_latency", broken)
     code, _ = run_main(home, *LIVE, "--init-ledger", "--allow-higher-cap",
@@ -470,3 +472,56 @@ def test_a_failed_sidecar_write_keeps_the_saved_record(home, monkeypatch, capsys
     base = home / "e1-answers" / RUN
     assert code == 0 and len(list(base.glob("w*.json"))) == 6
     assert "latency not written for w01" in capsys.readouterr().err
+
+
+TIMINGS = {"model_calls": [1200, 750], "tools": {"t1": 300}}
+
+
+def test_a_planted_symlink_at_the_tmp_name_is_removed_not_followed(tmp_path):
+    victim = tmp_path / "victim.txt"
+    victim.write_text("keep")
+    folder = tmp_path / "latency"
+    folder.mkdir(mode=0o700)
+    (folder / "w01.tmp").symlink_to(victim)
+    path = triage_run.write_latency(tmp_path, "w01", TIMINGS)
+    assert victim.read_text() == "keep"  # the target is never written
+    assert path.is_file() and not path.is_symlink()
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert not (folder / "w01.tmp").exists()
+
+
+def test_a_symlinked_latency_folder_is_refused_and_nothing_is_written_outside(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    base = tmp_path / "base"
+    base.mkdir()
+    (base / "latency").symlink_to(outside, target_is_directory=True)
+    with pytest.raises(OSError, match="not a real folder"):
+        triage_run.write_latency(base, "w01", TIMINGS)
+    assert list(outside.iterdir()) == []
+
+
+def test_an_existing_folder_with_mode_0777_is_tightened_to_0700(tmp_path):
+    folder = tmp_path / "latency"
+    folder.mkdir()
+    folder.chmod(0o777)
+    path = triage_run.write_latency(tmp_path, "w01", TIMINGS)
+    assert stat.S_IMODE(folder.stat().st_mode) == 0o700
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+
+
+@pytest.mark.parametrize("window_id", ["../w01", "w1", "w01/../x", "W01", ""])
+def test_a_bad_window_id_is_refused_and_nothing_is_written(tmp_path, window_id):
+    with pytest.raises(ValueError):
+        triage_run.write_latency(tmp_path, window_id, TIMINGS)
+    assert not (tmp_path / "latency").exists() and not (tmp_path.parent / "x.json").exists()
+
+
+def test_a_failed_write_removes_the_tmp_file(tmp_path, monkeypatch):
+    def broken(src, dst):
+        raise OSError("no rename")
+
+    monkeypatch.setattr(os, "replace", broken)
+    with pytest.raises(OSError, match="no rename"):
+        triage_run.write_latency(tmp_path, "w01", TIMINGS)
+    assert list((tmp_path / "latency").iterdir()) == []

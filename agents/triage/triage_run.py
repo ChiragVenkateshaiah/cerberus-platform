@@ -58,6 +58,7 @@ import argparse
 import contextlib
 import json
 import os
+import stat
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -194,25 +195,57 @@ def latency_doc(window_id, timings):
     }
 
 
+def _unlink_quiet(path):
+    try:
+        os.unlink(path)  # a symlink is removed itself, never its target
+    except FileNotFoundError:
+        pass
+
+
+def _latency_folder(directory):
+    """The `latency` folder, made 0700. Refuses a symlink, a non-folder or another owner's folder.
+
+    An existing folder that the current user owns is tightened to 0700 (it holds only the
+    sidecars this run wrote). A folder owned by someone else is refused, not changed.
+    """
+    folder = Path(directory) / LATENCY_DIR
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    info = os.lstat(folder)
+    if not stat.S_ISDIR(info.st_mode):  # a symlink (lstat does not follow it) or a file
+        raise OSError("the latency folder is not a real folder")
+    if info.st_uid != os.geteuid():
+        raise OSError("the latency folder is not owned by this user")
+    os.chmod(folder, 0o700)
+    return folder
+
+
 def write_latency(directory, window_id, timings):
     """Write `<directory>/latency/<window_id>.json` (folder 0700, file 0600).
 
-    Returns the path, or None when there is nothing to store. A sidecar only: nothing reads it
-    for the score, the report or the resume list.
+    Returns the path, or None when there is nothing to store. Raises ValueError for a bad window
+    id and OSError for an unsafe folder; a leftover tmp file is removed on any failure. A
+    sidecar only: nothing reads it for the score, the report or the resume list.
     """
+    if not isinstance(window_id, str) or not triage_windows.ID_RE.fullmatch(window_id):
+        raise ValueError("the window id is not valid for a latency file")
     doc = latency_doc(window_id, timings)
     if doc is None:
         return None
-    folder = Path(directory) / LATENCY_DIR
-    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    folder = _latency_folder(directory)
     path = folder / f"{window_id}.json"
+    tmp = folder / f"{window_id}.tmp"
     text = json.dumps(doc, sort_keys=True, indent=2, ensure_ascii=True, allow_nan=False) + "\n"
-    tmp = path.with_suffix(".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        os.fchmod(fd, 0o600)
-        fh.write(text)
-    os.replace(tmp, path)
+    try:
+        _unlink_quiet(tmp)  # a planted symlink or an old file goes; O_EXCL then makes a new one
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+        fd = os.open(tmp, flags, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            os.fchmod(fd, 0o600)
+            fh.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        _unlink_quiet(tmp)
+        raise
     return path
 
 
@@ -462,7 +495,7 @@ def _live_run(
                 write_record(directory, make_record(window, outcome, cost))
                 try:
                     write_latency(directory, window["id"], outcome.get("latency_ms"))
-                except OSError:  # the record is saved; a missing sidecar never costs a window
+                except Exception:  # the record is saved; a missing sidecar never costs a window
                     print(f"  latency not written for {window['id']}", file=sys.stderr)
                 done += 1
             except BedrockError as exc:

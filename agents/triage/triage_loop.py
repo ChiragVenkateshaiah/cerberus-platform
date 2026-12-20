@@ -170,14 +170,18 @@ def _outcome(status, reason, raw, transcript, budget, timings, validation=None):
 def _timed(clock, fn, *args):
     """(fn(*args), its elapsed whole milliseconds or None). Never raises on a clock.
 
-    A call that raises propagates unchanged. A clock that gives no usable number gives None,
-    so the timing is dropped and the investigation goes on.
+    fn runs exactly once. Its own exceptions propagate unchanged. A clock read that raises
+    (any Exception, not KeyboardInterrupt) or gives no usable number gives None, so the timing
+    is dropped and the investigation goes on with the same answer.
     """
-    start = clock()
+    try:
+        start = clock()
+    except Exception:
+        start = None
     result = fn(*args)
     try:
         elapsed = round((clock() - start) * 1000)
-    except (TypeError, ValueError, OverflowError, ArithmeticError):
+    except Exception:
         elapsed = None
     return result, elapsed
 
