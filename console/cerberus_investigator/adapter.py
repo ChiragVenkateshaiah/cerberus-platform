@@ -28,6 +28,7 @@ class ModelAdapter(Protocol):
     id: str
     label: str
     eval_status: str
+    serial: bool  # True: one turn in flight on the whole server (S4); the fake adapter is False
 
     def complete(
         self, system: str, history: list[dict], tools: list[dict], max_output_tokens: int
@@ -50,6 +51,7 @@ class FakeAdapter:
     id = "fake"
     label = "Fake model (scripted, no cost)"
     eval_status = "not-a-model"
+    serial = False  # sessions on the fake model may run in parallel (owner decision 2026-12-20)
 
     def __init__(self, script: Sequence[ModelTurn] = DEFAULT_SCRIPT):
         self.script = tuple(script)

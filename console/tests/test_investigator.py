@@ -1882,3 +1882,212 @@ def test_the_run_steps_read_missing_and_odd_fields_without_failing(tmp_path):
         {"t": "tool_result", "turn": 1, "id": "c1-1", "name": "runs", "ok": False, "text": ""},
     ]
     assert [s["status"] for s in inv_app._run_steps(failed)] == ["ok", "failed"]
+
+
+# ---- hardening before step 21.11e (S1 list bounds, S2 state lock, S4 one turn in flight) ----
+
+
+def _file_with_header(inv, sid: str, size: int, lines: bytes = b"") -> Path:
+    """A session file: a valid header, then `lines`. A `size` past that is a sparse tail."""
+    header = json.dumps({"t": "session", "created": time.time(), "model": "fake"}) + "\n"
+    path = inv.store.root / f"{sid}.jsonl"
+    written = header.encode() + lines
+    path.write_bytes(written)
+    if size > len(written):
+        with path.open("r+b") as handle:
+            handle.truncate(size)
+    return path
+
+
+def _counting_raw(inv, monkeypatch) -> list[int]:
+    """Record how many bytes each `Store.raw` call returned (S1: bytes read per request)."""
+    seen = []
+    real = inv.store.raw
+
+    def counting(session_id, cap=store.MAX_FILE_BYTES):
+        out = real(session_id, cap)
+        seen.append(0 if out is None else len(out))
+        return out
+
+    monkeypatch.setattr(inv.store, "raw", counting)
+    return seen
+
+
+def test_the_list_reads_no_file_over_its_bound(built, monkeypatch):
+    inv, client = built
+    assert store.LIST_FILE_BYTES == 1024 * 1024  # the literal size below is the bound plus one
+    seen = _counting_raw(inv, monkeypatch)
+    for i in range(100):  # a hostile set: each file is just over the per-file bound
+        _file_with_header(inv, f"{i:032x}", 1024 * 1024 + 1)
+    resp = client.get("/api/inv/sessions?limit=100", headers=AUTH)
+    assert resp.status_code == 200 and resp.json()["sessions"] == []
+    assert len(seen) == 100 and sum(seen) == 0  # refused on the size, no byte read
+
+
+def test_the_list_reads_at_most_its_request_total(built, monkeypatch):
+    inv, client = built
+    seen = _counting_raw(inv, monkeypatch)
+    monkeypatch.setattr(store, "LIST_FILE_BYTES", 64 * 1024)
+    monkeypatch.setattr(store, "LIST_REQUEST_BYTES", 256 * 1024)
+    body = b'{"t":"user","turn":1,"text":"' + b"x" * (60 * 1024) + b'"}\n'
+    for i in range(20):  # each file is a real, valid session of about 60 KiB
+        _file_with_header(inv, f"{i:032x}", len(body), body)
+    sessions = listed_sessions(client)
+    assert sum(seen) <= 256 * 1024
+    assert len(sessions) == 4 and all(s["title"] == "x" * 60 for s in sessions)
+
+
+def test_a_damaged_file_in_the_hostile_set_does_not_stop_the_others(built, monkeypatch):
+    inv, client = built
+    monkeypatch.setattr(store, "LIST_FILE_BYTES", 64 * 1024)
+    _file_with_header(inv, "f" * 32, 128 * 1024)  # too big: not read
+    good = new_session(client)
+    listed = [s["session_id"] for s in listed_sessions(client)]
+    assert good in listed and "f" * 32 not in listed
+
+
+def test_a_second_build_on_the_same_folder_is_refused_and_keeps_the_token(tmp_path):
+    first = inv_app.build(tmp_path)
+    token = (tmp_path / store.TOKEN_FILE).read_text()
+    sid = first.store.create("fake", "0" * 64)
+    with pytest.raises(store.AlreadyRunning):
+        inv_app.build(tmp_path)
+    assert (tmp_path / store.TOKEN_FILE).read_text() == token
+    assert first.store.exists(sid)  # the second start did not purge the first one's sessions
+
+
+def test_a_lock_is_released_when_its_holder_closes_and_a_stale_file_is_fine(tmp_path):
+    (tmp_path / store.LOCK_FILE).write_text("left by a dead process")
+    first = inv_app.build(tmp_path)
+    first.state_lock.close()
+    assert inv_app.build(tmp_path).state_lock is not None
+
+
+def test_a_lock_file_that_is_a_link_is_refused_and_nothing_is_written(tmp_path):
+    outside = tmp_path / "outside.txt"
+    outside.write_text("not ours")
+    (tmp_path / "state").mkdir(mode=0o700)
+    (tmp_path / "state" / store.LOCK_FILE).symlink_to(outside)
+    with pytest.raises(store.StoreError) as refused:
+        inv_app.build(tmp_path / "state")
+    assert not isinstance(refused.value, store.AlreadyRunning)
+    assert outside.read_text() == "not ours"
+    assert not (tmp_path / "state" / store.TOKEN_FILE).exists()
+
+
+def test_a_real_second_start_is_refused_and_the_token_is_kept(
+    monkeypatch, tmp_path, capsys, built_web
+):
+    """A first start on one port, then a second start on another free port of the same folder."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    servers = []
+
+    class Caught(uvicorn.Server):
+        def __init__(self, config):
+            super().__init__(config)
+            servers.append(self)
+
+    monkeypatch.setattr(uvicorn, "Server", Caught)
+    first_port, second_port = free_port(), free_port()
+    thread = threading.Thread(
+        target=server.main, args=(["--investigator", "--port", str(first_port)], {}), daemon=True
+    )
+    thread.start()
+    try:
+        deadline = time.monotonic() + 15
+        while not (servers and servers[0].started):
+            assert time.monotonic() < deadline and thread.is_alive()
+            time.sleep(0.05)
+        token_file = tmp_path / ".cerberus" / store.TOKEN_FILE
+        token = token_file.read_text()
+        # A second start that got past the lock would serve here, so run it in a thread and join
+        # with a limit: a missing lock fails the assertion instead of hanging the suite.
+        second = {}
+        second_thread = threading.Thread(
+            target=lambda: second.update(
+                code=server.main(["--investigator", "--port", str(second_port)], {})
+            ),
+            daemon=True,
+        )
+        second_thread.start()
+        second_thread.join(timeout=15)
+        assert second.get("code") == 1
+        err = capsys.readouterr().err
+        assert "another investigator is running" in err and token not in err
+        assert token_file.read_text() == token
+        with socket.socket() as free:  # the refused start did not keep its port
+            free.bind(("127.0.0.1", second_port))
+    finally:
+        for running in servers:
+            running.should_exit = True
+        thread.join(timeout=10)
+    assert not thread.is_alive()
+
+
+def _send_when_free(client, sid):
+    """Send a turn once the server's turn slot is free again. A turn ends before its slot frees."""
+    deadline = time.monotonic() + 10
+    while True:
+        resp = send(client, sid)
+        if resp.status_code == 202 or time.monotonic() > deadline:
+            return resp
+        time.sleep(0.01)
+
+
+def test_a_second_session_turn_is_refused_while_one_runs(data, tmp_path):
+    """A serial adapter (a stub of a real model, S4): a second session's turn gets 409 busy."""
+    release = threading.Event()
+
+    class Slow(FakeAdapter):
+        serial = True
+
+        def complete(self, *args):
+            assert release.wait(10)
+            return ModelTurn(text="ok")
+
+    inv, client = make(data, tmp_path, Slow())
+    first, second = new_session(client), new_session(client)
+    assert send(client, first).status_code == 202
+    resp = send(client, second)
+    assert resp.status_code == 409 and resp.json()["error"] == "busy"
+    assert resp.json()["text"] == "A turn or a stream is already running."
+    release.set()
+    assert stream(client, first)[-1]["type"] == "turn_done"
+    assert loop.turns(inv.store.records(second)) == 0  # the refused turn wrote nothing
+    assert _send_when_free(client, second).status_code == 202
+    assert stream(client, second)[-1]["type"] == "turn_done"
+
+
+def test_the_turn_slot_is_freed_when_a_turn_fails(data, tmp_path):
+    class Broken(FakeAdapter):
+        serial = True
+
+        def complete(self, *args):
+            raise RuntimeError("model down")
+
+    inv, client = make(data, tmp_path, Broken())
+    first, second = new_session(client), new_session(client)
+    assert send(client, first).status_code == 202
+    assert stream(client, first)[-1]["type"] == "turn_failed"
+    inv.adapter = FakeAdapter()
+    assert _send_when_free(client, second).status_code == 202
+    assert stream(client, second)[-1]["type"] == "turn_done"
+
+
+def test_the_fake_model_runs_two_sessions_in_parallel(data, tmp_path):
+    """The fake adapter is not serial (owner decision 2026-12-20): two sessions run together."""
+    release = threading.Event()
+
+    class Slow(FakeAdapter):
+        def complete(self, *args):
+            assert release.wait(10)
+            return ModelTurn(text="ok")
+
+    inv, client = make(data, tmp_path, Slow())
+    first, second = new_session(client), new_session(client)
+    assert send(client, first).status_code == 202
+    assert send(client, second).status_code == 202  # not 409: the fake model is not serial
+    release.set()
+    assert stream(client, first)[-1]["type"] == "turn_done"
+    assert stream(client, second)[-1]["type"] == "turn_done"
+    assert loop.turns(inv.store.records(first)) == 1 and loop.turns(inv.store.records(second)) == 1

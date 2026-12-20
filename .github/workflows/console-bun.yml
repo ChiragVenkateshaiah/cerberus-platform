@@ -18,6 +18,7 @@ on:
       - "console/web/**"
       - "console/tests/fixtures/sanitize_parity.json"
       - "console/cerberus_investigator/openapi.json"
+      - "docs/console-api.md"
       # 21.18 (web-e2e job): the server that serves console/web/dist and the packages it imports.
       - "console/requirements-app.txt"
       - "console/cerberus_app/**"

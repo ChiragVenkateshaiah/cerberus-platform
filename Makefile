@@ -113,6 +113,15 @@ console-bun-check: ## console Bun workspace, OFFLINE: typecheck, tests, exact-ve
 console-bun-audit: ## console Bun workspace: bun audit at high (needs network; CI runs it)
 	cd console && bun run audit
 
+# 21.20h: the API reference, written from openapi.json. The stale check is a test in console-bun-check
+# (src/api-doc.test.ts), the same way as the generated types; check-doc is the same check on its own.
+.PHONY: console-api-doc console-api-doc-check
+console-api-doc: ## OFFLINE, no AWS: write docs/console-api.md from console/cerberus_investigator/openapi.json (after console-bun-install)
+	cd console/client-core && bun run generate-doc
+
+console-api-doc-check: ## OFFLINE, no AWS: fail when docs/console-api.md is stale (after console-bun-install)
+	cd console/client-core && bun run check-doc
+
 .PHONY: web-build
 web-build: ## console/web: production build into console/web/dist (after console-bun-install; served by make app and the console image, ADR 0040 D8)
 	cd console/web && bun run build && bun run check-bundle

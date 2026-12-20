@@ -7,6 +7,7 @@ Text is masked before the write (`loop.bounded`, step 21.11b).
 """
 
 import contextlib
+import fcntl
 import json
 import os
 import re
@@ -19,7 +20,12 @@ SESSION_ID = re.compile(r"[0-9a-f]{32}")
 TTL_SECONDS = 24 * 3600
 MAX_SESSIONS = 100  # live files; a bound of this build, not of the ADR
 MAX_FILE_BYTES = 4 * 1024 * 1024
+# The session list reads less than the full bound (S1). By estimate from loop.py and context.py, a
+# session the server wrote is about 0.5 MB at most (not measured by a test).
+LIST_FILE_BYTES = 1024 * 1024  # one file read for the list; a bigger file is not listed
+LIST_REQUEST_BYTES = 4 * 1024 * 1024  # all files read for one list request, in total
 TOKEN_FILE = "console.token"  # noqa: S105 - a file name, not a secret
+LOCK_FILE = "console.lock"
 SESSIONS_DIR = "sessions"
 
 
@@ -29,6 +35,29 @@ class StoreError(Exception):
 
 class SessionLimit(StoreError):
     pass
+
+
+class AlreadyRunning(StoreError):
+    """Another server holds the state folder (S2). Its token and its sessions are not touched."""
+
+
+def hold_lock(state_dir: Path):
+    """Take the exclusive lock of the state folder, for as long as the returned file is open.
+
+    The lock is `flock` on `console.lock`. The kernel drops it when the process ends, so a
+    crashed server leaves no stale lock. A second start fails here, before any token is written.
+    """
+    _owned_dir(state_dir, follow=True)
+    try:
+        fd = os.open(state_dir / LOCK_FILE, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    except OSError:
+        raise StoreError("the lock file cannot be used") from None
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        raise AlreadyRunning("another console has this state folder") from None
+    return os.fdopen(fd, "rb")  # closing this object releases the lock
 
 
 def _owned_dir(path: Path, *, follow: bool) -> None:
@@ -64,6 +93,19 @@ def _line(record: dict) -> bytes:
     return json.dumps(record, ensure_ascii=True, separators=(",", ":")).encode() + b"\n"
 
 
+def parse(raw: bytes) -> list[dict] | None:
+    """The records of a session file, or None when a line or the header is damaged."""
+    try:
+        found = [json.loads(line) for line in raw.splitlines()]
+    except (ValueError, RecursionError):
+        return None
+    if not found or not all(isinstance(r, dict) for r in found):
+        return None
+    if found[0].get("t") != "session" or type(found[0].get("created")) not in (int, float):
+        return None
+    return found
+
+
 class Store:
     def __init__(self, state_dir: Path, now=time.time):
         _owned_dir(state_dir, follow=True)
@@ -76,24 +118,27 @@ class Store:
             raise StoreError("bad session id")
         return self.root / f"{session_id}.jsonl"
 
-    def records(self, session_id: str) -> list[dict] | None:
-        """All records, or None for a missing, linked, oversize or damaged file."""
+    def raw(self, session_id: str, cap: int = MAX_FILE_BYTES) -> bytes | None:
+        """The file bytes, or None for a missing, linked, non-regular or bigger-than-`cap` file.
+
+        The size is checked on the open descriptor before any byte is read, so an oversize file
+        costs one stat, not a read.
+        """
         try:
             fd = os.open(self._path(session_id), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
             with os.fdopen(fd, "rb") as handle:
-                if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+                info = os.fstat(handle.fileno())
+                if not stat.S_ISREG(info.st_mode) or info.st_size > cap:
                     return None
-                raw = handle.read(MAX_FILE_BYTES + 1)
-            if len(raw) > MAX_FILE_BYTES:
-                return None
-            found = [json.loads(line) for line in raw.splitlines()]
-        except (OSError, ValueError, RecursionError):
+                raw = handle.read(cap + 1)  # a file that grew since the stat is still refused
+        except OSError:
             return None
-        if not found or not all(isinstance(r, dict) for r in found):
-            return None
-        if found[0].get("t") != "session" or type(found[0].get("created")) not in (int, float):
-            return None
-        return found
+        return raw if len(raw) <= cap else None
+
+    def records(self, session_id: str, cap: int = MAX_FILE_BYTES) -> list[dict] | None:
+        """All records, or None for a missing, linked, oversize or damaged file."""
+        raw = self.raw(session_id, cap)
+        return None if raw is None else parse(raw)
 
     def _header(self, path: Path) -> dict | None:
         """The header line (creation time, model), or None. Reads that line only."""

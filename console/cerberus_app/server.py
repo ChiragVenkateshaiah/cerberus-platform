@@ -27,14 +27,15 @@ the nonce of that response. The same nonce is in the `style-src` of the CSP head
 without the placeholder is served unchanged. With no dist, the server generates a small
 placeholder page.
 
-On an unhandled error Starlette sends the fixed 500 body and re-raises, so uvicorn may print a
-traceback to local stderr only, never into a body.
+On an unhandled error Starlette sends the fixed 500 body and re-raises. The Guard catches the
+re-raise, so no traceback is printed to stderr either. Only the exception type name is logged.
 
 The nonce, and the use of `style-src 'nonce-...'`, exist only here. The public edge CSP stays
 `style-src 'self'`. `'unsafe-inline'` and `'unsafe-eval'` are never sent.
 """
 
 import argparse
+import contextlib
 import json
 import logging
 import os
@@ -131,8 +132,11 @@ class Guard:
         scope["cerberus_nonce"] = nonce
         csp = CSP_TEMPLATE.format(nonce=nonce).encode()
 
+        started = []
+
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
+                started.append(message)
                 kept = [(k, v) for k, v in message["headers"] if k.lower() not in _OWN_HEADERS]
                 message = {
                     **message,
@@ -147,7 +151,13 @@ class Guard:
         elif origins and (len(origins) != 1 or origins[0] not in self.origins):
             await self._refuse(403, FORBIDDEN, send_with_headers)
         else:
-            await self.app(scope, receive, send_with_headers)
+            try:
+                await self.app(scope, receive, send_with_headers)
+            except Exception as exc:  # BaseException (cancel, shutdown) still passes
+                log.warning("request failed after the handler: %s", type(exc).__name__)
+                if not started:  # a stream that failed after its start keeps the sent status
+                    with contextlib.suppress(Exception):  # the client is gone: no second traceback
+                        await self._refuse(500, UNAVAILABLE, send_with_headers)
 
     @staticmethod
     async def _refuse(status: int, body: dict, send):
@@ -450,11 +460,21 @@ def main(argv: list[str], environ=None) -> int:
         sock = investigator = None
         if args.investigator:
             try:
+                from cerberus_investigator.store import AlreadyRunning
+
                 # Bind first: a start on a busy port must not replace the running token.
                 sock = _bind(bind, port)
                 from cerberus_investigator.app import build
 
                 investigator = build(live=reader)
+            except AlreadyRunning:  # S2: the token file of the running server is not replaced
+                sock.close()
+                print(
+                    "Cannot start: another investigator is running on this state folder. "
+                    "Its token is not changed; stop it first.",
+                    file=sys.stderr,
+                )
+                return 1
             except ImportError:
                 print(
                     "Cannot start: the investigator needs agents on PYTHONPATH "
