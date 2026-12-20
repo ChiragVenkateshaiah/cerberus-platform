@@ -1118,9 +1118,80 @@ def test_the_session_list_is_token_checked_and_bounded(built):
     assert len(page.sessions) == 2 and not any(s.busy for s in page.sessions)
     everything = client.get("/api/inv/sessions", headers=AUTH).json()["sessions"]
     assert {s["session_id"] for s in everything} == ids
-    for query in ("?limit=0", "?limit=51", "?limit=x", "?limit=1&limit=2", "?page=2", "?limit"):
+    for query in ("?limit=0", "?limit=101", "?limit=x", "?limit=1&limit=2", "?page=2", "?limit"):
         resp = client.get(f"/api/inv/sessions{query}", headers=AUTH)
         assert resp.status_code == 400 and resp.json()["error"] == "refused", query
+
+
+def test_the_list_takes_one_hundred_and_refuses_one_hundred_and_one(built):
+    _, client = built
+    ids = [new_session(client) for _ in range(100)]
+    listed = client.get("/api/inv/sessions?limit=100", headers=AUTH).json()["sessions"]
+    assert len(listed) == 100 and {s["session_id"] for s in listed} == set(ids)
+    assert client.get("/api/inv/sessions?limit=101", headers=AUTH).status_code == 400
+
+
+def test_the_list_has_a_title_and_a_preview(built):
+    _, client = built
+    sid = new_session(client)
+    turn(client, sid, message="why was the last run slow?")
+    (row,) = [s for s in listed_sessions(client) if s["session_id"] == sid]
+    assert row["title"] == "why was the last run slow?"
+    assert row["preview"] and len(row["preview"]) <= schema.PREVIEW_CHARS
+    schema.SessionSummary.model_validate(row)
+
+
+def test_a_session_without_a_message_has_the_fixed_title(built):
+    _, client = built
+    sid = new_session(client)
+    (row,) = [s for s in listed_sessions(client) if s["session_id"] == sid]
+    assert row["title"] == "(no message yet)" and row["preview"] == "" and row["turns"] == 0
+
+
+def test_the_list_masks_cuts_and_flattens_the_title(built):
+    inv, client = built
+    sid = new_session(client)
+    secret = f"account {'1' * 12} run {UUID} "
+    inv.store.append(sid, {"t": "user", "turn": 1, "text": "x" * 300 + "\n\n  tail  "})
+    inv.store.append(sid, {"t": "user", "turn": 2, "text": secret + "y" * 3000})
+    inv.store.append(
+        sid, {"t": "assistant", "turn": 2, "text": "line one\n\nline   two", "tool_calls": []}
+    )
+    (row,) = [s for s in listed_sessions(client) if s["session_id"] == sid]
+    assert row["title"] == "x" * 60
+    assert len(row["preview"]) <= schema.PREVIEW_CHARS and row["preview"] == "line one line two"
+    everything = json.dumps(listed_sessions(client))
+    assert UUID not in everything and "1" * 12 not in everything
+    secret_first = f"account {'1' * 12} run {UUID} tail"
+    inv.store.append(sid, {"t": "user", "turn": 3, "text": secret_first})
+    (row,) = [s for s in listed_sessions(client) if s["session_id"] == sid]
+    assert row["title"] == "x" * 60 and "\n" not in json.dumps(row)
+
+
+def test_the_list_title_is_text_with_no_control_or_bidi_characters(built):
+    inv, client = built
+    sid = new_session(client)
+    text = "\x1b[31mred\x00 \u202eevil\u2066 zero\u200bwidth"
+    inv.store.append(sid, {"t": "user", "turn": 1, "text": text})
+    (row,) = [s for s in listed_sessions(client) if s["session_id"] == sid]
+    assert all(ch.isascii() and ch.isprintable() for ch in row["title"])
+    assert "\x1b" not in row["title"] and "\x00" not in row["title"]
+
+
+def test_a_damaged_session_file_is_left_out_and_the_others_still_list(built):
+    inv, client = built
+    good = new_session(client)
+    bad = new_session(client)
+    with session_file(inv, bad).open("a") as handle:
+        handle.write("{not json\n")
+    assert [s["session_id"] for s in listed_sessions(client)] == [good]
+
+
+def listed_sessions(client) -> list[dict]:
+    resp = client.get("/api/inv/sessions?limit=100", headers=AUTH)
+    assert resp.status_code == 200, resp.text
+    schema.SessionList.model_validate(resp.json())
+    return resp.json()["sessions"]
 
 
 def test_history_is_masked_bounded_and_paged(data, tmp_path):

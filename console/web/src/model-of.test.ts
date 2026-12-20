@@ -54,3 +54,9 @@ test("the banner shows only for eval_status not-a-model", () => {
   expect(showsFakeBanner(stateWith([{ ...FAKE, eval_status: "" }], "fake"))).toBe(false);
   expect(showsFakeBanner(stateWith([{ ...FAKE, eval_status: "not-a-model" }], "fake"))).toBe(true);
 });
+
+test("an id the list does not hold has no label: the status shows the raw id", () => {
+  const state = stateWith([REAL], "unknown-id");
+  expect(modelOf(state)).toBeUndefined();
+  expect(modelOf(state)?.label ?? state.session.model ?? "none").toBe("unknown-id");
+});

@@ -23,8 +23,24 @@ const MODELS = [
 ];
 // Only the help body shows this line. The composer hint shows "Enter sends.", so that is not a marker.
 const HELP_MARK = "/quit  quit the terminal client";
-const SUMMARY_A: SessionSummary = { session_id: ID1, model: "m-a", created: 1, turns: 2, busy: false };
-const SUMMARY_B: SessionSummary = { session_id: ID2, model: "m-b", created: 2, turns: 0, busy: false };
+const SUMMARY_A: SessionSummary = {
+  session_id: ID1,
+  model: "m-a",
+  created: 1,
+  turns: 2,
+  busy: false,
+  title: "Why was the run slow",
+  preview: "",
+};
+const SUMMARY_B: SessionSummary = {
+  session_id: ID2,
+  model: "m-b",
+  created: 2,
+  turns: 0,
+  busy: false,
+  title: "Check the bronze load",
+  preview: "",
+};
 const PAGE_ONE: HistoryPage = {
   ok: true,
   session_id: ID2,
@@ -373,8 +389,8 @@ describe("session list", () => {
       await command(setup, "/sessions");
       await setup.waitFor(() => store.state.sessions.length === 2);
       const frame = await frameOf(setup);
-      expect(frame).toContain(`> m-a  2 turns  ${ID1}`);
-      expect(frame).toContain(`  m-b  0 turns  ${ID2}`);
+      expect(frame).toContain("> Why was the run slow  m-a  2 turns  01234567");
+      expect(frame).toContain("  Check the bronze load  m-b  0 turns  fedcba98");
     } finally {
       await setup.dispose();
     }
@@ -386,7 +402,7 @@ describe("session list", () => {
       await command(setup, "/sessions");
       const frame = await frameOf(setup);
       expect(frame).toContain("A turn is running.");
-      expect(frame).not.toContain("> m-a");
+      expect(frame).not.toContain("> Why was the run slow");
       expect(store.state.sessions).toEqual([]);
     } finally {
       await setup.dispose();
@@ -398,13 +414,15 @@ describe("session list", () => {
     try {
       await command(setup, "/sessions");
       await setup.waitFor(() => store.state.sessions.length === 2);
+      // Typed keys edit the filter; a paste does not reach it (the panel has focus, not the draft).
       await setup.mockInput.typeText("zq");
       await setup.mockInput.pasteBracketedText("pq");
       setup.mockInput.pressTab();
       const frame = await frameOf(setup);
       expect(frame).not.toContain("zq|");
-      expect(frame).not.toContain("pq|");
-      expect(frame).toContain("> m-a");
+      expect(frame).not.toContain("pq");
+      expect(frame).toContain("Filter: zq");
+      expect(frame).toContain("No session matches the filter.");
     } finally {
       await setup.dispose();
     }
@@ -416,11 +434,11 @@ describe("session list", () => {
       await command(setup, "/sessions");
       await setup.waitFor(() => store.state.sessions.length === 2);
       setup.mockInput.pressArrow("down");
-      expect(await frameOf(setup)).toContain("> m-b");
+      expect(await frameOf(setup)).toContain("> Check the bronze load");
       setup.mockInput.pressArrow("down");
-      expect(await frameOf(setup)).toContain("> m-b");
+      expect(await frameOf(setup)).toContain("> Check the bronze load");
       setup.mockInput.pressArrow("up");
-      expect(await frameOf(setup)).toContain("> m-a");
+      expect(await frameOf(setup)).toContain("> Why was the run slow");
     } finally {
       await setup.dispose();
     }
@@ -432,9 +450,9 @@ describe("session list", () => {
       await command(setup, "/sessions");
       await setup.waitFor(() => store.state.sessions.length === 2);
       setup.mockInput.pressKey("END");
-      expect(await frameOf(setup)).toContain("> m-b");
+      expect(await frameOf(setup)).toContain("> Check the bronze load");
       setup.mockInput.pressKey("HOME");
-      expect(await frameOf(setup)).toContain("> m-a");
+      expect(await frameOf(setup)).toContain("> Why was the run slow");
     } finally {
       await setup.dispose();
     }
@@ -520,7 +538,7 @@ describe("session list", () => {
       await command(setup, "/sessions");
       await setup.waitFor(() => store.state.sessions.length === 2);
       setup.mockInput.pressCtrlC();
-      expect(await frameOf(setup)).not.toContain("> m-a");
+      expect(await frameOf(setup)).not.toContain("> Why was the run slow");
       expect(quits()).toBe(0);
     } finally {
       await setup.dispose();
@@ -632,12 +650,12 @@ describe("session list", () => {
     }
   });
 
-  test("hostile model labels show ESC as ?, and the session title is not applicable (the list has none)", async () => {
+  test("hostile titles and models show ESC as ?, and each row stays on one line", async () => {
     const { setup, store } = await mount(
       api({
         listSessions: async () => ({
           ok: true,
-          sessions: [{ ...SUMMARY_A, model: "m-\u001B[2J" }],
+          sessions: [{ ...SUMMARY_A, model: "m-\u001B[2J", title: "Bad\u001B[31m\n\u202eend" }],
         }),
       }),
     );
@@ -645,7 +663,7 @@ describe("session list", () => {
       await command(setup, "/sessions");
       await setup.waitFor(() => store.state.sessions.length === 1);
       const frame = await frameOf(setup);
-      expect(frame).toContain("> m-?[2J  2 turns");
+      expect(frame).toContain("> Bad?[31m ?end  m-?[2J  2 turns");
       expect(frame).not.toContain("\u001B");
     } finally {
       await setup.dispose();

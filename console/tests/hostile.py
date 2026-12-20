@@ -289,6 +289,9 @@ DATA_STRINGS = [
     "\xe9" * 500,
     "a" * 199 + "\u202e",
     "",
+    "\u05d0\u05d1 rtl",
+    "\u2066iso\u2069",
+    "zero\u200bwidth\u200d",
 ]
 
 

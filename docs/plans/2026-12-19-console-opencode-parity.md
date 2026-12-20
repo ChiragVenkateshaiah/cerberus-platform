@@ -134,7 +134,7 @@ need a real model and wait.
 
 | Step | Content | Rows | Hours | Needs | Gate or rule |
 |---|---|---|---|---|---|
-| 21.20a (first build) | Session list: filter, search, title, `--last` flag. Model name in the status line, remembered per session | 1, 4 | 5 | C T W | none |
+| 21.20a (first build, done) | Session list: filter, search, title, `--last` flag. Model name in the status line, remembered per session. Done on lane-g-21-20a-sessions: no per-session model change (owner default) | 1, 4 | 5 | C T W | none |
 | 21.20b | Command palette on web (Ctrl+K), argument hints, `/export` stub | 2 | 4 | T W | none |
 | 21.20c | Local `/export` (text, masked, no network); retry last turn | 10, 9 | 6 | S C T W | X masked text |
 | 21.20d | Collapsible tool blocks with arguments and run time | 6 | 3 | T W | X text only |

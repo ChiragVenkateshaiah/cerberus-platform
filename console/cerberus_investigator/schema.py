@@ -17,6 +17,8 @@ from cerberus_investigator.loop import MAX_MESSAGE_BYTES
 
 TOKEN_HEADER = "X-Cerberus-Token"  # noqa: S105 - a header name, not a secret
 MAX_BODY_BYTES = 32 * 1024  # a 4 KB message, with room for JSON escapes
+TITLE_CHARS = 60  # a session title in the list (ADR 0043 D1, card 21.20a)
+PREVIEW_CHARS = 80  # the last message in the list
 
 
 class _Shape(BaseModel):
@@ -63,6 +65,10 @@ class SessionSummary(_Shape):
     model: str
     turns: int
     busy: bool
+    title: str = Field(max_length=TITLE_CHARS, description="The first user message, cut; masked.")
+    preview: str = Field(
+        max_length=PREVIEW_CHARS, description="The last message text, cut; masked."
+    )
 
 
 class SessionList(_Shape):

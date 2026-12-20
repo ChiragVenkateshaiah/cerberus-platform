@@ -8,6 +8,7 @@ import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { Timeline } from "./timeline";
 import { Footer, SidePanel } from "./status";
+import { SessionsPanel } from "./sessions-panel";
 import type { ConsoleSession, ConsoleStore } from "./session";
 import {
   AWS_BUSY_TEXT,
@@ -24,7 +25,6 @@ import {
   isBlockedWhileRunning,
   isKnown,
   modelRows,
-  sessionRows,
   slashName,
   slashRows,
   type AwsCommand,
@@ -56,6 +56,8 @@ export interface AppProps {
   onQuit: () => void;
   /** The focus stack of the screen. The app makes its own when the caller passes none. */
   focus?: FocusStack;
+  /** The --last option: open the newest session once, at start (card 21.20a). */
+  resumeLast?: boolean;
 }
 
 export function App(props: AppProps) {
@@ -64,6 +66,7 @@ export function App(props: AppProps) {
   const [cursor, setCursor] = createSignal(0);
   const [panel, setPanel] = createSignal<Panel | null>(null);
   const commands = createCommands({ api: props.api, store: props.store, session: props.session });
+  if (props.resumeLast) void commands.resumeLast();
   const closePanel = () => setPanel(null);
   const [aws, setAws] = createSignal<AwsShown | null>(null);
   // The id of the newest AWS read. The reply of an older or discarded read is dropped.
@@ -299,15 +302,7 @@ export function App(props: AppProps) {
             />
           </Match>
           <Match when={panel() === "sessions"}>
-            <List
-              items={sessionRows(props.store.state.sessions)}
-              onSelect={(i) => {
-                const summary = props.store.state.sessions[i];
-                if (summary === undefined) return;
-                openHistory(summary);
-              }}
-              onClose={closePanel}
-            />
+            <SessionsPanel sessions={props.store.state.sessions} onOpen={openHistory} onClose={closePanel} />
           </Match>
           <Match when={panel() === "history"}>
             <List

@@ -9,6 +9,7 @@ import { ApiError, ConfigError, ERROR_CODES, NetworkError } from "./errors";
 import { decodeFrame } from "./events";
 import { initialState, MAX_ERRORS, MAX_TIMELINE, reduce, type Action, type ConsoleState } from "./reducer";
 import { SseParser, type SseItem } from "./sse";
+import { conforms } from "./validate";
 import { createConsoleStore } from "./store";
 
 const TOKEN = "0123456789abcdef".repeat(4);
@@ -313,4 +314,20 @@ test("the store is reactive, follows an insert in the middle, and leaves the cal
   expect(events).toEqual(copy);
   expect(seen).toEqual([0, 1, 2, 3]); // fails with Solid's server build, where a store is not reactive
   dispose();
+});
+
+test("a session row with a title over 60 characters, or a preview over 80, is refused", () => {
+  const row = { session_id: SID, created: 1, model: "fake", turns: 0, busy: false, title: "t".repeat(10_000), preview: "" };
+  expect(conforms("SessionSummary", row)).toBe(false);
+  expect(conforms("SessionSummary", { ...row, title: "t".repeat(60), preview: "p".repeat(81) })).toBe(false);
+  expect(conforms("SessionSummary", { ...row, title: "", preview: "" })).toBe(true);
+});
+
+test("the session list keeps the server order and holds at most 100 rows", () => {
+  const many = Array.from({ length: 150 }, (_, i) => ({
+    session_id: String(i).padStart(32, "0"), created: 150 - i, model: "fake", turns: 0, busy: false, title: "t", preview: "",
+  }));
+  const state = reduce(initialState(), { type: "sessions/loaded", sessions: many });
+  expect(state.sessions).toHaveLength(100);
+  expect(state.sessions.map((s) => s.session_id)).toEqual(many.slice(0, 100).map((s) => s.session_id));
 });

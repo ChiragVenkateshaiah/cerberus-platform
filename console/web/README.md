@@ -82,6 +82,14 @@ here, with the reason. The web has no DOM test library, so component tests are P
 | `app/scripts/check-bundle-size.mjs` | `scripts/check-bundle-size.mjs` and `src/bundle-size.test.ts` | Ported. The budget values are in `scripts/check-bundle-size.mjs`. It runs in `make web-build` |
 | `app/src/components/security/security-screen.test.tsx` | `e2e/security.spec.ts`: snapshot, "not run", counts, banned words, hostile, failure, fallback text (new), empty tables (new). `src/lib/security.test.ts` for the rules | Ported |
 
+## Sessions panel: filter and keys (21.20a)
+
+- The Sessions dialog opens with the focus in a filter box (`aria-label="Filter sessions"`). Typing filters the rows by title and preview, case-insensitive, up to 40 characters.
+- ArrowDown in the filter box moves the focus into the list. Up, Down, Home and End move the mark. Enter opens the marked session.
+- Escape in the filter box or in the list clears a non-empty filter first. The next Escape closes the dialog and returns the focus to the Sessions button.
+- Typing in the filter does not reach the composer.
+- The filter is client side only. It makes no request.
+
 ## Known gaps
 
 - No IME (input method) test.

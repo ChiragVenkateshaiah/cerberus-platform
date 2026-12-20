@@ -9,8 +9,16 @@ import { crashListenerSnapshot, installCrashHandlers, makeCrashHandler, removeLi
 import { createConsoleSession, REQUEST_FAILED } from "./session";
 
 const CONFIG_LINE = "The terminal client cannot start. Check the server address and the token file.\n";
+const ARGS_LINE = "The only option is --last.\n";
 
 async function main(): Promise<void> {
+  // The only option is --last. Any other argument prints one fixed line; the argument is not echoed.
+  const args = process.argv.slice(2);
+  if (args.length > 1 || (args.length === 1 && args[0] !== "--last")) {
+    process.stderr.write(ARGS_LINE);
+    process.exit(1);
+  }
+  const resumeLast = args[0] === "--last";
   let api: Api;
   try {
     api = loadApi();
@@ -49,7 +57,9 @@ async function main(): Promise<void> {
   installCrashHandlers(process, crash);
   try {
     await render(
-      () => <App session={session} store={store} api={api} onQuit={() => renderer.destroy()} />,
+      () => (
+        <App session={session} store={store} api={api} onQuit={() => renderer.destroy()} resumeLast={resumeLast} />
+      ),
       renderer,
     );
   } catch {

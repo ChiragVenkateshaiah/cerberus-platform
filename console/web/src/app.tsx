@@ -16,7 +16,6 @@ import {
   MORE_ROW,
   deleteBody,
   historyRows,
-  sessionRows,
 } from "./commands";
 import { List } from "./list";
 import { modelOf } from "./model-of";
@@ -100,8 +99,8 @@ export function ChatView(props: { chat: ChatState }) {
     setSessionsOpen(true);
   }
 
-  function openRow(index: number): void {
-    const summary = state.sessions[index];
+  function openRow(sessionId: string): void {
+    const summary = state.sessions.find((s) => s.session_id === sessionId);
     setSessionsOpen(false);
     if (summary !== undefined) void commands.openSession(summary);
   }
@@ -197,7 +196,7 @@ export function ChatView(props: { chat: ChatState }) {
       />
       <SessionsPanel
         open={sessionsOpen()}
-        rows={sessionRows(state.sessions)}
+        sessions={state.sessions}
         onOpen={openRow}
         onClose={() => setSessionsOpen(false)}
       />

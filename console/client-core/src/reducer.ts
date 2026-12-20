@@ -2,7 +2,7 @@
 // its input. Model and tool text is data: it is stored as the server sent it and never parsed,
 // rendered as markup or run. The UI shows it as plain text.
 import type { HistoryPage, ModelList, SessionSummary, StreamEvent } from "./api-schema.gen";
-import { MAX_PAGE } from "./api";
+import { MAX_PAGE, MAX_SESSIONS } from "./api";
 import { clean } from "./sanitize";
 
 export type Status = "idle" | "running" | "done" | "failed";
@@ -277,7 +277,7 @@ export function reduce(state: ConsoleState, action: Action): ConsoleState {
     case "sessions/loaded":
       return {
         ...state,
-        sessions: action.sessions.slice(0, MAX_PAGE).map((s) => ({ ...s, key: s.session_id })),
+        sessions: action.sessions.slice(0, MAX_SESSIONS).map((s) => ({ ...s, key: s.session_id })),
       };
     case "history/loaded":
       return {
