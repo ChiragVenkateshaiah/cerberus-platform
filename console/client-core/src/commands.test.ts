@@ -4,7 +4,6 @@ import {
   COMMAND_SPECS,
   commandLine,
   commandSpec,
-  EXPORT_TEXT,
   filterCommands,
   isBlockedWhileRunning,
   isKnownCommand,
@@ -17,7 +16,7 @@ import {
 
 const names = (query: string) => filterCommands(query).map((spec) => spec.name);
 
-test("the registry lists the ten terminal commands in order, then export", () => {
+test("the registry lists the terminal commands in order, then export and retry", () => {
   expect(COMMAND_SPECS.map((spec) => spec.name)).toEqual([
     "model",
     "sessions",
@@ -30,12 +29,13 @@ test("the registry lists the ten terminal commands in order, then export", () =>
     "runs",
     "cost",
     "export",
+    "retry",
   ]);
 });
 
 test("only model takes an argument, and only delete needs a session", () => {
   expect(COMMAND_SPECS.filter((spec) => spec.arg !== undefined).map((spec) => spec.name)).toEqual(["model"]);
-  expect(COMMAND_SPECS.filter((spec) => spec.needsSession === true).map((spec) => spec.name)).toEqual(["delete"]);
+  expect(COMMAND_SPECS.filter((spec) => spec.needsSession === true).map((spec) => spec.name)).toEqual(["delete", "export", "retry"]);
 });
 
 test("sessions, new and delete are refused while a turn runs, and no other command is", () => {
@@ -43,6 +43,8 @@ test("sessions, new and delete are refused while a turn runs, and no other comma
     "sessions",
     "new",
     "delete",
+    "export",
+    "retry",
   ]);
   expect(isBlockedWhileRunning("delete")).toBe(true);
   expect(isBlockedWhileRunning("cancel")).toBe(false);
@@ -52,7 +54,8 @@ test("sessions, new and delete are refused while a turn runs, and no other comma
 test("the lines show the argument hint and the summary", () => {
   expect(commandLine(commandSpec("model")!)).toBe("/model <name>  choose the model for the next turn");
   expect(commandLine(commandSpec("help")!)).toBe("/help  show the keys and the commands");
-  expect(commandLine(commandSpec("export")!)).toBe("/export  save the session as text (arrives in 21.20c)");
+  expect(commandLine(commandSpec("export")!)).toBe("/export  save this session as text");
+  expect(commandLine(commandSpec("retry")!)).toBe("/retry  send the last message again");
 });
 
 test("the names are known, the others are not", () => {
@@ -62,8 +65,7 @@ test("the names are known, the others are not", () => {
   expect(commandSpec("zzz")).toBeUndefined();
 });
 
-test("the fixed texts of the stubs", () => {
-  expect(EXPORT_TEXT).toBe("Export arrives in 21.20c");
+test("the fixed texts of the commands that show a notice", () => {
   expect(QUIT_WEB_TEXT).toBe("Quit is for the terminal client.");
 });
 

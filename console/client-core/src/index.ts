@@ -6,8 +6,11 @@ export { ApiError, ConfigError, ERROR_CODES, InputError, NetworkError, ProtocolE
 export type { ErrorCode } from "./errors";
 export { decodeFrame, EVENT_TYPES } from "./events";
 export { clean } from "./sanitize";
-export { COMMAND_SPECS, commandLine, commandSpec, EXPORT_TEXT, filterCommands, isBlockedWhileRunning, isKnownCommand, MAX_COMMAND_QUERY, normaliseCommandQuery, QUIT_WEB_TEXT, slashArgument, slashName } from "./commands";
+export { COMMAND_SPECS, commandLine, commandSpec, filterCommands, isBlockedWhileRunning, isKnownCommand, MAX_COMMAND_QUERY, normaliseCommandQuery, QUIT_WEB_TEXT, slashArgument, slashName } from "./commands";
 export type { CommandSpec } from "./commands";
+export { EXPORT_CUT_PREFIX, EXPORT_END, EXPORT_MAX_BYTES, EXPORT_MAX_PAGES, EXPORT_PAGE, EXPORT_TITLE, exportLines, exportName, exportText, fetchAllHistory, lastUserFromHistory, maskExport, NO_SESSION_EXPORT_TEXT } from "./export";
+export type { ExportMeta, HistoryItem, HistoryRead, SessionExport } from "./export";
+export { isServerCut, lastUserText, NO_RETRY_TEXT, TOO_LONG_TO_RETRY } from "./retry";
 export { filterSessions, MAX_QUERY, MAX_RESULTS, NO_MESSAGE, normaliseQuery, sessionLine, sessionTitle, TITLE_CHARS } from "./sessions";
 export { MAX_BYTES, SseParser } from "./sse";
 export type { SseItem } from "./sse";
