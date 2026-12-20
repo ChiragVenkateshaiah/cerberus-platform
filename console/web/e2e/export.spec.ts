@@ -46,7 +46,8 @@ test("Export downloads one text file with the session, once per click, and retur
   const text = await contentOf(first as Download);
   expect(text.startsWith("Cerberus console export\n")).toBe(true);
   expect(text).toContain("you: export this line\n");
-  expect(text).toContain(`assistant: ${FAKE_REPLY}\n`);
+  expect(text).toContain(`assistant: ${FAKE_REPLY}`);
+  expect(text).toContain("tool call: runs\n");
   expect(text.endsWith("end of export\n")).toBe(true);
   await expect(page.getByLabel("Message", { exact: true })).toBeFocused();
 });
