@@ -90,6 +90,18 @@ here, with the reason. The web has no DOM test library, so component tests are P
 - Typing in the filter does not reach the composer.
 - The filter is client side only. It makes no request.
 
+## Command palette: Ctrl+K (21.20b)
+
+- Ctrl+K (Cmd+K on Mac) opens the command palette from the page and from the composer. The toolbar button `Commands (Ctrl+K)` opens it too, for the mouse and touch. The composer draft is kept.
+- Ctrl+K does nothing while another layer is open. It does nothing during an IME composition.
+- The palette has a filter box (`aria-label="Filter commands"`, up to 32 characters). Typing matches the command names: a prefix first, then names that contain the text. The summaries are not searched.
+- ArrowDown in the filter moves into the list. Up, Down, Home and End move the mark. Enter runs the marked command. Escape clears the filter first, then closes; focus returns to the opener.
+- A command with an argument (`/model`) puts `/model ` into the composer, and the focus goes to the composer. A command without one runs at once.
+- A draft that starts with `/` is a command on submit. It is never sent as a message. Commands: `model`, `sessions`, `new`, `delete`, `cancel`, `help`, `quit`, `status`, `runs`, `cost`, `export`. `/export` shows "Export arrives in 21.20c" and does nothing else. `/quit` shows "Quit is for the terminal client.".
+- The web console can no longer send a message that starts with `/`, also after leading spaces. The terminal client has the same rule.
+- The palette makes no request. The source scan and the Trusted Types rules hold for it.
+- CI tests Chromium only. Ctrl+K is not checked in Firefox or Safari, where the browser may use the shortcut first. The toolbar button is the fallback there.
+
 ## Known gaps
 
 - No IME (input method) test.
