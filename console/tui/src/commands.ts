@@ -273,7 +273,7 @@ export function createCommands(deps: CommandDeps) {
 
   /**
    * Send the last user message again as a new turn. The text is the timeline's copy of the message, or for an
-   * opened session the tail of its history. A cut text is never sent. One send runs at a time (session.send).
+   * opened session the tail of its stored messages. A cut text is never sent. One send runs at a time (session.send).
    */
   async function retryLast(): Promise<void> {
     if (session.running) {

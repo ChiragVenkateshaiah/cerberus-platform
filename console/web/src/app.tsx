@@ -7,6 +7,7 @@ import { type AwsView, commandSpec, isKnownCommand, slashArgument, slashName } f
 import { AwsPanel } from "./aws-view";
 import type { ChatState } from "./chat-state";
 import { ConfirmDialog } from "./dialog";
+import { download } from "./download";
 import { Composer, type ComposerHandle } from "./composer";
 import {
   type AwsCommand,
@@ -73,6 +74,12 @@ export function ChatView(props: { chat: ChatState }) {
   function askDelete(): void {
     const sessionId = commands.startDelete();
     if (sessionId !== null) setConfirm({ kind: "delete", sessionId });
+  }
+
+  // Export builds the text, then starts one download of it. The notice names the file, never the content.
+  async function exportSession(): Promise<void> {
+    const out = await commands.exportSession();
+    if (out !== null && download(out.name, out.text)) commands.notice(`Export started: ${out.name}`);
   }
 
   function onConfirm(): void {
@@ -174,6 +181,8 @@ export function ChatView(props: { chat: ChatState }) {
       cancel: () => void props.chat.session.cancel(),
       askStatus: () => setConfirm({ kind: "status" }),
       readView: (command) => void readView(command, false),
+      exportSession: () => void exportSession(),
+      retry: () => void commands.retryLast(),
     };
   }
 
@@ -232,6 +241,26 @@ export function ChatView(props: { chat: ChatState }) {
         </button>
         <button type="button" class={BUTTON} onClick={() => commands.newSession()}>
           New session
+        </button>
+        <button
+          type="button"
+          class={BUTTON}
+          onClick={() => {
+            runSlash("export", "", slashDeps());
+            focusDraft();
+          }}
+        >
+          Export
+        </button>
+        <button
+          type="button"
+          class={BUTTON}
+          onClick={() => {
+            runSlash("retry", "", slashDeps());
+            focusDraft();
+          }}
+        >
+          Retry
         </button>
         <button type="button" class={BUTTON} onClick={askDelete}>
           Delete session

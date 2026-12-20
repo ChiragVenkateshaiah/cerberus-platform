@@ -46,9 +46,9 @@ const ARN = /arn:aws[a-z-]*:\S*/g;
 const LONG_DIGITS = /\d{12,}/g;
 const SESSION_ID = /^[0-9a-f]{32}$/;
 
-/** The third masking pass: every ARN becomes "<ARN>", and every run of 12 or more digits becomes "<ACCOUNT_ID>". */
+/** The third masking pass: every ARN becomes "[ARN]", and every run of 12 or more digits becomes "[ACCOUNT_ID]". */
 export function maskExport(text: string): string {
-  return text.replace(ARN, "<ARN>").replace(LONG_DIGITS, "<ACCOUNT_ID>");
+  return text.replace(ARN, "[ARN]").replace(LONG_DIGITS, "[ACCOUNT_ID]");
 }
 
 /**

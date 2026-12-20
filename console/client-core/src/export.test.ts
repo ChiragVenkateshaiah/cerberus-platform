@@ -110,7 +110,7 @@ test("a continuation line of a message is indented, so it cannot start a new you
 });
 
 test("the text is masked: a 12-digit id and an ARN are hidden, and control characters are not written", () => {
-  expect(maskExport("acct 123456789012 and arn:aws:iam::123456789012:role/x")).toBe("acct <ACCOUNT_ID> and <ARN>");
+  expect(maskExport("acct 123456789012 and arn:aws:iam::123456789012:role/x")).toBe("acct [ACCOUNT_ID] and [ARN]");
   const { text } = exportText(META, [user(1, "a\u001b[31mred\u0000\u0085​z")], 1);
   expect(text).toContain("you: a?[31mred???z");
   expect(text).not.toContain("\u001b");

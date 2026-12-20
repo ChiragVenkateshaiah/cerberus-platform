@@ -4,9 +4,17 @@
 // Fixed texts only. Server text is returned as data and is shown through SafeText, never as a fixed text.
 import {
   commandSpec,
-  EXPORT_TEXT,
+  exportName,
+  exportText,
+  fetchAllHistory,
+  isServerCut,
+  lastUserFromHistory,
+  lastUserText,
+  NO_RETRY_TEXT,
+  NO_SESSION_EXPORT_TEXT,
   QUIT_WEB_TEXT,
   sessionLine,
+  TOO_LONG_TO_RETRY,
   type Api,
   type AwsView,
   type ConsoleState,
@@ -293,9 +301,79 @@ export function createCommands(deps: CommandDeps) {
     }
   }
 
+  /**
+   * Build the export of the open session: the file name and the text. Refused while a turn runs. Nothing is
+   * saved here; the screen starts the download. Resolves to null after a notice or a failed read.
+   */
+  async function exportSession(): Promise<{ name: string; text: string } | null> {
+    if (!idleOrNotice()) return null;
+    const sessionId = store.state.session.id;
+    if (sessionId === null) {
+      notice(NO_SESSION_EXPORT_TEXT);
+      return null;
+    }
+    try {
+      const read = await fetchAllHistory(api, sessionId);
+      // A session that is no longer open is not exported.
+      if (store.state.session.id !== sessionId) return null;
+      const now = new Date();
+      const model = store.state.session.models.find((m) => m.id === read.model)?.label ?? read.model;
+      const built = exportText({ sessionId, model, turns: store.state.session.turn, now }, read.items, read.total);
+      return { name: exportName(sessionId, now), text: built.text };
+    } catch (error) {
+      failed(error);
+      return null;
+    }
+  }
+
+  /**
+   * Send the last user message again as a new turn. The text is the timeline's copy, or for an opened session
+   * the tail of its stored messages. A cut text is never sent. Refused while a turn runs or a read is pending.
+   */
+  async function retryLast(): Promise<void> {
+    if (session.running) {
+      notice(BUSY_TEXT);
+      return;
+    }
+    if (historyPendingNow) {
+      notice(HISTORY_WAIT_TEXT);
+      return;
+    }
+    const sessionId = store.state.session.id;
+    if (sessionId === null) {
+      notice(NO_RETRY_TEXT);
+      return;
+    }
+    let text = lastUserText(store.state.timeline);
+    if (text === null) {
+      try {
+        text = await lastUserFromHistory(api, sessionId);
+      } catch (error) {
+        failed(error);
+        return;
+      }
+      if (store.state.session.id !== sessionId) return;
+      if (text === null) {
+        notice(NO_RETRY_TEXT);
+        return;
+      }
+      if (isServerCut(text)) {
+        notice(TOO_LONG_TO_RETRY);
+        return;
+      }
+    }
+    if (session.running) {
+      notice(BUSY_TEXT);
+      return;
+    }
+    await session.send(text);
+  }
+
   return {
     notice,
     idleOrNotice,
+    exportSession,
+    retryLast,
     loadModels,
     chooseModel,
     loadSessions,
@@ -320,6 +398,8 @@ export const HELP_WEB_TEXT = "Press Ctrl+K for the command list.";
 export const CLEAR_FIRST_TEXT = "Clear the message first, then choose /model";
 /** The notice of /model with a name that no model has. The typed text is never shown. */
 export const NO_MODEL_TEXT = "No such model.";
+/** The notice of /retry and Export while a history read is pending (the read is waited for, not sent again). */
+export const HISTORY_WAIT_TEXT = "Wait for the stored messages to load first.";
 
 /** What a command does. The screen gives these; runSlash decides which one runs. Each is the button's action. */
 export interface SlashDeps {
@@ -343,6 +423,17 @@ export interface SlashDeps {
   cancel(): void;
   askStatus(): void;
   readView(command: "runs" | "cost"): void;
+  /** Start the download of the open session (card 21.20c). */
+  exportSession(): void;
+  /** Send the last user message again. */
+  retry(): void;
+}
+
+/** The notice of a command that needs a session and has none. */
+function noSessionText(name: string): string {
+  if (name === "export") return NO_SESSION_EXPORT_TEXT;
+  if (name === "retry") return NO_RETRY_TEXT;
+  return NO_SESSION_TEXT;
 }
 
 /**
@@ -365,7 +456,7 @@ export function runSlash(name: string, arg: string, deps: SlashDeps): void {
     return;
   }
   if (spec.needsSession === true && !deps.sessionOpen()) {
-    deps.notice(NO_SESSION_TEXT);
+    deps.notice(noSessionText(name));
     return;
   }
   switch (name) {
@@ -405,7 +496,10 @@ export function runSlash(name: string, arg: string, deps: SlashDeps): void {
       deps.readView(name);
       return;
     case "export":
-      deps.notice(EXPORT_TEXT);
+      deps.exportSession();
+      return;
+    case "retry":
+      deps.retry();
       return;
     default:
       deps.notice(UNKNOWN_WEB_TEXT);

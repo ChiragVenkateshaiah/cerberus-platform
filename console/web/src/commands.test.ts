@@ -27,7 +27,9 @@ import {
   type SlashDeps,
   UNKNOWN_WEB_TEXT,
 } from "./commands";
-import { EXPORT_TEXT, QUIT_WEB_TEXT } from "console-client-core";
+import { NO_RETRY_TEXT, NO_SESSION_EXPORT_TEXT, QUIT_WEB_TEXT, TOO_LONG_TO_RETRY, exportName } from "console-client-core";
+import { EXPORT_NAME } from "./download";
+import type { ConsoleSession } from "./session";
 
 const A = "a".repeat(32);
 const B = "b".repeat(32);
@@ -492,6 +494,8 @@ function slashFake(over: { running?: boolean; session?: boolean; models?: Model[
     cancel: () => calls.push("cancel"),
     askStatus: () => calls.push("status"),
     readView: (command) => calls.push(`view ${command}`),
+    exportSession: () => calls.push("export"),
+    retry: () => calls.push("retry"),
   };
   return { deps, calls, notes };
 }
@@ -527,14 +531,34 @@ test("a model name that no model has shows the fixed notice and never the typed 
   expect(fake.notes.join(" ")).not.toContain(typed);
 });
 
-test("help, quit and export show their fixed notices and call nothing", () => {
+test("help and quit show their fixed notices and call nothing", () => {
   const fake = slashFake();
   runSlash("help", "", fake.deps);
   runSlash("quit", "", fake.deps);
-  runSlash("export", "", fake.deps);
   expect(fake.calls).toEqual([]);
-  expect(fake.notes).toEqual([HELP_WEB_TEXT, QUIT_WEB_TEXT, EXPORT_TEXT]);
-  expect(EXPORT_TEXT).toBe("Export arrives in 21.20c");
+  expect(fake.notes).toEqual([HELP_WEB_TEXT, QUIT_WEB_TEXT]);
+});
+
+test("export and retry run their actions, and say no session when none is open", () => {
+  const fake = slashFake();
+  runSlash("export", "", fake.deps);
+  runSlash("retry", "", fake.deps);
+  expect(fake.calls).toEqual(["export", "retry"]);
+  expect(fake.notes).toEqual([]);
+  const none = slashFake({ session: false });
+  runSlash("export", "", none.deps);
+  runSlash("retry", "", none.deps);
+  expect(none.calls).toEqual([]);
+  expect(none.notes).toEqual([NO_SESSION_EXPORT_TEXT, NO_RETRY_TEXT]);
+});
+
+test("export and retry are refused while a turn runs", () => {
+  for (const name of ["export", "retry"]) {
+    const fake = slashFake({ running: true });
+    runSlash(name, "", fake.deps);
+    expect(fake.calls).toEqual([]);
+    expect(fake.notes).toEqual([BUSY_TEXT]);
+  }
 });
 
 test("the session commands are refused while a turn runs", () => {
@@ -563,13 +587,80 @@ test("an unknown name shows the web notice and sends nothing", () => {
   expect(fake.notes).toEqual([UNKNOWN_WEB_TEXT]);
 });
 
-test("export is a notice only: no API is in reach of runSlash, and the store gets the fixed text", () => {
+const GOOD_ID = "0123456789abcdef0123456789abcdef";
+
+/** A store with one open session and one user message in its timeline, and a fake API with a history. */
+function openChat(items: HistoryPage["items"], total = items.length) {
   const store = createConsoleStore();
-  const fake = slashFake();
-  runSlash("export", "", {
-    ...fake.deps,
-    notice: (text) => store.dispatch({ type: "api/error", code: "command", text }),
-  });
-  expect(fake.calls).toEqual([]);
-  expect(store.state.errors.at(-1)?.text).toBe("Export arrives in 21.20c");
+  store.dispatch({ type: "session/opened", id: GOOD_ID, model: "fake-1", turn: 1 });
+  const sent: string[] = [];
+  const api = {
+    async getHistory(sessionId: string, options: { offset?: number; limit?: number } = {}) {
+      const offset = options.offset ?? 0;
+      return {
+        ok: true,
+        session_id: sessionId,
+        model: "fake-1",
+        created: 1,
+        busy: false,
+        offset,
+        total,
+        items: items.slice(offset, offset + (options.limit ?? 50)),
+      } as HistoryPage;
+    },
+  } as unknown as Api;
+  const session = { running: false, send: async (text: string) => void sent.push(text), cancel: async () => {}, setModel: () => {} };
+  const commands = createCommands({ api, store, session: session as unknown as ConsoleSession });
+  return { store, commands, sent, session };
+}
+
+test("the export of an open session is built from the history and named from the id and the clock", async () => {
+  const chat = openChat([
+    { kind: "user", turn: 1, text: "hello" },
+    { kind: "assistant", turn: 1, text: "hi", tool_calls: [{ id: "c", name: "search", arguments: { q: "secret" } }] },
+  ]);
+  const out = await chat.commands.exportSession();
+  expect(out).not.toBeNull();
+  expect(EXPORT_NAME.test(out?.name ?? "")).toBe(true);
+  expect(out?.name).toMatch(/^cerberus-export-01234567-\d{8}T\d{6}Z\.txt$/);
+  expect(out?.text).toContain("you: hello\n");
+  expect(out?.text).toContain("tool call: search\n");
+  expect(out?.text).not.toContain("secret");
+});
+
+test("an export with no session open gives the notice and no file", async () => {
+  const store = createConsoleStore();
+  const api = { getHistory: async () => ({}) } as unknown as Api;
+  const session = { running: false, send: async () => {}, cancel: async () => {}, setModel: () => {} };
+  const commands = createCommands({ api, store, session: session as unknown as ConsoleSession });
+  expect(await commands.exportSession()).toBeNull();
+  expect(store.state.errors.at(-1)?.text).toBe(NO_SESSION_EXPORT_TEXT);
+});
+
+test("retry sends the last message of the timeline once", async () => {
+  const chat = openChat([]);
+  chat.store.dispatch({ type: "turn/submitted", turn: 1, text: "again please", sessionId: GOOD_ID });
+  await chat.commands.retryLast();
+  expect(chat.sent).toEqual(["again please"]);
+});
+
+test("retry reads the history tail of an opened session, and never sends a cut text", async () => {
+  const cut = openChat([{ kind: "user", turn: 1, text: "long\n(truncated)" }]);
+  await cut.commands.retryLast();
+  expect(cut.sent).toEqual([]);
+  expect(cut.store.state.errors.at(-1)?.text).toBe(TOO_LONG_TO_RETRY);
+  const ok = openChat([{ kind: "user", turn: 1, text: "short" }]);
+  await ok.commands.retryLast();
+  expect(ok.sent).toEqual(["short"]);
+});
+
+test("retry with no user message gives the notice and sends nothing", async () => {
+  const chat = openChat([{ kind: "assistant", turn: 1, text: "only", tool_calls: [] }]);
+  await chat.commands.retryLast();
+  expect(chat.sent).toEqual([]);
+  expect(chat.store.state.errors.at(-1)?.text).toBe(NO_RETRY_TEXT);
+});
+
+test("the export name of any session id has the pinned shape", () => {
+  expect(EXPORT_NAME.test(exportName(GOOD_ID, new Date("2026-12-20T14:30:05Z")))).toBe(true);
 });
