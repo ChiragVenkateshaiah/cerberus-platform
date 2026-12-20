@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-20T08:57:31Z",
+  "generated_at": "2026-12-20T11:25:33Z",
   "phases": [
     {
       "number": 0,
@@ -3453,11 +3453,15 @@
           },
           {
             "number": 392,
-            "pending": true
+            "title": "console: collapsible tool blocks with run time and /tools (21.20d)",
+            "date": "2026-12-20",
+            "merge": "ca09c82"
           },
           {
             "number": 393,
-            "pending": true
+            "title": "21.20c: local /export (masked text, no network) and /retry",
+            "date": "2026-12-20",
+            "merge": "ddd730e"
           }
         ],
         "runs": []
@@ -4535,6 +4539,18 @@
       "title": "21.20n-b: per-call latency sidecar for the triage run (before the E1 freeze)",
       "date": "2026-12-20",
       "merge": "f8ea220"
+    },
+    {
+      "number": 392,
+      "title": "console: collapsible tool blocks with run time and /tools (21.20d)",
+      "date": "2026-12-20",
+      "merge": "ca09c82"
+    },
+    {
+      "number": 393,
+      "title": "21.20c: local /export (masked text, no network) and /retry",
+      "date": "2026-12-20",
+      "merge": "ddd730e"
     }
   ]
 }

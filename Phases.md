@@ -816,7 +816,7 @@ hours._
       The step stays open until every sub-step is done. The owner's answers of 2026-12-19 are in the plan.
       - 21.20a Session list: filter, search, title, `--last`, model in the status line (done 2026-12-20, #385)
       - 21.20b Command palette on web (Ctrl+K), argument hints, `/export` stub (done 2026-12-20, #387)
-      - 21.20c Local masked `/export` (text, no network) and retry the last turn (in PR #393, open; green, conflicting with main, being resolved)
+      - 21.20c Local masked `/export` (text, no network) and retry the last turn (done 2026-12-20, #393; the TUI export file write is its own commit e025f7e)
       - 21.20d Collapsible tool blocks with arguments and run time (done 2026-12-20, #392)
       - 21.20e Config file `~/.cerberus/console.json` and two themes, TUI and web (planned)
       - 21.20f Evidence refs `@run:<id>`, resolved to one recorded aggregate row (planned; ADR and Opus security pass)
