@@ -39,5 +39,7 @@
  "",
  "\u05d0\u05d1 rtl",
  "\u2066iso\u2069",
- "zero\u200bwidth\u200d"
+ "zero\u200bwidth\u200d",
+ "\u001b[31mtool\u001b[0m \u202eargs\u202c \u200bzero <img src=x onerror=alert(1)>",
+ "\u001b]52;c;SGVsbG8=\u0007 key\u2066\u2069 <img src=x onerror=alert(1)>"
 ]

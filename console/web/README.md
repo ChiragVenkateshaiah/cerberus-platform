@@ -100,10 +100,19 @@ here, with the reason. The web has no DOM test library, so component tests are P
 - A typed message is never replaced. `/model` from the palette goes into the draft only when the draft is empty or holds a command. Otherwise the draft stays and the notice says "Clear the message first, then choose /model".
 - After a command that opens a confirm (Delete, Status), the confirm returns the focus to the Commands button when it closes.
 - A lone `/` and Enter opens the palette. This is the accepted choice (card 21.20b).
-- A draft that starts with `/` is a command on submit. It is never sent as a message. An unknown command keeps its text in the draft and shows "Unknown command. Press Ctrl+K to see the commands."; the text is not echoed. Commands: `model`, `sessions`, `new`, `delete`, `cancel`, `help`, `quit`, `status`, `runs`, `cost`, `export`. `/export` shows "Export arrives in 21.20c" and does nothing else. `/quit` shows "Quit is for the terminal client.".
+- A draft that starts with `/` is a command on submit. It is never sent as a message. An unknown command keeps its text in the draft and shows "Unknown command. Press Ctrl+K to see the commands."; the text is not echoed. Commands: `model`, `sessions`, `new`, `delete`, `cancel`, `help`, `quit`, `status`, `runs`, `cost`, `tools`, `export`. `/tools` opens or folds every tool block (21.20d). `/export` shows "Export arrives in 21.20c" and does nothing else. `/quit` shows "Quit is for the terminal client.".
 - The web console can no longer send a message that starts with `/`, also after leading spaces. The terminal client has the same rule.
 - The palette makes no request. The source scan and the Trusted Types rules hold for it.
 - CI tests Chromium only. Ctrl+K is not checked in Firefox or Safari, where the browser may use the shortcut first. The toolbar button is the fallback there.
+
+## Tool blocks (21.20d)
+
+- Each tool call and its result form one block. The header is a button (`aria-expanded`, `aria-controls`) that reads "Tool NAME ok seen in 12 ms", "Tool NAME failed ..." or "Tool NAME running". The name is cut at 40 characters.
+- A failed block opens by default. An ok block folds by default. Enter and Space open or fold it, and the focus stays on the header. Tab moves from one header to the next.
+- An open block shows the arguments, then the result. The result keeps its 16 KB and line limits.
+- The time is the gap this client saw between the call event and its result event. It is not server latency (that is 21.20n). A result with no seen call shows "time n/a".
+- `/tools` opens every block when any is folded, and folds them all otherwise. It clears the single choices.
+- Every text in a block goes through the safe text component. The header text is bounded.
 
 ## Known gaps
 

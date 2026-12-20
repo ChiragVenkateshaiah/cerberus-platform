@@ -28,6 +28,17 @@ for (const viewport of VIEWPORTS) {
       expect(await blockingViolations(page)).toEqual([]);
     });
 
+    test("chat view with the tool blocks open has no serious or critical violation", async ({ page }) => {
+      await connect(page);
+      await newSessionWithTurn(page, "axe tools");
+      // /tools opens every tool block (card 21.20d), so the open body is scanned too.
+      const draft = page.getByLabel("Message", { exact: true });
+      await draft.pressSequentially("/tools");
+      await draft.press("Enter");
+      await expect(page.getByRole("log", { name: "Timeline" }).getByRole("button", { name: /^Tool / }).first()).toHaveAttribute("aria-expanded", "true");
+      expect(await blockingViolations(page)).toEqual([]);
+    });
+
     test("delete confirm open has no serious or critical violation", async ({ page }) => {
       await connect(page);
       await newSessionWithTurn(page, "axe delete");
