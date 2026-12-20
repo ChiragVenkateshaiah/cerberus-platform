@@ -207,7 +207,7 @@ describe("slash menu", () => {
     try {
       await command(setup, "/");
       setup.mockInput.pressKey("END");
-      expect(await frameOf(setup)).toContain("> /retry");
+      expect(await frameOf(setup)).toContain("> /theme <name>");
       setup.mockInput.pressKey("HOME");
       expect(await frameOf(setup)).toContain("> /model");
     } finally {
@@ -1582,6 +1582,7 @@ describe("registry", () => {
       "/tools  open or fold every tool block",
       "/export  save this session as text",
       "/retry  send the last turn again",
+      "/theme <name>  choose the colour theme, dark or light",
     ]);
     expect(HELP_BODY.split("\n").slice(2)).toEqual(COMMAND_SPECS.map((spec) => commandLine(spec)));
   });

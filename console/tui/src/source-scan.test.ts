@@ -27,8 +27,8 @@ const TITLE_RULE = /\b(?:bottomTitle|title)=(?!"[^"{}]*"|'[^'{}]*'|\{"[^"{}]*"\}
 const GLOBAL_RULES: { rule: string; re: RegExp }[] = [
   { rule: "setTerminalTitle", re: /setTerminalTitle/ },
   { rule: "copyToClipboard", re: /copyToClipboard/ },
-  // "console.token" is the token file name (ADR 0039 D3), not a call.
-  { rule: "console.", re: /\bconsole\.(?!token\b)/ },
+  // "console.token" is the token file name (ADR 0039 D3) and "console.json" the settings file (card 21.20e): names, not calls.
+  { rule: "console.", re: /\bconsole\.(?!token\b|json\b)/ },
   { rule: "non-ASCII byte", re: /[^\x00-\x7f]/ },
   { rule: "TextRenderable", re: /\bTextRenderable\b/ },
   { rule: "process.stdout.write", re: /process\.stdout\.write\b/ },
