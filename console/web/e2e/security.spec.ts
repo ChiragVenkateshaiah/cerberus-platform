@@ -106,9 +106,9 @@ test("the Investigator stays connected: it is hidden on other screens and shown 
   await connect(page);
   await nav(page).getByRole("button", { name: "Security" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Security checks" })).toBeVisible();
-  await expect(page.getByLabel("Message")).toBeHidden();
+  await expect(page.getByLabel("Message", { exact: true })).toBeHidden();
   await nav(page).getByRole("button", { name: "Investigator" }).click();
-  await expect(page.getByLabel("Message")).toBeVisible();
+  await expect(page.getByLabel("Message", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Connect" })).toBeHidden();
   await expectAxeClean(page);
 });
@@ -116,7 +116,7 @@ test("the Investigator stays connected: it is hidden on other screens and shown 
 test("the chat fits under the header at 390 wide, with no sideways scroll", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await connect(page);
-  const box = await page.getByLabel("Message").boundingBox();
+  const box = await page.getByLabel("Message", { exact: true }).boundingBox();
   const viewport = page.viewportSize();
   expect(box).not.toBeNull();
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(viewport?.height ?? 0);
@@ -126,7 +126,7 @@ test("the chat fits under the header at 390 wide, with no sideways scroll", asyn
 test("the chat fits under the header at 1280 by 800, with no sideways scroll", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await connect(page);
-  const box = await page.getByLabel("Message").boundingBox();
+  const box = await page.getByLabel("Message", { exact: true }).boundingBox();
   expect(box).not.toBeNull();
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(800);
   await noSidewaysScroll(page);

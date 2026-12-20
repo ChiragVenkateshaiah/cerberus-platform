@@ -61,6 +61,14 @@ async function highlightedId(page: Page): Promise<string | null> {
 }
 
 /**
+ * Waits until keyboard focus is on an option of the open model list. The list opens with its focus on the
+ * listbox and then moves it to an option, so the keys of a case are sent only after that move.
+ */
+async function optionHasFocus(page: Page): Promise<void> {
+  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("role"))).toBe("option");
+}
+
+/**
  * Holds the reply of the Runs read until the returned function is called. The reply is the mock text,
  * so no AWS call is made. Used by the cases where a late reply meets another layer or an Escape.
  */
@@ -359,6 +367,7 @@ test.describe("model select", () => {
   test("open: Enter on the trigger opens the list with its options", async ({ page }) => {
     await trigger(page).focus();
     await page.keyboard.press("Enter");
+    await optionHasFocus(page);
     await expect(page.getByRole("option", { name: /Second model/ })).toBeVisible();
     await expect(page.getByRole("option", { name: /Third model/ })).toBeVisible();
   });
@@ -366,6 +375,7 @@ test.describe("model select", () => {
   test("ArrowUp and ArrowDown move through the models and stop at both ends", async ({ page }) => {
     await trigger(page).focus();
     await page.keyboard.press("Enter");
+    await optionHasFocus(page);
     const options = page.getByRole("option");
     const count = await options.count();
     expect(count).toBeGreaterThanOrEqual(3);
@@ -382,6 +392,7 @@ test.describe("model select", () => {
   test("Home and End jump to the first and the last model", async ({ page }) => {
     await trigger(page).focus();
     await page.keyboard.press("Enter");
+    await optionHasFocus(page);
     const last = await page.getByRole("option").last().getAttribute("id");
     const first = await page.getByRole("option").first().getAttribute("id");
     await expect.poll(() => highlightedId(page)).toBe(first);
@@ -394,6 +405,7 @@ test.describe("model select", () => {
   test("Enter chooses the marked model, closes the list, and shows its label", async ({ page }) => {
     await trigger(page).focus();
     await page.keyboard.press("Enter");
+    await optionHasFocus(page);
     // The list takes the keys once it has the highlight; wait for it before the first key.
     const first = await page.getByRole("option").first().getAttribute("id");
     await expect.poll(() => highlightedId(page)).toBe(first);
@@ -410,6 +422,7 @@ test.describe("model select", () => {
     const before = await trigger(page).textContent();
     await trigger(page).focus();
     await page.keyboard.press("Enter");
+    await optionHasFocus(page);
     const first = await page.getByRole("option").first().getAttribute("id");
     await expect.poll(() => highlightedId(page)).toBe(first);
     await page.keyboard.press("End");
@@ -863,6 +876,7 @@ test("a hostile model list shows ? for each control character, and no markup", a
   const trigger = page.getByRole("button", { name: /^Model/ });
   await trigger.focus();
   await page.keyboard.press("Enter");
+  await optionHasFocus(page);
   await expect(page.getByRole("option").first()).toContainText("one ?[31mred");
   const firstOption = await page.getByRole("option").first().getAttribute("id");
   await expect.poll(() => highlightedId(page)).toBe(firstOption);
@@ -892,6 +906,7 @@ test("a model id with markup is never a selector: the choice shows and no elemen
   const trigger = page.getByRole("button", { name: /^Model/ });
   await trigger.focus();
   await page.keyboard.press("Enter");
+  await optionHasFocus(page);
   await expect(page.getByRole("option", { name: /Hostile id/ })).toBeVisible();
   const firstId = await page.getByRole("option").first().getAttribute("id");
   await expect.poll(() => highlightedId(page)).toBe(firstId);

@@ -78,7 +78,7 @@ for (const scheme of ["light", "dark"] as const) {
       await newSessionWithTurn(page, "theme check");
       expect(await schemeIs(page, scheme)).toBe(true);
       await expect(page.getByRole("log", { name: "Timeline" })).toContainText(FAKE_REPLY);
-      await expect(page.getByLabel("Message")).toBeVisible();
+      await expect(page.getByLabel("Message", { exact: true })).toBeVisible();
       const newSession = page.getByRole("button", { name: "New session", exact: true });
       await expect(newSession).toBeVisible();
       await focusByKeyboard(page, newSession);
