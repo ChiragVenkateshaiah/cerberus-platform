@@ -8,23 +8,7 @@ pointer._
 
 ## Current phase
 
-**As of 2026-12-19:** Phase 17 is complete. Phase 18 (engagement E1) is in progress: the
-build is merged, the customer root is applied in `ca-central-1` (run id `e1-sealed-001`), and the
-18.6 steps (upload, load, silver, gold, data quality, reconcile) have run live. The residency check
-needed two fixes (#340). Its re-run, the fraud API k6 test (18.7), the triage dev run and live eval
-(18.8, 18.9) and the teardown are the owner's open steps (target about 2026-12-20). Offline drafts
-of the four E1 reports (18.10) are merged, with 37 `[[LIVE: ...]]` placeholders and a guard.
-Phase 19: stage 1 is live; 19.3 waits for the owner's install test. Phase 20: ADR 0036 and the
-source cards are merged; the employment-agreement check is still pending. **Phase 21 is the
-active build.** The Solid web client (`console/web`: chat, replay, runs and security screens,
-Kobalte dialogs, Trusted Types, about 260 browser tests, now in CI) and the terminal client
-(`make tui`) are merged and run on the fake model only. The React app was retired in 21.19
-(`console/app` deleted), and the container image builds the Solid client (211.7 MB, accepted by the
-owner). 21.17 and 21.18 are built but not ticked: they wait for the owner's look at `make app-web`.
-A report-only CodeQL and pip-audit workflow is merged (#308). Waiting for the owner's merge: #365
-(Actions bump pinned by SHA) and #366 (the threat model, rewritten from the current code, with a
-guard in `make verify`). 42 ADRs exist; 0034 is Proposed, the rest are Accepted. See
-[Phases.md](Phases.md) for the checklist.
+**As of 2026-12-20:** Phase 17 is complete. Phase 18 (engagement E1) is in progress. The build is merged, and the customer root is applied in `ca-central-1` (run id `e1-sealed-001`). The 18.6 steps (upload, load, silver, gold, data quality, reconcile) have run live. On 2026-12-19 ADR 0032 gained an amendment (Accepted): Bedrock calls use `ca-central-1` first, and `us-east-1` only with a recorded reason. The first live triage dev run from `ca-central-1` was refused with `ValidationException: Operation not allowed` (0 calls, $0 settled); its cause is not confirmed. The fraud API k6 test (18.7), the triage dev run and live eval (18.8, 18.9) and the teardown are the owner's open steps. The offline drafts of the four E1 reports (18.10) wait for the live numbers. Phase 19: stage 1 is live; 19.3 waits for the owner's install test. Phase 20: ADR 0036 and the source cards are merged; the employment-agreement check is still pending. **Phase 21 is the active build.** The Solid web client (`console/web`) and the terminal client (`make tui`) are merged and run on the fake model only. The React app was retired in 21.19. 21.17 and 21.18 are built but not ticked: a review pack was delivered on 2026-12-20, and the owner's look at `make app-web` is pending. The parity steps 21.20a (session list, search, title, `--last`) and 21.20b (command palette on Ctrl+K) are merged; 21.20c and 21.20d are in open PRs. ADR 0043 (Proposed) sets the feature scope. The threat model has tests for rows 7, 10, 21 and 27 (#375), the console accepts only the literal 127.0.0.1 (#380), and the security snapshot has a bun-audit row (#381). 43 ADRs exist on main; 0034 and 0043 are Proposed, the rest are Accepted. See [Phases.md](Phases.md) for the checklist.
 
 **Phases 1–8 are all ✅ complete.** Phases 1–7 close the original roadmap;
 Phase 8 was added 2026-10-06 (see [Phases.md](Phases.md) for the subtask
@@ -265,46 +249,25 @@ numbers.
 
 Run `git fetch && git switch main && git pull` first; check `gh pr list`.
 
-1. **Owner terminal steps (E1-Core target about 2026-12-20).** Use tmux for long runs. Send back
-   counts, errors, ids and prices only: no account ids, no ARNs, no transcripts. Mask 12-digit numbers
-   (`sed -u -E 's/[0-9]{12}/<account>/g'`). Done already: the E1 policy paste, the budget at $40, the
-   sealed data, `make customer-apply`, and the 18.6 steps up to reconcile.
-   1. `make rtr-residency` from `main` (it has the #340 fix). Send the exit code and counts.
-   2. **18.7:** `docs/engagements/e1-rtr/o3-fraud-api-runbook.md`: `make fraud-package`, apply, then
-      `make fraud-k6-warm` and `make fraud-k6-cold` (each needs `API_URL` and `CONFIRM=yes`). Skip
-      runbook step h (destroy).
-   3. **18.8:** `make triage-tools-check` (`RUN_ID`, `FROM`, `TO`), then `make triage-dev-run` (dry run,
-      2-window smoke, 8 windows capped by `MAX_USD` 0.30), then `make triage-dev-report`. Optional
-      Ergo row: set `TF_VAR_ergo_inference_profile_id=us.amazon.ergo-1.0`,
-      `TF_VAR_ergo_source_region=us-east-1` and
-      `TF_VAR_ergo_routed_regions='["us-east-1","us-east-2","us-west-1","us-west-2"]'`, run
-      `make customer-plan`, read it, then apply. Ergo has no Canadian route: say so in the report.
-   4. **18.9:** live eval on 30 incidents, then `make customer-destroy` and `make customer-check`.
-      Activate the `engagement` cost-allocation tag in Billing (root; about a day after the apply).
-   5. **Look at `make app-web`** and tell the agent "tick 21.17 and 21.18", or what looks wrong.
-   6. **19.3 install test** (desktop, phone, offline, `curl -sI` of `sw.js` and the manifest), then
-      tick 19.3.
-   7. **Housekeeping:** `bun upgrade` (the shell has 1.4.4, the repo pins 1.4.5); `git pull` in the
-      main checkout (its `observability/launch/ledger.jsonl` has an uncommitted E1 line: keep it);
-      check branch protection for the removed check names `console-app` and `console-app-e2e`.
+1. **Owner steps at the workstation, in this order.** Use tmux for long runs. Send back counts, errors, ids and prices only: no account ids, no ARNs, no transcripts. Mask 12-digit numbers (`sed -u -E 's/[0-9]{12}/<account>/g'`).
+   1. Mark #390, #391, #392 and #393 ready for review. Merge #390, #391 and #392. Merge #393 after Q1 (see Notes / blockers).
+   2. Accept ADR 0043 (Proposed, on main) and ADR 0044 (Proposed, in #391).
+   3. Look at `make app-web`, then tell the agent "tick 21.17 and 21.18", or say what looks wrong.
+   4. In the root console, check the Service Quotas for Haiku 4.5 in `ca-central-1`. This check is pending.
+   5. Bedrock path (ADR 0032 amendment, 2026-12-19): run `make customer-plan` with `TF_VAR_bedrock_source_region=us-east-1`, the routed Regions `us-east-1`, `us-east-2` and `us-west-2`, `TF_VAR_inference_profile_id` and `TF_VAR_alert_email`. Read the plan: only the two Bedrock statements may change. Then run `make customer-apply` and one smoke call.
+   6. Residency re-run and 18.7: `make rtr-residency` from `main`, then the steps in `docs/engagements/e1-rtr/o3-fraud-api-runbook.md` (`make fraud-package`, apply, `make fraud-k6-warm` and `make fraud-k6-cold`, each with `API_URL` and `CONFIRM=yes`). Skip runbook step h.
+   7. 18.8 and 18.9: run the triage dev run with `LIVE=1`, then the report, then the freeze (`agents/triage/FROZEN.json` is still a draft; `freeze_hash` `sha256:da471288797c...`), then the live eval on 30 incidents, then `make customer-destroy` and `make customer-check`.
+   8. Housekeeping: `bun upgrade` (the repo pins 1.5.0); `git pull` in the main checkout (keep its `observability/launch/ledger.jsonl` E1 line); check branch protection for the removed check names `console-app` and `console-app-e2e`.
 2. **Agent work, next first:**
-   - Merge #365 and #366 when the owner says so. Close Dependabot #358 (it overlaps #365). #363
-     (TypeScript 6.0.3 to 7.0.2, a major bump) needs a check against our build before any merge.
-     #354, #299 and #364 may be stale: check each against `main`.
-   - After the E1 numbers come back: fill the 37 `[[LIVE: ...]]` placeholders in the four drafts
-     (`make e1-drafts-check` must print ok), write 18.11 (Well-Architected ADR via `/decision`),
-     then tick 18.x as the evidence allows.
-   - Open rows of the threat model (`docs/security/console-threat-model.md`, after #366): 16 are
-     partly or open and none is fixed yet; each is a small PR.
-   - A bun-audit tool for the security snapshot (the `npm-audit` row reads `ran:false`).
-   - **Fine-tuning towards OpenCode's functionality** (owner, 2026-12-15): no step is planned yet. Ask
-     the owner for a list after the look at `make app-web`.
-   - **Before any real model call:** the employment-agreement check (owner), 20.2 `cerberus_core`
-     (also the wider masking: AWS key ids, `token=` text, passwords, emails), an adapter timeout
-     (21.11e), the role PR (owner applies). Developer mode (21.16) does not wait for the E1 report;
-     its cap is $1 for December, already approved.
+   - After the owner merges the parity PRs: plan 21.20e, a config file `~/.cerberus/console.json` and two themes (TUI and web), with a fix for the "turns" plural.
+   - 21.20n run view: a server route `GET /api/inv/sessions/{id}/run` that returns aggregates only, then the view.
+   - The web e2e follow-up: a free port and a unique home per run. The e2e uses a fixed port 8792 and a `/tmp` home, so two concurrent local runs clash.
+   - Open rows of the threat model (`docs/security/console-threat-model.md`): each is a small PR.
+   - After the E1 numbers return: fill the 37 `[[LIVE: ...]]` placeholders in the four drafts (`make e1-drafts-check` must print ok), write 18.11 (Well-Architected ADR via `/decision`), then tick 18.x as the evidence allows. The 18.10 placeholders follow E1.
+   - ADR 0044 stage 0 (license and supply-chain review, $0) may run before the E1 report, after that week's E1 owner steps. Stage 1 waits for the E1 live report and a dated money OK.
+   - Before any real model call: the employment-agreement check (owner), 20.2 `cerberus_core` (also the wider masking), an adapter timeout (21.11e), and the role PR (owner applies). Developer mode (21.16) does not wait for the E1 report; its cap is $1 for December, already approved.
    - Gated as before: 19.2, 20.2, 21.11e and 21.11f, and ADR 0034. #236, #237 and #239 stay parked.
-3. **Decisions already taken (do not reopen):** Model split from 2026-12-13: Haiku writes
+3. **Decisions already taken (do not reopen).** Owner, 2026-12-19 and 2026-12-20: US inference fallback only if Canada is unavailable, and keep building (ADR 0032 amendment). OpenCode-class features are our own code, from ideas only, scoped to the incident investigator later (ADR 0043, Proposed; the @opencode/ui allowance of ADR 0040 D2 is withdrawn, reversible at acceptance). The `generic` scope stays local. No gated function gets a decision record before 21.20a to 21.20k are done. Phase B starts under ADR 0041 D6. ADR 0044 defaults: a $0.50 spike cap with its own dated money OK; the investigator going live is not a trigger. Earlier decisions: model split from 2026-12-13: Haiku writes
    code and runs git, Sonnet tests and reviews, Opus only plans decisions. Keep Haiku
    tasks small. SkyWatch publishes Friday 2026-12-18 (owner); the Cerberus console post waits for
    the new console (its draft needs a rewrite; the 12-18 article still cites `console/app` paths); the review story stays on 2026-12-22.
@@ -4009,8 +3972,19 @@ AWS change was applied: #292 is merged and not applied._
 
 ## Notes / blockers
 
-- **Pending merges and checks (2026-12-19).** #365 and #366 are open with CI green and wait for the
-  owner's merge. The 21.17 and 21.18 ticks wait for the owner's look. Check that branch protection does
+- **Open PRs (2026-12-20; #390 to #393 are draft, green).** #390 launch signal tests race fix (CI green; review APPROVE). #391 ADR 0044 agent runtime, Proposed: no framework now, Strands Agents SDK first when triggered, a spike after the E1 report (CI green; review APPROVE). #392 21.20d collapsible tool blocks (20 of 20 green). #393 21.20c local masked `/export` and `/retry` (CI running). Older open PRs, not for this step: #367 and #364 (Dependabot group bumps), #239, #237 and #236 (parked lineage and API Gateway work).
+- **Q1 on #393 (open):** is the TUI's own export file the gated "file write" of ADR 0043 D3? Default: not gated; the TUI file write is its own commit.
+- **Blocker: the first live triage dev run is refused (2026-12-19; still open).** Converse from `ca-central-1` returned `ValidationException: Operation not allowed`, with 0 calls and $0 settled. The cause is not confirmed; it is probably an account quota or entitlement. The root-console Service Quotas check for Haiku 4.5 in `ca-central-1` is pending. `cerberus-admin` cannot read Service Quotas. The ADR 0032 amendment records the refusal.
+- **E1 dev set:** `e1-dev-001` is loaded. Its pipeline passed (dbt PASS=14; data quality 12 checks, 0 failed). The five triage tools passed live on Athena.
+- **Findings (2026-12-20):**
+  - The five launch signal tests failed under load: a race in the stub (the trap was set after the marker). #390 fixes it.
+  - The web e2e shares a fixed port (8792) and a `/tmp` home, so two concurrent local runs clash. Follow-up: a free port and a unique home per run.
+  - `test_rtr_tools.py` run together with the `triage_*` tests fails 41 tests on clean `main`. This order dependence is pre-existing.
+  - `make verify` takes about 6 minutes when run alone. It holds a lock now (#383).
+  - CI has no launch-tests job.
+- **Settled 2026-12-20: 21.20 rows in Phases.md.** The earlier note (ADR 0043 plan and `docs/adr-status.md`) said no 21.20 rows until ADR 0043 is accepted. The owner asked for the steps to be tracked while ADR 0043 is Proposed. They are listed open (21.20 unticked), and `docs/adr-status.md` has a dated update line. The ADR text was not edited. The landing builder parses the rows (`make verify`).
+- **Settled 2026-12-20: ADR 0044 stage timing.** Stage 0 (license and supply-chain review, $0) may run before the E1 report, after that week's E1 owner steps. Stage 1 runs only after the E1 live report and a dated money OK.
+- **Checks and ticks (2026-12-19; #365 and #366 merged that day).** The 21.17 and 21.18 ticks wait for the owner's look. Check that branch protection does
   not require the removed checks `console-app` and `console-app-e2e`. The ADR 0032 D7 "tests in CI"
   condition is met only since the `web-e2e` job (#350).
 - **Employment-agreement check (ADR 0031 D3), owner step, open (noted 2026-12-09).**
@@ -4483,6 +4457,21 @@ AWS change was applied: #292 is merged and not applied._
   designed guard): re-run it after the last merge. A background-job session cannot run git outside its
   own worktree, so `/end-day` there uses a branch in that worktree.
 - **Left open:** see Next up. The late-cancel and hung-model-call gaps of 2026-12-14 are unchanged.
+
+
+### 2026-12-20
+
+- **Merged on `main` on 2026-12-19 and 2026-12-20:**
+  - Threat model and console safety: tests for threat-model rows 7, 10, 21 and 27 (#375); the console accepts only the literal `127.0.0.1` (#380); a bun-audit row in the security snapshot, counts only, replacing npm-audit (#381); the rewritten threat model and its guard (#366, merged 2026-12-19).
+  - Infrastructure and inference Region: the customer root tightens its Region validations and documents the US fallback (#377); the residency check reads the declared inference Region (#379); the Bedrock source Region and the Canada-first rule with a US fallback, as a dated ADR 0032 amendment (#378, owner answer 2026-12-19).
+  - Triage run: a recorded count and the E1 triage role as the default (#372); the reason a window stopped, with its AWS error code (#373); an opt-in masked AWS message for Bedrock errors (#374); the per-call latency sidecar, with `FROZEN.json` still a draft (#389).
+  - Tooling and CI: `make verify` takes a lock, prints step timing and fails on a silent skip (#383); a public-safe root `CLAUDE.md` and a check for it (#384); the web e2e keyboard fix, with an exact Message label (#388); TypeScript 7.0.2 (#370), Bun 1.5.0 (#371), and the Actions pins by SHA (#365).
+  - Console parity (21.20): ADR 0043 (Proposed) sets the scope and the clean-room rule (#382); the parity plan and its gap table (#376), with 21.20n added (#386); the session list, search, title and `--last` (21.20a, #385); the command palette on Ctrl+K and a shared command registry (21.20b, #387).
+  - Also merged in the same window: `make customer-env` exports the bucket names and the API URL as export lines (#369), and the 2026-12-19 end-of-day record (#368).
+- **Decisions (owner, 2026-12-19 and 2026-12-20):** see Next up, item 3. The main points are the Canada-first Bedrock rule with a US fallback, our own code for the OpenCode-class features (ideas only), and no decision record for a gated function before 21.20a to 21.20k are done.
+- **Phases.md:** 21.20 is added as an open step with its sub-steps. 21.20a and 21.20b are done; 21.20c and 21.20d are in open PRs; 21.20e to 21.20n are planned. Nothing else changed status. 21.17 and 21.18 stay unticked; their review pack was delivered on 2026-12-20.
+- **Live run (owner side):** the first triage dev run from `ca-central-1` was refused. The refusal and the open questions are in Notes / blockers.
+- **Left open:** see Next up and Notes / blockers.
 
 ---
 

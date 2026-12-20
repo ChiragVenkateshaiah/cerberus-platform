@@ -555,6 +555,8 @@ says. The main session merges it when CI is green.
 
 Not Accepted. The owner decides acceptance. No 21.20 row is added to Phases.md until then.
 
+Update 2026-12-20: the owner asked for the 21.20 steps to be tracked in Phases.md while ADR 0043 is still Proposed; they are listed open (21.20 unticked). The landing builder parses them (make verify).
+
 | Claim | Evidence | State |
 |---|---|---|
 | Owner goal: open-source features first, clean-room, then the Cerberus investigator | owner prompt of 2026-12-19, relayed by the main session; quoted in ADR 0043 | recorded |

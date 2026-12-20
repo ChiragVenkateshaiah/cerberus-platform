@@ -798,18 +798,36 @@ hours._
 - [x] 21.15 Terminal client `make tui`: timeline, input, status, AWS view, hostile-data tests (12 h; ADR 0041)
       Done only with keyboard tests for each dialog, menu and list (ADR 0041 D5).
       Done 2026-12-15 (#335, #336, #337), on the fake model only. The owner accepted the look on
-      2026-12-15 and wants fine-tuning towards OpenCode's functionality; planned as 21.20 (ADR 0043, Proposed; plan in PR #376).
+      2026-12-15 and wants fine-tuning towards OpenCode's functionality; planned as 21.20 (ADR 0043, Proposed; plan in docs/plans/2026-12-19-console-opencode-parity.md).
 - [ ] 21.16 Developer mode: role-enable PR (owner applies; Sonnet security review) and adapter (2 + 5 h; ADR 0041)
       Gated: the employment-agreement check, 20.2, 21.11b and the money OK; not the E1 report (owner, 2026-12-13).
 - [ ] 21.17 Solid web: our own timeline and components (25 h; ADR 0040)
       Kobalte for dialogs, menus and lists; each is done only with its keyboard tests (ADR 0040 D2).
-      Built and merged; waiting for the owner's look at make app-web before the tick.
+      Built and merged; waiting for the owner's look at make app-web before the tick. A review pack was delivered 2026-12-20.
 - [ ] 21.18 Solid web: rebuild the replay, runs and security screens with their tests (12 h; ADR 0040)
-      Built and merged; waiting for the owner's look at make app-web before the tick.
+      Built and merged; waiting for the owner's look at make app-web before the tick. A review pack was delivered 2026-12-20.
 - [x] 21.19 Retire the React app after parity and switch the image to the Solid build (3 h; ADR 0040)
       Done 2026-12-17: PRs #351 and #352, and PR C (`console/app` deleted; the image builds `console/web`).
       The owner accepted the 211.7 MB image (#356). Leftovers, with reasons, are in `console/web/README.md`:
       the npm-audit row of the security snapshot, the PR #312 threat-model paths, and the LinkedIn article paths.
+
+- [ ] 21.20 Console parity with open-source coding-agent consoles, as our own code (ADR 0043, Proposed; plan in docs/plans/2026-12-19-console-opencode-parity.md)
+      Added 2026-12-20. Ideas only, no copied code, text or names (ADR 0043 D2); each PR records its idea source. Fake model only; no real-model call.
+      The step stays open until every sub-step is done. The owner's answers of 2026-12-19 are in the plan.
+      - 21.20a Session list: filter, search, title, `--last`, model in the status line (done 2026-12-20, #385)
+      - 21.20b Command palette on web (Ctrl+K), argument hints, `/export` stub (done 2026-12-20, #387)
+      - 21.20c Local masked `/export` (text, no network) and retry the last turn (in PR #393, open)
+      - 21.20d Collapsible tool blocks with arguments and run time (in PR #392, open)
+      - 21.20e Config file `~/.cerberus/console.json` and two themes, TUI and web (planned)
+      - 21.20f Evidence refs `@run:<id>`, resolved to one recorded aggregate row (planned; ADR and Opus security pass)
+      - 21.20g Generic ask-first for any live read, default No (planned)
+      - 21.20h API doc and example client from `openapi.json` (planned)
+      - 21.20i Keymap file (planned)
+      - 21.20j Run compare view, a diff of two recorded runs (planned)
+      - 21.20k Tabs for several sessions (planned)
+      - 21.20l Prompt modes "triage" and "explain", and `/btw` (planned; gated: needs an eval per mode)
+      - 21.20m House rules file (planned; gated: needs an ADR and an Opus decision)
+      - 21.20n Local run view: a read-only timeline of one recorded run or session, with per-call latency (planned; 21.20n-b, the triage latency sidecar, merged in #389)
 
 ---
 
