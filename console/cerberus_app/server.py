@@ -35,6 +35,7 @@ The nonce, and the use of `style-src 'nonce-...'`, exist only here. The public e
 """
 
 import argparse
+import contextlib
 import json
 import logging
 import os
@@ -155,7 +156,8 @@ class Guard:
             except Exception as exc:  # BaseException (cancel, shutdown) still passes
                 log.warning("request failed after the handler: %s", type(exc).__name__)
                 if not started:  # a stream that failed after its start keeps the sent status
-                    await self._refuse(500, UNAVAILABLE, send_with_headers)
+                    with contextlib.suppress(Exception):  # the client is gone: no second traceback
+                        await self._refuse(500, UNAVAILABLE, send_with_headers)
 
     @staticmethod
     async def _refuse(status: int, body: dict, send):
