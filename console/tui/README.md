@@ -54,6 +54,7 @@ Type `/` and press Enter to open the command menu.
 | `/status` | live AWS status. A confirm asks "Live read, costs cents. Run?" (default No) |
 | `/runs` | recorded AWS runs |
 | `/cost` | recorded AWS cost |
+| `/tools` | open or fold every tool block. A failed block opens by default and an ok block folds. The header shows the name, the status and "seen in 12 ms" (the time this client saw) |
 | `/export` | a stub until 21.20c: it shows "Export arrives in 21.20c" and writes nothing |
 
 `/sessions`, `/new` and `/delete` do not run during a turn. The client shows a fixed text instead.
