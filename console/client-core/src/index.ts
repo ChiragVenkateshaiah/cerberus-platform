@@ -10,7 +10,7 @@ export { COMMAND_SPECS, commandLine, commandSpec, filterCommands, isBlockedWhile
 export type { CommandSpec } from "./commands";
 export { EXPORT_CUT_PREFIX, EXPORT_END, EXPORT_MAX_BYTES, EXPORT_MAX_PAGES, EXPORT_PAGE, EXPORT_TITLE, exportLines, exportName, exportText, fetchAllHistory, lastUserFromHistory, maskExport, NO_SESSION_EXPORT_TEXT } from "./export";
 export type { ExportMeta, HistoryItem, HistoryRead, SessionExport } from "./export";
-export { isServerCut, lastUserText, NO_RETRY_TEXT, TOO_LONG_TO_RETRY } from "./retry";
+export { isServerCut, lastUserText, NO_RETRY_TEXT, SENT_STORED_TEXT, TOO_LONG_TO_RETRY } from "./retry";
 export { filterSessions, MAX_QUERY, MAX_RESULTS, NO_MESSAGE, normaliseQuery, sessionLine, sessionTitle, TITLE_CHARS } from "./sessions";
 export { MAX_BYTES, SseParser } from "./sse";
 export type { SseItem } from "./sse";

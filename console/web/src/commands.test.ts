@@ -27,7 +27,7 @@ import {
   type SlashDeps,
   UNKNOWN_WEB_TEXT,
 } from "./commands";
-import { NO_RETRY_TEXT, NO_SESSION_EXPORT_TEXT, QUIT_WEB_TEXT, TOO_LONG_TO_RETRY, exportName } from "console-client-core";
+import { NO_RETRY_TEXT, NO_SESSION_EXPORT_TEXT, QUIT_WEB_TEXT, SENT_STORED_TEXT, TOO_LONG_TO_RETRY, exportName } from "console-client-core";
 import { EXPORT_NAME } from "./download";
 import type { ConsoleSession } from "./session";
 
@@ -637,11 +637,19 @@ test("an export with no session open gives the notice and no file", async () => 
   expect(store.state.errors.at(-1)?.text).toBe(NO_SESSION_EXPORT_TEXT);
 });
 
-test("retry sends the last message of the timeline once", async () => {
+test("retry sends the last message of the timeline once, with no stored-text notice", async () => {
   const chat = openChat([]);
   chat.store.dispatch({ type: "turn/submitted", turn: 1, text: "again please", sessionId: GOOD_ID });
   await chat.commands.retryLast();
   expect(chat.sent).toEqual(["again please"]);
+  expect(chat.store.state.errors.some((e) => e.text === SENT_STORED_TEXT)).toBe(false);
+});
+
+test("retry from the history tail shows the stored-text notice before it sends", async () => {
+  const chat = openChat([{ kind: "user", turn: 1, text: "short" }]);
+  await chat.commands.retryLast();
+  expect(chat.sent).toEqual(["short"]);
+  expect(chat.store.state.errors.some((e) => e.text === SENT_STORED_TEXT)).toBe(true);
 });
 
 test("retry reads the history tail of an opened session, and never sends a cut text", async () => {

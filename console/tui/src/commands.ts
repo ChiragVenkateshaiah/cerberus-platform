@@ -14,6 +14,7 @@ import {
   lastUserText,
   NO_RETRY_TEXT,
   NO_SESSION_EXPORT_TEXT,
+  SENT_STORED_TEXT,
   sessionLine,
   TOO_LONG_TO_RETRY,
   slashName as clientSlashName,
@@ -287,6 +288,7 @@ export function createCommands(deps: CommandDeps) {
       return;
     }
     let text = lastUserText(store.state.timeline);
+    const fromHistory = text === null;
     if (text === null) {
       try {
         text = await lastUserFromHistory(api, sessionId);
@@ -308,6 +310,8 @@ export function createCommands(deps: CommandDeps) {
       notice(BUSY_TEXT);
       return;
     }
+    // The stored text is the server's masked copy, so the user is told (the timeline text is the exact one).
+    if (fromHistory) notice(SENT_STORED_TEXT);
     await session.send(text);
   }
 

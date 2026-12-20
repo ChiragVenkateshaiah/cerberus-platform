@@ -7,6 +7,8 @@ import type { TimelineEntry } from "./reducer";
 export const NO_RETRY_TEXT = "No message to send again. Send a message first.";
 /** The notice of /retry when the text was cut by the server, so it is never sent cut. */
 export const TOO_LONG_TO_RETRY = "Message too long to retry.";
+/** The notice of /retry when the text is the stored, masked copy from the server history. */
+export const SENT_STORED_TEXT = "Sent the stored (masked) text of the last message.";
 /** The marker the server adds to a text it cut (sanitize.py TRUNCATED). */
 const CUT_MARKER = "(truncated)";
 

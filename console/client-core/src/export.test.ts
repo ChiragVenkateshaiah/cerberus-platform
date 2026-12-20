@@ -123,8 +123,8 @@ test("a cut keeps whole items, says how many items are not shown, and stays unde
   const { text, shown, total } = exportText(META, items, 500);
   expect(total).toBe(500);
   expect(shown).toBeLessThan(500);
-  expect(text).toContain(`(cut: ${500 - shown} items not shown)`);
-  expect(text.endsWith("items not shown)\n")).toBe(true);
+  expect(text).toContain(`(cut: ${500 - shown} items not shown, size limit)`);
+  expect(text.endsWith("items not shown, size limit)\n")).toBe(true);
   expect(new TextEncoder().encode(text).byteLength).toBeLessThanOrEqual(EXPORT_MAX_BYTES);
 });
 
@@ -182,4 +182,40 @@ test("hostile text: ANSI, bidi, a fake turn line and a 12-digit id never reach t
   expect(text).not.toContain("arn:aws");
   expect(text.split("\n").filter((line) => line.startsWith("turn 9"))).toEqual([]);
   expect(text.split("\n").filter((line) => line.startsWith("you:"))).toHaveLength(1);
+});
+
+test("the page cap is never silent: 700 items give a page-limit footer with the right count", async () => {
+  const items = Array.from({ length: 700 }, (_, i) => user(i + 1, `m${i}`));
+  const { api } = fakeHistory(items);
+  const read = await fetchAllHistory(api, SID);
+  const out = exportText(META, read.items, read.total);
+  expect(out.shown).toBe(500);
+  expect(out.total).toBe(700);
+  expect(out.text.endsWith("(cut: 200 items not shown, page limit)\n")).toBe(true);
+  expect(out.text).not.toContain("end of export");
+});
+
+test("the exact 500 boundary has no cut, and 501 is cut by one with the page-limit footer", async () => {
+  const at500 = fakeHistory(Array.from({ length: 500 }, (_, i) => user(i + 1, `m${i}`)));
+  const read500 = await fetchAllHistory(at500.api, SID);
+  const full = exportText(META, read500.items, read500.total);
+  expect(full.shown).toBe(500);
+  expect(full.text.endsWith("end of export\n")).toBe(true);
+  expect(full.text).not.toContain("(cut:");
+
+  const at501 = fakeHistory(Array.from({ length: 501 }, (_, i) => user(i + 1, `m${i}`)));
+  const read501 = await fetchAllHistory(at501.api, SID);
+  const cut = exportText(META, read501.items, read501.total);
+  expect(cut.shown).toBe(500);
+  expect(cut.text.endsWith("(cut: 1 items not shown, page limit)\n")).toBe(true);
+});
+
+test("a token-like string from the server is written as the server sent it: the server masks tokens at write time, and this client has no token mask", async () => {
+  // The server masks secrets when it writes a record (ADR 0039 D4). This test documents that the export does
+  // not add a second token mask: the client keeps the text the server returns, after the clean and digit passes.
+  const token = "AKIAABCDEFGHIJKLMNOP";
+  const { api } = fakeHistory([user(1, `key ${token} here`)]);
+  const read = await fetchAllHistory(api, SID);
+  const out = exportText(META, read.items, read.total);
+  expect(out.text).toContain(`you: key ${token} here`);
 });

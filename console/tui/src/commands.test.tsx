@@ -9,6 +9,7 @@ import {
   createConsoleStore,
   NO_RETRY_TEXT,
   NO_SESSION_EXPORT_TEXT,
+  SENT_STORED_TEXT,
   TOO_LONG_TO_RETRY,
   type Api,
   type AwsView,
@@ -1742,6 +1743,8 @@ describe("retry", () => {
       await command(setup, "/retry");
       await settle(setup);
       expect(session.sent).toEqual(["say it again"]);
+      // The timeline text is the exact text, so no stored-text notice shows.
+      expect(await frameOf(setup)).not.toContain(SENT_STORED_TEXT);
     } finally {
       await setup.dispose();
     }
@@ -1764,6 +1767,8 @@ describe("retry", () => {
         { offset: 0, limit: 50 },
       ]);
       expect(session.sent).toEqual(["first question"]);
+      // The text came from the server's masked copy, so the notice says so.
+      expect(await frameOf(setup)).toContain(SENT_STORED_TEXT);
     } finally {
       await setup.dispose();
     }

@@ -115,15 +115,22 @@ export function exportText(meta: ExportMeta, items: readonly HistoryItem[], tota
     // One item is added whole, or not at all: a cut never leaves half a message in the file.
     const block = exportLines(item).map((line) => `${line}\n`).join("");
     const size = encoder.encode(block).byteLength;
-    const footer = encoder.encode(`${EXPORT_CUT_PREFIX}${total} items not shown)\n`).byteLength;
+    const footer = encoder.encode(cutFooter(total - shown, "size limit")).byteLength;
     if (bytes + size + footer > EXPORT_MAX_BYTES) {
-      return { text: `${text}${EXPORT_CUT_PREFIX}${total - shown} items not shown)\n`, total, shown };
+      return { text: `${text}${cutFooter(total - shown, "size limit")}`, total, shown };
     }
     text += block;
     bytes += size;
     shown += 1;
   }
+  // The page cap (EXPORT_MAX_PAGES) can leave items the server has: then the footer says so, never "end of export".
+  if (shown < total) return { text: `${text}${cutFooter(total - shown, "page limit")}`, total, shown };
   return { text: `${text}${EXPORT_END}\n`, total, shown };
+}
+
+/** The footer line of a cut export: the number of items not shown, and the plain reason. */
+function cutFooter(notShown: number, reason: "size limit" | "page limit"): string {
+  return `${EXPORT_CUT_PREFIX}${notShown} items not shown, ${reason})\n`;
 }
 
 export interface HistoryRead {
