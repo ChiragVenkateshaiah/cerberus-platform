@@ -111,6 +111,7 @@ ROUTES = [
     ("GET", f"/api/inv/sessions/{UNKNOWN}/events"),
     ("GET", "/api/inv/sessions"),
     ("GET", f"/api/inv/sessions/{UNKNOWN}/history"),
+    ("GET", f"/api/inv/sessions/{UNKNOWN}/run"),
     ("POST", f"/api/inv/sessions/{UNKNOWN}/cancel"),
     ("POST", f"/api/inv/sessions/{UNKNOWN}/delete"),
     ("GET", "/api/inv/nope"),
@@ -632,7 +633,12 @@ def test_the_openapi_paths_are_the_served_routes():
     }
     # The AWS route is one of three commands; the documented one is `status`.
     served = {
-        (p.pattern.replace("([0-9a-f]{32})", UNKNOWN).replace("(status|runs|cost)", "status"), m)
+        (
+            p.pattern.replace("([0-9a-f]{32})", UNKNOWN)
+            .replace("([^/]+)", UNKNOWN)
+            .replace("(status|runs|cost)", "status"),
+            m,
+        )
         for p, m, _ in inv_app._ROUTES
     }
     assert documented == served
@@ -1700,3 +1706,179 @@ def test_a_recorded_view_whose_dispatch_fails_gives_no_text(data, tmp_path, monk
         "available": False,
         "text": "",
     }
+
+
+# ---- the run view (step 21.20n, slice 1): one session as a timeline, aggregates only ----
+
+HOSTILE = "\x1b]52;c;QUFB\x07‮" + "x" * 300 + f" acct {'1' * 12}"
+
+
+def run_view(client, sid) -> dict:
+    resp = client.get(f"/api/inv/sessions/{sid}/run", headers=AUTH)
+    assert resp.status_code == 200, resp.text
+    view = schema.RunView.model_validate(resp.json())
+    for step in view.steps:
+        assert step.model_dump().keys() == schema.RunStep.model_fields.keys()
+    return resp.json()
+
+
+class Raising(FakeAdapter):
+    """Every model call fails, as a model outage does."""
+
+    def complete(self, system, history, tools, max_output_tokens):
+        raise RuntimeError("model down")
+
+
+def test_the_run_view_has_each_model_and_tool_step_in_order(built):
+    _, client = built
+    sid = new_session(client)
+    turn(client, sid)
+    view = run_view(client, sid)
+    steps = [(s["kind"], s["name"], s["status"], s["stop_reason"]) for s in view["steps"]]
+    assert steps == [
+        ("model_call", "", "ok", "tool_use"),
+        ("tool_call", "runs", "ok", "none"),
+        ("model_call", "", "ok", "tool_use"),
+        ("tool_call", "review", view["steps"][3]["status"], "none"),  # ok or failed: the tool runs
+        ("model_call", "", "ok", "end_turn"),
+    ]
+    assert view["total"] == 5 and view["truncated"] is False and view["turns"] == 1
+    assert view["cost"] == "none" and view["busy"] is False
+    assert all(
+        s["tokens_out"] == 0 and s["timed"] is False and s["duration_ms"] == 0
+        for s in view["steps"]
+    )
+    assert [s["tokens_in"] for s in view["steps"] if s["kind"] == "model_call"] == [
+        e["input_tokens"] for e in stream(client, sid) if e["type"] == "context"
+    ]
+
+
+def test_the_run_view_carries_no_tool_output_and_no_text(built):
+    _, client = built
+    sid = new_session(client)
+    turn(client, sid, message="why was the last run slow?")
+    raw = client.get(f"/api/inv/sessions/{sid}/run", headers=AUTH).text
+    for word in ("text", "arguments", "FAKE", "why was", "scripted reply"):
+        assert word not in raw
+    for step in run_view(client, sid)["steps"]:
+        assert set(step) == set(schema.RunStep.model_fields)
+
+
+def test_a_failed_model_call_shows_its_stop_reason(data, tmp_path):
+    _, client = make(data, tmp_path, Raising())
+    sid = new_session(client)
+    assert turn(client, sid)[-1]["type"] == "turn_failed"
+    view = run_view(client, sid)
+    assert [(s["kind"], s["status"], s["stop_reason"]) for s in view["steps"]] == [
+        ("model_call", "failed", "model_unavailable")
+    ]
+
+
+def test_a_bad_id_is_400_and_an_unknown_id_is_404(built):
+    _, client = built
+    for bad in ("xyz", "A" * 32, "0" * 31, "g" * 32, "0" * 33):
+        resp = client.get(f"/api/inv/sessions/{bad}/run", headers=AUTH)
+        assert resp.status_code == 400, bad
+        assert resp.json()["error"] == "refused"
+    assert client.get(f"/api/inv/sessions/{UNKNOWN}/run", headers=AUTH).status_code == 404
+    sid = new_session(client)
+    assert client.get(f"/api/inv/sessions/{sid}/run?x=1", headers=AUTH).status_code == 400
+    assert client.get(f"/api/inv/sessions/{sid}/run/", headers=AUTH).status_code == 404
+
+
+def test_a_damaged_or_oversize_session_file_is_404_not_a_partial_view(built, tmp_path):
+    inv, client = built
+    damaged = "d" * 32
+    (inv.store.root / f"{damaged}.jsonl").write_text("not json\n")
+    assert client.get(f"/api/inv/sessions/{damaged}/run", headers=AUTH).status_code == 404
+    big = "e" * 32
+    header = json.dumps({"t": "session", "created": time.time(), "model": "fake"}) + "\n"
+    (inv.store.root / f"{big}.jsonl").write_bytes(header.encode() + b" " * store.MAX_FILE_BYTES)
+    assert client.get(f"/api/inv/sessions/{big}/run", headers=AUTH).status_code == 404
+
+
+def test_a_huge_session_is_capped_and_says_so(built):
+    inv, client = built
+    sid = new_session(client)
+    for _ in range(130):
+        inv.store.append(
+            sid,
+            {
+                "t": "model_call",
+                "turn": 1,
+                "input_tokens": 9,
+                "limit_tokens": 12000,
+                "basis": "estimate",
+            },
+        )
+        inv.store.append(sid, {"t": "assistant", "turn": 1, "text": "x", "tool_calls": []})
+    resp = client.get(f"/api/inv/sessions/{sid}/run", headers=AUTH)
+    view = schema.RunView.model_validate(resp.json())
+    assert view.total == 130 and view.truncated is True
+    assert len(view.steps) == schema.RUN_STEPS
+    assert len(resp.content) < 64 * 1024
+
+
+def test_hostile_tool_names_are_masked_text_and_cut(built):
+    inv, client = built
+    sid = new_session(client)
+    call = {"id": "c1-1", "name": HOSTILE, "arguments": {}}
+    inv.store.append(
+        sid,
+        {
+            "t": "model_call",
+            "turn": 1,
+            "input_tokens": 9,
+            "limit_tokens": 12000,
+            "basis": "estimate",
+        },
+    )
+    inv.store.append(sid, {"t": "assistant", "turn": 1, "text": "x", "tool_calls": [call]})
+    inv.store.append(
+        sid,
+        {"t": "tool_result", "turn": 1, "id": "c1-1", "name": HOSTILE, "ok": True, "text": HOSTILE},
+    )
+    raw = client.get(f"/api/inv/sessions/{sid}/run", headers=AUTH).text
+    name = run_view(client, sid)["steps"][1]["name"]
+    assert "\x1b" not in raw and "‮" not in raw and "1" * 12 not in raw
+    # The escape byte is shown as "?" (the sanitiser rule), so the name is plain ASCII text.
+    assert name.isascii() and len(name) <= schema.RUN_NAME_CHARS and name.startswith("?]52;c;")
+
+
+def test_the_run_steps_read_missing_and_odd_fields_without_failing(tmp_path):
+    header = {"t": "session", "created": 1, "model": "fake"}
+    records = [
+        header,
+        {"t": "model_call", "turn": 1},  # no token count: not a step (as the history view)
+        {
+            "t": "model_call",
+            "turn": 1,
+            "input_tokens": 4,
+            "limit_tokens": 12000,
+            "basis": "estimate",
+        },
+        {"t": "assistant", "turn": 1, "text": "x", "tool_calls": [{"name": None}]},
+        {"t": "tool_result", "turn": 1, "id": "", "name": "", "text": ""},
+        {"t": "turn_failed", "turn": 1, "reason": "made up"},
+    ]
+    steps = inv_app._run_steps(records)
+    assert [(s["kind"], s["status"], s["stop_reason"]) for s in steps] == [
+        ("model_call", "ok", "tool_use"),
+        ("tool_call", "failed", "none"),  # the result has no `ok`, so it is not ok
+    ]
+    assert steps[1]["name"] == "" and steps[0]["tokens_in"] == 4
+    # A reason the server does not write is shown as `internal`, never as the raw text.
+    odd = [header, records[2], {"t": "turn_failed", "turn": 1, "reason": "made up"}]
+    assert inv_app._run_steps(odd)[0]["stop_reason"] == "internal"
+    failed = [
+        header,
+        records[2],
+        {
+            "t": "assistant",
+            "turn": 1,
+            "text": "",
+            "tool_calls": [{"id": "c1-1", "name": "runs", "arguments": {}}],
+        },
+        {"t": "tool_result", "turn": 1, "id": "c1-1", "name": "runs", "ok": False, "text": ""},
+    ]
+    assert [s["status"] for s in inv_app._run_steps(failed)] == ["ok", "failed"]

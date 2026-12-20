@@ -19,6 +19,8 @@ TOKEN_HEADER = "X-Cerberus-Token"  # noqa: S105 - a header name, not a secret
 MAX_BODY_BYTES = 32 * 1024  # a 4 KB message, with room for JSON escapes
 TITLE_CHARS = 60  # a session title in the list (ADR 0043 D1, card 21.20a)
 PREVIEW_CHARS = 80  # the last message in the list
+RUN_STEPS = 100  # steps shown in one run view; `total` counts all of them (step 21.20n)
+RUN_NAME_CHARS = 40  # a tool name in a run step, as the tool block header shows it
 
 
 class _Shape(BaseModel):
@@ -146,6 +148,52 @@ class HistoryPage(_Shape):
     items: list[dict]
 
 
+class RunStep(_Shape):
+    """One model call or one tool call of a session, in stored order. No tool output is included."""
+
+    kind: Literal["model_call", "tool_call"]
+    turn: int
+    name: str = Field(
+        max_length=RUN_NAME_CHARS,
+        description="The tool name, masked and cut. Empty for a model call.",
+    )
+    status: Literal["ok", "failed", "not_run"]
+    stop_reason: Literal[
+        "tool_use",
+        "end_turn",
+        "model_unavailable",
+        "tool_limit",
+        "call_limit",
+        "context_limit",
+        "cancelled",
+        "internal",
+        "none",
+    ] = Field(description="How a model call ended. `none` for a tool call.")
+    tokens_in: int = Field(
+        description="The input estimate of a model call (ADR 0039 D4). 0 for a tool call."
+    )
+    tokens_out: int = Field(description="Always 0 in this build: no output count is stored.")
+    timed: bool = Field(description="True when `duration_ms` was recorded. Not in this build.")
+    duration_ms: int = Field(description="Milliseconds. 0 when `timed` is false.")
+
+
+class RunView(_Shape):
+    """The timeline of one stored session (step 21.20n). Aggregates only; no tool text."""
+
+    ok: Literal[True]
+    session_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    model: str
+    created: int
+    busy: bool
+    turns: int
+    total: int = Field(description="All steps of the session.")
+    truncated: bool = Field(description="True when `total` is more than the steps shown.")
+    cost: Literal["none"] = Field(
+        description="The fake model costs nothing. No billed count is stored in this build."
+    )
+    steps: list[RunStep] = Field(description=f"At most {RUN_STEPS} steps, in stored order.")
+
+
 class CancelAccepted(_Shape):
     ok: Literal[True]
     turn: int
@@ -241,6 +289,7 @@ _ANSWERS = (
     Error,
     SessionList,
     HistoryPage,
+    RunView,
     CancelAccepted,
     Deleted,
     AwsView,
@@ -365,6 +414,15 @@ def document() -> dict:
         _query("offset", "Items to skip, 0 to 100000 (default 0).", 0, 100000),
         _query("limit", "Items per page, 1 to 50 (default 50).", 1, 50),
     ]
+    run = _operation(
+        "getRun",
+        "One stored session as a timeline: each model call and tool call, with status and stop "
+        "reason. Aggregates only; no tool output.",
+        "200",
+        _json(RunView, "The timeline."),
+        {**common, 404: "No session."},
+    )
+    run["parameters"] = [session]
     cancel = _operation(
         "cancelTurn",
         "Stop the running turn. It ends with turn_failed (cancelled). The session stays usable.",
@@ -418,6 +476,7 @@ def document() -> dict:
             "/api/inv/sessions/{session_id}/turns": {"parameters": [session], "post": turn},
             "/api/inv/sessions/{session_id}/events": {"parameters": [session], "get": events},
             "/api/inv/sessions/{session_id}/history": {"parameters": [session], "get": history},
+            "/api/inv/sessions/{session_id}/run": {"parameters": [session], "get": run},
             "/api/inv/sessions/{session_id}/cancel": {"parameters": [session], "post": cancel},
             "/api/inv/sessions/{session_id}/delete": {"parameters": [session], "post": delete},
             "/api/inv/aws/{command}": {"get": aws},
