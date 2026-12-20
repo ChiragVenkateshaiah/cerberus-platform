@@ -26,12 +26,12 @@ FULL=0
 verify_lock || exit 1
 verify_init
 
-check "ruff check" uvx ruff@0.16.4 check -q .
-check "ruff format" uvx ruff@0.16.4 format --check -q .
+check "ruff check" uvx ruff@0.17.7 check -q .
+check "ruff format" uvx ruff@0.17.7 format --check -q .
 
 # The app server tests need FastAPI: they run in the step "app server tests" below.
 check "console tests" bash -c 'cd console && uv run --no-project --python 3.12 \
-  --with pytest==9.1.1 --with PyYAML==6.0.3 python -m pytest -q \
+  --with pytest==9.2.0 --with PyYAML==6.0.4 python -m pytest -q \
   --ignore=tests/test_app_server.py --ignore=tests/test_app_live.py --ignore=tests/test_app_closure.py \
   --ignore=tests/test_investigator.py --ignore=tests/test_hostile_fixture.py'
 # The app server tests (ADR 0037, 21.2): like `make app-server-test` (the same venv and hash-pinned install,
@@ -42,13 +42,13 @@ check_strict "app server tests" bash -c 'test -x .venv-app/bin/python || uv venv
   cd console && CERBERUS_REQUIRE_APP=1 ../.venv-app/bin/python -m pytest -q tests/test_app_server.py \
     tests/test_app_live.py tests/test_app_closure.py tests/test_investigator.py tests/test_hostile_fixture.py'
 check "verify lib tests" uv run --no-project --python 3.12 \
-  --with pytest==9.1.1 python -m pytest -q orchestration/test_verify_lib.py
+  --with pytest==9.2.0 python -m pytest -q orchestration/test_verify_lib.py
 check "verify_scan tests" uv run --no-project --python 3.12 \
-  --with pytest==9.1.1 python -m pytest -q orchestration/test_verify_scan.py
+  --with pytest==9.2.0 python -m pytest -q orchestration/test_verify_scan.py
 # 18.8 PR B: the triage tools share transform/rtr/rtr_athena.py (PYTHONPATH) and the tool SQL is
 # parsed with sqlglot. `make triage-tools-test` runs the PR B subset of these tests.
 check "agents tests" env PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 \
-  --with pytest==9.1.1 --with sqlglot==30.35.0 python -m pytest -q agents/tests
+  --with pytest==9.2.0 --with sqlglot==30.35.0 python -m pytest -q agents/tests
 # 14.3c (ADR 0025): the replay score. Fails when the bar fails or cited validity is
 # below 100%; sweep drift only warns (exit 0). Offline: no AWS, no boto3.
 if [ -d agents/agent_eval ]; then
@@ -78,23 +78,23 @@ fi
 # folder; each make case stops at a guard). No AWS.
 if [ -f orchestration/test_triage_freeze_shell.py ]; then
   check "triage freeze shell tests" uv run --no-project --python 3.12 \
-    --with pytest==9.1.1 python -m pytest -q orchestration/test_triage_freeze_shell.py
+    --with pytest==9.2.0 python -m pytest -q orchestration/test_triage_freeze_shell.py
 else
   skip "triage freeze shell tests" "not on this branch"
 fi
 check "status tests" uv run --no-project --python 3.12 \
-  --with pytest==9.1.1 --with boto3==1.43.67 python -m pytest -q observability/status
+  --with pytest==9.2.0 --with boto3==1.44.23 python -m pytest -q observability/status
 check "slo report tests" uv run --no-project --python 3.12 \
-  --with pytest==9.1.1 python -m pytest -q observability/scale
+  --with pytest==9.2.0 python -m pytest -q observability/scale
 check "grafana module tests (py3.9)" uv run --no-project --python 3.9 \
   --with "pytest>=8.4,<9" python -m pytest -q observability/grafana/console
 # 17.2: the downloads generator core is pure Python, so no pyspark here. It
 # runs on the Spark image's Python 3.10.
 check "spark generator tests (py3.10)" uv run --no-project --python 3.10 \
-  --with pytest==9.1.1 python -m pytest -q transform/spark/tests
+  --with pytest==9.2.0 python -m pytest -q transform/spark/tests
 # 18.4: the rtr generator is pure standard-library Python (laptop only), py3.10 safe.
 check "rtr generator tests (py3.10)" uv run --no-project --python 3.10 \
-  --with pytest==9.1.1 python -m pytest -q transform/rtr/tests --ignore=transform/rtr/tests/test_dbt_rtr.py \
+  --with pytest==9.2.0 python -m pytest -q transform/rtr/tests --ignore=transform/rtr/tests/test_dbt_rtr.py \
   --ignore=transform/rtr/tests/test_rtr_athena_checks.py
 # 18.6: the E1 silver and gold project. Models rendered and parsed with sqlglot, a
 # Python reference run on a small generator sample, then the real dbt parse (CI profile).
@@ -109,24 +109,24 @@ fi
 # 17.5: the downloads data-quality suite (fake boto3 clients; sqlglot parses every
 # query as Trino) and launch_exercise.sh against stubs on PATH. No AWS.
 check "launch data-quality tests (py3.10)" uv run --no-project --python 3.10 \
-  --with pytest==9.1.1 --with sqlglot==30.35.0 python -m pytest -q observability/launch
+  --with pytest==9.2.0 --with sqlglot==30.35.0 python -m pytest -q observability/launch
 check "launch_exercise tests (stubs)" uv run --no-project --python 3.12 \
-  --with pytest==9.1.1 python -m pytest -q orchestration/test_launch_exercise.py
+  --with pytest==9.2.0 python -m pytest -q orchestration/test_launch_exercise.py
 # 18.5: the customer root, read as text, and its plan checker. No terraform, no AWS.
 check "customer root tests" uv run --no-project --python 3.12 \
-  --with pytest==9.1.1 python -m pytest -q orchestration/test_customer_root.py
+  --with pytest==9.2.0 python -m pytest -q orchestration/test_customer_root.py
 # The tests of the two documentation guards (E1 drafts, threat model): without them a broken guard
 # would pass silently.
 check "doc guard tests" uv run --no-project --python 3.12 \
-  --with pytest==9.1.1 python -m pytest -q orchestration/test_check_e1_drafts.py orchestration/test_check_threat_model.py orchestration/test_customer_env.py orchestration/test_claude_md.py
+  --with pytest==9.2.0 python -m pytest -q orchestration/test_check_e1_drafts.py orchestration/test_check_threat_model.py orchestration/test_customer_env.py orchestration/test_claude_md.py
 # Lane D: the bun-audit collector (its subprocess calls are fake bun scripts; no network, no AWS).
 check "bun audit collector tests" env PYTHONPATH=console uv run --no-project --python 3.12 \
-  --with pytest==9.1.1 python -m pytest -q orchestration/test_bun_audit_collect.py
+  --with pytest==9.2.0 python -m pytest -q orchestration/test_bun_audit_collect.py
 # 18.5 PR2: the temporary E1 admin policy (ADR 0032 Action 10), read as JSON. No AWS.
 # Remove this check with the policy at teardown.
 if [ -f iam/cerberus-admin/policies/cerberus-admin-e1.json ]; then
   check "e1 admin policy tests" uv run --no-project --python 3.12 \
-    --with pytest==9.1.1 python -m pytest -q iam/cerberus-admin/tests
+    --with pytest==9.2.0 python -m pytest -q iam/cerberus-admin/tests
 else
   skip "e1 admin policy tests" "policy not on this branch"
 fi
@@ -135,14 +135,14 @@ fi
 # openssl, k6 and curl on PATH: no AWS and no network.
 if [ -d launch/tests ]; then
   check "launch tests" uv run --no-project --python 3.12 \
-    --with pytest==9.1.1 --with sqlglot==30.35.0 python -m pytest -q launch/tests
+    --with pytest==9.2.0 --with sqlglot==30.35.0 python -m pytest -q launch/tests
 else
   skip "launch tests" "not on this branch"
 fi
 
 if [ -f tools/traceability/generate.py ]; then
   check "traceability tests" uv run --no-project --python 3.12 \
-    --with pytest==9.1.1 python -m pytest -q tools/traceability
+    --with pytest==9.2.0 python -m pytest -q tools/traceability
   check "traceability record" python3 tools/traceability/generate.py --check
 else
   skip "traceability" "not on this branch"
@@ -256,7 +256,7 @@ if [ "$FULL" = 1 ]; then
   check "dashboard render (Docker)" make status-render
   # 17.5: the downloads silver job on a real Spark, and the dbt gating in both modes.
   check "downloads silver job (Docker Spark)" env RUN_SPARK_DOCKER=1 uv run --no-project \
-    --python 3.10 --with pytest==9.1.1 python -m pytest -q \
+    --python 3.10 --with pytest==9.2.0 python -m pytest -q \
     transform/spark/tests/test_promote_downloads_docker.py
   check "dbt downloads gating (dbt parse x4)" env \
     DBT="uv run --no-project --python 3.12 --with-requirements requirements.txt dbt" \

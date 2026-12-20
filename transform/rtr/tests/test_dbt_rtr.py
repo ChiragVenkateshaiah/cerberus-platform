@@ -116,7 +116,7 @@ def test_profiles_and_requirements():
         for line in (ROOT / "transform/dbt/requirements.txt").read_text().splitlines()
         if line.startswith("dbt-")
     }
-    assert pins == platform == {"dbt-core==1.12.0", "dbt-athena==1.11.0"}
+    assert pins == platform == {"dbt-core==1.12.8", "dbt-athena==1.11.3"}
 
 
 def test_schema_yml_declares_the_rules():

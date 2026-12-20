@@ -117,7 +117,7 @@ log() { echo "[$(date -u +%FT%TZ)] $*"; }
 # annotations: a failure is logged, and the run waits at most 60 s for it.
 status_publish() {
   $STATUS_ENABLED || return 0
-  timeout -k 5 60 uv run -q --no-project --python 3.12 --with boto3==1.43.67 \
+  timeout -k 5 60 uv run -q --no-project --python 3.12 --with boto3==1.44.23 \
     python "$REPO/observability/status/publish.py" "$@" --send \
     || log "status publish failed (fail-open)"
 }

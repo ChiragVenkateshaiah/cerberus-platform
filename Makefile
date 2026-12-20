@@ -84,12 +84,12 @@ console-wait: ## READ-ONLY, no password: wait for live.json 200 and ring the bel
 	  --standing "$$($(TF_BIN) -chdir=../$(TF_STANDING_DIR) output -raw console_url)" $(ARGS)
 
 console-verify-public: ## READ-ONLY, no password, Claude-safe: headers, 401/404, CSP, TLS, live.json (ARGS=--no-wait skips the wait for a session)
-	@cd console && uv run --no-project --python 3.12 --with playwright==1.65.1 --with pytest==9.1.1 \
+	@cd console && uv run --no-project --python 3.12 --with playwright==1.65.1 --with pytest==9.2.0 \
 	  python -m cerberus_live_check verify --no-sign-in \
 	  --standing "$$($(TF_BIN) -chdir=../$(TF_STANDING_DIR) output -raw console_url)" $(ARGS)
 
 console-verify: ## READ-ONLY, owner-run in your own terminal: public checks plus the console-check sign-in checks; asks for the password
-	@cd console && uv run --no-project --python 3.12 --with playwright==1.65.1 --with pytest==9.1.1 \
+	@cd console && uv run --no-project --python 3.12 --with playwright==1.65.1 --with pytest==9.2.0 \
 	  python -m cerberus_live_check verify \
 	  --standing "$$($(TF_BIN) -chdir=../$(TF_STANDING_DIR) output -raw console_url)" $(ARGS)
 
@@ -151,7 +151,7 @@ threat-model-check: ## OFFLINE, no AWS: fail when the console threat model names
 
 .PHONY: claude-md-check
 claude-md-check: ## OFFLINE, no AWS: the root CLAUDE.md check (under 60 lines, ASCII, no private markers, every docs/ and .claude/ path exists) (orchestration/test_claude_md.py)
-	uv run --no-project --python 3.12 --with pytest==9.1.1 python -m pytest -q orchestration/test_claude_md.py
+	uv run --no-project --python 3.12 --with pytest==9.2.0 python -m pytest -q orchestration/test_claude_md.py
 
 .PHONY: mcp
 mcp: ## OFFLINE, no AWS: the local stdio MCP server for the review tools (14.2c); reads stdin, writes stdout; a client such as Claude Code starts it as a stdio command (see agents/README.md)
@@ -189,7 +189,7 @@ triage-run: ## DRY RUN by default, no AWS: plan the capped triage run for RUN_ID
 	@PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 python -m triage.triage_run --run-id "$$RUN_ID" $(ARGS)
 
 triage-tools-test: ## OFFLINE, no AWS, no boto3: the 18.8 PR B tests (tool SQL and outputs against a fake Athena built from the generator, the reader, the CLI, banned calls); also run inside make verify
-	PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 --with pytest==9.1.1 --with sqlglot==30.35.0 python -m pytest -q agents/tests/test_rtr_tools.py agents/tests/test_athena_reader.py agents/tests/test_triage_cli.py agents/tests/test_banned_calls.py
+	PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 --with pytest==9.2.0 --with sqlglot==30.35.0 python -m pytest -q agents/tests/test_rtr_tools.py agents/tests/test_athena_reader.py agents/tests/test_triage_cli.py agents/tests/test_banned_calls.py
 
 triage-tools-check: ## OWNER-RUN, READ-ONLY (STS assume-role, Athena): run the 5 triage tools once on RUN_ID=<id> FROM=<YYYY-MM-DDTHH:MMZ> TO=<same> and print only shapes and sizes; needs KELVORA_ATHENA_RESULTS_BUCKET
 	@$(call RTR_RUN_ID_GUARD,triage-tools-check)
@@ -262,16 +262,16 @@ alerts-test: ## OFFLINE, Docker only: promtool check and test the alert rules, a
 # a remote-write to AMP as cerberus-admin and needs aps:RemoteWrite (policy paste).
 status-publish: ## AWS WRITE, owner-run: publish a run's status series; EXECUTION= required; dry run unless ARGS=--send
 	@test -n "$(EXECUTION)" || { echo "EXECUTION= is required"; exit 2; }
-	AWS_PROFILE=cerberus-admin uv run -q --no-project --python 3.12 --with boto3==1.43.67 \
+	AWS_PROFILE=cerberus-admin uv run -q --no-project --python 3.12 --with boto3==1.44.23 \
 	  python observability/status/publish.py end --execution "$(EXECUTION)" $(ARGS)
 
 status-smoke: ## AWS WRITE, owner-run: write one cerberus_publisher_smoke sample and read it back; dry run unless ARGS=--send
-	AWS_PROFILE=cerberus-admin uv run -q --no-project --python 3.12 --with boto3==1.43.67 \
+	AWS_PROFILE=cerberus-admin uv run -q --no-project --python 3.12 --with boto3==1.44.23 \
 	  python observability/status/publish.py smoke $(ARGS)
 
 .PHONY: alerts-health
 alerts-health: ## READ-ONLY, owner-run: health of each alert rule in AMP (aps:ListRules, aps:ListAlerts; needs the root policy paste); fails on a rule that is not ok
-	AWS_PROFILE=cerberus-admin uv run -q --no-project --python 3.12 --with boto3==1.43.67 \
+	AWS_PROFILE=cerberus-admin uv run -q --no-project --python 3.12 --with boto3==1.44.23 \
 	  python observability/alerts/alerts_health.py
 
 .PHONY: grafana-up grafana-down grafana-logs grafana-token
@@ -298,7 +298,7 @@ demo-forward: ## port-forward the agent UI (:9090) and the current Spark driver 
 
 .PHONY: cerberus
 cerberus: ## run one read-only console command locally as cerberus-console-cli (CMD="status"; CMD="--json run latest")
-	cd console && uv run --no-project --python 3.12 --with boto3==1.43.67 python -m cerberus_console $(CMD)
+	cd console && uv run --no-project --python 3.12 --with boto3==1.44.23 python -m cerberus_console $(CMD)
 
 .PHONY: status
 # The AMP URL is AMP_QUERY_URL, else CERBERUS_AMP_QUERY_URL, else `terraform output` (read-only, 30 s limit).
@@ -474,7 +474,7 @@ launch-destroy: ## AWS WRITE, owner-run: stage 1 (leftover cookie parameter) and
 	@TF_BIN=$(TF_BIN) orchestration/launch_destroy.sh
 
 launch-test: ## offline: pytest of the launch tooling (stubs aws, terraform, openssl, k6 and curl on PATH)
-	uv run --no-project --python 3.12 --with pytest==9.1.1 --with sqlglot==30.35.0 python -m pytest -q launch/tests
+	uv run --no-project --python 3.12 --with pytest==9.2.0 --with sqlglot==30.35.0 python -m pytest -q launch/tests
 
 # 17.7: the launch results. The two pulls are read-only and owner-run; the render
 # reads the files they write and needs no AWS.
@@ -483,11 +483,11 @@ launch-pull-results: ## READ-ONLY (Athena), owner-run: pull the gold marts into 
 	@printf '%s\n' "$$SESSION $$EXERCISE" | grep -Eqx '[a-z0-9-]+( [a-z0-9-]+)+' \
 	  || { echo "SESSION= (one or more run ids) and EXERCISE= are required, as [a-z0-9-] ids"; exit 2; }
 	set -f; args=""; for s in $$SESSION; do args="$$args --session $$s"; done; \
-	  uv run -q --no-project --python 3.12 --with boto3==1.43.67 \
+	  uv run -q --no-project --python 3.12 --with boto3==1.44.23 \
 	  python launch/results_pull.py results $$args --exercise "$$EXERCISE"
 
 launch-pull-cost: ## READ-ONLY (Cost Explorer), owner-run: write observability/launch/extracts/cost.json (November Usage total and daily cost by service; needs ce:GetCostAndUsage)
-	AWS_PROFILE=cerberus-admin uv run -q --no-project --python 3.12 --with boto3==1.43.67 \
+	AWS_PROFILE=cerberus-admin uv run -q --no-project --python 3.12 --with boto3==1.44.23 \
 	  python launch/results_pull.py cost
 
 launch-results-render: ## OFFLINE, no AWS: render docs/launch-day-results.md and docs/img/launch/*.svg from the run records, ledger and extracts
@@ -534,7 +534,7 @@ rtr-dbt-parse: ## OFFLINE, no AWS: dbt parse of transform/dbt_rtr with the CI pr
 	DBT="uv run --no-project --python 3.12 --with-requirements requirements.txt dbt" transform/dbt_rtr/check_parse.sh
 
 rtr-dbt-test: ## OFFLINE, no AWS: render every transform/dbt_rtr model (is_incremental on and off), parse with sqlglot, and run the Python reference of silver, gold and the data-quality rules on a small generator sample
-	uv run --no-project --python 3.10 --with pytest==9.1.1 --with sqlglot==30.35.0 --with jinja2==3.1.6 --with PyYAML==6.0.3 python -m pytest -q transform/rtr/tests/test_dbt_rtr.py
+	uv run --no-project --python 3.10 --with pytest==9.2.0 --with sqlglot==30.35.0 --with jinja2==3.1.6 --with PyYAML==6.0.4 python -m pytest -q transform/rtr/tests/test_dbt_rtr.py
 
 RTR_VARS ?= /tmp/rtr_run_ids.json
 export RTR_VARS
@@ -558,7 +558,7 @@ rtr-silver: ## OWNER-RUN, AWS WRITE (Athena, S3): dbt build of the rtr_events si
 	$(RTR_DBT) build --select rtr_events --indirect-selection cautious --vars "$$(cat "$$RTR_VARS")" --project-dir transform/dbt_rtr --profiles-dir transform/dbt_rtr
 
 rtr-checks-test: ## OFFLINE, no AWS, no boto3: fake-client tests of rtr_athena, rtr_data_quality, reconcile and residency_check, and sqlglot parse of their queries
-	uv run --no-project --python 3.10 --with pytest==9.1.1 --with sqlglot==30.35.0 python -m pytest -q transform/rtr/tests/test_rtr_athena_checks.py
+	uv run --no-project --python 3.10 --with pytest==9.2.0 --with sqlglot==30.35.0 python -m pytest -q transform/rtr/tests/test_rtr_athena_checks.py
 
 # Order matters: rtr-gold reads the silver table that rtr-silver builds; run rtr-silver first.
 rtr-gold: ## OWNER-RUN, AWS WRITE (Athena, S3): dbt build of the rtr gold marts for the run ids in $(RTR_VARS); refuses unless rtr-load wrote that file
@@ -598,7 +598,7 @@ fraud-package: ## OFFLINE, no AWS: copy the rules API (handler.py, rules.py, sna
 # Credentials come from `aws configure export-credentials`, evaluated in the shell.
 .PHONY: fraud-k6-test fraud-k6-warm fraud-k6-cold fraud-latency
 fraud-k6-test: ## OFFLINE, no AWS: the k6 SigV4 signer and fraud_score.js against a local stub server, plus the payload and latency tools (needs k6)
-	uv run --no-project --python 3.12 --with pytest==9.1.1 python -m pytest -q launch/tests/test_fraud_k6.py launch/tests/test_fraud_tools.py
+	uv run --no-project --python 3.12 --with pytest==9.2.0 python -m pytest -q launch/tests/test_fraud_k6.py launch/tests/test_fraud_tools.py
 
 fraud-k6-warm: ## OWNER-RUN, AWS CALLS (signed requests to the API, about 18000 in 6 minutes): k6 warm run, 60 s warm-up then 5 min at RATE=50; needs API_URL=<https://host> CONFIRM=yes and AWS_PROFILE
 	@test "$$CONFIRM" = yes || { echo "fraud-k6-warm: set CONFIRM=yes"; exit 1; }
