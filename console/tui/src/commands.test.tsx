@@ -1579,7 +1579,7 @@ describe("registry", () => {
       "/runs  recorded AWS runs",
       "/cost  recorded AWS cost",
       "/export  save this session as text",
-      "/retry  send the last message again",
+      "/retry  send the last turn again",
     ]);
     expect(HELP_BODY.split("\n").slice(2)).toEqual(COMMAND_SPECS.map((spec) => commandLine(spec)));
   });

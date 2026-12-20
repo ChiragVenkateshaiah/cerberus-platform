@@ -55,7 +55,7 @@ test("the lines show the argument hint and the summary", () => {
   expect(commandLine(commandSpec("model")!)).toBe("/model <name>  choose the model for the next turn");
   expect(commandLine(commandSpec("help")!)).toBe("/help  show the keys and the commands");
   expect(commandLine(commandSpec("export")!)).toBe("/export  save this session as text");
-  expect(commandLine(commandSpec("retry")!)).toBe("/retry  send the last message again");
+  expect(commandLine(commandSpec("retry")!)).toBe("/retry  send the last turn again");
 });
 
 test("the names are known, the others are not", () => {

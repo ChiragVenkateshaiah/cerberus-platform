@@ -27,7 +27,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
   { name: "runs", summary: "recorded AWS runs" },
   { name: "cost", summary: "recorded AWS cost" },
   { name: "export", summary: "save this session as text", needsSession: true, blockedWhileRunning: true },
-  { name: "retry", summary: "send the last message again", needsSession: true, blockedWhileRunning: true },
+  { name: "retry", summary: "send the last turn again", needsSession: true, blockedWhileRunning: true },
 ];
 
 /** The notice of /quit on the web console, which has no process to quit. */
