@@ -7,13 +7,24 @@ import {
   COMMAND_SPECS,
   commandLine,
   createConsoleStore,
+  NO_RETRY_TEXT,
+  NO_SESSION_EXPORT_TEXT,
+  TOO_LONG_TO_RETRY,
   type Api,
   type AwsView,
   type HistoryPage,
   type SessionSummary,
 } from "console-client-core";
 import { App } from "./app";
-import { CONFIRM_TEXT, HELP_BODY, NO_SESSION_TEXT, UNKNOWN_TEXT } from "./commands";
+import {
+  BUSY_TEXT,
+  CONFIRM_TEXT,
+  EXPORT_FAILED_TEXT,
+  type ExportWriter,
+  HELP_BODY,
+  NO_SESSION_TEXT,
+  UNKNOWN_TEXT,
+} from "./commands";
 import { PENDING_TEXT, ROW_CHARS, wrapRows } from "./ui/aws";
 import type { ConsoleSession } from "./session";
 
@@ -95,7 +106,12 @@ function fakeApi(over: Partial<Api>): Api {
   } as Api;
 }
 
-async function mount(api: Partial<Api> = {}, running = false, size = { width: 100, height: 30 }) {
+async function mount(
+  api: Partial<Api> = {},
+  running = false,
+  size = { width: 100, height: 30 },
+  writeExport?: ExportWriter,
+) {
   const session = fakeSession(running);
   const store = createConsoleStore();
   store.dispatch({ type: "models/loaded", models: MODELS });
@@ -106,6 +122,7 @@ async function mount(api: Partial<Api> = {}, running = false, size = { width: 10
         session={session as ConsoleSession}
         store={store}
         api={fakeApi(api)}
+        writeExport={writeExport}
         onQuit={() => {
           quits += 1;
         }}
@@ -189,7 +206,7 @@ describe("slash menu", () => {
     try {
       await command(setup, "/");
       setup.mockInput.pressKey("END");
-      expect(await frameOf(setup)).toContain("> /export");
+      expect(await frameOf(setup)).toContain("> /retry");
       setup.mockInput.pressKey("HOME");
       expect(await frameOf(setup)).toContain("> /model");
     } finally {
@@ -1561,7 +1578,8 @@ describe("registry", () => {
       "/status  live AWS status, asks first",
       "/runs  recorded AWS runs",
       "/cost  recorded AWS cost",
-      "/export  save the session as text (arrives in 21.20c)",
+      "/export  save this session as text",
+      "/retry  send the last message again",
     ]);
     expect(HELP_BODY.split("\n").slice(2)).toEqual(COMMAND_SPECS.map((spec) => commandLine(spec)));
   });
@@ -1582,14 +1600,189 @@ describe("unknown command", () => {
   });
 });
 
-describe("export stub", () => {
-  test("/export shows the fixed notice, sends no message and calls no API", async () => {
-    const { setup, session } = await mount();
+/** A store with one open session, its models and one user message in the timeline. */
+function openWithMessage(store: ReturnType<typeof createConsoleStore>, message: string | null): void {
+  store.dispatch({ type: "session/opened", id: ID1, model: "m-a", turn: 1 });
+  if (message !== null) store.dispatch({ type: "turn/submitted", turn: 1, text: message, sessionId: ID1 });
+}
+
+const HISTORY_ONE: HistoryPage = {
+  ok: true,
+  session_id: ID1,
+  model: "m-a",
+  created: 1,
+  busy: false,
+  offset: 0,
+  total: 2,
+  items: [
+    { kind: "user", turn: 1, text: "first question" },
+    { kind: "assistant", turn: 1, text: "an answer", tool_calls: [] },
+  ],
+};
+
+describe("export", () => {
+  test("/export with no session shows the notice and calls no API and no writer", async () => {
+    const writes: string[] = [];
+    const { setup, session } = await mount({}, false, undefined, async (name) => {
+      writes.push(name);
+      return name;
+    });
     try {
       await command(setup, "/export");
-      expect(await frameOf(setup)).toContain("Export arrives in 21.20c");
+      await settle(setup);
+      expect(await frameOf(setup)).toContain(NO_SESSION_EXPORT_TEXT);
+      expect(writes).toEqual([]);
       expect(session.sent).toEqual([]);
-      expect(session.cancels).toBe(0);
+    } finally {
+      await setup.dispose();
+    }
+  });
+
+  test("/export while a turn runs is refused with the busy text", async () => {
+    const { setup } = await mount({}, true);
+    try {
+      await command(setup, "/export");
+      expect(await frameOf(setup)).toContain(BUSY_TEXT);
+    } finally {
+      await setup.dispose();
+    }
+  });
+
+  test("/export reads the history route and hands the text and the name to the writer", async () => {
+    const reads: string[] = [];
+    const written: { name: string; text: string }[] = [];
+    const { setup, store } = await mount(
+      {
+        getHistory: async (id: string) => {
+          reads.push(id);
+          return HISTORY_ONE;
+        },
+      },
+      false,
+      undefined,
+      async (name, text) => {
+        written.push({ name, text });
+        return `${name} in the folder`;
+      },
+    );
+    try {
+      openWithMessage(store, null);
+      await command(setup, "/export");
+      await settle(setup);
+      expect(reads).toEqual([ID1]);
+      expect(written).toHaveLength(1);
+      expect(written[0]?.name).toMatch(/^cerberus-export-01234567-\d{8}T\d{6}Z\.txt$/);
+      expect(written[0]?.text).toContain("you: first question\n");
+      expect(written[0]?.text).toContain("assistant: an answer\n");
+      expect(written[0]?.text.endsWith("end of export\n")).toBe(true);
+      expect(await frameOf(setup)).toContain("Exported");
+    } finally {
+      await setup.dispose();
+    }
+  });
+
+  test("without a writer, /export shows the failed notice and saves nothing", async () => {
+    const { setup, store } = await mount({ getHistory: async () => HISTORY_ONE });
+    try {
+      openWithMessage(store, null);
+      await command(setup, "/export");
+      await settle(setup);
+      expect(await frameOf(setup)).toContain(EXPORT_FAILED_TEXT);
+    } finally {
+      await setup.dispose();
+    }
+  });
+
+  test("a failed history read shows the failed notice and no file is written", async () => {
+    const writes: string[] = [];
+    const { setup, store } = await mount({}, false, undefined, async (name) => {
+      writes.push(name);
+      return name;
+    });
+    try {
+      openWithMessage(store, null);
+      await command(setup, "/export");
+      await settle(setup);
+      expect(await frameOf(setup)).toContain(EXPORT_FAILED_TEXT);
+      expect(writes).toEqual([]);
+    } finally {
+      await setup.dispose();
+    }
+  });
+});
+
+describe("retry", () => {
+  test("/retry with no session shows the notice and sends nothing", async () => {
+    const { setup, session } = await mount();
+    try {
+      await command(setup, "/retry");
+      await settle(setup);
+      expect(await frameOf(setup)).toContain(NO_RETRY_TEXT);
+      expect(session.sent).toEqual([]);
+    } finally {
+      await setup.dispose();
+    }
+  });
+
+  test("/retry while a turn runs is refused with the busy text", async () => {
+    const { setup, session } = await mount({}, true);
+    try {
+      await command(setup, "/retry");
+      expect(await frameOf(setup)).toContain(BUSY_TEXT);
+      expect(session.sent).toEqual([]);
+    } finally {
+      await setup.dispose();
+    }
+  });
+
+  test("/retry sends the last message of the timeline once", async () => {
+    const { setup, session, store } = await mount();
+    try {
+      openWithMessage(store, "say it again");
+      await command(setup, "/retry");
+      await settle(setup);
+      expect(session.sent).toEqual(["say it again"]);
+    } finally {
+      await setup.dispose();
+    }
+  });
+
+  test("/retry on an opened session reads the newest user message from the history tail", async () => {
+    const reads: { offset: number; limit: number }[] = [];
+    const { setup, session, store } = await mount({
+      getHistory: async (_id: string, options?: { offset?: number; limit?: number }) => {
+        reads.push({ offset: options?.offset ?? 0, limit: options?.limit ?? 50 });
+        return { ...HISTORY_ONE, total: 2, offset: options?.offset ?? 0 };
+      },
+    });
+    try {
+      openWithMessage(store, null);
+      await command(setup, "/retry");
+      await settle(setup);
+      expect(reads).toEqual([
+        { offset: 0, limit: 1 },
+        { offset: 0, limit: 50 },
+      ]);
+      expect(session.sent).toEqual(["first question"]);
+    } finally {
+      await setup.dispose();
+    }
+  });
+
+  test("a message the server cut is never sent again", async () => {
+    const { setup, session, store } = await mount({
+      getHistory: async () => ({
+        ...HISTORY_ONE,
+        total: 1,
+        items: [{ kind: "user", turn: 1, text: "long text\n(truncated)" }],
+      }),
+    });
+    try {
+      openWithMessage(store, null);
+      await command(setup, "/retry");
+      await settle(setup);
+      expect(await frameOf(setup)).toContain(TOO_LONG_TO_RETRY);
+      expect(session.sent).toEqual([]);
     } finally {
       await setup.dispose();
     }
