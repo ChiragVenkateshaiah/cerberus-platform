@@ -375,14 +375,7 @@ def test_a_dirty_final_check_fails_the_session(env):
 @pytest.mark.parametrize("hang", ["first", "second"])
 def test_signal_during_apply_stops_everything(env, sig, hang):
     proc = env.start(SESSION, "--yes", TF_HANG=hang)
-    hanging = env.state / "hanging"
-    deadline = time.time() + 30
-    while not hanging.exists():
-        assert time.time() < deadline, "the stub apply never started"
-        assert proc.poll() is None
-        time.sleep(0.05)
-    proc.send_signal(sig)
-    out, _ = proc.communicate(timeout=60)
+    out = env.signal_when_hanging(proc, sig)
     assert proc.returncode == {signal.SIGTERM: 143, signal.SIGINT: 130}[sig]
     assert any("interrupted, state saved" in c for c in env.calls()) or "interrupted" in "\n".join(
         env.calls()
@@ -400,12 +393,7 @@ def test_signal_during_apply_stops_everything(env, sig, hang):
 
 def test_sighup_also_cleans_up(env):
     proc = env.start(SESSION, "--yes", TF_HANG="first")
-    deadline = time.time() + 30
-    while not (env.state / "hanging").exists():
-        assert time.time() < deadline
-        time.sleep(0.05)
-    proc.send_signal(signal.SIGHUP)
-    proc.communicate(timeout=60)
+    env.signal_when_hanging(proc, signal.SIGHUP)
     assert proc.returncode == 129
     assert_clean_exit_state(env)
     assert env.find("terraform", " destroy ") != -1
