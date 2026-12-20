@@ -37,7 +37,7 @@ To build only, run `make web-build`. It runs the build and the bundle budget.
   `scripts/check-bundle-size.mjs`.
 - `make web-e2e` runs the browser tests on your machine. The same tests run in CI in the job `web-e2e`
   (`console-bun.yml`, ADR 0040 D7). That job is not a required check yet. Neither runs in `make verify`.
-  The tests start the real server on port 8792 with the fake model. It covers the connect view, the chat, the dialogs, the keyboard, the
+  The tests start the real server on a free port (one per run) with the fake model. It covers the connect view, the chat, the dialogs, the keyboard, the
   section buttons and the token round trip, the three screens, the light and dark themes, reduced
   motion, the CSP and its headers, and hostile data. Axe must report 0 serious and 0
   critical violations. Before the first run, run `cd console/web && bun run playwright install chromium`.

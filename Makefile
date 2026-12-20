@@ -118,7 +118,7 @@ web-build: ## console/web: production build into console/web/dist (after console
 	cd console/web && bun run build && bun run check-bundle
 
 .PHONY: web-e2e
-web-e2e: ## LOCAL and CI (job web-e2e in console-bun.yml, not a required check), not in verify: Playwright on the console/web server (port WEB_E2E_PORT, default 8792): connect, chat, axe, theme, keyboard, reduced motion, CSP, hostile data (after console-bun-install; once: cd console/web && bun run playwright install chromium)
+web-e2e: ## LOCAL and CI (job web-e2e in console-bun.yml, not a required check), not in verify: Playwright on the console/web server (a free port and a throwaway HOME per run; WEB_E2E_PORT sets the port by hand): connect, chat, axe, theme, keyboard, reduced motion, CSP, hostile data (after console-bun-install; once: cd console/web && bun run playwright install chromium)
 	cd console/web && bun run e2e
 
 .PHONY: tui
