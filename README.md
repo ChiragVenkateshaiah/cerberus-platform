@@ -269,3 +269,5 @@ articles/        weekly engineering write-ups
 ## License
 
 [MIT](LICENSE)
+
+Third-party packages in the console clients and image: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
