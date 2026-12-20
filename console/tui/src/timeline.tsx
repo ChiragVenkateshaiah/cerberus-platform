@@ -1,9 +1,11 @@
 // The scrolling timeline. It follows the newest entry while the view sits at the bottom. A user
 // block and a tool block have a left bar. Every text goes through SafeText.
-import { For } from "solid-js";
+// A tool call and its result form one block (card 21.20d): a header line, and a body with the arguments
+// and the result. A failed block opens by default and an ok block folds. /tools opens or folds every block.
+import { createMemo, For, Show } from "solid-js";
 import type { JSX } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { MAX_MESSAGE_BYTES, type TimelineEntry } from "console-client-core";
+import { MAX_MESSAGE_BYTES, toolHeader, toolPairs, type TimelineEntry } from "console-client-core";
 import { SafeText } from "./safe";
 import { ACCENT, DIM, ERROR, TEXT } from "./colors";
 
@@ -18,6 +20,8 @@ const MAX_TOOL_CHARS = 16 * 1024;
 export interface TimelineProps {
   entries: TimelineEntry[];
   scrollRef: (el: ScrollBoxRenderable) => void;
+  /** /tools: true opens every tool block, false folds every block, null keeps each block at its default. */
+  toolsOpen: boolean | null;
 }
 
 function Barred(props: { children: JSX.Element }) {
@@ -34,7 +38,29 @@ function argumentsText(entry: TimelineEntry): string {
     .join(" ");
 }
 
-function Block(props: { entry: TimelineEntry }) {
+/** One tool block. The header line is always shown; the body only when the block is open. */
+function ToolBlock(props: { call?: TimelineEntry; result: () => TimelineEntry | undefined; toolsOpen: () => boolean | null }) {
+  const header = () => toolHeader(props.call, props.result());
+  const open = () => props.toolsOpen() ?? header().failed;
+  const line = () => [`tool ${header().name} ${header().status}`, header().time].filter((part) => part !== undefined).join(", ");
+  const argsLine = () => (props.call === undefined ? "" : `arguments: ${argumentsText(props.call)}`);
+  const resultLine = () => `${props.result()?.ok === true ? "result" : "failed"}: ${props.result()?.text ?? ""}`;
+  return (
+    <Barred>
+      <SafeText value={line()} fg={header().failed ? ERROR : TEXT} />
+      <Show when={open()}>
+        <Show when={props.call !== undefined}>
+          <SafeText value={argsLine()} fg={DIM} maxChars={MAX_TOOL_CHARS} />
+        </Show>
+        <Show when={props.result() !== undefined} fallback={<SafeText value="no result yet" fg={DIM} />}>
+          <SafeText value={resultLine()} fg={header().failed ? ERROR : TEXT} maxChars={MAX_TOOL_CHARS} />
+        </Show>
+      </Show>
+    </Barred>
+  );
+}
+
+function Block(props: { entry: TimelineEntry; result?: () => TimelineEntry | undefined; toolsOpen: () => boolean | null }) {
   const e = props.entry;
   switch (e.kind) {
     case "user":
@@ -45,21 +71,9 @@ function Block(props: { entry: TimelineEntry }) {
         </Barred>
       );
     case "tool_call":
-      return (
-        <Barred>
-          <SafeText value={`tool ${e.name ?? ""} ${argumentsText(e)}`} fg={TEXT} />
-        </Barred>
-      );
+      return <ToolBlock call={e} result={props.result ?? (() => undefined)} toolsOpen={props.toolsOpen} />;
     case "tool_result":
-      return (
-        <Barred>
-          <SafeText
-            value={`${e.ok ? "result" : "failed"}: ${e.text}`}
-            fg={e.ok ? TEXT : ERROR}
-            maxChars={MAX_TOOL_CHARS}
-          />
-        </Barred>
-      );
+      return <ToolBlock result={() => e} toolsOpen={props.toolsOpen} />;
     case "started":
       return <SafeText value={`turn ${e.turn} started on ${e.text}`} fg={DIM} />;
     case "context":
@@ -74,13 +88,22 @@ function Block(props: { entry: TimelineEntry }) {
 }
 
 export function Timeline(props: TimelineProps) {
+  // The pairs follow the entries. A result that has a call before it is shown inside the call's block.
+  const pairs = createMemo(() => toolPairs(props.entries));
+  const shown = (entry: TimelineEntry) => entry.kind !== "tool_result" || pairs().isStandalone(entry);
   return (
     <scrollbox ref={props.scrollRef} stickyScroll={true} stickyStart="bottom" flexGrow={1}>
       <For each={props.entries}>
         {(entry) => (
-          <box flexDirection="column" marginBottom={1}>
-            <Block entry={entry} />
-          </box>
+          <Show when={shown(entry)}>
+            <box flexDirection="column" marginBottom={1}>
+              <Block
+                entry={entry}
+                result={() => pairs().resultFor(entry)}
+                toolsOpen={() => props.toolsOpen}
+              />
+            </box>
+          </Show>
         )}
       </For>
     </scrollbox>

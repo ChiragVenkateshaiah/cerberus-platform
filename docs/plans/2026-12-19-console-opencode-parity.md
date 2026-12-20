@@ -137,7 +137,7 @@ need a real model and wait.
 | 21.20a (first build, done) | Session list: filter, search, title, `--last` flag. Model name in the status line, remembered per session. Done on lane-g-21-20a-sessions: no per-session model change (owner default) | 1, 4 | 5 | C T W | none |
 | 21.20b (done) | Command palette on web (Ctrl+K), argument hints, `/export` stub. Done on lane-h-21-20b-palette: shared registry in client-core; Ctrl+K also from the composer; `/model <name>` inserted as `/model ` (owner defaults) | 2 | 4 | T W | none |
 | 21.20c | Local `/export` (text, masked, no network); retry last turn | 10, 9 | 6 | S C T W | X masked text |
-| 21.20d | Collapsible tool blocks with arguments and run time | 6 | 3 | T W | X text only |
+| 21.20d (done) | Collapsible tool blocks with arguments and run time. Done on lane-m-21-20d-tool-blocks: one block per call with its result; a failed block opens and an ok block folds (owner default 2026-12-20); run time is the gap this client saw ("seen in 12 ms"), no server change; TUI has no block focus, so `/tools` opens or folds all blocks (no Tab) | 6 | 3 | T W | X text only |
 | 21.20e | Config file `~/.cerberus/console.json` and two themes (TUI and web) | 11, 12 | 8 | T W | X no token, no CSS from file |
 | 21.20f | Evidence refs `@run:<id>`: server resolves an id to one recorded aggregate row | 3 | 6 | S C T W | X aggregates, hostile text; Opus security pass |
 | 21.20g | Generic ask-first for any live read | 7 | 3 | S C T W | X default No |

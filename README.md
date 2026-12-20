@@ -18,7 +18,7 @@ In November 2026 I recreated a game launch (pre-load, midnight unlock, day-one p
 
 ## What is Cerberus
 
-Cerberus moves synthetic payments data through an S3 medallion (bronze, silver, gold), with Spark on EKS, dbt and Athena, on Apache Iceberg. Step Functions orchestrates the runs, Terraform provisions everything, and CloudWatch, Prometheus and Grafana observe it. Every non-obvious choice is an [architecture decision record](docs/adr/) (43 so far), and each phase closes with a Well-Architected review.
+Cerberus moves synthetic payments data through an S3 medallion (bronze, silver, gold), with Spark on EKS, dbt and Athena, on Apache Iceberg. Step Functions orchestrates the runs, Terraform provisions everything, and CloudWatch, Prometheus and Grafana observe it. Every non-obvious choice is an [architecture decision record](docs/adr/) (44 so far), and each phase closes with a Well-Architected review.
 
 ## Launch Day results (Phase 17, 2026-11-27 and 2026-11-28)
 

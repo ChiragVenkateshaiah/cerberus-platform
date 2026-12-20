@@ -492,6 +492,7 @@ function slashFake(over: { running?: boolean; session?: boolean; models?: Model[
     cancel: () => calls.push("cancel"),
     askStatus: () => calls.push("status"),
     readView: (command) => calls.push(`view ${command}`),
+    toggleTools: () => calls.push("tools"),
   };
   return { deps, calls, notes };
 }
@@ -505,6 +506,7 @@ test("runSlash maps each command to its action, the same as the buttons", () => 
     ["status", "", ["status"]],
     ["runs", "", ["view runs"]],
     ["cost", "", ["view cost"]],
+    ["tools", "", ["tools"]],
     ["model", "", ["focus model"]],
     ["model", "m-b", ["choose m-b"]],
     ["model", "Model A", ["choose m-a"]],
