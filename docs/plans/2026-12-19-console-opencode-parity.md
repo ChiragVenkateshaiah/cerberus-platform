@@ -147,8 +147,9 @@ need a real model and wait.
 | 21.20k | Tabs for several sessions | 14 | 8 | C T W | none |
 | 21.20l | Prompt modes "triage" and "explain"; `/btw` | 5, 20 | 8 | S C T W | G: needs eval per mode |
 | 21.20m | House rules file (AGENTS.md style) | 15 | 10 | S | G and an ADR; Opus decision |
+| 21.20n | Local run view: a read-only timeline of one recorded run or session (model call, tool call, tokens, cost, time per step, stop reason), a filter by status and stop reason, and per-call latency added to the answer record (added 2026-12-20, owner yes) | 6, 8 | 9 | S C T W | X masked local records only, no upload, no hosted service; latency is a small additive field |
 
-Totals: 21.20a to 21.20e are 26 h. 21.20f to 21.20k are 31 h. 21.20l and 21.20m are 18 h and wait for gates.
+Totals: 21.20a to 21.20e are 26 h. 21.20f to 21.20k are 31 h. 21.20l and 21.20m are 18 h and wait for gates. 21.20n (about 9 h, fake model, no gate, no ADR: it reads records we already write) is slotted after 21.20c and before 21.20d, because 21.20d (collapsible tool blocks, 3 h) is its in-chat part and the E1 eval report wants the same view.
 Order inside a week still puts the E1 owner steps first (ADR 0039 D9).
 
 ## 7. When do we plan the tuning?
