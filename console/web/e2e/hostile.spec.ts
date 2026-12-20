@@ -250,3 +250,40 @@ test("hostile session titles show as text, and the filter keeps them", async ({ 
   expect(dialogs).toEqual([]);
   expect(pageErrors).toEqual([]);
 });
+
+// Card 21.20b. The palette filter and a typed argument are user text: they stay text, are cut, and make no markup.
+test("the palette filter and a typed /model argument stay text, bounded, and make no markup", async ({ page }) => {
+  const dialogs: string[] = [];
+  page.on("dialog", (d) => {
+    dialogs.push(d.message());
+    void d.dismiss();
+  });
+  const pageErrors: string[] = [];
+  page.on("pageerror", (e) => pageErrors.push(e.message));
+  await connect(page);
+  const hostile = `${ESC}[31mmodel ${RLO}ledom <img src=x onerror="window.__pwned=1"> ${"x".repeat(10_000)}`;
+  await page.getByRole("button", { name: "Commands (Ctrl+K)" }).click();
+  const filter = page.getByLabel("Filter commands");
+  await filter.fill(hostile);
+  // The filter is cut to 32 characters, and the control characters are not matched.
+  expect((await filter.inputValue()).length).toBeLessThanOrEqual(32);
+  await expect(page.getByText("No command matches the filter.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  const draft = page.getByLabel("Message");
+  await draft.fill(`/model <img src=x onerror="window.__pwned=1">`);
+  await draft.press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: /\S/ })).toContainText("No such model.");
+  const dom = await page.evaluate(() => ({
+    injected: document.querySelectorAll("img").length,
+    pwned: (window as unknown as { __pwned?: number }).__pwned === undefined,
+    text: document.body.textContent ?? "",
+  }));
+  expect(dom.injected).toBe(0);
+  expect(dom.pwned).toBe(true);
+  expect(dom.text).not.toContain("<img");
+  expect(dom.text).not.toContain(ESC);
+  expect(dom.text).not.toContain(RLO);
+  expect(dialogs).toEqual([]);
+  expect(pageErrors).toEqual([]);
+});
