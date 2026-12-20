@@ -141,6 +141,7 @@ test("hostile tool text stays text, a failed block opens, an ok block folds, and
   expect(okBody?.length ?? 0).toBeLessThan(40_000);
   expect(okBody).not.toContain("\u001b");
   expect(okBody).not.toContain("‮");
+  // SafeText shows the cleaned text: each escape byte becomes "?". This check depends on that replacement character.
   expect(okBody).toContain("?[31mtool?[0m");
 
   expect(dialogs).toEqual([]);

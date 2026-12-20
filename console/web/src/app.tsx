@@ -2,7 +2,7 @@
 // the composer and a footer notice line. The toolbar opens the confirm dialogs, the sessions panel and the AWS
 // view panel. While a layer is open the composer is read-only, and Escape discards a pending AWS read.
 // Each dialog and list is tested with the keyboard in e2e/keyboard.spec.ts (ADR 0040 D2).
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createSignal, on, onCleanup, onMount, Show } from "solid-js";
 import { type AwsView, commandSpec, isKnownCommand, slashArgument, slashName } from "console-client-core";
 import { AwsPanel } from "./aws-view";
 import type { ChatState } from "./chat-state";
@@ -41,6 +41,8 @@ export function ChatView(props: { chat: ChatState }) {
   const commands = props.chat.commands;
   // The open or folded state of the tool blocks. /tools opens or folds all of them (card 21.20d).
   const tools = createToolView();
+  // A new, opened or deleted session changes the id. The tool choices of the old session must not reach the new one.
+  createEffect(on(() => state.session.id, () => tools.reset(), { defer: true }));
   const [confirm, setConfirm] = createSignal<Confirm | null>(null);
   const [sessionsOpen, setSessionsOpen] = createSignal(false);
   const [view, setView] = createSignal<AwsView | null>(null);

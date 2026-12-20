@@ -110,7 +110,6 @@ function Block(props: { entry: TimelineEntry }) {
   );
 }
 
-
 // The one line a screen reader hears for the turn. Fixed texts only: no block or tool text is announced.
 function turnText(status: ConsoleState["session"]["status"]): string {
   if (status === "running") return "turn running";

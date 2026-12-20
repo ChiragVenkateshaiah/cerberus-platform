@@ -106,7 +106,14 @@ export const MAX_TOOL_MS = 3_600_000;
 
 /** A clock reading, or undefined when the clock gives no finite number. */
 function clockValue(clock: () => number): number | undefined {
-  const now = clock();
+  let now: number;
+  try {
+    now = clock();
+  } catch (error) {
+    // A clock that throws gives no time. Only Error objects are handled here; anything else is not ours to hide.
+    if (error instanceof Error) return undefined;
+    throw error;
+  }
   return Number.isFinite(now) ? now : undefined;
 }
 

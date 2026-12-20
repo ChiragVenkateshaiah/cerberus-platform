@@ -65,3 +65,24 @@ test("an escape byte in a tool name or result never reaches the screen", async (
     await setup.dispose();
   }
 });
+
+test("/tools opens every block when one is folded, and a second /tools folds every block", async () => {
+  const { setup, store } = await mount();
+  try {
+    turnWithTwoTools(store, "lookup");
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).not.toContain("result: ok-result");
+    await setup.mockInput.typeText("/tools");
+    setup.mockInput.pressEnter();
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).toContain("result: ok-result");
+    await setup.mockInput.typeText("/tools");
+    setup.mockInput.pressEnter();
+    await setup.renderOnce();
+    const folded = setup.captureCharFrame();
+    expect(folded).not.toContain("result: ok-result");
+    expect(folded).not.toContain("failed: bad-result");
+  } finally {
+    await setup.dispose();
+  }
+});

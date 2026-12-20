@@ -295,6 +295,16 @@ test("a clock that gives no finite number leaves the times out", () => {
   }
 });
 
+test("a clock that throws gives no timing, and the state matches a run with no timing", () => {
+  const broken = (): number => {
+    throw new Error("clock down");
+  };
+  const thrown = timed(broken, [CALL, RESULT]);
+  const none = timed(() => Number.NaN, [CALL, RESULT]);
+  expect(thrown).toEqual(none);
+  expect(toolTimes(thrown).every((t) => t.ms === undefined && t.startedAt === undefined)).toBe(true);
+});
+
 test("the store path without a clock gives a non-negative whole time", () => {
   const state = reduce(reduce(initialState(), { type: "stream/event", event: CALL }), { type: "stream/event", event: RESULT });
   const ms = state.timeline[1].ms;
