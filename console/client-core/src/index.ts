@@ -18,4 +18,6 @@ export { conforms, violation } from "./validate";
 export type { Node } from "./node";
 export { initialState, MAX_ERRORS, MAX_TIMELINE, reduce } from "./reducer";
 export type { Action, ConsoleState, ErrorEntry, Status, TimelineEntry, ToolEntry } from "./reducer";
+export { toolHeader, toolPairs, TOOL_NAME_CHARS } from "./tools";
+export type { ToolHeader, ToolPairs } from "./tools";
 export { createConsoleStore } from "./store";

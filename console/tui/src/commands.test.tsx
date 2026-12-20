@@ -1579,6 +1579,7 @@ describe("registry", () => {
       "/status  live AWS status, asks first",
       "/runs  recorded AWS runs",
       "/cost  recorded AWS cost",
+      "/tools  open or fold every tool block",
       "/export  save this session as text",
       "/retry  send the last turn again",
     ]);

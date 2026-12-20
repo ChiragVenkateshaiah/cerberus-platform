@@ -1,9 +1,9 @@
 // The terminal screen. It owns the draft and the keys. It sends turns through the session
 // controller, which the caller passes in, so a test can use a fake one.
-import { createSignal, Match, Show, Switch, type Accessor } from "solid-js";
+import { createEffect, createSignal, Match, on, Show, Switch, type Accessor } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { clean, MAX_MESSAGE_BYTES, type Api, type SessionSummary } from "console-client-core";
+import { clean, MAX_MESSAGE_BYTES, toolHeader, toolPairs, type Api, type SessionSummary, type TimelineEntry } from "console-client-core";
 import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { Timeline } from "./timeline";
@@ -68,6 +68,8 @@ export function App(props: AppProps) {
   const [draft, setDraft] = createSignal("");
   const [cursor, setCursor] = createSignal(0);
   const [panel, setPanel] = createSignal<Panel | null>(null);
+  // /tools: true opens every tool block, false folds them, null keeps each block at its default (card 21.20d).
+  const [toolsOpen, setToolsOpen] = createSignal<boolean | null>(null);
   const commands = createCommands({ api: props.api, store: props.store, session: props.session });
   if (props.resumeLast) void commands.resumeLast();
   const closePanel = () => setPanel(null);
@@ -142,6 +144,24 @@ export function App(props: AppProps) {
     closePanel();
   }
 
+  // The open state of each tool block now shown: true when it is open. A call is failed when its result failed.
+  function blockStates(): boolean[] {
+    const entries: TimelineEntry[] = props.store.state.timeline;
+    const pairs = toolPairs(entries);
+    const states: boolean[] = [];
+    for (const entry of entries) {
+      if (entry.kind === "tool_call") {
+        states.push(toolsOpen() ?? toolHeader(entry, pairs.resultFor(entry)).failed);
+      } else if (entry.kind === "tool_result" && pairs.isStandalone(entry)) {
+        states.push(toolsOpen() ?? toolHeader(undefined, entry).failed);
+      }
+    }
+    return states;
+  }
+
+  // A new, opened or deleted session changes the id. The /tools choice of the old session is not carried over.
+  createEffect(on(() => props.store.state.session.id, () => setToolsOpen(null), { defer: true }));
+
   /** Run one slash command by its name. "" (a lone "/") opens the command menu. */
   function runCommand(name: string): void {
     if (name === "") {
@@ -189,6 +209,10 @@ export function App(props: AppProps) {
         return;
       case "cost":
         openAws("cost", false);
+        return;
+      case "tools":
+        // Open every block when any block is folded (or none is shown); otherwise fold every block.
+        setToolsOpen(blockStates().some((open) => !open) || blockStates().length === 0);
         return;
       case "export":
         void commands.exportSession(props.writeExport);
@@ -285,7 +309,7 @@ export function App(props: AppProps) {
         </box>
         <box flexDirection="row" flexGrow={1}>
           <box flexDirection="column" flexGrow={1}>
-            <Timeline entries={props.store.state.timeline} scrollRef={(el) => (scroller = el)} />
+            <Timeline entries={props.store.state.timeline} scrollRef={(el) => (scroller = el)} toolsOpen={toolsOpen()} />
           </box>
           <Show when={wide()}>
             <SidePanel state={props.store.state} />

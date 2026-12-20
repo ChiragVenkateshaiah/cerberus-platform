@@ -83,11 +83,18 @@ test("events from the store render in the timeline", async () => {
     for (const event of events) {
       store.dispatch({ type: "stream/event", event, sessionId: "a".repeat(32) });
     }
-    const frame = await frameOf(setup);
-    expect(frame).toContain("tool lookup q=x");
-    expect(frame).toContain("result: found it");
-    expect(frame).toContain("all done");
-    expect(frame).toContain("model calls 2 of 12");
+    // The ok block shows its header and folds its body (card 21.20d).
+    const folded = await frameOf(setup);
+    expect(folded).toContain("tool lookup ok");
+    expect(folded).not.toContain("result: found it");
+    expect(folded).toContain("all done");
+    expect(folded).toContain("model calls 2 of 12");
+    // /tools opens every block, and a second /tools folds them again.
+    await setup.mockInput.typeText("/tools");
+    setup.mockInput.pressEnter();
+    const opened = await frameOf(setup);
+    expect(opened).toContain("arguments: q=x");
+    expect(opened).toContain("result: found it");
   } finally {
     await setup.dispose();
   }

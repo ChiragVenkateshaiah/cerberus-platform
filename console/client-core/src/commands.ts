@@ -26,6 +26,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
   { name: "status", summary: "live AWS status, asks first" },
   { name: "runs", summary: "recorded AWS runs" },
   { name: "cost", summary: "recorded AWS cost" },
+  { name: "tools", summary: "open or fold every tool block" },
   { name: "export", summary: "save this session as text", needsSession: true, blockedWhileRunning: true },
   { name: "retry", summary: "send the last turn again", needsSession: true, blockedWhileRunning: true },
 ];

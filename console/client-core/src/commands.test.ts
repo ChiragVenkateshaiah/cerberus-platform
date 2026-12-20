@@ -16,7 +16,7 @@ import {
 
 const names = (query: string) => filterCommands(query).map((spec) => spec.name);
 
-test("the registry lists the terminal commands in order, then export and retry", () => {
+test("the registry lists the terminal commands in order, then tools, export and retry", () => {
   expect(COMMAND_SPECS.map((spec) => spec.name)).toEqual([
     "model",
     "sessions",
@@ -28,6 +28,7 @@ test("the registry lists the terminal commands in order, then export and retry",
     "status",
     "runs",
     "cost",
+    "tools",
     "export",
     "retry",
   ]);
@@ -90,7 +91,7 @@ test("an empty query lists every command", () => {
 
 test("the filter is case-insensitive and matches the name by prefix first, then inside it", () => {
   expect(names("RU")).toEqual(["runs"]);
-  expect(names("s")).toEqual(["sessions", "status", "runs", "cost"]);
+  expect(names("s")).toEqual(["sessions", "status", "runs", "cost", "tools"]);
   expect(names("ca")).toEqual(["cancel"]);
   expect(names("ex")).toEqual(["export"]);
   expect(names("ew")).toEqual(["new"]);

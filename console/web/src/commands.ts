@@ -431,6 +431,8 @@ export interface SlashDeps {
   exportSession(): void;
   /** Send the last user message again. */
   retry(): void;
+  /** Open every tool block, or fold them all when any is open (card 21.20d). */
+  toggleTools(): void;
 }
 
 /** The notice of a command that needs a session and has none. */
@@ -498,6 +500,9 @@ export function runSlash(name: string, arg: string, deps: SlashDeps): void {
     case "runs":
     case "cost":
       deps.readView(name);
+      return;
+    case "tools":
+      deps.toggleTools();
       return;
     case "export":
       deps.exportSession();

@@ -116,7 +116,7 @@ test("hostile text in every shown field stays text, and the page stays usable", 
   await draft.press("Enter");
   const log = page.getByRole("log", { name: "Timeline" });
   await expect(log).toContainText(SHOWN_ANSI);
-  await expect(log).toContainText("Tool result");
+  await expect(log).toContainText("seen in");
 
   await draft.pressSequentially("again");
   await draft.press("Enter");
