@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { connect } from "./helpers";
+import { connect, newSessionWithTurn } from "./helpers";
 
 // ADR 0040 D6. Runs locally (make web-e2e) and in CI (job web-e2e); not in make verify. The real SPA is served by the
 // real server, but every /api/inv/ call is answered here with hostile text in each shown field. The
@@ -286,4 +286,45 @@ test("the palette filter and a typed /model argument stay text, bounded, and mak
   expect(dom.text).not.toContain(RLO);
   expect(dialogs).toEqual([]);
   expect(pageErrors).toEqual([]);
+});
+
+// The run view (card 21.20n): a step name is server text. It shows as text, at most 40 characters, and no markup runs.
+test("hostile step names in the run view stay text, at most 40 characters, with no markup", async ({ page }) => {
+  await connect(page);
+  await newSessionWithTurn(page, "hostile run");
+  const step = (over: Record<string, unknown>) => ({
+    kind: "tool_call",
+    turn: 1,
+    name: "",
+    status: "failed",
+    stop_reason: "internal",
+    tokens_in: 1,
+    tokens_out: 0,
+    timed: true,
+    duration_ms: 7,
+    ...over,
+  });
+  const steps = [
+    step({ name: `${ESC}[2J<img src=x onerror=1>${RLO}` }),
+    // The server cuts a name to 40 characters (RunStep maxLength); the client refuses a longer one.
+    step({ name: "x".repeat(40), status: "ok", stop_reason: "none", timed: false, duration_ms: 0 }),
+  ];
+  await page.route(/\/api\/inv\/sessions\/[0-9a-f]{32}\/run$/, (route) =>
+    answer(route, 200, { ok: true, session_id: SESSION, model: "fake-model", created: 1, busy: false, turns: 1, total: 2, truncated: false, cost: "none", steps }),
+  );
+  const draft = page.getByLabel("Message", { exact: true });
+  await draft.focus();
+  await draft.pressSequentially("/run");
+  await draft.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Run" });
+  await expect(dialog).toBeVisible();
+  const first = await dialog.getByRole("listbox").getByRole("option").first().innerText();
+  expect(first).toContain("<img src=x onerror=1>");
+  expect(first).not.toContain(ESC);
+  expect(first).not.toContain(RLO);
+  expect(first).toContain("7 ms");
+  await expect(dialog.locator("img")).toHaveCount(0);
+  const last = await dialog.getByRole("listbox").getByRole("option").last().innerText();
+  expect(last).toContain("x".repeat(40));
+  expect(last).toContain("no timing");
 });
