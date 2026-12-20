@@ -30,6 +30,10 @@ export interface TimelineEntry {
   ok?: boolean;
   truncated?: boolean;
   arguments?: Record<string, string>;
+  /** On a tool_call: the clock reading when this client saw the call, or undefined. Client time only. */
+  startedAt?: number;
+  /** On a tool_result: the gap in ms from the matching call as this client saw it, or undefined (no call seen). */
+  ms?: number;
 }
 
 export interface ToolEntry {
@@ -97,6 +101,20 @@ export type Action =
 /** Bounds for a server that sends without end. The oldest entry is dropped first. */
 export const MAX_TIMELINE = 1000;
 export const MAX_ERRORS = 100;
+/** The longest run time shown for a tool call, in ms. A longer gap is clamped to this value (card 21.20d). */
+export const MAX_TOOL_MS = 3_600_000;
+
+/** A clock reading, or undefined when the clock gives no finite number. */
+function clockValue(clock: () => number): number | undefined {
+  const now = clock();
+  return Number.isFinite(now) ? now : undefined;
+}
+
+/** The gap in ms, clamped to 0..MAX_TOOL_MS and rounded. Undefined when either time is missing. */
+function toolGap(now: number | undefined, startedAt: number | undefined): number | undefined {
+  if (now === undefined || startedAt === undefined) return undefined;
+  return Math.min(MAX_TOOL_MS, Math.max(0, Math.round(now - startedAt)));
+}
 
 export function initialState(): ConsoleState {
   return {
@@ -130,7 +148,7 @@ function place<T extends { seq: number }>(list: T[], entry: T): T[] {
   return [...list.slice(0, at), entry, ...list.slice(at)].slice(-MAX_TIMELINE);
 }
 
-function applyEvent(state: ConsoleState, event: StreamEvent): ConsoleState {
+function applyEvent(state: ConsoleState, event: StreamEvent, clock: () => number): ConsoleState {
   const key = `${event.turn}:${event.seq}`;
   if (state.timeline.some((entry) => entry.key === key)) return state; // a replay of a known event
   const oldest = state.timeline[0];
@@ -159,9 +177,15 @@ function applyEvent(state: ConsoleState, event: StreamEvent): ConsoleState {
           name: event.name,
           callId: event.call_id,
           arguments: { ...event.arguments },
+          startedAt: clockValue(clock),
         }),
       };
     case "tool_result": {
+      // The call is the newest tool_call entry with this callId that this client has seen with a time.
+      const call = state.timeline.findLast(
+        (entry) => entry.kind === "tool_call" && entry.callId === event.call_id && entry.startedAt !== undefined,
+      );
+      const ms = toolGap(clockValue(clock), call?.startedAt);
       const tool: ToolEntry = {
         key,
         turn: event.turn,
@@ -182,6 +206,7 @@ function applyEvent(state: ConsoleState, event: StreamEvent): ConsoleState {
           callId: event.call_id,
           ok: event.ok,
           truncated: event.truncated,
+          ms,
         }),
         tools: place(state.tools, tool),
         context: {
@@ -232,7 +257,8 @@ function applyEvent(state: ConsoleState, event: StreamEvent): ConsoleState {
   }
 }
 
-export function reduce(state: ConsoleState, action: Action): ConsoleState {
+/** The reducer. The clock gives the time of a tool event; tests pass a fixed one. The store uses Date.now. */
+export function reduce(state: ConsoleState, action: Action, clock: () => number = Date.now): ConsoleState {
   switch (action.type) {
     case "models/loaded":
       // Copies: the store writes into the objects it holds, never into the caller's.
@@ -269,7 +295,7 @@ export function reduce(state: ConsoleState, action: Action): ConsoleState {
       };
     case "stream/event":
       if (action.sessionId !== undefined && action.sessionId !== state.session.id) return state;
-      return applyEvent(state, action.event);
+      return applyEvent(state, action.event, clock);
     case "stream/malformed":
       return addError(state, "stream", "malformed", action.reason);
     case "api/error":

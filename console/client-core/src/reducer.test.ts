@@ -233,3 +233,71 @@ test("a submitted turn is cleaned: a control character or a non-ASCII character 
   const state = run([{ type: "turn/submitted", turn: 1, text: "a\u001b\tbé\n" }]);
   expect(state.timeline[0].text).toBe("a? b?\n");
 });
+
+// Card 21.20d: the run time of a tool call is the gap the client saw between the call and its result.
+function timed(clock: () => number, events: StreamEvent[], start: ConsoleState = initialState()): ConsoleState {
+  return events.reduce((state, e) => reduce(state, { type: "stream/event", event: e }, clock), start);
+}
+
+const CALL = event({ seq: 102, turn: 1, type: "tool_call", call_id: "c1", name: "runs", arguments: { q: "x" } });
+const RESULT = event({ seq: 103, turn: 1, type: "tool_result", call_id: "c1", name: "runs", ok: true, text: "r", truncated: false });
+
+function toolTimes(state: ConsoleState) {
+  return state.timeline.filter((t) => t.kind === "tool_call" || t.kind === "tool_result").map((t) => ({ kind: t.kind, startedAt: t.startedAt, ms: t.ms }));
+}
+
+test("a tool result gets the gap from its call, matched by call id", () => {
+  let now = 1000;
+  const state = timed(() => now, [CALL]);
+  now = 1012;
+  const done = timed(() => now, [RESULT], state);
+  expect(toolTimes(done)).toEqual([
+    { kind: "tool_call", startedAt: 1000, ms: undefined },
+    { kind: "tool_result", startedAt: undefined, ms: 12 },
+  ]);
+});
+
+test("a result with no seen call has no time, and the call keeps its own", () => {
+  const state = timed(() => 5, [RESULT]);
+  expect(state.timeline[0].ms).toBeUndefined();
+  expect(state.timeline[0].startedAt).toBeUndefined();
+});
+
+test("a result that arrives before its call gets no time", () => {
+  // The timeline sorts by seq, so the call sits before the result. The result was seen first, with no call.
+  const state = timed(() => 50, [RESULT, CALL]);
+  expect(state.timeline.map((t) => t.kind)).toEqual(["tool_call", "tool_result"]);
+  expect(state.timeline[1].ms).toBeUndefined();
+});
+
+test("a repeated result does not change the time or the counts", () => {
+  let now = 0;
+  const state = timed(() => now, [CALL]);
+  now = 7;
+  const once = timed(() => now, [RESULT], state);
+  const twice = timed(() => 999, [RESULT], once);
+  expect(twice).toBe(once);
+  expect(twice.context.toolResults).toBe(1);
+  expect(twice.timeline.find((t) => t.kind === "tool_result")?.ms).toBe(7);
+});
+
+test("a gap that runs backwards is clamped to zero, and a huge gap to one hour", () => {
+  const back = timed(() => 100, [CALL]);
+  expect(timed(() => 40, [RESULT], back).timeline[1].ms).toBe(0);
+  const long = timed(() => 0, [CALL]);
+  expect(timed(() => 90_000_000, [RESULT], long).timeline[1].ms).toBe(3_600_000);
+});
+
+test("a clock that gives no finite number leaves the times out", () => {
+  for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    const state = timed(() => bad, [CALL, RESULT]);
+    expect(toolTimes(state).map((t) => t.ms ?? t.startedAt)).toEqual([undefined, undefined]);
+  }
+});
+
+test("the store path without a clock gives a non-negative whole time", () => {
+  const state = reduce(reduce(initialState(), { type: "stream/event", event: CALL }), { type: "stream/event", event: RESULT });
+  const ms = state.timeline[1].ms;
+  expect(Number.isInteger(ms)).toBe(true);
+  expect(ms as number).toBeGreaterThanOrEqual(0);
+});
