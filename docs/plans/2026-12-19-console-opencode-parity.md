@@ -76,7 +76,7 @@ Recommendation: build, defer, skip. Rank 1 is the best value for the effort.
 | 20 | `/btw` side question (not stored) | None | Needs a no-history turn. Costs a model call | defer | 3 | S C T W | G |
 | 21 | Plugins, custom tools, formatters, skills | None | Plugins run code. Decision record first | skip | 0 | | X |
 | 22 | Providers (`/connect`, many LLMs, OAuth) | One allowlisted model (ADR 0039 D1) | Model list is an ADR decision. Decision record first | skip | 0 | | G, X |
-| 23 | Desktop app | ADR 0042 plans a thin desktop shell | Already planned | follow ADR 0042 | n/a | | ADR 0042 |
+| 23 | Desktop app | ADR 0042: no desktop until its trigger | Already planned | follow ADR 0042 | n/a | | ADR 0042 |
 | 24 | Web pairing (`opencode pair`, cookie) | Token header `X-Cerberus-Token` (`api.ts`) | Cookie sessions widen the attack surface. Keep the token model | skip | 0 | | X: tokens only in closures |
 
 ## 5. Needs a decision record first
@@ -101,8 +101,10 @@ silently.
 every ADR rule. `generic` enables the features above, one at a time, each only after its record
 is accepted. Size: about 6 h (server flag, client-core type, TUI and web indicator, tests that
 `cerberus` stays closed). It needs its own decision record and an Sonnet security
-review. The model gate stays in both modes: no real model call before the E1 live report and
-20.2 (ADR 0039 D8, ADR 0041 D6).
+review. The switch is built with the first gated function, not before (ADR 0043 D3). The model gate
+stays in both modes: no real model call before the gates of ADR 0039 D8 as amended by ADR 0041 D6
+(employment check recorded, 20.2 and 21.11b merged, role PR merged and applied, dated money OK). The
+E1 live report is needed only for the ADR 0039 D7 eval (gate 3, 21.11f).
 
 ## Owner answers (2026-12-19)
 
@@ -145,11 +147,11 @@ need a real model and wait.
 | 21.20i | Keymap file | 11 | 4 | T W | X |
 | 21.20j | Run compare view (diff of two recorded runs) | 8 | 8 | S C W | none |
 | 21.20k | Tabs for several sessions | 14 | 8 | C T W | none |
-| 21.20l | Prompt modes "triage" and "explain"; `/btw` | 5, 20 | 8 | S C T W | G: needs eval per mode |
-| 21.20m | House rules file (AGENTS.md style) | 15 | 10 | S | G and an ADR; Opus decision |
-| 21.20n | Local run view: a read-only timeline of one recorded run or session (model call, tool call, tokens, cost, time per step, stop reason), a filter by status and stop reason, and per-call latency added to the answer record (added 2026-12-20, owner yes) | 6, 8 | 9 | S C T W | X masked local records only, no upload, no hosted service; latency is a small additive field |
+| 21.20l | Prompt modes "triage" and "explain"; `/btw` | 5, 20 | 8 | S C T W | G: waits for 21.11f (the ADR 0039 D7 eval, which includes the E1 report); needs eval per mode |
+| 21.20m | House rules file (AGENTS.md style) | 15 | 10 | S | G: waits for its own ADR (ADR 0043 D6); Opus decision |
+| 21.20n | Local run view: a read-only timeline of one recorded run or session (model call, tool call, tokens, cost, time per step, stop reason), a filter by status and stop reason, and per-call latency (added 2026-12-20, owner yes). Per-call latency is a sidecar `<answers dir>/latency/<window_id>.json`, written by agents/triage before the e1-prompt-freeze tag (ADR 0032 allows draft changes); the answer record is unchanged. The server reads the JSON files only. It never imports agents/triage or agents/agent_eval. | 6, 8 | 9 | S C T W | X masked local records only, no upload, no hosted service; latency is a sidecar file, not a change to the answer record |
 
-Totals: 21.20a to 21.20e are 26 h. 21.20f to 21.20k are 31 h. 21.20l and 21.20m are 18 h and wait for gates. 21.20n (about 9 h, fake model, no gate, no ADR: it reads records we already write) is slotted after 21.20c and before 21.20d, because 21.20d (collapsible tool blocks, 3 h) is its in-chat part and the E1 eval report wants the same view.
+Totals: 21.20a to 21.20e are 26 h. 21.20f to 21.20k are 31 h. 21.20l and 21.20m are 18 h and wait for gates. 21.20n (about 9 h, fake model, no gate, no ADR: it reads records we already write, and the latency sidecar; the answer record is unchanged) is slotted after 21.20c and before 21.20d, because 21.20d (collapsible tool blocks, 3 h) is its in-chat part and the E1 eval report wants the same view.
 Order inside a week still puts the E1 owner steps first (ADR 0039 D9).
 
 ## 7. When do we plan the tuning?
@@ -159,7 +161,7 @@ Order inside a week still puts the E1 owner steps first (ADR 0039 D9).
 - After 21.16 (developer mode) is merged: re-check rows 4, 5, 20 with a real model.
 - After the E1 live report and 20.2 (ADR 0039 D8): 21.20l and 21.20m can be planned. 21.20m needs
   a decision record first, because a rules file is a prompt-injection path.
-- ADR needed: yes for 21.20m and 21.20f (new data path into the model). The rest fit ADR 0039 to 0041.
+- ADR needed: yes for 21.20m only (ADR 0043 D6). 21.20f gets a Sonnet security review and keeps the ADR 0043 D4 definition of aggregate. The rest fit ADR 0039 to 0041.
 
 ## 8. Risks
 
@@ -180,6 +182,6 @@ Order inside a week still puts the E1 owner steps first (ADR 0039 D9).
 
 Answered on 2026-12-19 (see "Owner answers"). Open now:
 
-1. Which blocked item gets its decision record first: the scope switch (about 6 h) or hosted share?
-2. Should `generic` mode ever ship in the public container image, or stay local only?
+1. Which blocked item gets its decision record first: the scope switch (about 6 h) or hosted share? Partly answered: ADR 0043 owner answer 2 says the owner picks the first after 21.20a to 21.20k are done.
+2. Should `generic` mode ever ship in the public container image, or stay local only? Answered by ADR 0043 owner answer 1: `generic` stays on the laptop.
 3. May 21.20f (evidence refs, Opus security pass) start after 21.20e, or wait for E1-Core?

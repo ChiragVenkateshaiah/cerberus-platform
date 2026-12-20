@@ -5,7 +5,7 @@ Date: 2026-12-20
 ## Status
 
 Proposed (2026-12-20). The owner decides acceptance. Nothing is built. No framework is installed, no dependency is added and no model call is made.
-This ADR amends nothing. [ADR 0039](0039-console-investigator.md) D1, D4, D5, D7 and D8, [ADR 0041](0041-console-terminal-client.md) D6 and [ADR 0032](0032-e1-rtr-participant-readiness.md) stay as they are. Its D4 allows a dev-only spike dependency. That is consistent with [ADR 0043](0043-console-feature-scope-clean-room.md) D2, which is Proposed and not Accepted.
+This ADR amends nothing. [ADR 0039](0039-console-investigator.md) D1, D4, D5, D7 and D8, [ADR 0041](0041-console-terminal-client.md) D6 and [ADR 0032](0032-e1-rtr-participant-readiness.md) stay as they are. Its D4 allows a dev-only spike dependency. Consistent with [ADR 0043](0043-console-feature-scope-clean-room.md) D2: a library chosen by an accepted ADR is a dependency, not a reference project.
 The facts and steps are in [the plan](../plans/2026-12-20-agent-runtime-framework.md). Marks: (V) verified from a file or public source on 2026-12-20; (U) unverified.
 
 ## Context
@@ -65,7 +65,7 @@ When triggered, the first candidate is the Strands Agents SDK. Bedrock AgentCore
 Adoption is staged. Each stage needs the one before it.
 
 - Stage 0: read the Strands LICENSE and record it with the date; lock the dependency tree with hashes; confirm no install scripts; run pip-audit; confirm Python 3.10 and 3.12.
-- Stage 1 starts only after the E1 live report is merged and a dated money OK. It is a `StrandsAdapter` behind the ADR 0039 D5 seam, as a dev-only extra. It is called only by the eval harness, and never in the allowlist, API, client or image. It runs the same eval set as our loop with the same model. Its pass criteria are committed before the first call.
+- Stage 1 starts only after the E1 live report is merged and a dated money OK. The `StrandsAdapter` lives outside console/cerberus_investigator, under a dev-only extra. It does not register with the investigator ModelAdapter protocol or the allowlist. The investigator eval harness (21.11e) calls it on the ADR 0039 D7 set. It books to the console ledger console-spend.jsonl. It runs the same eval set as our loop with the same model. Its pass criteria are committed before the first call.
 - Stage 2 is optional: AgentCore Observability or Evaluations on the spike. It starts only after a cost note ($0 idle) and a Region note.
 - Stage 3 adopts or drops the spike by an amendment to this ADR. Adopt also amends ADR 0039 D5 and D7 by name.
 
@@ -79,7 +79,7 @@ Caps, masking, the freeze, the spend ledger (reserve before, settle from returne
 
 ### D6. Hours and money
 
-ADR about 2 h; stage 0 about 3 h; stage 1 about 10 h; stage 2 about 4 h; stage 3 about 1 h. A stage at 150 percent of its hours stops for an owner decision. Stage 1 spends nothing before a dated money OK. Stages 0 and 1 use no part of the December $3 E1 ceiling or the December $1 developer-mode OK. The spike asks for a cap of $0.50 for its month, in the console ledger (default 1).
+ADR about 2 h; stage 0 about 3 h; stage 1 about 10 h; stage 2 about 4 h; stage 3 about 1 h. A stage at 150 percent of its hours stops for an owner decision. Stage 1 spends nothing before a dated money OK. Stages 0 and 1 use no part of the December $3 E1 ceiling or the December $1 developer-mode OK. The spike asks for a cap of $0.50 for its month, in the console ledger (default 1). The $0.50 is inside the $1 console line of its month. It is not on top, so ADR 0035 D3 is unchanged. It is not spent in a month that holds ADR 0039 D7 eval sessions.
 
 ### D7. Region
 

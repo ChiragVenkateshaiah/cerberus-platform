@@ -771,7 +771,7 @@ hours._
       ADR 0039 was Accepted on 2026-12-13 as a design decision (owner answer: Accept, with both points noted);
       Replaces 21.7. 21.11a (#329) and 21.11b (#331) are merged, on a fake model only; 21.11e and 21.11f
       are not built. Gates (ADR 0039 D8, amended by ADR 0041 D6): no code, offline or not, before the E1 live
-      report is merged, except fake-adapter work; the employment-agreement check recorded before 20.2; 20.2 `cerberus_core` merged before any real model call (21.11a and the terminal client may merge on the fake adapter before 20.2 and the check, owner 2026-12-13);
+      report is merged, except fake-adapter work, 20.2, the role PR and developer mode (ADR 0041 D6); the employment-agreement check recorded before 20.2; 20.2 `cerberus_core` merged before any real model call (21.11a and the terminal client may merge on the fake adapter before 20.2 and the check, owner 2026-12-13);
       21.11f also needs a dated money OK. The 50% stop applies.
       Sub-step 21.11a: Server core, fake model adapter, sessions, SSE events, token, POST rules (Opus security pass)
       Sub-step 21.11b: Context manager and masking; must also bound the current turn's tool outputs (two full 16 KiB results, about 13,100 tokens, exceed the 12,000-token cap; compaction drops only older outputs)
@@ -800,7 +800,7 @@ hours._
       Done 2026-12-15 (#335, #336, #337), on the fake model only. The owner accepted the look on
       2026-12-15 and wants fine-tuning towards OpenCode's functionality; planned as 21.20 (ADR 0043, Proposed; plan in PR #376).
 - [ ] 21.16 Developer mode: role-enable PR (owner applies; Sonnet security review) and adapter (2 + 5 h; ADR 0041)
-      Gated: the employment-agreement check, 20.2, 21.11b and the money OK; not the E1 report (owner, 2026-12-13).
+      Gated: the employment-agreement check, 20.2, 21.11b and the money OK; not the E1 report (owner, 2026-12-13). The December OK lapses 2026-12-31; a later month needs a new dated OK.
 - [ ] 21.17 Solid web: our own timeline and components (25 h; ADR 0040)
       Kobalte for dialogs, menus and lists; each is done only with its keyboard tests (ADR 0040 D2).
       Built and merged; waiting for the owner's look at make app-web before the tick.
