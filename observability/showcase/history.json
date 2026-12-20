@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-19T20:06:12Z",
+  "generated_at": "2026-12-20T11:25:33Z",
   "phases": [
     {
       "number": 0,
@@ -3310,7 +3310,9 @@
           "0041",
           "0043"
         ],
-        "plan": [],
+        "plan": [
+          "docs/plans/2026-12-19-console-opencode-parity.md"
+        ],
         "pr": [
           {
             "number": 335,
@@ -3329,12 +3331,6 @@
             "title": "21.15 PR3: slash menu, dialogs, sessions and AWS views in the terminal client",
             "date": "2026-12-14",
             "merge": "57179b0"
-          },
-          {
-            "number": 376,
-            "title": "Plan: console OpenCode parity gap analysis (21.20)",
-            "date": "2026-12-19",
-            "merge": "98468a1"
           }
         ],
         "runs": []
@@ -3418,6 +3414,54 @@
             "title": "ADR 0038 status: the owner accepts an image above 200 MB",
             "date": "2026-12-17",
             "merge": "047feb0"
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.20",
+      "phase": 21,
+      "title": "Console parity with open-source coding-agent consoles, as our own code (ADR 0043, Proposed; plan in…",
+      "checked": false,
+      "links": {
+        "adr": [
+          "0043"
+        ],
+        "plan": [
+          "docs/plans/2026-12-19-console-opencode-parity.md"
+        ],
+        "pr": [
+          {
+            "number": 385,
+            "title": "console: session filter, title, --last and model in the status (21.20a)",
+            "date": "2026-12-20",
+            "merge": "d5c8cdc"
+          },
+          {
+            "number": 387,
+            "title": "console: command palette on web, argument hints, /export stub (21.20b)",
+            "date": "2026-12-20",
+            "merge": "15c80eb"
+          },
+          {
+            "number": 389,
+            "title": "21.20n-b: per-call latency sidecar for the triage run (before the E1 freeze)",
+            "date": "2026-12-20",
+            "merge": "f8ea220"
+          },
+          {
+            "number": 392,
+            "title": "console: collapsible tool blocks with run time and /tools (21.20d)",
+            "date": "2026-12-20",
+            "merge": "ca09c82"
+          },
+          {
+            "number": 393,
+            "title": "21.20c: local /export (masked text, no network) and /retry",
+            "date": "2026-12-20",
+            "merge": "ddd730e"
           }
         ],
         "runs": []
@@ -4479,10 +4523,34 @@
       "merge": "047feb0"
     },
     {
-      "number": 376,
-      "title": "Plan: console OpenCode parity gap analysis (21.20)",
-      "date": "2026-12-19",
-      "merge": "98468a1"
+      "number": 385,
+      "title": "console: session filter, title, --last and model in the status (21.20a)",
+      "date": "2026-12-20",
+      "merge": "d5c8cdc"
+    },
+    {
+      "number": 387,
+      "title": "console: command palette on web, argument hints, /export stub (21.20b)",
+      "date": "2026-12-20",
+      "merge": "15c80eb"
+    },
+    {
+      "number": 389,
+      "title": "21.20n-b: per-call latency sidecar for the triage run (before the E1 freeze)",
+      "date": "2026-12-20",
+      "merge": "f8ea220"
+    },
+    {
+      "number": 392,
+      "title": "console: collapsible tool blocks with run time and /tools (21.20d)",
+      "date": "2026-12-20",
+      "merge": "ca09c82"
+    },
+    {
+      "number": 393,
+      "title": "21.20c: local /export (masked text, no network) and /retry",
+      "date": "2026-12-20",
+      "merge": "ddd730e"
     }
   ]
 }
