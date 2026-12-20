@@ -4,10 +4,19 @@
 import {
   COMMAND_SPECS,
   commandLine,
-  EXPORT_TEXT,
+  exportName,
+  exportText,
+  fetchAllHistory,
   isBlockedWhileRunning as isBlockedWhileRunningCommand,
   isKnownCommand,
+  isServerCut,
+  lastUserFromHistory,
+  lastUserText,
+  NO_RETRY_TEXT,
+  NO_SESSION_EXPORT_TEXT,
+  SENT_STORED_TEXT,
   sessionLine,
+  TOO_LONG_TO_RETRY,
   slashName as clientSlashName,
   type Api,
   type AwsView,
@@ -17,13 +26,16 @@ import {
   type Model,
   type SessionSummary,
 } from "console-client-core";
+import { ExportFolderError } from "./export-file";
 import { failureOf, type ConsoleSession, type ConsoleStore } from "./session";
 
 export const UNKNOWN_TEXT = "Unknown command. Type / and press Enter to see the commands.";
 export const BUSY_TEXT = "A turn is running. Wait for it to end, or press Escape to cancel it.";
 export const NO_SESSION_TEXT = "There is no session to delete.";
-/** The notice of /export until 21.20c (client-core EXPORT_TEXT). */
-export const EXPORT_NOTICE = EXPORT_TEXT;
+/** The notice when an export cannot be saved. Nothing is written in that case. */
+export const EXPORT_FAILED_TEXT = "Export failed. Nothing was saved.";
+/** The export writer: it saves the text under the name and resolves to the saved path (card 21.20c). */
+export type ExportWriter = (name: string, text: string) => Promise<string>;
 /** The text when --last finds no session, or the list call fails (card 21.20a). */
 export const NO_SESSION_TO_RESUME = "No session to resume.";
 /** ADR 0041 D3: the AWS views. Status is live and asks first; runs and cost are recorded. */
@@ -227,5 +239,93 @@ export function createCommands(deps: CommandDeps) {
     }
   }
 
-  return { notice, loadSessions, resumeLast, openSession, loadMore, deleteSession, awsPending, discardAws, readAws };
+  /**
+   * Export the open session. Refused while a turn runs. The text comes from the history route only. With no
+   * writer, or when the write fails, the failed notice shows and nothing is saved. Resolves to the saved path.
+   */
+  async function exportSession(write: ExportWriter | undefined): Promise<string | null> {
+    if (session.running) {
+      notice(BUSY_TEXT);
+      return null;
+    }
+    const sessionId = store.state.session.id;
+    if (sessionId === null) {
+      notice(NO_SESSION_EXPORT_TEXT);
+      return null;
+    }
+    if (write === undefined) {
+      notice(EXPORT_FAILED_TEXT);
+      return null;
+    }
+    try {
+      const read = await fetchAllHistory(api, sessionId);
+      // A session that is no longer open is not exported.
+      if (store.state.session.id !== sessionId) return null;
+      const now = new Date();
+      const model = store.state.session.models.find((m) => m.id === read.model)?.label ?? read.model;
+      const built = exportText({ sessionId, model, turns: store.state.session.turn, now }, read.items, read.total);
+      const saved = await write(exportName(sessionId, now), built.text);
+      notice(`Exported ${saved}`);
+      return saved;
+    } catch (error) {
+      notice(error instanceof ExportFolderError ? error.notice : EXPORT_FAILED_TEXT);
+      return null;
+    }
+  }
+
+  /**
+   * Send the last user message again as a new turn. The text is the timeline's copy of the message, or for an
+   * opened session the tail of its stored messages. A cut text is never sent. One send runs at a time (session.send).
+   */
+  async function retryLast(): Promise<void> {
+    if (session.running) {
+      notice(BUSY_TEXT);
+      return;
+    }
+    const sessionId = store.state.session.id;
+    if (sessionId === null) {
+      notice(NO_RETRY_TEXT);
+      return;
+    }
+    let text = lastUserText(store.state.timeline);
+    const fromHistory = text === null;
+    if (text === null) {
+      try {
+        text = await lastUserFromHistory(api, sessionId);
+      } catch (error) {
+        failed(error);
+        return;
+      }
+      if (store.state.session.id !== sessionId) return;
+      if (text === null) {
+        notice(NO_RETRY_TEXT);
+        return;
+      }
+      if (isServerCut(text)) {
+        notice(TOO_LONG_TO_RETRY);
+        return;
+      }
+    }
+    if (session.running) {
+      notice(BUSY_TEXT);
+      return;
+    }
+    // The stored text is the server's masked copy, so the user is told (the timeline text is the exact one).
+    if (fromHistory) notice(SENT_STORED_TEXT);
+    await session.send(text);
+  }
+
+  return {
+    notice,
+    loadSessions,
+    resumeLast,
+    openSession,
+    loadMore,
+    deleteSession,
+    awsPending,
+    discardAws,
+    readAws,
+    exportSession,
+    retryLast,
+  };
 }

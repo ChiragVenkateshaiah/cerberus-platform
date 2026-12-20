@@ -14,7 +14,7 @@ export interface CommandSpec {
   blockedWhileRunning?: boolean;
 }
 
-/** The commands in menu order. Export is a stub until 21.20c: it shows a notice and does nothing else. */
+/** The commands in menu order (card 21.20b; export and retry in card 21.20c). */
 export const COMMAND_SPECS: readonly CommandSpec[] = [
   { name: "model", summary: "choose the model for the next turn", arg: "<name>" },
   { name: "sessions", summary: "open a stored session", blockedWhileRunning: true },
@@ -27,11 +27,10 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
   { name: "runs", summary: "recorded AWS runs" },
   { name: "cost", summary: "recorded AWS cost" },
   { name: "tools", summary: "open or fold every tool block" },
-  { name: "export", summary: "save the session as text (arrives in 21.20c)" },
+  { name: "export", summary: "save this session as text", needsSession: true, blockedWhileRunning: true },
+  { name: "retry", summary: "send the last turn again", needsSession: true, blockedWhileRunning: true },
 ];
 
-/** The notice of /export until 21.20c. No file is written and no request is sent. */
-export const EXPORT_TEXT = "Export arrives in 21.20c";
 /** The notice of /quit on the web console, which has no process to quit. */
 export const QUIT_WEB_TEXT = "Quit is for the terminal client.";
 /** The longest command filter query, in characters. */
