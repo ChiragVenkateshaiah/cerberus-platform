@@ -1547,10 +1547,38 @@ describe("panels at 80x24", () => {
 });
 
 describe("registry", () => {
-  test("the help text is the keys and one line per registry command", () => {
-    const lines = HELP_BODY.split("\n");
-    expect(lines.slice(2)).toEqual(COMMAND_SPECS.map((spec) => commandLine(spec)));
-    expect(lines).toContain("/export  save the session as text (arrives in 21.20c)");
+  test("the help text is pinned line by line: the keys, then one line per registry command", () => {
+    expect(HELP_BODY.split("\n")).toEqual([
+      "Enter sends. Escape cancels a running turn. Ctrl+C clears the draft or quits.",
+      "Type / and press Enter to open the command menu.",
+      "/model <name>  choose the model for the next turn",
+      "/sessions  open a stored session",
+      "/new  start a new session",
+      "/delete  delete this session",
+      "/cancel  cancel the running turn",
+      "/help  show the keys and the commands",
+      "/quit  quit the terminal client",
+      "/status  live AWS status, asks first",
+      "/runs  recorded AWS runs",
+      "/cost  recorded AWS cost",
+      "/export  save the session as text (arrives in 21.20c)",
+    ]);
+    expect(HELP_BODY.split("\n").slice(2)).toEqual(COMMAND_SPECS.map((spec) => commandLine(spec)));
+  });
+});
+
+describe("unknown command", () => {
+  test("an unknown command shows the notice and keeps the typed text in the draft", async () => {
+    const { setup, session } = await mount();
+    try {
+      await command(setup, "/zzz");
+      const frame = await frameOf(setup);
+      expect(frame).toContain(UNKNOWN_TEXT);
+      expect(frame).toContain("/zzz");
+      expect(session.sent).toEqual([]);
+    } finally {
+      await setup.dispose();
+    }
   });
 });
 

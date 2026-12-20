@@ -209,6 +209,15 @@ test("IME: a Ctrl+K keydown during a composition does not open the palette and d
   });
   await expect(palette(page)).toHaveCount(0);
   await expect(draft).toHaveValue("compose");
+  // Browsers that report only the legacy key code: keyCode 229 with the chord, and no isComposing flag.
+  await page.evaluate(() => {
+    const el = document.getElementById("draft");
+    const event = new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true });
+    Object.defineProperty(event, "keyCode", { get: () => 229 });
+    el?.dispatchEvent(event);
+  });
+  await expect(palette(page)).toHaveCount(0);
+  await expect(draft).toHaveValue("compose");
 });
 
 test("typing and paste while the palette is open do not reach the composer", async ({ page }) => {
@@ -260,6 +269,9 @@ test("a typed unknown command shows the unknown notice, and a typed /help shows 
   await draft.pressSequentially("/zzz");
   await draft.press("Enter");
   await expect(notice(page)).toContainText("Unknown command. Press Ctrl+K to see the commands.");
+  // The unknown command is not lost: its text stays in the draft.
+  await expect(draft).toHaveValue("/zzz");
+  await draft.fill("");
   await draft.pressSequentially("/help");
   await draft.press("Enter");
   await expect(notice(page)).toContainText("Press Ctrl+K for the command list.");
@@ -298,6 +310,8 @@ test("Delete from the palette, with a session open, asks first and the default a
   await expect(page.getByRole("button", { name: "No", exact: true })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(confirm).toHaveCount(0);
+  // The confirm recorded the Commands button as its opener, so the focus returns there.
+  await expect(page.getByRole("button", { name: "Commands (Ctrl+K)" })).toBeFocused();
 });
 
 test("the palette and its rows show no request to AWS", async ({ page }) => {
@@ -307,4 +321,49 @@ test("the palette and its rows show no request to AWS", async ({ page }) => {
   await expect(palette(page)).toBeVisible();
   await page.keyboard.press("Escape");
   expect(calls).toEqual([]);
+});
+
+// Review fix (card 21.20b): a palette command with an argument never replaces a typed message.
+test("Ctrl+K and /model over an empty draft puts /model in the composer", async ({ page }) => {
+  await connect(page);
+  const draft = page.getByLabel("Message");
+  await draft.press("Control+k");
+  await page.getByLabel("Filter commands").fill("model");
+  await page.getByLabel("Filter commands").press("Enter");
+  await expect(draft).toHaveValue("/model ");
+  await expect(draft).toBeFocused();
+});
+
+test("a draft that is only a command is replaced by /model", async ({ page }) => {
+  await connect(page);
+  const draft = page.getByLabel("Message");
+  await draft.fill("/ne");
+  await draft.press("Control+k");
+  await page.getByLabel("Filter commands").fill("model");
+  await page.getByLabel("Filter commands").press("Enter");
+  await expect(draft).toHaveValue("/model ");
+  await expect(draft).toBeFocused();
+});
+
+test("a typed message is kept, and the notice says to clear it first", async ({ page }) => {
+  await connect(page);
+  const draft = page.getByLabel("Message");
+  await draft.fill("a real message");
+  await draft.press("Control+k");
+  await page.getByLabel("Filter commands").fill("model");
+  await page.getByLabel("Filter commands").press("Enter");
+  await expect(notice(page)).toContainText("Clear the message first, then choose /model");
+  await expect(draft).toHaveValue("a real message");
+  await expect(draft).toBeFocused();
+  await expect(palette(page)).toHaveCount(0);
+});
+
+// Review fix: a lone "/" and Enter opens the palette (the accepted choice, card 21.20b).
+test("a lone slash and Enter opens the palette", async ({ page }) => {
+  await connect(page);
+  const draft = page.getByLabel("Message");
+  await draft.pressSequentially("/");
+  await draft.press("Enter");
+  await expect(palette(page)).toBeVisible();
+  await expect(draft).toHaveValue("");
 });

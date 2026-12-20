@@ -58,6 +58,8 @@ Type `/` and press Enter to open the command menu.
 
 `/sessions`, `/new` and `/delete` do not run during a turn. The client shows a fixed text instead.
 
+An unknown command keeps its text in the draft. The notice does not repeat the text.
+
 The commands come from the shared registry in `console/client-core/src/commands.ts` (card 21.20b). The web console lists the same commands in its palette (Ctrl+K).
 
 ## Keys

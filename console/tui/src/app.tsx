@@ -203,7 +203,8 @@ export function App(props: AppProps) {
     // Input that starts with "/" is a command. It is never sent as a message.
     const name = slashName(text);
     if (name !== null) {
-      clearDraft();
+      // A known command clears the draft. An unknown one keeps it, so the text is not lost.
+      if (name === "" || isKnown(name)) clearDraft();
       runCommand(name);
       return;
     }

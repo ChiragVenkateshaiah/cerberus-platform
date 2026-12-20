@@ -10,14 +10,15 @@ const FOCUS =
 
 /** What the screen gets from the composer: a way to put a text in the draft and focus it (the palette uses it). */
 export interface ComposerHandle {
-  insert(text: string): void;
+  /** Puts the text in the draft when the draft is empty or a command. Returns false and keeps a message. */
+  insert(text: string): boolean;
 }
 
 export interface ComposerProps {
   session: ConsoleSession;
   locked?: boolean;
-  /** Called with the cleaned, capped text of a draft that starts with "/". The draft is cleared first. */
-  onCommand?: (text: string) => void;
+  /** Called with the cleaned, capped text of a draft that starts with "/". The draft clears unless this returns false. */
+  onCommand?: (text: string) => boolean;
   /** Called once, when the composer is made, with its handle. */
   expose?: (handle: ComposerHandle) => void;
 }
@@ -44,8 +45,8 @@ export function Composer(props: ComposerProps) {
     if (text.trim() === "") return;
     // Input that starts with "/" is a command. It is never sent as a message (card 21.20b, as in the terminal client).
     if (slashName(text) !== null) {
-      area.value = "";
-      props.onCommand?.(text);
+      // An unknown command returns false: its text stays in the draft, so it is not lost.
+      if (props.onCommand?.(text) !== false) area.value = "";
       return;
     }
     setBusy(true);
@@ -71,10 +72,14 @@ export function Composer(props: ComposerProps) {
 
   props.expose?.({
     insert(text: string) {
-      if (!area) return;
+      if (!area) return false;
+      // A typed message is never replaced by a command (card 21.20b review).
+      const current = area.value.trim();
+      if (current !== "" && !current.startsWith("/")) return false;
       area.value = text;
       area.focus();
       area.setSelectionRange(text.length, text.length);
+      return true;
     },
   });
 

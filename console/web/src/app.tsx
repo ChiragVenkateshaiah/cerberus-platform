@@ -3,7 +3,7 @@
 // view panel. While a layer is open the composer is read-only, and Escape discards a pending AWS read.
 // Each dialog and list is tested with the keyboard in e2e/keyboard.spec.ts (ADR 0040 D2).
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
-import { type AwsView, commandSpec, slashArgument, slashName } from "console-client-core";
+import { type AwsView, commandSpec, isKnownCommand, slashArgument, slashName } from "console-client-core";
 import { AwsPanel } from "./aws-view";
 import type { ChatState } from "./chat-state";
 import { ConfirmDialog } from "./dialog";
@@ -15,6 +15,7 @@ import {
   LIVE_TITLE,
   MORE_ROW,
   deleteBody,
+  CLEAR_FIRST_TEXT,
   historyRows,
   runSlash,
   type SlashDeps,
@@ -143,11 +144,16 @@ export function ChatView(props: { chat: ChatState }) {
     setPaletteOpen(false);
     const spec = commandSpec(name);
     if (spec?.arg !== undefined) {
-      composer?.insert(`/${name} `);
+      // A typed message stays as it is; the notice says what to do.
+      if (composer?.insert(`/${name} `) !== true) {
+        commands.notice(CLEAR_FIRST_TEXT);
+        paletteOpener?.focus();
+      }
       return;
     }
+    // The focus goes to the opener before the command runs. A confirm then records the opener, so it returns there.
+    paletteOpener?.focus();
     runSlash(name, "", slashDeps());
-    if (!layerOpen()) paletteOpener?.focus();
   }
 
   // The actions a command runs. The buttons and a typed "/" line use the same functions.
@@ -172,8 +178,11 @@ export function ChatView(props: { chat: ChatState }) {
   }
 
   // A draft that starts with "/" is a command. The text is cleaned and capped by the composer.
-  function onCommand(text: string): void {
-    runSlash(slashName(text) ?? "", slashArgument(text), slashDeps());
+  // It returns false for an unknown name, so the composer keeps the text. The notice does not repeat it.
+  function onCommand(text: string): boolean {
+    const name = slashName(text) ?? "";
+    runSlash(name, slashArgument(text), slashDeps());
+    return name === "" || isKnownCommand(name);
   }
 
   function onChord(event: KeyboardEvent): void {

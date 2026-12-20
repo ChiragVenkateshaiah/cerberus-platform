@@ -316,6 +316,8 @@ export function createCommands(deps: CommandDeps) {
 export const UNKNOWN_WEB_TEXT = "Unknown command. Press Ctrl+K to see the commands.";
 /** The notice of /help on the web console (card 21.20b). */
 export const HELP_WEB_TEXT = "Press Ctrl+K for the command list.";
+/** The notice when a palette command with an argument finds a typed message in the draft (review fix). */
+export const CLEAR_FIRST_TEXT = "Clear the message first, then choose /model";
 /** The notice of /model with a name that no model has. The typed text is never shown. */
 export const NO_MODEL_TEXT = "No such model.";
 
