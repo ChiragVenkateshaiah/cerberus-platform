@@ -38,6 +38,8 @@ function ToolBlock(props: {
 }) {
   const header = () => toolHeader(props.call, props.result());
   const open = () => props.view.isOpen(props.viewKey, header().failed);
+  // One line of text: "Tool NAME ok seen in 12 ms". The name is cut in client-core; SafeText shows it as text.
+  const line = () => [`Tool ${header().name} ${header().status}`, header().time].filter((part) => part !== undefined).join(" ");
   return (
     <div class={`${BLOCK} ${header().failed ? "border-red-600" : "border-amber-600"}`}>
       <button
@@ -45,16 +47,9 @@ function ToolBlock(props: {
         aria-expanded={open()}
         aria-controls={props.id}
         onClick={() => props.view.toggle(props.viewKey, header().failed)}
-        class={`flex w-full min-w-0 flex-wrap items-baseline gap-x-2 rounded py-1 text-left text-sm ${FOCUS}`}
+        class={`block w-full min-w-0 rounded py-1 text-left text-sm ${FOCUS}`}
       >
-        <span class="text-xs font-medium opacity-75">Tool</span>{" "}
-        <span class="min-w-0 font-mono font-medium">
-          <SafeText value={header().name} maxLines={1} />
-        </span>{" "}
-        {/* scan-ok: the status is a fixed text and the time is a fixed text with a number; no server text */}
-        <span>{header().status}</span>
-        {/* scan-ok: the child is a function of the fixed time text; no server text */}
-        <Show when={header().time}>{(time) => <span class="opacity-75"> {time()}</span>}</Show>
+        <SafeText value={line()} maxLines={1} />
       </button>
       <div id={props.id} hidden={!open()} class="space-y-1 pt-1 text-sm">
         <Show when={props.call}>
