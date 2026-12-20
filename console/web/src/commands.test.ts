@@ -21,7 +21,13 @@ import {
   modelRows,
   sessionRows,
   MORE_ROW,
+  HELP_WEB_TEXT,
+  NO_MODEL_TEXT,
+  runSlash,
+  type SlashDeps,
+  UNKNOWN_WEB_TEXT,
 } from "./commands";
+import { EXPORT_TEXT, QUIT_WEB_TEXT } from "console-client-core";
 
 const A = "a".repeat(32);
 const B = "b".repeat(32);
@@ -461,4 +467,109 @@ test("the notice of a fixed command text never holds server text", () => {
   const { store, commands } = setup(fakeApi({}));
   commands.notice("fixed");
   expect(footer(store)).toBe("fixed");
+});
+
+// The palette and the typed "/" line (card 21.20b): runSlash maps a name to the same actions as the buttons.
+type SlashCall = string;
+function slashFake(over: { running?: boolean; session?: boolean; models?: Model[] } = {}) {
+  const calls: SlashCall[] = [];
+  const notes: string[] = [];
+  const models = over.models ?? [
+    { id: "m-a", label: "Model A", eval_status: "fixture ok" },
+    { id: "m-b", label: "Model B", eval_status: "fixture held" },
+  ];
+  const deps: SlashDeps = {
+    running: () => over.running === true,
+    sessionOpen: () => over.session !== false,
+    models: () => models,
+    notice: (text) => notes.push(text),
+    chooseModel: (id) => calls.push(`choose ${id}`),
+    focusModel: () => calls.push("focus model"),
+    openPalette: () => calls.push("palette"),
+    openSessions: () => calls.push("sessions"),
+    newSession: () => calls.push("new"),
+    askDelete: () => calls.push("delete"),
+    cancel: () => calls.push("cancel"),
+    askStatus: () => calls.push("status"),
+    readView: (command) => calls.push(`view ${command}`),
+  };
+  return { deps, calls, notes };
+}
+
+test("runSlash maps each command to its action, the same as the buttons", () => {
+  const cases: [string, string, string[]][] = [
+    ["sessions", "", ["sessions"]],
+    ["new", "", ["new"]],
+    ["delete", "", ["delete"]],
+    ["cancel", "", ["cancel"]],
+    ["status", "", ["status"]],
+    ["runs", "", ["view runs"]],
+    ["cost", "", ["view cost"]],
+    ["model", "", ["focus model"]],
+    ["model", "m-b", ["choose m-b"]],
+    ["model", "Model A", ["choose m-a"]],
+    ["", "", ["palette"]],
+  ];
+  for (const [name, arg, expected] of cases) {
+    const fake = slashFake();
+    runSlash(name, arg, fake.deps);
+    expect(fake.calls).toEqual(expected);
+    expect(fake.notes).toEqual([]);
+  }
+});
+
+test("a model name that no model has shows the fixed notice and never the typed text", () => {
+  const fake = slashFake();
+  const typed = "<img src=x onerror=alert(1)>";
+  runSlash("model", typed, fake.deps);
+  expect(fake.calls).toEqual([]);
+  expect(fake.notes).toEqual([NO_MODEL_TEXT]);
+  expect(fake.notes.join(" ")).not.toContain(typed);
+});
+
+test("help, quit and export show their fixed notices and call nothing", () => {
+  const fake = slashFake();
+  runSlash("help", "", fake.deps);
+  runSlash("quit", "", fake.deps);
+  runSlash("export", "", fake.deps);
+  expect(fake.calls).toEqual([]);
+  expect(fake.notes).toEqual([HELP_WEB_TEXT, QUIT_WEB_TEXT, EXPORT_TEXT]);
+  expect(EXPORT_TEXT).toBe("Export arrives in 21.20c");
+});
+
+test("the session commands are refused while a turn runs", () => {
+  for (const name of ["sessions", "new", "delete"]) {
+    const fake = slashFake({ running: true });
+    runSlash(name, "", fake.deps);
+    expect(fake.calls).toEqual([]);
+    expect(fake.notes).toEqual([BUSY_TEXT]);
+  }
+  const cancel = slashFake({ running: true });
+  runSlash("cancel", "", cancel.deps);
+  expect(cancel.calls).toEqual(["cancel"]);
+});
+
+test("delete with no session open shows the notice and asks nothing", () => {
+  const fake = slashFake({ session: false });
+  runSlash("delete", "", fake.deps);
+  expect(fake.calls).toEqual([]);
+  expect(fake.notes).toEqual([NO_SESSION_TEXT]);
+});
+
+test("an unknown name shows the web notice and sends nothing", () => {
+  const fake = slashFake();
+  runSlash("zzz", "", fake.deps);
+  expect(fake.calls).toEqual([]);
+  expect(fake.notes).toEqual([UNKNOWN_WEB_TEXT]);
+});
+
+test("export is a notice only: no API is in reach of runSlash, and the store gets the fixed text", () => {
+  const store = createConsoleStore();
+  const fake = slashFake();
+  runSlash("export", "", {
+    ...fake.deps,
+    notice: (text) => store.dispatch({ type: "api/error", code: "command", text }),
+  });
+  expect(fake.calls).toEqual([]);
+  expect(store.state.errors.at(-1)?.text).toBe("Export arrives in 21.20c");
 });

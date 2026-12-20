@@ -3,11 +3,11 @@
 // view panel. While a layer is open the composer is read-only, and Escape discards a pending AWS read.
 // Each dialog and list is tested with the keyboard in e2e/keyboard.spec.ts (ADR 0040 D2).
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
-import type { AwsView } from "console-client-core";
+import { type AwsView, commandSpec, slashArgument, slashName } from "console-client-core";
 import { AwsPanel } from "./aws-view";
 import type { ChatState } from "./chat-state";
 import { ConfirmDialog } from "./dialog";
-import { Composer } from "./composer";
+import { Composer, type ComposerHandle } from "./composer";
 import {
   type AwsCommand,
   CONFIRM_TEXT,
@@ -16,7 +16,10 @@ import {
   MORE_ROW,
   deleteBody,
   historyRows,
+  runSlash,
+  type SlashDeps,
 } from "./commands";
+import { CommandPalette } from "./palette";
 import { List } from "./list";
 import { modelOf } from "./model-of";
 import { SafeText } from "./safe";
@@ -44,9 +47,13 @@ export function ChatView(props: { chat: ChatState }) {
   let viewRequest = 0;
   // The id of the sessions load in progress. Only the newest load may open the panel.
   let sessionsRequest = 0;
+  const [paletteOpen, setPaletteOpen] = createSignal(false);
+  // The control that had the focus when the palette opened. Focus goes back there when no other layer opens.
+  let paletteOpener: HTMLElement | null = null;
+  let composer: ComposerHandle | undefined;
 
   // True while any layer is open. The composer is then read-only, so typing and paste do not reach it.
-  const layerOpen = () => confirm() !== null || sessionsOpen() || view() !== null;
+  const layerOpen = () => confirm() !== null || sessionsOpen() || view() !== null || paletteOpen();
   const modelId = () => chosen() ?? modelOf(state)?.id ?? null;
   const notice = () => state.errors.filter((e) => e.code === "command").at(-1)?.text ?? "";
   const confirmHeading = () => {
@@ -118,6 +125,64 @@ export function ChatView(props: { chat: ChatState }) {
     commands.chooseModel(index);
   }
 
+  // Ctrl+K (Cmd+K on Mac) opens the palette. Only a plain chord with no other layer open does it.
+  function openPalette(): void {
+    if (layerOpen()) return;
+    paletteOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setPaletteOpen(true);
+  }
+
+  function closePalette(): void {
+    setPaletteOpen(false);
+    paletteOpener?.focus();
+  }
+
+  // The palette ran a command. A command with an argument goes into the composer as "/name ". Any other
+  // command runs now. The focus goes back to the opener only when the command opened no other layer.
+  function onPaletteRun(name: string): void {
+    setPaletteOpen(false);
+    const spec = commandSpec(name);
+    if (spec?.arg !== undefined) {
+      composer?.insert(`/${name} `);
+      return;
+    }
+    runSlash(name, "", slashDeps());
+    if (!layerOpen()) paletteOpener?.focus();
+  }
+
+  // The actions a command runs. The buttons and a typed "/" line use the same functions.
+  function slashDeps(): SlashDeps {
+    return {
+      running: () => props.chat.session.running,
+      sessionOpen: () => state.session.id !== null,
+      models: () => state.session.models,
+      notice: (text) => commands.notice(text),
+      chooseModel: (id) => onModel(id),
+      focusModel: () => document.getElementById("model-trigger")?.focus(),
+      openPalette,
+      openSessions: () => void openSessions(),
+      newSession: () => {
+        commands.newSession();
+      },
+      askDelete,
+      cancel: () => void props.chat.session.cancel(),
+      askStatus: () => setConfirm({ kind: "status" }),
+      readView: (command) => void readView(command, false),
+    };
+  }
+
+  // A draft that starts with "/" is a command. The text is cleaned and capped by the composer.
+  function onCommand(text: string): void {
+    runSlash(slashName(text) ?? "", slashArgument(text), slashDeps());
+  }
+
+  function onChord(event: KeyboardEvent): void {
+    if (event.key !== "k" || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+    if (event.isComposing || event.keyCode === 229 || event.defaultPrevented || layerOpen()) return;
+    event.preventDefault();
+    openPalette();
+  }
+
   function discardRead(): void {
     viewRequest += 1;
     commands.discardAws();
@@ -131,8 +196,14 @@ export function ChatView(props: { chat: ChatState }) {
     discardRead();
   }
 
-  onMount(() => window.addEventListener("keydown", onKeyDown, true));
-  onCleanup(() => window.removeEventListener("keydown", onKeyDown, true));
+  onMount(() => {
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("keydown", onChord);
+  });
+  onCleanup(() => {
+    window.removeEventListener("keydown", onKeyDown, true);
+    window.removeEventListener("keydown", onChord);
+  });
 
   return (
     <div class="mx-auto flex h-full max-w-4xl flex-col gap-3 p-4">
@@ -165,6 +236,9 @@ export function ChatView(props: { chat: ChatState }) {
         <button type="button" class={BUTTON} onClick={() => setConfirm({ kind: "status" })}>
           Status
         </button>
+        <button type="button" class={BUTTON} onClick={openPalette}>
+          Commands (Ctrl+K)
+        </button>
       </div>
       <StatusBar state={state} />
       <Show when={state.history !== null}>
@@ -183,7 +257,12 @@ export function ChatView(props: { chat: ChatState }) {
         </section>
       </Show>
       <Timeline state={state} />
-      <Composer session={props.chat.session} locked={layerOpen()} />
+      <Composer
+        session={props.chat.session}
+        locked={layerOpen()}
+        onCommand={onCommand}
+        expose={(handle) => (composer = handle)}
+      />
       <p role="status" class="text-sm">
         <SafeText value={notice()} />
       </p>
@@ -201,6 +280,7 @@ export function ChatView(props: { chat: ChatState }) {
         onClose={() => setSessionsOpen(false)}
       />
       <AwsPanel view={view()} onClose={() => setView(null)} />
+      <CommandPalette open={paletteOpen()} onRun={onPaletteRun} onClose={closePalette} />
     </div>
   );
 }

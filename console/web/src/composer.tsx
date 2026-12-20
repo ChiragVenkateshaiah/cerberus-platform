@@ -1,14 +1,28 @@
 // The composer (ADR 0040 D2): a labelled textarea, Send and Cancel. The text is cleaned on submit and
 // kept when the server refuses the turn. Enter sends, Shift+Enter adds a line, Escape cancels.
 import { createSignal, onMount } from "solid-js";
-import { clean, MAX_MESSAGE_BYTES } from "console-client-core";
+import { clean, MAX_MESSAGE_BYTES, slashName } from "console-client-core";
 import { clampBytes } from "./draft";
 import type { ConsoleSession } from "./session";
 
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
 
-export function Composer(props: { session: ConsoleSession; locked?: boolean }) {
+/** What the screen gets from the composer: a way to put a text in the draft and focus it (the palette uses it). */
+export interface ComposerHandle {
+  insert(text: string): void;
+}
+
+export interface ComposerProps {
+  session: ConsoleSession;
+  locked?: boolean;
+  /** Called with the cleaned, capped text of a draft that starts with "/". The draft is cleared first. */
+  onCommand?: (text: string) => void;
+  /** Called once, when the composer is made, with its handle. */
+  expose?: (handle: ComposerHandle) => void;
+}
+
+export function Composer(props: ComposerProps) {
   let area: HTMLTextAreaElement | undefined;
   // True from the send until the turn ends. The textarea is read-only then, so it keeps its focus.
   const [busy, setBusy] = createSignal(false);
@@ -28,6 +42,12 @@ export function Composer(props: { session: ConsoleSession; locked?: boolean }) {
     const sent = area.value;
     const text = clampBytes(clean(sent), MAX_MESSAGE_BYTES);
     if (text.trim() === "") return;
+    // Input that starts with "/" is a command. It is never sent as a message (card 21.20b, as in the terminal client).
+    if (slashName(text) !== null) {
+      area.value = "";
+      props.onCommand?.(text);
+      return;
+    }
     setBusy(true);
     // The draft clears only after the server accepts the turn. If the user typed more meanwhile, it stays.
     await props.session.send(text, () => {
@@ -48,6 +68,15 @@ export function Composer(props: { session: ConsoleSession; locked?: boolean }) {
       void props.session.cancel();
     }
   }
+
+  props.expose?.({
+    insert(text: string) {
+      if (!area) return;
+      area.value = text;
+      area.focus();
+      area.setSelectionRange(text.length, text.length);
+    },
+  });
 
   onMount(() => area?.focus());
 
@@ -74,7 +103,7 @@ export function Composer(props: { session: ConsoleSession; locked?: boolean }) {
         onKeyDown={onKeyDown}
       />
       <p id="draft-help" class="text-sm opacity-75">
-        Enter sends. Shift+Enter adds a line. Escape cancels a running turn.
+        Enter sends. Shift+Enter adds a line. Escape cancels a running turn. Start with / for a command.
       </p>
       <div class="flex gap-2">
         <button

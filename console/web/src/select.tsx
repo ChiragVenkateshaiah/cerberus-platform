@@ -67,7 +67,7 @@ export function ModelSelect(props: ModelSelectProps) {
       )}
     >
       <Select.Label class="text-sm font-medium">Model</Select.Label>
-      <Select.Trigger class={`flex w-full items-center justify-between rounded border px-2 py-1 ${FOCUS}`}>
+      <Select.Trigger id="model-trigger" class={`flex w-full items-center justify-between rounded border px-2 py-1 ${FOCUS}`}>
         <Select.Value<ModelRow>>
           {/* scan-ok: the label is data and is shown through SafeText */}
           {(state) => <SafeText value={state.selectedOption()?.label ?? ""} maxLines={1} maxChars={LABEL_CHARS} />}
