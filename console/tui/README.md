@@ -44,7 +44,7 @@ Type `/` and press Enter to open the command menu.
 
 | Command | What it does |
 |---|---|
-| `/model` | choose the model for the next turn |
+| `/model` | choose the model for the next turn. The menu lists the models |
 | `/sessions` | open a stored session. Type to filter by title or preview; Escape clears the filter, then closes |
 | `/new` | start a new session |
 | `/delete` | delete this session (the default is No) |
@@ -54,8 +54,13 @@ Type `/` and press Enter to open the command menu.
 | `/status` | live AWS status. A confirm asks "Live read, costs cents. Run?" (default No) |
 | `/runs` | recorded AWS runs |
 | `/cost` | recorded AWS cost |
+| `/export` | a stub until 21.20c: it shows "Export arrives in 21.20c" and writes nothing |
 
 `/sessions`, `/new` and `/delete` do not run during a turn. The client shows a fixed text instead.
+
+An unknown command keeps its text in the draft. The notice does not repeat the text.
+
+The commands come from the shared registry in `console/client-core/src/commands.ts` (card 21.20b). The web console lists the same commands in its palette (Ctrl+K).
 
 ## Keys
 

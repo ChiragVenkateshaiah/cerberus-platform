@@ -17,7 +17,15 @@ from triage_helpers import (
 )
 
 from agent_eval import live
-from triage import freeze, frozen, triage_loop, triage_report, triage_run, triage_score
+from triage import (
+    freeze,
+    frozen,
+    triage_loop,
+    triage_report,
+    triage_run,
+    triage_score,
+    triage_windows,
+)
 
 NOW = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
 JAN = datetime(2027, 1, 5, 12, 0, tzinfo=UTC)
@@ -603,3 +611,20 @@ def test_an_empty_secondary_folder_leaves_the_single_row_report(report_home):
         RUN, frozen.DIR / "truth.json", frozen.DIR / "baselines.json", report_home
     )
     assert md == triage_report.markdown(frozen.run(), f"run {RUN}")
+
+
+def test_latency_folders_do_not_change_the_report_the_resume_or_the_scorer_input(report_home):
+    put_records(report_home, "", window_ids())
+    base = report_home / "e1-answers" / RUN
+    truth, baselines = frozen.DIR / "truth.json", frozen.DIR / "baselines.json"
+    windows = triage_windows.load_windows(RUN, home=report_home)
+    before = triage_report.run_report(RUN, truth, baselines, report_home)
+    pending = triage_run.pending(windows, base)
+    scored = triage_score.load_records(base, window_ids())
+    for folder in (base, base / "repeat", base / "row-secondary"):
+        triage_run.write_latency(folder, "w01", {"model_calls": [5, 9], "tools": {"t1": 3}})
+    assert triage_report.run_report(RUN, truth, baselines, report_home) == before
+    assert triage_run.pending(windows, base) == pending == []
+    assert triage_score.load_records(base, window_ids()) == scored
+    assert triage_run.pending(windows, base / "row-secondary") == windows  # no record there
+    assert sorted(p.name for p in base.glob("w*.json")) == [f"{w}.json" for w in window_ids()]

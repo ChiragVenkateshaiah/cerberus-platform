@@ -47,7 +47,7 @@ test("connect, send, see the scripted reply and the tool blocks, cancel, keyboar
   await input.press("Enter");
 
   const log = page.getByRole("log", { name: "Timeline" });
-  const draft = page.getByLabel("Message");
+  const draft = page.getByLabel("Message", { exact: true });
   await expect(page.getByText(BANNER)).toBeVisible();
   // The draft has focus after Connect, so the keyboard can type at once.
   await expect(draft).toBeFocused();

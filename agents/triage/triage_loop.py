@@ -17,6 +17,7 @@ tool_config, max_tokens)` (agent_eval.bedrock.BedrockClient or a fake). No boto3
 import json
 import math
 import re
+import time
 
 from . import triage_answer, triage_prompt
 
@@ -154,7 +155,7 @@ def _run_tool(tools, name, args):
     return result
 
 
-def _outcome(status, reason, raw, transcript, budget, validation=None):
+def _outcome(status, reason, raw, transcript, budget, timings, validation=None):
     return {
         "status": status,
         "stop_reason": reason,
@@ -162,20 +163,46 @@ def _outcome(status, reason, raw, transcript, budget, validation=None):
         "transcript": transcript,
         "usage": budget.usage(),
         "validation": validation,
+        "latency_ms": timings,
     }
+
+
+def _timed(clock, fn, *args):
+    """(fn(*args), its elapsed whole milliseconds or None). Never raises on a clock.
+
+    fn runs exactly once. Its own exceptions propagate unchanged. A clock read that raises
+    (any Exception, not KeyboardInterrupt) or gives no usable number gives None, so the timing
+    is dropped and the investigation goes on with the same answer.
+    """
+    try:
+        start = clock()
+    except Exception:
+        start = None
+    result = fn(*args)
+    try:
+        elapsed = round((clock() - start) * 1000)
+    except Exception:
+        elapsed = None
+    return result, elapsed
 
 
 def _text_of(message):
     return "".join(b["text"] for b in message["content"] if isinstance(b, dict) and "text" in b)
 
 
-def investigate(client, window, tools, budget=None):
+def investigate(client, window, tools, budget=None, clock=None):
     """Run one investigation. Returns a plain dict (the record body); never raises on a stop.
 
     status: answered | bad_reply | stopped. A client or setup failure (BedrockError) propagates
     to the caller, which books the worst case and stops the run.
+
+    `latency_ms` (outside the record, read by triage_run for the sidecar only) holds the elapsed
+    milliseconds of each model call and of each tool call (keyed by its call id). `clock` is a
+    seam for tests; it defaults to time.monotonic.
     """
     budget = Budget() if budget is None else budget
+    clock = time.monotonic if clock is None else clock
+    timings = {"model_calls": [], "tools": {}}
     system = triage_prompt.SYSTEM_PROMPT
     config = tools.config()
     user = triage_prompt.build_user_prompt(window)
@@ -185,30 +212,36 @@ def investigate(client, window, tools, budget=None):
     while True:
         reason = budget.refuse(est_in)
         if reason:
-            return _outcome("stopped", reason, None, transcript, budget)
-        turn = client.converse_turn(system, messages, config, budget.call_max_tokens())
+            return _outcome("stopped", reason, None, transcript, budget, timings)
+        turn, ms = _timed(
+            clock, client.converse_turn, system, messages, config, budget.call_max_tokens()
+        )
+        if ms is not None:
+            timings["model_calls"].append(ms)
         budget.record(turn["input_tokens"], turn["output_tokens"])
         message = turn["message"]
         messages.append(message)
         if budget.used_in > budget.max_in:
-            return _outcome("stopped", "input_cap_exceeded", None, transcript, budget)
+            return _outcome("stopped", "input_cap_exceeded", None, transcript, budget, timings)
         stop = turn["stop_reason"]
         if stop == "end_turn":
-            return _finish(message, transcript, window, budget)
+            return _finish(message, transcript, window, budget, timings)
         if stop != "tool_use":
             return _outcome("stopped", "stop_reason_" + re.sub(r"\W", "", stop)[:20], None,
-                            transcript, budget)  # fmt: skip
+                            transcript, budget, timings)  # fmt: skip
         uses = [b["toolUse"] for b in message["content"] if isinstance(b, dict) and "toolUse" in b]
         if not uses or budget.calls >= budget.max_calls:
             return _outcome("stopped", "max_calls" if uses else "no_tool_use", None,
-                            transcript, budget)  # fmt: skip
+                            transcript, budget, timings)  # fmt: skip
         blocks, added = [], 0
         for n, use in enumerate(uses):
             call_id = f"t{len(transcript) + 1}"
             if n >= MAX_TOOLS_PER_TURN:
                 result = {"error": "too many tool calls in one turn"}
             else:
-                result = _run_tool(tools, use.get("name"), use.get("input", {}))
+                result, ms = _timed(clock, _run_tool, tools, use.get("name"), use.get("input", {}))
+                if ms is not None:
+                    timings["tools"][call_id] = ms
             args = use.get("input") if isinstance(use.get("input"), dict) else {}
             transcript.append({"id": call_id, "name": str(use.get("name"))[:40],
                                "args": args, "result": result})  # fmt: skip
@@ -221,11 +254,11 @@ def investigate(client, window, tools, budget=None):
         est_in = turn["input_tokens"] + estimate_tokens(_dumps(message)) + added
 
 
-def _finish(message, transcript, window, budget):
+def _finish(message, transcript, window, budget, timings):
     text = _text_of(message)
     try:
         raw = triage_answer.parse_reply(text)
         validation = triage_answer.validate(raw, transcript, window)
     except triage_answer.AnswerError:
-        return _outcome("bad_reply", "unparseable_or_malformed", None, transcript, budget)
-    return _outcome("answered", None, raw, transcript, budget, validation)
+        return _outcome("bad_reply", "unparseable_or_malformed", None, transcript, budget, timings)
+    return _outcome("answered", None, raw, transcript, budget, timings, validation)

@@ -135,7 +135,7 @@ need a real model and wait.
 | Step | Content | Rows | Hours | Needs | Gate or rule |
 |---|---|---|---|---|---|
 | 21.20a (first build, done) | Session list: filter, search, title, `--last` flag. Model name in the status line, remembered per session. Done on lane-g-21-20a-sessions: no per-session model change (owner default) | 1, 4 | 5 | C T W | none |
-| 21.20b | Command palette on web (Ctrl+K), argument hints, `/export` stub | 2 | 4 | T W | none |
+| 21.20b (done) | Command palette on web (Ctrl+K), argument hints, `/export` stub. Done on lane-h-21-20b-palette: shared registry in client-core; Ctrl+K also from the composer; `/model <name>` inserted as `/model ` (owner defaults) | 2 | 4 | T W | none |
 | 21.20c | Local `/export` (text, masked, no network); retry last turn | 10, 9 | 6 | S C T W | X masked text |
 | 21.20d | Collapsible tool blocks with arguments and run time | 6 | 3 | T W | X text only |
 | 21.20e | Config file `~/.cerberus/console.json` and two themes (TUI and web) | 11, 12 | 8 | T W | X no token, no CSS from file |
@@ -147,8 +147,9 @@ need a real model and wait.
 | 21.20k | Tabs for several sessions | 14 | 8 | C T W | none |
 | 21.20l | Prompt modes "triage" and "explain"; `/btw` | 5, 20 | 8 | S C T W | G: needs eval per mode |
 | 21.20m | House rules file (AGENTS.md style) | 15 | 10 | S | G and an ADR; Opus decision |
+| 21.20n | Local run view: a read-only timeline of one recorded run or session (model call, tool call, tokens, cost, time per step, stop reason), a filter by status and stop reason, and per-call latency added to the answer record (added 2026-12-20, owner yes) | 6, 8 | 9 | S C T W | X masked local records only, no upload, no hosted service; latency is a small additive field |
 
-Totals: 21.20a to 21.20e are 26 h. 21.20f to 21.20k are 31 h. 21.20l and 21.20m are 18 h and wait for gates.
+Totals: 21.20a to 21.20e are 26 h. 21.20f to 21.20k are 31 h. 21.20l and 21.20m are 18 h and wait for gates. 21.20n (about 9 h, fake model, no gate, no ADR: it reads records we already write) is slotted after 21.20c and before 21.20d, because 21.20d (collapsible tool blocks, 3 h) is its in-chat part and the E1 eval report wants the same view.
 Order inside a week still puts the E1 owner steps first (ADR 0039 D9).
 
 ## 7. When do we plan the tuning?

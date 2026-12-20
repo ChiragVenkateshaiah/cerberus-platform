@@ -2,7 +2,18 @@
 // command logic (console/tui/src/commands.ts) for the browser. No JSX and no DOM, so bun test runs it with
 // fakes. The screen opens the dialogs, the list and the select, and calls these functions.
 // Fixed texts only. Server text is returned as data and is shown through SafeText, never as a fixed text.
-import { sessionLine, type Api, type AwsView, type ConsoleState, type HistoryPage, type Model, type SessionSummary } from "console-client-core";
+import {
+  commandSpec,
+  EXPORT_TEXT,
+  QUIT_WEB_TEXT,
+  sessionLine,
+  type Api,
+  type AwsView,
+  type ConsoleState,
+  type HistoryPage,
+  type Model,
+  type SessionSummary,
+} from "console-client-core";
 import { failureOf, type ConsoleSession, type ConsoleStore } from "./session";
 
 export const BUSY_TEXT = "A turn is running. Wait for it to end, or press Escape to cancel it.";
@@ -299,4 +310,104 @@ export function createCommands(deps: CommandDeps) {
     discardAws,
     readAws,
   };
+}
+
+/** The web notice of an unknown command. The web console has no "/" menu; Ctrl+K opens the command list. */
+export const UNKNOWN_WEB_TEXT = "Unknown command. Press Ctrl+K to see the commands.";
+/** The notice of /help on the web console (card 21.20b). */
+export const HELP_WEB_TEXT = "Press Ctrl+K for the command list.";
+/** The notice when a palette command with an argument finds a typed message in the draft (review fix). */
+export const CLEAR_FIRST_TEXT = "Clear the message first, then choose /model";
+/** The notice of /model with a name that no model has. The typed text is never shown. */
+export const NO_MODEL_TEXT = "No such model.";
+
+/** What a command does. The screen gives these; runSlash decides which one runs. Each is the button's action. */
+export interface SlashDeps {
+  /** True while a turn runs. Commands that change the session are refused then. */
+  running(): boolean;
+  /** True when a session is open. Delete is refused without one. */
+  sessionOpen(): boolean;
+  /** The models of the session list, in order. A name matches a model id or label, exactly. */
+  models(): readonly Model[];
+  /** Show a fixed text in the footer. */
+  notice(text: string): void;
+  /** Choose the model with this id. */
+  chooseModel(id: string): void;
+  /** Move the focus to the model select. */
+  focusModel(): void;
+  /** Open the palette. A lone "/" does this. */
+  openPalette(): void;
+  openSessions(): void;
+  newSession(): void;
+  askDelete(): void;
+  cancel(): void;
+  askStatus(): void;
+  readView(command: "runs" | "cost"): void;
+}
+
+/**
+ * Run one command by its name (client-core COMMAND_SPECS). The palette, the toolbar and a typed "/" line share
+ * this path. A command that changes the session is refused while a turn runs, and delete is refused with no
+ * session open. The argument is the text after the name, already cleaned and capped by the caller.
+ */
+export function runSlash(name: string, arg: string, deps: SlashDeps): void {
+  if (name === "") {
+    deps.openPalette();
+    return;
+  }
+  const spec = commandSpec(name);
+  if (spec === undefined) {
+    deps.notice(UNKNOWN_WEB_TEXT);
+    return;
+  }
+  if (spec.blockedWhileRunning === true && deps.running()) {
+    deps.notice(BUSY_TEXT);
+    return;
+  }
+  if (spec.needsSession === true && !deps.sessionOpen()) {
+    deps.notice(NO_SESSION_TEXT);
+    return;
+  }
+  switch (name) {
+    case "model": {
+      if (arg === "") {
+        deps.focusModel();
+        return;
+      }
+      const model = deps.models().find((m) => m.id === arg || m.label === arg);
+      if (model === undefined) deps.notice(NO_MODEL_TEXT);
+      else deps.chooseModel(model.id);
+      return;
+    }
+    case "sessions":
+      deps.openSessions();
+      return;
+    case "new":
+      deps.newSession();
+      return;
+    case "delete":
+      deps.askDelete();
+      return;
+    case "cancel":
+      deps.cancel();
+      return;
+    case "help":
+      deps.notice(HELP_WEB_TEXT);
+      return;
+    case "quit":
+      deps.notice(QUIT_WEB_TEXT);
+      return;
+    case "status":
+      deps.askStatus();
+      return;
+    case "runs":
+    case "cost":
+      deps.readView(name);
+      return;
+    case "export":
+      deps.notice(EXPORT_TEXT);
+      return;
+    default:
+      deps.notice(UNKNOWN_WEB_TEXT);
+  }
 }
