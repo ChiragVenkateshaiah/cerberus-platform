@@ -1,13 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 // ADR 0040 D2. Runs locally and in CI (job web-e2e) (playwright.config.ts): shared by the keyboard and the axe specs. The token is read
 // from the throwaway HOME and never printed. The AWS reads are answered by page.route, so no AWS call is made.
 
-export const TOKEN_FILE = join(tmpdir(), "cerberus-web-e2e-home", ".cerberus", "console.token");
+// The throwaway HOME of this run, set by playwright.config.ts (WEB_E2E_HOME).
+export const TOKEN_FILE = join(process.env.WEB_E2E_HOME ?? "", ".cerberus", "console.token");
 // Source: the scripted reply of FakeAdapter in console/cerberus_investigator/adapter.py.
 export const FAKE_REPLY = "This is a scripted reply from the fake model.";
 // Long enough to scroll in the AWS panel at 1280 by 800.

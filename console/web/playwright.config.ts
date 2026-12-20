@@ -1,14 +1,34 @@
-import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { defineConfig } from "@playwright/test";
 
 // Runs locally (make web-e2e) and in CI (job web-e2e, console-bun.yml; not a required check), not in
 // verify (ADR 0040 D6, D7). Builds the probe pages into dist, then serves
-// dist with the real server (cerberus_app.server, the real CSP). Spare port, not 8765 or 8791.
-const PORT = Number(process.env.WEB_E2E_PORT ?? 8792);
+// dist with the real server (cerberus_app.server, the real CSP).
+// Each run takes a free port and its own throwaway HOME, so two runs at once do not clash. The parent
+// process sets both in the environment before the workers start; the workers load this file again and
+// read the same values. WEB_E2E_PORT, when set, is used as it is.
+if (!process.env.WEB_E2E_PORT) {
+  process.env.WEB_E2E_PORT = execFileSync(
+    process.execPath,
+    [
+      "-e",
+      "const s = require('node:net').createServer(); s.listen(0, '127.0.0.1', () => { process.stdout.write(String(s.address().port)); s.close(); });",
+    ],
+    { encoding: "utf8" },
+  ).trim();
+}
+if (!process.env.WEB_E2E_HOME) {
+  process.env.WEB_E2E_HOME = mkdtempSync(join(tmpdir(), "cerberus-web-e2e-home-"));
+  // Only the parent removes the folder. The workers see WEB_E2E_HOME already set, so they do not register this.
+  process.on("exit", () => rmSync(process.env.WEB_E2E_HOME ?? "", { recursive: true, force: true }));
+}
+const PORT = Number(process.env.WEB_E2E_PORT);
 // The server writes its token under HOME. A throwaway HOME keeps the real ~/.cerberus untouched.
-const E2E_HOME = join(tmpdir(), "cerberus-web-e2e-home");
-const CLEAR_SESSIONS = E2E_HOME.endsWith("cerberus-web-e2e-home")
+const E2E_HOME = process.env.WEB_E2E_HOME ?? "";
+const CLEAR_SESSIONS = E2E_HOME.includes("cerberus-web-e2e-home")
   ? `rm -rf "${E2E_HOME}/.cerberus/sessions"`
   : "exit 1";
 
