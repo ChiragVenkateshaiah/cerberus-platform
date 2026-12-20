@@ -3,7 +3,7 @@
 import { createEffect, createSignal, Match, on, Show, Switch, type Accessor } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { clean, MAX_MESSAGE_BYTES, toolHeader, toolPairs, type Api, type RunView, type SessionSummary, type TimelineEntry } from "console-client-core";
+import { clean, DEFAULT_KEYMAP, matchAction, MAX_MESSAGE_BYTES, toolHeader, toolPairs, type Api, type Keymap, type RunView, type SessionSummary, type TimelineEntry } from "console-client-core";
 import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { Timeline } from "./timeline";
@@ -58,6 +58,8 @@ export interface AppProps {
   api: Api;
   /** Called by Ctrl+C when the draft is empty. The caller restores the terminal. */
   onQuit: () => void;
+  /** The key chords of the actions (card 21.20i). The defaults when the caller passes none. */
+  keys?: Keymap;
   /** The focus stack of the screen. The app makes its own when the caller passes none. */
   focus?: FocusStack;
   /** The --last option: open the newest session once, at start (card 21.20a). */
@@ -298,6 +300,12 @@ export function App(props: AppProps) {
     }
     if (key.name === "pagedown") {
       pageBy(scroller?.height ?? 0);
+      return;
+    }
+    // A chord of the keymap runs its action (card 21.20i). A chord is never typed text.
+    const action = matchAction(props.keys ?? DEFAULT_KEYMAP, { key: key.name, ctrl: key.ctrl, alt: key.meta, shift: key.shift });
+    if (action !== null) {
+      runCommand(action === "palette" ? "" : action);
       return;
     }
     if (key.ctrl || key.meta) return;

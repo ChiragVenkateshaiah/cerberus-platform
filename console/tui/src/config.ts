@@ -102,9 +102,11 @@ export function readConsoleConfig(path: string = settingsPath()): ConsoleConfig 
   try {
     const info = fstatSync(fd);
     const uid = process.getuid?.();
+    // A group or other write bit (0o022) means another user could change the settings: the defaults are used.
     if (!info.isFile() || uid === undefined || info.uid !== uid || info.size > MAX_CONFIG_BYTES) {
       return defaultConfig();
     }
+    if ((info.mode & 0o022) !== 0) return defaultConfig();
     const buffer = Buffer.alloc(MAX_CONFIG_BYTES + 1);
     let total = 0;
     for (;;) {

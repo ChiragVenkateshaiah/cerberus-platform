@@ -27,13 +27,21 @@ Bun must be on `PATH`. The client reads `CERBERUS_INV_URL` (the server address) 
 If the settings are bad, the client prints one line and exits with status 1.
 
 Optional settings file: `~/.cerberus/console.json` (card 21.20e). It holds no token. Only the
-`theme` key is read: `"dark"` (the default) or `"light"`. Any other value, unknown keys, bad JSON,
-a file over 4096 bytes, a link or a file of another user give the defaults, with no message. The
-theme is read at start. `/theme` only says how to change it. Example:
+`theme` key and the `keys` object are read. `theme` is `"dark"` (the default) or `"light"`. Any other
+value, unknown keys, bad JSON, a file over 4096 bytes, a link, a file of another user or a file that
+the group or others can write give the defaults, with no message. The settings are read at start.
+`/theme` only says how to change it. Example:
 
 ```json
 { "theme": "light" }
 ```
+
+The `keys` object (card 21.20i) sets the chord of an action. The actions are `palette`, `sessions`, `new`,
+`cancel`, `export`, `retry` and `help`. A chord is Ctrl or Alt, or both, with one letter or digit, or a
+function key (F1 to F12). Example: `{ "keys": { "sessions": "Alt+S" } }`. A bad chord, a clash, or a
+reserved chord gives that action its default. A Ctrl chord with C, H, I, J, M, Q, S or Z is reserved,
+with or without Alt. The defaults are Ctrl+K palette, Ctrl+O sessions, Ctrl+G new, Ctrl+X cancel,
+Ctrl+E export, Ctrl+Y retry and F1 help.
 
 `make tui ARGS=--last` opens the newest stored session at start. With no session, the client
 shows "No session to resume." The only option is `--last`; any other argument prints one line and

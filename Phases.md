@@ -818,7 +818,7 @@ hours._
       - 21.20b Command palette on web (Ctrl+K), argument hints, `/export` stub (done 2026-12-20, #387)
       - 21.20c Local masked `/export` (text, no network) and retry the last turn (done 2026-12-20, #393; the TUI export file write is its own commit e025f7e)
       - 21.20d Collapsible tool blocks with arguments and run time (done 2026-12-20, #392)
-      - 21.20e Config file `~/.cerberus/console.json` and two themes, TUI and web (planned)
+      - 21.20e Config file `~/.cerberus/console.json` and two themes, TUI and web (done 2026-12-20, #398)
       - 21.20f Evidence refs `@run:<id>`, resolved to one recorded aggregate row (planned; ADR and Opus security pass)
       - 21.20g Generic ask-first for any live read, default No (planned)
       - 21.20h API doc and example client from `openapi.json` (planned)
@@ -827,7 +827,7 @@ hours._
       - 21.20k Tabs for several sessions (planned)
       - 21.20l Prompt modes "triage" and "explain", and `/btw` (planned; gated: needs an eval per mode)
       - 21.20m House rules file (planned; gated: needs an ADR and an Opus decision)
-      - 21.20n Local run view: a read-only timeline of one recorded run or session, with per-call latency (planned; 21.20n-b, the triage latency sidecar, merged in #389)
+      - 21.20n Local run view: a read-only timeline of one recorded run or session, with per-call latency (slice 1 done 2026-12-20, #400: read-only route `GET /api/inv/sessions/{id}/run`, aggregates only; slice 2, the web and TUI views, in review as #401; per-call latency for sessions is not recorded yet; 21.20n-b, the triage latency sidecar, merged in #389)
 
 ---
 

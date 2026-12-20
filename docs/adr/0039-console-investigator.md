@@ -27,6 +27,13 @@ Note (2026-12-14): the owner asked for four routes beyond the four of Decision 2
 sessions, read history, cancel a turn, delete a session) and for a `context` event with
 token estimates, for the terminal client. The Decision text is unchanged.
 
+Note (2026-12-20): the read-only route `GET /api/inv/sessions/{id}/run` (card 21.20n slice 1, #400)
+returns aggregates only: the kind, name, status, stop reason, tokens in, timed, and duration of each
+step. The output is masked and capped at 100 steps. Per-call latency for sessions is not recorded
+yet, because the timing sidecar is keyed by the E1 window id. The recommended path is for the
+investigator to write duration_ms into its own session records. That owner decision is still open.
+The Decision text is unchanged.
+
 [ADR 0022](0022-live-observability-for-a-recorded-run.md),
 [ADR 0027](0027-public-showcase.md), [ADR 0031](0031-fde-engagement-program.md) and
 [ADR 0032](0032-e1-rtr-participant-readiness.md) do not change. Nothing is
