@@ -1,9 +1,12 @@
 // The timeline (ADR 0040 D2): our own log of the session. Each block shows its text through SafeText.
 // It follows the newest block while the view is at the end. A user scroll up stops the follow.
 // The log is not a live region (aria-live off): one status line announces the turn instead.
-import { createEffect, For, Match, Switch } from "solid-js";
-import { type ConsoleState, MAX_MESSAGE_BYTES, type TimelineEntry } from "console-client-core";
+// A tool call and its result form one block (card 21.20d): a header button with aria-expanded, and a body
+// that holds the arguments and the result. A failed block opens by default, an ok block folds by default.
+import { createEffect, createMemo, For, Match, Show, Switch } from "solid-js";
+import { type ConsoleState, MAX_MESSAGE_BYTES, type TimelineEntry, toolHeader, toolPairs } from "console-client-core";
 import { SafeText } from "./safe";
+import { type ToolView } from "./tool-view";
 
 // Source: MAX_ANSWER_CHARS = 4 * MAX_OUTPUT_TOKENS (1024) in console/cerberus_investigator/loop.py.
 const MAX_ANSWER_CHARS = 4 * 1024;
@@ -17,12 +20,66 @@ const MESSAGE_LINES = MAX_MESSAGE_BYTES + 1;
 const AT_END_PX = 16;
 
 const BLOCK = "border-l-4 pl-3";
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
 
 function argumentsText(entry: TimelineEntry): string {
   return Object.entries(entry.arguments ?? {})
     .map(([key, value]) => `${key}=${value}`)
     .join(" ");
 }
+
+/** One tool block: a call, its result, or a result that stands alone. Every text goes through SafeText. */
+function ToolBlock(props: {
+  call?: TimelineEntry;
+  result: () => TimelineEntry | undefined;
+  view: ToolView;
+  viewKey: string;
+  id: string;
+}) {
+  const header = () => toolHeader(props.call, props.result());
+  const open = () => props.view.isOpen(props.viewKey, header().failed);
+  return (
+    <div class={`${BLOCK} ${header().failed ? "border-red-600" : "border-amber-600"}`}>
+      <button
+        type="button"
+        aria-expanded={open()}
+        aria-controls={props.id}
+        onClick={() => props.view.toggle(props.viewKey, header().failed)}
+        class={`flex w-full min-w-0 flex-wrap items-baseline gap-x-2 rounded py-1 text-left text-sm ${FOCUS}`}
+      >
+        <span class="text-xs font-medium opacity-75">Tool</span>{" "}
+        <span class="min-w-0 font-mono font-medium">
+          <SafeText value={header().name} maxLines={1} />
+        </span>{" "}
+        {/* scan-ok: the status is a fixed text and the time is a fixed text with a number; no server text */}
+        <span>{header().status}</span>
+        {/* scan-ok: the child is a function of the fixed time text; no server text */}
+        <Show when={header().time}>{(time) => <span class="opacity-75"> {time()}</span>}</Show>
+      </button>
+      <div id={props.id} hidden={!open()} class="space-y-1 pt-1 text-sm">
+        <Show when={props.call}>
+          {/* scan-ok: the child is a function of the call; its text goes through SafeText */}
+          {(call) => (
+            <SafeText value={`arguments: ${argumentsText(call())}`} maxChars={MAX_TOOL_CHARS} maxLines={TOOL_LINES} />
+          )}
+        </Show>
+        <Show when={props.result()} fallback={<p class="opacity-75">no result yet</p>}>
+          {/* scan-ok: the child is a function of the result; its text goes through SafeText */}
+          {(result) => (
+            <SafeText
+              value={`${result().ok ? "result" : "failed"}: ${result().text}`}
+              maxChars={MAX_TOOL_CHARS}
+              maxLines={TOOL_LINES}
+            />
+          )}
+        </Show>
+      </div>
+    </div>
+  );
+}
+
+/** The DOM id of a block body. The entry key is "turn:seq", so it is made of letters, digits and dashes. */
+const bodyId = (entry: TimelineEntry) => `tool-body-${entry.key.replace(/[^0-9a-zA-Z]/g, "-")}`;
 
 function Block(props: { entry: TimelineEntry }) {
   const e = () => props.entry;
@@ -32,22 +89,6 @@ function Block(props: { entry: TimelineEntry }) {
         <div class={`${BLOCK} border-sky-600`}>
           <p class="text-xs font-medium opacity-75">You</p>
           <SafeText value={e().text} maxChars={MAX_MESSAGE_BYTES} maxLines={MESSAGE_LINES} />
-        </div>
-      </Match>
-      <Match when={e().kind === "tool_call"}>
-        <div class={`${BLOCK} border-amber-600`}>
-          <p class="text-xs font-medium opacity-75">Tool call</p>
-          <SafeText value={`tool ${e().name ?? ""} ${argumentsText(e())}`} />
-        </div>
-      </Match>
-      <Match when={e().kind === "tool_result"}>
-        <div class={`${BLOCK} ${e().ok ? "border-emerald-600" : "border-red-600"}`}>
-          <p class="text-xs font-medium opacity-75">Tool result</p>
-          <SafeText
-            value={`${e().ok ? "result" : "failed"}: ${e().text}`}
-            maxChars={MAX_TOOL_CHARS}
-            maxLines={TOOL_LINES}
-          />
         </div>
       </Match>
       <Match when={e().kind === "started"}>
@@ -74,12 +115,6 @@ function Block(props: { entry: TimelineEntry }) {
   );
 }
 
-// One list item. The text goes through SafeText in Block.
-const renderEntry = (entry: TimelineEntry) => (
-  <div class="mb-3">
-    <Block entry={entry} />
-  </div>
-);
 
 // The one line a screen reader hears for the turn. Fixed texts only: no block or tool text is announced.
 function turnText(status: ConsoleState["session"]["status"]): string {
@@ -89,9 +124,47 @@ function turnText(status: ConsoleState["session"]["status"]): string {
   return "";
 }
 
-export function Timeline(props: { state: ConsoleState }) {
+export function Timeline(props: { state: ConsoleState; tools: ToolView }) {
   let box: HTMLDivElement | undefined;
   let atEnd = true;
+  // Pairs are rebuilt when the timeline changes. A result stands alone when no call of its id comes before it.
+  const pairs = createMemo(() => toolPairs(props.state.timeline));
+
+  // One list item. A call takes its result; a result with no call before it is a block of its own.
+  function renderEntry(entry: TimelineEntry) {
+    if (entry.kind === "tool_call") {
+      return (
+        <div class="mb-3">
+          <ToolBlock
+            call={entry}
+            result={() => pairs().resultFor(entry)}
+            view={props.tools}
+            viewKey={entry.key}
+            id={bodyId(entry)}
+          />
+        </div>
+      );
+    }
+    if (entry.kind === "tool_result") {
+      return (
+        <Show when={pairs().isStandalone(entry)}>
+          <div class="mb-3">
+            <ToolBlock
+              result={() => entry}
+              view={props.tools}
+              viewKey={entry.key}
+              id={bodyId(entry)}
+            />
+          </div>
+        </Show>
+      );
+    }
+    return (
+      <div class="mb-3">
+        <Block entry={entry} />
+      </div>
+    );
+  }
 
   function onScroll(): void {
     if (box) atEnd = box.scrollHeight - box.scrollTop - box.clientHeight <= AT_END_PX;
@@ -119,7 +192,7 @@ export function Timeline(props: { state: ConsoleState }) {
         class="min-h-0 flex-1 overflow-y-auto rounded border p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
       >
         {/* scan-ok: the list child is renderEntry, a function; its text goes through SafeText */}
-        <For each={props.state.timeline}>{renderEntry}</For>
+        <For each={props.state.timeline}>{(entry) => renderEntry(entry)}</For>
       </div>
     </>
   );

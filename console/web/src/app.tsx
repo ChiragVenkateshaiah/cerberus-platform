@@ -27,6 +27,7 @@ import { SafeText } from "./safe";
 import { ModelSelect } from "./select";
 import { SessionsPanel } from "./sessions";
 import { Banner, StatusBar } from "./status";
+import { createToolView } from "./tool-view";
 import { Timeline } from "./timeline";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
@@ -38,6 +39,8 @@ type Confirm = { kind: "delete"; sessionId: string } | { kind: "status" };
 export function ChatView(props: { chat: ChatState }) {
   const state = props.chat.store.state;
   const commands = props.chat.commands;
+  // The open or folded state of the tool blocks. /tools opens or folds all of them (card 21.20d).
+  const tools = createToolView();
   const [confirm, setConfirm] = createSignal<Confirm | null>(null);
   const [sessionsOpen, setSessionsOpen] = createSignal(false);
   const [view, setView] = createSignal<AwsView | null>(null);
@@ -174,6 +177,7 @@ export function ChatView(props: { chat: ChatState }) {
       cancel: () => void props.chat.session.cancel(),
       askStatus: () => setConfirm({ kind: "status" }),
       readView: (command) => void readView(command, false),
+      toggleTools: () => tools.toggleAll(),
     };
   }
 
@@ -265,7 +269,7 @@ export function ChatView(props: { chat: ChatState }) {
           </div>
         </section>
       </Show>
-      <Timeline state={state} />
+      <Timeline state={state} tools={tools} />
       <Composer
         session={props.chat.session}
         locked={layerOpen()}

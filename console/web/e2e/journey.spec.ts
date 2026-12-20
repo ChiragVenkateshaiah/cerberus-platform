@@ -55,9 +55,9 @@ test("connect, send, see the scripted reply and the tool blocks, cancel, keyboar
   await draft.pressSequentially("hello fake");
   await draft.press("Enter");
   await expect(log).toContainText("hello fake");
-  await expect(log.getByText(/^tool runs/)).toBeVisible();
-  // The scripted turn calls two tools, so two result blocks exist.
-  await expect(log.getByText("Tool result").first()).toBeVisible();
+  // The scripted turn calls two tools, so two tool blocks exist. A block shows its name and its status.
+  await expect(log.getByRole("button", { name: /^Tool runs / })).toBeVisible();
+  await expect(log.getByRole("button", { name: /^Tool .* (ok|failed) / }).first()).toBeVisible();
   await expect(log).toContainText(FAKE_REPLY);
   // The server accepted the turn, so the draft is cleared.
   await expect(draft).toHaveValue("");
