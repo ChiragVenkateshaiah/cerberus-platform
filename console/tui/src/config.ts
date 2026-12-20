@@ -3,7 +3,16 @@
 import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { ConfigError, type Api, type FetchLike, createApi } from "console-client-core";
+import {
+  ConfigError,
+  MAX_CONFIG_BYTES,
+  defaultConfig,
+  parseConsoleConfig,
+  type Api,
+  type ConsoleConfig,
+  type FetchLike,
+  createApi,
+} from "console-client-core";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -68,4 +77,46 @@ export function loadApi(env: Env = process.env, fetchFn?: FetchLike): Api {
   const baseUrl = given !== undefined && given !== "" ? given : DEFAULT_URL;
   const token = readToken(tokenPath(env));
   return createApi({ baseUrl, token, fetch: fetchFn });
+}
+
+// The settings file (card 21.20e). It holds no token. A missing, linked, foreign, large or bad file gives the
+// defaults. Nothing is printed, so a bad file cannot break the screen.
+const SETTINGS_NAME = "console.json";
+
+/** The settings file under the home folder. */
+export function settingsPath(home: string = homedir()): string {
+  return join(home, ".cerberus", SETTINGS_NAME);
+}
+
+/**
+ * Read the settings file without following a link. The same open rules as readToken: the descriptor is checked
+ * and read, never the path again. The read is capped at MAX_CONFIG_BYTES.
+ */
+export function readConsoleConfig(path: string = settingsPath()): ConsoleConfig {
+  let fd: number;
+  try {
+    fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  } catch {
+    return defaultConfig();
+  }
+  try {
+    const info = fstatSync(fd);
+    const uid = process.getuid?.();
+    if (!info.isFile() || uid === undefined || info.uid !== uid || info.size > MAX_CONFIG_BYTES) {
+      return defaultConfig();
+    }
+    const buffer = Buffer.alloc(MAX_CONFIG_BYTES + 1);
+    let total = 0;
+    for (;;) {
+      const count = readSync(fd, buffer, total, buffer.length - total, null);
+      if (count === 0) break;
+      total += count;
+      if (total > MAX_CONFIG_BYTES) return defaultConfig();
+    }
+    return parseConsoleConfig(buffer.subarray(0, total).toString("utf8"));
+  } catch {
+    return defaultConfig();
+  } finally {
+    closeSync(fd);
+  }
 }

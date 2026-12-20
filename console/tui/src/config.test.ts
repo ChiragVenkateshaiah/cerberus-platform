@@ -2,8 +2,8 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ConfigError } from "console-client-core";
-import { DEFAULT_URL, MAX_TOKEN_BYTES, loadApi, readToken, tokenPath } from "./config";
+import { ConfigError, MAX_CONFIG_BYTES } from "console-client-core";
+import { DEFAULT_URL, MAX_TOKEN_BYTES, loadApi, readConsoleConfig, readToken, settingsPath, tokenPath } from "./config";
 
 // A token of the shape the server writes (64 hex characters, no newline).
 const TOKEN = "0123456789abcdef".repeat(4);
@@ -123,4 +123,47 @@ test("loadApi refuses a token file that is not valid", async () => {
     caught = (error as Error).message;
   }
   expect(caught).toBe("The token is not valid.");
+});
+
+// The settings file (card 21.20e). Every hostile or bad case gives the defaults, with no throw.
+function settingsFile(name: string, text: string): string {
+  const path = join(dir, name);
+  writeFileSync(path, text);
+  return path;
+}
+
+test("the settings path is under the home folder", () => {
+  expect(settingsPath("/h/user")).toMatch(/[/\\]\.cerberus[/\\]console\.json$/);
+});
+
+test("a missing settings file gives the dark default", () => {
+  expect(readConsoleConfig(join(dir, "none.json"))).toEqual({ theme: "dark" });
+});
+
+test("a valid theme in the settings file is read", () => {
+  expect(readConsoleConfig(settingsFile("ok.json", '{"theme":"light"}'))).toEqual({ theme: "light" });
+});
+
+test("a huge settings file gives the defaults", () => {
+  const path = settingsFile("huge.json", `{"theme":"light","pad":"${"x".repeat(MAX_CONFIG_BYTES * 4)}"}`);
+  expect(readConsoleConfig(path)).toEqual({ theme: "dark" });
+});
+
+test("bad JSON, wrong types, unknown themes and CSS give the defaults", () => {
+  const texts = ["{", "[]", '{"theme":7}', '{"theme":"blue"}', '{"theme":"body{color:red}"}', "null"];
+  for (const [index, text] of texts.entries()) {
+    expect(readConsoleConfig(settingsFile(`bad-${index}.json`, text))).toEqual({ theme: "dark" });
+  }
+});
+
+test("a settings file that is a link gives the defaults, even when its target is valid", () => {
+  const target = settingsFile("target.json", '{"theme":"light"}');
+  const link = join(dir, "link.json");
+  symlinkSync(target, link);
+  expect(readConsoleConfig(link)).toEqual({ theme: "dark" });
+});
+
+test("a settings directory gives the defaults", () => {
+  mkdirSync(join(dir, "folder.json"));
+  expect(readConsoleConfig(join(dir, "folder.json"))).toEqual({ theme: "dark" });
 });

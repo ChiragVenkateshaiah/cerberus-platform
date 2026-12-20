@@ -38,6 +38,8 @@ export const EXPORT_FAILED_TEXT = "Export failed. Nothing was saved.";
 export type ExportWriter = (name: string, text: string) => Promise<string>;
 /** The text when --last finds no session, or the list call fails (card 21.20a). */
 export const NO_SESSION_TO_RESUME = "No session to resume.";
+/** The notice of /theme. The theme is read at start-up, so a change takes a restart (card 21.20e). */
+export const THEME_RESTART_TEXT = "The theme is set in the settings file. Restart the client to change it.";
 /** ADR 0041 D3: the AWS views. Status is live and asks first; runs and cost are recorded. */
 export type AwsCommand = AwsView["command"];
 export const CONFIRM_TEXT = "Live read, costs cents. Run?";

@@ -13,6 +13,13 @@ serves its build by default. The build goes to `dist/`. Nothing is deployed from
 
 To build only, run `make web-build`. It runs the build and the bundle budget.
 
+## Theme
+
+The page follows the system colour scheme. `/theme dark` or `/theme light` (card 21.20e) sets the
+theme for this page only. It is kept in memory, not in storage, so a reload follows the system again.
+The web client does not read `~/.cerberus/console.json`: a browser cannot read the home folder. The
+settings file is for the terminal client (`console/tui/README.md`).
+
 ## Design rules
 
 - All server text is shown through `SafeText` (`src/safe.tsx`). It is a text node, so markup in

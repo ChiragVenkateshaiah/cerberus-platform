@@ -25,9 +25,14 @@ export function sessionTitle(session: Pick<SessionSummary, "title">): string {
   return title === "" ? NO_MESSAGE : title;
 }
 
+/** The turns count with its noun: "1 turn", "0 turns", "2 turns". */
+export function turnsText(turns: number): string {
+  return turns === 1 ? "1 turn" : `${turns} turns`;
+}
+
 /** One session row as text: title, model, turns, busy, and the first 8 characters of the id. */
 export function sessionLine(s: SessionSummary): string {
-  return `${sessionTitle(s)}  ${s.model}  ${s.turns} turns${s.busy ? "  busy" : ""}  ${s.session_id.slice(0, ID_PREFIX)}`;
+  return `${sessionTitle(s)}  ${s.model}  ${turnsText(s.turns)}${s.busy ? "  busy" : ""}  ${s.session_id.slice(0, ID_PREFIX)}`;
 }
 
 /** The query as the filter uses it: cleaned, trimmed, cut to 40 characters. */
