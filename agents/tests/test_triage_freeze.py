@@ -11,7 +11,7 @@ from triage_helpers import GOOD_MODEL, freeze_root
 from triage import freeze, rtr_tools, triage_loop, triage_prompt, triage_score
 
 REPO = freeze.ROOT
-ALL = {"prompt", "tools", "loop", "scorer", "params", "models"}
+ALL = {"prompt", "tools", "loop", "scorer", "harness", "params", "models"}
 
 
 def changed(a, b):
@@ -47,7 +47,10 @@ def test_the_procedure_is_the_documented_one():
         freeze.canon({"x": float("nan")})
     assert freeze.sha(b"abc").startswith("sha256:ba7816bf")
     doc = freeze.load()
-    top = {k: doc["hashes"][k] for k in ("prompt", "tools", "loop", "scorer", "params", "models")}
+    top = {
+        k: doc["hashes"][k]
+        for k in ("prompt", "tools", "loop", "scorer", "harness", "params", "models")
+    }
     assert doc["hashes"]["freeze_hash"] == freeze.sha(freeze.canon({"schema": 1, **top}))
     assert doc["hashes"]["models"] == freeze.sha(freeze.canon(doc["models"]))
     pad = freeze.params()
@@ -87,6 +90,14 @@ def test_a_changed_tool_spec_changes_only_tools_and_freeze_hash(tmp_path, monkey
         ("agents/triage/triage_answer.py", "scorer"),
         ("transform/rtr/calibrate.py", "scorer"),
         ("transform/rtr/baselines.py", "scorer"),
+        ("agents/agent_eval/live.py", "harness"),
+        ("agents/triage/triage_run.py", "harness"),
+        ("agents/triage/triage_windows.py", "harness"),
+        ("agents/triage/athena_reader.py", "harness"),
+        ("transform/rtr/rtr_athena.py", "harness"),
+        ("agents/triage/triage_report.py", "harness"),
+        ("agents/triage/freeze.py", "harness"),
+        ("transform/rtr/rtr_windows.py", "harness"),
     ],
 )
 def test_a_changed_file_changes_only_its_component_and_freeze_hash(tmp_path, rel, name):
@@ -189,8 +200,8 @@ def test_freeze_refuses_while_any_model_field_is_a_placeholder(tmp_path, capsys)
     assert "placeholder" in capsys.readouterr().err
     assert freeze.load(root)["state"] == "draft"
     for field, bad in (("profile_id", "UNSET"), ("model_id", ""), ("source_region", "UNSET"),
-                       ("routed_regions", []), ("price_in", None), ("premium", None),
-                       ("max_usd", None), ("price_out", None)):  # fmt: skip
+                       ("price_in", None), ("premium", None), ("max_usd", None),
+                       ("price_out", None), ("region_reason", "UNSET")):  # fmt: skip
         root2 = freeze_root(tmp_path / field, models=[{**GOOD_MODEL, field: bad}])
         assert freeze.main(["--freeze"], root=root2) == 2, field
 

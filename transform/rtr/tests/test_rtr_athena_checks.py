@@ -1645,3 +1645,53 @@ def test_residency_the_tagged_budget_is_a_global_service_not_a_stray(capsys):
     got, out, _ = run_res(w, capsys)
     assert got == 0
     assert "PASS tag_sweep_other_regions 0 tagged" in out.out
+
+
+# --- the us-east-1 region_reason (ADR 0032 amendment 2026-12-19, item 3) ----------------------
+def reason_row(name, region, reason=None, has_reason=True):
+    out = {"row": name, "model_id": "UNSET", "profile_id": "UNSET", "source_region": region}
+    if has_reason:
+        out["region_reason"] = reason
+    return out
+
+
+@pytest.mark.parametrize("reason", [None, "", "   ", "UNSET"])
+def test_inference_region_frozen_us_east_1_without_a_reason_fails(capsys, frozen_file, reason):
+    rows = [row("primary", "ca-central-1"), reason_row("secondary", "us-east-1", reason)]
+    write_frozen(frozen_file, rows, state="frozen")
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code != 0
+    want = "FAIL inference_region_declared primary=ca-central-1 secondary=us-east-1 reason missing"
+    assert want in out.out
+    assert "declared fallback" not in out.out
+
+
+def test_inference_region_frozen_us_east_1_with_a_missing_reason_key_fails(capsys, frozen_file):
+    write_frozen(frozen_file, [row("primary", "us-east-1")], state="frozen")
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code != 0 and "primary=us-east-1 reason missing" in out.out
+
+
+def test_inference_region_frozen_us_east_1_with_a_reason_passes_without_printing_it(
+    capsys, frozen_file
+):
+    write_frozen(frozen_file, [row("primary", "ca-central-1"),
+                               reason_row("secondary", "us-east-1", "secret owner text")],
+                 state="frozen")  # fmt: skip
+    code, out, _ = run_res(clean_world(), capsys)
+    line = next(x for x in out.out.splitlines() if "inference_region_declared" in x)
+    assert line.startswith("PASS inference_region_declared")
+    assert "secondary=us-east-1 (declared fallback, data stays in ca-central-1)" in line
+    assert "secret owner text" not in out.out + out.err
+
+
+def test_inference_region_draft_us_east_1_without_a_reason_still_passes(capsys, frozen_file):
+    write_frozen(frozen_file, [reason_row("primary", "us-east-1", None, has_reason=False)])
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 0 and "primary=us-east-1 (declared fallback" in out.out
+
+
+def test_inference_region_frozen_ca_central_1_needs_no_reason(capsys, frozen_file):
+    write_frozen(frozen_file, [row("primary", "ca-central-1")], state="frozen")
+    code, out, _ = run_res(clean_world(), capsys)
+    assert code == 0 and "primary=ca-central-1" in out.out

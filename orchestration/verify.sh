@@ -66,7 +66,7 @@ if [ -d agents/triage/frozen ]; then
 else
   skip "triage eval (frozen sample)" "not on this branch"
 fi
-# 18.8 PR C: FROZEN.json equals a fresh hash of the prompt, tools, loop, scorer, params and models.
+# 18.8 PR C: FROZEN.json equals a fresh hash of the prompt, tools, loop, scorer, harness, params and models.
 # Offline: no AWS, no model, no boto3.
 if [ -f agents/triage/FROZEN.json ]; then
   check "triage freeze (FROZEN.json)" env PYTHONPATH=agents:console:transform/rtr \

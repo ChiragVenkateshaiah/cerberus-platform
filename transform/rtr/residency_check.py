@@ -27,8 +27,10 @@ in ca-central-1 and that none of it leaked to the us-east-1 platform buckets:
      row is the owner's declared fallback (2026-12-19): Bedrock is called with the us. profile
      and the data stays in ca-central-1. A missing secondary row passes. The placeholder
      UNSET passes only in a draft file ("not set yet (draft freeze)", no Region printed); in a
-     frozen, unknown or missing state it fails. An unreadable or malformed file fails with a
-     fixed message. The file content is never printed.
+     frozen, unknown or missing state it fails. Outside a draft, a us-east-1 row also needs a
+     non-empty region_reason (the placeholder does not count); the text is never printed.
+     An unreadable or malformed file fails with a fixed message.
+     The file content is never printed.
 
 The output is PASS or FAIL per check with counts only. No bucket name, ARN or account id is
 printed. AccessDenied exits 3 and names the action only.
@@ -188,13 +190,22 @@ def _pages(fn, action, key, token_in, token_out, **kwargs):
             return
 
 
-def _row_text(name: str, region: str, draft: bool) -> tuple:
-    """(ok, text) for one row. The placeholder prints no Region."""
+def _has_reason(reason) -> bool:
+    """True for a non-empty text reason that is not the placeholder. The text is never printed."""
+    return isinstance(reason, str) and bool(reason.strip()) and reason != PLACEHOLDER
+
+
+def _row_text(name: str, region: str, draft: bool, reason=None) -> tuple:
+    """(ok, text) for one row. The placeholder prints no Region. A us-east-1 row needs a reason
+    once the file is not a draft (ADR 0032 amendment 2026-12-19, item 3); the reason is never
+    printed."""
     if region == PLACEHOLDER:
         if draft:
             return True, f"{name}={DRAFT_TEXT}"
         return False, f"{name}=placeholder not allowed"
     if region == "us-east-1":
+        if not draft and not _has_reason(reason):
+            return False, f"{name}=us-east-1 reason missing"
         return True, f"{name}=us-east-1 ({FALLBACK_TEXT})"
     if region in INFERENCE_REGIONS:
         return True, f"{name}={region}"
@@ -208,7 +219,8 @@ def inference_region(path) -> tuple:
     anything that is not a regular file fails. The file is read up to FROZEN_MAX_BYTES; a larger
     file fails. A malformed file gives the fixed FROZEN_MALFORMED text: the file content and the
     exception text are never printed. The placeholder passes only in a draft file; in a frozen,
-    unknown or missing state it fails. A non-string state is malformed.
+    unknown or missing state it fails. A us-east-1 row passes outside a draft only with a
+    non-empty region_reason (the reason is never printed). A non-string state is malformed.
     """
     p = Path(path)
     if p.is_symlink() or not p.is_file():
@@ -231,14 +243,16 @@ def inference_region(path) -> tuple:
                 raise ValueError("unknown or repeated row")
             if not isinstance(row.get("source_region"), str):
                 raise ValueError("source_region is not a string")
-            by_row[name] = row["source_region"]
+            by_row[name] = (row["source_region"], row.get("region_reason"))
         if "primary" not in by_row:
             raise ValueError("no primary row")
     except (OSError, ValueError, TypeError, KeyError, RecursionError, MemoryError):
         return False, FROZEN_MALFORMED
     draft = data.get("state") == DRAFT_STATE
     results = [
-        _row_text(name, by_row[name], draft) if name in by_row else (True, f"{name}=absent")
+        _row_text(name, by_row[name][0], draft, by_row[name][1])
+        if name in by_row
+        else (True, f"{name}=absent")
         for name in ("primary", "secondary")
     ]
     ok = all(row_ok for row_ok, _ in results)

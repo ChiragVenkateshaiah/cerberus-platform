@@ -40,6 +40,7 @@ SECONDARY = {
     "price_out": 3.0,
     "premium": 0.1,
     "max_usd": 1.0,
+    "region_reason": "test reason for the us-east-1 fallback row",
 }
 WINDOWS = [
     {"id": f"w{n:02d}", "from": f"2026-11-{24 + n}T08:30Z", "to": f"2026-11-{24 + n}T12:30Z"}
@@ -628,3 +629,46 @@ def test_latency_folders_do_not_change_the_report_the_resume_or_the_scorer_input
     assert triage_score.load_records(base, window_ids()) == scored
     assert triage_run.pending(windows, base / "row-secondary") == windows  # no record there
     assert sorted(p.name for p in base.glob("w*.json")) == [f"{w}.json" for w in window_ids()]
+
+
+# ---- the ledger keys (S1): the row and the pass of each reserve and settle row ----------------
+
+
+def test_the_live_ledger_rows_carry_the_row_and_the_pass(home, tmp_path):
+    root = freeze_root(tmp_path / "root")
+    code, _ = run_main(home, *SEC, *LIVE, *PRICES, "--init-ledger", "--limit", "2", n=2, root=root)
+    assert code == 0
+    rows = [json.loads(x) for x in (home / live.LEDGER_NAME).read_text().splitlines()]
+    entries = [r for r in rows if r.get("kind") in ("reserve", "settle")]
+    assert len(entries) == 4
+    assert {(r["row"], r["pass"]) for r in entries} == {("secondary", "first")}
+    assert {r["kind"] for r in entries} == {"reserve", "settle"}
+
+
+def test_the_month_total_ignores_the_row_and_pass_keys(tmp_path):
+    ledger = tmp_path / "ai-spend.jsonl"
+    rows = [
+        {"ledger_header": "cerberus-ai-spend", "schema": 2},
+        {
+            "date": "2026-12-08",
+            "sweep_id": "r",
+            "case_id": "w01",
+            "kind": "reserve",
+            "cost_usd": 0.5,
+            "row": "secondary",
+            "pass": "first",
+        },  # fmt: skip
+        {
+            "date": "2026-12-08",
+            "sweep_id": "r",
+            "case_id": "w01",
+            "kind": "settle",
+            "cost_usd": -0.2,
+            "row": "secondary",
+            "pass": "first",
+            "booked": "usage",
+        },  # fmt: skip
+        {"date": "2026-12-08", "cost_usd": 0.1},
+    ]
+    ledger.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    assert live.month_total(ledger, "2026-12") == pytest.approx(0.4)
