@@ -1,5 +1,17 @@
 import { expect, test } from "bun:test";
-import { MAX_RUN_STEPS, RUN_NAME_CHARS, runTimeline, type RunFilter } from "./run";
+import {
+  MAX_RUN_STEPS,
+  NO_TIMING_TEXT,
+  nextFilterValue,
+  RUN_NAME_CHARS,
+  RUN_STATUSES,
+  RUN_STOP_REASONS,
+  runDuration,
+  runHeader,
+  runLine,
+  runTimeline,
+  type RunFilter,
+} from "./run";
 import type { RunStep } from "./api-schema.gen";
 
 function step(over: Partial<RunStep> = {}): RunStep {
@@ -87,4 +99,32 @@ test("the returned steps are copies: changing one does not change the input", ()
 
 test("an empty timeline gives an empty list", () => {
   expect(runTimeline([], { status: "ok" })).toEqual([]);
+});
+
+test("a filter cycles unset, each value in order, then unset again", () => {
+  let status = nextFilterValue(RUN_STATUSES, undefined);
+  const seen: (string | undefined)[] = [status];
+  for (let i = 0; i < RUN_STATUSES.length; i++) {
+    status = nextFilterValue(RUN_STATUSES, status);
+    seen.push(status);
+  }
+  expect(seen).toEqual(["ok", "failed", "not_run", undefined]);
+  expect(nextFilterValue(RUN_STOP_REASONS, "none")).toBeUndefined();
+  expect(nextFilterValue(RUN_STATUSES, "other" as "ok")).toBeUndefined();
+});
+
+test("a step with no timing shows no timing, a timed step shows its milliseconds", () => {
+  expect(runDuration({ timed: false, duration_ms: 0 })).toBe(NO_TIMING_TEXT);
+  expect(runDuration({ timed: true, duration_ms: 120 })).toBe("120 ms");
+});
+
+test("a step line has the turn, kind, cleaned name, status, stop reason, tokens and time", () => {
+  const line = runLine(step({ kind: "tool_call", turn: 2, name: "runs\u202e\u200b", status: "failed", stop_reason: "internal", tokens_in: 4, tokens_out: 1 }));
+  expect(line).toBe(`2 tool_call runs??  failed  internal  in 4 out 1  ${NO_TIMING_TEXT}`);
+  expect(line).toMatch(/^[\x20-\x7e]*$/);
+});
+
+test("the run header counts steps and turns, and notes a cut list", () => {
+  expect(runHeader({ total: 3, turns: 2, truncated: false })).toBe("3 steps in 2 turns");
+  expect(runHeader({ total: 150, turns: 9, truncated: true })).toBe(`150 steps in 9 turns. Only the first ${MAX_RUN_STEPS} are listed.`);
 });
