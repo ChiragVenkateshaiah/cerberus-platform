@@ -23,6 +23,7 @@ tracks what is open and why each newly Accepted ADR was accepted.
 | 0041 | Accepted (2026-12-13), design stage: a terminal client first (OpenTUI, with a line-CLI fallback) and a developer mode on Claude Haiku 4.5. Amends 0035, 0037 and 0039, and ADR 0039 D8 gate 2 (owner order, 2026-12-13: 21.11a and the terminal client on the fake adapter may merge before 20.2 and the employment-agreement check; the check is still recorded before 20.2, and 20.2 is merged before developer mode or any real Bedrock call; gate 1 lifted for fake-adapter work). Dated money OK (owner, 2026-12-13): up to $1 for developer mode in December 2026, on top of the $3 E1 ceiling, in the console ledger; it lapses at the end of December and opens no gate. No spend has happened. Evidence: the record below and "Acceptance evidence" in the ADR. Opus plan ran; the owner waived the Opus review of the written record. Nothing is built; runtime items unverified |
 | 0042 | Accepted (2026-12-13), design stage: no desktop application and no Rust until a named trigger. Amends nothing. Evidence: the record below and "Acceptance evidence" in the ADR. Opus plan ran; the owner waived the Opus review of the written record |
 | 0043 | Proposed (2026-12-19), design stage: console feature scope. OpenCode-class functions are built as our own code (ideas only, clean-room), then the console is scoped to the Cerberus investigator; `cerberus` is the default scope. Amends 0040 D2 by name; one pointer in 0039. Not Accepted; the owner decides. Evidence: the note below |
+| 0044 | Proposed (2026-12-20), design stage: no agent framework now; our own Converse loop stays. Strands Agents SDK first when a D2 trigger is recorded; spike after the E1 report and a dated money OK. Amends nothing. Not Accepted; the owner decides. Evidence: the note below |
 
 0030 accepted 2026-11-28 after Run A (s1127100843-a) passed, by owner answer
 of 2026-11-25. 0033 accepted 2026-12-02 in the Phase 17 close-out PR, after the
@@ -564,3 +565,17 @@ Not Accepted. The owner decides acceptance. No 21.20 row is added to Phases.md u
 | OpenCode is MIT | per the parity plan (PR #376), read from the public repository LICENSE on 2026-12-19 | not re-read for this ADR |
 | Parity table, 21.20a to 21.20m | PR #376 | not on this branch |
 | Clean-room checks and scope switch | the 21.20 steps | not built |
+
+## Proposed record: 0044 (Proposed 2026-12-20, design stage)
+
+Not Accepted. The owner decides acceptance. Nothing is built: no framework, no dependency and no model call. The three owner defaults in ADR 0044 are taken until the owner changes them. No Phases.md row is added.
+
+| Claim | Evidence | State |
+|---|---|---|
+| Owner question of 2026-12-20: framework now or later, one suited to Bedrock and AWS, planned as an ADR | owner prompt of 2026-12-20, relayed by the main session; quoted in ADR 0044 | recorded |
+| Owner approval words: "Plan it and add an ADR in a separate lane" | owner, 2026-12-20 | recorded |
+| Three owner defaults: spike cap $0.50 for its month; stage 0 may run before the E1 report; investigator going live is not a trigger | plan, "Owner words and defaults" | defaults; the owner confirms or changes them |
+| No LangChain, LangGraph, LangSmith or Strands import in the repository | grep, 2026-12-20 | recorded |
+| Strands license, dependency tree, Python versions, Region behaviour | stage 0 | not checked (U) |
+| AgentCore idle cost; Observability and Evaluations in ca-central-1 | stage 2 | not checked (U) |
+| Web facts on Strands and AgentCore | the plan's web read, 2026-12-20 | not re-read for this ADR |
