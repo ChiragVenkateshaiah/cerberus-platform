@@ -61,6 +61,23 @@ async function highlightedId(page: Page): Promise<string | null> {
 }
 
 /**
+ * True when the highlighted option is the last option now in the list. The list can re-render after it
+ * opens, which gives its options new ids, so the last id is read at the moment of the check and is
+ * not kept from an earlier read.
+ */
+async function lastIsHighlighted(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const active = document.activeElement;
+    const current =
+      active?.getAttribute("role") === "option"
+        ? active.id
+        : (document.querySelector('[role="listbox"]')?.getAttribute("aria-activedescendant") ?? null);
+    const options = document.querySelectorAll('[role="listbox"] [role="option"]');
+    return current !== null && options.length > 0 && options[options.length - 1].id === current;
+  });
+}
+
+/**
  * Waits until keyboard focus is on an option of the open model list. The list opens with its focus on the
  * listbox and then moves it to an option, so the keys of a case are sent only after that move.
  */
@@ -379,12 +396,11 @@ test.describe("model select", () => {
     const options = page.getByRole("option");
     const count = await options.count();
     expect(count).toBeGreaterThanOrEqual(3);
-    const last = await options.last().getAttribute("id");
     const first = await options.first().getAttribute("id");
     // The list takes the keys once it has the highlight; wait for it before the first key.
     await expect.poll(() => highlightedId(page)).toBe(first);
     for (let i = 0; i < count + 2; i += 1) await page.keyboard.press("ArrowDown");
-    await expect.poll(() => highlightedId(page)).toBe(last);
+    await expect.poll(() => lastIsHighlighted(page)).toBe(true);
     for (let i = 0; i < count + 2; i += 1) await page.keyboard.press("ArrowUp");
     await expect.poll(() => highlightedId(page)).toBe(first);
   });
@@ -393,11 +409,10 @@ test.describe("model select", () => {
     await trigger(page).focus();
     await page.keyboard.press("Enter");
     await optionHasFocus(page);
-    const last = await page.getByRole("option").last().getAttribute("id");
     const first = await page.getByRole("option").first().getAttribute("id");
     await expect.poll(() => highlightedId(page)).toBe(first);
     await page.keyboard.press("End");
-    await expect.poll(() => highlightedId(page)).toBe(last);
+    await expect.poll(() => lastIsHighlighted(page)).toBe(true);
     await page.keyboard.press("Home");
     await expect.poll(() => highlightedId(page)).toBe(first);
   });
@@ -409,9 +424,8 @@ test.describe("model select", () => {
     // The list takes the keys once it has the highlight; wait for it before the first key.
     const first = await page.getByRole("option").first().getAttribute("id");
     await expect.poll(() => highlightedId(page)).toBe(first);
-    const last = await page.getByRole("option").last().getAttribute("id");
     await page.keyboard.press("End");
-    await expect.poll(() => highlightedId(page)).toBe(last);
+    await expect.poll(() => lastIsHighlighted(page)).toBe(true);
     await page.keyboard.press("Enter");
     await expect(page.getByRole("listbox")).toHaveCount(0);
     await expect(trigger(page)).toContainText("Third model");
