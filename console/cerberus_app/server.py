@@ -27,8 +27,8 @@ the nonce of that response. The same nonce is in the `style-src` of the CSP head
 without the placeholder is served unchanged. With no dist, the server generates a small
 placeholder page.
 
-On an unhandled error Starlette sends the fixed 500 body and re-raises, so uvicorn may print a
-traceback to local stderr only, never into a body.
+On an unhandled error Starlette sends the fixed 500 body and re-raises. The Guard catches the
+re-raise, so no traceback is printed to stderr either. Only the exception type name is logged.
 
 The nonce, and the use of `style-src 'nonce-...'`, exist only here. The public edge CSP stays
 `style-src 'self'`. `'unsafe-inline'` and `'unsafe-eval'` are never sent.
@@ -131,8 +131,11 @@ class Guard:
         scope["cerberus_nonce"] = nonce
         csp = CSP_TEMPLATE.format(nonce=nonce).encode()
 
+        started = []
+
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
+                started.append(message)
                 kept = [(k, v) for k, v in message["headers"] if k.lower() not in _OWN_HEADERS]
                 message = {
                     **message,
@@ -147,7 +150,12 @@ class Guard:
         elif origins and (len(origins) != 1 or origins[0] not in self.origins):
             await self._refuse(403, FORBIDDEN, send_with_headers)
         else:
-            await self.app(scope, receive, send_with_headers)
+            try:
+                await self.app(scope, receive, send_with_headers)
+            except Exception as exc:  # the re-raise ends here: no traceback on stderr
+                log.warning("request failed: %s", type(exc).__name__)  # the type name only
+                if not started:  # a stream that failed after its start keeps the sent status
+                    await self._refuse(500, UNAVAILABLE, send_with_headers)
 
     @staticmethod
     async def _refuse(status: int, body: dict, send):

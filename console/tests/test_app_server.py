@@ -636,6 +636,60 @@ def test_a_real_socket_is_bound_to_loopback_and_guards_host(store, tmp_path):
         thread.join(timeout=10)
 
 
+def test_a_busy_port_stops_the_start_without_the_investigator(
+    monkeypatch, tmp_path, capsys, web_build
+):
+    # no --investigator: uvicorn binds, fails on the busy port and exits 3 (row 25)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    with socket.socket() as taken:
+        taken.bind(("127.0.0.1", 0))
+        taken.listen()
+        port = taken.getsockname()[1]
+        with pytest.raises(SystemExit) as stopped:
+            server.main(["--port", str(port)], environ={})
+    assert stopped.value.code == 3
+    assert not (tmp_path / ".cerberus").exists()
+    assert "address already in use" in capsys.readouterr().err
+
+
+def test_a_server_error_on_a_real_socket_prints_no_traceback(store, tmp_path, monkeypatch, capsys):
+    # a hostile marker is in the exception text and in the request body (row 27)
+    marker = "private words 4519"
+    body_marker = "request body 4519"
+
+    def fail(self):
+        raise RuntimeError("failed on " + marker)
+
+    monkeypatch.setattr(type(store), "runs_body", fail)
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    app = create_app(port, data=store, dist=tmp_path / "no-dist")
+    config = uvicorn.Config(
+        app, host=server.HOST, port=port, log_level="warning", proxy_headers=False, ws="none"
+    )
+    srv = uvicorn.Server(config)
+    thread = threading.Thread(target=srv.run, daemon=True)
+    thread.start()
+    try:
+        deadline = time.time() + 10
+        while not srv.started and time.time() < deadline:
+            time.sleep(0.05)
+        assert srv.started
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        conn.request("GET", "/api/runs", body=body_marker.encode())
+        resp = conn.getresponse()
+        assert resp.status == 500
+        assert resp.read() == wire(UNAVAILABLE)
+        conn.close()
+    finally:
+        srv.should_exit = True
+        thread.join(timeout=10)
+    err = capsys.readouterr().err
+    assert marker not in err and body_marker not in err
+    assert "Traceback" not in err and "Exception in ASGI" not in err
+
+
 # ---- container mode (21.10a; ADR 0038 D1, D2) --------------------------------------------
 # uvicorn.run is replaced in every test here: no test binds a public interface.
 
