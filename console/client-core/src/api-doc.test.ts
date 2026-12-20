@@ -2,7 +2,7 @@
 // fail when the committed file is stale, the same way generated.test.ts does for the types.
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { DOC_PATH, renderDoc } from "../scripts/generate-api-doc";
+import { DOC_PATH, cell, renderDoc } from "../scripts/generate-api-doc";
 import { OPENAPI_PATH } from "../scripts/generate-types";
 
 const openapi = JSON.parse(readFileSync(OPENAPI_PATH, "utf8"));
@@ -41,4 +41,20 @@ test("a pipe or a line break in a description cannot break a table row", () => {
     .split("\n")
     .find((line) => line.startsWith("| `label` |"));
   expect(row).toBe("| `label` | string | yes | a \\| b c |");
+});
+
+test("cell escapes every pipe and backslash, not only the first", () => {
+  expect(cell("a|b|c")).toBe("a\\|b\\|c");
+  expect(cell("||||")).toBe("\\|\\|\\|\\|");
+  expect(cell("a\\b")).toBe("a\\\\b");
+  expect(cell("a\\\\b")).toBe("a\\\\\\\\b");
+});
+
+test("cell escapes a backslash before a pipe, and keeps mixed characters apart", () => {
+  // Input: a, backslash, pipe. The backslash is doubled first, then the pipe is escaped.
+  expect(cell("a\\|b")).toBe("a\\\\\\|b");
+  // Input: a, backslash, pipe, line feed, pipe, b, backslash. Line feeds become spaces last.
+  expect(cell("a\\|\n|b\\")).toBe("a\\\\\\| \\|b\\\\");
+  // Carriage return and CRLF line breaks become spaces, each one.
+  expect(cell("x\r\ny\rz\nw")).toBe("x y z w");
 });

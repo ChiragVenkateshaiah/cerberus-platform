@@ -47,20 +47,29 @@ test("an empty list prints only the aggregate", async () => {
 
 const dir = mkdtempSync(join(tmpdir(), "client-core-example-"));
 
-test("the token file must be a private regular file and never a link", () => {
+test("a private regular token file is read and trimmed", () => {
   const path = join(dir, "token");
   writeFileSync(path, `${TOKEN}\n`);
   chmodSync(path, 0o600);
   expect(readTokenFile(path)).toBe(TOKEN);
-
-  chmodSync(path, 0o644);
-  expect(() => readTokenFile(path)).toThrow("must not be readable by group or others");
-
-  chmodSync(path, 0o600);
-  const link = join(dir, "link");
-  symlinkSync(path, link);
-  expect(() => readTokenFile(link)).toThrow("must be a regular file");
-
   expect(() => readTokenFile(join(dir, "missing"))).toThrow("The token file is missing or cannot be read.");
+});
+
+test("a token file with a group or other bit is refused", () => {
+  const path = join(dir, "wrong-mode");
+  writeFileSync(path, `${TOKEN}\n`);
+  for (const mode of [0o644, 0o640, 0o604]) {
+    chmodSync(path, mode);
+    expect(() => readTokenFile(path)).toThrow("must not be readable by group or others");
+  }
+});
+
+test("a token file behind a symlink is refused", () => {
+  const path = join(dir, "symlink-target");
+  writeFileSync(path, `${TOKEN}\n`);
+  chmodSync(path, 0o600);
+  const link = join(dir, "symlink");
+  symlinkSync(path, link);
+  expect(() => readTokenFile(link)).toThrow("must be a regular file and not a link");
   rmSync(dir, { recursive: true, force: true });
 });

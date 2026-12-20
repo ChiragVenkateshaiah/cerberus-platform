@@ -20,8 +20,12 @@ const STREAM_TYPE = "text/event-stream";
 type Json = any; // the OpenAPI file is read as plain JSON; render() has checked its shapes
 
 /** A table cell: one line, and a pipe cannot end the cell early. Descriptions are data, so they stay text. */
-function cell(text: string): string {
-  return text.replace(/\r?\n/g, " ").replace(/\|/g, "\\|");
+export function cell(text: string): string {
+  // Every match is replaced (the /g flag). A backslash goes first, so the escapes added after it are kept.
+  return text
+    .replace(/\\/g, "\\\\")
+    .replace(/\|/g, "\\|")
+    .replace(/\r\n|\r|\n/g, " ");
 }
 
 function refName(ref: string): string {
