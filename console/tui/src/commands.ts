@@ -1,12 +1,29 @@
 // The slash commands of the terminal client. Input that starts with "/" is a command and is never
 // sent as a message. This file holds the names, the fixed texts, the rows of the menus and the async
 // steps. The screen (app.tsx) opens the menus and runs the commands through these functions.
-import { sessionLine, type Api, type AwsView, type ConsoleState, type HistoryPage, type Model, type SessionSummary } from "console-client-core";
+import {
+  COMMAND_SPECS,
+  commandLine,
+  EXPORT_TEXT,
+  isBlockedWhileRunning as isBlockedWhileRunningCommand,
+  isKnownCommand,
+  sessionLine,
+  slashName as clientSlashName,
+  type Api,
+  type AwsView,
+  type CommandSpec,
+  type ConsoleState,
+  type HistoryPage,
+  type Model,
+  type SessionSummary,
+} from "console-client-core";
 import { failureOf, type ConsoleSession, type ConsoleStore } from "./session";
 
 export const UNKNOWN_TEXT = "Unknown command. Type / and press Enter to see the commands.";
 export const BUSY_TEXT = "A turn is running. Wait for it to end, or press Escape to cancel it.";
 export const NO_SESSION_TEXT = "There is no session to delete.";
+/** The notice of /export until 21.20c (client-core EXPORT_TEXT). */
+export const EXPORT_NOTICE = EXPORT_TEXT;
 /** The text when --last finds no session, or the list call fails (card 21.20a). */
 export const NO_SESSION_TO_RESUME = "No session to resume.";
 /** ADR 0041 D3: the AWS views. Status is live and asks first; runs and cost are recorded. */
@@ -20,61 +37,34 @@ export const AWS_SOURCE: Record<AwsCommand, AwsView["source"]> = { status: "live
 export const MORE_ROW = "more";
 /** ADR 0039 D2: one history page holds 1 to 50 items (MAX_PAGE in client-core api.ts). */
 const PAGE_LIMIT = 50;
-/** These commands change the session, so a running turn refuses them. */
-const SESSION_COMMANDS = ["sessions", "new", "delete"];
+/** The registry of the commands (client-core, card 21.20b). The terminal and the web console share it. */
+export type CommandInfo = CommandSpec;
 
-export interface CommandInfo {
-  name: string;
-  summary: string;
-}
+/** The commands in menu order (client-core COMMAND_SPECS). */
+export const COMMANDS: readonly CommandInfo[] = COMMAND_SPECS;
 
-/** The commands in menu order. */
-export const COMMANDS: readonly CommandInfo[] = [
-  { name: "model", summary: "choose the model for the next turn" },
-  { name: "sessions", summary: "open a stored session" },
-  { name: "new", summary: "start a new session" },
-  { name: "delete", summary: "delete this session" },
-  { name: "cancel", summary: "cancel the running turn" },
-  { name: "help", summary: "show the keys and the commands" },
-  { name: "quit", summary: "quit the terminal client" },
-  { name: "status", summary: "live AWS status, asks first" },
-  { name: "runs", summary: "recorded AWS runs" },
-  { name: "cost", summary: "recorded AWS cost" },
-];
-
+/** The help text: the keys, then one line per command from the registry. */
 export const HELP_BODY = [
   "Enter sends. Escape cancels a running turn. Ctrl+C clears the draft or quits.",
   "Type / and press Enter to open the command menu.",
-  "/model  choose the model for the next turn",
-  "/sessions  open a stored session",
-  "/new  start a new session",
-  "/delete  delete this session",
-  "/cancel  cancel the running turn",
-  "/help  show this help",
-  "/quit  quit the terminal client",
-  "/status, /runs, /cost  AWS views. Status is live and asks first.",
+  ...COMMAND_SPECS.map((spec) => commandLine(spec)),
 ].join("\n");
 
-/**
- * The command name of input that starts with "/" (after leading spaces), or null for other input.
- * A lone "/" gives "". Words after the name are not used.
- */
+/** The command name of input that starts with "/" (client-core slashName). Words after the name are not used. */
 export function slashName(text: string): string | null {
-  const trimmed = text.trimStart();
-  if (!trimmed.startsWith("/")) return null;
-  return trimmed.slice(1).split(/\s+/)[0] ?? "";
+  return clientSlashName(text);
 }
 
 export function isKnown(name: string): boolean {
-  return COMMANDS.some((command) => command.name === name);
+  return isKnownCommand(name);
 }
 
 export function isBlockedWhileRunning(name: string): boolean {
-  return SESSION_COMMANDS.includes(name);
+  return isBlockedWhileRunningCommand(name);
 }
 
 export function slashRows(): string[] {
-  return COMMANDS.map((command) => `/${command.name}  ${command.summary}`);
+  return COMMANDS.map((command) => commandLine(command));
 }
 
 export function modelRows(models: Model[]): string[] {

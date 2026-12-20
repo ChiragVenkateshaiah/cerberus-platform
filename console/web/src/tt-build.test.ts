@@ -89,7 +89,8 @@ test("every markup string in the build output is accepted by the shipped policy"
   }
   expect(found.length).toBeGreaterThan(0);
   // Text, not markup: the masking placeholder of client-core clean(). It never reaches innerHTML.
-  const NOT_MARKUP = new Set(["<ACCOUNT_ID>"]);
+  // "<name>" is the argument hint of /model (client-core COMMAND_SPECS), shown as text through SafeText (card 21.20b).
+  const NOT_MARKUP = new Set(["<ACCOUNT_ID>", "<name>"]);
   const refused = found.filter((text) => {
     if (NOT_MARKUP.has(text)) return false;
     try {

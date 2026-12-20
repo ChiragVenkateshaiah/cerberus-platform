@@ -17,6 +17,7 @@ import {
   BUSY_TEXT,
   COMMANDS,
   CONFIRM_TEXT,
+  EXPORT_NOTICE,
   HELP_BODY,
   NO_SESSION_TEXT,
   UNKNOWN_TEXT,
@@ -187,6 +188,10 @@ export function App(props: AppProps) {
       case "cost":
         openAws("cost", false);
         return;
+      case "export":
+        // Export arrives in 21.20c. Until then the command only shows its notice.
+        commands.notice(EXPORT_NOTICE);
+        return;
       default:
         commands.notice(UNKNOWN_TEXT);
     }
@@ -198,7 +203,8 @@ export function App(props: AppProps) {
     // Input that starts with "/" is a command. It is never sent as a message.
     const name = slashName(text);
     if (name !== null) {
-      clearDraft();
+      // A known command clears the draft. An unknown one keeps it, so the text is not lost.
+      if (name === "" || isKnown(name)) clearDraft();
       runCommand(name);
       return;
     }

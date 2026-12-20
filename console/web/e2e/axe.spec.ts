@@ -52,6 +52,13 @@ for (const viewport of VIEWPORTS) {
       expect(await blockingViolations(page)).toEqual([]);
     });
 
+    test("command palette open has no serious or critical violation", async ({ page }) => {
+      await connect(page);
+      await page.getByRole("button", { name: "Commands (Ctrl+K)" }).click();
+      await expect(page.getByRole("dialog", { name: "Commands" })).toBeVisible();
+      expect(await blockingViolations(page)).toEqual([]);
+    });
+
     test("AWS view open has no serious or critical violation", async ({ page }) => {
       await mockAws(page);
       await connect(page);
