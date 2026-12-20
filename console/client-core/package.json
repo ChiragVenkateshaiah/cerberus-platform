@@ -8,6 +8,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "generate": "bun scripts/generate-types.ts",
     "check-generated": "bun scripts/generate-types.ts --check",
+    "generate-doc": "bun scripts/generate-api-doc.ts",
+    "check-doc": "bun scripts/generate-api-doc.ts --check",
+    "example": "bun examples/list-sessions.ts",
     "test": "bun --conditions=browser test"
   },
   "dependencies": { "solid-js": "1.9.21" }

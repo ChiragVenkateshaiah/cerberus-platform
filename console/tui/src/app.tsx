@@ -3,12 +3,13 @@
 import { createEffect, createSignal, Match, on, Show, Switch, type Accessor } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { clean, DEFAULT_KEYMAP, matchAction, MAX_MESSAGE_BYTES, toolHeader, toolPairs, type Api, type Keymap, type SessionSummary, type TimelineEntry } from "console-client-core";
+import { clean, DEFAULT_KEYMAP, matchAction, MAX_MESSAGE_BYTES, toolHeader, toolPairs, type Api, type Keymap, type RunView, type SessionSummary, type TimelineEntry } from "console-client-core";
 import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { Timeline } from "./timeline";
 import { Footer, SidePanel } from "./status";
 import { SessionsPanel } from "./sessions-panel";
+import { RunPanel } from "./run-panel";
 import type { ConsoleSession, ConsoleStore } from "./session";
 import {
   AWS_BUSY_TEXT,
@@ -18,6 +19,7 @@ import {
   COMMANDS,
   CONFIRM_TEXT,
   HELP_BODY,
+  NO_RUN_TEXT,
   NO_SESSION_TEXT,
   THEME_RESTART_TEXT,
   UNKNOWN_TEXT,
@@ -47,7 +49,7 @@ const TYPED = /^[^\x00-\x1f\x7f]+$/;
 const HELP_LINES = HELP_BODY.split("\n").length;
 
 /** The menus and dialogs. Only one is open at a time. */
-type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "status" | "aws";
+type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "status" | "aws" | "run";
 
 export interface AppProps {
   session: ConsoleSession;
@@ -165,6 +167,22 @@ export function App(props: AppProps) {
   // A new, opened or deleted session changes the id. The /tools choice of the old session is not carried over.
   createEffect(on(() => props.store.state.session.id, () => setToolsOpen(null), { defer: true }));
 
+  // The run of the open session (card 21.20n). It is read once when the panel opens; the panel never refreshes it.
+  const [run, setRun] = createSignal<RunView | null>(null);
+
+  /** Load the run of the open session, then show it. It opens only when the load worked and no other panel is open. */
+  async function openRun(): Promise<void> {
+    const id = props.store.state.session.id;
+    if (id === null) {
+      commands.notice(NO_RUN_TEXT);
+      return;
+    }
+    const view = await commands.loadRun(id);
+    if (view === null || panel() !== null) return;
+    setRun(view);
+    setPanel("run");
+  }
+
   /** Run one slash command by its name. "" (a lone "/") opens the command menu. */
   function runCommand(name: string): void {
     if (name === "") {
@@ -186,6 +204,9 @@ export function App(props: AppProps) {
       case "sessions":
         setPanel("sessions");
         void commands.loadSessions();
+        return;
+      case "run":
+        void openRun();
         return;
       case "new":
         props.store.dispatch({ type: "session/cleared" });
@@ -352,6 +373,9 @@ export function App(props: AppProps) {
           </Match>
           <Match when={panel() === "sessions"}>
             <SessionsPanel sessions={props.store.state.sessions} onOpen={openHistory} onClose={closePanel} />
+          </Match>
+          <Match when={panel() === "run"}>
+            <Show when={run()}>{(view: Accessor<RunView>) => <RunPanel view={view()} onClose={closePanel} />}</Show>
           </Match>
           <Match when={panel() === "history"}>
             <List

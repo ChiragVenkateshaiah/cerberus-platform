@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { ApiError, ConfigError, InputError, NetworkError, ProtocolError } from "./errors";
 import { createApi, type FetchLike } from "./api";
-import type { AwsView, StreamEvent } from "./api-schema.gen";
+import type { AwsView, RunView, StreamEvent } from "./api-schema.gen";
 
 const TOKEN = "0123456789abcdef".repeat(4); // 64 hex characters, as the server writes it
 const BASE = "http://127.0.0.1:8765";
@@ -274,4 +274,17 @@ test("aws refuses an unknown command and confirm on a recorded view, before any 
   await expect(api.aws("nope" as unknown as "runs")).rejects.toBeInstanceOf(InputError);
   await expect(api.aws("runs", true)).rejects.toBeInstanceOf(InputError);
   expect(calls).toHaveLength(0);
+});
+
+test("the run call sends the session id route and the token in one header, and checks the id first", async () => {
+  const run: RunView = { ok: true, session_id: SID, model: "fake", created: 1, busy: false, turns: 0, total: 0, truncated: false, cost: "none", steps: [] };
+  const { fetch, calls } = fake(() => json(200, run));
+  const api = createApi({ baseUrl: BASE, token: TOKEN, fetch });
+  expect(await api.getRun(SID)).toEqual(run);
+  expect(calls.map((c) => c.url)).toEqual([`${BASE}/api/inv/sessions/${SID}/run`]);
+  expect(calls[0].init.method).toBe("GET");
+  expect(calls[0].url).not.toContain(TOKEN);
+  expect((calls[0].init.headers as Record<string, string>)["X-Cerberus-Token"]).toBe(TOKEN);
+  await expect(api.getRun("../etc")).rejects.toBeInstanceOf(InputError);
+  expect(calls).toHaveLength(1);
 });
