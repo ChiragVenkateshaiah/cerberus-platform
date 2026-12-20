@@ -65,6 +65,20 @@ test("a reserved chord gives null, including the control keys that other keys al
   expect(parseChord("Alt+C")).toEqual({ key: "c", ctrl: false, alt: true });
 });
 
+test("a Ctrl chord with a reserved letter is reserved whatever Alt is", () => {
+  for (const text of ["Ctrl+Alt+C", "alt+ctrl+c", "Ctrl+Alt+H", "Ctrl+Alt+I", "Ctrl+Alt+J", "Ctrl+Alt+M", "Ctrl+Alt+Q", "Ctrl+Alt+S", "Ctrl+Alt+Z"]) {
+    expect(parseChord(text)).toBeNull();
+  }
+  // Ctrl+Alt with a letter that is not reserved still parses.
+  expect(parseChord("Ctrl+Alt+K")).toEqual({ key: "k", ctrl: true, alt: true });
+});
+
+test("a reserved Ctrl+Alt chord gives that action its default", () => {
+  expect(parseKeymap({ palette: "Ctrl+Alt+C" }).palette).toEqual(DEFAULT_KEYMAP.palette);
+  expect(parseKeymap({ new: "alt+ctrl+m" }).new).toEqual(DEFAULT_KEYMAP.new);
+  expect(parseConsoleConfig('{"theme":"light","keys":{"new":"Ctrl+Alt+Q"}}').keys).toEqual(DEFAULT_KEYMAP);
+});
+
 test("wrong types for a chord give null", () => {
   for (const value of [7, true, null, undefined, [], ["Ctrl+K"], { key: "k" }, () => "Ctrl+K"]) {
     expect(parseChord(value)).toBeNull();

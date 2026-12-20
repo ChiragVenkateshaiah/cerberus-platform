@@ -47,8 +47,9 @@ export const KEY_ACTION_TEXT: Readonly<Record<KeyAction, string>> = {
 
 // Control keys that other keys already send in a terminal or a browser: Ctrl+H (Backspace), Ctrl+I (Tab),
 // Ctrl+J (line feed), Ctrl+M (Enter), Ctrl+C (quit), and the flow control and suspend keys Ctrl+S, Ctrl+Q, Ctrl+Z.
+// A letter with Ctrl is reserved whatever Alt is: Ctrl+Alt+C is as reserved as Ctrl+C.
 // Enter, Escape, Tab, Backspace, the arrows, Home, End and the page keys are not in the grammar at all.
-const RESERVED = ["ctrl+c", "ctrl+h", "ctrl+i", "ctrl+j", "ctrl+m", "ctrl+q", "ctrl+s", "ctrl+z"];
+const RESERVED_CTRL_KEYS = ["c", "h", "i", "j", "m", "q", "s", "z"];
 const KEY_NAME = /^[a-z0-9]$/;
 const FUNCTION_KEY = /^f(?:[1-9]|1[0-2])$/;
 
@@ -80,7 +81,7 @@ export function parseChord(value: unknown): Chord | null {
   if (!KEY_NAME.test(key) && !FUNCTION_KEY.test(key)) return null;
   if (!ctrl && !alt && !FUNCTION_KEY.test(key)) return null;
   const chord = { key, ctrl, alt };
-  if (RESERVED.includes(chordId(chord))) return null;
+  if (ctrl && RESERVED_CTRL_KEYS.includes(key)) return null;
   return chord;
 }
 

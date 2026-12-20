@@ -3,7 +3,7 @@
 // view panel. While a layer is open the composer is read-only, and Escape discards a pending AWS read.
 // Each dialog and list is tested with the keyboard in e2e/keyboard.spec.ts (ADR 0040 D2).
 import { createEffect, createSignal, on, onCleanup, onMount, Show } from "solid-js";
-import { type AwsView, commandSpec, DEFAULT_KEYMAP, isKnownCommand, matchAction, slashArgument, slashName } from "console-client-core";
+import { type AwsView, commandSpec, DEFAULT_KEYMAP, isKnownCommand, type KeyAction, matchAction, slashArgument, slashName } from "console-client-core";
 import { AwsPanel } from "./aws-view";
 import type { ChatState } from "./chat-state";
 import { ConfirmDialog } from "./dialog";
@@ -33,6 +33,8 @@ import { createToolView } from "./tool-view";
 import { Timeline } from "./timeline";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
+// The actions the web answers to a chord (card 21.20i, review F1). The other actions have no web chord.
+const WEB_ACTIONS: readonly KeyAction[] = ["palette", "help"];
 const BUTTON = `rounded border px-3 py-1 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
 
 /** A confirm the screen shows: the delete of one session, or the live status read (asked every time). */
@@ -203,10 +205,11 @@ export function ChatView(props: { chat: ChatState }) {
   }
 
   // The keys of the actions (card 21.20i). The web reads no settings file, so it uses the defaults. Meta
-  // counts as Ctrl, as the palette chord always has.
+  // counts as Ctrl, as the palette chord always has. Only the palette and the help chord are active here: the
+  // other chords are not bound on the web, so Ctrl+X, Ctrl+Y and the browser find keys reach the composer.
   function onChord(event: KeyboardEvent): void {
     const action = matchAction(DEFAULT_KEYMAP, { key: event.key, ctrl: event.ctrlKey || event.metaKey, alt: event.altKey, shift: event.shiftKey });
-    if (action === null) return;
+    if (action === null || !WEB_ACTIONS.includes(action)) return;
     if (event.isComposing || event.keyCode === 229 || event.defaultPrevented || layerOpen()) return;
     event.preventDefault();
     if (action === "palette") openPalette();

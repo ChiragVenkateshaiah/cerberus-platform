@@ -97,6 +97,12 @@ here, with the reason. The web has no DOM test library, so component tests are P
 - Typing in the filter does not reach the composer.
 - The filter is client side only. It makes no request.
 
+## Keys (21.20i)
+
+- The web console uses the default keys only. It reads no settings file.
+- Ctrl+K (Cmd+K on Mac) opens the command palette. F1 shows the keys in the footer notice. Both work from the composer.
+- The other default chords (Ctrl+O, Ctrl+G, Ctrl+X, Ctrl+E, Ctrl+Y) are not bound on the web. The composer keeps its own keys, so Ctrl+X cuts text and Ctrl+Y redoes, and the browser find keys keep working.
+
 ## Command palette: Ctrl+K (21.20b)
 
 - Ctrl+K (Cmd+K on Mac) opens the command palette from the page and from the composer. The toolbar button `Commands (Ctrl+K)` opens it too, for the mouse and touch. The composer draft is kept.

@@ -129,6 +129,8 @@ test("loadApi refuses a token file that is not valid", async () => {
 function settingsFile(name: string, text: string): string {
   const path = join(dir, name);
   writeFileSync(path, text);
+  // The mode is set, not left to the umask: a umask of 002 would give a group write bit, which is refused.
+  chmodSync(path, 0o600);
   return path;
 }
 
@@ -166,4 +168,20 @@ test("a settings file that is a link gives the defaults, even when its target is
 test("a settings directory gives the defaults", () => {
   mkdirSync(join(dir, "folder.json"));
   expect(readConsoleConfig(join(dir, "folder.json"))).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP });
+});
+
+test("a settings file with a group or other write bit gives the defaults", () => {
+  for (const mode of [0o620, 0o602, 0o662, 0o666]) {
+    const path = settingsFile(`open-write-${mode}.json`, '{"theme":"light"}');
+    chmodSync(path, mode);
+    expect(readConsoleConfig(path)).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP });
+  }
+});
+
+test("a settings file with no group or other write bit is read", () => {
+  for (const mode of [0o600, 0o644]) {
+    const path = settingsFile(`owner-only-${mode}.json`, '{"theme":"light"}');
+    chmodSync(path, mode);
+    expect(readConsoleConfig(path)).toEqual({ theme: "light", keys: DEFAULT_KEYMAP });
+  }
 });
