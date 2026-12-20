@@ -30,8 +30,9 @@ test("the event names are the six the OpenAPI file lists", () => {
   expect([...EVENT_TYPES].sort()).toEqual(["context", "tool_call", "tool_result", "turn_done", "turn_failed", "turn_started"]);
 });
 
-test("the operation table has the nine routes, each with its method", () => {
+test("the operation table has the ten routes, each with its method", () => {
   expect(OPERATIONS).toEqual({
+    getRun: { method: "GET", path: "/api/inv/sessions/{session_id}/run" },
     awsView: { method: "GET", path: "/api/inv/aws/{command}" },
     listModels: { method: "GET", path: "/api/inv/models" },
     listSessions: { method: "GET", path: "/api/inv/sessions" },

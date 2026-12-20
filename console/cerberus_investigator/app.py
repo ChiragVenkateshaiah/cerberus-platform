@@ -26,7 +26,7 @@ from cerberus_console.sources import Sources
 from cerberus_investigator import loop, schema
 from cerberus_investigator.adapter import FakeAdapter
 from cerberus_investigator.prompt import PROMPT_SHA256
-from cerberus_investigator.store import SessionLimit, Store, StoreError, write_token
+from cerberus_investigator.store import SESSION_ID, SessionLimit, Store, StoreError, write_token
 
 log = logging.getLogger(__name__)
 
@@ -48,6 +48,8 @@ _ROUTES = (
     (re.compile(rf"/api/inv/sessions/{_ID}/turns"), "POST", "_turn"),
     (re.compile(rf"/api/inv/sessions/{_ID}/events"), "GET", "_events"),
     (re.compile(rf"/api/inv/sessions/{_ID}/history"), "GET", "_history"),
+    # Any id shape matches here, so a bad id is refused with 400 and not missed with 404.
+    (re.compile(r"/api/inv/sessions/([^/]+)/run"), "GET", "_run"),
     (re.compile(rf"/api/inv/sessions/{_ID}/cancel"), "POST", "_cancel"),
     (re.compile(rf"/api/inv/sessions/{_ID}/delete"), "POST", "_delete"),
     (re.compile(r"/api/inv/aws/(status|runs|cost)"), "GET", "_aws"),
@@ -174,6 +176,62 @@ def _item(record: dict) -> dict:
     if kind == "turn_done":
         return {"kind": kind, "turn": turn}
     return {"kind": kind, "turn": turn, "reason": str(record.get("reason", ""))}  # turn_failed
+
+
+def _run_name(value) -> str:
+    """A tool name in a run step: masked, one line, cut to the block-header length."""
+    return " ".join(_text(value).split())[: schema.RUN_NAME_CHARS]
+
+
+def _run_steps(records: list[dict]) -> list[dict]:
+    """One step per model call and per tool call, in stored order (step 21.20n).
+
+    Only kinds, names, statuses, stop reasons and counts leave this function. No tool output and
+    no model text is read into a step. A model call with no answer takes the reason of its
+    turn_failed record, and only a reason in loop.FAILURES is shown; anything else is `internal`.
+    """
+    steps = []
+    open_model = None  # the model call that no answer or failure has closed yet
+    open_calls = {}  # tool call id -> its step, until its result comes
+    for record in records[1:]:
+        kind, turn = record.get("t"), record.get("turn")
+        if kind == "model_call" and isinstance(record.get("input_tokens"), int):
+            open_model = _run_step("model_call", turn, "", record["input_tokens"])
+            steps.append(open_model)
+        elif kind == "assistant" and open_model is not None:
+            calls = record.get("tool_calls", [])
+            open_model["status"] = "ok"
+            open_model["stop_reason"] = "tool_use" if calls else "end_turn"
+            open_model = None
+            for call in calls:
+                step = _run_step("tool_call", turn, _run_name(call.get("name")), 0)
+                open_calls[str(call.get("id", ""))] = step
+                steps.append(step)
+        elif kind == "tool_result":
+            step = open_calls.pop(str(record.get("id", "")), None)
+            if step is not None:
+                step["status"] = "ok" if record.get("ok") is True else "failed"
+        elif kind == "turn_failed" and open_model is not None:
+            reason = record.get("reason")
+            open_model["status"] = "failed"
+            open_model["stop_reason"] = reason if reason in loop.FAILURES else "internal"
+            open_model = None
+    return steps
+
+
+def _run_step(kind: str, turn, name: str, tokens_in: int) -> dict:
+    """A step not yet answered: `not_run` until its result or failure is stored."""
+    return {
+        "kind": kind,
+        "turn": turn if isinstance(turn, int) else 0,
+        "name": name,
+        "status": "not_run",
+        "stop_reason": "none",
+        "tokens_in": tokens_in,
+        "tokens_out": 0,
+        "timed": False,
+        "duration_ms": 0,
+    }
 
 
 def _wire(body: dict) -> bytes:
@@ -470,6 +528,30 @@ class Investigator:
             "total": len(items),
             "offset": page["offset"],
             "items": shown,
+        }
+        await _send_json(send, 200, body)
+
+    async def _run(self, scope, receive, send, session_id):
+        """Step 21.20n: one stored session as a timeline. Read only. Bad id 400, unknown 404."""
+        _ints(scope, {})  # no query for this view
+        if not SESSION_ID.fullmatch(session_id):
+            raise Refuse("refused")
+        with self._lock:
+            state, records = self._state(session_id)
+            busy = state.busy
+        steps = _run_steps(records)
+        header = records[0]
+        body = {
+            "ok": True,
+            "session_id": session_id,
+            "model": header["model"],
+            "created": int(header["created"]),
+            "busy": busy,
+            "turns": loop.turns(records),
+            "total": len(steps),
+            "truncated": len(steps) > schema.RUN_STEPS,
+            "cost": "none",
+            "steps": steps[: schema.RUN_STEPS],
         }
         await _send_json(send, 200, body)
 
