@@ -74,7 +74,7 @@ test("the token and the chat survive a round trip through every screen, and the 
 
   // Back on the Investigator: the chat of the round trip is still there and the composer still takes input.
   await expect(page.getByRole("log", { name: "Timeline" })).toContainText(FAKE_REPLY);
-  await expect(page.getByLabel("Message")).toBeVisible();
+  await expect(page.getByLabel("Message", { exact: true })).toBeVisible();
 });
 
 test("keyboard only: Tab moves across the section buttons, and Enter opens each screen", async ({ page }) => {

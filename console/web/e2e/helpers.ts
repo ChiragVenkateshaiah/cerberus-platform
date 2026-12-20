@@ -35,7 +35,7 @@ export async function connect(page: Page): Promise<void> {
   const input = page.getByLabel("Access token");
   await input.fill(token);
   await input.press("Enter");
-  await expect(page.getByLabel("Message")).toBeFocused();
+  await expect(page.getByLabel("Message", { exact: true })).toBeFocused();
 }
 
 /**
@@ -43,7 +43,7 @@ export async function connect(page: Page): Promise<void> {
  * stays busy until the event stream closes, so the next action (New session, Sessions) is not refused.
  */
 export async function turn(page: Page, text: string): Promise<void> {
-  const draft = page.getByLabel("Message");
+  const draft = page.getByLabel("Message", { exact: true });
   await draft.focus();
   await draft.pressSequentially(text);
   await draft.press("Enter");

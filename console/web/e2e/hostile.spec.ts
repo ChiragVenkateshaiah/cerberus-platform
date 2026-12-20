@@ -110,7 +110,7 @@ test("hostile text in every shown field stays text, and the page stays usable", 
   await input.fill("0".repeat(64));
   await input.press("Enter");
 
-  const draft = page.getByLabel("Message");
+  const draft = page.getByLabel("Message", { exact: true });
   await expect(draft).toBeFocused();
   await draft.pressSequentially("hi");
   await draft.press("Enter");
@@ -184,7 +184,7 @@ test("a refused request shows the fixed text, never the server text", async ({ p
   await input.fill("0".repeat(64));
   await input.press("Enter");
 
-  const draft = page.getByLabel("Message");
+  const draft = page.getByLabel("Message", { exact: true });
   await expect(draft).toBeFocused();
   await draft.pressSequentially("hi");
   await draft.press("Enter");
