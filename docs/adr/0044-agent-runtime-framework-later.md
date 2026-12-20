@@ -5,8 +5,7 @@ Date: 2026-12-20
 ## Status
 
 Proposed (2026-12-20). The owner decides acceptance. Nothing is built. No framework is installed, no dependency is added and no model call is made.
-This ADR amends nothing. [ADR 0039](0039-console-investigator.md) D1, D4, D5, D7 and D8, [ADR 0041](0041-console-terminal-client.md) D6 and [ADR 0032](0032-e1-rtr-participant-readiness.md) stay as they are.
-Its D4 allows a dev-only spike dependency. That is consistent with [ADR 0043](0043-console-feature-scope-clean-room.md) D2, which is Proposed and not Accepted.
+This ADR amends nothing. [ADR 0039](0039-console-investigator.md) D1, D4, D5, D7 and D8, [ADR 0041](0041-console-terminal-client.md) D6 and [ADR 0032](0032-e1-rtr-participant-readiness.md) stay as they are. Its D4 allows a dev-only spike dependency. That is consistent with [ADR 0043](0043-console-feature-scope-clean-room.md) D2, which is Proposed and not Accepted.
 The facts and steps are in [the plan](../plans/2026-12-20-agent-runtime-framework.md). Marks: (V) verified from a file or public source on 2026-12-20; (U) unverified.
 
 ## Context
@@ -23,17 +22,16 @@ Facts this ADR relies on.
 - (V) [ADR 0039](0039-console-investigator.md) D5 names two adapters, FakeAdapter and a Bedrock Converse adapter. D7 requires each model to pass an eval.
 - (V) No LangChain, LangGraph, LangSmith or Strands import exists in the repository (grep, 2026-12-20).
 - (V) The December money is fixed. The $1 developer-mode OK lapses at the end of December ([ADR 0041](0041-console-terminal-client.md) D4). The $3 E1 ceiling covers 2026-12 only ([ADR 0032](0032-e1-rtr-participant-readiness.md) amendment). The Region rule is Canada first, US fallback.
-- (V) The Strands Agents SDK is the AWS agent SDK with built-in OpenTelemetry: [AWS docs](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/supported-frameworks-strands.html).
-- (V) AgentCore Evaluations became generally available on 2026-03-31. It is framework-agnostic, scores OpenTelemetry traces, lists Strands, LangGraph and OpenAI Agents, and is Python only: [AWS announcement](https://aws.amazon.com/about-aws/whats-new/2026/03/agentcore-evaluations-generally-available) and [AWS blog](https://aws.amazon.com/blogs/machine-learning/evaluate-any-agent-framework-with-amazon-bedrock-agentcore-evaluations/).
-- (V) Strands telemetry can reach the AgentCore dashboard from other environments, with `aws-opentelemetry-distro` and `strands-agents[otel]`: [AWS blog](https://aws.amazon.com/blogs/machine-learning/monitor-on-premises-and-multi-cloud-ai-agents-with-agentcore-observability/).
-- (U) The web facts above come from the plan's read of 2026-12-20. They were not re-read for this ADR.
+- (V, plan web read 2026-12-20) The Strands Agents SDK is the AWS agent SDK with built-in OpenTelemetry: [AWS docs](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/supported-frameworks-strands.html).
+- (V, plan web read 2026-12-20) AgentCore Evaluations became generally available on 2026-03-31. It is framework-agnostic, scores OpenTelemetry traces, lists Strands, LangGraph and OpenAI Agents, and is Python only: [AWS announcement](https://aws.amazon.com/about-aws/whats-new/2026/03/agentcore-evaluations-generally-available) and [AWS blog](https://aws.amazon.com/blogs/machine-learning/evaluate-any-agent-framework-with-amazon-bedrock-agentcore-evaluations/).
+- (V, plan web read 2026-12-20) Strands telemetry can reach the AgentCore dashboard from other environments, with `aws-opentelemetry-distro` and `strands-agents[otel]`: [AWS blog](https://aws.amazon.com/blogs/machine-learning/monitor-on-premises-and-multi-cloud-ai-agents-with-agentcore-observability/).
 - (U) The Strands license is believed to be Apache-2.0. Read the repository LICENSE before acceptance.
 - (U) The idle cost of AgentCore Runtime, against the $0-idle rule.
 - (U) The Strands dependency tree and install-script behaviour, against our supply-chain rules (pinned, hash-locked, no install scripts, pip-audit).
 - (U) The Python versions Strands supports, compared with our 3.10 and 3.12 steps.
 - (U) Whether AgentCore Observability or Evaluations exist in ca-central-1.
 - (U) Whether Strands honours a fixed Region and an inference profile.
-- (U) Step 21.20n, named in the trigger list, is not on this branch.
+- (V) Step 21.20n (the local run view) is in the parity plan, merged with PR #386: [parity plan](../plans/2026-12-19-console-opencode-parity.md).
 
 The plan took three defaults for open questions. The owner confirms or changes each one at acceptance.
 
@@ -53,7 +51,7 @@ A framework is considered only when at least one trigger is recorded, with its e
 
 - (a) two or more cooperating agents, or long-running sessions with memory;
 - (b) a need for a managed agent runtime in AWS;
-- (c) a need for standard traces or evaluation beyond the local run view (21.20n, U);
+- (c) a need for standard traces or evaluation beyond the local run view (21.20n);
 - (d) our loop's maintenance hours in a quarter exceed the estimated hours to adopt and keep the framework.
 
 The console investigator becoming live is not by itself a trigger (default 3).
@@ -72,6 +70,8 @@ Adoption is staged. Each stage needs the one before it.
 - Stage 3 adopts or drops the spike by an amendment to this ADR. Adopt also amends ADR 0039 D5 and D7 by name.
 
 Pre-registered pass criteria: the eval score is equal to or better than our loop on the same set; tokens per answer are at most 110 percent of our loop's; no bypass of a cap or a masking step in the hostile tests; the diff to remove the adapter is under 200 lines.
+
+During the spike ADR 0039 D5 stays true: the spike adapter is not an investigator adapter; it is reachable only through the eval harness.
 
 ### D5. Never delegated
 
