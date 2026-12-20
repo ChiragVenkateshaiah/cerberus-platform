@@ -750,10 +750,10 @@ hours._
 - [ ] 21.8 Well-Architected pass + ADR (2 h)
 - [ ] 21.9 Security evidence and a Security checks screen (about 15 h; **Accepted** as a design 2026-12-11)
       About 15 h with the 50% stop. The ADR 0037 amendment was Accepted on 2026-12-11 as a design decision (owner answer: Accept); no sub-step is built.
-      Sub-step 21.9a: Pin Actions by SHA in the CI workflows (code-ci, terraform-plan, console-terminal, dbt-docs) (**deferred, not approved**)
+      Sub-step 21.9a: Pin Actions by SHA in the CI workflows (code-ci, terraform-plan, console-terminal, dbt-docs) (**approved by the owner 2026-12-20; built in the SHA-pin PR**)
       Sub-step 21.9b: Playwright in CI
       Sub-step 21.9c: `security.yml`: CodeQL workflow plus `pip-audit`, report-only (merged 2026-12-18, #308)
-      Sub-step 21.9d: Pin Actions by SHA in the two workflows that touch AWS or deploy (terraform-apply, console-site) (**deferred, not approved**)
+      Sub-step 21.9d: Pin Actions by SHA in the two workflows that touch AWS or deploy (terraform-apply, console-site) (**approved by the owner 2026-12-20; built in the SHA-pin PR**)
       Sub-step 21.9e: The ADR 0037 amendment (Accepted 2026-12-11 as a design)
       Sub-step 21.9f: Snapshot generator, `security.gate`, `/api/security`, header test (Opus security pass)
       Sub-step 21.9g: Security screen and the script summariser
