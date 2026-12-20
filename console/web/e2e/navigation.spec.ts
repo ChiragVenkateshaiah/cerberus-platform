@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { Locator, Page } from "@playwright/test";
@@ -11,7 +10,7 @@ import { connect, FAKE_REPLY, turn } from "./helpers";
 // server: the Investigator token and the chat survive a round trip through the other screens, the token shows on no
 // screen, the synthetic badge stays visible, and the section buttons work from the keyboard alone.
 
-const TOKEN_FILE = join(tmpdir(), "cerberus-web-e2e-home", ".cerberus", "console.token");
+const TOKEN_FILE = join(process.env.WEB_E2E_HOME ?? "", ".cerberus", "console.token");
 const BADGE = "Synthetic data, recorded";
 // Each screen has one role and name that prove it renders. Investigator is connected in the round trip, so its
 // Connect heading is gone; its chat log ("Timeline") is the proof there.

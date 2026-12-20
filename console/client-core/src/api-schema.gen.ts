@@ -92,6 +92,29 @@ export type ModelList = {
   models: (Model)[];
   ok: true;
 };
+export type RunStep = {
+  duration_ms: number;
+  kind: "model_call" | "tool_call";
+  name: string;
+  status: "ok" | "failed" | "not_run";
+  stop_reason: "tool_use" | "end_turn" | "model_unavailable" | "tool_limit" | "call_limit" | "context_limit" | "cancelled" | "internal" | "none";
+  timed: boolean;
+  tokens_in: number;
+  tokens_out: number;
+  turn: number;
+};
+export type RunView = {
+  busy: boolean;
+  cost: "none";
+  created: number;
+  model: string;
+  ok: true;
+  session_id: string;
+  steps: (RunStep)[];
+  total: number;
+  truncated: boolean;
+  turns: number;
+};
 export type SessionCreated = {
   model: string;
   ok: true;
@@ -175,6 +198,7 @@ export const OPERATIONS = {
   deleteSession: { method: "POST", path: "/api/inv/sessions/{session_id}/delete" },
   streamEvents: { method: "GET", path: "/api/inv/sessions/{session_id}/events" },
   getHistory: { method: "GET", path: "/api/inv/sessions/{session_id}/history" },
+  getRun: { method: "GET", path: "/api/inv/sessions/{session_id}/run" },
   createTurn: { method: "POST", path: "/api/inv/sessions/{session_id}/turns" },
 } as const;
 
@@ -195,6 +219,8 @@ export const SCHEMAS: Readonly<Record<string, Node>> = {
   "HistoryUser": { t: "object", props: { kind: { t: "const", v: "user" }, text: { t: "string" }, turn: { t: "integer" } }, required: ["kind","turn","text"], closed: true },
   "Model": { t: "object", props: { eval_status: { t: "string" }, id: { t: "string" }, label: { t: "string" } }, required: ["id","label","eval_status"], closed: true },
   "ModelList": { t: "object", props: { models: { t: "array", items: { t: "ref", name: "Model" } }, ok: { t: "const", v: true } }, required: ["ok","models"], closed: true },
+  "RunStep": { t: "object", props: { duration_ms: { t: "integer" }, kind: { t: "enum", values: ["model_call","tool_call"] }, name: { t: "string", maxLength: 40 }, status: { t: "enum", values: ["ok","failed","not_run"] }, stop_reason: { t: "enum", values: ["tool_use","end_turn","model_unavailable","tool_limit","call_limit","context_limit","cancelled","internal","none"] }, timed: { t: "boolean" }, tokens_in: { t: "integer" }, tokens_out: { t: "integer" }, turn: { t: "integer" } }, required: ["kind","turn","name","status","stop_reason","tokens_in","tokens_out","timed","duration_ms"], closed: true },
+  "RunView": { t: "object", props: { busy: { t: "boolean" }, cost: { t: "const", v: "none" }, created: { t: "integer" }, model: { t: "string" }, ok: { t: "const", v: true }, session_id: { t: "string", pattern: "^[0-9a-f]{32}$" }, steps: { t: "array", items: { t: "ref", name: "RunStep" } }, total: { t: "integer" }, truncated: { t: "boolean" }, turns: { t: "integer" } }, required: ["ok","session_id","model","created","busy","turns","total","truncated","cost","steps"], closed: true },
   "SessionCreated": { t: "object", props: { model: { t: "string" }, ok: { t: "const", v: true }, session_id: { t: "string", pattern: "^[0-9a-f]{32}$" } }, required: ["ok","session_id","model"], closed: true },
   "SessionList": { t: "object", props: { ok: { t: "const", v: true }, sessions: { t: "array", items: { t: "ref", name: "SessionSummary" } } }, required: ["ok","sessions"], closed: true },
   "SessionRequest": { t: "object", props: { model: { t: "string", maxLength: 64 } }, required: [], closed: true },

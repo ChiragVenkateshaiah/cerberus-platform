@@ -14,6 +14,8 @@ export { EXPORT_CUT_PREFIX, EXPORT_END, EXPORT_MAX_BYTES, EXPORT_MAX_PAGES, EXPO
 export type { ExportMeta, HistoryItem, HistoryRead, SessionExport } from "./export";
 export { isServerCut, lastUserText, NO_RETRY_TEXT, SENT_STORED_TEXT, TOO_LONG_TO_RETRY } from "./retry";
 export { filterSessions, MAX_QUERY, MAX_RESULTS, NO_MESSAGE, normaliseQuery, sessionLine, sessionTitle, TITLE_CHARS, turnsText } from "./sessions";
+export { MAX_RUN_STEPS, RUN_NAME_CHARS, runTimeline } from "./run";
+export type { RunFilter, RunStatus, RunStopReason } from "./run";
 export { MAX_BYTES, SseParser } from "./sse";
 export type { SseItem } from "./sse";
 export { conforms, violation } from "./validate";

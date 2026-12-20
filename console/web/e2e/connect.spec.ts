@@ -1,13 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 // ADR 0039 D3, ADR 0040 D2 and D6. Runs locally (make web-e2e) and in CI (job web-e2e); not in make verify.
 // The Connect view against the real server with the fake model. The server writes its token under
 // the throwaway HOME of playwright.config.ts; this spec reads it from there and never prints it.
 
-const TOKEN_FILE = join(tmpdir(), "cerberus-web-e2e-home", ".cerberus", "console.token");
+const TOKEN_FILE = join(process.env.WEB_E2E_HOME ?? "", ".cerberus", "console.token");
 const REFUSED = "Token refused. Another server may have replaced it. Restart one server.";
 
 async function openConnect(page: Page): Promise<void> {
