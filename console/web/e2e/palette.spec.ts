@@ -103,9 +103,9 @@ test("ArrowDown from the filter reaches the list, and Up, Down, Home and End sto
   await page.keyboard.press("ArrowUp");
   await expect(palette(page).getByRole("option", { name: /^\/model/ })).toBeFocused();
   await page.keyboard.press("End");
-  await expect(palette(page).getByRole("option", { name: /^\/export/ })).toBeFocused();
+  await expect(palette(page).getByRole("option", { name: /^\/retry/ })).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  await expect(palette(page).getByRole("option", { name: /^\/export/ })).toBeFocused();
+  await expect(palette(page).getByRole("option", { name: /^\/retry/ })).toBeFocused();
   await page.keyboard.press("Home");
   await expect(palette(page).getByRole("option", { name: /^\/model/ })).toBeFocused();
 });
@@ -233,7 +233,7 @@ test("typing and paste while the palette is open do not reach the composer", asy
   await expect(draft).toHaveValue("untouched");
 });
 
-test("/export shows its notice and sends no request and no download", async ({ page }) => {
+test("/export with no session open shows its notice, and sends no request and no download", async ({ page }) => {
   await connect(page);
   const requests = countRequests(page, "/api/inv/sessions");
   const turns = countRequests(page, "/turns");
@@ -244,20 +244,20 @@ test("/export shows its notice and sends no request and no download", async ({ p
   await page.getByRole("button", { name: "Commands (Ctrl+K)" }).click();
   await page.getByLabel("Filter commands").fill("export");
   await page.getByLabel("Filter commands").press("Enter");
-  await expect(notice(page)).toContainText("Export arrives in 21.20c");
+  await expect(notice(page)).toContainText("There is no session to export.");
   await expect(palette(page)).toHaveCount(0);
   expect(requests.count()).toBe(0);
   expect(turns.count()).toBe(0);
   expect(downloads).toBe(0);
 });
 
-test("a typed /export and Enter shows the notice and sends no turn", async ({ page }) => {
+test("a typed /export with no session open shows the notice and sends no turn", async ({ page }) => {
   await connect(page);
   const turns = countRequests(page, "/turns");
   const draft = page.getByLabel("Message");
   await draft.pressSequentially("/export");
   await draft.press("Enter");
-  await expect(notice(page)).toContainText("Export arrives in 21.20c");
+  await expect(notice(page)).toContainText("There is no session to export.");
   await expect(draft).toHaveValue("");
   expect(turns.count()).toBe(0);
 });

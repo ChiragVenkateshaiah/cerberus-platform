@@ -17,7 +17,6 @@ import {
   BUSY_TEXT,
   COMMANDS,
   CONFIRM_TEXT,
-  EXPORT_NOTICE,
   HELP_BODY,
   NO_SESSION_TEXT,
   UNKNOWN_TEXT,
@@ -29,6 +28,7 @@ import {
   slashName,
   slashRows,
   type AwsCommand,
+  type ExportWriter,
 } from "./commands";
 import { DIM } from "./colors";
 import { createFocusStack, FocusContext, type FocusStack } from "./ui/focus";
@@ -59,6 +59,8 @@ export interface AppProps {
   focus?: FocusStack;
   /** The --last option: open the newest session once, at start (card 21.20a). */
   resumeLast?: boolean;
+  /** Saves an export (card 21.20c). Without one, /export shows the failed notice. */
+  writeExport?: ExportWriter;
 }
 
 export function App(props: AppProps) {
@@ -213,8 +215,12 @@ export function App(props: AppProps) {
         setToolsOpen(blockStates().some((open) => !open) || blockStates().length === 0);
         return;
       case "export":
-        // Export arrives in 21.20c. Until then the command only shows its notice.
-        commands.notice(EXPORT_NOTICE);
+        void commands.exportSession(props.writeExport);
+        return;
+      case "retry":
+        // The history of an opened session may still load: the retry waits for it, as the other actions do.
+        if (historyPending()) commands.notice(HISTORY_PENDING_TEXT);
+        else void commands.retryLast();
         return;
       default:
         commands.notice(UNKNOWN_TEXT);
