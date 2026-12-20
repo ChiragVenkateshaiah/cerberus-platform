@@ -39,3 +39,4 @@ export type { Action, ConsoleState, ErrorEntry, Status, TimelineEntry, ToolEntry
 export { toolHeader, toolPairs, TOOL_NAME_CHARS } from "./tools";
 export type { ToolHeader, ToolPairs } from "./tools";
 export { createConsoleStore } from "./store";
+export { compareRuns, parseCompareArgs, replyMismatch, type CompareArgs, type CompareResult } from "./compare";
