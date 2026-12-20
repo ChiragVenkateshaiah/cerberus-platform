@@ -54,7 +54,8 @@ Type `/` and press Enter to open the command menu.
 | `/status` | live AWS status. A confirm asks "Live read, costs cents. Run?" (default No) |
 | `/runs` | recorded AWS runs |
 | `/cost` | recorded AWS cost |
-| `/export` | a stub until 21.20c: it shows "Export arrives in 21.20c" and writes nothing |
+| `/export` | saves this session as a text file in `~/.cerberus/exports` (card 21.20c). It reads the history route only, and the text is the server's masked text. The file is new each time (suffixes -2 to -9 for a taken name), mode 0600, in a folder mode 0700. The folder holds at most 100 files; the notice says so. Nothing deletes a file: you delete old exports yourself. Tool arguments and tool results are never written |
+| `/retry` | sends the last message of the session again as a new turn. For an opened session, the text is the last user message of the server history; a text the server cut is refused. Refused during a turn |
 
 `/sessions`, `/new` and `/delete` do not run during a turn. The client shows a fixed text instead.
 
