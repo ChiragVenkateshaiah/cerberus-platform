@@ -84,9 +84,14 @@ export function runDuration(step: Pick<RunStep, "timed" | "duration_ms">): strin
   return step.timed ? `${step.duration_ms} ms` : NO_TIMING_TEXT;
 }
 
+/** The output tokens of a step: the count, or "-" when none was measured (0 and not timed). */
+function outputText(step: Pick<RunStep, "timed" | "tokens_out">): string {
+  return step.tokens_out === 0 && !step.timed ? "-" : String(step.tokens_out);
+}
+
 /** One step as one line of text: turn, kind, name, status, stop reason, tokens and time. The name is cleaned. */
 export function runLine(step: RunStep): string {
-  const tokens = `in ${step.tokens_in} out ${step.tokens_out}`;
+  const tokens = `in ${step.tokens_in} out ${outputText(step)}`;
   return `${step.turn} ${step.kind} ${stepName(step.name)}  ${step.status}  ${step.stop_reason}  ${tokens}  ${runDuration(step)}`;
 }
 

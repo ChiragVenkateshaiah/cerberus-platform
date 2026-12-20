@@ -103,6 +103,8 @@ def parse(raw: bytes) -> list[dict] | None:
         return None
     if found[0].get("t") != "session" or type(found[0].get("created")) not in (int, float):
         return None
+    if type(found[0].get("model")) is not str:  # no model: damaged, so 404 on every route
+        return None
     return found
 
 

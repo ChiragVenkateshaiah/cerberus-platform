@@ -77,6 +77,8 @@ test("/run shows the count, the filters and the steps, and a step with no timing
     expect(frame).toContain("> 1 model_call");
     expect(frame).toContain("1 tool_call runs");
     expect(frame).toContain("no timing");
+    expect(frame).toContain("in 12 out 3");
+    expect(frame).toContain("in 0 out -");
   } finally {
     await setup.dispose();
   }
@@ -155,6 +157,35 @@ test("/run with no session open shows the notice and opens nothing", async () =>
     const frame = await frameOf(setup);
     expect(frame).toContain(NO_RUN_TEXT);
     expect(frame).not.toContain("Status: any");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a run view that arrives after another session is opened is dropped, and no old steps show", async () => {
+  const OTHER = "e".repeat(32);
+  let release: (view: RunView) => void = () => {};
+  const session = { running: false, send: async () => {}, cancel: async () => {}, setModel: () => {} };
+  const store = createConsoleStore();
+  store.dispatch({ type: "session/created", id: ID, model: "fake-model" });
+  const api = {
+    getRun: () => new Promise<RunView>((resolve) => { release = resolve; }),
+  } as unknown as Api;
+  const setup = await testRender(
+    () => <App session={session as ConsoleSession} store={store} api={api} onQuit={() => {}} />,
+    { width: 80, height: 24, exitOnCtrlC: false },
+  );
+  try {
+    await setup.mockInput.typeText("/run");
+    setup.mockInput.pressEnter();
+    await setup.renderOnce();
+    store.dispatch({ type: "session/created", id: OTHER, model: "fake-model" });
+    release(VIEW);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await setup.renderOnce();
+    const frame = await frameOf(setup);
+    expect(frame).not.toContain("Status: any");
+    expect(frame).not.toContain("3 steps in 2 turns");
   } finally {
     await setup.dispose();
   }

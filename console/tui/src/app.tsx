@@ -178,7 +178,8 @@ export function App(props: AppProps) {
       return;
     }
     const view = await commands.loadRun(id);
-    if (view === null || panel() !== null) return;
+    // A view of a session that is no longer open is dropped (N2).
+    if (view === null || panel() !== null || props.store.state.session.id !== id) return;
     setRun(view);
     setPanel("run");
   }
