@@ -450,11 +450,21 @@ def main(argv: list[str], environ=None) -> int:
         sock = investigator = None
         if args.investigator:
             try:
+                from cerberus_investigator.store import AlreadyRunning
+
                 # Bind first: a start on a busy port must not replace the running token.
                 sock = _bind(bind, port)
                 from cerberus_investigator.app import build
 
                 investigator = build(live=reader)
+            except AlreadyRunning:  # S2: the token file of the running server is not replaced
+                sock.close()
+                print(
+                    "Cannot start: another investigator is running on this state folder. "
+                    "Its token is not changed; stop it first.",
+                    file=sys.stderr,
+                )
+                return 1
             except ImportError:
                 print(
                     "Cannot start: the investigator needs agents on PYTHONPATH "

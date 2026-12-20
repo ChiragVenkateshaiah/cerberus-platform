@@ -24,9 +24,17 @@ from cerberus_console import api as console_api
 from cerberus_console import config, sanitize
 from cerberus_console.sources import Sources
 from cerberus_investigator import loop, schema
+from cerberus_investigator import store as session_files
 from cerberus_investigator.adapter import FakeAdapter
 from cerberus_investigator.prompt import PROMPT_SHA256
-from cerberus_investigator.store import SESSION_ID, SessionLimit, Store, StoreError, write_token
+from cerberus_investigator.store import (
+    SESSION_ID,
+    SessionLimit,
+    Store,
+    StoreError,
+    hold_lock,
+    write_token,
+)
 
 log = logging.getLogger(__name__)
 
@@ -307,6 +315,10 @@ class Investigator:
         self.live = live  # the `Live` reader of --live (ADR 0041 D3), or None
         self._lock = threading.Lock()
         self._sessions: dict[str, _Session] = {}
+        # One turn in flight on the whole server (S4), for an adapter with `serial` set (a real
+        # model). A second turn then gets 409 busy until the first ends. The fake adapter does not.
+        self._slot = threading.Lock()
+        self.state_lock = None  # the open lock file of build(); it lasts as long as the server
 
     # ---- the gate ------------------------------------------------------------------
 
@@ -437,11 +449,18 @@ class Investigator:
                 raise Refuse("busy")
             if max(loop.model_calls(records), loop.turns(records)) >= loop.MAX_MODEL_CALLS:
                 raise Refuse("session_ended")
+            # S4: a serial adapter (a real model) runs one turn at a time on the server. A missing
+            # flag counts as serial, so an unknown adapter fails closed.
+            serial = getattr(self.adapter, "serial", True) is True
+            if serial and not self._slot.acquire(blocking=False):
+                raise Refuse("busy")
             turn = loop.turns(records) + 1
             text = loop.bounded(body.message, loop.MAX_MESSAGE_BYTES)[0]
             try:
                 self.store.append(session_id, {"t": "user", "turn": turn, "text": text})
             except (OSError, StoreError):
+                if serial:
+                    self._slot.release()
                 raise Refuse("unavailable") from None
             state.busy = True
             state.turn = turn
@@ -449,13 +468,15 @@ class Investigator:
             state.events = []
             self._emit(state, turn, {"type": "turn_started", "model": model})
         worker = threading.Thread(
-            target=self._work, args=(session_id, state, turn), name="inv-turn", daemon=True
+            target=self._work, args=(session_id, state, turn, serial), name="inv-turn", daemon=True
         )
         try:
             worker.start()
         except RuntimeError:
             with self._lock:
                 state.busy = False
+            if serial:
+                self._slot.release()
             raise Refuse("unavailable") from None
         await _send_json(send, 202, {"ok": True, "turn": turn})
 
@@ -469,31 +490,41 @@ class Investigator:
         seq = turn * 100 + len(state.events) + 1
         state.events.append({**event, "seq": seq, "turn": turn})
 
-    def _work(self, session_id: str, state: _Session, turn: int) -> None:
+    def _work(self, session_id: str, state: _Session, turn: int, serial: bool) -> None:
         def emit(event: dict):
             with self._lock:
                 self._emit(state, turn, event)
 
-        outcome = loop.run_turn(
-            self.store,
-            session_id,
-            turn,
-            self.adapter,
-            emit,
-            self.registry_factory,
-            cancelled=state.cancel.is_set,
-        )
-        with self._lock:  # free the session in the same step as the last event
-            state.busy = False
-            self._emit(state, turn, outcome)
+        try:
+            outcome = loop.run_turn(
+                self.store,
+                session_id,
+                turn,
+                self.adapter,
+                emit,
+                self.registry_factory,
+                cancelled=state.cancel.is_set,
+            )
+            with self._lock:  # free the session in the same step as the last event
+                state.busy = False
+                self._emit(state, turn, outcome)
+        finally:
+            if serial:
+                self._slot.release()  # the server's one turn slot (S4)
 
     async def _list(self, scope, receive, send):
         limit = _ints(scope, {"limit": (1, 100, 20)})["limit"]
         sessions = []
+        read = 0  # bytes read for this request; a file past the total is left out (S1)
         with self._lock:
             self._purge()
             for sid, header in self.store.listing()[:limit]:
-                records = self.store.records(sid)
+                room = min(session_files.LIST_FILE_BYTES, session_files.LIST_REQUEST_BYTES - read)
+                raw = self.store.raw(sid, room)
+                if raw is None:
+                    continue
+                read += len(raw)  # charged before the parse: a damaged file costs its bytes too
+                records = session_files.parse(raw)
                 if records is None:
                     continue
                 state = self._sessions.get(sid)
@@ -665,11 +696,17 @@ class Investigator:
 
 
 def build(state_dir: Path | None = None, *, live=None) -> Investigator:
-    """Start-up: private folders, expired sessions deleted, a new token. Fake model only.
+    """Start-up: the state lock, private folders, expired sessions deleted, a new token.
+
+    The lock comes first (S2): a second server on the same folder raises AlreadyRunning before it
+    purges a session or replaces the token. Fake model only.
 
     `live` is the `Live` reader of --live, or None. It serves only the AWS status view.
     """
     state_dir = state_dir or Path.home() / ".cerberus"
+    lock = hold_lock(state_dir)
     store = Store(state_dir)
     store.purge()
-    return Investigator(write_token(state_dir), store, live=live)
+    inv = Investigator(write_token(state_dir), store, live=live)
+    inv.state_lock = lock
+    return inv
