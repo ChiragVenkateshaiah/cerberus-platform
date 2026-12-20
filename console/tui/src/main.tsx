@@ -22,7 +22,9 @@ async function main(): Promise<void> {
   }
   const resumeLast = args[0] === "--last";
   // The theme comes from the settings file before the first render. A bad file gives the dark default.
-  applyTheme(readConsoleConfig().theme);
+  // The keys come from the same file (card 21.20i). A bad key gives its default, so the screen always has a keymap.
+  const settings = readConsoleConfig();
+  applyTheme(settings.theme);
   let api: Api;
   try {
     api = loadApi();
@@ -69,6 +71,7 @@ async function main(): Promise<void> {
           onQuit={() => renderer.destroy()}
           resumeLast={resumeLast}
           writeExport={writeExport}
+          keys={settings.keys}
         />
       ),
       renderer,

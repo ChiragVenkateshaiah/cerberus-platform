@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ConfigError, MAX_CONFIG_BYTES } from "console-client-core";
+import { ConfigError, DEFAULT_KEYMAP, MAX_CONFIG_BYTES } from "console-client-core";
 import { DEFAULT_URL, MAX_TOKEN_BYTES, loadApi, readConsoleConfig, readToken, settingsPath, tokenPath } from "./config";
 
 // A token of the shape the server writes (64 hex characters, no newline).
@@ -137,22 +137,22 @@ test("the settings path is under the home folder", () => {
 });
 
 test("a missing settings file gives the dark default", () => {
-  expect(readConsoleConfig(join(dir, "none.json"))).toEqual({ theme: "dark" });
+  expect(readConsoleConfig(join(dir, "none.json"))).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP });
 });
 
 test("a valid theme in the settings file is read", () => {
-  expect(readConsoleConfig(settingsFile("ok.json", '{"theme":"light"}'))).toEqual({ theme: "light" });
+  expect(readConsoleConfig(settingsFile("ok.json", '{"theme":"light"}'))).toEqual({ theme: "light", keys: DEFAULT_KEYMAP });
 });
 
 test("a huge settings file gives the defaults", () => {
   const path = settingsFile("huge.json", `{"theme":"light","pad":"${"x".repeat(MAX_CONFIG_BYTES * 4)}"}`);
-  expect(readConsoleConfig(path)).toEqual({ theme: "dark" });
+  expect(readConsoleConfig(path)).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP });
 });
 
 test("bad JSON, wrong types, unknown themes and CSS give the defaults", () => {
   const texts = ["{", "[]", '{"theme":7}', '{"theme":"blue"}', '{"theme":"body{color:red}"}', "null"];
   for (const [index, text] of texts.entries()) {
-    expect(readConsoleConfig(settingsFile(`bad-${index}.json`, text))).toEqual({ theme: "dark" });
+    expect(readConsoleConfig(settingsFile(`bad-${index}.json`, text))).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP });
   }
 });
 
@@ -160,10 +160,10 @@ test("a settings file that is a link gives the defaults, even when its target is
   const target = settingsFile("target.json", '{"theme":"light"}');
   const link = join(dir, "link.json");
   symlinkSync(target, link);
-  expect(readConsoleConfig(link)).toEqual({ theme: "dark" });
+  expect(readConsoleConfig(link)).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP });
 });
 
 test("a settings directory gives the defaults", () => {
   mkdirSync(join(dir, "folder.json"));
-  expect(readConsoleConfig(join(dir, "folder.json"))).toEqual({ theme: "dark" });
+  expect(readConsoleConfig(join(dir, "folder.json"))).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP });
 });

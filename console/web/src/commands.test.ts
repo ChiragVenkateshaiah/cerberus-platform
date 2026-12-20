@@ -686,3 +686,10 @@ test("retry with no user message gives the notice and sends nothing", async () =
 test("the export name of any session id has the pinned shape", () => {
   expect(EXPORT_NAME.test(exportName(GOOD_ID, new Date("2026-12-20T14:30:05Z")))).toBe(true);
 });
+
+// The web console reads no settings file, so its help shows the default keys (card 21.20i).
+test("the web help text shows the default chords as plain text", () => {
+  expect(HELP_WEB_TEXT).toContain("Press Ctrl+K for the command list.");
+  expect(HELP_WEB_TEXT).toContain("Keys: Ctrl+K palette, Ctrl+O sessions");
+  expect(HELP_WEB_TEXT).toContain("F1 help.");
+});

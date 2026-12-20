@@ -3,7 +3,7 @@
 // view panel. While a layer is open the composer is read-only, and Escape discards a pending AWS read.
 // Each dialog and list is tested with the keyboard in e2e/keyboard.spec.ts (ADR 0040 D2).
 import { createEffect, createSignal, on, onCleanup, onMount, Show } from "solid-js";
-import { type AwsView, commandSpec, isKnownCommand, slashArgument, slashName } from "console-client-core";
+import { type AwsView, commandSpec, DEFAULT_KEYMAP, isKnownCommand, matchAction, slashArgument, slashName } from "console-client-core";
 import { AwsPanel } from "./aws-view";
 import type { ChatState } from "./chat-state";
 import { ConfirmDialog } from "./dialog";
@@ -202,11 +202,15 @@ export function ChatView(props: { chat: ChatState }) {
     return name === "" || isKnownCommand(name);
   }
 
+  // The keys of the actions (card 21.20i). The web reads no settings file, so it uses the defaults. Meta
+  // counts as Ctrl, as the palette chord always has.
   function onChord(event: KeyboardEvent): void {
-    if (event.key !== "k" || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+    const action = matchAction(DEFAULT_KEYMAP, { key: event.key, ctrl: event.ctrlKey || event.metaKey, alt: event.altKey, shift: event.shiftKey });
+    if (action === null) return;
     if (event.isComposing || event.keyCode === 229 || event.defaultPrevented || layerOpen()) return;
     event.preventDefault();
-    openPalette();
+    if (action === "palette") openPalette();
+    else runSlash(action, "", slashDeps());
   }
 
   function discardRead(): void {

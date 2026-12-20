@@ -10,6 +10,8 @@ export { COMMAND_SPECS, commandLine, commandSpec, filterCommands, isBlockedWhile
 export type { CommandSpec } from "./commands";
 export { DEFAULT_THEME, defaultConfig, isThemeName, MAX_CONFIG_BYTES, parseConsoleConfig, THEMES } from "./console-config";
 export type { ConsoleConfig, ThemeName } from "./console-config";
+export { chordId, chordText, DEFAULT_KEYMAP, KEY_ACTION_TEXT, KEY_ACTIONS, keymapLines, keymapSummary, MAX_CHORD_CHARS, matchAction, parseChord, parseKeymap } from "./keymap";
+export type { Chord, KeyAction, KeyInput, Keymap } from "./keymap";
 export { EXPORT_CUT_PREFIX, EXPORT_END, EXPORT_MAX_BYTES, EXPORT_MAX_PAGES, EXPORT_PAGE, EXPORT_TITLE, exportLines, exportName, exportText, fetchAllHistory, lastUserFromHistory, maskExport, NO_SESSION_EXPORT_TEXT } from "./export";
 export type { ExportMeta, HistoryItem, HistoryRead, SessionExport } from "./export";
 export { isServerCut, lastUserText, NO_RETRY_TEXT, SENT_STORED_TEXT, TOO_LONG_TO_RETRY } from "./retry";

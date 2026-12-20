@@ -11,6 +11,9 @@ import {
   lastUserFromHistory,
   lastUserText,
   NO_RETRY_TEXT,
+  chordText,
+  DEFAULT_KEYMAP,
+  keymapSummary,
   NO_SESSION_EXPORT_TEXT,
   QUIT_WEB_TEXT,
   SENT_STORED_TEXT,
@@ -399,7 +402,8 @@ export function createCommands(deps: CommandDeps) {
 /** The web notice of an unknown command. The web console has no "/" menu; Ctrl+K opens the command list. */
 export const UNKNOWN_WEB_TEXT = "Unknown command. Press Ctrl+K to see the commands.";
 /** The notice of /help on the web console (card 21.20b). */
-export const HELP_WEB_TEXT = "Press Ctrl+K for the command list.";
+// The web console reads no settings file, so its help shows the default keys (card 21.20i).
+export const HELP_WEB_TEXT = `Press ${chordText(DEFAULT_KEYMAP.palette)} for the command list. Keys: ${keymapSummary(DEFAULT_KEYMAP)}.`;
 /** The notice when a palette command with an argument finds a typed message in the draft (review fix). */
 export const CLEAR_FIRST_TEXT = "Clear the message first, then choose /model";
 /** The notice of /model with a name that no model has. The typed text is never shown. */

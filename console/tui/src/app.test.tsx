@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { testRender } from "@opentui/solid";
 import type { StreamEvent } from "console-client-core";
-import { createConsoleStore, type Api } from "console-client-core";
+import { createConsoleStore, parseKeymap, type Api, type Keymap } from "console-client-core";
 import { App } from "./app";
 import type { ConsoleSession } from "./session";
 
@@ -30,11 +30,11 @@ function fakeSession() {
   return fake;
 }
 
-async function mount(width: number, height: number, onQuit: () => void = () => {}) {
+async function mount(width: number, height: number, onQuit: () => void = () => {}, keys?: Keymap) {
   const session = fakeSession();
   const store = createConsoleStore();
   const setup = await testRender(
-    () => <App session={session as ConsoleSession} store={store} api={{} as Api} onQuit={onQuit} />,
+    () => <App session={session as ConsoleSession} store={store} api={{} as Api} onQuit={onQuit} keys={keys} />,
     { width, height, exitOnCtrlC: false },
   );
   return { setup, session, store };
@@ -255,6 +255,59 @@ test("keypad Enter sends like Enter", async () => {
     await setup.mockInput.pressKeys(["\u001B[57414u"]);
     await setup.waitFor(() => session.sent.length === 1);
     expect(session.sent).toEqual(["kp"]);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+// The keymap (card 21.20i). Ctrl bytes need no wait: only a lone ESC byte waits for the parser's flush timer.
+test("the default Ctrl+X chord cancels the running turn, and the default Ctrl+K opens the command menu", async () => {
+  const { setup, session } = await mount(100, 30);
+  try {
+    await setup.mockInput.pressKeys(["\u0018"]);
+    await setup.renderOnce();
+    expect(session.cancels).toBe(1);
+    await setup.mockInput.pressKeys(["\u000b"]);
+    expect(await frameOf(setup)).toContain("/sessions");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("the F1 chord opens the help dialog", async () => {
+  const { setup } = await mount(100, 30);
+  try {
+    await setup.mockInput.pressKeys(["\u001bOP"]);
+    const frame = await frameOf(setup);
+    expect(frame).toContain("Help");
+    expect(frame).toContain("/model <name>  choose the model for the next turn");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a file chord runs its action, and the default of that action no longer does", async () => {
+  const keys = parseKeymap({ cancel: "Ctrl+W" });
+  const { setup, session } = await mount(100, 30, () => {}, keys);
+  try {
+    await setup.mockInput.pressKeys(["\u0018"]);
+    await setup.renderOnce();
+    expect(session.cancels).toBe(0);
+    await setup.mockInput.pressKeys(["\u0017"]);
+    await setup.renderOnce();
+    expect(session.cancels).toBe(1);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a chord is not typed text: Ctrl+K leaves the draft empty", async () => {
+  const { setup, session } = await mount(100, 30);
+  try {
+    await setup.mockInput.pressKeys(["\u000b"]);
+    await setup.mockInput.pressEnter();
+    await setup.renderOnce();
+    expect(session.sent).toEqual([]);
   } finally {
     await setup.dispose();
   }
