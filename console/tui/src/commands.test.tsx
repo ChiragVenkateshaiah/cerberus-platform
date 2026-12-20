@@ -1561,6 +1561,7 @@ describe("registry", () => {
       "/status  live AWS status, asks first",
       "/runs  recorded AWS runs",
       "/cost  recorded AWS cost",
+      "/tools  open or fold every tool block",
       "/export  save the session as text (arrives in 21.20c)",
     ]);
     expect(HELP_BODY.split("\n").slice(2)).toEqual(COMMAND_SPECS.map((spec) => commandLine(spec)));

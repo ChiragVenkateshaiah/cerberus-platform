@@ -66,6 +66,8 @@ export function App(props: AppProps) {
   const [draft, setDraft] = createSignal("");
   const [cursor, setCursor] = createSignal(0);
   const [panel, setPanel] = createSignal<Panel | null>(null);
+  // /tools: true opens every tool block, false folds them, null keeps each block at its default (card 21.20d).
+  const [toolsOpen, setToolsOpen] = createSignal<boolean | null>(null);
   const commands = createCommands({ api: props.api, store: props.store, session: props.session });
   if (props.resumeLast) void commands.resumeLast();
   const closePanel = () => setPanel(null);
@@ -188,6 +190,9 @@ export function App(props: AppProps) {
       case "cost":
         openAws("cost", false);
         return;
+      case "tools":
+        setToolsOpen(toolsOpen() !== true);
+        return;
       case "export":
         // Export arrives in 21.20c. Until then the command only shows its notice.
         commands.notice(EXPORT_NOTICE);
@@ -279,7 +284,7 @@ export function App(props: AppProps) {
         </box>
         <box flexDirection="row" flexGrow={1}>
           <box flexDirection="column" flexGrow={1}>
-            <Timeline entries={props.store.state.timeline} scrollRef={(el) => (scroller = el)} />
+            <Timeline entries={props.store.state.timeline} scrollRef={(el) => (scroller = el)} toolsOpen={toolsOpen()} />
           </box>
           <Show when={wide()}>
             <SidePanel state={props.store.state} />
