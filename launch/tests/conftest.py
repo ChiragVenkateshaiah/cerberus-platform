@@ -17,6 +17,30 @@ ACCT = "1234" + "56789012"  # built at run time so the account-number scan stays
 BUILD = "stub-build"
 
 
+DEFAULT_TIMEOUT_SCALE = 3
+MAX_TIMEOUT_SCALE = 10
+
+
+def timeout_scale_from(raw: str | None) -> int:
+    """LAUNCH_TEST_TIMEOUT_SCALE as an integer from 1 to 10; a bad value gives the default."""
+    if raw is None:
+        return DEFAULT_TIMEOUT_SCALE
+    try:
+        value = int(raw.strip())
+    except ValueError:
+        return DEFAULT_TIMEOUT_SCALE
+    return min(max(value, 1), MAX_TIMEOUT_SCALE)
+
+
+def timeout_scale() -> int:
+    return timeout_scale_from(os.environ.get("LAUNCH_TEST_TIMEOUT_SCALE"))
+
+
+def scaled(seconds: float) -> float:
+    """A per-subprocess timeout times the load scale: slow on load, still bounded."""
+    return seconds * timeout_scale()
+
+
 def tmpfs_dir() -> str:
     if not Path("/dev/shm").is_dir():
         pytest.skip("no /dev/shm (tmpfs) here")
@@ -81,13 +105,13 @@ class Env:
         env.update(extra)
         return env
 
-    def run(self, script: str, *args: str, timeout: int = 60, **extra: str):
+    def run(self, script: str, *args: str, timeout: float = 60, **extra: str):
         return subprocess.run(
             [str(REPO / script), *args],
             env=self.environ(**extra),
             capture_output=True,
             text=True,
-            timeout=timeout,
+            timeout=scaled(timeout),
             input="",
         )
 
@@ -111,6 +135,7 @@ class Env:
         The deadlines are generous but bounded, and they only matter on a hang:
         a loaded machine slows the run, it must not fail it.
         """
+        wait = scaled(wait)
         hanging = self.state / "hanging"
         deadline = time.monotonic() + wait
         while not hanging.exists():
@@ -148,7 +173,7 @@ class Env:
             except (ProcessLookupError, PermissionError):
                 pass
             try:
-                proc.communicate(timeout=10)
+                proc.communicate(timeout=scaled(10))
             except Exception:  # noqa: BLE001 - teardown must not fail the test
                 pass
         shutil.rmtree(self.xdg, ignore_errors=True)

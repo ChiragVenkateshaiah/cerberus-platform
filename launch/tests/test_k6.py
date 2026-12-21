@@ -20,6 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+from conftest import scaled
 
 HERE = Path(__file__).resolve().parent
 LAUNCH = HERE.parent
@@ -158,7 +159,7 @@ def k6_run(world, scn: Path, edge: Edge, index: int = 0, **extra) -> dict:
         [K6, "run", "--quiet", "--summary-export", str(out), *env, str(SCRIPT)],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=scaled(120),
         cwd=world.tmp,
     )
     assert proc.returncode == 0, proc.stderr[-2000:]
@@ -221,7 +222,7 @@ def inspect(tmp_path: Path, name: str, index: int = 0, **extra) -> subprocess.Co
     }
     env.update(extra)
     args = [K6, "inspect", *[a for k, v in env.items() for a in ("-e", f"{k}={v}")], str(SCRIPT)]
-    return subprocess.run(args, capture_output=True, text=True, timeout=60)
+    return subprocess.run(args, capture_output=True, text=True, timeout=scaled(60))
 
 
 def options(tmp_path: Path, name: str, index: int = 0) -> dict:

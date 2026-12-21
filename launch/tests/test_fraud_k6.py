@@ -18,6 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+from conftest import scaled
 
 HERE = Path(__file__).resolve().parent
 LAUNCH = HERE.parent
@@ -240,7 +241,7 @@ def run_k6(tmp_path: Path, url: str, **extra) -> subprocess.CompletedProcess:
         [K6, "run", "--quiet", str(SCRIPT)],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=scaled(120),
         cwd=tmp_path,
         env=k6_env(tmp_path, url, **extra),
     )
@@ -261,7 +262,7 @@ def test_k6_signer_equals_the_committed_vectors(tmp_path):
         [K6, "run", "--quiet", "-e", f"VECTOR_FILE={FIXTURE}", str(VECTOR_JS)],
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=scaled(60),
         cwd=tmp_path,
     )
     assert proc.returncode == 0, proc.stderr[-1500:]
@@ -357,7 +358,7 @@ def test_missing_credentials_are_refused_without_echo(api, tmp_path):
         [K6, "run", "--quiet", str(SCRIPT)],
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=scaled(60),
         cwd=tmp_path,
         env=env,
     )

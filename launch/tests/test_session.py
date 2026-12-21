@@ -636,7 +636,7 @@ def test_a_hung_copy_out_never_delays_stage_two(env):
     t0 = time.time()
     proc = env.run(
         SESSION, "--yes", STUB_HANG="s3 cp s3://stub-build/results/", LAUNCH_COLLECT_TIMEOUT="1",
-        timeout=40,
+        timeout=40,  # run() scales it
     )  # fmt: skip
     assert time.time() - t0 < 30
     assert proc.returncode == 0, proc.stdout
