@@ -44,6 +44,10 @@ export type ErrorBody = {
   ok: false;
   text: string;
 };
+export type EvidenceRef = {
+  line: string;
+  ref: string;
+};
 export type HistoryAssistant = {
   kind: "assistant";
   text: string;
@@ -86,6 +90,7 @@ export type HistoryTurnFailed = {
 };
 export type HistoryUser = {
   kind: "user";
+  refs?: (EvidenceRef)[];
   text: string;
   turn: number;
 };
@@ -168,6 +173,7 @@ export type ToolResultEvent = {
 };
 export type TurnAccepted = {
   ok: true;
+  refs?: (EvidenceRef)[];
   turn: number;
 };
 export type TurnDone = {
@@ -218,13 +224,14 @@ export const SCHEMAS: Readonly<Record<string, Node>> = {
   "Deleted": { t: "object", props: { ok: { t: "const", v: true }, session_id: { t: "string", pattern: "^[0-9a-f]{32}$" } }, required: ["ok","session_id"], closed: true },
   "EmptyRequest": { t: "object", props: {  }, required: [], closed: true },
   "Error": { t: "object", props: { error: { t: "string" }, ok: { t: "const", v: false }, text: { t: "string" } }, required: ["ok","error","text"], closed: true },
+  "EvidenceRef": { t: "object", props: { line: { t: "string", maxLength: 200 }, ref: { t: "string", pattern: "^[0-9a-f]{32}(#[1-9][0-9]{0,2})?$" } }, required: ["ref","line"], closed: true },
   "HistoryAssistant": { t: "object", props: { kind: { t: "const", v: "assistant" }, text: { t: "string" }, tool_calls: { t: "array", items: { t: "ref", name: "ToolCallRecord" } }, turn: { t: "integer" } }, required: ["kind","turn","text","tool_calls"], closed: true },
   "HistoryModelCall": { t: "object", props: { basis: { t: "const", v: "estimate" }, input_tokens: { t: "integer" }, kind: { t: "const", v: "model_call" }, limit_tokens: { t: "integer" }, turn: { t: "integer" } }, required: ["kind","turn","input_tokens","limit_tokens","basis"], closed: true },
   "HistoryPage": { t: "object", props: { busy: { t: "boolean" }, created: { t: "integer" }, items: { t: "array", items: { t: "union", members: [{ t: "ref", name: "HistoryUser" }, { t: "ref", name: "HistoryModelCall" }, { t: "ref", name: "HistoryAssistant" }, { t: "ref", name: "HistoryToolResult" }, { t: "ref", name: "HistoryTurnDone" }, { t: "ref", name: "HistoryTurnFailed" }] } }, model: { t: "string" }, offset: { t: "integer" }, ok: { t: "const", v: true }, session_id: { t: "string", pattern: "^[0-9a-f]{32}$" }, total: { t: "integer" } }, required: ["ok","session_id","model","created","busy","total","offset","items"], closed: true },
   "HistoryToolResult": { t: "object", props: { id: { t: "string" }, kind: { t: "const", v: "tool_result" }, name: { t: "string" }, ok: { t: "boolean" }, text: { t: "string" }, turn: { t: "integer" } }, required: ["kind","turn","id","name","ok","text"], closed: true },
   "HistoryTurnDone": { t: "object", props: { kind: { t: "const", v: "turn_done" }, turn: { t: "integer" } }, required: ["kind","turn"], closed: true },
   "HistoryTurnFailed": { t: "object", props: { kind: { t: "const", v: "turn_failed" }, reason: { t: "string" }, turn: { t: "integer" } }, required: ["kind","turn","reason"], closed: true },
-  "HistoryUser": { t: "object", props: { kind: { t: "const", v: "user" }, text: { t: "string" }, turn: { t: "integer" } }, required: ["kind","turn","text"], closed: true },
+  "HistoryUser": { t: "object", props: { kind: { t: "const", v: "user" }, refs: { t: "array", items: { t: "ref", name: "EvidenceRef" } }, text: { t: "string" }, turn: { t: "integer" } }, required: ["kind","turn","text"], closed: true },
   "Model": { t: "object", props: { cost: { t: "string", maxLength: 64 }, eval_status: { t: "string" }, id: { t: "string" }, label: { t: "string" } }, required: ["id","label","eval_status"], closed: true },
   "ModelList": { t: "object", props: { models: { t: "array", items: { t: "ref", name: "Model" } }, ok: { t: "const", v: true } }, required: ["ok","models"], closed: true },
   "RunStep": { t: "object", props: { duration_ms: { t: "integer" }, kind: { t: "enum", values: ["model_call","tool_call"] }, name: { t: "string", maxLength: 40 }, status: { t: "enum", values: ["ok","failed","not_run"] }, stop_reason: { t: "enum", values: ["tool_use","end_turn","model_unavailable","tool_limit","call_limit","context_limit","cancelled","internal","none"] }, timed: { t: "boolean" }, tokens_in: { t: "integer" }, tokens_out: { t: "integer" }, turn: { t: "integer" } }, required: ["kind","turn","name","status","stop_reason","tokens_in","tokens_out","timed","duration_ms"], closed: true },
@@ -236,7 +243,7 @@ export const SCHEMAS: Readonly<Record<string, Node>> = {
   "ToolCallEvent": { t: "object", props: { arguments: { t: "map", values: { t: "string" } }, call_id: { t: "string" }, name: { t: "string" }, seq: { t: "integer" }, turn: { t: "integer" }, type: { t: "const", v: "tool_call" } }, required: ["seq","turn","type","call_id","name","arguments"], closed: true },
   "ToolCallRecord": { t: "object", props: { arguments: { t: "map", values: { t: "string" } }, id: { t: "string" }, name: { t: "string" } }, required: ["id","name","arguments"], closed: true },
   "ToolResultEvent": { t: "object", props: { call_id: { t: "string" }, name: { t: "string" }, ok: { t: "boolean" }, seq: { t: "integer" }, text: { t: "string" }, truncated: { t: "boolean" }, turn: { t: "integer" }, type: { t: "const", v: "tool_result" } }, required: ["seq","turn","type","call_id","name","ok","text","truncated"], closed: true },
-  "TurnAccepted": { t: "object", props: { ok: { t: "const", v: true }, turn: { t: "integer" } }, required: ["ok","turn"], closed: true },
+  "TurnAccepted": { t: "object", props: { ok: { t: "const", v: true }, refs: { t: "array", items: { t: "ref", name: "EvidenceRef" } }, turn: { t: "integer" } }, required: ["ok","turn"], closed: true },
   "TurnDone": { t: "object", props: { model_calls: { t: "integer" }, seq: { t: "integer" }, text: { t: "string" }, turn: { t: "integer" }, type: { t: "const", v: "turn_done" } }, required: ["seq","turn","type","text","model_calls"], closed: true },
   "TurnFailed": { t: "object", props: { reason: { t: "enum", values: ["model_unavailable","tool_limit","call_limit","context_limit","cancelled","internal"] }, seq: { t: "integer" }, text: { t: "string" }, turn: { t: "integer" }, type: { t: "const", v: "turn_failed" } }, required: ["seq","turn","type","reason","text"], closed: true },
   "TurnRequest": { t: "object", props: { message: { t: "string", minLength: 1, maxLength: 4096 }, model: { t: "string", maxLength: 64 } }, required: ["message"], closed: true },

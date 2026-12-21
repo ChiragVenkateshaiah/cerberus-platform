@@ -13,6 +13,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.json_schema import models_json_schema
 
+from cerberus_investigator import refs
 from cerberus_investigator.loop import MAX_MESSAGE_BYTES
 
 TOKEN_HEADER = "X-Cerberus-Token"  # noqa: S105 - a header name, not a secret
@@ -58,9 +59,19 @@ class SessionCreated(_Shape):
     model: str
 
 
+class EvidenceRef(_Shape):
+    """One evidence ref of a user message: its label and the line the server built (21.20f)."""
+
+    ref: str = Field(pattern=refs.LABEL, description="A session id, with `#n` for one step.")
+    line: str = Field(max_length=refs.LINE_CHARS, description="One line, masked and escaped.")
+
+
 class TurnAccepted(_Shape):
     ok: Literal[True]
     turn: int
+    refs: list[EvidenceRef] = Field(
+        default_factory=list, description="The refs sent; at most 3. Not required (additive)."
+    )
 
 
 class SessionSummary(_Shape):
@@ -90,6 +101,9 @@ class HistoryUser(_Shape):
     kind: Literal["user"]
     turn: int
     text: str
+    refs: list[EvidenceRef] = Field(
+        default_factory=list, description="The refs sent; at most 3. Not required (additive)."
+    )
 
 
 class HistoryModelCall(_Shape):
@@ -405,7 +419,13 @@ def document() -> dict:
         "Send one message. The answer arrives on the event stream.",
         "202",
         _json(TurnAccepted, "Accepted."),
-        {**post, 404: "No session.", 409: "Turn running or session ended.", 503: "Not available."},
+        {
+            **post,
+            404: "No session.",
+            409: "Turn running or session ended.",
+            422: "An evidence reference could not be resolved. Nothing was sent.",
+            503: "Not available.",
+        },
         _ref(TurnRequest),
     )
     events = _operation(
