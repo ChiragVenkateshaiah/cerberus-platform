@@ -3,10 +3,11 @@
 // view panel. While a layer is open the composer is read-only, and Escape discards a pending AWS read.
 // Each dialog and list is tested with the keyboard in e2e/keyboard.spec.ts (ADR 0040 D2).
 import { createEffect, createSignal, on, onCleanup, onMount, Show } from "solid-js";
-import { type AwsView, commandSpec, DEFAULT_KEYMAP, isKnownCommand, type KeyAction, matchAction, type RunView, slashArgument, slashName } from "console-client-core";
+import { type AwsView, commandSpec, type CompareResult, DEFAULT_KEYMAP, isKnownCommand, type KeyAction, matchAction, type RunView, slashArgument, slashName } from "console-client-core";
 import { AwsPanel } from "./aws-view";
 import type { ChatState } from "./chat-state";
 import { ConfirmDialog } from "./dialog";
+import { ComparePanel } from "./compare-panel";
 import { download } from "./download";
 import { setTheme } from "./theme";
 import { Composer, type ComposerHandle } from "./composer";
@@ -53,6 +54,8 @@ export function ChatView(props: { chat: ChatState }) {
   const [view, setView] = createSignal<AwsView | null>(null);
   // The run of the open session (card 21.20n). Read once when the panel opens; the panel never refreshes it.
   const [run, setRun] = createSignal<RunView | null>(null);
+  // The result of the last /compare (card 21.20j). Made before the panel opens, as the run is.
+  const [compare, setCompare] = createSignal<CompareResult | null>(null);
   // True while an AWS read is pending. Escape then discards it (AWS_BUSY_TEXT says so).
   const [reading, setReading] = createSignal(false);
   const [chosen, setChosen] = createSignal<string | null>(null);
@@ -66,7 +69,7 @@ export function ChatView(props: { chat: ChatState }) {
   let composer: ComposerHandle | undefined;
 
   // True while any layer is open. The composer is then read-only, so typing and paste do not reach it.
-  const layerOpen = () => confirm() !== null || sessionsOpen() || view() !== null || run() !== null || paletteOpen();
+  const layerOpen = () => confirm() !== null || sessionsOpen() || view() !== null || run() !== null || compare() !== null || paletteOpen();
   const modelId = () => chosen() ?? modelOf(state)?.id ?? null;
   const notice = () => state.errors.filter((e) => e.code === "command").at(-1)?.text ?? "";
   const confirmHeading = () => {
@@ -129,6 +132,12 @@ export function ChatView(props: { chat: ChatState }) {
   async function openRun(): Promise<void> {
     const loaded = await commands.loadRun();
     if (loaded !== null && !layerOpen()) setRun(loaded);
+  }
+
+  // /compare: the two runs are fetched before the panel opens. The panel opens only when no other layer is open.
+  async function openCompare(arg: string): Promise<void> {
+    const result = await commands.compare(arg);
+    if (result !== null && !layerOpen()) setCompare(result);
   }
 
   function openRow(sessionId: string): void {
@@ -202,6 +211,7 @@ export function ChatView(props: { chat: ChatState }) {
       retry: () => void commands.retryLast(),
       toggleTools: () => tools.toggleAll(),
       openRun: () => void openRun(),
+      openCompare: (arg) => void openCompare(arg),
       setTheme: (name) => setTheme(name),
     };
   }
@@ -344,6 +354,7 @@ export function ChatView(props: { chat: ChatState }) {
       />
       <AwsPanel view={view()} onClose={() => setView(null)} />
       <RunPanel view={run()} onClose={() => setRun(null)} />
+      <ComparePanel result={compare()} onClose={() => setCompare(null)} />
       <CommandPalette open={paletteOpen()} onRun={onPaletteRun} onClose={closePalette} />
     </div>
   );
