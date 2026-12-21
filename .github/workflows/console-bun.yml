@@ -121,18 +121,28 @@ jobs:
         working-directory: console/web
         run: bun x playwright install --with-deps chromium
 
-      - name: Playwright e2e (console/web)
+      # TEMPORARY DEBUG (branch debug-end-key-flake only, never merged): four CPU loops mimic a busy runner.
+      - name: TEMP debug load (4 CPU loops)
+        run: |
+          for i in 1 2 3 4; do yes > /dev/null & done
+
+      - name: TEMP debug Playwright e2e (zz-end-key-debug)
         working-directory: console/web
         env:
           CI: "true"
-        run: bun run e2e
+        run: bun run e2e -- e2e/zz-end-key-debug.spec.ts --workers=2 --repeat-each=3
+
+      - name: TEMP debug stop CPU loops
+        if: always()
+        run: pkill -x yes || true
 
       # actions/upload-artifact v7.0.2, pinned by commit SHA (as in the console-image job).
-      - name: upload Playwright report and test results (failure only)
-        if: failure()
+      # TEMP debug: uploads on every run (not only failure) under a distinct name.
+      - name: TEMP debug upload Playwright report and test results (every run)
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: web-playwright-report
+          name: web-end-key-debug-artifacts
           path: |
             console/web/playwright-report/
             console/web/test-results/
