@@ -219,6 +219,9 @@ test("the help lines and the footer text show the chords as plain text only", ()
   expect(lines).toHaveLength(KEY_ACTIONS.length);
   expect(lines[0]).toBe("Ctrl+K  open the command menu");
   expect(keymapSummary(DEFAULT_KEYMAP)).toContain("Ctrl+K palette");
+  // The footer names each action in plain words, never by its id (card 21.20k).
+  expect(keymapSummary(DEFAULT_KEYMAP)).toContain("Alt+T new tab, Alt+W close tab, Alt+N next tab, Alt+P previous tab");
+  expect(keymapSummary(DEFAULT_KEYMAP)).not.toContain("tabNew");
   expect(chordText({ key: "f1", ctrl: false, alt: false })).toBe("F1");
   // Only printable ASCII: no escape, no bidi, no control character.
   for (const text of [...lines, keymapSummary(DEFAULT_KEYMAP)]) expect(/^[\x20-\x7e]*$/.test(text)).toBe(true);

@@ -97,7 +97,7 @@ function fakeSession() {
 function setup(api: Api) {
   const store = createConsoleStore();
   const { session, models } = fakeSession();
-  const commands = createCommands({ api, store, session });
+  const commands = createCommands({ api, store: () => store, session: () => session });
   return { store, session, models, commands };
 }
 
@@ -503,6 +503,8 @@ function slashFake(over: { running?: boolean; session?: boolean; models?: Model[
     openRun: () => calls.push("run"),
     openCompare: (arg) => calls.push(`compare ${arg}`),
     setTheme: (name) => calls.push(`theme ${name}`),
+    tab: (arg) => calls.push(`tab ${arg}`),
+    openTabs: () => calls.push("tabs"),
   };
   return { deps, calls, notes };
 }
@@ -521,6 +523,9 @@ test("runSlash maps each command to its action, the same as the buttons", () => 
     ["compare", "", ["compare "]],
     ["compare", "a".repeat(32), [`compare ${"a".repeat(32)}`]],
     ["theme", "light", ["theme light"]],
+    ["tab", "new", ["tab new"]],
+    ["tab", "2", ["tab 2"]],
+    ["tabs", "", ["tabs"]],
     ["theme", "dark", ["theme dark"]],
     ["model", "", ["focus model"]],
     ["model", "m-b", ["choose m-b"]],
@@ -631,7 +636,7 @@ function openChat(items: HistoryPage["items"], total = items.length) {
     },
   } as unknown as Api;
   const session = { running: false, send: async (text: string) => void sent.push(text), cancel: async () => {}, setModel: () => {} };
-  const commands = createCommands({ api, store, session: session as unknown as ConsoleSession });
+  const commands = createCommands({ api, store: () => store, session: () => session as unknown as ConsoleSession });
   return { store, commands, sent, session };
 }
 
@@ -653,7 +658,7 @@ test("an export with no session open gives the notice and no file", async () => 
   const store = createConsoleStore();
   const api = { getHistory: async () => ({}) } as unknown as Api;
   const session = { running: false, send: async () => {}, cancel: async () => {}, setModel: () => {} };
-  const commands = createCommands({ api, store, session: session as unknown as ConsoleSession });
+  const commands = createCommands({ api, store: () => store, session: () => session as unknown as ConsoleSession });
   expect(await commands.exportSession()).toBeNull();
   expect(store.state.errors.at(-1)?.text).toBe(NO_SESSION_EXPORT_TEXT);
 });
@@ -698,7 +703,7 @@ test("the export name of any session id has the pinned shape", () => {
 test("the web help text shows the default chords as plain text", () => {
   expect(HELP_WEB_TEXT).toContain("Press Ctrl+K for the command list.");
   expect(HELP_WEB_TEXT).toContain("Keys: Ctrl+K palette, Ctrl+O sessions");
-  expect(HELP_WEB_TEXT).toContain("F1 help, Alt+T tabNew, Alt+W tabClose, Alt+N tabNext, Alt+P tabPrev.");
+  expect(HELP_WEB_TEXT).toContain("F1 help, Alt+T new tab, Alt+W close tab, Alt+N next tab, Alt+P previous tab.");
 });
 
 function runView(id: string): RunView {
