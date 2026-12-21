@@ -1,11 +1,12 @@
 // The terminal screen. It owns the draft and the keys. It sends turns through the session
 // controller, which the caller passes in, so a test can use a fake one.
-import { createEffect, createSignal, Match, on, Show, Switch, type Accessor } from "solid-js";
+import { createEffect, createMemo, createSignal, Match, on, Show, Switch, type Accessor } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { clean, createTabSet, DEFAULT_KEYMAP, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, slashArgument, toolHeader, toolPairs, type Api, type CompareResult, type KeyAction, type Keymap, type RunView, type SessionSummary, type TabSet, type TimelineEntry } from "console-client-core";
+import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, refAtCaret, refRows, slashArgument, toolHeader, toolPairs, type Api, type CompareResult, type KeyAction, type Keymap, type RunView, type SessionSummary, type TabSet, type TimelineEntry } from "console-client-core";
 import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
+import { RefMenu } from "./ref-menu";
 import { Timeline } from "./timeline";
 import { Footer, SidePanel } from "./status";
 import { SessionsPanel } from "./sessions-panel";
@@ -375,6 +376,66 @@ export function App(props: AppProps) {
     scroller?.scrollBy(rows);
   }
 
+  // The `@` menu (card 21.20f, slice S3). It is not a focus layer: the composer keeps the keys, so typing filters it.
+  // It is open while the caret is on an open `@` token. Escape closes it for that token; the next token opens it again.
+  const [refDismissed, setRefDismissed] = createSignal<number | null>(null);
+  const [refMark, setRefMark] = createSignal(0);
+  const [refLoading, setRefLoading] = createSignal(false);
+  const refMenu = () => {
+    if (panel() !== null || focus.isOpen()) return null;
+    const token = refAtCaret(draft(), cursor());
+    return token !== null && token.start !== refDismissed() ? token : null;
+  };
+  // The rows of the shown tab's session list, filtered by the text after the `@`.
+  const refRowsShown = () => {
+    const token = refMenu();
+    return token === null ? [] : refRows(props.store.state.sessions, token.query);
+  };
+  const refOpen = createMemo(() => refMenu() !== null);
+  // A caret that leaves the token clears the dismissal.
+  createEffect(() => {
+    if (refAtCaret(draft(), cursor()) === null) setRefDismissed(null);
+  });
+  // The mark goes back to the first row when the filter text changes.
+  createEffect(on(() => refMenu()?.query, () => setRefMark(0), { defer: true }));
+  // The menu loads the sessions once, when it opens with no session loaded. A loaded list is shown as it is.
+  createEffect(
+    on(
+      refOpen,
+      (open) => {
+        if (!open || props.store.state.sessions.length > 0) return;
+        setRefLoading(true);
+        void commands.loadSessions().then(() => setRefLoading(false));
+      },
+      { defer: true },
+    ),
+  );
+
+  /** The keys of the open `@` menu. True when the menu takes the key. Typed text is not taken: it filters the menu. */
+  function refKey(name: string): boolean {
+    const token = refMenu();
+    if (token === null) return false;
+    const rows = refRowsShown();
+    const last = Math.max(0, rows.length - 1);
+    const at = Math.min(refMark(), last);
+    if (name === "up") setRefMark(Math.max(0, at - 1));
+    else if (name === "down") setRefMark(Math.min(last, at + 1));
+    else if (name === "home") setRefMark(0);
+    else if (name === "end") setRefMark(last);
+    else if (name === "return" || name === "kpenter" || name === "tab") {
+      // With no row, the key takes no action. It does not send the draft either.
+      const row = rows[at];
+      if (row === undefined) return true;
+      const done = completeRef(draft(), cursor(), row.id);
+      // The insert is refused when the text would pass the message limit. The menu stays open.
+      if (done === null) return true;
+      setDraft(done.text);
+      setCursor(done.caret);
+    } else if (name === "escape") setRefDismissed(token.start);
+    else return false;
+    return true;
+  }
+
   useKeyboard((key) => {
     // While a dialog or list is open, the composer gets no keys (ADR 0041 D5). The layer on top gets them.
     if (focus.isOpen()) return;
@@ -383,6 +444,8 @@ export function App(props: AppProps) {
       else props.onQuit();
       return;
     }
+    // The `@` menu takes its keys before Escape cancels a turn, so the first Escape only closes the menu.
+    if (!key.ctrl && !key.meta && refKey(key.name)) return;
     if (key.name === "return" || key.name === "kpenter") {
       submit();
       return;
@@ -570,6 +633,14 @@ export function App(props: AppProps) {
             </Show>
           </Match>
         </Switch>
+        <Show when={refOpen()}>
+          <RefMenu
+            rows={refRowsShown()}
+            mark={Math.min(refMark(), Math.max(0, refRowsShown().length - 1))}
+            loading={refLoading()}
+            noSessions={props.store.state.sessions.length === 0}
+          />
+        </Show>
         <Composer draft={draft()} cursor={cursor()} columns={dimensions().width} />
         <Footer state={props.store.state} />
       </box>
