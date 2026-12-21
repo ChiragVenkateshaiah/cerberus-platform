@@ -212,6 +212,7 @@ The route `streamEvents` sends `text/event-stream`. The event type is the `type`
 
 - `TurnStarted`
 - `ContextEvent`
+- `CompactionEvent`
 - `ToolCallEvent`
 - `ToolResultEvent`
 - `TurnDone`
@@ -245,6 +246,17 @@ The turn to stop. A cancel for another turn is refused, so it cannot stop the ne
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `turn` | integer | yes |  |
+
+### `CompactionEvent`
+
+Sent before a model call that drops older tool outputs to fit the input (ADR 0039 D4).
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `dropped` | integer | yes | Outputs of finished turns replaced by a marker. At least 1. |
+| `seq` | integer | yes |  |
+| `turn` | integer | yes |  |
+| `type` | `"compaction"` | yes |  |
 
 ### `ContextEvent`
 
@@ -353,6 +365,7 @@ One page of a stored session. Text is masked; `items` is set in `document()`.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `cost` | string, at most 64 characters | no | The model cost as the adapter states it. Empty when no cost is stated. No amount is computed here. |
 | `eval_status` | string | yes |  |
 | `id` | string | yes |  |
 | `label` | string | yes |  |

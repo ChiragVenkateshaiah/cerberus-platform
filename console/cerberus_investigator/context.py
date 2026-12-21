@@ -85,7 +85,14 @@ def _render(messages: list[dict]) -> list[dict]:
 def fit(
     system: str, messages: list[dict], current_ids: set[str], tools: list[dict] = ()
 ) -> list[dict]:
-    """The model input: masked, wrapped and compacted to INPUT_TOKENS, or ContextLimit.
+    """The model input: masked, wrapped and compacted to INPUT_TOKENS, or ContextLimit."""
+    return fit_counted(system, messages, current_ids, tools)[0]
+
+
+def fit_counted(
+    system: str, messages: list[dict], current_ids: set[str], tools: list[dict] = ()
+) -> tuple[list[dict], int]:
+    """As `fit`, and the number of outputs dropped to fit (0 when nothing was compacted).
 
     `messages` come from `loop.history`. `current_ids` are the ids of this turn's tool outputs.
     Compaction replaces the oldest outputs of finished turns with DROPPED, one at a time, and
@@ -94,11 +101,13 @@ def fit(
     msgs = [dict(m) for m in messages]
     rendered = _render(msgs)
     if size(system, rendered, tools) <= INPUT_TOKENS:
-        return rendered
+        return rendered, 0
+    dropped = 0
     for m in msgs:
         if m.get("role") == "tool" and m.get("id") not in current_ids:
             m["text"] = DROPPED
+            dropped += 1
             rendered = _render(msgs)
             if size(system, rendered, tools) <= INPUT_TOKENS:
-                return rendered
+                return rendered, dropped
     raise ContextLimit

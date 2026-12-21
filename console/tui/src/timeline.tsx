@@ -77,6 +77,7 @@ function Block(props: { entry: TimelineEntry; result?: () => TimelineEntry | und
     case "started":
       return <SafeText value={`turn ${e.turn} started on ${e.text}`} fg={DIM} />;
     case "context":
+    case "compaction":
       return <SafeText value={e.text} fg={DIM} />;
     case "answer":
       return <SafeText value={e.text} fg={TEXT} maxChars={MAX_ANSWER_CHARS} maxLines={ANSWER_LINES} />;
