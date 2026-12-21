@@ -348,6 +348,7 @@ export function ChatView(props: { chat: ChatState }) {
         locked={layerOpen()}
         onCommand={onCommand}
         expose={(handle) => (composer = handle)}
+        refs={{ sessions: () => state.sessions, load: () => commands.loadSessions() }}
       />
       <p role="status" class="text-sm">
         <SafeText value={notice()} />

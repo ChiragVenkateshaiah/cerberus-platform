@@ -4,6 +4,8 @@ import { createSignal, onMount } from "solid-js";
 import { clean, MAX_MESSAGE_BYTES, slashName } from "console-client-core";
 import { clampBytes } from "./draft";
 import type { ConsoleSession } from "./session";
+import { createRefCompletion, RefMenu, type RefSource } from "./refs-menu";
+import { LIST_ID } from "./refs-menu-logic";
 
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
@@ -21,6 +23,8 @@ export interface ComposerProps {
   onCommand?: (text: string) => boolean;
   /** Called once, when the composer is made, with its handle. */
   expose?: (handle: ComposerHandle) => void;
+  /** The sessions the `@` completion list offers (card 21.20f). Without it the list never opens. */
+  refs?: RefSource;
 }
 
 export function Composer(props: ComposerProps) {
@@ -29,6 +33,8 @@ export function Composer(props: ComposerProps) {
   const [busy, setBusy] = createSignal(false);
   // True between compositionstart and compositionend (an IME is open). Writing el.value then breaks the IME.
   let inComposition = false;
+  // The `@` completion list. It takes its keys before the send and the cancel below.
+  const completion = createRefCompletion(() => area, props.refs);
 
   // Keep the draft within MAX_MESSAGE_BYTES bytes. The browser counts UTF-16 units, so this clamps.
   // It does nothing during an IME composition; compositionend clamps the final text.
@@ -61,6 +67,8 @@ export function Composer(props: ComposerProps) {
     // keyCode 229 is the IME key of a composition, also when a browser does not set isComposing.
     // A key press during a composition is never a send and never a cancel.
     if (event.isComposing || event.keyCode === 229) return;
+    // An open completion list uses Escape, Enter, Tab and the arrows first. Its Escape never cancels a turn.
+    if (completion.key(event)) return;
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       void submit();
@@ -97,9 +105,22 @@ export function Composer(props: ComposerProps) {
         readOnly={busy() || props.locked === true}
         aria-busy={busy()}
         aria-describedby="draft-help"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={completion.listed()}
+        aria-controls={completion.listed() ? LIST_ID : undefined}
+        aria-activedescendant={completion.activeId()}
         class={`w-full resize-y rounded border px-2 py-1 font-mono text-sm ${FOCUS}`}
         ref={(el) => (area = el)}
-        onInput={(event) => clampDraft(event.currentTarget)}
+        onInput={(event) => {
+          clampDraft(event.currentTarget);
+          if (!inComposition) completion.sync();
+        }}
+        onClick={() => completion.sync()}
+        onKeyUp={(event) => {
+          if (event.key === "ArrowLeft" || event.key === "ArrowRight") completion.sync();
+        }}
+        onBlur={() => completion.close()}
         onCompositionStart={() => (inComposition = true)}
         onCompositionEnd={(event) => {
           inComposition = false;
@@ -107,8 +128,9 @@ export function Composer(props: ComposerProps) {
         }}
         onKeyDown={onKeyDown}
       />
+      <RefMenu completion={completion} />
       <p id="draft-help" class="text-sm opacity-75">
-        Enter sends. Shift+Enter adds a line. Escape cancels a running turn. Start with / for a command.
+        Enter sends. Shift+Enter adds a line. Escape cancels a running turn. Start with / for a command. Type @ to reference a session.
       </p>
       <div class="flex gap-2">
         <button
