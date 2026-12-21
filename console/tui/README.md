@@ -81,6 +81,15 @@ An unknown command keeps its text in the draft. The notice does not repeat the t
 
 The commands come from the shared registry in `console/client-core/src/commands.ts` (card 21.20b). The web console lists the same commands in its palette (Ctrl+K).
 
+## Session references (@)
+
+- Type `@` in the draft to open the session menu. Up to 8 sessions are listed. Type after `@` to filter by title or preview.
+- Up, Down, Home and End move the marker. Enter or Tab inserts `@run:<id>` for the marked session, and closes the menu.
+- Escape closes the menu and keeps the draft. A running turn keeps running on the first Escape.
+- The menu lists the sessions of the shown tab. The list loads once when the menu opens with no session loaded.
+- A turn with refs shows a chip such as `@run:<first 8 characters>#2` and the server's line under the user text.
+- A refused turn (`bad_ref`) keeps the draft. `@finding:` refs are not supported.
+
 ## Keys
 
 - Enter sends the draft, or presses the focused button.

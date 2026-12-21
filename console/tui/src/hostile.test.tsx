@@ -247,3 +247,35 @@ test("hostile titles in the tab bar reach the screen as printable ASCII", async 
     await setup.dispose();
   }
 });
+
+// The `@` menu and the ref chips (card 21.20f, slice S3): a hostile session title in the menu and a hostile ref line
+// in the timeline reach the screen as printable ASCII.
+test("hostile session titles in the @ menu and hostile ref lines in the timeline reach the screen as printable ASCII", async () => {
+  const session = { running: false, send: async () => {}, cancel: async () => {}, setModel: () => {} };
+  const store = createConsoleStore();
+  const setup = await testRender(
+    () => <App session={session as ConsoleSession} store={store} api={{} as Api} onQuit={() => {}} />,
+    { width: 160, height: 80, exitOnCtrlC: false },
+  );
+  try {
+    const ref = "b".repeat(32);
+    store.dispatch({
+      type: "sessions/loaded",
+      sessions: [{ session_id: "a".repeat(32), title: HOSTILE, preview: HOSTILE, turns: 1, model: "fake", busy: false, created: 1 }],
+    });
+    store.dispatch({ type: "turn/submitted", turn: 1, text: "look", refs: [{ ref: `${ref}#1`, line: HOSTILE }] });
+    await setup.mockInput.typeText("@");
+    await setup.renderOnce();
+
+    const texts = textNodes(setup.renderer.root).map(textOf);
+    for (const text of texts) {
+      expect(text).toMatch(PRINTABLE);
+    }
+    const frame = setup.captureCharFrame();
+    expect(frame).not.toMatch(FORBIDDEN);
+    expect(frame).toContain("?");
+    expect(frame).toContain("@run:bbbbbbbb#1");
+  } finally {
+    await setup.dispose();
+  }
+});

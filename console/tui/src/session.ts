@@ -180,7 +180,8 @@ export function createConsoleSession(options: SessionOptions): ConsoleSession {
       const turn = await api.createTurn(sessionId, text, model);
       accepted = true;
       activeTurn = { sessionId, turn: turn.turn };
-      store.dispatch({ type: "turn/submitted", turn: turn.turn, text, sessionId });
+      // The refs are the ones the server accepted with the turn. They show as chips under the user text (card 21.20f).
+      store.dispatch({ type: "turn/submitted", turn: turn.turn, text, sessionId, refs: turn.refs });
       onAccept?.();
       mayRun = await follow(sessionId, turn.turn);
     } catch (error) {
