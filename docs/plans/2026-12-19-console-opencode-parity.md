@@ -126,6 +126,23 @@ Owner: "Code is ours and ideas are ours." We take ideas, not code.
 - We may read OpenCode for behaviour, and use it to test ours: compare behaviour, never import
   its code.
 - Each step PR records "idea source" (the public docs page) and "our code" (our files).
+
+### Idea source (owner, 2026-12-21)
+
+The idea source for every console feature in this plan is OpenCode (GitHub repository
+`github.com/anomalyco/opencode` and its public documentation). It is the only repository the owner
+named as the reference for features. The code and the write-up stay ours. Owner direction, 2026-12-21:
+"add all the features it holds, then fine-tune it for the Cerberus Incident Investigator."
+
+- Each step PR names OpenCode as the idea source and states that the code is ours. The earlier PR bodies
+  that say "no outside project code" or "a public URL is still to be added" mean this source; this
+  section is the record.
+- "All the features" does not lift a gate. Functions that conflict with an accepted ADR (shell, file
+  edit or write, plugins and custom tools, client-side MCP, more than one provider, a rules file or user
+  agents, hosted share) stay behind the scope switch of ADR 0043 D3 and each needs its own decision record
+  (ADR 0043 D3 and D6). The model gate of ADR 0039 D8, as amended by ADR 0041 D6, also holds.
+- Order: build the ungated features (fake model, no spend), then fine-tune for the incident investigator
+  (the `cerberus` scope is the default).
 - Where a license does not allow reuse, ideas only, as above.
 
 ## 6. Proposed steps
