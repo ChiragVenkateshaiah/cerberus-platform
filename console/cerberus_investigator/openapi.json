@@ -176,6 +176,30 @@
         "title": "Error",
         "type": "object"
       },
+      "EvidenceRef": {
+        "additionalProperties": false,
+        "description": "One evidence ref of a user message: its label and the line the server built (21.20f).",
+        "properties": {
+          "line": {
+            "description": "One line, masked and escaped.",
+            "maxLength": 200,
+            "title": "Line",
+            "type": "string"
+          },
+          "ref": {
+            "description": "A session id, with `#n` for one step.",
+            "pattern": "^[0-9a-f]{32}(#[1-9][0-9]{0,2})?$",
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "line"
+        ],
+        "title": "EvidenceRef",
+        "type": "object"
+      },
       "HistoryAssistant": {
         "additionalProperties": false,
         "properties": {
@@ -413,6 +437,14 @@
             "const": "user",
             "title": "Kind",
             "type": "string"
+          },
+          "refs": {
+            "description": "The refs sent; at most 3. Not required (additive).",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "title": "Refs",
+            "type": "array"
           },
           "text": {
             "title": "Text",
@@ -869,6 +901,14 @@
             "const": true,
             "title": "Ok",
             "type": "boolean"
+          },
+          "refs": {
+            "description": "The refs sent; at most 3. Not required (additive).",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "title": "Refs",
+            "type": "array"
           },
           "turn": {
             "title": "Turn",
@@ -1946,6 +1986,16 @@
               }
             },
             "description": "Not application/json."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An evidence reference could not be resolved. Nothing was sent."
           },
           "503": {
             "content": {

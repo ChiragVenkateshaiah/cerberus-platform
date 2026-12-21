@@ -16,6 +16,8 @@ Token counts are estimates. CHARS_PER_TOKEN is an assumption (ADR 0039, U), not 
 import json
 import math
 
+from cerberus_console import sanitize
+from cerberus_investigator import refs
 from cerberus_live_check.redact import redact
 
 CHARS_PER_TOKEN = 2.5  # assumed (ADR 0039 U); a returned usage count replaces it in step 21.11f
@@ -60,6 +62,30 @@ def wrap(call_id: str, text: str) -> str:
     return f"{OPEN}{call_id}>>\n{text}\n{CLOSE}"
 
 
+def ref_line(line) -> str:
+    """A stored ref line, read again at render time: cleaned, masked, escaped and cut (21.20f).
+
+    The session file may be planted, so the server's own check is not trusted here.
+    """
+    text = line if isinstance(line, str) else ""
+    clean = mask(sanitize.clean_str(text, cap=len(text) * 2 + 8))
+    return escape(clean)[: refs.LINE_CHARS]
+
+
+def _with_refs(text: str, evidence) -> str:
+    """The user text, then one `ref` block per stored line. Only this function makes those blocks.
+
+    The blocks are added after `_defuse`, so no text of the user can forge one.
+    """
+    lines = (
+        [r.get("line") for r in evidence if isinstance(r, dict)]
+        if isinstance(evidence, list)
+        else []
+    )
+    blocks = [wrap(f"ref{i}", ref_line(line)) for i, line in enumerate(lines[: refs.MAX_REFS], 1)]
+    return "\n".join([text, *blocks]) if blocks else text
+
+
 def size(system: str, messages: list[dict], tools: list[dict] = ()) -> int:
     """Estimated input tokens of one model call: system prompt, tool schemas and messages."""
     return tokens(system + json.dumps([list(tools), messages], ensure_ascii=True))
@@ -70,8 +96,13 @@ def _render(messages: list[dict]) -> list[dict]:
     for m in messages:
         text = mask(m.get("text", "")) if "text" in m else None
         if text is not None:
-            text = wrap(m.get("id", ""), text) if m.get("role") == "tool" else _defuse(text)
-            m = {**m, "text": text}
+            if m.get("role") == "tool":
+                text = wrap(m.get("id", ""), text)
+            else:
+                text = _defuse(text)
+                if m.get("role") == "user":
+                    text = _with_refs(text, m.get("refs"))
+            m = {k: v for k, v in {**m, "text": text}.items() if k != "refs"}
         if m.get("tool_calls"):
             calls = [
                 {**c, "arguments": {_defuse(k): _defuse(v) for k, v in c["arguments"].items()}}

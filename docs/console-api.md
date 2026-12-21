@@ -25,7 +25,7 @@ The token is read from a file on the owner's machine (ADR 0039 D3). A client doe
 | GET | `/api/inv/sessions/{session_id}/events` | `streamEvents` | The event stream of one session. | 200, 400, 401, 403, 404, 409 |
 | GET | `/api/inv/sessions/{session_id}/history` | `getHistory` | One stored session: its masked turns, a bounded page at a time. | 200, 400, 401, 403, 404 |
 | GET | `/api/inv/sessions/{session_id}/run` | `getRun` | One stored session as a timeline: each model call and tool call, with status and stop reason. Aggregates only; no tool output. | 200, 400, 401, 403, 404 |
-| POST | `/api/inv/sessions/{session_id}/turns` | `createTurn` | Send one message. The answer arrives on the event stream. | 202, 400, 401, 403, 404, 409, 413, 415, 503 |
+| POST | `/api/inv/sessions/{session_id}/turns` | `createTurn` | Send one message. The answer arrives on the event stream. | 202, 400, 401, 403, 404, 409, 413, 415, 422, 503 |
 
 ## `awsView`
 
@@ -204,6 +204,7 @@ Responses:
 - 409: Turn running or session ended.
 - 413: Too large.
 - 415: Not application/json.
+- 422: An evidence reference could not be resolved. Nothing was sent.
 - 503: Not available.
 
 ## Event stream
@@ -281,6 +282,15 @@ A POST with no fields. The body must still be JSON: `{}`.
 | `ok` | `false` | yes |  |
 | `text` | string | yes |  |
 
+### `EvidenceRef`
+
+One evidence ref of a user message: its label and the line the server built (21.20f).
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `line` | string, at most 200 characters | yes | One line, masked and escaped. |
+| `ref` | string, matches `^[0-9a-f]{32}(#[1-9][0-9]{0,2})?$` | yes | A session id, with `#n` for one step. |
+
 ### `HistoryAssistant`
 
 | Field | Type | Required | Description |
@@ -346,6 +356,7 @@ One page of a stored session. Text is masked; `items` is set in `document()`.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `kind` | `"user"` | yes |  |
+| `refs` | array of `EvidenceRef` | no | The refs sent; at most 3. Not required (additive). |
 | `text` | string | yes |  |
 | `turn` | integer | yes |  |
 
@@ -467,6 +478,7 @@ The timeline of one stored session (step 21.20n). Aggregates only; no tool text.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `ok` | `true` | yes |  |
+| `refs` | array of `EvidenceRef` | no | The refs sent; at most 3. Not required (additive). |
 | `turn` | integer | yes |  |
 
 ### `TurnDone`
