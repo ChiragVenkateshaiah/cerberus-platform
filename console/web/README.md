@@ -102,6 +102,22 @@ here, with the reason. The web has no DOM test library, so component tests are P
 - The web console uses the default keys only. It reads no settings file.
 - Ctrl+K (Cmd+K on Mac) opens the command palette. F1 shows the keys in the footer notice. Both work from the composer.
 - The other default chords (Ctrl+O, Ctrl+G, Ctrl+X, Ctrl+E, Ctrl+Y) are not bound on the web. The composer keeps its own keys, so Ctrl+X cuts text and Ctrl+Y redoes, and the browser find keys keep working.
+- The tab chords (Alt+T, Alt+W, Alt+N, Alt+P and Alt+1 to Alt+8) are bound. See Tabs below.
+
+## Tabs (21.20k, slice C)
+
+- Up to 8 tabs are open (`MAX_TABS`). A ninth open shows "Tab limit reached (8)". Each tab has its own store and session.
+- Up to 3 turns run at once over all tabs (`MAX_RUNNING`). A fourth send shows "Too many turns are running. Wait for one to end." and keeps the text in the composer.
+- The tab bar is a tablist. Left and Right move the focus along the tabs, and wrap. Home and End move it to the first and the last tab. Enter or Space shows a tab.
+- The close buttons sit in a group after the tab list. A button inside a tablist fails the axe check aria-required-children.
+- A background tab shows its status as text: [run], [err] or [done].
+- The chords are the web defaults only: Alt+T new tab, Alt+W close tab, Alt+N next tab, Alt+P previous tab, and Alt+1 to Alt+8 show tab 1 to tab 8. A chord needs Alt and no Ctrl or Meta. No chord works while a dialog or a panel is open. Alt+digit matches the digit key code.
+- The commands are /tab new, /tab close, /tab <n> and /tabs. /tabs moves the focus to the shown tab in the bar. It does not open a list, as the terminal client does.
+- Closing a running tab asks first. No is the default, and Escape is No. Yes cancels the turn and closes the tab. A tab that does not run closes at once.
+- Opening a stored session that a tab already holds selects that tab. Any other stored session opens in a new tab, so a turn that runs in another tab is not refused.
+- The view of the shown tab is made again on each switch. The text in the composer is not kept when the tab changes.
+- The tab set is made in `src/chat-state.ts` after Connect, because the API client exists only after Connect. `src/main.tsx` is unchanged.
+- The bundle is 80.82 KB gzip against the 81.0 KB budget. The budget is not raised.
 
 ## Command palette: Ctrl+K (21.20b)
 

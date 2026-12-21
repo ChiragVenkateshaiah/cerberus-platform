@@ -365,3 +365,32 @@ test("hostile step names in the compare view stay text, with no markup", async (
   expect(first).not.toContain(RLO);
   await expect(dialog.locator("img")).toHaveCount(0);
 });
+
+// Card 21.20k. A tab label is the first message of its tab, so a hostile message shows in the tab bar as text.
+test("a hostile first message stays text in the tab label, and makes no markup", async ({ page }) => {
+  const dialogs: string[] = [];
+  page.on("dialog", (d) => {
+    dialogs.push(d.message());
+    void d.dismiss();
+  });
+  await serveHostile(page);
+  await page.goto("/#/investigator");
+  await expect(page.getByRole("heading", { name: "Connect" })).toBeVisible();
+  const input = page.getByLabel("Access token");
+  await input.fill("0".repeat(64));
+  await input.press("Enter");
+
+  const draft = page.getByLabel("Message", { exact: true });
+  await expect(draft).toBeFocused();
+  await draft.pressSequentially(`<img src=x onerror="window.__pwned=1">`);
+  await draft.press("Enter");
+  // The label is cut to 16 characters, so the first part of the message is the label.
+  await expect(page.getByRole("tab", { name: /<img src=x onerr/ })).toHaveCount(1);
+  const dom = await page.evaluate(() => ({
+    images: document.querySelectorAll("img").length,
+    inTabs: document.querySelectorAll('[role="tablist"] img, [role="tablist"] script').length,
+    pwned: (window as unknown as { __pwned?: number }).__pwned === undefined,
+  }));
+  expect(dom).toEqual({ images: 0, inTabs: 0, pwned: true });
+  expect(dialogs).toEqual([]);
+});

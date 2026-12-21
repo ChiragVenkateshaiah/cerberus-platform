@@ -2,10 +2,10 @@
 // form, so no default GET submit can put the token in the URL. Enter in the input connects.
 // The input is cleared when the request starts. The token lives only in the API client.
 import { createSignal, Show } from "solid-js";
-import { ChatView } from "./app";
 import { type ChatState, createChatState } from "./chat-state";
 import { connectWith, originOf, ORIGIN_REFUSED } from "./connect-logic";
 import { SafeText } from "./safe";
+import { TabScreen } from "./tabs";
 
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
@@ -54,7 +54,7 @@ export function ConnectView() {
 
   // After Connect the chat screen replaces this view. The chat is read from the plain variable, not a signal.
   return (
-    <Show when={!connected()} fallback={chat ? <ChatView chat={chat} /> : null}>
+    <Show when={!connected()} fallback={chat ? <TabScreen chat={chat} /> : null}>
       <div class="mx-auto max-w-xl p-6">
         <h1 class="text-2xl font-semibold">Cerberus Console</h1>
         <div class="mt-4 flex flex-col gap-3">
