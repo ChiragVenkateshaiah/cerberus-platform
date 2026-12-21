@@ -81,6 +81,38 @@
         "title": "CancelRequest",
         "type": "object"
       },
+      "CompactionEvent": {
+        "additionalProperties": false,
+        "description": "Sent before a model call that drops older tool outputs to fit the input (ADR 0039 D4).",
+        "properties": {
+          "dropped": {
+            "description": "Outputs of finished turns replaced by a marker. At least 1.",
+            "title": "Dropped",
+            "type": "integer"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          },
+          "type": {
+            "const": "compaction",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "turn",
+          "type",
+          "dropped"
+        ],
+        "title": "CompactionEvent",
+        "type": "object"
+      },
       "ContextEvent": {
         "additionalProperties": false,
         "description": "Sent before each model call. The count is an estimate (ADR 0039 D4), not a billed usage.",
@@ -434,6 +466,13 @@
       "Model": {
         "additionalProperties": false,
         "properties": {
+          "cost": {
+            "default": "",
+            "description": "The model cost as the adapter states it. Empty when no cost is stated. No amount is computed here.",
+            "maxLength": 64,
+            "title": "Cost",
+            "type": "string"
+          },
           "eval_status": {
             "title": "Eval Status",
             "type": "string"
@@ -1576,6 +1615,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ContextEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CompactionEvent"
                     },
                     {
                       "$ref": "#/components/schemas/ToolCallEvent"

@@ -311,3 +311,15 @@ test("the store path without a clock gives a non-negative whole time", () => {
   expect(Number.isInteger(ms)).toBe(true);
   expect(ms as number).toBeGreaterThanOrEqual(0);
 });
+
+test("a compaction event adds one marker line and changes no count", () => {
+  const state = run([
+    { type: "session/created", id: SID, model: "fake" },
+    { type: "stream/event", sessionId: SID, event: event({ seq: 101, turn: 1, type: "turn_started", model: "fake" }) },
+    { type: "stream/event", sessionId: SID, event: event({ seq: 102, turn: 1, type: "compaction", dropped: 2 }) },
+    { type: "stream/event", sessionId: SID, event: event({ seq: 102, turn: 1, type: "compaction", dropped: 2 }) },
+  ]);
+  expect(state.timeline.map((t) => t.kind)).toEqual(["started", "compaction"]);
+  expect(state.timeline[1].text).toBe("context compacted: 2 older outputs dropped");
+  expect(state.context).toEqual(initialState().context);
+});

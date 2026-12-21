@@ -28,6 +28,7 @@ class ModelAdapter(Protocol):
     id: str
     label: str
     eval_status: str
+    cost: str  # the cost as the adapter states it, shown as text; "" when none is stated
     serial: bool  # True: one turn in flight on the whole server (S4); the fake adapter is False
 
     def complete(
@@ -51,6 +52,7 @@ class FakeAdapter:
     id = "fake"
     label = "Fake model (scripted, no cost)"
     eval_status = "not-a-model"
+    cost = "none (fake model)"  # the fake model costs nothing; no ledger or price is involved
     serial = False  # sessions on the fake model may run in parallel (owner decision 2026-12-20)
 
     def __init__(self, script: Sequence[ModelTurn] = DEFAULT_SCRIPT):

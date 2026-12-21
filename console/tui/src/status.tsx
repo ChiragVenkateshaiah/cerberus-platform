@@ -1,6 +1,6 @@
 // The footer and the right panel. Both read the store state and show it through SafeText. The
 // token numbers are estimates from the server (ADR 0039 D4).
-import type { ConsoleState } from "console-client-core";
+import { callMeterText, costMeterText, tokenMeterText, type ConsoleState } from "console-client-core";
 import { SafeText } from "./safe";
 import { modelOf } from "./model-of";
 import { ACCENT, DIM, ERROR, TEXT } from "./colors";
@@ -10,9 +10,7 @@ export const MAX_MODEL_CALLS = 12;
 export const SIDE_PANEL_COLUMNS = 44;
 
 function tokensText(state: ConsoleState): string {
-  const used = state.context.lastInputTokens ?? "-";
-  const limit = state.context.limitTokens ?? "-";
-  return `${used} of ${limit} tokens (estimate)`;
+  return tokenMeterText(state.context.lastInputTokens, state.context.limitTokens);
 }
 
 /** The label of the model, else its raw id, else "none". */
@@ -33,7 +31,8 @@ export function Footer(props: { state: ConsoleState }) {
       `model: ${modelLabel(s)}`,
       `eval_status: ${evalStatusOf(s)}`,
       tokensText(s),
-      `model calls ${s.context.modelCalls} of ${MAX_MODEL_CALLS}`,
+      callMeterText(s.context.modelCalls, MAX_MODEL_CALLS),
+      costMeterText(modelOf(s)?.cost),
     ].join(" | ");
   };
   const lastError = () => props.state.errors.at(-1)?.text ?? "";
@@ -51,6 +50,7 @@ export function SidePanel(props: { state: ConsoleState }) {
       <SafeText value="CONTEXT" fg={ACCENT} />
       <SafeText value={`tokens: ${tokensText(props.state)}`} fg={TEXT} />
       <SafeText value={`model calls: ${props.state.context.modelCalls} of ${MAX_MODEL_CALLS}`} fg={TEXT} />
+      <SafeText value={costMeterText(modelOf(props.state)?.cost)} fg={TEXT} />
       <SafeText value={`session id: ${props.state.session.id ?? "none"}`} fg={TEXT} />
     </box>
   );
