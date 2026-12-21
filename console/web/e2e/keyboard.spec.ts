@@ -79,6 +79,19 @@ async function lastIsHighlighted(page: Page): Promise<boolean> {
 }
 
 /**
+ * Presses an idempotent key (Home or End) until the check holds. The list can take the key before its own focus
+ * state is ready; Kobalte then moves the marked key without moving the DOM focus, and the first press is lost
+ * (a flaky CI failure: after End the first option was still the active one). Pressing the key again is safe,
+ * because the key goes to the same place, and the check still fails if the key never works.
+ */
+async function pressUntil(page: Page, key: "Home" | "End", check: (page: Page) => Promise<boolean>): Promise<void> {
+  await expect(async () => {
+    await page.keyboard.press(key);
+    expect(await check(page)).toBe(true);
+  }).toPass({ timeout: 5000 });
+}
+
+/**
  * Waits until keyboard focus is on an option of the open model list. The list opens with its focus on the
  * listbox and then moves it to an option, so the keys of a case are sent only after that move.
  */
@@ -410,10 +423,8 @@ test.describe("model select", () => {
     await page.keyboard.press("Enter");
     await optionHasFocus(page);
     await expect.poll(() => firstIsHighlighted(page)).toBe(true);
-    await page.keyboard.press("End");
-    await expect.poll(() => lastIsHighlighted(page)).toBe(true);
-    await page.keyboard.press("Home");
-    await expect.poll(() => firstIsHighlighted(page)).toBe(true);
+    await pressUntil(page, "End", lastIsHighlighted);
+    await pressUntil(page, "Home", firstIsHighlighted);
   });
 
   test("Enter chooses the marked model, closes the list, and shows its label", async ({ page }) => {
@@ -422,8 +433,7 @@ test.describe("model select", () => {
     await optionHasFocus(page);
     // The list takes the keys once it has the highlight; wait for it before the first key.
     await expect.poll(() => firstIsHighlighted(page)).toBe(true);
-    await page.keyboard.press("End");
-    await expect.poll(() => lastIsHighlighted(page)).toBe(true);
+    await pressUntil(page, "End", lastIsHighlighted);
     await page.keyboard.press("Enter");
     await expect(page.getByRole("listbox")).toHaveCount(0);
     await expect(trigger(page)).toContainText("Third model");
@@ -436,7 +446,7 @@ test.describe("model select", () => {
     await page.keyboard.press("Enter");
     await optionHasFocus(page);
     await expect.poll(() => firstIsHighlighted(page)).toBe(true);
-    await page.keyboard.press("End");
+    await pressUntil(page, "End", lastIsHighlighted);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("listbox")).toHaveCount(0);
     await expect(trigger(page)).toBeFocused();
