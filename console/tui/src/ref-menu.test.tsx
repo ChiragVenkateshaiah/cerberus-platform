@@ -186,15 +186,55 @@ test("typing after @ filters the rows by the title", async () => {
   }
 });
 
-test("a filter with no match shows the no-match text, and Enter inserts nothing", async () => {
+test("a filter with no match shows the no-match text, and Enter sends the draft", async () => {
   const { setup, session } = await mount(fakeApi([]), { sessions: THREE });
   try {
     await setup.mockInput.typeText("@zzz");
     expect(await frameOf(setup)).toContain(REF_NO_MATCH_TEXT);
     setup.mockInput.pressEnter();
+    await frameOf(setup);
+    expect(session.sent).toEqual(["@zzz"]);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("hi @team with no match: Enter sends the draft, the menu takes no key", async () => {
+  const { setup, session } = await mount(fakeApi([]), { sessions: THREE });
+  try {
+    await setup.mockInput.typeText("hi @team");
+    expect(await frameOf(setup)).toContain(REF_NO_MATCH_TEXT);
+    setup.mockInput.pressEnter();
+    await frameOf(setup);
+    expect(session.sent).toEqual(["hi @team"]);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a full ref typed by hand with no match: Enter sends it unchanged", async () => {
+  const { setup, session } = await mount(fakeApi([]), { sessions: THREE });
+  try {
+    await setup.mockInput.typeText(`see @run:${sid(9)}`);
+    setup.mockInput.pressEnter();
+    await frameOf(setup);
+    expect(session.sent).toEqual([`see @run:${sid(9)}`]);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a complete ref does not open the menu, so a session titled with that id is not swapped in", async () => {
+  // Session 1 has the id of session 7 in its title. Typing the ref of session 7 must not offer session 1.
+  const titled = [listed(1, `check @run:${sid(7)}`)];
+  const { setup, session } = await mount(fakeApi([]), { sessions: titled });
+  try {
+    await setup.mockInput.typeText(`see @run:${sid(7)}`);
     const frame = await frameOf(setup);
-    expect(frame).toContain("> @zzz|");
-    expect(session.sent).toEqual([]);
+    expect(frame).not.toContain("check @run:");
+    setup.mockInput.pressEnter();
+    await frameOf(setup);
+    expect(session.sent).toEqual([`see @run:${sid(7)}`]);
   } finally {
     await setup.dispose();
   }

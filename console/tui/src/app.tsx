@@ -423,9 +423,9 @@ export function App(props: AppProps) {
     else if (name === "home") setRefMark(0);
     else if (name === "end") setRefMark(last);
     else if (name === "return" || name === "kpenter" || name === "tab") {
-      // With no row, the key takes no action. It does not send the draft either.
+      // With no row, the menu takes no key: Enter falls through and sends the draft, as the web client does.
       const row = rows[at];
-      if (row === undefined) return true;
+      if (row === undefined) return false;
       const done = completeRef(draft(), cursor(), row.id);
       // The insert is refused when the text would pass the message limit. The menu stays open.
       if (done === null) return true;
