@@ -21,7 +21,10 @@ import {
   type Api,
   type AwsView,
   type CommandSpec,
+  type CompareResult,
+  compareRuns,
   type ConsoleState,
+  replyMismatch,
   type HistoryPage,
   type Model,
   type RunView,
@@ -162,6 +165,23 @@ export function createCommands(deps: CommandDeps) {
       failed(error);
       return null;
     }
+  }
+
+  /**
+   * The compare of two runs (card 21.20j). Two GETs, left then right, and no other call. A failed read or a reply
+   * for another session shows its text in the footer and gives null. Otherwise the result is returned.
+   */
+  async function loadCompare(leftId: string, rightId: string): Promise<CompareResult | null> {
+    const left = await loadRun(leftId);
+    if (left === null) return null;
+    const right = await loadRun(rightId);
+    if (right === null) return null;
+    const mismatch = replyMismatch(leftId, left) ?? replyMismatch(rightId, right);
+    if (mismatch !== null) {
+      notice(mismatch);
+      return null;
+    }
+    return compareRuns(left, right);
   }
 
   /** --last: open the newest session. With none, or on a failed call, the notice shows and no session opens. */
@@ -345,6 +365,7 @@ export function createCommands(deps: CommandDeps) {
     notice,
     loadSessions,
     loadRun,
+    loadCompare,
     resumeLast,
     openSession,
     loadMore,

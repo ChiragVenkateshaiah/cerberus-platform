@@ -3,13 +3,14 @@
 import { createEffect, createSignal, Match, on, Show, Switch, type Accessor } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { clean, createTabSet, DEFAULT_KEYMAP, matchAction, MAX_MESSAGE_BYTES, slashArgument, toolHeader, toolPairs, type Api, type KeyAction, type Keymap, type RunView, type SessionSummary, type TabSet, type TimelineEntry } from "console-client-core";
+import { clean, createTabSet, DEFAULT_KEYMAP, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, slashArgument, toolHeader, toolPairs, type Api, type CompareResult, type KeyAction, type Keymap, type RunView, type SessionSummary, type TabSet, type TimelineEntry } from "console-client-core";
 import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { Timeline } from "./timeline";
 import { Footer, SidePanel } from "./status";
 import { SessionsPanel } from "./sessions-panel";
 import { RunPanel } from "./run-panel";
+import { ComparePanel } from "./compare-panel";
 import { TabsBar, tabRow } from "./tabs-bar";
 import type { ConsoleSession, ConsoleStore } from "./session";
 import {
@@ -55,7 +56,7 @@ export const NO_SUCH_TAB_TEXT = "No tab has that number.";
 export const CLOSE_TAB_BODY = "The turn in this tab is running. Closing the tab cancels it.";
 
 /** The menus and dialogs. Only one is open at a time. */
-type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "status" | "aws" | "run" | "tabs" | "closeTab";
+type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "status" | "aws" | "run" | "compare" | "tabs" | "closeTab";
 
 export interface AppProps {
   session: ConsoleSession;
@@ -216,6 +217,22 @@ export function App(props: AppProps) {
     setPanel("run");
   }
 
+  // The result of the last /compare (card 21.20j). It is read once when the panel opens, as the run is.
+  const [compare, setCompare] = createSignal<CompareResult | null>(null);
+
+  /** Parse "/compare <id> [id]", fetch both runs, then show the compare. A bad line shows its notice and fetches nothing. */
+  async function openCompare(text: string): Promise<void> {
+    const parsed = parseCompareArgs(text, props.store.state.session.id);
+    if (parsed.kind === "notice") {
+      commands.notice(parsed.text);
+      return;
+    }
+    const result = await commands.loadCompare(parsed.left, parsed.right);
+    if (result === null || panel() !== null) return;
+    setCompare(result);
+    setPanel("compare");
+  }
+
   /** Show a new empty tab. A refused tab shows the notice of the limit in the shown tab. */
   function openTab(): void {
     const refused = tabs.open();
@@ -254,7 +271,7 @@ export function App(props: AppProps) {
     else runCommand(action === "palette" ? "" : action);
   }
 
-  /** Run one slash command by its name. "" (a lone "/") opens the command menu. */
+  /** Run one slash command by its name. "" (a lone "/") opens the command menu. The argument is the text after the name. */
   function runCommand(name: string, argument = ""): void {
     if (name === "") {
       setPanel("slash");
@@ -278,6 +295,9 @@ export function App(props: AppProps) {
         return;
       case "run":
         void openRun();
+        return;
+      case "compare":
+        void openCompare(argument === "" ? "/compare" : `/compare ${argument}`);
         return;
       case "new":
         props.store.dispatch({ type: "session/cleared" });
@@ -459,6 +479,9 @@ export function App(props: AppProps) {
           </Match>
           <Match when={panel() === "run"}>
             <Show when={run()}>{(view: Accessor<RunView>) => <RunPanel view={view()} onClose={closePanel} />}</Show>
+          </Match>
+          <Match when={panel() === "compare"}>
+            <Show when={compare()}>{(result: Accessor<CompareResult>) => <ComparePanel result={result()} onClose={closePanel} />}</Show>
           </Match>
           <Match when={panel() === "history"}>
             <List

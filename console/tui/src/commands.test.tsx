@@ -1589,6 +1589,7 @@ describe("registry", () => {
       "/export  save this session as text",
       "/retry  send the last turn again",
       "/run  steps of this session, read only",
+      "/compare <id> [id]  compare the steps of two runs, read only",
       "/tab new|close|<n>  open a new tab, close this tab, or show tab n",
       "/tabs  list the open tabs and choose one",
       "/theme <name>  choose the colour theme, dark or light",

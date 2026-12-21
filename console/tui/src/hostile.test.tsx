@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { testRender } from "@opentui/solid";
 import { TextRenderable, type Renderable } from "@opentui/core";
-import { createConsoleStore, createTabSet, type Api, type RunView } from "console-client-core";
+import { createConsoleStore, createTabSet, type Api, type RunStep, type RunView } from "console-client-core";
 import { App } from "./app";
 import type { ConsoleSession } from "./session";
 
@@ -167,6 +167,52 @@ test("hostile step names in the run panel reach the screen as printable ASCII, a
     expect(frame).not.toMatch(FORBIDDEN);
     expect(frame).toContain("5 ms");
     expect(frame).toContain("no timing");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("hostile step names in the compare panel reach the screen as printable ASCII", async () => {
+  const session = { running: false, send: async () => {}, cancel: async () => {}, setModel: () => {} };
+  const store = createConsoleStore();
+  const left = "f".repeat(32);
+  const right = "0".repeat(32);
+  const step = (name: string): RunStep => ({
+    kind: "tool_call",
+    turn: 1,
+    name,
+    status: "ok",
+    stop_reason: "none",
+    tokens_in: 1,
+    tokens_out: 0,
+    timed: false,
+    duration_ms: 0,
+  });
+  const runs: Record<string, RunView> = {
+    [left]: { ok: true, session_id: left, model: "fake-model", created: 1, busy: false, turns: 1, total: 1, truncated: false, cost: "none", steps: [step(HOSTILE)] },
+    [right]: { ok: true, session_id: right, model: "fake-model", created: 1, busy: false, turns: 1, total: 1, truncated: false, cost: "none", steps: [step("other " + HOSTILE)] },
+  };
+  const api = { getRun: async (id: string) => runs[id] } as unknown as Api;
+  const setup = await testRender(
+    () => <App session={session as ConsoleSession} store={store} api={api} onQuit={() => {}} />,
+    { width: 160, height: 80, exitOnCtrlC: false },
+  );
+  try {
+    store.dispatch({ type: "session/created", id: left, model: "fake-model" });
+    await setup.mockInput.typeText(`/compare ${right}`);
+    setup.mockInput.pressEnter();
+    await setup.renderOnce();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await setup.renderOnce();
+
+    const texts = textNodes(setup.renderer.root).map(textOf);
+    for (const text of texts) {
+      expect(text).toMatch(PRINTABLE);
+    }
+    const frame = setup.captureCharFrame();
+    expect(frame).not.toMatch(FORBIDDEN);
+    expect(frame).toContain("Differences found.");
+    expect(frame).toContain("1 name ");
   } finally {
     await setup.dispose();
   }
