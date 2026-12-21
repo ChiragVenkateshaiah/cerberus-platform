@@ -127,7 +127,9 @@ def _run(store, session_id, turn, adapter, registry, emit, cancelled) -> dict:
             r.get("id") for r in records if r.get("t") == "tool_result" and r.get("turn") == turn
         }
         try:
-            model_input = context.fit(PROMPT, history(records, turn), current, tools)
+            model_input, dropped = context.fit_counted(
+                PROMPT, history(records, turn), current, tools
+            )
         except context.ContextLimit:
             return _failed("context_limit")
         if cancelled():
@@ -147,6 +149,9 @@ def _run(store, session_id, turn, adapter, registry, emit, cancelled) -> dict:
             },
         )
         calls_this_turn += 1
+        if dropped:
+            # Sent before the estimate: older outputs were dropped to fit this call (ADR 0039 D4).
+            emit({"type": "compaction", "dropped": dropped})
         emit(
             {
                 "type": "context",

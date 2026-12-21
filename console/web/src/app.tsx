@@ -33,10 +33,11 @@ import { SessionsPanel } from "./sessions";
 import { Banner, StatusBar } from "./status";
 import { createToolView } from "./tool-view";
 import { Timeline } from "./timeline";
+import { focusShownTab, jumpNumber, jumpTo, runTabChord, runTabCommand } from "./tabs-logic";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
 // The actions the web answers to a chord (card 21.20i, review F1). The other actions have no web chord.
-const WEB_ACTIONS: readonly KeyAction[] = ["palette", "help"];
+const WEB_ACTIONS: readonly KeyAction[] = ["palette", "help", "tabNew", "tabClose", "tabNext", "tabPrev"];
 const BUTTON = `rounded border px-3 py-1 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
 
 /** A confirm the screen shows: the delete of one session, or the live status read (asked every time). */
@@ -69,7 +70,7 @@ export function ChatView(props: { chat: ChatState }) {
   let composer: ComposerHandle | undefined;
 
   // True while any layer is open. The composer is then read-only, so typing and paste do not reach it.
-  const layerOpen = () => confirm() !== null || sessionsOpen() || view() !== null || run() !== null || compare() !== null || paletteOpen();
+  const layerOpen = () => confirm() !== null || props.chat.closing() !== null || sessionsOpen() || view() !== null || run() !== null || compare() !== null || paletteOpen();
   const modelId = () => chosen() ?? modelOf(state)?.id ?? null;
   const notice = () => state.errors.filter((e) => e.code === "command").at(-1)?.text ?? "";
   const confirmHeading = () => {
@@ -140,10 +141,16 @@ export function ChatView(props: { chat: ChatState }) {
     if (result !== null && !layerOpen()) setCompare(result);
   }
 
+  // A session that is open in a tab selects that tab and is not loaded again (card 21.20k).
   function openRow(sessionId: string): void {
     const summary = state.sessions.find((s) => s.session_id === sessionId);
     setSessionsOpen(false);
-    if (summary !== undefined) void commands.openSession(summary);
+    if (summary === undefined) return;
+    const shownBefore = props.chat.store;
+    const opened = props.chat.tabs.openSession(sessionId);
+    if ("notice" in opened) commands.notice(opened.notice);
+    // The history loads for a new tab, and for the tab that is already shown. Another open tab is only selected.
+    else if (opened.created || opened.tab.store === shownBefore) void commands.openSession(summary);
   }
 
   // The last history row is the "more" row: it loads the next page. Other rows only show text.
@@ -213,6 +220,8 @@ export function ChatView(props: { chat: ChatState }) {
       openRun: () => void openRun(),
       openCompare: (arg) => void openCompare(arg),
       setTheme: (name) => setTheme(name),
+      tab: (arg) => runTabCommand(props.chat, arg),
+      openTabs: () => focusShownTab(),
     };
   }
 
@@ -224,16 +233,20 @@ export function ChatView(props: { chat: ChatState }) {
     return name === "" || isKnownCommand(name);
   }
 
-  // The keys of the actions (card 21.20i). The web reads no settings file, so it uses the defaults. Meta
-  // counts as Ctrl, as the palette chord always has. Only the palette and the help chord are active here: the
-  // other chords are not bound on the web, so Ctrl+X, Ctrl+Y and the browser find keys reach the composer.
+  // The keys of the actions (card 21.20i, 21.20k). The web reads no settings file, so it uses the defaults. Meta
+  // counts as Ctrl, as the palette chord always has. Only the palette, the help and the tab chords are active
+  // here: the other chords are not bound on the web, so Ctrl+X, Ctrl+Y and the browser find keys reach the composer.
+  // Alt+1 to Alt+8 show a tab. They match the digit key by its code, so a key layout does not change them.
   function onChord(event: KeyboardEvent): void {
     const action = matchAction(DEFAULT_KEYMAP, { key: event.key, ctrl: event.ctrlKey || event.metaKey, alt: event.altKey, shift: event.shiftKey });
-    if (action === null || !WEB_ACTIONS.includes(action)) return;
+    const jump = event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey ? jumpNumber(event.code) : 0;
+    if (jump === 0 && (action === null || !WEB_ACTIONS.includes(action))) return;
     if (event.isComposing || event.keyCode === 229 || event.defaultPrevented || layerOpen()) return;
     event.preventDefault();
-    if (action === "palette") openPalette();
-    else runSlash(action, "", slashDeps());
+    if (jump > 0) jumpTo(props.chat, jump);
+    else if (action === "palette") openPalette();
+    else if (action?.startsWith("tab")) runTabChord(props.chat, action);
+    else if (action !== null) runSlash(action, "", slashDeps());
   }
 
   function discardRead(): void {

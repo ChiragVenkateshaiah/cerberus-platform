@@ -1,6 +1,7 @@
 // The timeline (ADR 0040 D2): our own log of the session. Each block shows its text through SafeText.
 // It follows the newest block while the view is at the end. A user scroll up stops the follow.
 // The log is not a live region (aria-live off): one status line announces the turn instead.
+// A compaction marker is a polite live region when it is added; the log itself stays aria-live off.
 // A tool call and its result form one block (card 21.20d): a header button with aria-expanded, and a body
 // that holds the arguments and the result. A failed block opens by default, an ok block folds by default.
 import { createEffect, createMemo, For, Match, Show, Switch } from "solid-js";
@@ -93,6 +94,11 @@ function Block(props: { entry: TimelineEntry }) {
       </Match>
       <Match when={e().kind === "context"}>
         <p class="text-sm opacity-75">
+          <SafeText value={e().text} />
+        </p>
+      </Match>
+      <Match when={e().kind === "compaction"}>
+        <p role="status" aria-live="polite" class="text-sm opacity-75">
           <SafeText value={e().text} />
         </p>
       </Match>

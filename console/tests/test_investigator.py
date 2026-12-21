@@ -953,6 +953,50 @@ def test_older_outputs_are_compacted_and_their_ids_kept(data, tmp_path):
     assert all(f"id={m['id']}>>" in m["text"] for m in last if m.get("id") in dropped)
 
 
+def test_a_compaction_is_an_event_sent_before_the_call_it_shapes(data, tmp_path):
+    full = ToolCall("runs", {})
+    script = (ModelTurn(tool_calls=(full, full)), ModelTurn(text="done"))
+    adapter = Recording(script * 2)
+    _, client = make(data, tmp_path, adapter, registry_factory=Full)
+    sid = new_session(client)
+    # nothing is dropped while the turn's own outputs are the only ones
+    assert not any(e["type"] == "compaction" for e in turn(client, sid))
+    second = turn(client, sid)
+    kinds = [e["type"] for e in second]
+    compactions = [e for e in second if e["type"] == "compaction"]
+    # the marker comes just before the estimate of the call it shapes
+    assert compactions and kinds[kinds.index("compaction") + 1] == "context"
+    for event in compactions:
+        assert schema.CompactionEvent.model_validate(event).dropped >= 1
+
+
+def test_the_model_list_carries_the_cost_the_adapter_states(built):
+    _, client = built
+    models = client.get("/api/inv/models", headers=AUTH).json()["models"]
+    assert models == [
+        {
+            "id": "fake",
+            "label": FakeAdapter.label,
+            "eval_status": "not-a-model",
+            "cost": "none (fake model)",
+        }
+    ]
+
+
+def test_fit_counted_reports_how_many_outputs_it_dropped():
+    def output(call_id: str) -> dict:
+        return {"role": "tool", "id": call_id, "text": "y" * 16_000}
+
+    # each output is about 6,400 tokens by estimate; two of the three must go to fit 12,000
+    model_input, dropped = context.fit_counted(
+        "", [output("c1-1"), output("c1-2"), output("c2-1")], {"c2-1"}, []
+    )
+    assert dropped == 2
+    assert [context.DROPPED in m["text"] for m in model_input] == [True, True, False]
+    _, none = context.fit_counted("", [output("c2-1")], {"c2-1"}, [])
+    assert none == 0
+
+
 def test_a_turn_that_cannot_fit_fails_closed_with_fixed_text(data, tmp_path):
     adapter = Recording((ModelTurn(text="a" * 4000),))
     _, client = make(data, tmp_path, adapter)

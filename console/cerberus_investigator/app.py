@@ -500,7 +500,7 @@ class Investigator:
 
     async def _models(self, scope, receive, send):
         a = self.adapter
-        models = [{"id": a.id, "label": a.label, "eval_status": a.eval_status}]
+        models = [{"id": a.id, "label": a.label, "eval_status": a.eval_status, "cost": a.cost}]
         await _send_json(send, 200, {"ok": True, "models": models})
 
     async def _create(self, scope, receive, send):
@@ -581,7 +581,8 @@ class Investigator:
         """Add one event. Call with the lock held.
 
         seq is turn * 100 + position, so it keeps rising across a server restart (a turn has
-        at most twelve events: a start, four context counts, three tool pairs and an end).
+        at most sixteen events: a start, four model calls (each a compaction and a context count),
+        three tool pairs and an end).
         """
         seq = turn * 100 + len(state.events) + 1
         state.events.append({**event, "seq": seq, "turn": turn})

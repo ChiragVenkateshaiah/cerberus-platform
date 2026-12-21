@@ -23,6 +23,7 @@ PREVIEW_CHARS = 80  # the last message in the list
 RUN_STEPS = 100  # steps shown in one run view; `total` counts all of them (step 21.20n)
 RUN_NAME_CHARS = 40  # a tool name in a run step, as the tool block header shows it
 MODEL_CHARS = 64  # a model id in a run view; the same bound the request accepts
+COST_CHARS = 64  # the cost text a model list carries (Model.cost)
 
 
 class _Shape(BaseModel):
@@ -233,6 +234,14 @@ class Model(_Shape):
     id: str
     label: str
     eval_status: str
+    cost: str = Field(
+        default="",
+        max_length=COST_CHARS,
+        description=(
+            "The model cost as the adapter states it. Empty when no cost is stated. "
+            "No amount is computed here."
+        ),
+    )
 
 
 class ModelList(_Shape):
@@ -295,7 +304,22 @@ class ContextEvent(_Event):
     basis: Literal["estimate"]
 
 
-EVENTS = (TurnStarted, ContextEvent, ToolCallEvent, ToolResultEvent, TurnDone, TurnFailed)
+class CompactionEvent(_Event):
+    """Sent before a model call that drops older tool outputs to fit the input (ADR 0039 D4)."""
+
+    type: Literal["compaction"]
+    dropped: int = Field(description="Outputs of finished turns replaced by a marker. At least 1.")
+
+
+EVENTS = (
+    TurnStarted,
+    ContextEvent,
+    CompactionEvent,
+    ToolCallEvent,
+    ToolResultEvent,
+    TurnDone,
+    TurnFailed,
+)
 _REQUESTS = (SessionRequest, TurnRequest, EmptyRequest, CancelRequest)
 _ANSWERS = (
     SessionCreated,

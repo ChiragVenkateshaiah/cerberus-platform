@@ -3,6 +3,7 @@
 // rendered as markup or run. The UI shows it as plain text.
 import type { HistoryPage, ModelList, SessionSummary, StreamEvent } from "./api-schema.gen";
 import { MAX_PAGE, MAX_SESSIONS } from "./api";
+import { compactionText } from "./meters";
 import { clean } from "./sanitize";
 
 export type Status = "idle" | "running" | "done" | "failed";
@@ -21,7 +22,7 @@ export interface HistoryView {
 
 export interface TimelineEntry {
   key: string; // turn:seq, unique per event; a replayed event is not added twice
-  kind: "user" | "started" | "context" | "tool_call" | "tool_result" | "answer" | "failed";
+  kind: "user" | "started" | "context" | "compaction" | "tool_call" | "tool_result" | "answer" | "failed";
   turn: number;
   seq: number;
   text: string;
@@ -247,6 +248,12 @@ function applyEvent(state: ConsoleState, event: StreamEvent, clock: () => number
           lastInputTokens: current ? event.input_tokens : state.context.lastInputTokens,
           limitTokens: event.limit_tokens,
         },
+      };
+    case "compaction":
+      // The server dropped older outputs to fit this call. The marker is a line of the timeline only.
+      return {
+        ...state,
+        timeline: place(state.timeline, { ...base, kind: "compaction", text: compactionText(event.dropped) }),
       };
     case "turn_failed": {
       const next: ConsoleState = {
