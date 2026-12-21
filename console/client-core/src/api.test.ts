@@ -106,6 +106,13 @@ test("createSession posts JSON with the exact content type and no model unless o
   expect(calls[1].init.method).toBe("POST");
 });
 
+test("createTurn returns the refs the server accepted with the turn (card 21.20f)", async () => {
+  const refs = [{ ref: `${SID}#2`, line: "step 2 of the run" }];
+  const { fetch } = fake(() => json(202, { ok: true, turn: 1, refs }));
+  const api = createApi({ baseUrl: BASE, token: TOKEN, fetch });
+  expect(await api.createTurn(SID, `@run:${SID}#2 why`)).toEqual({ ok: true, turn: 1, refs });
+});
+
 test("createTurn refuses bad input before any request leaves", async () => {
   const { fetch, calls } = fake(() => json(202, { ok: true, turn: 1 }));
   const api = createApi({ baseUrl: BASE, token: TOKEN, fetch });
