@@ -31,6 +31,14 @@ updates:
       interval: "weekly"
     cooldown:
       default-days: 7
+    # majors held: needs a Parquet schema check (owner 2026-12-20)
+    ignore:
+      - dependency-name: "pandas"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "pyarrow"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Faker"
+        update-types: ["version-update:semver-major"]
     groups:
       pip-all:
         patterns: ["*"]

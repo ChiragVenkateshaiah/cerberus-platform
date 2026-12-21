@@ -97,7 +97,7 @@ itself.
    and scope. The publisher's names must equal this catalogue (checked in PR B).
 2. Add the entry to `queries`: a new unique `name`, a plain-language `label`,
    the `expr` and a one-line `meaning`. Put each selector inside `last_over_time(<selector>[30d])`.
-3. Run `cd console && uv run --no-project --python 3.12 --with pytest==9.1.1 python -m pytest -q tests/test_queries.py`.
+3. Run `cd console && uv run --no-project --python 3.12 --with pytest==9.2.0 python -m pytest -q tests/test_queries.py`.
 4. Use the entry by copying its `expr` into the panel, or by pasting it
    verbatim into the rule.
 

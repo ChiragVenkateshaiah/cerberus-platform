@@ -21,7 +21,7 @@ PROM="cb-render-prom"   # the name the test datasource URL uses
 GRAF="cb-render-graf"
 PROM_PORT="${PROM_PORT:-9098}"
 GRAFANA_PORT="${GRAFANA_PORT:-3098}"
-PYTEST="${PYTEST:-uv run --no-project --python 3.12 --with pytest==9.1.1 python -m pytest}"
+PYTEST="${PYTEST:-uv run --no-project --python 3.12 --with pytest==9.2.0 python -m pytest}"
 
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../.."
 ROOT="$PWD"

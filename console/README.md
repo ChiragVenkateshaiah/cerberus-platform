@@ -99,8 +99,8 @@ Iceberg metadata.
 No boto3, no AWS and no network are needed; the tests use fake clients.
 
 ```
-uvx --with pytest==9.1.1 pytest console -q
-uvx ruff@0.16.4 check . && uvx ruff@0.16.4 format --check .
+uvx --with pytest==9.2.0 pytest console -q
+uvx ruff@0.17.7 check . && uvx ruff@0.17.7 format --check .
 ```
 
 `ruff.toml` turns on the bandit rules (`S`) and bans `subprocess`, `os.system`,
