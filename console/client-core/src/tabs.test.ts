@@ -20,6 +20,7 @@ class FakeTab implements TabSession {
     this.on = true;
     return Promise.resolve();
   }
+  setModel(): void {}
   cancel(): Promise<void> {
     this.cancels += 1;
     this.on = false;

@@ -122,10 +122,14 @@ export function historyRows(view: ConsoleState["history"]): string[] {
   return rows;
 }
 
+/**
+ * The store and the session of the shown tab (card 21.20k). They are read at each use, because the shown tab
+ * changes: a command runs in the tab that is shown when it runs.
+ */
 export interface CommandDeps {
   api: Api;
-  store: ConsoleStore;
-  session: ConsoleSession;
+  store: () => ConsoleStore;
+  session: () => ConsoleSession;
 }
 
 export function createCommands(deps: CommandDeps) {
@@ -133,17 +137,18 @@ export function createCommands(deps: CommandDeps) {
 
   /** Show a fixed text in the footer. */
   function notice(text: string): void {
-    store.dispatch({ type: "api/error", code: "command", text });
+    store().dispatch({ type: "api/error", code: "command", text });
   }
 
   function failed(error: unknown): void {
-    store.dispatch({ type: "api/error", ...failureOf(error) });
+    store().dispatch({ type: "api/error", ...failureOf(error) });
   }
 
   async function loadSessions(): Promise<void> {
+    const current = store();
     try {
       const list = await api.listSessions();
-      store.dispatch({ type: "sessions/loaded", sessions: list.sessions });
+      current.dispatch({ type: "sessions/loaded", sessions: list.sessions });
     } catch (error) {
       failed(error);
     }
@@ -173,16 +178,17 @@ export function createCommands(deps: CommandDeps) {
 
   /** Open a stored session and load its first history page. Returns true when the page is shown. */
   async function openSession(summary: SessionSummary): Promise<boolean> {
-    if (session.running) {
+    const current = store();
+    if (session().running) {
       notice(BUSY_TEXT);
       return false;
     }
-    store.dispatch({ type: "session/opened", id: summary.session_id, model: summary.model, turn: summary.turns });
+    current.dispatch({ type: "session/opened", id: summary.session_id, model: summary.model, turn: summary.turns });
     try {
       const page = await api.getHistory(summary.session_id, { limit: PAGE_LIMIT });
       // A page of a session that is no longer open is dropped.
-      if (store.state.session.id !== page.session_id) return false;
-      store.dispatch({ type: "history/loaded", page });
+      if (current.state.session.id !== page.session_id) return false;
+      current.dispatch({ type: "history/loaded", page });
       return true;
     } catch (error) {
       failed(error);
@@ -192,28 +198,30 @@ export function createCommands(deps: CommandDeps) {
 
   /** Load the next history page. The reducer keeps only the newest page. */
   async function loadMore(): Promise<void> {
-    const view = store.state.history;
+    const current = store();
+    const view = current.state.history;
     if (view === null) return;
     try {
       const page = await api.getHistory(view.sessionId, {
         offset: view.offset + view.items.length,
         limit: PAGE_LIMIT,
       });
-      if (store.state.session.id !== page.session_id) return;
-      store.dispatch({ type: "history/loaded", page });
+      if (current.state.session.id !== page.session_id) return;
+      current.dispatch({ type: "history/loaded", page });
     } catch (error) {
       failed(error);
     }
   }
 
   async function deleteSession(id: string): Promise<void> {
-    if (session.running) {
+    const current = store();
+    if (session().running) {
       notice(BUSY_TEXT);
       return;
     }
     try {
       await api.deleteSession(id);
-      store.dispatch({ type: "session/deleted", id });
+      current.dispatch({ type: "session/deleted", id });
     } catch (error) {
       failed(error);
     }
@@ -259,11 +267,12 @@ export function createCommands(deps: CommandDeps) {
    * writer, or when the write fails, the failed notice shows and nothing is saved. Resolves to the saved path.
    */
   async function exportSession(write: ExportWriter | undefined): Promise<string | null> {
-    if (session.running) {
+    const current = store();
+    if (session().running) {
       notice(BUSY_TEXT);
       return null;
     }
-    const sessionId = store.state.session.id;
+    const sessionId = current.state.session.id;
     if (sessionId === null) {
       notice(NO_SESSION_EXPORT_TEXT);
       return null;
@@ -275,10 +284,10 @@ export function createCommands(deps: CommandDeps) {
     try {
       const read = await fetchAllHistory(api, sessionId);
       // A session that is no longer open is not exported.
-      if (store.state.session.id !== sessionId) return null;
+      if (current.state.session.id !== sessionId) return null;
       const now = new Date();
-      const model = store.state.session.models.find((m) => m.id === read.model)?.label ?? read.model;
-      const built = exportText({ sessionId, model, turns: store.state.session.turn, now }, read.items, read.total);
+      const model = current.state.session.models.find((m) => m.id === read.model)?.label ?? read.model;
+      const built = exportText({ sessionId, model, turns: current.state.session.turn, now }, read.items, read.total);
       const saved = await write(exportName(sessionId, now), built.text);
       notice(`Exported ${saved}`);
       return saved;
@@ -293,16 +302,18 @@ export function createCommands(deps: CommandDeps) {
    * opened session the tail of its stored messages. A cut text is never sent. One send runs at a time (session.send).
    */
   async function retryLast(): Promise<void> {
-    if (session.running) {
+    const current = store();
+    const run = session();
+    if (run.running) {
       notice(BUSY_TEXT);
       return;
     }
-    const sessionId = store.state.session.id;
+    const sessionId = current.state.session.id;
     if (sessionId === null) {
       notice(NO_RETRY_TEXT);
       return;
     }
-    let text = lastUserText(store.state.timeline);
+    let text = lastUserText(current.state.timeline);
     const fromHistory = text === null;
     if (text === null) {
       try {
@@ -311,7 +322,7 @@ export function createCommands(deps: CommandDeps) {
         failed(error);
         return;
       }
-      if (store.state.session.id !== sessionId) return;
+      if (current.state.session.id !== sessionId) return;
       if (text === null) {
         notice(NO_RETRY_TEXT);
         return;
@@ -321,13 +332,13 @@ export function createCommands(deps: CommandDeps) {
         return;
       }
     }
-    if (session.running) {
+    if (run.running) {
       notice(BUSY_TEXT);
       return;
     }
     // The stored text is the server's masked copy, so the user is told (the timeline text is the exact one).
     if (fromHistory) notice(SENT_STORED_TEXT);
-    await session.send(text);
+    await run.send(text);
   }
 
   return {

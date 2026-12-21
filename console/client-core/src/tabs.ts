@@ -25,6 +25,8 @@ export interface TabSession {
   readonly running: boolean;
   send(text: string, onAccept?: () => void): Promise<void>;
   cancel(): Promise<void>;
+  /** Set the model of the next turn of this tab. The terminal client's session has it. */
+  setModel(model: string): void;
 }
 
 /** What `makeTab` returns for one tab. */
@@ -78,8 +80,11 @@ export interface TabSet {
   close(id: number): CloseResult;
   /** Cancel the running turn of a tab, then close it. */
   confirmClose(id: number): Promise<void>;
-  /** Send a message from the shown tab. A send past the running limit is refused with a notice in that tab. */
-  send(text: string): Promise<void>;
+  /**
+   * Send a message from the shown tab. A send past the running limit is refused with a notice in that tab.
+   * onAccept runs once the server accepts the turn, as in the session controller.
+   */
+  send(text: string, onAccept?: () => void): Promise<void>;
 }
 
 interface View {
@@ -194,13 +199,13 @@ export function createTabSet(options: TabSetOptions): TabSet {
       if (index < 0) return;
       sync(tabsState.close(view().state, index));
     },
-    async send(text: string): Promise<void> {
+    async send(text: string, onAccept?: () => void): Promise<void> {
       const tab = view().tabs[view().state.active];
       if (!tab.session.running && runningCount() >= maxRunning) {
         tab.store.dispatch({ type: "api/error", code: "running_limit", text: RUNNING_LIMIT_TEXT });
         return;
       }
-      await tab.session.send(text);
+      await tab.session.send(text, onAccept);
     },
   };
 }

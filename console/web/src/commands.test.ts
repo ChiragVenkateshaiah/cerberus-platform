@@ -693,5 +693,5 @@ test("the export name of any session id has the pinned shape", () => {
 test("the web help text shows the default chords as plain text", () => {
   expect(HELP_WEB_TEXT).toContain("Press Ctrl+K for the command list.");
   expect(HELP_WEB_TEXT).toContain("Keys: Ctrl+K palette, Ctrl+O sessions");
-  expect(HELP_WEB_TEXT).toContain("F1 help.");
+  expect(HELP_WEB_TEXT).toContain("F1 help, Alt+T tabNew, Alt+W tabClose, Alt+N tabNext, Alt+P tabPrev.");
 });

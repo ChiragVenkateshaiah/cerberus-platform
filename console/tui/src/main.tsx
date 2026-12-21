@@ -2,7 +2,7 @@
 // line to stderr and exits 1: the text never names a path, a token or a server reply.
 import { createCliRenderer, type CliRenderer } from "@opentui/core";
 import { render } from "@opentui/solid";
-import { createConsoleStore, type Api } from "console-client-core";
+import { createConsoleStore, createTabSet, type Api } from "console-client-core";
 import { App } from "./app";
 import { writeExport } from "./export-file";
 import { loadApi, readConsoleConfig } from "./config";
@@ -32,12 +32,18 @@ async function main(): Promise<void> {
     process.stderr.write(CONFIG_LINE);
     process.exit(1);
   }
-  const store = createConsoleStore();
-  const session = createConsoleSession({ api, store });
+  // Each tab has its own store and session (card 21.20k). The first tab is shown at start.
+  const tabs = createTabSet({
+    makeTab: () => {
+      const store = createConsoleStore();
+      return { store, session: createConsoleSession({ api, store }) };
+    },
+  });
   // The model list fills the eval_status shown in the footer. A failure shows one fixed error line.
+  // A tab opened later copies the list of the first tab, so every tab shown now gets it.
   api.listModels().then(
-    (list) => store.dispatch({ type: "models/loaded", models: list.models }),
-    () => store.dispatch({ type: "api/error", code: "models", text: REQUEST_FAILED }),
+    (list) => tabs.tabs().forEach((tab) => tab.store.dispatch({ type: "models/loaded", models: list.models })),
+    () => tabs.tabs().forEach((tab) => tab.store.dispatch({ type: "api/error", code: "models", text: REQUEST_FAILED })),
   );
   // OpenTUI adds its own crash listeners inside createCliRenderer. Those listeners only log the
   // error, so they are removed and replaced by makeCrashHandler (crash.ts).
@@ -65,8 +71,9 @@ async function main(): Promise<void> {
     await render(
       () => (
         <App
-          session={session}
-          store={store}
+          tabs={tabs}
+          session={tabs.active().session}
+          store={tabs.active().store}
           api={api}
           onQuit={() => renderer.destroy()}
           resumeLast={resumeLast}
