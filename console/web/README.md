@@ -134,6 +134,19 @@ here, with the reason. The web has no DOM test library, so component tests are P
 - The palette makes no request. The source scan and the Trusted Types rules hold for it.
 - CI tests Chromium only. Ctrl+K is not checked in Firefox or Safari, where the browser may use the shortcut first. The toolbar button is the fallback there.
 
+## Evidence refs: the `@` list (21.20f, web slice S4)
+
+- Typing `@` in the composer opens a list of sessions (`role="listbox"`, `aria-label="Sessions to reference"`). The textarea is `role="combobox"`: it keeps the focus, names the marked row in `aria-activedescendant`, and sets `aria-expanded` and `aria-controls` while the list shows rows. The list loads the sessions with the existing sessions call each time it opens. It shows up to 8 rows and filters as you type.
+- The list lists sessions only. The current session may be referenced. A `#n` step is typed by hand. `@finding:` is not supported.
+- Up, Down, Home and End move the mark and stop at both ends. Enter or Tab inserts `@run:<id> ` in place of the token and closes the list. A click on a row inserts it too. Shift+Tab moves the focus as usual.
+- Escape closes the list and keeps the draft and the focus. The first Escape never cancels a running turn, and it never clears the draft.
+- The loading, empty and failed states show fixed text: "Loading sessions.", "No session matches." and "The sessions could not be loaded.". The list is not shown while another layer is open, and it closes when the focus leaves the composer.
+- The server accepts the refs with the turn. The timeline shows each ref under the user text: a chip (`@run:<id8>` or `@run:<id8>#n`) and the resolved line, both as text.
+- A refused turn (422 `bad_ref`) keeps the draft and shows the fixed text "An evidence reference could not be resolved. Nothing was sent.".
+- Keys and texts: `src/refs-menu-logic.ts`; the list and the completion state: `src/refs-menu.tsx`; the parser and the completion helpers: `console/client-core/src/refs.ts`.
+- Tests: `e2e/refs.spec.ts` (the keys with live reads, Escape, click, chips, 422, no token in the URL or storage, the shown tab), and the hostile case in `e2e/hostile.spec.ts`.
+- Idea source: OpenCode `@` references (https://github.com/anomalyco/opencode). Ideas only; the code is ours (ADR 0043 D2).
+
 ## Compare view (21.20j, web slice D)
 
 - `/compare <id> [id]` in the composer, or from the palette. The palette puts `/compare ` into the composer, as it does for `/model`. One id compares the open session (the first run) with that id. Two ids compare the first with the second.

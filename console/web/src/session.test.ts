@@ -95,6 +95,33 @@ test("the model set with setModel is used for the new session", async () => {
   expect(models).toEqual(["fake-2"]);
 });
 
+test("the refs of an accepted turn reach the user entry; a refused turn keeps the draft", async () => {
+  const ref = { ref: `${SESSION}#2`, line: "step two of the run" };
+  const api = fakeApi({
+    createTurn: async () => ({ ok: true, turn: 1, refs: [ref] }),
+    streamEvents: async (_id, handlers) => {
+      handlers.onEvent(done(1, 102));
+    },
+  });
+  const { store, session } = setup(api);
+  let accepted = 0;
+  await session.send("see @run", () => (accepted += 1));
+  expect(accepted).toBe(1);
+  const user = store.state.timeline.find((e) => e.kind === "user");
+  expect(user?.refs).toEqual([{ ref: ref.ref, line: ref.line }]);
+
+  const refused = fakeApi({
+    createTurn: async () => {
+      throw new ApiError(422, "bad_ref", "");
+    },
+  });
+  const second = setup(refused);
+  let calledBack = 0;
+  await second.session.send("@run:x", () => (calledBack += 1));
+  expect(calledBack).toBe(0);
+  expect(second.store.state.errors.at(-1)?.code).toBe("bad_ref");
+});
+
 test("a stream that closes early is reopened from the last event id", async () => {
   const seen: (number | undefined)[] = [];
   let streams = 0;

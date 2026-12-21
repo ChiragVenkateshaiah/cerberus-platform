@@ -5,7 +5,7 @@
 // A tool call and its result form one block (card 21.20d): a header button with aria-expanded, and a body
 // that holds the arguments and the result. A failed block opens by default, an ok block folds by default.
 import { createEffect, createMemo, For, Match, Show, Switch } from "solid-js";
-import { type ConsoleState, MAX_MESSAGE_BYTES, type TimelineEntry, toolHeader, toolPairs } from "console-client-core";
+import { type ConsoleState, MAX_MESSAGE_BYTES, refChipText, type ShownRef, type TimelineEntry, toolHeader, toolPairs } from "console-client-core";
 import { SafeText } from "./safe";
 import { type ToolView } from "./tool-view";
 
@@ -77,6 +77,27 @@ function ToolBlock(props: {
 /** The DOM id of a block body. The entry key is "turn:seq", so it is made of letters, digits and dashes. */
 const bodyId = (entry: TimelineEntry) => `tool-body-${entry.key.replace(/[^0-9a-zA-Z]/g, "-")}`;
 
+/** The evidence refs of one user turn: a chip and the resolved line of each (card 21.20f). Every text is shown as text. */
+function RefLines(props: { refs: ShownRef[] }) {
+  return (
+    <ul class="mt-1 space-y-1 text-sm" aria-label="Evidence refs">
+      <For each={props.refs}>
+        {/* scan-ok: the child is the function of one ref; its chip and line go through SafeText */}
+        {(ref) => (
+          <li class="space-y-1">
+            <span class="inline-block rounded border px-1 font-mono text-xs">
+              <SafeText value={refChipText(ref.ref) ?? ""} />
+            </span>
+            <p>
+              <SafeText value={ref.line} />
+            </p>
+          </li>
+        )}
+      </For>
+    </ul>
+  );
+}
+
 function Block(props: { entry: TimelineEntry }) {
   const e = () => props.entry;
   return (
@@ -85,6 +106,10 @@ function Block(props: { entry: TimelineEntry }) {
         <div class={`${BLOCK} border-sky-600`}>
           <p class="text-xs font-medium opacity-75">You</p>
           <SafeText value={e().text} maxChars={MAX_MESSAGE_BYTES} maxLines={MESSAGE_LINES} />
+          <Show when={e().refs}>
+            {/* scan-ok: the child is the function of the refs of this turn; each text goes through SafeText */}
+            {(refs) => <RefLines refs={refs()} />}
+          </Show>
         </div>
       </Match>
       <Match when={e().kind === "started"}>

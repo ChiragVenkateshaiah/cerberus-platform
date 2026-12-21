@@ -394,3 +394,58 @@ test("a hostile first message stays text in the tab label, and makes no markup",
   expect(dom).toEqual({ images: 0, inTabs: 0, pwned: true });
   expect(dialogs).toEqual([]);
 });
+
+// Card 21.20f. The `@` list shows hostile session titles as text, and a hostile ref line shows as text in the timeline.
+test("hostile titles in the @ list and a hostile ref line stay text, with no markup", async ({ page }) => {
+  const dialogs: string[] = [];
+  page.on("dialog", (d) => {
+    dialogs.push(d.message());
+    void d.dismiss();
+  });
+  const pageErrors: string[] = [];
+  page.on("pageerror", (e) => pageErrors.push(e.message));
+  const titles = [`${ESC}[31mred`, `<img src=x onerror="window.__pwned=1">`, `${RLO}evil`, "q".repeat(60)];
+  await page.route(/\/api\/inv\/sessions(\?.*)?$/, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const sessions = titles.map((title, i) => ({
+      session_id: String(i + 1).repeat(32),
+      model: "fake-model",
+      created: 100 - i,
+      turns: 1,
+      busy: false,
+      title,
+      preview: "",
+    }));
+    return answer(route, 200, { ok: true, sessions });
+  });
+  // The turn reply carries a ref whose line is hostile. The event stream ends the turn at once.
+  await page.route(/\/api\/inv\/sessions\/[^/]+\/turns$/, async (route) =>
+    answer(route, 202, { ok: true, turn: 1, refs: [{ ref: `${"0".repeat(32)}#1`, line: HOSTILE }] }),
+  );
+  await page.route(/\/api\/inv\/sessions\/[^/]+\/events$/, async (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: frame(1, "turn_done", { turn: 1, text: "ok", model_calls: 1 }),
+    }),
+  );
+  await connect(page);
+  await page.getByLabel("Message", { exact: true }).pressSequentially("@");
+  const list = page.getByRole("listbox", { name: "Sessions to reference" });
+  await expect(list).toBeVisible();
+  await expect(list.getByRole("option")).toHaveCount(titles.length);
+  expect(await list.locator("img, script").count()).toBe(0);
+  expect(await list.textContent()).toContain("?[31mred");
+  await page.keyboard.press("Escape");
+  const draft = page.getByLabel("Message", { exact: true });
+  await draft.fill(`@run:${"0".repeat(32)}#1 hi`);
+  await draft.press("Enter");
+  const log = page.getByRole("log", { name: "Timeline" });
+  await expect(log).toContainText(SHOWN_ANSI, { timeout: 15_000 });
+  await expect(log.getByText("@run:00000000#1", { exact: true })).toBeVisible();
+  expect(await log.locator("img, script").count()).toBe(0);
+  expect(await log.textContent()).not.toContain(ESC);
+  expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
+  expect(dialogs).toEqual([]);
+  expect(pageErrors).toEqual([]);
+});
