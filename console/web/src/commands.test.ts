@@ -31,7 +31,6 @@ import {
   COMPARE_MISSING_TEXT,
 } from "./commands";
 import { NO_RETRY_TEXT, NO_SESSION_EXPORT_TEXT, QUIT_WEB_TEXT, SENT_STORED_TEXT, TOO_LONG_TO_RETRY, exportName } from "console-client-core";
-import type { RunView } from "console-client-core";
 import { EXPORT_NAME } from "./download";
 import type { ConsoleSession } from "./session";
 
