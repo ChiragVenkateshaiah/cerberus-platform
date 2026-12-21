@@ -182,7 +182,9 @@ export function createCommands(deps: CommandDeps) {
       return null;
     }
     try {
-      return await api.getRun(id);
+      const view = await api.getRun(id);
+      // A view of a session that is no longer open is dropped (N2).
+      return store.state.session.id === id ? view : null;
     } catch (error) {
       failed(error);
       return null;

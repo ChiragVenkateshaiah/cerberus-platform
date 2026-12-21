@@ -7,6 +7,7 @@ import {
   COMMAND_SPECS,
   commandLine,
   createConsoleStore,
+  createTabSet,
   NO_RETRY_TEXT,
   NO_SESSION_EXPORT_TEXT,
   SENT_STORED_TEXT,
@@ -117,11 +118,16 @@ async function mount(
   const store = createConsoleStore();
   store.dispatch({ type: "models/loaded", models: MODELS });
   let quits = 0;
+  // A second tab, when one opens, gets its own fake session (card 21.20k).
+  const tabs = createTabSet({
+    makeTab: (id) => (id === 0 ? { store, session: session as ConsoleSession } : { store: createConsoleStore(), session: fakeSession(false) as ConsoleSession }),
+  });
   const setup = await testRender(
     () => (
       <App
-        session={session as ConsoleSession}
-        store={store}
+        tabs={tabs}
+        session={tabs.active().session}
+        store={tabs.active().store}
         api={fakeApi(api)}
         writeExport={writeExport}
         onQuit={() => {
@@ -131,7 +137,7 @@ async function mount(
     ),
     { ...size, exitOnCtrlC: false },
   );
-  return { setup, session, store, quits: () => quits };
+  return { setup, session, store, tabs, quits: () => quits };
 }
 
 type Setup = Awaited<ReturnType<typeof mount>>["setup"];
@@ -480,7 +486,7 @@ describe("session list", () => {
 
   test("Enter opens the session: the store holds its id, and its first history page is shown", async () => {
     const calls: unknown[] = [];
-    const { setup, store } = await mount(
+    const { setup, tabs } = await mount(
       api({
         getHistory: async (id, options) => {
           calls.push([id, options]);
@@ -490,11 +496,11 @@ describe("session list", () => {
     );
     try {
       await command(setup, "/sessions");
-      await setup.waitFor(() => store.state.sessions.length === 2);
+      await setup.waitFor(() => tabs.active().store.state.sessions.length === 2);
       setup.mockInput.pressArrow("down");
       setup.mockInput.pressEnter();
-      await setup.waitFor(() => store.state.history !== null);
-      expect(store.state.session.id).toBe(ID2);
+      await setup.waitFor(() => tabs.active().store.state.history !== null);
+      expect(tabs.active().store.state.session.id).toBe(ID2);
       expect(calls).toEqual([[ID2, { limit: 50 }]]);
       expect(await frameOf(setup)).toContain("you: hi");
     } finally {
@@ -511,7 +517,7 @@ describe("session list", () => {
       total: 2,
       items: [{ kind: "user", turn: 2, text: "second" }],
     };
-    const { setup, store } = await mount(
+    const { setup, tabs } = await mount(
       api({
         getHistory: async (id, options) => {
           calls.push([id, options]);
@@ -521,14 +527,14 @@ describe("session list", () => {
     );
     try {
       await command(setup, "/sessions");
-      await setup.waitFor(() => store.state.sessions.length === 2);
+      await setup.waitFor(() => tabs.active().store.state.sessions.length === 2);
       setup.mockInput.pressArrow("down");
       setup.mockInput.pressEnter();
-      await setup.waitFor(() => store.state.history !== null);
+      await setup.waitFor(() => tabs.active().store.state.history !== null);
       setup.mockInput.pressKey("END");
       expect(await frameOf(setup)).toContain("> more");
       setup.mockInput.pressEnter();
-      await setup.waitFor(() => store.state.history?.offset === 1);
+      await setup.waitFor(() => tabs.active().store.state.history?.offset === 1);
       expect(calls[1]).toEqual([ID2, { offset: 1, limit: 50 }]);
       const frame = await frameOf(setup);
       expect(frame).toContain("you: second");
@@ -539,12 +545,12 @@ describe("session list", () => {
   });
 
   test("Escape closes the list without opening a session, and focus returns to the composer", async () => {
-    const { setup, store } = await mount(api());
+    const { setup, tabs } = await mount(api());
     try {
       await command(setup, "/sessions");
-      await setup.waitFor(() => store.state.sessions.length === 2);
+      await setup.waitFor(() => tabs.active().store.state.sessions.length === 2);
       await escape(setup);
-      expect(store.state.session.id).toBeNull();
+      expect(tabs.active().store.state.session.id).toBeNull();
       await setup.mockInput.typeText("ok");
       expect(await frameOf(setup)).toContain("> ok|");
     } finally {
@@ -553,10 +559,10 @@ describe("session list", () => {
   });
 
   test("Ctrl+C closes the list and does not quit", async () => {
-    const { setup, store, quits } = await mount(api());
+    const { setup, tabs, quits } = await mount(api());
     try {
       await command(setup, "/sessions");
-      await setup.waitFor(() => store.state.sessions.length === 2);
+      await setup.waitFor(() => tabs.active().store.state.sessions.length === 2);
       setup.mockInput.pressCtrlC();
       expect(await frameOf(setup)).not.toContain("> Why was the run slow");
       expect(quits()).toBe(0);
@@ -578,15 +584,15 @@ describe("session list", () => {
 
   test("the history panel opens at once, pending, and fills when the reply comes", async () => {
     const reply = deferred<HistoryPage>();
-    const { setup, store } = await mount(api({ getHistory: async () => reply.promise }));
+    const { setup, tabs } = await mount(api({ getHistory: async () => reply.promise }));
     try {
       await command(setup, "/sessions");
-      await setup.waitFor(() => store.state.sessions.length === 2);
+      await setup.waitFor(() => tabs.active().store.state.sessions.length === 2);
       setup.mockInput.pressArrow("down");
       setup.mockInput.pressEnter();
       expect(await frameOf(setup)).toContain("Reading the history.");
       reply.resolve(PAGE_ONE);
-      await setup.waitFor(() => store.state.history !== null);
+      await setup.waitFor(() => tabs.active().store.state.history !== null);
       expect(await frameOf(setup)).toContain("you: hi");
     } finally {
       await setup.dispose();
@@ -595,14 +601,14 @@ describe("session list", () => {
 
   test("a failed history read closes its pending panel and shows the fixed text", async () => {
     const reply = deferred<HistoryPage>();
-    const { setup, store } = await mount(api({ getHistory: async () => reply.promise }));
+    const { setup, tabs } = await mount(api({ getHistory: async () => reply.promise }));
     try {
       await command(setup, "/sessions");
-      await setup.waitFor(() => store.state.sessions.length === 2);
+      await setup.waitFor(() => tabs.active().store.state.sessions.length === 2);
       setup.mockInput.pressArrow("down");
       setup.mockInput.pressEnter();
       reply.reject(new Error("server text"));
-      await setup.waitFor(() => store.state.errors.length > 0);
+      await setup.waitFor(() => tabs.active().store.state.errors.length > 0);
       const frame = await frameOf(setup);
       expect(frame).toContain("The request failed.");
       expect(frame).not.toContain("Reading the history.");
@@ -614,15 +620,15 @@ describe("session list", () => {
 
   test("Escape before the history reply discards it: no panel opens and the composer gets keys", async () => {
     const reply = deferred<HistoryPage>();
-    const { setup, store } = await mount(api({ getHistory: async () => reply.promise }));
+    const { setup, tabs } = await mount(api({ getHistory: async () => reply.promise }));
     try {
       await command(setup, "/sessions");
-      await setup.waitFor(() => store.state.sessions.length === 2);
+      await setup.waitFor(() => tabs.active().store.state.sessions.length === 2);
       setup.mockInput.pressArrow("down");
       setup.mockInput.pressEnter();
       await escape(setup);
       reply.resolve(PAGE_ONE);
-      await setup.waitFor(() => store.state.history !== null);
+      await setup.waitFor(() => tabs.active().store.state.history !== null);
       expect(await frameOf(setup)).not.toContain("you: hi");
       await setup.mockInput.typeText("ok");
       expect(await frameOf(setup)).toContain("> ok|");
@@ -633,17 +639,17 @@ describe("session list", () => {
 
   test("a late history reply does not replace the help dialog that is open", async () => {
     const reply = deferred<HistoryPage>();
-    const { setup, store } = await mount(api({ getHistory: async () => reply.promise }));
+    const { setup, tabs } = await mount(api({ getHistory: async () => reply.promise }));
     try {
       await command(setup, "/sessions");
-      await setup.waitFor(() => store.state.sessions.length === 2);
+      await setup.waitFor(() => tabs.active().store.state.sessions.length === 2);
       setup.mockInput.pressArrow("down");
       setup.mockInput.pressEnter();
       await escape(setup);
       await command(setup, "/help");
       expect(await frameOf(setup)).toContain(HELP_MARK);
       reply.resolve(PAGE_ONE);
-      await setup.waitFor(() => store.state.history !== null);
+      await setup.waitFor(() => tabs.active().store.state.history !== null);
       const frame = await frameOf(setup);
       expect(frame).toContain(HELP_MARK);
       expect(frame).not.toContain("you: hi");
@@ -654,16 +660,16 @@ describe("session list", () => {
 
   test("a late history failure does not close the help dialog that is open", async () => {
     const reply = deferred<HistoryPage>();
-    const { setup, store } = await mount(api({ getHistory: async () => reply.promise }));
+    const { setup, tabs } = await mount(api({ getHistory: async () => reply.promise }));
     try {
       await command(setup, "/sessions");
-      await setup.waitFor(() => store.state.sessions.length === 2);
+      await setup.waitFor(() => tabs.active().store.state.sessions.length === 2);
       setup.mockInput.pressArrow("down");
       setup.mockInput.pressEnter();
       await escape(setup);
       await command(setup, "/help");
       reply.reject(new Error("server text"));
-      await setup.waitFor(() => store.state.errors.length > 0);
+      await setup.waitFor(() => tabs.active().store.state.errors.length > 0);
       expect(await frameOf(setup)).toContain(HELP_MARK);
     } finally {
       await setup.dispose();
@@ -1584,6 +1590,8 @@ describe("registry", () => {
       "/retry  send the last turn again",
       "/run  steps of this session, read only",
       "/compare <id> [id]  compare the steps of two runs, read only",
+      "/tab new|close|<n>  open a new tab, close this tab, or show tab n",
+      "/tabs  list the open tabs and choose one",
       "/theme <name>  choose the colour theme, dark or light",
     ]);
     expect(HELP_BODY.split("\n").slice(2)).toEqual(COMMAND_SPECS.map((spec) => commandLine(spec)));

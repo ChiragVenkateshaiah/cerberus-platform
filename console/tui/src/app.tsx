@@ -3,7 +3,7 @@
 import { createEffect, createSignal, Match, on, Show, Switch, type Accessor } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { clean, DEFAULT_KEYMAP, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, toolHeader, toolPairs, type Api, type CompareResult, type Keymap, type RunView, type SessionSummary, type TimelineEntry } from "console-client-core";
+import { clean, createTabSet, DEFAULT_KEYMAP, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, slashArgument, toolHeader, toolPairs, type Api, type CompareResult, type KeyAction, type Keymap, type RunView, type SessionSummary, type TabSet, type TimelineEntry } from "console-client-core";
 import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { Timeline } from "./timeline";
@@ -11,6 +11,7 @@ import { Footer, SidePanel } from "./status";
 import { SessionsPanel } from "./sessions-panel";
 import { RunPanel } from "./run-panel";
 import { ComparePanel } from "./compare-panel";
+import { TabsBar, tabRow } from "./tabs-bar";
 import type { ConsoleSession, ConsoleStore } from "./session";
 import {
   AWS_BUSY_TEXT,
@@ -48,9 +49,14 @@ const NEWLINES = /\r\n|\r|\n/g;
 // A key that types a character has no control character in it.
 const TYPED = /^[^\x00-\x1f\x7f]+$/;
 const HELP_LINES = HELP_BODY.split("\n").length;
+/** Alt+1 to Alt+8 show a tab (card 21.20k). The digit is the tab number. */
+const JUMP_KEY = /^[1-8]$/;
+export const TAB_USAGE_TEXT = "Use /tab new, /tab close or /tab <n>.";
+export const NO_SUCH_TAB_TEXT = "No tab has that number.";
+export const CLOSE_TAB_BODY = "The turn in this tab is running. Closing the tab cancels it.";
 
 /** The menus and dialogs. Only one is open at a time. */
-type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "status" | "aws" | "run" | "compare";
+type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "status" | "aws" | "run" | "compare" | "tabs" | "closeTab";
 
 export interface AppProps {
   session: ConsoleSession;
@@ -67,16 +73,29 @@ export interface AppProps {
   resumeLast?: boolean;
   /** Saves an export (card 21.20c). Without one, /export shows the failed notice. */
   writeExport?: ExportWriter;
+  /**
+   * The open tabs (card 21.20k). The store and session props are the shown tab's. Without a tab set, the screen
+   * has one tab, and a new tab is an error.
+   */
+  tabs?: TabSet;
+}
+
+/** The one tab of a screen without a tab set. A second tab needs a tab set (card 21.20k). */
+function singleTab(id: number, props: AppProps) {
+  if (id !== 0) throw new Error("A screen without a tab set has one tab.");
+  return { store: props.store, session: props.session };
 }
 
 export function App(props: AppProps) {
   const focus = props.focus ?? createFocusStack();
+  const tabs = props.tabs ?? createTabSet({ makeTab: (id) => singleTab(id, props) });
   const [draft, setDraft] = createSignal("");
   const [cursor, setCursor] = createSignal(0);
   const [panel, setPanel] = createSignal<Panel | null>(null);
   // /tools: true opens every tool block, false folds them, null keeps each block at its default (card 21.20d).
   const [toolsOpen, setToolsOpen] = createSignal<boolean | null>(null);
-  const commands = createCommands({ api: props.api, store: props.store, session: props.session });
+  // The commands read the shown tab's store and session at each use (card 21.20k).
+  const commands = createCommands({ api: props.api, store: () => props.store, session: () => props.session });
   if (props.resumeLast) void commands.resumeLast();
   const closePanel = () => setPanel(null);
   const [aws, setAws] = createSignal<AwsShown | null>(null);
@@ -85,6 +104,8 @@ export function App(props: AppProps) {
   // The id of the newest history open. The reply of an older or discarded open is dropped.
   let historyRequest = 0;
   const [historyPending, setHistoryPending] = createSignal(false);
+  // The tab that the close dialog asks about (card 21.20k).
+  const [closing, setClosing] = createSignal<number | null>(null);
   let scroller: ScrollBoxRenderable | undefined;
   const dimensions = useTerminalDimensions();
   const wide = () => dimensions().width >= WIDE_COLUMNS;
@@ -124,6 +145,17 @@ export function App(props: AppProps) {
 
   /** Open a stored session and its history. The panel opens at once, pending; only the newest request may close it. */
   function openHistory(summary: SessionSummary): void {
+    // A session that is open in a tab selects that tab, and is not loaded again (card 21.20k).
+    const opened = tabs.openSession(summary.session_id);
+    if ("notice" in opened) {
+      commands.notice(opened.notice);
+      closePanel();
+      return;
+    }
+    if (!opened.created) {
+      closePanel();
+      return;
+    }
     const id = ++historyRequest;
     setHistoryPending(true);
     setPanel("history");
@@ -179,7 +211,8 @@ export function App(props: AppProps) {
       return;
     }
     const view = await commands.loadRun(id);
-    if (view === null || panel() !== null) return;
+    // A view of a session that is no longer open is dropped (N2).
+    if (view === null || panel() !== null || props.store.state.session.id !== id) return;
     setRun(view);
     setPanel("run");
   }
@@ -200,8 +233,46 @@ export function App(props: AppProps) {
     setPanel("compare");
   }
 
-  /** Run one slash command by its name. "" (a lone "/") opens the command menu. The text is the whole line (for /compare). */
-  function runCommand(name: string, text = ""): void {
+  /** Show a new empty tab. A refused tab shows the notice of the limit in the shown tab. */
+  function openTab(): void {
+    const refused = tabs.open();
+    if (refused !== null) commands.notice(refused);
+  }
+
+  /** Close the shown tab. A running tab asks first; the default of that dialog is No. */
+  function closeTab(): void {
+    const id = tabs.active().id;
+    if (tabs.close(id) === "confirm") {
+      setClosing(id);
+      setPanel("closeTab");
+    }
+  }
+
+  /** Show the tab with this number, counted from 1. Other numbers show a notice. */
+  function jumpTo(number: number): void {
+    if (number >= 1 && number <= tabs.tabs().length) tabs.select(number - 1);
+    else commands.notice(NO_SUCH_TAB_TEXT);
+  }
+
+  /** The /tab command: new, close or a tab number. */
+  function runTab(argument: string): void {
+    if (argument === "new") openTab();
+    else if (argument === "close") closeTab();
+    else if (/^[0-9]+$/.test(argument)) jumpTo(Number(argument));
+    else commands.notice(TAB_USAGE_TEXT);
+  }
+
+  /** Run the action of a chord. The tab actions change the tabs; the others run their command. */
+  function runAction(action: KeyAction): void {
+    if (action === "tabNew") openTab();
+    else if (action === "tabClose") closeTab();
+    else if (action === "tabNext") tabs.next();
+    else if (action === "tabPrev") tabs.prev();
+    else runCommand(action === "palette" ? "" : action);
+  }
+
+  /** Run one slash command by its name. "" (a lone "/") opens the command menu. The argument is the text after the name. */
+  function runCommand(name: string, argument = ""): void {
     if (name === "") {
       setPanel("slash");
       return;
@@ -226,7 +297,7 @@ export function App(props: AppProps) {
         void openRun();
         return;
       case "compare":
-        void openCompare(text);
+        void openCompare(argument === "" ? "/compare" : `/compare ${argument}`);
         return;
       case "new":
         props.store.dispatch({ type: "session/cleared" });
@@ -266,6 +337,12 @@ export function App(props: AppProps) {
         if (historyPending()) commands.notice(HISTORY_PENDING_TEXT);
         else void commands.retryLast();
         return;
+      case "tab":
+        runTab(argument);
+        return;
+      case "tabs":
+        setPanel("tabs");
+        return;
       case "theme":
         // The theme is fixed at start-up from the settings file, so this client only says how to change it.
         commands.notice(THEME_RESTART_TEXT);
@@ -283,13 +360,13 @@ export function App(props: AppProps) {
     if (name !== null) {
       // A known command clears the draft. An unknown one keeps it, so the text is not lost.
       if (name === "" || isKnown(name)) clearDraft();
-      runCommand(name, text);
+      runCommand(name, slashArgument(text));
       return;
     }
     if (text.trim() === "") return;
     // The draft clears only after the server accepts the turn. A refused send leaves the draft as it is.
     // If the user typed more meanwhile, the draft is not cleared, so that typing is kept.
-    void props.session.send(text, () => {
+    void tabs.send(text, () => {
       if (draft() === sent) clearDraft();
     });
   }
@@ -323,9 +400,14 @@ export function App(props: AppProps) {
       return;
     }
     // A chord of the keymap runs its action (card 21.20i). A chord is never typed text.
+    // Alt+1 to Alt+8 show a tab (card 21.20k). The keymap cannot bind these keys.
+    if (key.meta && JUMP_KEY.test(key.name)) {
+      jumpTo(Number(key.name));
+      return;
+    }
     const action = matchAction(props.keys ?? DEFAULT_KEYMAP, { key: key.name, ctrl: key.ctrl, alt: key.meta, shift: key.shift });
     if (action !== null) {
-      runCommand(action === "palette" ? "" : action);
+      runAction(action);
       return;
     }
     if (key.ctrl || key.meta) return;
@@ -361,6 +443,7 @@ export function App(props: AppProps) {
         <box flexShrink={0}>
           <SafeText value={TOP_LINE} fg={DIM} />
         </box>
+        <TabsBar tabs={tabs.tabs()} active={tabs.activeIndex()} />
         <box flexDirection="row" flexGrow={1}>
           <box flexDirection="column" flexGrow={1}>
             <Timeline entries={props.store.state.timeline} scrollRef={(el) => (scroller = el)} toolsOpen={toolsOpen()} />
@@ -410,6 +493,35 @@ export function App(props: AppProps) {
                 if (view !== null && i === view.items.length) void commands.loadMore();
               }}
               onClose={closeHistory}
+            />
+          </Match>
+          <Match when={panel() === "tabs"}>
+            <List
+              items={tabs.tabs().map((tab, index) => tabRow(tab, index, tabs.activeIndex()))}
+              onSelect={(i) => {
+                setPanel(null);
+                tabs.select(i);
+              }}
+              onClose={closePanel}
+            />
+          </Match>
+          <Match when={panel() === "closeTab"}>
+            <Dialog
+              title="Close this tab?"
+              body={CLOSE_TAB_BODY}
+              buttons={[
+                // The first button has focus, so the default is No.
+                { label: "No", onPress: closePanel },
+                {
+                  label: "Yes",
+                  onPress: () => {
+                    setPanel(null);
+                    const id = closing();
+                    if (id !== null) void tabs.confirmClose(id);
+                  },
+                },
+              ]}
+              onClose={closePanel}
             />
           </Match>
           <Match when={panel() === "delete"}>

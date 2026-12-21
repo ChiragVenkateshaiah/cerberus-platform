@@ -584,6 +584,30 @@ def test_a_linked_session_file_is_not_followed(built, tmp_path):
     assert outside.read_text() == '{"t":"session","created":9999999999}\n'
 
 
+@pytest.mark.parametrize("kind", ["fifo", "folder"])
+def test_a_fifo_or_folder_named_as_a_session_is_not_read(built, kind):
+    # row 5: a FIFO would block a plain open, so the read must not wait on it (run in a thread)
+    inv, client = built
+    if kind == "fifo":
+        os.mkfifo(session_file(inv, UNKNOWN))
+    else:
+        session_file(inv, UNKNOWN).mkdir()
+    answer = {}
+
+    def ask():
+        answer["resp"] = client.get(f"/api/inv/sessions/{UNKNOWN}/history", headers=AUTH)
+
+    worker = threading.Thread(target=ask, daemon=True)
+    worker.start()
+    worker.join(timeout=5)
+    assert not worker.is_alive(), "the read waited on the planted file"
+    assert answer["resp"].status_code == 404
+    if kind == "fifo":
+        assert not session_file(inv, UNKNOWN).exists()  # the sweep removes a damaged entry
+    else:
+        assert session_file(inv, UNKNOWN).is_dir()  # a folder cannot be unlinked, and is left
+
+
 def test_the_token_file(tmp_path):
     old = os.umask(0)
     try:
@@ -1882,6 +1906,54 @@ def test_the_run_steps_read_missing_and_odd_fields_without_failing(tmp_path):
         {"t": "tool_result", "turn": 1, "id": "c1-1", "name": "runs", "ok": False, "text": ""},
     ]
     assert [s["status"] for s in inv_app._run_steps(failed)] == ["ok", "failed"]
+
+
+def test_a_run_header_with_no_model_or_a_number_is_404_on_every_route(built, monkeypatch):
+    inv, client = built
+    # Purge would delete these files first; with it off, only the store's header check stands.
+    monkeypatch.setattr(inv.store, "purge", lambda keep=frozenset(): None)
+    damaged = {
+        "1" * 32: {"t": "session", "created": 1},
+        "2" * 32: {"t": "session", "created": 1, "model": 5},
+    }
+    for sid, header in damaged.items():
+        (inv.store.root / f"{sid}.jsonl").write_text(json.dumps(header) + "\n")
+        assert inv.store.records(sid) is None
+        for route in ("run", "history"):
+            resp = client.get(f"/api/inv/sessions/{sid}/{route}", headers=AUTH)
+            assert resp.status_code == 404, (sid, route)
+            assert resp.json()["error"] == "not_found"
+
+
+def test_a_long_model_in_a_run_view_is_cut_and_masked(built):
+    inv, client = built
+    sid = inv.store.create(f"{'m' * 100} {'1' * 12}", "0" * 64)
+    view = run_view(client, sid)
+    assert view["model"] == "m" * schema.MODEL_CHARS
+    assert "1" * 12 not in client.get(f"/api/inv/sessions/{sid}/run", headers=AUTH).text
+
+
+def test_a_run_step_takes_only_a_real_int_and_a_list_of_calls():
+    header = {"t": "session", "created": 1, "model": "fake"}
+    model = {
+        "t": "model_call",
+        "turn": 1,
+        "input_tokens": 4,
+        "limit_tokens": 12000,
+        "basis": "estimate",
+    }
+    # A bool is not an int here: `true` is no token count, so the model call is no step.
+    tokens_true = {**model, "input_tokens": True}
+    assert inv_app._run_steps([header, tokens_true]) == []
+    # A bool turn is no turn number: the step takes turn 0.
+    turn_true = {**model, "turn": True}
+    assert inv_app._run_steps([header, turn_true])[0]["turn"] == 0
+    # A string in tool_calls is no list of calls: the answer has no tool steps.
+    text = {"t": "assistant", "turn": 1, "text": "x", "tool_calls": "runs"}
+    steps = inv_app._run_steps([header, model, text])
+    assert [(s["kind"], s["status"], s["stop_reason"]) for s in steps] == [
+        ("model_call", "ok", "end_turn")
+    ]
 
 
 # ---- hardening before step 21.11e (S1 list bounds, S2 state lock, S4 one turn in flight) ----

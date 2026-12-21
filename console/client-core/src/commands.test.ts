@@ -16,7 +16,7 @@ import {
 
 const names = (query: string) => filterCommands(query).map((spec) => spec.name);
 
-test("the registry lists the terminal commands in order, then tools, export, retry, run, compare and theme", () => {
+test("the registry lists the terminal commands in order, then tools, export, retry, run, compare, tab, tabs and theme", () => {
   expect(COMMAND_SPECS.map((spec) => spec.name)).toEqual([
     "model",
     "sessions",
@@ -33,12 +33,14 @@ test("the registry lists the terminal commands in order, then tools, export, ret
     "retry",
     "run",
     "compare",
+    "tab",
+    "tabs",
     "theme",
   ]);
 });
 
-test("model, compare and theme take an argument, and only delete, export and retry need a session", () => {
-  expect(COMMAND_SPECS.filter((spec) => spec.arg !== undefined).map((spec) => spec.name)).toEqual(["model", "compare", "theme"]);
+test("model, compare, tab and theme take an argument, and only delete, export and retry need a session", () => {
+  expect(COMMAND_SPECS.filter((spec) => spec.arg !== undefined).map((spec) => spec.name)).toEqual(["model", "compare", "tab", "theme"]);
   expect(COMMAND_SPECS.filter((spec) => spec.needsSession === true).map((spec) => spec.name)).toEqual(["delete", "export", "retry"]);
 });
 
@@ -94,7 +96,7 @@ test("an empty query lists every command", () => {
 
 test("the filter is case-insensitive and matches the name by prefix first, then inside it", () => {
   expect(names("RU")).toEqual(["runs", "run"]);
-  expect(names("s")).toEqual(["sessions", "status", "runs", "cost", "tools"]);
+  expect(names("s")).toEqual(["sessions", "status", "runs", "cost", "tools", "tabs"]);
   expect(names("ca")).toEqual(["cancel"]);
   expect(names("ex")).toEqual(["export"]);
   expect(names("ew")).toEqual(["new"]);

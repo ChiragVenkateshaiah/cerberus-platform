@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { testRender } from "@opentui/solid";
 import { TextRenderable, type Renderable } from "@opentui/core";
-import { createConsoleStore, type Api, type RunStep, type RunView } from "console-client-core";
+import { createConsoleStore, createTabSet, type Api, type RunStep, type RunView } from "console-client-core";
 import { App } from "./app";
 import type { ConsoleSession } from "./session";
 
@@ -213,6 +213,36 @@ test("hostile step names in the compare panel reach the screen as printable ASCI
     expect(frame).not.toMatch(FORBIDDEN);
     expect(frame).toContain("Differences found.");
     expect(frame).toContain("1 name ");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+// The tab bar (card 21.20k): a hostile title of a shown tab and of a background tab reaches the screen as text.
+test("hostile titles in the tab bar reach the screen as printable ASCII", async () => {
+  const session = { running: false, send: async () => {}, cancel: async () => {}, setModel: () => {} };
+  const store = createConsoleStore();
+  const tabs = createTabSet({
+    makeTab: (id) => (id === 0 ? { store, session } : { store: createConsoleStore(), session: { ...session } }),
+  });
+  const setup = await testRender(
+    () => <App tabs={tabs} session={tabs.active().session} store={tabs.active().store} api={{} as Api} onQuit={() => {}} />,
+    { width: 160, height: 80, exitOnCtrlC: false },
+  );
+  try {
+    store.dispatch({ type: "turn/submitted", turn: 1, text: HOSTILE });
+    expect(tabs.open()).toBeNull();
+    tabs.active().store.dispatch({ type: "turn/submitted", turn: 1, text: HOSTILE });
+    await setup.renderOnce();
+
+    const texts = textNodes(setup.renderer.root).map(textOf);
+    for (const text of texts) {
+      expect(text).toMatch(PRINTABLE);
+    }
+    const frame = setup.captureCharFrame();
+    expect(frame).not.toMatch(FORBIDDEN);
+    expect(frame).toContain("> 2 ");
+    expect(frame).toContain("1 ");
   } finally {
     await setup.dispose();
   }
