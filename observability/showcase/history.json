@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-20T15:34:07Z",
+  "generated_at": "2026-12-20T17:41:51Z",
   "phases": [
     {
       "number": 0,
@@ -3477,7 +3477,9 @@
           },
           {
             "number": 401,
-            "pending": true
+            "title": "21.20n slice 2: run view in the terminal and web clients",
+            "date": "2026-12-20",
+            "merge": "8147079"
           }
         ],
         "runs": []
@@ -4579,6 +4581,12 @@
       "title": "21.20n slice 1: run timeline route and runTimeline",
       "date": "2026-12-20",
       "merge": "a90086b"
+    },
+    {
+      "number": 401,
+      "title": "21.20n slice 2: run view in the terminal and web clients",
+      "date": "2026-12-20",
+      "merge": "8147079"
     }
   ]
 }
