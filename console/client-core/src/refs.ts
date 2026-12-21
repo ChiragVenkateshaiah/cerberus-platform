@@ -24,6 +24,8 @@ const LABEL = /^([0-9a-f]{32})(?:#([1-9][0-9]{0,2}))?$/;
  * for some code points (U+0085, U+001C to U+001F, U+FEFF). Written as escapes, so the source stays plain ASCII.
  */
 const SPACE = "\\t-\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
+/** A finished ref word: the whole word is a complete ref. The completion menu leaves it alone (card 21.20f, F1). */
+const FINISHED = /^@run:[0-9a-f]{32}(?:#[1-9][0-9]{0,2})?$/;
 /** A ref. The lookbehind allows white space or the start only. */
 const REF = new RegExp(`(?<![^${SPACE}])@run:([0-9a-f]{32})(?:#([1-9][0-9]{0,2}))?(?![0-9A-Za-z_#-])`, "g");
 /** A fenced block: an opener at a line start, up to the same fence at a line start or the end of the text. */
@@ -101,7 +103,8 @@ export function parseRefs(text: string): ParsedRefs {
 /**
  * The open `@` token at the caret, or null. The `@` must start the text or follow white space, and must not be in a
  * code span or a fenced block. The caret must be a whole number from 0 to the length of the text, and after the `@`.
- * The token ends at the end of the white-space-free word, so a completion replaces the whole word.
+ * The token ends at the end of the white-space-free word, so a completion replaces the whole word. A word that is
+ * already a complete ref is not a token: the completion leaves a finished ref alone.
  */
 export function refAtCaret(text: string, caret: number): RefToken | null {
   if (typeof text !== "string" || !Number.isInteger(caret) || caret < 0 || caret > text.length) return null;
@@ -111,6 +114,7 @@ export function refAtCaret(text: string, caret: number): RefToken | null {
   if (codeBlanked(text)[start] !== "@") return null;
   let end = caret;
   while (end < text.length && !WHITE.test(text[end] ?? "")) end += 1;
+  if (FINISHED.test(text.slice(start, end))) return null;
   let query = text.slice(start + 1, caret);
   if (query.startsWith("run:")) query = query.slice(4);
   return { start, end, query };

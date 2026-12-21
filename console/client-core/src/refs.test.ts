@@ -121,6 +121,23 @@ test("the caret token refuses a caret that is not on an open @ word", () => {
   expect(refAtCaret("@run:ab", 0)).toBeNull(); // the caret before the @
 });
 
+test("a complete ref word is not an open token, with or without #n, caret in the middle or at the end", () => {
+  const plain = `see @run:${ID}`;
+  expect(refAtCaret(plain, plain.length)).toBeNull();
+  expect(refAtCaret(plain, 8)).toBeNull(); // the caret in the middle of the id
+  const step = `see @run:${ID}#12 b`;
+  expect(refAtCaret(step, after(step, `@run:${ID}#12`))).toBeNull();
+  expect(refAtCaret(step, 10)).toBeNull(); // the caret in the middle of the id
+  expect(completeRef(plain, plain.length, ID2)).toBeNull();
+  // A partial id, a bare hash or a step that is not complete is still an open token.
+  const partial = `see @run:${ID.slice(0, 31)}`;
+  expect(refAtCaret(partial, partial.length)?.query).toBe(ID.slice(0, 31));
+  const hash = `see @run:${ID}#`;
+  expect(refAtCaret(hash, hash.length)?.query).toBe(`${ID}#`);
+  expect(refAtCaret(`see @run:${ID}#0`, `see @run:${ID}#0`.length)).not.toBeNull();
+  expect(refAtCaret(`see @run:${ID}#1234`, `see @run:${ID}#1234`.length)).not.toBeNull();
+});
+
 test("the caret token refuses a caret inside a code span or a fenced block", () => {
   // The @ is after a space, so only the code span makes it text.
   const span = "`x @run:ab`";

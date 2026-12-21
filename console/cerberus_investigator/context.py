@@ -72,17 +72,22 @@ def ref_line(line) -> str:
     return escape(clean)[: refs.LINE_CHARS]
 
 
-def _with_refs(text: str, evidence) -> str:
+def _with_refs(text: str, turn, evidence) -> str:
     """The user text, then one `ref` block per stored line. Only this function makes those blocks.
 
-    The blocks are added after `_defuse`, so no text of the user can forge one.
+    A block id is `r{turn}-{i}`: the turn of the user message and the 1-based index. It differs
+    from a tool call id (`c{turn}-{n}`). The blocks are added after `_defuse`, so no text of the
+    user can forge one.
     """
     lines = (
         [r.get("line") for r in evidence if isinstance(r, dict)]
         if isinstance(evidence, list)
         else []
     )
-    blocks = [wrap(f"ref{i}", ref_line(line)) for i, line in enumerate(lines[: refs.MAX_REFS], 1)]
+    turn = turn if type(turn) is int else 0  # a damaged turn field gives a fixed id part
+    blocks = [
+        wrap(f"r{turn}-{i}", ref_line(line)) for i, line in enumerate(lines[: refs.MAX_REFS], 1)
+    ]
     return "\n".join([text, *blocks]) if blocks else text
 
 
@@ -101,8 +106,8 @@ def _render(messages: list[dict]) -> list[dict]:
             else:
                 text = _defuse(text)
                 if m.get("role") == "user":
-                    text = _with_refs(text, m.get("refs"))
-            m = {k: v for k, v in {**m, "text": text}.items() if k != "refs"}
+                    text = _with_refs(text, m.get("turn"), m.get("refs"))
+            m = {k: v for k, v in {**m, "text": text}.items() if k not in ("refs", "turn")}
         if m.get("tool_calls"):
             calls = [
                 {**c, "arguments": {_defuse(k): _defuse(v) for k, v in c["arguments"].items()}}
