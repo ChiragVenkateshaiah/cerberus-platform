@@ -5,8 +5,12 @@ import { MAX_CONFIG_BYTES, parseConsoleConfig } from "./console-config";
 
 const ctrlK = { key: "k", ctrl: true, alt: false };
 
-test("the defaults are the seven actions, each with its own chord, and no default is a reserved key", () => {
-  expect([...KEY_ACTIONS]).toEqual(["palette", "sessions", "new", "cancel", "export", "retry", "help"]);
+test("the defaults are the eleven actions, each with its own chord, and no default is a reserved key", () => {
+  expect([...KEY_ACTIONS]).toEqual(["palette", "sessions", "new", "cancel", "export", "retry", "help", "tabNew", "tabClose", "tabNext", "tabPrev"]);
+  expect(DEFAULT_KEYMAP.tabNew).toEqual({ key: "t", ctrl: false, alt: true });
+  expect(DEFAULT_KEYMAP.tabClose).toEqual({ key: "w", ctrl: false, alt: true });
+  expect(DEFAULT_KEYMAP.tabNext).toEqual({ key: "n", ctrl: false, alt: true });
+  expect(DEFAULT_KEYMAP.tabPrev).toEqual({ key: "p", ctrl: false, alt: true });
   expect(DEFAULT_KEYMAP.palette).toEqual(ctrlK);
   const ids = KEY_ACTIONS.map((action) => chordId(DEFAULT_KEYMAP[action]));
   expect(new Set(ids).size).toBe(KEY_ACTIONS.length);
@@ -17,11 +21,20 @@ test("the defaults are the seven actions, each with its own chord, and no defaul
 test("a chord is a Ctrl or Alt letter or digit, or a function key, in any case", () => {
   expect(parseChord("Ctrl+K")).toEqual(ctrlK);
   expect(parseChord("ctrl+k")).toEqual(ctrlK);
-  expect(parseChord("alt+7")).toEqual({ key: "7", ctrl: false, alt: true });
+  expect(parseChord("alt+9")).toEqual({ key: "9", ctrl: false, alt: true });
   expect(parseChord("Ctrl+Alt+F5")).toEqual({ key: "f5", ctrl: true, alt: true });
   expect(parseChord("alt+ctrl+k")).toEqual({ key: "k", ctrl: true, alt: true });
   expect(parseChord("F1")).toEqual({ key: "f1", ctrl: false, alt: false });
   expect(parseChord("f12")).toEqual({ key: "f12", ctrl: false, alt: false });
+});
+
+test("Alt+1 to Alt+8 are fixed tab jump keys, so no chord may use them", () => {
+  for (const digit of ["1", "2", "3", "4", "5", "6", "7", "8"]) {
+    expect(parseChord(`Alt+${digit}`)).toBeNull();
+    expect(parseChord(`Ctrl+Alt+${digit}`)).toBeNull();
+  }
+  expect(parseChord("alt+0")).toEqual({ key: "0", ctrl: false, alt: true });
+  expect(parseKeymap({ tabNew: "Alt+3" }).tabNew).toEqual(DEFAULT_KEYMAP.tabNew);
 });
 
 test("a letter or a digit with no modifier is a bad chord, because it would type text", () => {
@@ -91,8 +104,8 @@ test("a huge chord text gives null, without reading it further", () => {
 });
 
 test("a valid file chord replaces the default for that action only", () => {
-  const keys = parseKeymap({ sessions: "Alt+5" });
-  expect(keys.sessions).toEqual({ key: "5", ctrl: false, alt: true });
+  const keys = parseKeymap({ sessions: "Alt+9" });
+  expect(keys.sessions).toEqual({ key: "9", ctrl: false, alt: true });
   expect(keys.palette).toEqual(DEFAULT_KEYMAP.palette);
   expect(keys.help).toEqual(DEFAULT_KEYMAP.help);
 });
@@ -139,8 +152,8 @@ test("a wrong type for an action value gives that action its default", () => {
 });
 
 test("two actions cannot share a chord: the second one keeps its default", () => {
-  const keys = parseKeymap({ sessions: "Alt+5", new: "Alt+5" });
-  expect(keys.sessions).toEqual({ key: "5", ctrl: false, alt: true });
+  const keys = parseKeymap({ sessions: "Alt+9", new: "Alt+9" });
+  expect(keys.sessions).toEqual({ key: "9", ctrl: false, alt: true });
   expect(keys.new).toEqual(DEFAULT_KEYMAP.new);
 });
 
@@ -159,7 +172,7 @@ test("the result never has two actions on one chord, whatever the file says", ()
 });
 
 test("a keys object in the settings file is read, and a bad one gives the defaults", () => {
-  expect(parseConsoleConfig('{"theme":"light","keys":{"new":"Alt+N"}}').keys.new).toEqual({ key: "n", ctrl: false, alt: true });
+  expect(parseConsoleConfig('{"theme":"light","keys":{"new":"Alt+G"}}').keys.new).toEqual({ key: "g", ctrl: false, alt: true });
   expect(parseConsoleConfig('{"theme":"light","keys":"Ctrl+K"}').keys).toEqual(DEFAULT_KEYMAP);
   expect(parseConsoleConfig('{"theme":"light","keys":{"new":"Ctrl+C"}}').keys).toEqual(DEFAULT_KEYMAP);
 });
@@ -188,9 +201,17 @@ test("matchAction finds the action of a key press, and only that one", () => {
 });
 
 test("matchAction uses the keymap it is given", () => {
-  const keys: Keymap = parseKeymap({ new: "Alt+N" });
-  expect(matchAction(keys, { key: "n", ctrl: false, alt: true, shift: false })).toBe("new");
+  const keys: Keymap = parseKeymap({ new: "Alt+G" });
+  expect(matchAction(keys, { key: "g", ctrl: false, alt: true, shift: false })).toBe("new");
   expect(matchAction(keys, { key: "g", ctrl: true, alt: false, shift: false })).toBeNull();
+});
+
+test("matchAction finds the tab actions on their Alt chords", () => {
+  expect(matchAction(DEFAULT_KEYMAP, { key: "t", ctrl: false, alt: true, shift: false })).toBe("tabNew");
+  expect(matchAction(DEFAULT_KEYMAP, { key: "w", ctrl: false, alt: true, shift: false })).toBe("tabClose");
+  expect(matchAction(DEFAULT_KEYMAP, { key: "n", ctrl: false, alt: true, shift: false })).toBe("tabNext");
+  expect(matchAction(DEFAULT_KEYMAP, { key: "p", ctrl: false, alt: true, shift: false })).toBe("tabPrev");
+  expect(matchAction(DEFAULT_KEYMAP, { key: "3", ctrl: false, alt: true, shift: false })).toBeNull();
 });
 
 test("the help lines and the footer text show the chords as plain text only", () => {

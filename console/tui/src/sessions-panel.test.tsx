@@ -2,7 +2,7 @@
 // the hostile titles at 80x24, and the --last start. The keys go through the real App and a fake API.
 import { expect, test } from "bun:test";
 import { testRender } from "@opentui/solid";
-import { createConsoleStore, type Api, type HistoryPage, type SessionSummary } from "console-client-core";
+import { createConsoleStore, createTabSet, type Api, type HistoryPage, type SessionSummary } from "console-client-core";
 import { App } from "./app";
 import type { ConsoleSession } from "./session";
 
@@ -35,13 +35,24 @@ async function mount(sessions: SessionSummary[], resumeLast = false, size = { wi
       return page(id);
     },
   } as unknown as Api;
+  // A session opened from the list gets a second tab (card 21.20k); the shown tab is read at each use.
+  const tabs = createTabSet({
+    makeTab: (id) => (id === 0 ? { store, session: session as ConsoleSession } : { store: createConsoleStore(), session: session as ConsoleSession }),
+  });
   const setup = await testRender(
     () => (
-      <App session={session as ConsoleSession} store={store} api={api} onQuit={() => {}} resumeLast={resumeLast} />
+      <App
+        tabs={tabs}
+        session={tabs.active().session}
+        store={tabs.active().store}
+        api={api}
+        onQuit={() => {}}
+        resumeLast={resumeLast}
+      />
     ),
     { width: size.width, height: size.height, exitOnCtrlC: false },
   );
-  return { setup, store, opened };
+  return { setup, store, tabs, opened };
 }
 
 async function frameOf(setup: Awaited<ReturnType<typeof mount>>["setup"]): Promise<string> {
@@ -106,7 +117,7 @@ test("Escape clears a non-empty filter first; the second Escape closes the panel
 });
 
 test("Up, Down, Home and End act on the filtered rows, and Enter opens the chosen one", async () => {
-  const { setup, store, opened } = await mount(SESSIONS);
+  const { setup, store, tabs, opened } = await mount(SESSIONS);
   try {
     await openList(setup, store);
     // "the" matches the first two rows only, so End and Down stop on the filtered list.
@@ -118,9 +129,9 @@ test("Up, Down, Home and End act on the filtered rows, and Enter opens the chose
     setup.mockInput.pressKey("END");
     expect(await frameOf(setup)).toContain("> Check the bronze load");
     setup.mockInput.pressEnter();
-    await setup.waitFor(() => store.state.history !== null);
+    await setup.waitFor(() => tabs.active().store.state.history !== null);
     expect(opened).toEqual([ID("b")]);
-    expect(store.state.session.id).toBe(ID("b"));
+    expect(tabs.active().store.state.session.id).toBe(ID("b"));
   } finally {
     await setup.dispose();
   }
