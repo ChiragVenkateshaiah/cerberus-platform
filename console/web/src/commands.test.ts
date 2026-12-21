@@ -9,6 +9,7 @@ import {
   type AwsView,
   type HistoryPage,
   type Model,
+  type RunView,
   type SessionSummary,
 } from "console-client-core";
 import {
@@ -693,5 +694,25 @@ test("the export name of any session id has the pinned shape", () => {
 test("the web help text shows the default chords as plain text", () => {
   expect(HELP_WEB_TEXT).toContain("Press Ctrl+K for the command list.");
   expect(HELP_WEB_TEXT).toContain("Keys: Ctrl+K palette, Ctrl+O sessions");
-  expect(HELP_WEB_TEXT).toContain("F1 help.");
+  expect(HELP_WEB_TEXT).toContain("F1 help, Alt+T tabNew, Alt+W tabClose, Alt+N tabNext, Alt+P tabPrev.");
+});
+
+function runView(id: string): RunView {
+  return { ok: true, session_id: id, model: "fake-1", created: 1, busy: false, turns: 0, total: 0, truncated: false, cost: "none", steps: [] };
+}
+
+test("a run view that arrives after another session is opened is dropped, and the open one is kept", async () => {
+  const late = deferred<RunView>();
+  const { store, commands } = setup(
+    fakeApi({
+      getRun: async (id: string) => (id === A ? late.promise : runView(B)),
+    }),
+  );
+  store.dispatch({ type: "session/opened", id: A, model: "fake-1", turn: 1 });
+  const pending = commands.loadRun();
+  store.dispatch({ type: "session/opened", id: B, model: "fake-1", turn: 1 });
+  late.resolve(runView(A));
+  expect(await pending).toBeNull();
+  store.dispatch({ type: "session/opened", id: A, model: "fake-1", turn: 1 });
+  expect((await commands.loadRun())?.session_id).toBe(A);
 });

@@ -41,4 +41,5 @@ export type { Action, ConsoleState, ErrorEntry, Status, TimelineEntry, ToolEntry
 export { toolHeader, toolPairs, TOOL_NAME_CHARS } from "./tools";
 export type { ToolHeader, ToolPairs } from "./tools";
 export { createConsoleStore } from "./store";
+export { createTabSet, MAX_RUNNING, MAX_TABS, NEW_TAB_TEXT, RUNNING_LIMIT_TEXT, TAB_LABEL_CHARS, TAB_LIMIT_TEXT, tabLabel, type CloseResult, type OpenSessionResult, type TabHandle, type TabParts, type TabSession, type TabSet, type TabSetOptions } from "./tabs";
 export { compareRuns, parseCompareArgs, replyMismatch, type CompareArgs, type CompareResult } from "./compare";

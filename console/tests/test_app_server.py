@@ -5,6 +5,7 @@ works on a machine that has not installed it. CI sets CERBERUS_REQUIRE_APP=1, an
 FastAPI is a failure, not a skip.
 """
 
+import contextlib
 import fnmatch
 import http.client
 import json
@@ -688,6 +689,74 @@ def test_a_server_error_on_a_real_socket_prints_no_traceback(store, tmp_path, mo
     err = capsys.readouterr().err
     assert marker not in err and body_marker not in err
     assert "Traceback" not in err and "Exception in ASGI" not in err
+
+
+@contextlib.contextmanager
+def _real_server(store, tmp_path):
+    # a real uvicorn socket on 127.0.0.1 (row 26); started in a thread, stopped at the end
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    app = create_app(port, data=store, dist=tmp_path / "no-dist")
+    config = uvicorn.Config(
+        app, host=server.HOST, port=port, log_level="warning", proxy_headers=False, ws="none"
+    )
+    srv = uvicorn.Server(config)
+    thread = threading.Thread(target=srv.run, daemon=True)
+    thread.start()
+    try:
+        deadline = time.time() + 10
+        while not srv.started and time.time() < deadline:
+            time.sleep(0.05)
+        assert srv.started
+        yield port
+    finally:
+        srv.should_exit = True
+        thread.join(timeout=10)
+
+
+def test_head_on_a_real_socket_has_no_body_and_keeps_the_connection(store, tmp_path):
+    # row 26: a HEAD answer carries no body bytes, so the next answer on the same connection parses
+    with _real_server(store, tmp_path) as port:
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        conn.request("HEAD", "/api/health")
+        head = conn.getresponse()
+        assert head.status == 200 and head.read() == b""
+        conn.request("GET", "/api/health")
+        resp = conn.getresponse()
+        assert resp.status == 200 and "ok" in json.loads(resp.read())
+        conn.close()
+
+
+@pytest.mark.parametrize(
+    "framing",
+    [
+        b"Content-Length: 4\r\nContent-Length: 5\r\n",
+        b"Content-Length: 4\r\nTransfer-Encoding: chunked\r\n",
+        b"Transfer-Encoding: chunked\r\nTransfer-Encoding: identity\r\n",
+    ],
+)
+def test_conflicting_framing_gets_one_answer_and_no_smuggled_request(store, tmp_path, framing):
+    # row 26: a second request hidden after a conflicting-framing request is never answered
+    with _real_server(store, tmp_path) as port:
+        wire_bytes = (
+            b"POST /api/health HTTP/1.1\r\nHost: 127.0.0.1:%d\r\n" % port
+            + framing
+            + b"\r\n0\r\n\r\n"
+            + b"GET /api/health HTTP/1.1\r\nHost: 127.0.0.1:%d\r\n\r\n" % port
+        )
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as sock:
+            sock.sendall(wire_bytes)
+            sock.shutdown(socket.SHUT_WR)
+            answer = b""
+            while True:
+                chunk = sock.recv(65536)
+                if not chunk:
+                    break
+                answer += chunk
+    assert answer.count(b"HTTP/1.1 ") == 1, answer[:200]
+    # a refusal, not a 200
+    assert answer.startswith((b"HTTP/1.1 400 ", b"HTTP/1.1 405 ")), answer[:200]
 
 
 # ---- container mode (21.10a; ADR 0038 D1, D2) --------------------------------------------

@@ -186,9 +186,9 @@ def _item(record: dict) -> dict:
     return {"kind": kind, "turn": turn, "reason": str(record.get("reason", ""))}  # turn_failed
 
 
-def _run_name(value) -> str:
-    """A tool name in a run step: masked, one line, cut to the block-header length."""
-    return " ".join(_text(value).split())[: schema.RUN_NAME_CHARS]
+def _run_name(value, cap: int = schema.RUN_NAME_CHARS) -> str:
+    """A tool name or a model id in a run view: masked, one line, cut to `cap` characters."""
+    return " ".join(_text(value).split())[:cap]
 
 
 def _run_steps(records: list[dict]) -> list[dict]:
@@ -203,11 +203,12 @@ def _run_steps(records: list[dict]) -> list[dict]:
     open_calls = {}  # tool call id -> its step, until its result comes
     for record in records[1:]:
         kind, turn = record.get("t"), record.get("turn")
-        if kind == "model_call" and isinstance(record.get("input_tokens"), int):
+        if kind == "model_call" and type(record.get("input_tokens")) is int:
             open_model = _run_step("model_call", turn, "", record["input_tokens"])
             steps.append(open_model)
         elif kind == "assistant" and open_model is not None:
             calls = record.get("tool_calls", [])
+            calls = calls if type(calls) is list else []  # a damaged field is no calls
             open_model["status"] = "ok"
             open_model["stop_reason"] = "tool_use" if calls else "end_turn"
             open_model = None
@@ -231,7 +232,7 @@ def _run_step(kind: str, turn, name: str, tokens_in: int) -> dict:
     """A step not yet answered: `not_run` until its result or failure is stored."""
     return {
         "kind": kind,
-        "turn": turn if isinstance(turn, int) else 0,
+        "turn": turn if type(turn) is int else 0,
         "name": name,
         "status": "not_run",
         "stop_reason": "none",
@@ -575,7 +576,7 @@ class Investigator:
         body = {
             "ok": True,
             "session_id": session_id,
-            "model": header["model"],
+            "model": _run_name(header["model"], schema.MODEL_CHARS),
             "created": int(header["created"]),
             "busy": busy,
             "turns": loop.turns(records),

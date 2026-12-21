@@ -124,6 +124,12 @@ test("a step line has the turn, kind, cleaned name, status, stop reason, tokens 
   expect(line).toMatch(/^[\x20-\x7e]*$/);
 });
 
+test("an output count the server did not measure shows a dash, a measured zero shows 0", () => {
+  expect(runLine(step({ tokens_in: 9, tokens_out: 0, timed: false }))).toContain("in 9 out -  ");
+  expect(runLine(step({ tokens_in: 9, tokens_out: 0, timed: true, duration_ms: 4 }))).toContain("in 9 out 0  ");
+  expect(runLine(step({ tokens_in: 9, tokens_out: 3, timed: false }))).toContain("in 9 out 3  ");
+});
+
 test("the run header counts steps and turns, and notes a cut list", () => {
   expect(runHeader({ total: 3, turns: 2, truncated: false })).toBe("3 steps in 2 turns");
   expect(runHeader({ total: 150, turns: 9, truncated: true })).toBe(`150 steps in 9 turns. Only the first ${MAX_RUN_STEPS} are listed.`);

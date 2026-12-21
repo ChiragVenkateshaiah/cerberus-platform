@@ -5,7 +5,7 @@
 // for that action (fail closed). The web console reads no file and uses DEFAULT_KEYMAP only.
 
 /** The actions that a chord can run. Each name is a command name, except palette, which opens the command menu. */
-export const KEY_ACTIONS = ["palette", "sessions", "new", "cancel", "export", "retry", "help"] as const;
+export const KEY_ACTIONS = ["palette", "sessions", "new", "cancel", "export", "retry", "help", "tabNew", "tabClose", "tabNext", "tabPrev"] as const;
 export type KeyAction = (typeof KEY_ACTIONS)[number];
 
 /** One key chord. key is a lower-case letter, a digit, or a function key name such as "f1". */
@@ -29,6 +29,10 @@ export const DEFAULT_KEYMAP: Keymap = {
   export: { key: "e", ctrl: true, alt: false },
   retry: { key: "y", ctrl: true, alt: false },
   help: { key: "f1", ctrl: false, alt: false },
+  tabNew: { key: "t", ctrl: false, alt: true },
+  tabClose: { key: "w", ctrl: false, alt: true },
+  tabNext: { key: "n", ctrl: false, alt: true },
+  tabPrev: { key: "p", ctrl: false, alt: true },
 };
 
 /** The longest chord text the clients read, in characters. A longer text is a bad chord. */
@@ -43,6 +47,10 @@ export const KEY_ACTION_TEXT: Readonly<Record<KeyAction, string>> = {
   export: "save this session as text",
   retry: "send the last turn again",
   help: "show the keys and the commands",
+  tabNew: "open a new tab",
+  tabClose: "close the tab, after a confirm if it runs",
+  tabNext: "show the next tab",
+  tabPrev: "show the previous tab",
 };
 
 // Control keys that other keys already send in a terminal or a browser: Ctrl+H (Backspace), Ctrl+I (Tab),
@@ -50,6 +58,8 @@ export const KEY_ACTION_TEXT: Readonly<Record<KeyAction, string>> = {
 // A letter with Ctrl is reserved whatever Alt is: Ctrl+Alt+C is as reserved as Ctrl+C.
 // Enter, Escape, Tab, Backspace, the arrows, Home, End and the page keys are not in the grammar at all.
 const RESERVED_CTRL_KEYS = ["c", "h", "i", "j", "m", "q", "s", "z"];
+// Alt+1 to Alt+8 jump to a tab (card 21.20k). They are fixed keys, so no file may bind them.
+const JUMP_KEYS = /^[1-8]$/;
 const KEY_NAME = /^[a-z0-9]$/;
 const FUNCTION_KEY = /^f(?:[1-9]|1[0-2])$/;
 
@@ -82,6 +92,7 @@ export function parseChord(value: unknown): Chord | null {
   if (!ctrl && !alt && !FUNCTION_KEY.test(key)) return null;
   const chord = { key, ctrl, alt };
   if (ctrl && RESERVED_CTRL_KEYS.includes(key)) return null;
+  if (alt && JUMP_KEYS.test(key)) return null;
   return chord;
 }
 
