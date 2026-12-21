@@ -163,6 +163,17 @@ test("Tab inserts the marked session, and does not move the focus", async ({ pag
   await expect(draftOf(page)).toBeFocused();
 });
 
+test("a complete typed ref does not open the list, and Enter sends it unchanged", async ({ page }) => {
+  const seen = await serveRefs(page);
+  await connect(page);
+  const typed = `see @run:${ALPHA}`;
+  await draftOf(page).fill(typed);
+  await expect(listOf(page)).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => seen.messages).toEqual([typed]);
+  await expect(draftOf(page)).toHaveValue("");
+});
+
 test("Escape closes the list, keeps the draft and the focus, and cancels nothing", async ({ page }) => {
   const seen = await serveRefs(page);
   await connect(page);
