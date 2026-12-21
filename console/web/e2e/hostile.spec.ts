@@ -328,3 +328,40 @@ test("hostile step names in the run view stay text, at most 40 characters, with 
   expect(last).toContain("x".repeat(40));
   expect(last).toContain("no timing");
 });
+
+// The compare view (card 21.20j): a step name of either run is server text. It shows as text, and no markup runs.
+test("hostile step names in the compare view stay text, with no markup", async ({ page }) => {
+  await connect(page);
+  const LEFT_ID = SESSION;
+  const RIGHT_ID = "1".repeat(32);
+  const step = (over: Record<string, unknown>) => ({
+    kind: "tool_call",
+    turn: 1,
+    name: "",
+    status: "failed",
+    stop_reason: "internal",
+    tokens_in: 1,
+    tokens_out: 0,
+    timed: true,
+    duration_ms: 7,
+    ...over,
+  });
+  const leftSteps = [step({ name: `${ESC}[2J<img src=x onerror=1>${RLO}` })];
+  const rightSteps = [step({ name: "plain", status: "ok", stop_reason: "none", timed: false, duration_ms: 0 })];
+  await page.route(/\/api\/inv\/sessions\/[0-9a-f]{32}\/run$/, (route) => {
+    const id = new URL(route.request().url()).pathname.split("/")[4] ?? "";
+    const steps = id === RIGHT_ID ? rightSteps : leftSteps;
+    return answer(route, 200, { ok: true, session_id: id, model: "fake-model", created: 1, busy: false, turns: 1, total: steps.length, truncated: false, cost: "none", steps });
+  });
+  const draft = page.getByLabel("Message", { exact: true });
+  await draft.focus();
+  await draft.pressSequentially(`/compare ${LEFT_ID} ${RIGHT_ID}`);
+  await draft.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Compare" });
+  await expect(dialog).toBeVisible();
+  const first = await dialog.getByRole("listbox").getByRole("option").first().innerText();
+  expect(first).toContain("<img src=x onerror=1>");
+  expect(first).not.toContain(ESC);
+  expect(first).not.toContain(RLO);
+  await expect(dialog.locator("img")).toHaveCount(0);
+});

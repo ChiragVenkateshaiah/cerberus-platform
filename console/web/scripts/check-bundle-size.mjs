@@ -7,11 +7,13 @@
 // and the first writer had to strip the usability styles (hover and disabled states) to stay at 4.5 KB. The styles are back.
 // On 2026-12-16 the JS budget was raised from 63 KB to 79 KB and the CSS budget from 5.5 KB to 6.5 KB. The Replay screen
 // was added (its player, library and recorded-data layer). The build measured JS 65.5 KB and CSS 5.4 KB gzip; each is that size plus about 20 percent, rounded up to 0.5 KB.
+// On 2026-12-21 the JS budget was raised from 79 KB to 81 KB (owner decision). The run view, the keymap, the tab chords and the compare
+// panel were added since the last raise; the build measured JS 79.5 KB gzip with the compare panel. CSS stays at 6.5 KB (5.79 KB measured).
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 
-export const JS_BUDGET_BYTES = 80896; // 79 KB
+export const JS_BUDGET_BYTES = 82944; // 81 KB
 export const CSS_BUDGET_BYTES = 6656; // 6.5 KB
 
 /** True when a file under dist/ is part of the shipped app (not the policy script, not a probe page). */

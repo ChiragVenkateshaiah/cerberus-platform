@@ -113,10 +113,23 @@ here, with the reason. The web has no DOM test library, so component tests are P
 - A typed message is never replaced. `/model` from the palette goes into the draft only when the draft is empty or holds a command. Otherwise the draft stays and the notice says "Clear the message first, then choose /model".
 - After a command that opens a confirm (Delete, Status), the confirm returns the focus to the Commands button when it closes.
 - A lone `/` and Enter opens the palette. This is the accepted choice (card 21.20b).
-- A draft that starts with `/` is a command on submit. It is never sent as a message. An unknown command keeps its text in the draft and shows "Unknown command. Press Ctrl+K to see the commands."; the text is not echoed. Commands: `model`, `sessions`, `new`, `delete`, `cancel`, `help`, `quit`, `status`, `runs`, `cost`, `tools`, `export`, `retry`. `/tools` opens or folds every tool block (21.20d). `/export` builds the session text from the history route and starts one download (a Blob, no disk path, no server route); the buttons Export and Retry do the same. `/retry` sends the last message again as a new turn. `/quit` shows "Quit is for the terminal client.".
+- A draft that starts with `/` is a command on submit. It is never sent as a message. An unknown command keeps its text in the draft and shows "Unknown command. Press Ctrl+K to see the commands."; the text is not echoed. Commands: `model`, `sessions`, `new`, `delete`, `cancel`, `help`, `quit`, `status`, `runs`, `cost`, `tools`, `export`, `retry`, `run`, `compare`. `/tools` opens or folds every tool block (21.20d). `/export` builds the session text from the history route and starts one download (a Blob, no disk path, no server route); the buttons Export and Retry do the same. `/retry` sends the last message again as a new turn. `/quit` shows "Quit is for the terminal client.".
 - The web console can no longer send a message that starts with `/`, also after leading spaces. The terminal client has the same rule.
 - The palette makes no request. The source scan and the Trusted Types rules hold for it.
 - CI tests Chromium only. Ctrl+K is not checked in Firefox or Safari, where the browser may use the shortcut first. The toolbar button is the fallback there.
+
+## Compare view (21.20j, web slice D)
+
+- `/compare <id> [id]` in the composer, or from the palette. The palette puts `/compare ` into the composer, as it does for `/model`. One id compares the open session (the first run) with that id. Two ids compare the first with the second.
+- The two runs come from the existing run route, two GETs in this order: `/api/inv/sessions/<id>/run`. No query, no token in the URL, and no other request. There is no server route for the compare (client only).
+- Bad, short or same ids give a fixed notice and open nothing. A reply whose session id differs is refused (`replyMismatch`). A 404 on either run shows one fixed sentence, and no server text.
+- Rows pair by index: row 1 with row 1. A longer run gives one-sided rows. The compare reads at most 100 steps of each run (`MAX_RUN_STEPS`); a cut run shows a fixed line.
+- Each name is cleaned and cut to 40 characters (client-core `compare.ts`). Every value is shown as text through SafeText and the List.
+- "Changes only" is a button with `aria-pressed`, and the `d` key does the same. Changing the filter starts the mark at the first row.
+- Keys: Up, Down, Home and End move the mark and stop at the ends. PageUp and PageDown move it 10 rows and stop at the ends. Escape closes; focus returns to the opener.
+- The timing and cost lines are fixed (`no timing`, `no cost`): those values are constants today.
+- The index alignment is noisy: one added row shifts the rows after it. This is accepted (threat model row 30).
+- The Playwright cases are in `e2e/compare.spec.ts` and the hostile case in `e2e/hostile.spec.ts`. The JS budget is in `scripts/check-bundle-size.mjs`.
 
 ## Tool blocks (21.20d)
 

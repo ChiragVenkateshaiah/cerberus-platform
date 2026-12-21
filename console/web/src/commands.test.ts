@@ -27,8 +27,10 @@ import {
   THEME_BAD_TEXT,
   type SlashDeps,
   UNKNOWN_WEB_TEXT,
+  COMPARE_MISSING_TEXT,
 } from "./commands";
 import { NO_RETRY_TEXT, NO_SESSION_EXPORT_TEXT, QUIT_WEB_TEXT, SENT_STORED_TEXT, TOO_LONG_TO_RETRY, exportName } from "console-client-core";
+import type { RunView } from "console-client-core";
 import { EXPORT_NAME } from "./download";
 import type { ConsoleSession } from "./session";
 
@@ -499,6 +501,7 @@ function slashFake(over: { running?: boolean; session?: boolean; models?: Model[
     retry: () => calls.push("retry"),
     toggleTools: () => calls.push("tools"),
     openRun: () => calls.push("run"),
+    openCompare: (arg) => calls.push(`compare ${arg}`),
     setTheme: (name) => calls.push(`theme ${name}`),
   };
   return { deps, calls, notes };
@@ -515,6 +518,8 @@ test("runSlash maps each command to its action, the same as the buttons", () => 
     ["cost", "", ["view cost"]],
     ["tools", "", ["tools"]],
     ["run", "", ["run"]],
+    ["compare", "", ["compare "]],
+    ["compare", "a".repeat(32), [`compare ${"a".repeat(32)}`]],
     ["theme", "light", ["theme light"]],
     ["theme", "dark", ["theme dark"]],
     ["model", "", ["focus model"]],
@@ -694,4 +699,75 @@ test("the web help text shows the default chords as plain text", () => {
   expect(HELP_WEB_TEXT).toContain("Press Ctrl+K for the command list.");
   expect(HELP_WEB_TEXT).toContain("Keys: Ctrl+K palette, Ctrl+O sessions");
   expect(HELP_WEB_TEXT).toContain("F1 help.");
+});
+
+// The compare (card 21.20j, slice D): two GETs, a 404 gives the fixed sentence, a reply of another session is refused.
+function runOf(id: string, steps: unknown[] = [], over: Partial<RunView> = {}): RunView {
+  return { ok: true, session_id: id, model: "fake-1", created: 1, busy: false, turns: 1, total: steps.length, truncated: false, cost: "none", steps, ...over } as RunView;
+}
+
+const LEFT = "a".repeat(32);
+const RIGHT = "b".repeat(32);
+const STEP = { kind: "model_call", turn: 1, name: "", status: "ok", stop_reason: "tool_use", tokens_in: 3, tokens_out: 1, timed: false, duration_ms: 0 };
+
+test("compare fetches the two runs, left then right, and returns the diff", async () => {
+  const asked: string[] = [];
+  const api = fakeApi({
+    getRun: async (id: string) => {
+      asked.push(id);
+      return runOf(id, id === LEFT ? [STEP] : [{ ...STEP, status: "failed" }, STEP]);
+    },
+  });
+  const { commands, store } = setup(api);
+  const result = await commands.compare(`${LEFT} ${RIGHT}`);
+  expect(asked).toEqual([LEFT, RIGHT]);
+  expect(result?.identical).toBe(false);
+  expect(result?.rows.map((row) => row.side)).toEqual(["both", "right_only"]);
+  expect(footer(store)).toBe("none");
+});
+
+test("compare with a bad or same id gives the notice and fetches nothing", async () => {
+  const asked: string[] = [];
+  const api = fakeApi({
+    getRun: async (id: string) => {
+      asked.push(id);
+      return runOf(id);
+    },
+  });
+  const { commands, store } = setup(api);
+  expect(await commands.compare("short")).toBeNull();
+  expect(footer(store)).toBe("The session id is not valid.");
+  expect(await commands.compare(`${LEFT} ${LEFT}`)).toBeNull();
+  expect(footer(store)).toBe("Choose two different sessions. This is the same session twice.");
+  expect(asked).toEqual([]);
+});
+
+test("a 404 on one run gives the fixed sentence, and the server text is not shown", async () => {
+  const api = fakeApi({
+    getRun: async (id: string) => {
+      if (id === RIGHT) throw new ApiError(404, "not_found", "server text <b>x</b>");
+      return runOf(id);
+    },
+  });
+  const { commands, store } = setup(api);
+  expect(await commands.compare(`${LEFT} ${RIGHT}`)).toBeNull();
+  expect(footer(store)).toBe(COMPARE_MISSING_TEXT);
+  expect(footer(store)).not.toContain("server text");
+});
+
+test("a reply for another session is refused, and nothing is compared", async () => {
+  const api = fakeApi({ getRun: async () => runOf(RIGHT) });
+  const { commands, store } = setup(api);
+  expect(await commands.compare(`${LEFT} ${RIGHT}`)).toBeNull();
+  expect(footer(store)).toBe("The reply is for another session. Nothing is compared.");
+});
+
+test("a run of more than 100 steps is cut to 100 and marked truncated", async () => {
+  const api = fakeApi({
+    getRun: async (id: string) => runOf(id, Array.from({ length: 150 }, () => STEP)),
+  });
+  const { commands } = setup(api);
+  const result = await commands.compare(`${LEFT} ${RIGHT}`);
+  expect(result?.rows.length).toBe(100);
+  expect(result?.truncated).toBe(true);
 });

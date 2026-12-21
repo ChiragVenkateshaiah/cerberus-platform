@@ -3,14 +3,19 @@
 // fakes. The screen opens the dialogs, the list and the select, and calls these functions.
 // Fixed texts only. Server text is returned as data and is shown through SafeText, never as a fixed text.
 import {
+  ApiError,
   commandSpec,
+  compareRuns,
   exportName,
   exportText,
   fetchAllHistory,
   isServerCut,
   lastUserFromHistory,
   lastUserText,
+  MAX_RUN_STEPS,
   NO_RETRY_TEXT,
+  parseCompareArgs,
+  replyMismatch,
   chordText,
   DEFAULT_KEYMAP,
   keymapSummary,
@@ -21,6 +26,7 @@ import {
   TOO_LONG_TO_RETRY,
   type Api,
   type AwsView,
+  type CompareResult,
   type ConsoleState,
   type HistoryPage,
   type Model,
@@ -106,6 +112,12 @@ export function deleteBody(sessionId: string): string {
   return `Session ${sessionId}. ${DELETE_BODY}`;
 }
 
+/** A run cut to MAX_RUN_STEPS steps, marked truncated when it had more (card 21.20j). The input is not changed. */
+function bounded(view: RunView): RunView {
+  if (!Array.isArray(view.steps) || view.steps.length <= MAX_RUN_STEPS) return view;
+  return { ...view, steps: view.steps.slice(0, MAX_RUN_STEPS), truncated: true };
+}
+
 export interface CommandDeps {
   api: Api;
   store: ConsoleStore;
@@ -160,6 +172,44 @@ export function createCommands(deps: CommandDeps) {
     if (model === undefined) return false;
     session.setModel(model.id);
     return true;
+  }
+
+  /** One run for the compare. A 404 shows the fixed sentence; another failure shows its usual text. Null after a notice. */
+  async function fetchCompareRun(sessionId: string): Promise<RunView | null> {
+    try {
+      return await api.getRun(sessionId);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) notice(COMPARE_MISSING_TEXT);
+      else failed(error);
+      return null;
+    }
+  }
+
+  /**
+   * The compare of two runs (card 21.20j). Two GETs, left then right, and no other call. A reply for another
+   * session is refused. Each run is cut to MAX_RUN_STEPS steps before the compare.
+   */
+  async function loadCompare(leftId: string, rightId: string): Promise<CompareResult | null> {
+    const left = await fetchCompareRun(leftId);
+    if (left === null) return null;
+    const right = await fetchCompareRun(rightId);
+    if (right === null) return null;
+    const mismatch = replyMismatch(leftId, left) ?? replyMismatch(rightId, right);
+    if (mismatch !== null) {
+      notice(mismatch);
+      return null;
+    }
+    return compareRuns(bounded(left), bounded(right));
+  }
+
+  /** /compare <id> [id]: parse the argument, then fetch and compare. A bad argument gives its notice and no fetch. */
+  async function compare(arg: string): Promise<CompareResult | null> {
+    const parsed = parseCompareArgs(`/compare ${arg}`, store.state.session.id);
+    if (parsed.kind === "notice") {
+      notice(parsed.text);
+      return null;
+    }
+    return loadCompare(parsed.left, parsed.right);
   }
 
   /** Load the stored sessions. Returns true when the list is loaded; a failed load shows its notice and returns false. */
@@ -405,6 +455,7 @@ export function createCommands(deps: CommandDeps) {
     chooseModel,
     loadSessions,
     loadRun,
+    compare,
     openSession,
     loadMore,
     historyPending,
@@ -429,6 +480,8 @@ export const CLEAR_FIRST_TEXT = "Clear the message first, then choose /model";
 export const NO_MODEL_TEXT = "No such model.";
 /** The notice of /theme with a name that is not dark or light. The typed text is never shown. */
 export const THEME_BAD_TEXT = "Choose dark or light.";
+/** The notice of /compare when one of the two sessions is not found. The ids are never shown. */
+export const COMPARE_MISSING_TEXT = "One of the sessions was not found. Nothing is compared.";
 /** The notice of /retry and Export while a history read is pending (the read is waited for, not sent again). */
 export const HISTORY_WAIT_TEXT = "Wait for the stored messages to load first.";
 
@@ -462,6 +515,8 @@ export interface SlashDeps {
   toggleTools(): void;
   /** Open the run view of the open session (card 21.20n). */
   openRun(): void;
+  /** Compare two runs, given as the text after "/compare" (card 21.20j). */
+  openCompare(arg: string): void;
   /** Show a built-in theme on this page only (card 21.20e). */
   setTheme(name: ThemeName): void;
 }
@@ -537,6 +592,9 @@ export function runSlash(name: string, arg: string, deps: SlashDeps): void {
       return;
     case "run":
       deps.openRun();
+      return;
+    case "compare":
+      deps.openCompare(arg);
       return;
     case "export":
       deps.exportSession();
