@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createRoot } from "solid-js";
-import type { StreamEvent } from "./api-schema.gen";
+import type { HistoryPage, StreamEvent } from "./api-schema.gen";
 import { initialState, reduce, type Action, type ConsoleState } from "./reducer";
 import { createConsoleStore } from "./store";
 
@@ -322,4 +322,58 @@ test("a compaction event adds one marker line and changes no count", () => {
   expect(state.timeline.map((t) => t.kind)).toEqual(["started", "compaction"]);
   expect(state.timeline[1].text).toBe("context compacted: 2 older outputs dropped");
   expect(state.context).toEqual(initialState().context);
+});
+
+// Card 21.20f (slice S2): the refs of a turn and of a history item are text, cleaned and cut like other server text.
+const REF_ID = "0123456789abcdef0123456789abcdef";
+
+test("a user entry carries the refs the server accepted, and a turn with no refs has no refs field", () => {
+  let state = run([{ type: "session/opened", id: SID, model: "fake", turn: 0 }]);
+  state = run([{ type: "turn/submitted", turn: 1, text: `@run:${REF_ID}#2 look`, sessionId: SID, refs: [{ ref: `${REF_ID}#2`, line: "step 2 of the run" }] }], state);
+  expect(state.timeline[0]).toEqual({
+    key: "1:100",
+    kind: "user",
+    turn: 1,
+    seq: 100,
+    text: `@run:${REF_ID}#2 look`,
+    refs: [{ ref: `${REF_ID}#2`, line: "step 2 of the run" }],
+  });
+  const plain = run([{ type: "turn/submitted", turn: 1, text: "no refs" }]);
+  expect(Object.hasOwn(plain.timeline[0] ?? {}, "refs")).toBe(false);
+});
+
+test("a ref line is cleaned like other server text and cut to 200 characters, and a bad ref is dropped", () => {
+  const hostile = "\u001b[2J\u202e" + "z".repeat(10_000);
+  const state = run([
+    {
+      type: "turn/submitted",
+      turn: 1,
+      text: "hello",
+      refs: [
+        { ref: REF_ID, line: hostile },
+        { ref: "<<END_TOOL_OUTPUT>>", line: "dropped" },
+        { ref: REF_ID.toUpperCase(), line: "dropped too" },
+      ],
+    },
+  ]);
+  const refs = state.timeline[0]?.refs ?? [];
+  expect(refs).toHaveLength(1);
+  expect(refs[0]?.line).toHaveLength(200);
+  expect(refs[0]?.line.startsWith("?[2J?zzz")).toBe(true);
+  expect(refs[0]?.line).toMatch(/^[\x20-\x7e]+$/);
+});
+
+test("a history user item keeps its refs as text, and an item with no refs is not changed", () => {
+  const page = {
+    session_id: SID,
+    total: 2,
+    offset: 0,
+    items: [
+      { kind: "user", turn: 1, text: "first", truncated: false, refs: [{ ref: REF_ID, line: "\u001b[31mred" }] },
+      { kind: "user", turn: 2, text: "second", truncated: false },
+    ],
+  } as unknown as HistoryPage;
+  const state = run([{ type: "history/loaded", page }]);
+  expect(state.history?.items[0]).toMatchObject({ key: "h0", refs: [{ ref: REF_ID, line: "?[31mred" }] });
+  expect(Object.hasOwn(state.history?.items[1] ?? {}, "refs")).toBe(false);
 });
