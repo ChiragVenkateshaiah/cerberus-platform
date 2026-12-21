@@ -433,8 +433,7 @@ test.describe("model select", () => {
     await optionHasFocus(page);
     // The list takes the keys once it has the highlight; wait for it before the first key.
     await expect.poll(() => firstIsHighlighted(page)).toBe(true);
-    await page.keyboard.press("End");
-    await expect.poll(() => lastIsHighlighted(page)).toBe(true);
+    await pressUntil(page, "End", lastIsHighlighted);
     await page.keyboard.press("Enter");
     await expect(page.getByRole("listbox")).toHaveCount(0);
     await expect(trigger(page)).toContainText("Third model");
@@ -447,7 +446,7 @@ test.describe("model select", () => {
     await page.keyboard.press("Enter");
     await optionHasFocus(page);
     await expect.poll(() => firstIsHighlighted(page)).toBe(true);
-    await page.keyboard.press("End");
+    await pressUntil(page, "End", lastIsHighlighted);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("listbox")).toHaveCount(0);
     await expect(trigger(page)).toBeFocused();
