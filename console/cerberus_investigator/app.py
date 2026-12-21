@@ -515,17 +515,21 @@ class Investigator:
         await _send_json(send, 201, {"ok": True, "session_id": session_id, "model": model})
 
     def _evidence(self, message: str) -> list[dict]:
-        """The refs of one message, each with its line frozen now (21.20f). Call with the lock held.
+        """The refs of one message, each with its line frozen now (21.20f). Call without the lock.
 
-        Any ref that does not resolve refuses the whole message. Only the other session's file is
-        read; nothing is written. Call this before the turn slot is taken.
+        Any ref that does not resolve refuses the whole message. Only the other sessions' files are
+        read, each distinct id once per call; nothing is written. `store.records` takes no lock, so
+        the event loop does not wait on a file read. Call this before the lock and the turn slot.
         """
         found = refs.find(message)
         if len(found) > refs.MAX_REFS:
             raise Refuse("bad_ref")
+        read = {}  # session id -> its records, or None: unknown, damaged, linked or oversize
         evidence = []
         for ref_id, n in found:
-            records = self.store.records(ref_id)  # None: unknown, damaged, linked or oversize
+            if ref_id not in read:
+                read[ref_id] = self.store.records(ref_id)
+            records = read[ref_id]
             line = None if records is None else _ref_line(records, ref_id, n)
             if line is None:
                 raise Refuse("bad_ref")
@@ -535,14 +539,14 @@ class Investigator:
     async def _turn(self, scope, receive, send, session_id):
         body = await self._body(scope, receive, schema.TurnRequest)
         model = self._model(body.model)
+        # Before the lock and the slot: a refused message holds nothing, writes nothing (21.20f D3).
+        evidence = self._evidence(body.message)
         with self._lock:
             state, records = self._state(session_id)
             if state.busy:
                 raise Refuse("busy")
             if max(loop.model_calls(records), loop.turns(records)) >= loop.MAX_MODEL_CALLS:
                 raise Refuse("session_ended")
-            # Before the slot: a refused message holds nothing and writes nothing (21.20f D3).
-            evidence = self._evidence(body.message)
             # S4: a serial adapter (a real model) runs one turn at a time on the server. A missing
             # flag counts as serial, so an unknown adapter fails closed.
             serial = getattr(self.adapter, "serial", True) is True
