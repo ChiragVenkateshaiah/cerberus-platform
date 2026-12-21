@@ -21,6 +21,7 @@ TITLE_CHARS = 60  # a session title in the list (ADR 0043 D1, card 21.20a)
 PREVIEW_CHARS = 80  # the last message in the list
 RUN_STEPS = 100  # steps shown in one run view; `total` counts all of them (step 21.20n)
 RUN_NAME_CHARS = 40  # a tool name in a run step, as the tool block header shows it
+MODEL_CHARS = 64  # a model id in a run view; the same bound the request accepts
 
 
 class _Shape(BaseModel):
@@ -182,7 +183,7 @@ class RunView(_Shape):
 
     ok: Literal[True]
     session_id: str = Field(pattern=r"^[0-9a-f]{32}$")
-    model: str
+    model: str = Field(max_length=MODEL_CHARS)
     created: int
     busy: bool
     turns: int

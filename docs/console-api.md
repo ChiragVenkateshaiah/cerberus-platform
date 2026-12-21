@@ -389,7 +389,7 @@ The timeline of one stored session (step 21.20n). Aggregates only; no tool text.
 | `busy` | boolean | yes |  |
 | `cost` | `"none"` | yes | The fake model costs nothing. No billed count is stored in this build. |
 | `created` | integer | yes |  |
-| `model` | string | yes |  |
+| `model` | string, at most 64 characters | yes |  |
 | `ok` | `true` | yes |  |
 | `session_id` | string, matches `^[0-9a-f]{32}$` | yes |  |
 | `steps` | array of `RunStep` | yes | At most 100 steps, in stored order. |

@@ -69,6 +69,8 @@ test.describe("run view", () => {
     await expect(rows(page).first()).toHaveAttribute("aria-selected", "true");
     await expect(rows(page).first()).toContainText("1 model_call");
     await expect(rows(page).nth(1)).toContainText("no timing");
+    await expect(rows(page).first()).toContainText("out 3");
+    await expect(rows(page).nth(1)).toContainText("out -");
     expect(calls).toHaveLength(1);
   });
 
