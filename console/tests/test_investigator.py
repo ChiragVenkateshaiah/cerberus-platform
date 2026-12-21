@@ -584,6 +584,30 @@ def test_a_linked_session_file_is_not_followed(built, tmp_path):
     assert outside.read_text() == '{"t":"session","created":9999999999}\n'
 
 
+@pytest.mark.parametrize("kind", ["fifo", "folder"])
+def test_a_fifo_or_folder_named_as_a_session_is_not_read(built, kind):
+    # row 5: a FIFO would block a plain open, so the read must not wait on it (run in a thread)
+    inv, client = built
+    if kind == "fifo":
+        os.mkfifo(session_file(inv, UNKNOWN))
+    else:
+        session_file(inv, UNKNOWN).mkdir()
+    answer = {}
+
+    def ask():
+        answer["resp"] = client.get(f"/api/inv/sessions/{UNKNOWN}/history", headers=AUTH)
+
+    worker = threading.Thread(target=ask, daemon=True)
+    worker.start()
+    worker.join(timeout=5)
+    assert not worker.is_alive(), "the read waited on the planted file"
+    assert answer["resp"].status_code == 404
+    if kind == "fifo":
+        assert not session_file(inv, UNKNOWN).exists()  # the sweep removes a damaged entry
+    else:
+        assert session_file(inv, UNKNOWN).is_dir()  # a folder cannot be unlinked, and is left
+
+
 def test_the_token_file(tmp_path):
     old = os.umask(0)
     try:
