@@ -26,6 +26,7 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .venv/
+.venv-app/
 venv/
 .pytest_cache/
 
@@ -35,6 +36,11 @@ transform/dbt/dbt_packages/
 transform/dbt/logs/
 transform/dbt/.user.yml
 transform/dbt/ci_profiles/.user.yml
+transform/dbt_rtr/target/
+transform/dbt_rtr/dbt_packages/
+transform/dbt_rtr/logs/
+transform/dbt_rtr/.user.yml
+transform/dbt_rtr/ci_profiles/.user.yml
 # profiles.yml is intentionally NOT ignored here -- 1.9 commits it since it
 # holds no secrets, only region/workgroup/bucket/profile-name references
 # (credentials live in the cerberus-transform AWS CLI profile instead).
@@ -90,3 +96,17 @@ observability/grafana/render_check/screenshots/
 # suite still scans them). The run records, observability/launch/runs/<run_id>/run.json,
 # are committable.
 observability/launch/exercises/
+
+# 14.3b-3 live agent sweep: the local spend ledger and the kill switch. Never commit these.
+observability/scale/ai-spend.jsonl
+.ai-off
+
+# 18.5: the customer root build output (Lambda zip, plan file)
+terraform/envs/customer-kelvora/.build/
+
+# 21.1 (ADR 0037): the local app. Dependencies and the build output stay local.
+console/node_modules/
+console/*/node_modules/
+console/web/dist/
+console/web/test-results/
+console/web/playwright-report/

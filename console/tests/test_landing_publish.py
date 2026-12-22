@@ -19,6 +19,7 @@ PROTECTED = [
     "index.html",
     "terminal/index.html",
     "terminal/app.0123456789.js",
+    "console/index.html",
 ]
 
 
@@ -29,10 +30,11 @@ def site(tmp_path):
     return out
 
 
-def test_every_built_file_but_index_is_managed(site):
+def test_every_built_file_but_the_two_pages_is_managed(site):
     keys = publish.local_keys(site)
-    assert "index.html" in keys
-    for key in keys - {"index.html"}:
+    unmanaged = {"index.html", "console/index.html", "console/offline.html", "console/sw.js"}
+    assert unmanaged <= keys
+    for key in keys - unmanaged:
         assert publish.MANAGED.fullmatch(key), key
 
 

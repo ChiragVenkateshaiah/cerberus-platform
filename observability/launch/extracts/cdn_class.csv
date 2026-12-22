@@ -1,0 +1,11 @@
+run_id,pop,uri_class,requests,hits,refresh_hits,origin_misses,bytes_mb
+s1127100843-a,BLR,build,33,0,0,32,2015.613
+s1127100843-a,BLR,other,2,0,0,0,0.001
+s1127100843-a,IAD,build,64,0,0,64,4300.480
+s1127100843-a,IAD,other,2,0,0,0,0.001
+s1127100843-a,IAD,patch,8,0,0,8,537.555
+s1128094243-bcd,BLR,build,33,0,0,32,2015.568
+s1128094243-bcd,BLR,other,2,0,0,0,0.001
+s1128094243-bcd,IAD,build,4480,4352,0,128,300985.370
+s1128094243-bcd,IAD,other,1000002,0,0,0,294.713
+s1128094243-bcd,IAD,patch,808,792,0,16,54285.994

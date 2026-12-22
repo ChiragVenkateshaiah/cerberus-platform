@@ -21,6 +21,10 @@ on:
       - "observability/scale/runs/**"
       - "docs/img/scale/**"
       - "observability/showcase/**"
+      - "agents/triage/frozen/**"
+      - "docs/eval/triage-frozen-report.json"
+      - "observability/launch/runs/**"
+      - "docs/engagements/e1-rtr/calibration*.json"
       - "console/publish_site.sh"
       - ".github/workflows/console-site.yml"
   workflow_dispatch:
@@ -38,7 +42,7 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Same guard as terraform-apply.yml: a re-run of an old run would
       # publish an old page over a newer one. Publish only main's head,
@@ -52,7 +56,7 @@ jobs:
           fi
           echo "publishing main's head, $head"
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -61,13 +65,13 @@ jobs:
         working-directory: console
         run: python -m cerberus_landing build --out site-dist
 
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ secrets.AWS_CI_APPLY_ROLE_ARN }}
           aws-region: us-east-1
 
       # No wrapper, so `output -raw` captures only the value.
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_wrapper: false
 

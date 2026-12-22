@@ -289,6 +289,12 @@ DATA_STRINGS = [
     "\xe9" * 500,
     "a" * 199 + "\u202e",
     "",
+    "\u05d0\u05d1 rtl",
+    "\u2066iso\u2069",
+    "zero\u200bwidth\u200d",
+    # --- 21.20d: tool block names, argument keys and values, and result text ---
+    "\x1b[31mtool\x1b[0m \u202eargs\u202c \u200bzero <img src=x onerror=alert(1)>",
+    "\x1b]52;c;SGVsbG8=\x07 key\u2066\u2069 <img src=x onerror=alert(1)>",
 ]
 
 

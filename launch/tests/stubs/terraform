@@ -35,10 +35,13 @@ if [[ "$cmd" == apply ]]; then
   [[ "${TF_HANG:-}" == second && "$args" == *create_load_gen=true* ]] && hang=true
 fi
 if $hang; then
-  : >"$STUB_STATE/hanging"
-  sleep 120 &
+  # The trap comes first and the marker last: a test that signals on the marker
+  # must find the trap in place. The sleep must not hold the caller's pipe, or
+  # an early kill leaves it as an orphan and the caller waits for it.
+  sleep 120 >/dev/null 2>&1 &
   sp=$!
   trap 'echo "terraform: interrupted, state saved" >>"$STUB_LOG"; kill "$sp" 2>/dev/null; exit 1' INT TERM
+  : >"$STUB_STATE/hanging"
   wait "$sp"
   exit 0
 fi

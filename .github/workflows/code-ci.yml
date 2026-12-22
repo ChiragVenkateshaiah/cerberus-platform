@@ -16,24 +16,36 @@ on:
       - "console/**"
       - "agents/**"
       - "orchestration/test_launch_exercise.py"
+      - "orchestration/test_triage_freeze_shell.py"
+      - "orchestration/check_freeze_tag.sh"
       - "Phases.md"
       - "docs/adr/**"
       - "docs/plans/**"
+      - "docs/lab/**"
       - "docs/traceability.md"
       - "tools/traceability/**"
       - "docs/slo.md"
       - "orchestration/state_machine.asl.json.tftpl"
       - "terraform/modules/console_roles/variables.tf"
+      - "terraform/modules/ops_agent_role/**"
+      - "terraform/modules/github_oidc/main.tf"
+      - "terraform/envs/dev-standing/main.tf"
       - "terraform/modules/console_edge/main.tf"
       - "terraform/modules/console_edge/variables.tf"
       - "docs/adr/0024-demo-console.md"
       - "terraform/envs/dev-launch/**"
       - "terraform/modules/launch_edge/**"
+      - "terraform/modules/s3_medallion/**"
       - "orchestration/launch_init.sh"
       - "orchestration/launch_*.sh"
+      - "terraform/envs/customer-kelvora/**"
+      - "orchestration/customer_*"
+      - "orchestration/test_customer_root.py"
+      - "iam/cerberus-admin/**"
       - "launch/**"
       - "pyproject.toml"
       - "requirements-dev.txt"
+      - "Makefile"
       - ".github/workflows/code-ci.yml"
 
 permissions:
@@ -43,9 +55,9 @@ jobs:
   python-lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -65,9 +77,9 @@ jobs:
   exporter-tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.10"
 
@@ -80,6 +92,18 @@ jobs:
       # 17.2: the downloads generator core (pure Python, no pyspark).
       - name: pytest spark generator
         run: pytest transform/spark/tests
+
+      # 18.4: the rtr generator (pure standard library, no AWS).
+      - name: pytest rtr generator
+        run: pytest transform/rtr/tests --ignore=transform/rtr/tests/test_dbt_rtr.py --ignore=transform/rtr/tests/test_rtr_athena_checks.py
+
+      # 18.6: the E1 rtr dbt project's offline tests (Jinja render, sqlglot, Python reference).
+      - name: pytest rtr dbt project
+        run: pip install --quiet sqlglot==30.35.0 jinja2==3.1.6 PyYAML==6.0.4 && pytest transform/rtr/tests/test_dbt_rtr.py
+
+      # 18.6 PR C: fake-client tests of the live rtr checks (no boto3, no AWS); sqlglot parses the SQL.
+      - name: pytest rtr live checks
+        run: pip install --quiet sqlglot==30.35.0 && pytest transform/rtr/tests/test_rtr_athena_checks.py
 
       # 17.5: the downloads data-quality suite (fake boto3 clients) and its
       # queries parsed as Trino. No AWS.
@@ -94,14 +118,14 @@ jobs:
   status-tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
       - name: Install dev requirements
-        run: pip install --quiet -r requirements-dev.txt boto3==1.43.67
+        run: pip install --quiet -r requirements-dev.txt boto3==1.44.23
 
       - name: pytest
         run: pytest observability/status
@@ -121,9 +145,9 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -152,9 +176,9 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -178,9 +202,9 @@ jobs:
     # 2026-11-13. 3.9 matches python3 on the AL2023 session host.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.9"
 
@@ -195,9 +219,9 @@ jobs:
   console-tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -210,8 +234,10 @@ jobs:
       # 14.2a (ADR 0025): the agents package imports cerberus_console, so both
       # directories go on PYTHONPATH. Run apart from console: both have a
       # test_banned_calls.py.
+      # 18.8 PR B: the triage tools share transform/rtr/rtr_athena.py, and sqlglot parses
+      # the tool SQL. No boto3, no AWS.
       - name: pytest agents
-        run: PYTHONPATH=agents:console pytest agents/tests
+        run: pip install --quiet sqlglot==30.35.0 && PYTHONPATH=agents:console:transform/rtr pytest agents/tests
 
       # 14.3c (ADR 0025): score the replay set offline. Fails when the bar fails or
       # cited validity is below 100%; sweep drift only warns. No AWS, no boto3.
@@ -219,6 +245,27 @@ jobs:
         run: |
           PYTHONPATH=agents:console python -m agent_eval > /dev/null
           PYTHONPATH=agents:console python -m agent_eval.sweep > /dev/null
+
+      # 18.8 (ADR 0032 Decision 9): replay the 8 synthetic triage fixtures. The fresh
+      # report must equal the committed one. No model, no AWS, no boto3.
+      - name: triage eval (frozen sample, offline)
+        run: PYTHONPATH=agents:console python -m triage.frozen > /dev/null
+
+      # 18.8 PR C: FROZEN.json equals a fresh hash of the prompt, tools, loop, scorer, harness, params
+      # and models. Offline: no model, no AWS, no boto3.
+      - name: triage freeze (FROZEN.json, offline)
+        run: PYTHONPATH=agents:console:transform/rtr python -m triage.freeze --check
+
+      # 18.8 PR C: once the e1-prompt-freeze tag exists, FROZEN.json at HEAD must equal the
+      # tagged one. The fetch is harmless when the tag does not exist (the script then skips).
+      - name: triage freeze tag
+        run: |
+          git fetch --no-tags --depth=1 origin tag e1-prompt-freeze || true
+          orchestration/check_freeze_tag.sh
+
+      # 18.8 PR C: the tag script on a throwaway repo and the make guards of the dev run.
+      - name: pytest triage freeze shell
+        run: pytest orchestration/test_triage_freeze_shell.py
 
       # 10.5: the SLO 1 report from the run records (stdlib only, offline).
       - name: pytest slo report
@@ -230,13 +277,117 @@ jobs:
         run: pytest orchestration/test_launch_exercise.py
 
       # 9.5 (ADR 0024 amendment, 2026-11-12) and 9.4a: the terminal's script and
-      # the landing page's script are plain JavaScript with no toolchain. Uses the
-      # runner's own Node; no setup-node, no npm.
+      # the landing page's script are plain JavaScript with no toolchain. This vanilla
+      # console code still uses the runner's own Node: no setup-node, no npm.
       - name: console JavaScript syntax and unit tests
         run: >-
           node --check console/cerberus_terminal/static/terminal.js &&
           node --check console/cerberus_landing/static/site.js &&
           node --test console/tests/js/*.test.js
+
+  # 21.2 (ADR 0037): the local app server (FastAPI, uvicorn). Its packages are NOT in
+  # requirements-dev.txt: they install from the hash-pinned console/requirements-app-test.txt
+  # with --require-hashes. CERBERUS_REQUIRE_APP=1 turns a missing FastAPI into a failure
+  # (the console-tests job above skips these tests). The workflow trigger already covers
+  # console/**, so a change to console/cerberus_app runs this job. No AWS, no network at test
+  # time, the server binds 127.0.0.1 only.
+  console-app-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install hash-pinned app requirements
+        run: pip install --quiet --require-hashes -r console/requirements-app-test.txt
+
+      - name: pytest app server
+        env:
+          CERBERUS_REQUIRE_APP: "1"
+        run: cd console && python -m pytest -q tests/test_app_server.py tests/test_app_live.py tests/test_app_closure.py tests/test_hostile_fixture.py
+
+  # 21.10c and 21.10d (ADR 0038 D5 and D7): build the console image, run it and test it with
+  # console/docker_smoke.sh, then scan it. No push, no registry login, no secrets, no AWS.
+  # The workflow filter above also matches non-console paths, so the first step skips the rest
+  # unless a file that reaches the image or its test changed.
+  console-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      # actions/checkout v7.0.1, pinned by commit SHA (ADR 0038 D11).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: did the image or its test change?
+        id: changed
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --quiet --no-tags --depth=1 origin "$BASE_SHA"
+          files="$(git diff --name-only "$BASE_SHA" HEAD)"
+          if grep -qE '^(console/|observability/showcase/|Makefile$|\.github/workflows/code-ci\.yml$)' <<<"$files"; then
+            echo "image=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "image=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: build the image and run the smoke test
+        if: steps.changed.outputs.image == 'true'
+        run: make app-docker-smoke
+
+      # Scan policy (ADR 0038 D7): REPORT ONLY until 2027-01-15. From that date the job fails on
+      # Critical findings that have a fix, and on nothing else (fail-build: true,
+      # severity-cutoff: critical, only-fixed: true in a gating step). Not implemented yet.
+      # Grype through anchore/scan-action, not Trivy: the trivy-action tags were force-pushed
+      # with malicious code in March 2026 (CVE-2026-33634). Pinned by commit SHA; the action
+      # installs the Grype release it names (v0.122.1) and checks its checksum.
+      - name: image scan (report only)
+        id: scan
+        if: steps.changed.outputs.image == 'true'
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: cerberus-console:local
+          fail-build: "false"
+          output-format: sarif
+
+      - name: scan counts by severity
+        if: steps.changed.outputs.image == 'true'
+        env:
+          SARIF: ${{ steps.scan.outputs.sarif }}
+        run: |
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import collections, json, os, re
+          run = json.load(open(os.environ["SARIF"]))["runs"][0]
+          sev, fixed = {}, set()
+          for rule in run["tool"]["driver"].get("rules", []):
+              text = rule.get("help", {}).get("text", "")
+              found = re.search(r"^Severity: (\w+)", text, re.M)
+              sev[rule["id"]] = found.group(1) if found else "unknown"
+              if re.search(r"^Fix Version: *\S", text, re.M):
+                  fixed.add(rule["id"])
+          ids = [r["ruleId"] for r in run.get("results", [])]
+          print("Image scan, report only (ADR 0038 D7)")
+          print(f"all findings: {len(ids)} {dict(collections.Counter(sev.get(i) for i in ids))}")
+          with_fix = collections.Counter(sev.get(i) for i in ids if i in fixed)
+          print(f"with a fix:   {sum(with_fix.values())} {dict(with_fix)}")
+          PY
+
+      # The SARIF file is a run artifact, not a code scanning upload: a pull-request upload adds
+      # a check that fails on new high findings (not report only), and the security snapshot
+      # (cerberus_landing.security) counts every code scanning alert as CodeQL.
+      # actions/upload-artifact v7.0.2, pinned by commit SHA.
+      - name: upload the scan report
+        if: steps.changed.outputs.image == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: console-image-scan-sarif
+          path: ${{ steps.scan.outputs.sarif }}
+          retention-days: 30
 
   # 17.3b (ADR 0030): the launch edge. No AWS: validate runs after
   # init -backend=false, and the node tests use
@@ -247,21 +398,21 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
 
       - name: terraform validate (dev-launch)
         run: |
           terraform -chdir=terraform/envs/dev-launch init -backend=false -input=false
           terraform -chdir=terraform/envs/dev-launch validate
 
-      - name: license Function and Terraform static tests
-        run: node --test terraform/modules/launch_edge/function/license.test.mjs terraform/modules/launch_edge/static.test.mjs
+      - name: terraform module node tests (license Function, launch edge, s3_medallion)
+        run: node --test terraform/modules/launch_edge/function/license.test.mjs terraform/modules/launch_edge/static.test.mjs terraform/modules/s3_medallion/static.test.mjs
 
       # 17.4: the launch tooling. Stubs for aws, terraform, openssl, k6 and curl
       # are put on PATH by the tests; there is no AWS access and no network.
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -270,8 +421,37 @@ jobs:
 
       - name: pytest launch
         run: |
-          pip install --quiet pytest==9.1.1
+          pip install --quiet pytest==9.2.0
           python -m pytest -q launch/tests
+
+  # 18.5 (ADR 0032): the E1 customer root. No AWS: the tests read the .tf files as
+  # text, and validate runs after init -backend=false. The root is never planned or
+  # applied by CI; the owner applies it locally.
+  customer-root:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: terraform fmt (customer-kelvora)
+        run: terraform fmt -check -recursive terraform/envs/customer-kelvora
+
+      - name: terraform validate (customer-kelvora)
+        run: |
+          terraform -chdir=terraform/envs/customer-kelvora init -backend=false -input=false
+          terraform -chdir=terraform/envs/customer-kelvora validate
+
+      - name: pytest customer root
+        run: |
+          pip install --quiet pytest==9.2.0
+          python -m pytest -q orchestration/test_customer_root.py iam/cerberus-admin/tests/test_e1_policy.py
 
   # 16.2 (ADR 0029): the traceability record. Full history (fetch-depth: 0) is
   # needed because the generator reads the PR merge commits from `git log`; it
@@ -283,11 +463,11 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -306,9 +486,9 @@ jobs:
       run:
         working-directory: transform/dbt
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -337,3 +517,9 @@ jobs:
       # Parse in each mode and assert from manifest.json (see check_gating.sh).
       - name: dbt downloads gating (parse in every mode)
         run: ./check_gating.sh
+
+      # 18.6: the E1 rtr project (transform/dbt_rtr) parses with its own CI profile.
+      # Same dbt pins as above, so no second install.
+      - name: dbt rtr project (parse and manifest check)
+        working-directory: transform/dbt_rtr
+        run: ./check_parse.sh

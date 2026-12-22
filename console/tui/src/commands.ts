@@ -1,0 +1,421 @@
+// The slash commands of the terminal client. Input that starts with "/" is a command and is never
+// sent as a message. This file holds the names, the fixed texts, the rows of the menus and the async
+// steps. The screen (app.tsx) opens the menus and runs the commands through these functions.
+import {
+  COMMAND_SPECS,
+  commandLine,
+  exportName,
+  exportText,
+  fetchAllHistory,
+  isBlockedWhileRunning as isBlockedWhileRunningCommand,
+  isKnownCommand,
+  isServerCut,
+  lastUserFromHistory,
+  lastUserText,
+  menuEntries,
+  NO_RETRY_TEXT,
+  NO_SESSION_EXPORT_TEXT,
+  SENT_STORED_TEXT,
+  sessionLine,
+  TOO_LONG_TO_RETRY,
+  slashName as clientSlashName,
+  type Api,
+  type AwsView,
+  type CommandSpec,
+  type CompareResult,
+  compareRuns,
+  type ConsoleState,
+  type MenuEntry,
+  replyMismatch,
+  templateRows,
+  type HistoryPage,
+  type Model,
+  type RunView,
+  type SessionSummary,
+  type TemplateRow,
+} from "console-client-core";
+import { ExportFolderError } from "./export-file";
+import { failureOf, type ConsoleSession, type ConsoleStore } from "./session";
+
+export const UNKNOWN_TEXT = "Unknown command. Type / and press Enter to see the commands.";
+export const BUSY_TEXT = "A turn is running. Wait for it to end, or press Escape to cancel it.";
+export const NO_SESSION_TEXT = "There is no session to delete.";
+/** The notice when an export cannot be saved. Nothing is written in that case. */
+export const EXPORT_FAILED_TEXT = "Export failed. Nothing was saved.";
+/** The export writer: it saves the text under the name and resolves to the saved path (card 21.20c). */
+export type ExportWriter = (name: string, text: string) => Promise<string>;
+/** The text when --last finds no session, or the list call fails (card 21.20a). */
+export const NO_SESSION_TO_RESUME = "No session to resume.";
+/** The notice of /run with no session open (card 21.20n). */
+export const NO_RUN_TEXT = "No session is open. Open a session to see its run.";
+/** The notice of /theme. The theme is read at start-up, so a change takes a restart (card 21.20e). */
+export const THEME_RESTART_TEXT = "The theme is set in the settings file. Restart the client to change it.";
+/** ADR 0041 D3: the AWS views. Status is live and asks first; runs and cost are recorded. */
+export type AwsCommand = AwsView["command"];
+export const CONFIRM_TEXT = "Live read, costs cents. Run?";
+export const AWS_BUSY_TEXT = "A read is already running. Press Escape to discard it.";
+export const AWS_TITLE: Record<AwsCommand, string> = { status: "Status", runs: "Runs", cost: "Cost" };
+/** The source each command reads. The reply carries the same value. */
+export const AWS_SOURCE: Record<AwsCommand, AwsView["source"]> = { status: "live", runs: "recorded", cost: "recorded" };
+/** The last row of a history list when the server has more items. */
+export const MORE_ROW = "more";
+/** ADR 0039 D2: one history page holds 1 to 50 items (MAX_PAGE in client-core api.ts). */
+const PAGE_LIMIT = 50;
+/** The registry of the commands (client-core, card 21.20b). The terminal and the web console share it. */
+export type CommandInfo = CommandSpec;
+
+/** The commands in menu order (client-core COMMAND_SPECS). */
+export const COMMANDS: readonly CommandInfo[] = COMMAND_SPECS;
+
+/** The header of the template group in the `/` menu. It is shown, but Enter on it does nothing. */
+export const MENU_TEMPLATE_HEADER = "Templates";
+/** The help line above the template rows (card 21.20p, S2). */
+export const HELP_TEMPLATE_HEADER = "Templates. A template fills the draft. Press Enter to send it.";
+
+/** The help text: the keys, one line per command from the registry, then the templates. */
+export const HELP_BODY = [
+  "Enter sends. Escape cancels a running turn. Ctrl+C clears the draft or quits.",
+  "Type / and press Enter to open the command menu.",
+  ...COMMAND_SPECS.map((spec) => commandLine(spec)),
+  HELP_TEMPLATE_HEADER,
+  ...templateRows("").map((row) => templateLine(row)),
+].join("\n");
+
+/** The command name of input that starts with "/" (client-core slashName). Words after the name are not used. */
+export function slashName(text: string): string | null {
+  return clientSlashName(text);
+}
+
+export function isKnown(name: string): boolean {
+  return isKnownCommand(name);
+}
+
+export function isBlockedWhileRunning(name: string): boolean {
+  return isBlockedWhileRunningCommand(name);
+}
+
+/** One template line: "/name <hint>  summary". The hint is left out when the template takes no argument. */
+export function templateLine(row: TemplateRow): string {
+  const hint = row.hint === "" ? "" : ` ${row.hint}`;
+  return `/${row.name}${hint}  ${row.summary}`;
+}
+
+/**
+ * The rows of the `/` menu, with the entry under each row. The built-in commands come first, then a header row
+ * (entry null), then the templates. The rows and the entries have the same length, so a row index maps to its entry.
+ */
+export interface MenuRows {
+  rows: string[];
+  entries: (MenuEntry | null)[];
+}
+
+export function menuRows(): MenuRows {
+  const rows: string[] = [];
+  const entries: (MenuEntry | null)[] = [];
+  let headed = false;
+  for (const entry of menuEntries("")) {
+    if (entry.kind === "template" && !headed) {
+      headed = true;
+      rows.push(MENU_TEMPLATE_HEADER);
+      entries.push(null);
+    }
+    rows.push(entry.kind === "command" ? commandLine(entry) : templateLine(entry));
+    entries.push(entry);
+  }
+  return { rows, entries };
+}
+
+export function slashRows(): string[] {
+  return menuRows().rows;
+}
+
+export function modelRows(models: Model[]): string[] {
+  return models.map((model) => `${model.label}  ${model.eval_status}`);
+}
+
+/** One session row (the shared row text of client-core: title, model, turns, busy, id prefix). */
+export function sessionRow(s: SessionSummary): string {
+  return sessionLine(s);
+}
+
+export function sessionRows(sessions: SessionSummary[]): string[] {
+  return sessions.map((s) => sessionRow(s));
+}
+
+export function historyRow(item: HistoryPage["items"][number]): string {
+  switch (item.kind) {
+    case "user":
+      return `you: ${item.text}`;
+    case "assistant":
+      return `assistant: ${item.text}`;
+    case "tool_result":
+      return `tool ${item.name}: ${item.text}`;
+    case "model_call":
+      return `estimate: ${item.input_tokens} input tokens`;
+    case "turn_done":
+      return `turn ${item.turn} done`;
+    case "turn_failed":
+      return `turn ${item.turn} failed: ${item.reason}`;
+  }
+}
+
+/** The rows of the history list: the items of the page, then MORE_ROW when the server has more. */
+export function historyRows(view: ConsoleState["history"]): string[] {
+  if (view === null) return [];
+  const rows = view.items.map((item) => historyRow(item));
+  if (view.offset + view.items.length < view.total) rows.push(MORE_ROW);
+  return rows;
+}
+
+/**
+ * The store and the session of the shown tab (card 21.20k). They are read at each use, because the shown tab
+ * changes: a command runs in the tab that is shown when it runs.
+ */
+export interface CommandDeps {
+  api: Api;
+  store: () => ConsoleStore;
+  session: () => ConsoleSession;
+}
+
+export function createCommands(deps: CommandDeps) {
+  const { api, store, session } = deps;
+
+  /** Show a fixed text in the footer. */
+  function notice(text: string): void {
+    store().dispatch({ type: "api/error", code: "command", text });
+  }
+
+  function failed(error: unknown): void {
+    store().dispatch({ type: "api/error", ...failureOf(error) });
+  }
+
+  async function loadSessions(): Promise<void> {
+    const current = store();
+    try {
+      const list = await api.listSessions();
+      current.dispatch({ type: "sessions/loaded", sessions: list.sessions });
+    } catch (error) {
+      failed(error);
+    }
+  }
+
+  /** The run of one session (card 21.20n). Returns the view, or null with the failure shown in the footer. */
+  async function loadRun(sessionId: string): Promise<RunView | null> {
+    try {
+      return await api.getRun(sessionId);
+    } catch (error) {
+      failed(error);
+      return null;
+    }
+  }
+
+  /**
+   * The compare of two runs (card 21.20j). Two GETs, left then right, and no other call. A failed read or a reply
+   * for another session shows its text in the footer and gives null. Otherwise the result is returned.
+   */
+  async function loadCompare(leftId: string, rightId: string): Promise<CompareResult | null> {
+    const left = await loadRun(leftId);
+    if (left === null) return null;
+    const right = await loadRun(rightId);
+    if (right === null) return null;
+    const mismatch = replyMismatch(leftId, left) ?? replyMismatch(rightId, right);
+    if (mismatch !== null) {
+      notice(mismatch);
+      return null;
+    }
+    return compareRuns(left, right);
+  }
+
+  /** --last: open the newest session. With none, or on a failed call, the notice shows and no session opens. */
+  async function resumeLast(): Promise<void> {
+    try {
+      const list = await api.listSessions(1);
+      const newest = list.sessions[0];
+      if (newest === undefined) notice(NO_SESSION_TO_RESUME);
+      else await openSession(newest);
+    } catch {
+      notice(NO_SESSION_TO_RESUME);
+    }
+  }
+
+  /** Open a stored session and load its first history page. Returns true when the page is shown. */
+  async function openSession(summary: SessionSummary): Promise<boolean> {
+    const current = store();
+    if (session().running) {
+      notice(BUSY_TEXT);
+      return false;
+    }
+    current.dispatch({ type: "session/opened", id: summary.session_id, model: summary.model, turn: summary.turns });
+    try {
+      const page = await api.getHistory(summary.session_id, { limit: PAGE_LIMIT });
+      // A page of a session that is no longer open is dropped.
+      if (current.state.session.id !== page.session_id) return false;
+      current.dispatch({ type: "history/loaded", page });
+      return true;
+    } catch (error) {
+      failed(error);
+      return false;
+    }
+  }
+
+  /** Load the next history page. The reducer keeps only the newest page. */
+  async function loadMore(): Promise<void> {
+    const current = store();
+    const view = current.state.history;
+    if (view === null) return;
+    try {
+      const page = await api.getHistory(view.sessionId, {
+        offset: view.offset + view.items.length,
+        limit: PAGE_LIMIT,
+      });
+      if (current.state.session.id !== page.session_id) return;
+      current.dispatch({ type: "history/loaded", page });
+    } catch (error) {
+      failed(error);
+    }
+  }
+
+  async function deleteSession(id: string): Promise<void> {
+    const current = store();
+    if (session().running) {
+      notice(BUSY_TEXT);
+      return;
+    }
+    try {
+      await api.deleteSession(id);
+      current.dispatch({ type: "session/deleted", id });
+    } catch (error) {
+      failed(error);
+    }
+  }
+
+  /** The AWS read in progress, or null. Only one runs at a time. */
+  let pendingAws: AbortController | null = null;
+
+  function awsPending(): boolean {
+    return pendingAws !== null;
+  }
+
+  /** Discard the read in progress, if any. Its reply is then dropped. */
+  function discardAws(): void {
+    pendingAws?.abort();
+    pendingAws = null;
+  }
+
+  /**
+   * Read one AWS view. Resolves to the reply, or to null when the read failed, was discarded, or
+   * another read is running (that read is not sent again). A failure shows its fixed text in the footer.
+   */
+  async function readAws(command: AwsCommand, confirm: boolean): Promise<AwsView | null> {
+    if (pendingAws !== null) {
+      notice(AWS_BUSY_TEXT);
+      return null;
+    }
+    const controller = new AbortController();
+    pendingAws = controller;
+    try {
+      const view = await api.aws(command, confirm, controller.signal);
+      return controller.signal.aborted ? null : view;
+    } catch (error) {
+      if (!controller.signal.aborted) failed(error);
+      return null;
+    } finally {
+      if (pendingAws === controller) pendingAws = null;
+    }
+  }
+
+  /**
+   * Export the open session. Refused while a turn runs. The text comes from the history route only. With no
+   * writer, or when the write fails, the failed notice shows and nothing is saved. Resolves to the saved path.
+   */
+  async function exportSession(write: ExportWriter | undefined): Promise<string | null> {
+    const current = store();
+    if (session().running) {
+      notice(BUSY_TEXT);
+      return null;
+    }
+    const sessionId = current.state.session.id;
+    if (sessionId === null) {
+      notice(NO_SESSION_EXPORT_TEXT);
+      return null;
+    }
+    if (write === undefined) {
+      notice(EXPORT_FAILED_TEXT);
+      return null;
+    }
+    try {
+      const read = await fetchAllHistory(api, sessionId);
+      // A session that is no longer open is not exported.
+      if (current.state.session.id !== sessionId) return null;
+      const now = new Date();
+      const model = current.state.session.models.find((m) => m.id === read.model)?.label ?? read.model;
+      const built = exportText({ sessionId, model, turns: current.state.session.turn, now }, read.items, read.total);
+      const saved = await write(exportName(sessionId, now), built.text);
+      notice(`Exported ${saved}`);
+      return saved;
+    } catch (error) {
+      notice(error instanceof ExportFolderError ? error.notice : EXPORT_FAILED_TEXT);
+      return null;
+    }
+  }
+
+  /**
+   * Send the last user message again as a new turn. The text is the timeline's copy of the message, or for an
+   * opened session the tail of its stored messages. A cut text is never sent. One send runs at a time (session.send).
+   */
+  async function retryLast(): Promise<void> {
+    const current = store();
+    const run = session();
+    if (run.running) {
+      notice(BUSY_TEXT);
+      return;
+    }
+    const sessionId = current.state.session.id;
+    if (sessionId === null) {
+      notice(NO_RETRY_TEXT);
+      return;
+    }
+    let text = lastUserText(current.state.timeline);
+    const fromHistory = text === null;
+    if (text === null) {
+      try {
+        text = await lastUserFromHistory(api, sessionId);
+      } catch (error) {
+        failed(error);
+        return;
+      }
+      if (current.state.session.id !== sessionId) return;
+      if (text === null) {
+        notice(NO_RETRY_TEXT);
+        return;
+      }
+      if (isServerCut(text)) {
+        notice(TOO_LONG_TO_RETRY);
+        return;
+      }
+    }
+    if (run.running) {
+      notice(BUSY_TEXT);
+      return;
+    }
+    // The stored text is the server's masked copy, so the user is told (the timeline text is the exact one).
+    if (fromHistory) notice(SENT_STORED_TEXT);
+    await run.send(text);
+  }
+
+  return {
+    notice,
+    loadSessions,
+    loadRun,
+    loadCompare,
+    resumeLast,
+    openSession,
+    loadMore,
+    deleteSession,
+    awsPending,
+    discardAws,
+    readAws,
+    exportSession,
+    retryLast,
+  };
+}

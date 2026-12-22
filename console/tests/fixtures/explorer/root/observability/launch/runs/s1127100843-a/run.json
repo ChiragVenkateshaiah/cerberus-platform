@@ -1,0 +1,23 @@
+{
+  "run_id": "s1127100843-a",
+  "scenario": "a",
+  "minutes": 60,
+  "hold": true,
+  "window_start_ms": 1795774148827,
+  "window_end_ms": 1795775554288,
+  "planned_gb": "6.845",
+  "budget_bytes": 5315022068,
+  "release_at_epoch": 1795775501,
+  "k6_requests": 105,
+  "k6_requests_by_type": {
+    "build": 94,
+    "patch": 8,
+    "licence": 2,
+    "manifest": 1
+  },
+  "k6_complete": true,
+  "curl_requests": 4,
+  "cloudwatch_bytes_downloaded": 6316093933,
+  "cloudwatch_bytes_last": 6316093933,
+  "cdn_logs_collected": true
+}

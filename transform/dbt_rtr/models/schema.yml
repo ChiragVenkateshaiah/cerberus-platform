@@ -1,0 +1,73 @@
+version: 2
+
+# 18.6 data-quality tests (ADR 0032 Decision 4 and the payload Amendment). They run
+# with `dbt test` after the silver and gold builds; the fail-closed Python checks
+# (rtr_data_quality.py, PR C) add the manifest and payload-key checks that SQL cannot
+# see. Two singular tests sit in ../tests/.
+
+models:
+  - name: rtr_events
+    description: >
+      Silver, one row per bronze event (pacs.008 or pacs.002), flattened. Incremental
+      Iceberg merge on event_id.
+    columns:
+      - name: event_id
+        tests: [not_null, unique]
+      - name: run_id
+        tests: [not_null]
+      - name: event_type
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["pacs.008", "pacs.002"]
+      - name: end_to_end_id
+        tests: [not_null]
+      - name: uetr
+        tests: [not_null]
+      - name: purpose_code
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["SUPP", "GDDS", "SALA", "RENT", "BEXP", "TRAD", "OTHR"]
+      - name: status
+        tests:
+          - accepted_values:
+              arguments:
+                values: ["ACSC", "RJCT", "PDNG"]
+      - name: amount
+        tests: [not_null]
+    tests:
+      # one pacs.008 and one pacs.002 per uetr
+      - unique_combination:
+          arguments:
+            combination_of_columns: [uetr, event_type]
+
+  - name: fct_rtr_payments
+    description: One row per payment, the pacs.008 joined to its pacs.002.
+    columns:
+      - name: end_to_end_id
+        tests: [not_null, unique]
+      - name: uetr
+        tests: [not_null, unique]
+
+  - name: fct_rtr_participant_day
+    description: One row per issuing participant and settlement date.
+    tests:
+      - unique_combination:
+          arguments:
+            combination_of_columns:
+              [run_id, participant, interbank_settlement_date]
+
+  - name: fct_rtr_reconciliation
+    description: One row per run_id, silver against gold counts (L2).
+    columns:
+      - name: run_id
+        tests: [not_null, unique]
+
+  - name: fct_rtr_debtor_profile
+    description: One row per debtor account, features for 18.7 scoring.
+    columns:
+      - name: debtor_account
+        tests: [not_null, unique]

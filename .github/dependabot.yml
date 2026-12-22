@@ -1,0 +1,73 @@
+version: 2
+updates:
+  # 21.13 (ADR 0040 D5): the Bun workspace in /console (bun.lock). Weekly, grouped, 7-day cooldown
+  # for version updates. Bun has no security updates in Dependabot (ADR 0040 D4), so `bun audit`
+  # in CI is the advisory signal for this lockfile.
+  - package-ecosystem: "bun"
+    directory: "/console"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    # ADR 0040 D1: no Solid 2 or Kobalte 2 until an amendment (OpenTUI needs Solid 1.9).
+    ignore:
+      - dependency-name: "solid-js"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@kobalte/core"
+        update-types: ["version-update:semver-major"]
+    groups:
+      bun-all:
+        patterns: ["*"]
+  - package-ecosystem: "pip"
+    directories:
+      - "/"
+      - "/ingestion"
+      - "/ingestion/lambda"
+      - "/transform"
+      - "/transform/dbt"
+      - "/transform/dbt_rtr"
+      - "/console"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    # majors held: needs a Parquet schema check (owner 2026-12-20)
+    ignore:
+      - dependency-name: "pandas"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "pyarrow"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Faker"
+        update-types: ["version-update:semver-major"]
+    groups:
+      pip-all:
+        patterns: ["*"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      actions-all:
+        patterns: ["*"]
+  # 21.10d (ADR 0038 D8): the base image digests in console/Dockerfile. `default-days` cooldown is
+  # documented for docker; the semver cooldown keys are not (checked 2026-12-13). A new Bun major
+  # or minor is a choice of its own (bun.lock, the Bun pin in CI), so those are not proposed
+  # (21.19 PR B, ADR 0040 D8). A Bun patch bump moves the pin in three places together:
+  # console/Dockerfile (digest and tag comment), .github/workflows/console-bun.yml (bun-version in
+  # both jobs) and @types/bun in console/package.json. A new Python minor is a choice of its own too.
+  - package-ecosystem: "docker"
+    directory: "/console"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: "oven/bun"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    groups:
+      docker-all:
+        patterns: ["*"]

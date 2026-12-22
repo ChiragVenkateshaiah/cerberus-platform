@@ -1,0 +1,32 @@
+# The local console app with Docker Compose (ADR 0038 D4): the same publish, network and
+# hardening flags as `make app-docker`. Recorded data only. Not production, no authentication.
+#
+#   docker compose -f console/compose.yaml up --build
+#
+# Publish to 127.0.0.1 only. No environment, env_file or volume entry belongs here: the app
+# refuses any AWS_* variable, and the Docker socket must never be mounted.
+name: cerberus-console
+
+services:
+  console:
+    build:
+      context: ..
+      dockerfile: console/Dockerfile
+    image: cerberus-console:local
+    ports:
+      - "127.0.0.1:8765:8765"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 256m
+    networks:
+      - cerberus-console
+
+networks:
+  cerberus-console:
+    name: cerberus-console

@@ -736,8 +736,11 @@ def build_files(
     return out
 
 
-def write_atomic(out_dir: Path, files: dict[str, bytes]) -> None:
+def write_atomic(out_dir: Path, files: dict[str, bytes], *, prune_comparison: bool = True) -> None:
     """Write each file to a temp name, then rename. Remove a stale comparison.json.
+
+    `prune_comparison=False` is for a caller that owns other files in `out_dir`
+    (explorer.py): it never removes comparison.json.
 
     Atomic per file, not per set: a crash between two renames leaves a mixed set.
     `--check` and test_committed_snapshot_is_up_to_date catch a mixed set.
@@ -753,7 +756,7 @@ def write_atomic(out_dir: Path, files: dict[str, bytes]) -> None:
             os.chmod(tmp, 0o644)
         for tmp, name in temps:
             os.replace(tmp, out_dir / name)
-        if COMPARISON not in files:
+        if prune_comparison and COMPARISON not in files:
             (out_dir / COMPARISON).unlink(missing_ok=True)
     finally:
         for tmp, _ in temps:

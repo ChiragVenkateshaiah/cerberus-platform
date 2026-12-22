@@ -1,0 +1,39 @@
+// The command line of the terminal client (card 21.20a): --last, and one fixed line for anything else.
+// The settings point at a token file that does not exist, so the settings check fails after the argument check.
+import { expect, test } from "bun:test";
+import { join } from "node:path";
+
+const MAIN = join(import.meta.dir, "main.tsx");
+const ARGS_LINE = "The only option is --last.\n";
+const CONFIG_LINE = "The terminal client cannot start. Check the server address and the token file.\n";
+
+async function run(args: string[]): Promise<{ code: number; stderr: string }> {
+  const proc = Bun.spawn([process.execPath, "--conditions=browser", MAIN, ...args], {
+    env: { PATH: process.env.PATH ?? "", CERBERUS_INV_TOKEN_FILE: "/nonexistent/cerberus-token-file" },
+    stdout: "ignore",
+    stderr: "pipe",
+  });
+  const stderr = await new Response(proc.stderr).text();
+  return { code: await proc.exited, stderr };
+}
+
+test("an unknown argument prints the fixed line, exits 1, and does not echo the argument", async () => {
+  const { code, stderr } = await run(["--bogus-option-text"]);
+  expect(code).toBe(1);
+  expect(stderr).toBe(ARGS_LINE);
+  expect(stderr).not.toContain("bogus");
+});
+
+test("two arguments, or --last with another, print the fixed line", async () => {
+  for (const args of [["--last", "--last"], ["--last", "x"], ["x", "--last"]]) {
+    const { code, stderr } = await run(args);
+    expect(code).toBe(1);
+    expect(stderr).toBe(ARGS_LINE);
+  }
+});
+
+test("--last still runs the settings check first: with no settings it prints the config line", async () => {
+  const { code, stderr } = await run(["--last"]);
+  expect(code).toBe(1);
+  expect(stderr).toBe(CONFIG_LINE);
+});

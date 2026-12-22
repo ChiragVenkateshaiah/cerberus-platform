@@ -1,0 +1,87 @@
+[
+  {
+    "name": "csi_colour",
+    "input": "\u001b[31mred\u001b[0m text",
+    "expected": "?[31mred?[0m text"
+  },
+  {
+    "name": "osc8_link",
+    "input": "\u001b]8;;cerberus-test:link\u0007click\u001b]8;;\u0007",
+    "expected": "?]8;;cerberus-test:link?click?]8;;?"
+  },
+  {
+    "name": "osc52_clipboard",
+    "input": "\u001b]52;c;SGVsbG8=\u0007after",
+    "expected": "?]52;c;SGVsbG8=?after"
+  },
+  {
+    "name": "window_title",
+    "input": "\u001b]0;evil title\u0007ok",
+    "expected": "?]0;evil title?ok"
+  },
+  {
+    "name": "dcs",
+    "input": "\u001bP+q4142\u001b\\tail",
+    "expected": "?P+q4142?\\tail"
+  },
+  {
+    "name": "c1_controls",
+    "input": "a\u009b31mb\u0085c\u0090d\u009be",
+    "expected": "a?31mb?c?d?e"
+  },
+  {
+    "name": "bidi_override",
+    "input": "abc\u202edef\u202c",
+    "expected": "abc?def?"
+  },
+  {
+    "name": "zero_width",
+    "input": "a\u200bb\u200dc\u2060d\ufeffe",
+    "expected": "a?b?c?d?e"
+  },
+  {
+    "name": "line_separators",
+    "input": "a\u2028b\u2029c",
+    "expected": "a?b?c"
+  },
+  {
+    "name": "carriage_return",
+    "input": "a\rb\r\nc",
+    "expected": "a?b?\nc"
+  },
+  {
+    "name": "emoji",
+    "input": "ok \ud83d\ude00 done",
+    "expected": "ok ? done"
+  },
+  {
+    "name": "lone_surrogate",
+    "input": "lone\ud800s",
+    "expected": "lone?s"
+  },
+  {
+    "name": "tab_and_del_and_nul",
+    "input": "a\tb\u007fc\u0000d",
+    "expected": "a b?c?d"
+  },
+  {
+    "name": "newline_kept",
+    "input": "line one\nline two",
+    "expected": "line one\nline two"
+  },
+  {
+    "name": "arn_fake_account",
+    "input": "arn:aws:states:us-east-1:123456789012:execution:x",
+    "expected": "arn:aws:states:us-east-1:<ACCOUNT_ID>:execution:x"
+  },
+  {
+    "name": "arn_thirteen_digits",
+    "input": "arn:aws:iam::1234567890123:role/x",
+    "expected": "arn:aws:iam::<ACCOUNT_ID>:role/x"
+  },
+  {
+    "name": "digits_outside_arn",
+    "input": "run 123456789012 is not an ARN",
+    "expected": "run 123456789012 is not an ARN"
+  }
+]

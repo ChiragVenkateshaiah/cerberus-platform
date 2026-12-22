@@ -20,7 +20,7 @@ the specific "what's next" live in [checkpoint.md](checkpoint.md)._
   own work plus an ADR. This is a real checkbox in each phase below, not an
   aspiration: architecture is built by repetition, so it is tracked like any
   other deliverable. Two parts are required to check a "Well-Architected pass
-  + ADR" subtask off (3.8, 4.5, 5.5, 6.6, 7.4, 8.11, 9.7, 10.7, 11.7, 12.7, 13.7, 14.8, 15.7, 16.4, 17.10, 18.11), not just the ADR: also save a
+  + ADR" subtask off (3.8, 4.5, 5.5, 6.6, 7.4, 8.11, 9.7, 10.7, 11.7, 12.7, 13.7, 14.8, 15.7, 16.4, 17.10, 18.11, 19.5, 20.10), not just the ADR: also save a
   new milestone on the `cerberus-platform` AWS Well-Architected Tool workload
   (`phase-N-<slug>-complete`). See [docs/plan.md](docs/plan.md)'s
   Architecture guiding principle and [checkpoint.md](checkpoint.md)'s
@@ -190,6 +190,16 @@ _Predates the per-phase Well-Architected pass. Its deliberate shortcut —
       Builder (#131) and CI publish (#142) live 2026-11-12; the page
       design was rejected 2026-11-12 (text, not interactive) and is being
       rebuilt as an interactive showcase in a separate session
+      9.4b (journey data for the three featured runs) merged 2026-12-02
+      (#218). 9.4c (the interactive page, #219) and its finish (#238) merged
+      2026-12-08 and the interactive page is published (the console site
+      publish succeeded). Public check passed: the 6 security headers match,
+      the API returns 401 without a token, 0 CSP violations on the landing
+      page and the terminal; the L1 `live.json` 403 is the expected idle state.
+      The sign-in checks were skipped (no password in the session). A
+      Playwright preview on 2026-12-05 (1440 and 390 pixels, all four
+      stations) had found no blockers. Not ticked: 9.4d ticks after the
+      sign-in live check
 - [x] 9.5 The terminal panel wired to the command set in the browser,
       with a session time limit (a 60-minute token and a 15-minute idle
       drop)
@@ -239,8 +249,14 @@ _Parked under ADR 0031 (Accepted 2026-11-30): 9.6 and 9.7. 9.6 returns before an
       - Owner smoke write succeeded 2026-11-25 (after the AMP URL fix, #189).
         The exercise preflight now simulates `aps:RemoteWrite` on a
         workspace ARN (#211, 2026-11-27). L1 is still open.
-      - L1 built 2026-11-30, offline; real console samples from a local run
-        are needed for real-shape fixtures; L2 pending.
+      - L1 (the offline extractor, #237) and L2a (the offline hook,
+        `orchestration/lineage_collect.sh`, #239) are built and stay open as
+        parked PRs, stacked in that order. L2b (`OPENLINEAGE_URL` out of the
+        task definitions) is done: #260 merged and was applied locally on
+        2026-12-07 (dbt task definition revision 3, transform revision 4;
+        verified read-only). The CI apply role got `ecs:DeregisterTaskDefinition`
+        in #275, so a CI apply now works for task definition changes. The live
+        lineage check (10.6) is not built.
 - [ ] 10.3 Grafana pipeline-status dashboard, provisioned as code, with a
       reserved "AI review" panel (tag `cerberus-ai`)
       - 10.3a built 2026-11-20 (dashboard JSON and static checks).
@@ -257,8 +273,12 @@ _Parked under ADR 0031 (Accepted 2026-11-30): 9.6 and 9.7. 9.6 returns before an
         emails arrived on 2026-11-25. AMP refuses PromQL windows of 32 to 95 days
         (HTTP 422, measured 2026-11-28), so the error-budget rule most
         likely never evaluates. ADR 0021 amendment (30-day windows, SLO 1 from run records) Accepted
-        2026-11-28 and merged (#214); the budget rule moves to 30 days only
-        after its build steps are done (not built yet).
+        2026-11-28 and merged (#214). Build steps merged 2026-11-29: the
+        30-day switch and a 31-day cap guard (#226), `make slo` with SLO 1
+        from the run records (#228), `make alerts-health` and the
+        `aps:ListRules` grant (#229). The rules and the query set no longer
+        use a 90-day window. Owner steps left: the root paste for the new AMP
+        actions, then `make alerts-health` and `make status`.
 - [ ] 10.5 Terminal status view (`make status`) from the named query set
       (same code as `cerberus status`)
       - 10.5a and 10.5b built 2026-11-21.
@@ -266,22 +286,24 @@ _Parked under ADR 0031 (Accepted 2026-11-30): 9.6 and 9.7. 9.6 returns before an
         gets only `aps:QueryMetrics` on the one workspace ARN; Opus security
         review approved with conditions, all built. The AMP status queries
         run in parallel (#213, 2026-11-28; `status` was Unavailable). The
-        pipeline section of `make status` stays unavailable until the 30-day
-        window fix (ADR 0021 amendment, #214) is built, because AMP refuses the 90-day
-        queries.
+        pipeline section of `make status` was unavailable because AMP refuses
+        the 90-day queries; the 30-day switch (#226, 2026-11-29) removes that
+        cause. It is not yet checked live against AMP.
 - [ ] 10.6 Live check: one passing and one deliberately failed exercise,
       shown correctly on the dashboard, in the terminal and as an alert
       - Also: live lineage check (dbt-ol and Spark console output reach the
         lineage bucket), moved from 10.2
       - Plan merged 2026-11-27 (#193, `docs/plans/2026-11-25-10-6-live-check.md`).
         The owner runs the failed exercise first, then the passing one; the
-        live runs are pending. Lineage L1 (extractor) and L2 (hook) do not
-        exist yet.
+        live runs are pending. Lineage L1 (extractor, #237) and L2a (hook,
+        #239) are open PRs; L2b is not built.
 - [ ] 10.7 Well-Architected pass + ADR
 
 ## Phase 11 — Databricks interoperability ⬜
 
 _Parked under ADR 0031 (Accepted 2026-11-30): 11.2b onward. It returns if an engagement needs a partner engine (ADR 0028 holds)._
+
+_ADR 0034 (filed Proposed 2026-12-04, #243; plan: docs/plans/2026-12-02-databricks-platform-evaluation.md) would return 11.2b to 11.2d and a new 11.2f after E1-Core is published; they stay parked until it is Accepted._
 
 _Steps 11.2a-c (Free Edition: the showcase builder, the workspace as code,
 the AI/BI dashboards) run right after Phase 10 (10.7), before 14.2 (owner
@@ -309,6 +331,8 @@ are done; 11.2e is optional._
         expectations
       - 11.2e Optional $0 spike: Free Edition reads Cerberus gold (external
         location or Glue federation) with a read-only role; record yes or no
+      - 11.2f Evaluation record: databricks/evaluation/rows.json and
+        docs/databricks-evaluation.md (ADR 0034, Proposed)
 - [ ] 11.3 Trial preparation: IAM role in `dev-standing`; Terraform for the
       service credential, connection, external location, foreign catalog
       and grants; runbook with the cancellation steps
@@ -344,10 +368,14 @@ _Parked under ADR 0031 (Accepted 2026-11-30). A Well-Architected pass lists it a
 
 - [ ] 13.1 ADR: streaming design (Kafka on start/stop EC2, bronze prefix,
       delivery guarantees, Airflow or not)
+      Note (ADR 0033): the Launch Day envelope and the silver-job question go
+      to ADR 0032 first, then to 13.1
 - [ ] 13.2 Terraform: start/stop Kafka (KRaft) instance, tagged, torn down to $0
 - [ ] 13.3 Go producer: synthetic payment events at a configurable rate
 - [ ] 13.4 Go consumer: batched JSON Lines into bronze, at-least-once
-- [ ] 13.5 Silver job and data-quality suite cover the streaming prefix
+- [ ] 13.5 Silver job and data-quality suite: one silver job across payments,
+      downloads and streaming; `rtr` excluded, SQL silver in the customer root
+      (ADR 0032)
 - [ ] 13.6 Sustained-load test: throughput, consumer lag, cost per hour
 - [ ] 13.7 Well-Architected pass + ADR
 
@@ -370,12 +398,20 @@ deferred; revisit per ADR 0031._
 - [ ] 14.3 Evaluation: labelled replay set from past runs (failed runs,
       Glue timeouts, Spot interruption, Athena queue time, clean runs) and a
       scored harness
-      _Progress 2026-11-21: 14.3a built 2026-11-21 (replay cases, loader,
-      scorer, answerers, `python -m agents.agent_eval`); sweep and wiring
-      follow._ Bedrock access
+      _Progress: 14.3a built 2026-11-21 (replay cases, loader, scorer,
+      answerers, `python -m agents.agent_eval`); review fixes merged
+      2026-11-29 (#227: fail-closed scorer, three-way split, circularity
+      note); 14.3b-1 (offline threshold sweep, #230) and 14.3c (stored-answer
+      scoring, `make agent-eval`, verify and CI check, #231) merged
+      2026-11-29. 14.3b-2 (the `cerberus-ops-agent` role, #234) and 14.3b-3
+      (the capped live Bedrock sweep, #235) merged 2026-12-05; neither is applied
+      or run live._ Bedrock access
       confirmed 2026-11-28: Claude Haiku 4.5 Marketplace agreement Active,
       one console call in us-east-1 through the `us.` profile succeeded
-      (CloudTrail). The `cerberus-ops-agent` role does not exist yet
+      (CloudTrail). The `cerberus-ops-agent` role is not applied yet
+      - 14.3b-2 (2026-11-30): Terraform module for `cerberus-ops-agent`
+        (Bedrock only, disabled until the owner sets the profile id and routed
+        regions) built 2026-11-30; the owner applies it; no tick.
 - [ ] 14.4 Run reviewer (first agent, report only): review file, Grafana
       annotation and an "AI review" panel on the Phase 10 run-status dashboard
 - [ ] 14.5 Failure triage: root cause with cited log lines and metric
@@ -409,7 +445,8 @@ Databricks as a partner column. ADR 0027._
       ADR 0027 Accepted 2026-11-20 (#169)
 - [ ] 15.2 Showcase publish: use the 11.2a builder; add the Databricks
       images (11.2c); published by `console-site.yml`
-- [ ] 15.3 The showcase view on the 9.4 page: run explorer, scale story and
+- [ ] 15.3 _Replaced by 19.1 (ADR 0035, Accepted 2026-12-08); stays parked and unticked._
+      The showcase view on the 9.4 page: run explorer, scale story and
       the Cerberus | Databricks (partner engine) columns with scope and
       source on screen, plus a "Built in Databricks" section (exported
       AI/BI images and a short video, labelled "Built in Databricks AI/BI
@@ -446,13 +483,14 @@ _Parked under ADR 0031 (Accepted 2026-11-30): 16.3 and 16.4._
       acceptance date
 - [ ] 16.4 Well-Architected pass + ADR
 
-## Phase 17 — Launch Day 🔨
+## Phase 17 — Launch Day ✅
 
 _Added 2026-11-25, numbered 17 so 10–16 keep their numbers; runs ahead of
 9.4/9.6/9.7 by owner decision. Phase 9's open items (9.2 close-out, 9.4, 9.6,
 9.7) pause until Mon 2026-11-30. Budget: owner-approved ceiling $40, stop at
 $25 attributable spend. The plan is
-[docs/plans/2026-11-25-launch-day.md](docs/plans/2026-11-25-launch-day.md)._
+[docs/plans/2026-11-25-launch-day.md](docs/plans/2026-11-25-launch-day.md).
+Complete 2026-12-02._
 
 - [x] 17.0 Phases.md, docs/plan.md and README get Phase 17; the plan is saved
       in `docs/plans/` (done 2026-11-25, #188)
@@ -475,16 +513,31 @@ $25 attributable spend. The plan is
       100M-event telemetry; `launch-check` shows 0 resources (Run A
       2026-11-27; B, C, D and P 2026-11-28; 1M and 100M exercises;
       `launch_check ok`; #221)
-- [ ] 17.7 Results document and charts, every number traced to a run record
-      (results doc not written)
+- [x] 17.7 Results document and charts, every number traced to a run record
+      (#242; the document, six charts and the real extracts are merged)
 - [x] 17.8 LinkedIn article, owner publishes by Sun 2026-11-29
       (draft #205; article scheduled 2026-11-30 08:30 IST)
-- [ ] 17.9 Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer
+- [x] 17.9 Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer
       lags about a day. Teardown proof is in
       `observability/launch/runs/s1128094243-bcd/destroy-2026-11-28.txt`)
-- [ ] 17.10 Well-Architected pass + ADR 0033
+      Cost Explorer read 2026-12-02 (#240; `make launch-pull-cost`, Usage, credits
+      excluded; `observability/launch/extracts/cost.json`): November total
+      $15.38; $4.17 above the pre-launch baseline of $11.21 (through
+      2026-11-24, `launch/cost_baseline.json`), against the $25 stop rule and
+      the $40 ceiling. Run days: 2026-11-27 $0.74, 2026-11-28 $1.86; the other
+      days of 2026-11-25 to 2026-11-30 cost $0.33 to $0.44 (standing costs).
+      The ledger estimate was $6.63, so the billed figure is lower. The AWS
+      Budgets limit (`My Monthly Cost Budget`) was set back from $40 to $20 on
+      2026-12-02; its three alerts (75% and 100% actual, 100% forecast) are
+      unchanged
+- [x] 17.10 Well-Architected pass + ADR 0033
+      ADR 0033 filed Proposed in #241 (plan:
+      docs/plans/2026-12-02-adr-0033-phase-17-well-architected.md) and
+      Accepted 2026-12-02 in the Phase 17 close-out PR; milestone 9
+      `phase-17-launch-day-complete` saved 2026-12-02, counts 18 / 18 / 16 / 5
+      unchanged
 
-## Phase 18 — Engagement E1: RTR participant readiness ⬜
+## Phase 18 — Engagement E1: RTR participant readiness 🔨
 
 _Added 2026-11-29. A fictional federally regulated digital bank joins
 Canada's Real-Time Rail: an `rtr` event family, a rules fraud API and an
@@ -498,13 +551,68 @@ plan is
       Done 2026-11-29 (#232).
 - [x] 18.1 ADR 0031: the engagement program; amends ADR 0025 (via `/decision`)
       ADR 0031 Accepted 2026-11-30 (#233).
-- [ ] 18.2 ADR 0032: E1 design (via `/decision`)
-- [ ] 18.3 Discovery brief `docs/engagements/e1-rtr/brief.md`
-- [ ] 18.4 `rtr` generator with injected fraud and incidents, sealed truth
-- [ ] 18.5 Customer root `envs/customer-laurentide` in `ca-central-1`
+- [x] 18.2 ADR 0032: E1 design (via `/decision`)
+      Design accepted 2026-12-05 (outcome evidence closes at 18.11).
+      Amendment 2 Accepted 2026-12-07 (#274): Amazon Ergo is a pre-registered
+      second model row, and the AI ceiling is $3 for 2026-12 only. It amends
+      ADR 0025 decision 7 and user decision 2, ADR 0031 Decision 5 and ADR 0032
+      Decisions 10 and 11.
+      Note (ADR 0033): decides the Launch Day envelope and the silver job
+      (a third separate job, or one shared job) first; then 13.1
+      ADR 0032 filed Proposed 2026-12-04 (#245; plan:
+      docs/plans/2026-12-02-e1-rtr-design-adr.md). The IAM escalation was
+      answered 2026-12-03 (roles under the `cerberus-` prefix, a dedicated
+      detachable policy `cerberus-admin-e1`, one Opus security pass at 18.5).
+      Its precondition, the bronze non-current expiry rule, is merged and
+      applied (#246, 2026-12-03). The December exception is recorded in
+      `docs/adr-status.md`; the owner raises the Budgets alert to $40 by hand
+      (still open on 2026-12-08). The Service Quotas raise (10 to 20 managed policies) is
+      not requested yet and is needed before 18.5.
+- [x] 18.3 Discovery brief `docs/engagements/e1-rtr/brief.md`. Brief written 2026-12-05 (#250)
+- [x] 18.4 `rtr` generator with injected fraud and incidents, sealed truth
+      Built 2026-12-05 (#251; plan: docs/plans/2026-12-05-rtr-generator-effects.md).
+      The pre-registered calibration ranges were not met after 4 passes; the owner
+      chose to record that and keep the ADR 0032 bar
+      Payload amendment accepted 2026-12-05 (#252); generator v3 (three keys,
+      crash-safe truth write, `ingested_at` lag) merged (#253). Pass 5 (participant
+      skew and weekend dip) is pre-registered (#255; plan:
+      docs/plans/2026-12-05-rtr-pass5-skew-weekend.md) and built; generator v4 merged as #261 (pass 5: one run,
+      ranges missed again, the ADR bar unchanged)
+- [ ] 18.5 Customer root `envs/customer-kelvora` in `ca-central-1`
+      PR1 merged 2026-12-05 (#256, Terraform only, nothing applied). PR2, the
+      `cerberus-admin-e1` policy file, merged as #257 (Opus security pass applied,
+      6,140 of 6,144 characters); the owner's root paste and the first apply (O2) are done: the
+      customer root was applied in `ca-central-1` (42 resources) in the live run of 2026-12-14 to 2026-12-15. The post-apply residency
+      check failed twice and was fixed (#340); its re-run is pending. #254 (Service Quotas grant, only
+      needed if the policy must be split) merged. CI path filters and a `customer-root`
+      job for the root (#259) and the E1 policy test (#266) merged
 - [ ] 18.6 Silver, gold, reconciliation, data quality and residency check
+      Plan card and owner answers 2026-12-05 (plan card in `docs/plans`).
+      PR A (the offline `transform/dbt_rtr/` project and tests, #264), PR B (bronze
+      Glue table, the manifest-gated loader `rtr_load.py`, and the owner-run
+      `rtr-upload`, `rtr-load`, `rtr-silver` and `rtr-gold` targets, #267) and PR C
+      (live data quality, reconciliation classes, residency check, injection-safe
+      `rtr` targets, #269) are merged. The live run (owner) has started: upload, load, silver, gold, data quality and reconciliation have run (fixes #339, #340); the residency re-run is open.
+      PR C also adds `rtr-reconcile` and `rtr-checks-test`, beyond the plan's list of
+      make targets
 - [ ] 18.7 Rules fraud API and k6 latency test
+      Plan card and owner answers 2026-12-05 (plan card in `docs/plans`).
+      PR1 (rules API, snapshot builder, counts-only eval, #262) and PR2 (k6 latency
+      test with its own SigV4, `source_dir` packaging, `COLD_NONCE`, O3 runbook,
+      #268) are merged. Not run live; the owner's O3 run (warm and cold) is pending
 - [ ] 18.8 Triage agent v0 and eval harness
+      Plan card and owner answers 2026-12-05 (plan card in `docs/plans`).
+      PR A (the offline core, no Bedrock call possible, #263), PR B (five
+      aggregate-only triage tools, the Athena reader and the `triage-tools-check`
+      smoke, #271), PR C1 (`FROZEN.json` draft, the freeze gate, the dev run tools
+      and the CI tag check, #276) and PR C step E (the second model row `--row`,
+      the December $3 ceiling through `live.ceiling_for`, prices and cap from the
+      `FROZEN.json` row, a two-row report, #277) are merged. PR C2 (Haiku and Ergo
+      fields, the freeze and the tag) waits for the owner's dev run and profile
+      check. The Ergo IAM change is still to do as its own Terraform PR with an
+      Opus security pass, after the profile check. Related hardening merged: #270,
+      #272 and #273 (the agent policy gets `s3:GetBucketLocation` and the multipart
+      cleanup actions; unproven until `make triage-tools-check` runs live; not applied)
 - [ ] 18.9 Live run (owner): traffic, live eval on 30 incidents, teardown
 - [ ] 18.10 Eval report, handoff pack, demo, engagement report
 - [ ] 18.11 Well-Architected pass + ADR
@@ -518,6 +626,208 @@ Disposition under the engagement selection rule (ADR 0031, Accepted 2026-11-30):
   10.6 as a gate.
 - The E2 multi-account ADR takes the next free number when written.
 - 9.4 continues (PRs #218 and #219); it is the public face.
+- Phase 19 stage 1 replaces parked 15.3 (ADR 0035).
+
+## Phase 19 — Cerberus Console v2 🔨
+
+_Added 2026-12-08. Numbered 19 so Phases 10 to 18 keep their numbers. ADR 0035
+Accepted 2026-12-08. The plan is
+[docs/plans/2026-12-08-console-v2.md](docs/plans/2026-12-08-console-v2.md).
+Code starts with stage 1 (the run explorer and E1 replay). Stage 2 (the chat)
+stays gated on a merged E1 live report. Budget: 6 to 8 owner hours a week._
+
+- [x] 19.0 ADR 0035 and plan (#278)
+- [x] 19.1 Stage 1: run explorer and E1 replay (no model cost, no new AWS
+      resource; replaces parked 15.3)
+      - 19.1a Run-explorer data builder (offline)
+      - 19.1b Explorer and replay page
+      - Progress: 19.1a merged (#280). 19.1b PR1, the console v0.1 shell (#281),
+        and PR2, the run explorer view (#283), are merged and live at
+        `/console/index.html`. PR3, the E1 replay player (#288), merged 2026-12-09 and
+        the console site publish succeeded: "Open replay" is enabled, with an incident
+        library of the 8 frozen windows and a player (Play, Pause, Step, Restart, Show all).
+- [ ] 19.2 Stage 2: the agent chat, gated on a merged E1 live report
+      - 19.2a Chat core, offline, with the freeze-isolation test (Opus security pass)
+      - 19.2b IAM: the chat role and the CI apply statements (Opus pass)
+      - 19.2c Terraform in `console_edge`: table, function, route, group, alarms,
+        `chat_enabled = false`
+      - 19.2d Chat panel UI and the gate flip after the E1 live report
+- [ ] 19.3 PWA manifest, service worker, icons
+      - Built and merged 2026-12-09 (#290; plan `docs/plans/2026-12-09-console-pwa.md`):
+        three generated icons, a hashed manifest, and a service worker that caches
+        only 5 static files and never API, auth or token routes; the CSP is unchanged.
+        Not ticked: it ticks after the owner's install test on a desktop browser and a
+        phone, the offline check and the header check by curl.
+- [ ] 19.4 Optional native wrapper (needs its own amendment; not planned)
+- [ ] 19.5 Well-Architected pass + ADR
+
+---
+
+## Phase 20 — Cerberus Incident Replay Lab (Platform Ops pack) 🔨
+
+_Added 2026-12-08. ADR 0036 makes Cerberus one product with two packs
+and adds an Incident Replay Lab with a console player. Numbered 20 because
+Phases 10 to 19 keep their numbers. The plan is
+[docs/plans/2026-12-08-cerberus-product.md](docs/plans/2026-12-08-cerberus-product.md).
+Gate: scenario work starts only after the E1 live report is merged. About 73
+hours at 6 to 8 owner hours a week. The Rogers-inspired candidate follows 20.5
+only if its source holds up; its hours sit outside the 73 h and have their own
+estimate at 20.1._
+
+- [x] 20.0 ADR 0036 and plan (3 h; ADR 0036 Accepted 2026-12-08, #282 and #284)
+- [ ] 20.1 Source pass and scenario cards (3 h)
+      - Progress: the source pass and the cards are merged (#286, `docs/lab/`).
+        Open: the ADR 0031 D3 employment-agreement check, an owner step. Nothing
+        builds on the cards until the owner records it as done with a date.
+- [ ] 20.2 `cerberus_core` with parity and closure tests (6 h; Opus security
+      pass on masking and validator)
+- [ ] 20.3 Connectors and RBAC YAML (8 h; Opus pass; local `kubectl auth can-i`
+      matrix)
+- [ ] 20.4 Lab harness and scenario 1, drift (8 h; truth hash)
+- [ ] 20.5 Scenarios 2 and 3 (10 h)
+- [ ] 20.6 Role 6 loop offline and injection suite (8 h; Opus pass)
+- [ ] 20.7 Pre-registration, freeze, owner live run, report with the miss (4 h)
+- [ ] 20.8 Console L1: hero "Replay a real outage", incident library, one-mode
+      player (12 h)
+- [ ] 20.9 Console L2: side by side, after the L1 exit (8 h)
+- [ ] 20.10 Well-Architected pass + ADR (3 h)
+
+---
+
+## Phase 21 — Cerberus Console local app 🔨
+
+_Added 2026-12-10. In progress since 2026-12-11 (21.1 to 21.6 merged). ADR 0037 Accepted 2026-12-10 (owner answer "Accept"). Numbered 21 because Phases 10 to 20 keep their
+numbers. The plan is
+[docs/plans/2026-12-10-console-local-app.md](docs/plans/2026-12-10-console-local-app.md).
+A local React 19 and FastAPI app on 127.0.0.1 for demos and videos; the public
+serverless edge stays a viewer. No AWS resource and no Terraform. Code starts
+at 21.1, with the E1 owner steps first in any week. Gate on
+21.7: the 19.2 gate (the E1 report on `main` plus a dated money OK) and 20.2
+`cerberus_core`. About 43 h for 21.0 to 21.6 at 6 to 8 owner hours a week; the
+20.8 and 20.9 console stages are built in this app and keep their Phase 20
+hours._
+
+- [x] 21.0 ADR 0037 and plan, Phase 21 entries, "Amended by" lines in ADR 0024,
+      0035 and 0036, adr-status record (3 h; ADR 0037 Accepted 2026-12-10, #293
+      and the acceptance PR)
+- [x] 21.1 Scaffold `console/app`: lockfile, `.npmrc`, `.nvmrc`, ESLint
+      `no-danger`, source scan, Vitest, CI job, `.github/dependabot.yml` (6 h;
+      done 2026-12-10, #295: React 19.3.1, Vite 8.4.2, TypeScript 6.0.3, ESLint
+      9.39.5 (deprecated), Tailwind 4.3.5; setup-node pinned by SHA, Dependabot with
+      a 7-day cooldown, lockfile registry check, 300 KB gzip budget)
+- [x] 21.2 `console/cerberus_app` FastAPI: serves `dist/`, recorded endpoints, CSP,
+      Host and Origin checks, hostile corpus, `make app` (6 h; Opus security pass
+      ran: APPROVE with 7 minor findings, all applied; done 2026-12-10, #298:
+      per-response CSP nonce, hash-pinned deps, closure test, `make app-server-test`,
+      CI job `console-app-tests`)
+- [x] 21.3 App shell and the E1 replay screen; Playwright, axe, CSP-violation
+      listener (10 h; done 2026-12-10, #301: 22 Playwright tests; #302 21.3b adopted
+      Trusted Types, `require-trusted-types-for 'script'`, ScrollArea replaced by a
+      native scroll container; 8 runtime deps)
+- [x] 21.4 Run explorer screen (6 h; done 2026-12-11, #303: Replay and Runs nav, hash
+      routes, hand-built SVG scale chart, 38 Playwright tests passed on main, bundle
+      112.9 KB gzip, `make app-e2e` is local only and not in CI)
+- [x] 21.5 Design pass: dark and light themes, empty and error states, video-ready
+      layout (6 h)
+      Merged 2026-12-11 (#304): tokens for both themes, a Light, Dark, System toggle with
+      no flash and no inline script (`public/theme-boot.js`), self-hosted Inter (SIL OFL),
+      skeleton, empty and error states, layout to 1920 px; 54 contrast checks, axe clean in
+      both themes at 1280 and 390 px, bundle 115 KB gzip; no new dependency
+- [ ] 21.6 `--live` read-only mode through `dispatch`, `ASIA`-only check,
+      `make app-live` (6 h; Opus security pass)
+      Merged 2026-12-11 (#305): the opt-in `--live` mode (`make app-live`; refuses unless
+      the keys are `ASIA` session keys with a token and the caller is not root; reads only
+      `status` and `run <recorded id>` through `dispatch` as the console read role; a
+      gate on every result; a 30 s cache; the assumed-role session is refreshed before
+      it expires), plus `generated_from` in `/api/runs` so the run explorer shows a
+      source path only if it is listed. Opus security pass: APPROVE, one functional
+      finding (the 15-minute session) and three minor ones applied. Not ticked: the
+      first real `make app-live` run with session credentials is the owner's; it also
+      closes the live Athena cost (U) item
+- [ ] 21.7 Chat panel with SSE (10 h; **gated**: the 19.2 gate plus 20.2
+      `cerberus_core`; Opus security pass)
+      Replaced by step 21.11 (ADR 0039 Accepted 2026-12-13).
+- [ ] 21.8 Well-Architected pass + ADR (2 h)
+- [ ] 21.9 Security evidence and a Security checks screen (about 15 h; **Accepted** as a design 2026-12-11)
+      About 15 h with the 50% stop. The ADR 0037 amendment was Accepted on 2026-12-11 as a design decision (owner answer: Accept); no sub-step is built.
+      Sub-step 21.9a: Pin Actions by SHA in the CI workflows (code-ci, terraform-plan, console-terminal, dbt-docs) (**approved by the owner 2026-12-20; built in the SHA-pin PR**)
+      Sub-step 21.9b: Playwright in CI
+      Sub-step 21.9c: `security.yml`: CodeQL workflow plus `pip-audit`, report-only (merged 2026-12-18, #308)
+      Sub-step 21.9d: Pin Actions by SHA in the two workflows that touch AWS or deploy (terraform-apply, console-site) (**approved by the owner 2026-12-20; built in the SHA-pin PR**)
+      Sub-step 21.9e: The ADR 0037 amendment (Accepted 2026-12-11 as a design)
+      Sub-step 21.9f: Snapshot generator, `security.gate`, `/api/security`, header test (Opus security pass)
+      Sub-step 21.9g: Security screen and the script summariser
+      Sub-step 21.9h: STRIDE threat model, plain summary for hiring managers, README line (rewritten 2026-12-18 from the current code after #312 went stale: `docs/security/console-threat-model.md`, with a guard `make threat-model-check`; evidence only, no tick of 21.9)
+- [ ] 21.10 Console container image: local, recorded data only (about 13 h; ADR 0038 Accepted 2026-12-12 as a design)
+      About 13 h with the 50% stop. ADR 0038 was Accepted on 2026-12-12 as a design decision (owner answer: Accept); nothing is built. Agents may build 21.10a to
+      21.10d in the owner's E1 week; 21.10e waits until after E1-Core. Merge #308 first (#310 merged 2026-12-11).
+      Sub-step 21.10a: `--container` flag, live and `AWS_*` refusals, banner (Opus security pass)
+      Sub-step 21.10b: Dockerfile, `.dockerignore`, `make app-docker`
+      Sub-step 21.10c: `console-image` CI job, build and smoke, no push
+      Sub-step 21.10d: Dependabot docker entry and the report-only image scan
+      Sub-step 21.10e: GHCR release workflow, SBOM, attestations (after E1-Core; Opus security pass on permissions)
+      Sub-step 21.10f: README "Run in Docker" with the honest limits, acceptance rows
+- [ ] 21.11 Console Investigator: local server, CLI and web clients (about 39 h plus 20.2; ADR 0039 Accepted 2026-12-13 as a design)
+      ADR 0039 was Accepted on 2026-12-13 as a design decision (owner answer: Accept, with both points noted);
+      Replaces 21.7. 21.11a (#329) and 21.11b (#331) are merged, on a fake model only; 21.11e and 21.11f
+      are not built. Gates (ADR 0039 D8, amended by ADR 0041 D6): no code, offline or not, before the E1 live
+      report is merged, except fake-adapter work, 20.2, the role PR and developer mode (ADR 0041 D6); the employment-agreement check recorded before 20.2; 20.2 `cerberus_core` merged before any real model call (21.11a and the terminal client may merge on the fake adapter before 20.2 and the check, owner 2026-12-13);
+      21.11f also needs a dated money OK. The 50% stop applies.
+      Sub-step 21.11a: Server core, fake model adapter, sessions, SSE events, token, POST rules (Opus security pass)
+      Sub-step 21.11b: Context manager and masking; must also bound the current turn's tool outputs (two full 16 KiB results, about 13,100 tokens, exceed the 12,000-token cap; compaction drops only older outputs)
+      Sub-step 21.11c: CLI client (`make inv`)
+      Sub-step 21.11d: Web panel with the model switch
+      Sub-step 21.11e: Bedrock adapter, allowlist, ledger rows and cap trips, eval and injection harness (Opus security pass)
+      Sub-step 21.11f: Live enable and published eval rows (gated: dated money OK); before the first paid call set the session budget or the injection suite's real-call count (20 sessions near $0.10 use the whole $2 of two months)
+      ADR 0040 and 0041 (both Accepted 2026-12-13 as designs) change this step:
+      21.11c is replaced by 21.15 (kept as the fallback), 21.11d moves into the Solid web (21.17), and
+      21.11a may start on the fake model before the E1 report and before 20.2; 20.2 and 21.11b are then
+      merged before any real model call. Developer mode (21.16) does not wait for the E1 report
+      (owner, 2026-12-13). The other gates above hold.
+- [x] 21.12 ADR 0040 to 0042: SolidJS front end, terminal client first, desktop and Rust later (3 h; Accepted 2026-12-13 as designs)
+      Plan: [docs/plans/2026-12-13-frontend-solid-tui.md](docs/plans/2026-12-13-frontend-solid-tui.md).
+      Done 2026-12-13 (#328). Hours are estimates; the 50% stop applies.
+      Order: 21.11a, 21.13, 21.14, 21.15, 20.2, 21.11b, 21.16, 21.17, 21.18, 21.19.
+      Actual order so far: 21.11a, 21.13, 21.11b, 21.14 (21.11b ran before 20.2). Next: 21.15.
+      Once 21.19 lands, the React screens of 21.1 to 21.6 and 21.9g are superseded (their ticks stay).
+- [x] 21.13 Bun workspace and supply-chain CI: frozen lockfile, no install scripts, registry check, audit (3 h; ADR 0040)
+      Done 2026-12-14 (#330). Dependabot has not yet run its `bun` entry.
+- [x] 21.14 `client-core`: types from the OpenAPI file, SSE event reducer, Solid stores (4 h; ADR 0040)
+      Done 2026-12-14 (#333), with the server's cancel, session list, history, delete and context-estimate
+      routes that the terminal client needs (dated note in ADR 0039).
+- [x] 21.15 Terminal client `make tui`: timeline, input, status, AWS view, hostile-data tests (12 h; ADR 0041)
+      Done only with keyboard tests for each dialog, menu and list (ADR 0041 D5).
+      Done 2026-12-15 (#335, #336, #337), on the fake model only. The owner accepted the look on
+      2026-12-15 and wants fine-tuning towards OpenCode's functionality; planned as 21.20 (ADR 0043, Proposed; plan in docs/plans/2026-12-19-console-opencode-parity.md).
+- [ ] 21.16 Developer mode: role-enable PR (owner applies; Sonnet security review) and adapter (2 + 5 h; ADR 0041)
+      Gated: the employment-agreement check, 20.2, 21.11b and the money OK; not the E1 report (owner, 2026-12-13). The December OK lapses 2026-12-31; a later month needs a new dated OK.
+- [ ] 21.17 Solid web: our own timeline and components (25 h; ADR 0040)
+      Kobalte for dialogs, menus and lists; each is done only with its keyboard tests (ADR 0040 D2).
+      Built and merged; waiting for the owner's look at make app-web before the tick. A review pack was delivered 2026-12-20.
+- [ ] 21.18 Solid web: rebuild the replay, runs and security screens with their tests (12 h; ADR 0040)
+      Built and merged; waiting for the owner's look at make app-web before the tick. A review pack was delivered 2026-12-20.
+- [x] 21.19 Retire the React app after parity and switch the image to the Solid build (3 h; ADR 0040)
+      Done 2026-12-17: PRs #351 and #352, and PR C (`console/app` deleted; the image builds `console/web`).
+      The owner accepted the 211.7 MB image (#356). Leftovers, with reasons, are in `console/web/README.md`:
+      the npm-audit row of the security snapshot, the PR #312 threat-model paths, and the LinkedIn article paths.
+
+- [ ] 21.20 Console parity with open-source coding-agent consoles, as our own code (ADR 0043, Proposed; plan in docs/plans/2026-12-19-console-opencode-parity.md)
+      Added 2026-12-20. Ideas only, no copied code, text or names (ADR 0043 D2); each PR records its idea source. Fake model only; no real-model call.
+      The step stays open until every sub-step is done. The owner's answers of 2026-12-19 are in the plan.
+      - 21.20a Session list: filter, search, title, `--last`, model in the status line (done 2026-12-20, #385)
+      - 21.20b Command palette on web (Ctrl+K), argument hints, `/export` stub (done 2026-12-20, #387)
+      - 21.20c Local masked `/export` (text, no network) and retry the last turn (done 2026-12-20, #393; the TUI export file write is its own commit e025f7e)
+      - 21.20d Collapsible tool blocks with arguments and run time (done 2026-12-20, #392)
+      - 21.20e Config file `~/.cerberus/console.json` and two themes, TUI and web (done 2026-12-20, #398)
+      - 21.20f Evidence refs `@run:<id>`, resolved to one recorded aggregate row (planned; ADR and Opus security pass)
+      - 21.20g Generic ask-first for any live read, default No (planned)
+      - 21.20h API doc and example client from `openapi.json` (planned)
+      - 21.20i Keymap file (planned)
+      - 21.20j Run compare view, a diff of two recorded runs (planned)
+      - 21.20k Tabs for several sessions (planned)
+      - 21.20l Prompt modes "triage" and "explain", and `/btw` (planned; gated: needs an eval per mode)
+      - 21.20m House rules file (planned; gated: needs an ADR and an Opus decision)
+      - 21.20n Local run view: a read-only timeline of one recorded run or session, with per-call latency (slice 1 done 2026-12-20, #400: read-only route `GET /api/inv/sessions/{id}/run`, aggregates only; slice 2, the web and TUI views, in review as #401; per-call latency for sessions is not recorded yet; 21.20n-b, the triage latency sidecar, merged in #389)
 
 ---
 

@@ -198,3 +198,30 @@ def test_ci_apply_may_manage_amp_rules_and_alerting():
         "arn:aws:aps:${var.region}:${var.account_id}:workspace/*",
         "arn:aws:aps:${var.region}:${var.account_id}:rulegroupsnamespace/*",
     ]
+
+
+def test_ci_apply_deregister_task_definition_is_the_only_wildcard_ecs_grant():
+    text = hcl_text(OIDC_MAIN)
+    body = resource(text, "aws_iam_role_policy", "ci_apply")
+    by_sid = {strings(s["Sid"])[0]: s for s in statements(body)}
+    stmt = by_sid["EcsTaskDefinitionDeregister"]
+    assert stmt["Effect"] == '"Allow"'
+    assert actions_of(stmt) == {"ecs:DeregisterTaskDefinition"}
+    assert strings(stmt["Resource"]) == ["*"]
+    assert "aws:RequestedRegion" in stmt["Condition"]
+    assert "var.region" in stmt["Condition"]
+    # No other statement grants Deregister; only the scoped ecs:* one may grant Register.
+    for sid, other in by_sid.items():
+        if sid != "EcsTaskDefinitionDeregister":
+            assert "ecs:DeregisterTaskDefinition" not in actions_of(other), sid
+        if sid != "ManageOrchestrationEcs":
+            assert "ecs:RegisterTaskDefinition" not in actions_of(other), sid
+    # The scoped ecs:* statement stays scoped and is the only ecs wildcard action.
+    ecs = by_sid["ManageOrchestrationEcs"]
+    assert strings(ecs["Resource"]) == ["arn:aws:ecs:${var.region}:${var.account_id}:*/cerberus-*"]
+    ecs_star = [
+        sid
+        for sid, st in by_sid.items()
+        if any(a.lower().startswith("ecs:") and "*" in a for a in actions_of(st))
+    ]
+    assert ecs_star == ["ManageOrchestrationEcs"]

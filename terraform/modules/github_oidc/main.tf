@@ -300,6 +300,28 @@ resource "aws_iam_role_policy" "ci_apply" {
         Resource = "arn:aws:ecs:${var.region}:${var.account_id}:*/cerberus-*"
       },
       {
+        # ecs:DeregisterTaskDefinition has no resource-level permissions, so
+        # the scoped ecs:* grant above never matches it; only "*" can grant it.
+        # ecs:RegisterTaskDefinition does support resource-level permissions
+        # (task-definition/<family>:<revision>), so ManageOrchestrationEcs
+        # already covers it for cerberus-* families. This statement only
+        # deactivates a task definition revision (inactive but kept) and is
+        # limited to this region. Found when the apply after PR #260 failed on
+        # ecs:DeregisterTaskDefinition, 2026-12-07. Source: AWS Service
+        # Authorization Reference for Amazon ECS, read 2026-12-07.
+        # If a later apply fails on ecs:RegisterTaskDefinition, add it back in
+        # a SEPARATE statement with Condition Bool ecs:privileged = false
+        # (Deregister has no ecs:privileged key, so a shared condition would
+        # block it).
+        Sid      = "EcsTaskDefinitionDeregister"
+        Effect   = "Allow"
+        Action   = "ecs:DeregisterTaskDefinition"
+        Resource = "*"
+        Condition = {
+          StringEquals = { "aws:RequestedRegion" = var.region }
+        }
+      },
+      {
         Sid      = "ManageOrchestrationEcr"
         Effect   = "Allow"
         Action   = "ecr:*"
@@ -610,9 +632,10 @@ resource "aws_iam_policy" "ci_apply_console" {
         ]
       },
       {
-        # Exactly the two standing console roles, not a prefix: the session
-        # roles (cerberus-console-grafana*) belong to envs/dev-console and
-        # are created by hand, not by CI. Same actions as
+        # Exactly the two standing console roles plus cerberus-ops-agent
+        # (14.3b-2, ADR 0025), not a prefix: the session roles
+        # (cerberus-console-grafana*) belong to envs/dev-console and are
+        # created by hand, not by CI. Same actions as
         # ManageStandingIamRoles, without iam:PassRole (see below).
         Sid    = "ManageConsoleIamRoles"
         Effect = "Allow"
@@ -625,6 +648,7 @@ resource "aws_iam_policy" "ci_apply_console" {
         Resource = [
           "arn:aws:iam::${var.account_id}:role/cerberus-console-cli",
           "arn:aws:iam::${var.account_id}:role/cerberus-grafana-read",
+          "arn:aws:iam::${var.account_id}:role/cerberus-ops-agent",
         ]
       },
       {

@@ -1,0 +1,4088 @@
+{
+  "schema_version": 1,
+  "generated_from": [
+    {
+      "path": "agents/triage/frozen/records/w01.json",
+      "sha": "7f4e0bf8c8acf04d9860bb9f94f4a4a005e70ce2"
+    },
+    {
+      "path": "agents/triage/frozen/records/w02.json",
+      "sha": "fc2b95c1a31be0c95f9a78405f96a84c58acf337"
+    },
+    {
+      "path": "agents/triage/frozen/records/w03.json",
+      "sha": "34d37fc7ba30752efb4e2268a76c8f5c035b92e2"
+    },
+    {
+      "path": "agents/triage/frozen/records/w04.json",
+      "sha": "2c1bd864abf0154843eef9580eb37f02740c9918"
+    },
+    {
+      "path": "agents/triage/frozen/records/w05.json",
+      "sha": "3044f640774d27ee1256b6d3348fb743a19d62b6"
+    },
+    {
+      "path": "agents/triage/frozen/records/w06.json",
+      "sha": "68599d052ce29e1945e4ebd8e9d46f745c4da2bd"
+    },
+    {
+      "path": "agents/triage/frozen/records/w07.json",
+      "sha": "c308729273d7acfda260ebdc392d03cfbb005237"
+    },
+    {
+      "path": "agents/triage/frozen/records/w08.json",
+      "sha": "7adf90a48b38accd0086446d10112009ba66cf1c"
+    },
+    {
+      "path": "agents/triage/frozen/truth.json",
+      "sha": "747e33f54bdf9e1989aba8134210fcd8bde373c8"
+    },
+    {
+      "path": "agents/triage/frozen/windows.json",
+      "sha": "963d1c1a7b156f4802da492996cd6afc287a551d"
+    },
+    {
+      "path": "docs/engagements/e1-rtr/calibration-pass4.json",
+      "sha": "f25bb2130fef5c12fa0322508c217919b612b2f8"
+    },
+    {
+      "path": "docs/engagements/e1-rtr/calibration.json",
+      "sha": "985b90b8945024d7624e51581ed3902d9eead357"
+    },
+    {
+      "path": "docs/eval/triage-frozen-report.json",
+      "sha": "5523ea35e42191a4f4658efa5eaac69a650963fd"
+    },
+    {
+      "path": "observability/launch/runs/dl-1000000-20261127t125900z/dq-rerun.json",
+      "sha": "1c8145b0ead8b9cca0d992562974f092f1745d01"
+    },
+    {
+      "path": "observability/launch/runs/dl-1000000-20261127t125900z/run.json",
+      "sha": "761378eb883e01f91842a977d20d37081cf1c3bf"
+    },
+    {
+      "path": "observability/launch/runs/dl-100000000-20261128t115822z/dq-rerun.json",
+      "sha": "b3f6306fcabab0cd01afaef0177f853d03cf0923"
+    },
+    {
+      "path": "observability/launch/runs/dl-100000000-20261128t115822z/run.json",
+      "sha": "dfdef222f31cca01f1d11b70ce4ddc3cea08a6ef"
+    },
+    {
+      "path": "observability/launch/runs/s1127092135-a/run.json",
+      "sha": "6087465280ec0389ffea323b6fb25bcb3a93e94c"
+    },
+    {
+      "path": "observability/launch/runs/s1127100843-a/run.json",
+      "sha": "ecc2a410c6e94cfa401d6f8243cc89630868ef11"
+    },
+    {
+      "path": "observability/launch/runs/s1128094243-bcd/run.json",
+      "sha": "4a87c8c2cea6fc198ce4d4a93a6fdfcc3941cf75"
+    },
+    {
+      "path": "observability/scale/runs/demo-100m-20261108T135119Z.json",
+      "sha": "8830e48665cfcb900092bd99c2f1cab3399b4fed"
+    },
+    {
+      "path": "observability/scale/runs/demo-7-8-take1-20261006T075445.json",
+      "sha": "700b2dc417a03f0a1a2263f761d69fef84f50bb2"
+    },
+    {
+      "path": "observability/scale/runs/exercise-20261007T145442Z.json",
+      "sha": "0d271244a47b96c4e9bb6d5ae18922e9351fbdc8"
+    },
+    {
+      "path": "observability/scale/runs/exercise-20261008T085728Z.json",
+      "sha": "85fb33d096b291581a9cfb1da0d62c8a68ea3e94"
+    },
+    {
+      "path": "observability/scale/runs/exercise-20261008T095905Z.json",
+      "sha": "4c5d0c40f7a16376a5ba8e121a9e360062990279"
+    },
+    {
+      "path": "observability/scale/runs/exercise-20261008T115807Z.json",
+      "sha": "cde0d43b24f240cbe9bc118ed89a91235d314a26"
+    },
+    {
+      "path": "observability/scale/runs/exercise-20261008T160759Z.json",
+      "sha": "e9dac2dd6ac4ddd28b71540c537bf280d2303763"
+    },
+    {
+      "path": "observability/scale/runs/exercise-20261009T062108Z.json",
+      "sha": "cba123a086e8c731c8d74cc1c74848c09387713e"
+    },
+    {
+      "path": "observability/scale/runs/exercise-20261009T074853Z.json",
+      "sha": "ead2523fb134d7893eff0817992e1ac3431f4096"
+    },
+    {
+      "path": "observability/scale/runs/exercise-20261009T101830Z.json",
+      "sha": "bdacbb9847b6d914ff6b10f0fd8d9c24306587db"
+    },
+    {
+      "path": "observability/scale/runs/exercise-20261012T075045Z.json",
+      "sha": "6e21f48b15168065c9b12a65719cfc71b42e3876"
+    },
+    {
+      "path": "observability/scale/runs/exercise-20261012T111304Z.json",
+      "sha": "4595996b4277780a3783dbc88fc0d2ffced2c6fd"
+    },
+    {
+      "path": "observability/scale/runs/exercise-20261012T133620Z.json",
+      "sha": "0762e222de633102ce3ccd2c115dd979f780002d"
+    },
+    {
+      "path": "observability/scale/runs/exercise-20261013T055859Z.json",
+      "sha": "44734d5bea18ef407607065d94a1a6529038c252"
+    },
+    {
+      "path": "observability/scale/runs/exercise-20261015T145812Z.json",
+      "sha": "0eec97da2a9f2cf6ab21ad8b9cf3eaadfd02cc20"
+    },
+    {
+      "path": "observability/scale/runs/rehearsal-1m-20261108T060517Z.json",
+      "sha": "3ae6ee0b7bb7d5a14a634ac91c983c43f1d2730c"
+    },
+    {
+      "path": "observability/scale/runs/rehearsal-20261107T081206Z.json",
+      "sha": "4c305ffffcdb0246858ee484ad449d2f6cd36388"
+    }
+  ],
+  "generated_at": "2026-11-28T10:59:08Z",
+  "labels": {
+    "run": "recorded run of synthetic data",
+    "replay": "synthetic",
+    "persona": "(fictional)"
+  },
+  "runs": [
+    {
+      "id": "dl-100000000-20261128t115822z",
+      "family": "launch",
+      "kind": "launch_exercise",
+      "status": "FAILED",
+      "start": "2026-11-28T11:58:22Z",
+      "end": null,
+      "size_events": 100000000,
+      "run_seconds": null,
+      "events_per_second": null,
+      "cost_usd": null,
+      "cost_estimated": null,
+      "dq": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 0
+      },
+      "steps": [],
+      "detail_ref": "dl-100000000-20261128t115822z"
+    },
+    {
+      "id": "s1128094243-bcd",
+      "family": "launch",
+      "kind": "scenario_bcd",
+      "status": "COMPLETE",
+      "start": "2026-11-28T09:53:32Z",
+      "end": "2026-11-28T10:59:08Z",
+      "size_events": null,
+      "run_seconds": null,
+      "events_per_second": null,
+      "cost_usd": null,
+      "cost_estimated": null,
+      "dq": {
+        "passed": null,
+        "errors": null,
+        "warnings": null
+      },
+      "steps": [],
+      "detail_ref": "s1128094243-bcd"
+    },
+    {
+      "id": "dl-1000000-20261127t125900z",
+      "family": "launch",
+      "kind": "launch_exercise",
+      "status": "FAILED",
+      "start": "2026-11-27T12:59:00Z",
+      "end": null,
+      "size_events": 1000000,
+      "run_seconds": null,
+      "events_per_second": null,
+      "cost_usd": null,
+      "cost_estimated": null,
+      "dq": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 0
+      },
+      "steps": [],
+      "detail_ref": "dl-1000000-20261127t125900z"
+    },
+    {
+      "id": "s1127100843-a",
+      "family": "launch",
+      "kind": "scenario_a",
+      "status": "COMPLETE",
+      "start": "2026-11-27T10:09:08Z",
+      "end": "2026-11-27T10:32:34Z",
+      "size_events": null,
+      "run_seconds": null,
+      "events_per_second": null,
+      "cost_usd": null,
+      "cost_estimated": null,
+      "dq": {
+        "passed": null,
+        "errors": null,
+        "warnings": null
+      },
+      "steps": [],
+      "detail_ref": "s1127100843-a"
+    },
+    {
+      "id": "s1127092135-a",
+      "family": "launch",
+      "kind": "scenario_a",
+      "status": "INCOMPLETE",
+      "start": "2026-11-27T09:22:26Z",
+      "end": "2026-11-27T09:29:35Z",
+      "size_events": null,
+      "run_seconds": null,
+      "events_per_second": null,
+      "cost_usd": null,
+      "cost_estimated": null,
+      "dq": {
+        "passed": null,
+        "errors": null,
+        "warnings": null
+      },
+      "steps": [],
+      "detail_ref": "s1127092135-a"
+    },
+    {
+      "id": "demo-100m-20261108T135119Z",
+      "family": "scale",
+      "kind": "demo",
+      "status": "SUCCEEDED",
+      "start": "2026-11-08T14:26:04Z",
+      "end": "2026-11-08T14:40:23Z",
+      "size_events": 100001897,
+      "run_seconds": 859.1,
+      "events_per_second": 116409,
+      "cost_usd": 0.5176,
+      "cost_estimated": true,
+      "dq": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 1
+      },
+      "steps": [
+        {
+          "state": "InvokeIngestion",
+          "seconds": 1.1
+        },
+        {
+          "state": "RunTransform",
+          "seconds": 618.3
+        },
+        {
+          "state": "RunDbt",
+          "seconds": 178.3
+        },
+        {
+          "state": "RunServingQuery",
+          "seconds": 61.3
+        }
+      ],
+      "detail_ref": "demo-100m-20261108T135119Z"
+    },
+    {
+      "id": "rehearsal-1m-20261108T060517Z",
+      "family": "scale",
+      "kind": "rehearsal",
+      "status": "SUCCEEDED",
+      "start": "2026-11-08T06:21:53Z",
+      "end": "2026-11-08T06:28:27Z",
+      "size_events": 999846,
+      "run_seconds": 394.3,
+      "events_per_second": 2536,
+      "cost_usd": 0.2562,
+      "cost_estimated": true,
+      "dq": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 1
+      },
+      "steps": [
+        {
+          "state": "InvokeIngestion",
+          "seconds": 1.1
+        },
+        {
+          "state": "RunTransform",
+          "seconds": 216.8
+        },
+        {
+          "state": "RunDbt",
+          "seconds": 121.1
+        },
+        {
+          "state": "RunServingQuery",
+          "seconds": 55.3
+        }
+      ],
+      "detail_ref": "rehearsal-1m-20261108T060517Z"
+    },
+    {
+      "id": "rehearsal-20261107T081206Z",
+      "family": "scale",
+      "kind": "rehearsal",
+      "status": "SUCCEEDED",
+      "start": "2026-11-07T08:31:36Z",
+      "end": "2026-11-07T08:39:07Z",
+      "size_events": 9999709,
+      "run_seconds": 450.6,
+      "events_per_second": 22190,
+      "cost_usd": 0.2669,
+      "cost_estimated": true,
+      "dq": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 1
+      },
+      "steps": [
+        {
+          "state": "InvokeIngestion",
+          "seconds": 1.3
+        },
+        {
+          "state": "RunTransform",
+          "seconds": 252.9
+        },
+        {
+          "state": "RunDbt",
+          "seconds": 137.1
+        },
+        {
+          "state": "RunServingQuery",
+          "seconds": 59.3
+        }
+      ],
+      "detail_ref": "rehearsal-20261107T081206Z"
+    },
+    {
+      "id": "exercise-20261015T145812Z",
+      "family": "scale",
+      "kind": "exercise",
+      "status": "SUCCEEDED",
+      "start": "2026-10-15T15:15:18Z",
+      "end": "2026-10-15T15:24:59Z",
+      "size_events": 1005920,
+      "run_seconds": 581.2,
+      "events_per_second": 1731,
+      "cost_usd": 0.2945,
+      "cost_estimated": true,
+      "dq": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 1
+      },
+      "steps": [
+        {
+          "state": "InvokeIngestion",
+          "seconds": 3.8
+        },
+        {
+          "state": "RunTransform",
+          "seconds": 234.3
+        },
+        {
+          "state": "RunDbt",
+          "seconds": 286.7
+        },
+        {
+          "state": "RunServingQuery",
+          "seconds": 56.3
+        }
+      ],
+      "detail_ref": "exercise-20261015T145812Z"
+    },
+    {
+      "id": "exercise-20261013T055859Z",
+      "family": "scale",
+      "kind": "exercise",
+      "status": "SUCCEEDED",
+      "start": "2026-10-13T06:35:02Z",
+      "end": "2026-10-13T06:47:23Z",
+      "size_events": 100008511,
+      "run_seconds": 742,
+      "events_per_second": 134787,
+      "cost_usd": 0.3657,
+      "cost_estimated": true,
+      "dq": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 1
+      },
+      "steps": [
+        {
+          "state": "InvokeIngestion",
+          "seconds": 4.2
+        },
+        {
+          "state": "RunTransform",
+          "seconds": 511.6
+        },
+        {
+          "state": "RunDbt",
+          "seconds": 167.9
+        },
+        {
+          "state": "RunServingQuery",
+          "seconds": 58.3
+        }
+      ],
+      "detail_ref": "exercise-20261013T055859Z"
+    },
+    {
+      "id": "exercise-20261012T133620Z",
+      "family": "scale",
+      "kind": "exercise",
+      "status": "SUCCEEDED",
+      "start": "2026-10-12T13:54:13Z",
+      "end": "2026-10-12T14:02:51Z",
+      "size_events": 9005730,
+      "run_seconds": 517.4,
+      "events_per_second": 17405,
+      "cost_usd": 0.1382,
+      "cost_estimated": true,
+      "dq": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 1
+      },
+      "steps": [
+        {
+          "state": "InvokeIngestion",
+          "seconds": 3.9
+        },
+        {
+          "state": "RunTransform",
+          "seconds": 314.1
+        },
+        {
+          "state": "RunDbt",
+          "seconds": 137.1
+        },
+        {
+          "state": "RunServingQuery",
+          "seconds": 62.3
+        }
+      ],
+      "detail_ref": "exercise-20261012T133620Z"
+    },
+    {
+      "id": "exercise-20261012T111304Z",
+      "family": "scale",
+      "kind": "exercise",
+      "status": "SUCCEEDED",
+      "start": "2026-10-12T11:33:28Z",
+      "end": "2026-10-12T11:41:51Z",
+      "size_events": 9006333,
+      "run_seconds": 503.5,
+      "events_per_second": 17887,
+      "cost_usd": 0.1301,
+      "cost_estimated": true,
+      "dq": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 1
+      },
+      "steps": [
+        {
+          "state": "InvokeIngestion",
+          "seconds": 3.9
+        },
+        {
+          "state": "RunTransform",
+          "seconds": 295.7
+        },
+        {
+          "state": "RunDbt",
+          "seconds": 143.5
+        },
+        {
+          "state": "RunServingQuery",
+          "seconds": 60.3
+        }
+      ],
+      "detail_ref": "exercise-20261012T111304Z"
+    },
+    {
+      "id": "exercise-20261012T075045Z",
+      "family": "scale",
+      "kind": "exercise",
+      "status": "SUCCEEDED",
+      "start": "2026-10-12T08:05:47Z",
+      "end": "2026-10-12T08:18:54Z",
+      "size_events": 6104,
+      "run_seconds": 787.6,
+      "events_per_second": 8,
+      "cost_usd": 0.2093,
+      "cost_estimated": true,
+      "dq": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 1
+      },
+      "steps": [
+        {
+          "state": "InvokeIngestion",
+          "seconds": 3.7
+        },
+        {
+          "state": "RunTransform",
+          "seconds": 182
+        },
+        {
+          "state": "RunDbt",
+          "seconds": 538.5
+        },
+        {
+          "state": "RunServingQuery",
+          "seconds": 63.3
+        }
+      ],
+      "detail_ref": "exercise-20261012T075045Z"
+    },
+    {
+      "id": "exercise-20261009T101830Z",
+      "family": "scale",
+      "kind": "exercise",
+      "status": "FAILED",
+      "start": "2026-10-09T10:36:13Z",
+      "end": "2026-10-09T10:46:40Z",
+      "size_events": 9005875,
+      "run_seconds": 626.9,
+      "events_per_second": 14367,
+      "cost_usd": 0.1327,
+      "cost_estimated": true,
+      "dq": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 1
+      },
+      "steps": [
+        {
+          "state": "InvokeIngestion",
+          "seconds": 3.7
+        },
+        {
+          "state": "RunTransform",
+          "seconds": 241.6
+        },
+        {
+          "state": "RunDbt",
+          "seconds": 381.5
+        },
+        {
+          "state": "RunServingQuery",
+          "seconds": null
+        }
+      ],
+      "detail_ref": "exercise-20261009T101830Z"
+    },
+    {
+      "id": "exercise-20261009T074853Z",
+      "family": "scale",
+      "kind": "exercise",
+      "status": "SUCCEEDED",
+      "start": "2026-10-09T08:07:30Z",
+      "end": "2026-10-09T08:16:13Z",
+      "size_events": 9005590,
+      "run_seconds": 522.8,
+      "events_per_second": 17226,
+      "cost_usd": 0.1012,
+      "cost_estimated": true,
+      "dq": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 1
+      },
+      "steps": [
+        {
+          "state": "InvokeIngestion",
+          "seconds": 4.3
+        },
+        {
+          "state": "RunTransform",
+          "seconds": 323.3
+        },
+        {
+          "state": "RunDbt",
+          "seconds": 132.8
+        },
+        {
+          "state": "RunServingQuery",
+          "seconds": 62.3
+        }
+      ],
+      "detail_ref": "exercise-20261009T074853Z"
+    },
+    {
+      "id": "exercise-20261009T062108Z",
+      "family": "scale",
+      "kind": "exercise",
+      "status": "SUCCEEDED",
+      "start": "2026-10-09T06:35:09Z",
+      "end": "2026-10-09T06:40:44Z",
+      "size_events": 6086,
+      "run_seconds": 334.8,
+      "events_per_second": 18,
+      "cost_usd": 0.0623,
+      "cost_estimated": true,
+      "dq": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 1
+      },
+      "steps": [
+        {
+          "state": "InvokeIngestion",
+          "seconds": 4.1
+        },
+        {
+          "state": "RunTransform",
+          "seconds": 159
+        },
+        {
+          "state": "RunDbt",
+          "seconds": 106.3
+        },
+        {
+          "state": "RunServingQuery",
+          "seconds": 65.3
+        }
+      ],
+      "detail_ref": "exercise-20261009T062108Z"
+    },
+    {
+      "id": "exercise-20261008T160759Z",
+      "family": "scale",
+      "kind": "exercise",
+      "status": "SUCCEEDED",
+      "start": "2026-10-08T16:20:08Z",
+      "end": "2026-10-08T16:25:58Z",
+      "size_events": 6086,
+      "run_seconds": 349.8,
+      "events_per_second": 17,
+      "cost_usd": 0.0686,
+      "cost_estimated": true,
+      "dq": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 1
+      },
+      "steps": [
+        {
+          "state": "InvokeIngestion",
+          "seconds": 5.4
+        },
+        {
+          "state": "RunTransform",
+          "seconds": 178.3
+        },
+        {
+          "state": "RunDbt",
+          "seconds": 109.7
+        },
+        {
+          "state": "RunServingQuery",
+          "seconds": 56.3
+        }
+      ],
+      "detail_ref": "exercise-20261008T160759Z"
+    },
+    {
+      "id": "exercise-20261008T115807Z",
+      "family": "scale",
+      "kind": "exercise",
+      "status": "SUCCEEDED",
+      "start": "2026-10-08T12:12:41Z",
+      "end": "2026-10-08T12:18:22Z",
+      "size_events": 6094,
+      "run_seconds": 340.3,
+      "events_per_second": 18,
+      "cost_usd": 0.0668,
+      "cost_estimated": true,
+      "dq": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 1
+      },
+      "steps": [
+        {
+          "state": "InvokeIngestion",
+          "seconds": 4
+        },
+        {
+          "state": "RunTransform",
+          "seconds": 163.3
+        },
+        {
+          "state": "RunDbt",
+          "seconds": 119.6
+        },
+        {
+          "state": "RunServingQuery",
+          "seconds": 53.3
+        }
+      ],
+      "detail_ref": "exercise-20261008T115807Z"
+    },
+    {
+      "id": "exercise-20261008T095905Z",
+      "family": "scale",
+      "kind": "exercise",
+      "status": "SUCCEEDED",
+      "start": "2026-10-08T10:14:29Z",
+      "end": "2026-10-08T10:20:20Z",
+      "size_events": 6097,
+      "run_seconds": 351,
+      "events_per_second": 17,
+      "cost_usd": 0.0685,
+      "cost_estimated": true,
+      "dq": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 1
+      },
+      "steps": [
+        {
+          "state": "InvokeIngestion",
+          "seconds": 4.2
+        },
+        {
+          "state": "RunTransform",
+          "seconds": 164.9
+        },
+        {
+          "state": "RunDbt",
+          "seconds": 123.6
+        },
+        {
+          "state": "RunServingQuery",
+          "seconds": 58.2
+        }
+      ],
+      "detail_ref": "exercise-20261008T095905Z"
+    },
+    {
+      "id": "exercise-20261008T085728Z",
+      "family": "scale",
+      "kind": "exercise",
+      "status": "FAILED",
+      "start": "2026-10-08T09:13:33Z",
+      "end": "2026-10-08T09:23:05Z",
+      "size_events": 1051434,
+      "run_seconds": 571.6,
+      "events_per_second": 1840,
+      "cost_usd": 0.1098,
+      "cost_estimated": true,
+      "dq": {
+        "passed": false,
+        "errors": 2,
+        "warnings": 1
+      },
+      "steps": [
+        {
+          "state": "InvokeIngestion",
+          "seconds": 3.6
+        },
+        {
+          "state": "RunTransform",
+          "seconds": 226.7
+        },
+        {
+          "state": "RunDbt",
+          "seconds": 341.3
+        },
+        {
+          "state": "RunServingQuery",
+          "seconds": null
+        }
+      ],
+      "detail_ref": "exercise-20261008T085728Z"
+    },
+    {
+      "id": "exercise-20261007T145442Z",
+      "family": "scale",
+      "kind": "exercise",
+      "status": "SUCCEEDED",
+      "start": "2026-10-07T15:13:18Z",
+      "end": "2026-10-07T15:20:09Z",
+      "size_events": 45304,
+      "run_seconds": 411.4,
+      "events_per_second": 110,
+      "cost_usd": 0.0868,
+      "cost_estimated": true,
+      "dq": {
+        "passed": true,
+        "errors": 0,
+        "warnings": 1
+      },
+      "steps": [
+        {
+          "state": "InvokeIngestion",
+          "seconds": 4.3
+        },
+        {
+          "state": "RunTransform",
+          "seconds": 225.6
+        },
+        {
+          "state": "RunDbt",
+          "seconds": 116.2
+        },
+        {
+          "state": "RunServingQuery",
+          "seconds": 65.4
+        }
+      ],
+      "detail_ref": "exercise-20261007T145442Z"
+    },
+    {
+      "id": "demo-7-8-take1-20261006T075445",
+      "family": "scale",
+      "kind": "demo",
+      "status": "SUCCEEDED",
+      "start": "2026-10-06T07:54:46Z",
+      "end": "2026-10-06T08:00:50Z",
+      "size_events": 39222,
+      "run_seconds": 363.4,
+      "events_per_second": 108,
+      "cost_usd": 0.042,
+      "cost_estimated": true,
+      "dq": {
+        "passed": null,
+        "errors": null,
+        "warnings": null
+      },
+      "steps": [
+        {
+          "state": "InvokeIngestion",
+          "seconds": 3.1
+        },
+        {
+          "state": "RunTransform",
+          "seconds": 205.6
+        },
+        {
+          "state": "RunDbt",
+          "seconds": 100.3
+        },
+        {
+          "state": "RunServingQuery",
+          "seconds": 54.3
+        }
+      ],
+      "detail_ref": "demo-7-8-take1-20261006T075445"
+    }
+  ],
+  "detail": {
+    "demo-100m-20261108T135119Z": {
+      "facts": [
+        {
+          "label": "Events processed",
+          "value": 100001897,
+          "unit": "events"
+        },
+        {
+          "label": "Events per second",
+          "value": 116409,
+          "unit": "events per second"
+        },
+        {
+          "label": "Run seconds",
+          "value": 859.1,
+          "unit": "seconds"
+        },
+        {
+          "label": "Cost",
+          "value": 0.5176,
+          "unit": "usd"
+        },
+        {
+          "label": "Cost per million events",
+          "value": 0.0052,
+          "unit": "usd per million events"
+        },
+        {
+          "label": "Data check errors",
+          "value": 0,
+          "unit": "count"
+        },
+        {
+          "label": "Data check warnings",
+          "value": 1,
+          "unit": "count"
+        }
+      ],
+      "checks": [
+        {
+          "name": "amount_range_and_stability",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_count",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_ledger_integrity",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_runs_without_manifest",
+          "status": "pass"
+        },
+        {
+          "name": "gold_status_matches_lifecycle",
+          "status": "pass"
+        },
+        {
+          "name": "lambda_keys_in_silver",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_created_authorized",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_one_terminal",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_order",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_refunds",
+          "status": "pass"
+        },
+        {
+          "name": "masking",
+          "status": "pass"
+        },
+        {
+          "name": "new_run",
+          "status": "pass"
+        },
+        {
+          "name": "roster",
+          "status": "pass"
+        },
+        {
+          "name": "silver_caught_up",
+          "status": "pass"
+        },
+        {
+          "name": "silver_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "silver_key_nulls",
+          "status": "pass"
+        },
+        {
+          "name": "silver_to_gold_transactions",
+          "status": "pass"
+        },
+        {
+          "name": "token_digit_runs",
+          "status": "warn"
+        },
+        {
+          "name": "token_format",
+          "status": "pass"
+        }
+      ]
+    },
+    "demo-7-8-take1-20261006T075445": {
+      "facts": [
+        {
+          "label": "Events processed",
+          "value": 39222,
+          "unit": "events"
+        },
+        {
+          "label": "Events per second",
+          "value": 108,
+          "unit": "events per second"
+        },
+        {
+          "label": "Run seconds",
+          "value": 363.4,
+          "unit": "seconds"
+        },
+        {
+          "label": "Cost",
+          "value": 0.042,
+          "unit": "usd"
+        },
+        {
+          "label": "Cost per million events",
+          "value": 1.0699,
+          "unit": "usd per million events"
+        }
+      ],
+      "checks": []
+    },
+    "dl-1000000-20261127t125900z": {
+      "facts": [
+        {
+          "label": "Events requested",
+          "value": 1000000,
+          "unit": "events"
+        },
+        {
+          "label": "Cluster seconds",
+          "value": 1155,
+          "unit": "seconds"
+        },
+        {
+          "label": "dbt exit code",
+          "value": 0,
+          "unit": "code"
+        },
+        {
+          "label": "Data quality exit code",
+          "value": 3,
+          "unit": "code"
+        },
+        {
+          "label": "CDN models built",
+          "value": "yes",
+          "unit": null
+        },
+        {
+          "label": "CDN logs collected",
+          "value": "no",
+          "unit": null
+        },
+        {
+          "label": "Data check scanned",
+          "value": 0.436038,
+          "unit": "gb"
+        },
+        {
+          "label": "Data check seconds",
+          "value": 20.7,
+          "unit": "seconds"
+        }
+      ],
+      "checks": [
+        {
+          "name": "bronze_to_silver_count",
+          "status": "pass"
+        },
+        {
+          "name": "bytes_in_range",
+          "status": "pass"
+        },
+        {
+          "name": "cdn_logs_complete",
+          "status": "pass"
+        },
+        {
+          "name": "cdn_logs_present",
+          "status": "pass"
+        },
+        {
+          "name": "event_id_unique",
+          "status": "pass"
+        },
+        {
+          "name": "gold_sessions_match_silver",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_valid",
+          "status": "pass"
+        },
+        {
+          "name": "no_account_or_arn_in_outputs",
+          "status": "pass"
+        },
+        {
+          "name": "no_license_before_release",
+          "status": "pass"
+        },
+        {
+          "name": "timestamps_in_window",
+          "status": "pass"
+        }
+      ]
+    },
+    "dl-100000000-20261128t115822z": {
+      "facts": [
+        {
+          "label": "Events requested",
+          "value": 100000000,
+          "unit": "events"
+        },
+        {
+          "label": "Cluster seconds",
+          "value": 3889,
+          "unit": "seconds"
+        },
+        {
+          "label": "dbt exit code",
+          "value": 0,
+          "unit": "code"
+        },
+        {
+          "label": "Data quality exit code",
+          "value": 3,
+          "unit": "code"
+        },
+        {
+          "label": "CDN models built",
+          "value": "yes",
+          "unit": null
+        },
+        {
+          "label": "CDN logs collected",
+          "value": "no",
+          "unit": null
+        },
+        {
+          "label": "Data check scanned",
+          "value": 45.33061,
+          "unit": "gb"
+        },
+        {
+          "label": "Data check seconds",
+          "value": 22.2,
+          "unit": "seconds"
+        }
+      ],
+      "checks": [
+        {
+          "name": "bronze_to_silver_count",
+          "status": "pass"
+        },
+        {
+          "name": "bytes_in_range",
+          "status": "pass"
+        },
+        {
+          "name": "cdn_logs_complete",
+          "status": "pass"
+        },
+        {
+          "name": "cdn_logs_present",
+          "status": "pass"
+        },
+        {
+          "name": "event_id_unique",
+          "status": "pass"
+        },
+        {
+          "name": "gold_sessions_match_silver",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_valid",
+          "status": "pass"
+        },
+        {
+          "name": "no_account_or_arn_in_outputs",
+          "status": "pass"
+        },
+        {
+          "name": "no_license_before_release",
+          "status": "pass"
+        },
+        {
+          "name": "timestamps_in_window",
+          "status": "pass"
+        }
+      ]
+    },
+    "exercise-20261007T145442Z": {
+      "facts": [
+        {
+          "label": "Events processed",
+          "value": 45304,
+          "unit": "events"
+        },
+        {
+          "label": "Events per second",
+          "value": 110,
+          "unit": "events per second"
+        },
+        {
+          "label": "Run seconds",
+          "value": 411.4,
+          "unit": "seconds"
+        },
+        {
+          "label": "Cost",
+          "value": 0.0868,
+          "unit": "usd"
+        },
+        {
+          "label": "Cost per million events",
+          "value": 1.9169,
+          "unit": "usd per million events"
+        },
+        {
+          "label": "Data check errors",
+          "value": 0,
+          "unit": "count"
+        },
+        {
+          "label": "Data check warnings",
+          "value": 1,
+          "unit": "count"
+        }
+      ],
+      "checks": [
+        {
+          "name": "amount_range_and_stability",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_count",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_keys",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_run_counts",
+          "status": "pass"
+        },
+        {
+          "name": "gold_status_matches_lifecycle",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_created_authorized",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_one_terminal",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_order",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_refunds",
+          "status": "pass"
+        },
+        {
+          "name": "masking",
+          "status": "pass"
+        },
+        {
+          "name": "roster",
+          "status": "pass"
+        },
+        {
+          "name": "silver_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "silver_key_nulls",
+          "status": "pass"
+        },
+        {
+          "name": "silver_to_gold_transactions",
+          "status": "pass"
+        },
+        {
+          "name": "token_digit_runs",
+          "status": "warn"
+        },
+        {
+          "name": "token_format",
+          "status": "pass"
+        }
+      ]
+    },
+    "exercise-20261008T085728Z": {
+      "facts": [
+        {
+          "label": "Events processed",
+          "value": 1051434,
+          "unit": "events"
+        },
+        {
+          "label": "Events per second",
+          "value": 1840,
+          "unit": "events per second"
+        },
+        {
+          "label": "Run seconds",
+          "value": 571.6,
+          "unit": "seconds"
+        },
+        {
+          "label": "Cost",
+          "value": 0.1098,
+          "unit": "usd"
+        },
+        {
+          "label": "Cost per million events",
+          "value": 0.1044,
+          "unit": "usd per million events"
+        },
+        {
+          "label": "Data check errors",
+          "value": 2,
+          "unit": "count"
+        },
+        {
+          "label": "Data check warnings",
+          "value": 1,
+          "unit": "count"
+        }
+      ],
+      "checks": [
+        {
+          "name": "amount_range_and_stability",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_count",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_keys",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "gold_status_matches_lifecycle",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_created_authorized",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_one_terminal",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_order",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_refunds",
+          "status": "pass"
+        },
+        {
+          "name": "masking",
+          "status": "pass"
+        },
+        {
+          "name": "roster",
+          "status": "pass"
+        },
+        {
+          "name": "silver_caught_up",
+          "status": "fail"
+        },
+        {
+          "name": "silver_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "silver_key_nulls",
+          "status": "pass"
+        },
+        {
+          "name": "silver_to_gold_transactions",
+          "status": "fail"
+        },
+        {
+          "name": "token_digit_runs",
+          "status": "warn"
+        },
+        {
+          "name": "token_format",
+          "status": "pass"
+        }
+      ]
+    },
+    "exercise-20261008T095905Z": {
+      "facts": [
+        {
+          "label": "Events processed",
+          "value": 6097,
+          "unit": "events"
+        },
+        {
+          "label": "Events per second",
+          "value": 17,
+          "unit": "events per second"
+        },
+        {
+          "label": "Run seconds",
+          "value": 351,
+          "unit": "seconds"
+        },
+        {
+          "label": "Cost",
+          "value": 0.0685,
+          "unit": "usd"
+        },
+        {
+          "label": "Cost per million events",
+          "value": 11.2421,
+          "unit": "usd per million events"
+        },
+        {
+          "label": "Data check errors",
+          "value": 0,
+          "unit": "count"
+        },
+        {
+          "label": "Data check warnings",
+          "value": 1,
+          "unit": "count"
+        }
+      ],
+      "checks": [
+        {
+          "name": "amount_range_and_stability",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_count",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_keys",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "gold_status_matches_lifecycle",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_created_authorized",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_one_terminal",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_order",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_refunds",
+          "status": "pass"
+        },
+        {
+          "name": "masking",
+          "status": "pass"
+        },
+        {
+          "name": "roster",
+          "status": "pass"
+        },
+        {
+          "name": "silver_caught_up",
+          "status": "pass"
+        },
+        {
+          "name": "silver_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "silver_key_nulls",
+          "status": "pass"
+        },
+        {
+          "name": "silver_to_gold_transactions",
+          "status": "pass"
+        },
+        {
+          "name": "token_digit_runs",
+          "status": "warn"
+        },
+        {
+          "name": "token_format",
+          "status": "pass"
+        }
+      ]
+    },
+    "exercise-20261008T115807Z": {
+      "facts": [
+        {
+          "label": "Events processed",
+          "value": 6094,
+          "unit": "events"
+        },
+        {
+          "label": "Events per second",
+          "value": 18,
+          "unit": "events per second"
+        },
+        {
+          "label": "Run seconds",
+          "value": 340.3,
+          "unit": "seconds"
+        },
+        {
+          "label": "Cost",
+          "value": 0.0668,
+          "unit": "usd"
+        },
+        {
+          "label": "Cost per million events",
+          "value": 10.9538,
+          "unit": "usd per million events"
+        },
+        {
+          "label": "Data check errors",
+          "value": 0,
+          "unit": "count"
+        },
+        {
+          "label": "Data check warnings",
+          "value": 1,
+          "unit": "count"
+        }
+      ],
+      "checks": [
+        {
+          "name": "amount_range_and_stability",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_count",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_keys",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "gold_status_matches_lifecycle",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_created_authorized",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_one_terminal",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_order",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_refunds",
+          "status": "pass"
+        },
+        {
+          "name": "masking",
+          "status": "pass"
+        },
+        {
+          "name": "roster",
+          "status": "pass"
+        },
+        {
+          "name": "silver_caught_up",
+          "status": "pass"
+        },
+        {
+          "name": "silver_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "silver_key_nulls",
+          "status": "pass"
+        },
+        {
+          "name": "silver_to_gold_transactions",
+          "status": "pass"
+        },
+        {
+          "name": "token_digit_runs",
+          "status": "warn"
+        },
+        {
+          "name": "token_format",
+          "status": "pass"
+        }
+      ]
+    },
+    "exercise-20261008T160759Z": {
+      "facts": [
+        {
+          "label": "Events processed",
+          "value": 6086,
+          "unit": "events"
+        },
+        {
+          "label": "Events per second",
+          "value": 17,
+          "unit": "events per second"
+        },
+        {
+          "label": "Run seconds",
+          "value": 349.8,
+          "unit": "seconds"
+        },
+        {
+          "label": "Cost",
+          "value": 0.0686,
+          "unit": "usd"
+        },
+        {
+          "label": "Cost per million events",
+          "value": 11.2654,
+          "unit": "usd per million events"
+        },
+        {
+          "label": "Data check errors",
+          "value": 0,
+          "unit": "count"
+        },
+        {
+          "label": "Data check warnings",
+          "value": 1,
+          "unit": "count"
+        }
+      ],
+      "checks": [
+        {
+          "name": "amount_range_and_stability",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_count",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_keys",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "gold_status_matches_lifecycle",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_created_authorized",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_one_terminal",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_order",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_refunds",
+          "status": "pass"
+        },
+        {
+          "name": "masking",
+          "status": "pass"
+        },
+        {
+          "name": "roster",
+          "status": "pass"
+        },
+        {
+          "name": "silver_caught_up",
+          "status": "pass"
+        },
+        {
+          "name": "silver_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "silver_key_nulls",
+          "status": "pass"
+        },
+        {
+          "name": "silver_to_gold_transactions",
+          "status": "pass"
+        },
+        {
+          "name": "token_digit_runs",
+          "status": "warn"
+        },
+        {
+          "name": "token_format",
+          "status": "pass"
+        }
+      ]
+    },
+    "exercise-20261009T062108Z": {
+      "facts": [
+        {
+          "label": "Events processed",
+          "value": 6086,
+          "unit": "events"
+        },
+        {
+          "label": "Events per second",
+          "value": 18,
+          "unit": "events per second"
+        },
+        {
+          "label": "Run seconds",
+          "value": 334.8,
+          "unit": "seconds"
+        },
+        {
+          "label": "Cost",
+          "value": 0.0623,
+          "unit": "usd"
+        },
+        {
+          "label": "Cost per million events",
+          "value": 10.236,
+          "unit": "usd per million events"
+        },
+        {
+          "label": "Data check errors",
+          "value": 0,
+          "unit": "count"
+        },
+        {
+          "label": "Data check warnings",
+          "value": 1,
+          "unit": "count"
+        }
+      ],
+      "checks": [
+        {
+          "name": "amount_range_and_stability",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_count",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_keys",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "gold_status_matches_lifecycle",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_created_authorized",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_one_terminal",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_order",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_refunds",
+          "status": "pass"
+        },
+        {
+          "name": "masking",
+          "status": "pass"
+        },
+        {
+          "name": "roster",
+          "status": "pass"
+        },
+        {
+          "name": "silver_caught_up",
+          "status": "pass"
+        },
+        {
+          "name": "silver_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "silver_key_nulls",
+          "status": "pass"
+        },
+        {
+          "name": "silver_to_gold_transactions",
+          "status": "pass"
+        },
+        {
+          "name": "token_digit_runs",
+          "status": "warn"
+        },
+        {
+          "name": "token_format",
+          "status": "pass"
+        }
+      ]
+    },
+    "exercise-20261009T074853Z": {
+      "facts": [
+        {
+          "label": "Events processed",
+          "value": 9005590,
+          "unit": "events"
+        },
+        {
+          "label": "Events per second",
+          "value": 17226,
+          "unit": "events per second"
+        },
+        {
+          "label": "Run seconds",
+          "value": 522.8,
+          "unit": "seconds"
+        },
+        {
+          "label": "Cost",
+          "value": 0.1012,
+          "unit": "usd"
+        },
+        {
+          "label": "Cost per million events",
+          "value": 0.0112,
+          "unit": "usd per million events"
+        },
+        {
+          "label": "Data check errors",
+          "value": 0,
+          "unit": "count"
+        },
+        {
+          "label": "Data check warnings",
+          "value": 1,
+          "unit": "count"
+        }
+      ],
+      "checks": [
+        {
+          "name": "amount_range_and_stability",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_count",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_keys",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_run_counts",
+          "status": "pass"
+        },
+        {
+          "name": "gold_status_matches_lifecycle",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_created_authorized",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_one_terminal",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_order",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_refunds",
+          "status": "pass"
+        },
+        {
+          "name": "masking",
+          "status": "pass"
+        },
+        {
+          "name": "roster",
+          "status": "pass"
+        },
+        {
+          "name": "silver_caught_up",
+          "status": "pass"
+        },
+        {
+          "name": "silver_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "silver_key_nulls",
+          "status": "pass"
+        },
+        {
+          "name": "silver_to_gold_transactions",
+          "status": "pass"
+        },
+        {
+          "name": "token_digit_runs",
+          "status": "warn"
+        },
+        {
+          "name": "token_format",
+          "status": "pass"
+        }
+      ]
+    },
+    "exercise-20261009T101830Z": {
+      "facts": [
+        {
+          "label": "Events processed",
+          "value": 9005875,
+          "unit": "events"
+        },
+        {
+          "label": "Events per second",
+          "value": 14367,
+          "unit": "events per second"
+        },
+        {
+          "label": "Run seconds",
+          "value": 626.9,
+          "unit": "seconds"
+        },
+        {
+          "label": "Cost",
+          "value": 0.1327,
+          "unit": "usd"
+        },
+        {
+          "label": "Cost per million events",
+          "value": 0.0147,
+          "unit": "usd per million events"
+        },
+        {
+          "label": "Data check errors",
+          "value": 0,
+          "unit": "count"
+        },
+        {
+          "label": "Data check warnings",
+          "value": 1,
+          "unit": "count"
+        }
+      ],
+      "checks": [
+        {
+          "name": "amount_range_and_stability",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_count",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_keys",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_run_counts",
+          "status": "pass"
+        },
+        {
+          "name": "gold_status_matches_lifecycle",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_created_authorized",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_one_terminal",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_order",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_refunds",
+          "status": "pass"
+        },
+        {
+          "name": "masking",
+          "status": "pass"
+        },
+        {
+          "name": "roster",
+          "status": "pass"
+        },
+        {
+          "name": "silver_caught_up",
+          "status": "pass"
+        },
+        {
+          "name": "silver_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "silver_key_nulls",
+          "status": "pass"
+        },
+        {
+          "name": "silver_to_gold_transactions",
+          "status": "pass"
+        },
+        {
+          "name": "token_digit_runs",
+          "status": "warn"
+        },
+        {
+          "name": "token_format",
+          "status": "pass"
+        }
+      ]
+    },
+    "exercise-20261012T075045Z": {
+      "facts": [
+        {
+          "label": "Events processed",
+          "value": 6104,
+          "unit": "events"
+        },
+        {
+          "label": "Events per second",
+          "value": 8,
+          "unit": "events per second"
+        },
+        {
+          "label": "Run seconds",
+          "value": 787.6,
+          "unit": "seconds"
+        },
+        {
+          "label": "Cost",
+          "value": 0.2093,
+          "unit": "usd"
+        },
+        {
+          "label": "Cost per million events",
+          "value": 34.2972,
+          "unit": "usd per million events"
+        },
+        {
+          "label": "Data check errors",
+          "value": 0,
+          "unit": "count"
+        },
+        {
+          "label": "Data check warnings",
+          "value": 1,
+          "unit": "count"
+        }
+      ],
+      "checks": [
+        {
+          "name": "amount_range_and_stability",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_count",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_ledger_integrity",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_runs_without_manifest",
+          "status": "pass"
+        },
+        {
+          "name": "gold_status_matches_lifecycle",
+          "status": "pass"
+        },
+        {
+          "name": "lambda_keys_in_silver",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_created_authorized",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_one_terminal",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_order",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_refunds",
+          "status": "pass"
+        },
+        {
+          "name": "masking",
+          "status": "pass"
+        },
+        {
+          "name": "roster",
+          "status": "pass"
+        },
+        {
+          "name": "silver_caught_up",
+          "status": "pass"
+        },
+        {
+          "name": "silver_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "silver_key_nulls",
+          "status": "pass"
+        },
+        {
+          "name": "silver_to_gold_transactions",
+          "status": "pass"
+        },
+        {
+          "name": "token_digit_runs",
+          "status": "warn"
+        },
+        {
+          "name": "token_format",
+          "status": "pass"
+        }
+      ]
+    },
+    "exercise-20261012T111304Z": {
+      "facts": [
+        {
+          "label": "Events processed",
+          "value": 9006333,
+          "unit": "events"
+        },
+        {
+          "label": "Events per second",
+          "value": 17887,
+          "unit": "events per second"
+        },
+        {
+          "label": "Run seconds",
+          "value": 503.5,
+          "unit": "seconds"
+        },
+        {
+          "label": "Cost",
+          "value": 0.1301,
+          "unit": "usd"
+        },
+        {
+          "label": "Cost per million events",
+          "value": 0.0144,
+          "unit": "usd per million events"
+        },
+        {
+          "label": "Data check errors",
+          "value": 0,
+          "unit": "count"
+        },
+        {
+          "label": "Data check warnings",
+          "value": 1,
+          "unit": "count"
+        }
+      ],
+      "checks": [
+        {
+          "name": "amount_range_and_stability",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_count",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_ledger_integrity",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_runs_without_manifest",
+          "status": "pass"
+        },
+        {
+          "name": "gold_status_matches_lifecycle",
+          "status": "pass"
+        },
+        {
+          "name": "lambda_keys_in_silver",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_created_authorized",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_one_terminal",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_order",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_refunds",
+          "status": "pass"
+        },
+        {
+          "name": "masking",
+          "status": "pass"
+        },
+        {
+          "name": "new_run",
+          "status": "pass"
+        },
+        {
+          "name": "roster",
+          "status": "pass"
+        },
+        {
+          "name": "silver_caught_up",
+          "status": "pass"
+        },
+        {
+          "name": "silver_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "silver_key_nulls",
+          "status": "pass"
+        },
+        {
+          "name": "silver_to_gold_transactions",
+          "status": "pass"
+        },
+        {
+          "name": "token_digit_runs",
+          "status": "warn"
+        },
+        {
+          "name": "token_format",
+          "status": "pass"
+        }
+      ]
+    },
+    "exercise-20261012T133620Z": {
+      "facts": [
+        {
+          "label": "Events processed",
+          "value": 9005730,
+          "unit": "events"
+        },
+        {
+          "label": "Events per second",
+          "value": 17405,
+          "unit": "events per second"
+        },
+        {
+          "label": "Run seconds",
+          "value": 517.4,
+          "unit": "seconds"
+        },
+        {
+          "label": "Cost",
+          "value": 0.1382,
+          "unit": "usd"
+        },
+        {
+          "label": "Cost per million events",
+          "value": 0.0154,
+          "unit": "usd per million events"
+        },
+        {
+          "label": "Data check errors",
+          "value": 0,
+          "unit": "count"
+        },
+        {
+          "label": "Data check warnings",
+          "value": 1,
+          "unit": "count"
+        }
+      ],
+      "checks": [
+        {
+          "name": "amount_range_and_stability",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_count",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_ledger_integrity",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_runs_without_manifest",
+          "status": "pass"
+        },
+        {
+          "name": "gold_status_matches_lifecycle",
+          "status": "pass"
+        },
+        {
+          "name": "lambda_keys_in_silver",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_created_authorized",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_one_terminal",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_order",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_refunds",
+          "status": "pass"
+        },
+        {
+          "name": "masking",
+          "status": "pass"
+        },
+        {
+          "name": "new_run",
+          "status": "pass"
+        },
+        {
+          "name": "roster",
+          "status": "pass"
+        },
+        {
+          "name": "silver_caught_up",
+          "status": "pass"
+        },
+        {
+          "name": "silver_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "silver_key_nulls",
+          "status": "pass"
+        },
+        {
+          "name": "silver_to_gold_transactions",
+          "status": "pass"
+        },
+        {
+          "name": "token_digit_runs",
+          "status": "warn"
+        },
+        {
+          "name": "token_format",
+          "status": "pass"
+        }
+      ]
+    },
+    "exercise-20261013T055859Z": {
+      "facts": [
+        {
+          "label": "Events processed",
+          "value": 100008511,
+          "unit": "events"
+        },
+        {
+          "label": "Events per second",
+          "value": 134787,
+          "unit": "events per second"
+        },
+        {
+          "label": "Run seconds",
+          "value": 742,
+          "unit": "seconds"
+        },
+        {
+          "label": "Cost",
+          "value": 0.3657,
+          "unit": "usd"
+        },
+        {
+          "label": "Cost per million events",
+          "value": 0.0037,
+          "unit": "usd per million events"
+        },
+        {
+          "label": "Data check errors",
+          "value": 0,
+          "unit": "count"
+        },
+        {
+          "label": "Data check warnings",
+          "value": 1,
+          "unit": "count"
+        }
+      ],
+      "checks": [
+        {
+          "name": "amount_range_and_stability",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_count",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_ledger_integrity",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_runs_without_manifest",
+          "status": "pass"
+        },
+        {
+          "name": "gold_status_matches_lifecycle",
+          "status": "pass"
+        },
+        {
+          "name": "lambda_keys_in_silver",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_created_authorized",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_one_terminal",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_order",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_refunds",
+          "status": "pass"
+        },
+        {
+          "name": "masking",
+          "status": "pass"
+        },
+        {
+          "name": "new_run",
+          "status": "pass"
+        },
+        {
+          "name": "roster",
+          "status": "pass"
+        },
+        {
+          "name": "silver_caught_up",
+          "status": "pass"
+        },
+        {
+          "name": "silver_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "silver_key_nulls",
+          "status": "pass"
+        },
+        {
+          "name": "silver_to_gold_transactions",
+          "status": "pass"
+        },
+        {
+          "name": "token_digit_runs",
+          "status": "warn"
+        },
+        {
+          "name": "token_format",
+          "status": "pass"
+        }
+      ]
+    },
+    "exercise-20261015T145812Z": {
+      "facts": [
+        {
+          "label": "Events processed",
+          "value": 1005920,
+          "unit": "events"
+        },
+        {
+          "label": "Events per second",
+          "value": 1731,
+          "unit": "events per second"
+        },
+        {
+          "label": "Run seconds",
+          "value": 581.2,
+          "unit": "seconds"
+        },
+        {
+          "label": "Cost",
+          "value": 0.2945,
+          "unit": "usd"
+        },
+        {
+          "label": "Cost per million events",
+          "value": 0.2928,
+          "unit": "usd per million events"
+        },
+        {
+          "label": "Data check errors",
+          "value": 0,
+          "unit": "count"
+        },
+        {
+          "label": "Data check warnings",
+          "value": 1,
+          "unit": "count"
+        }
+      ],
+      "checks": [
+        {
+          "name": "amount_range_and_stability",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_count",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_ledger_integrity",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_runs_without_manifest",
+          "status": "pass"
+        },
+        {
+          "name": "gold_status_matches_lifecycle",
+          "status": "pass"
+        },
+        {
+          "name": "lambda_keys_in_silver",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_created_authorized",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_one_terminal",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_order",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_refunds",
+          "status": "pass"
+        },
+        {
+          "name": "masking",
+          "status": "pass"
+        },
+        {
+          "name": "new_run",
+          "status": "pass"
+        },
+        {
+          "name": "roster",
+          "status": "pass"
+        },
+        {
+          "name": "silver_caught_up",
+          "status": "pass"
+        },
+        {
+          "name": "silver_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "silver_key_nulls",
+          "status": "pass"
+        },
+        {
+          "name": "silver_to_gold_transactions",
+          "status": "pass"
+        },
+        {
+          "name": "token_digit_runs",
+          "status": "warn"
+        },
+        {
+          "name": "token_format",
+          "status": "pass"
+        }
+      ]
+    },
+    "rehearsal-1m-20261108T060517Z": {
+      "facts": [
+        {
+          "label": "Events processed",
+          "value": 999846,
+          "unit": "events"
+        },
+        {
+          "label": "Events per second",
+          "value": 2536,
+          "unit": "events per second"
+        },
+        {
+          "label": "Run seconds",
+          "value": 394.3,
+          "unit": "seconds"
+        },
+        {
+          "label": "Cost",
+          "value": 0.2562,
+          "unit": "usd"
+        },
+        {
+          "label": "Cost per million events",
+          "value": 0.2563,
+          "unit": "usd per million events"
+        },
+        {
+          "label": "Data check errors",
+          "value": 0,
+          "unit": "count"
+        },
+        {
+          "label": "Data check warnings",
+          "value": 1,
+          "unit": "count"
+        }
+      ],
+      "checks": [
+        {
+          "name": "amount_range_and_stability",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_count",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_ledger_integrity",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_runs_without_manifest",
+          "status": "pass"
+        },
+        {
+          "name": "gold_status_matches_lifecycle",
+          "status": "pass"
+        },
+        {
+          "name": "lambda_keys_in_silver",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_created_authorized",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_one_terminal",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_order",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_refunds",
+          "status": "pass"
+        },
+        {
+          "name": "masking",
+          "status": "pass"
+        },
+        {
+          "name": "new_run",
+          "status": "pass"
+        },
+        {
+          "name": "roster",
+          "status": "pass"
+        },
+        {
+          "name": "silver_caught_up",
+          "status": "pass"
+        },
+        {
+          "name": "silver_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "silver_key_nulls",
+          "status": "pass"
+        },
+        {
+          "name": "silver_to_gold_transactions",
+          "status": "pass"
+        },
+        {
+          "name": "token_digit_runs",
+          "status": "warn"
+        },
+        {
+          "name": "token_format",
+          "status": "pass"
+        }
+      ]
+    },
+    "rehearsal-20261107T081206Z": {
+      "facts": [
+        {
+          "label": "Events processed",
+          "value": 9999709,
+          "unit": "events"
+        },
+        {
+          "label": "Events per second",
+          "value": 22190,
+          "unit": "events per second"
+        },
+        {
+          "label": "Run seconds",
+          "value": 450.6,
+          "unit": "seconds"
+        },
+        {
+          "label": "Cost",
+          "value": 0.2669,
+          "unit": "usd"
+        },
+        {
+          "label": "Cost per million events",
+          "value": 0.0267,
+          "unit": "usd per million events"
+        },
+        {
+          "label": "Data check errors",
+          "value": 0,
+          "unit": "count"
+        },
+        {
+          "label": "Data check warnings",
+          "value": 1,
+          "unit": "count"
+        }
+      ],
+      "checks": [
+        {
+          "name": "amount_range_and_stability",
+          "status": "pass"
+        },
+        {
+          "name": "bronze_to_silver_count",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_ledger_integrity",
+          "status": "pass"
+        },
+        {
+          "name": "bulk_runs_without_manifest",
+          "status": "pass"
+        },
+        {
+          "name": "gold_status_matches_lifecycle",
+          "status": "pass"
+        },
+        {
+          "name": "lambda_keys_in_silver",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_created_authorized",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_one_terminal",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_order",
+          "status": "pass"
+        },
+        {
+          "name": "lifecycle_refunds",
+          "status": "pass"
+        },
+        {
+          "name": "masking",
+          "status": "pass"
+        },
+        {
+          "name": "new_run",
+          "status": "pass"
+        },
+        {
+          "name": "roster",
+          "status": "pass"
+        },
+        {
+          "name": "silver_caught_up",
+          "status": "pass"
+        },
+        {
+          "name": "silver_duplicate_keys",
+          "status": "pass"
+        },
+        {
+          "name": "silver_key_nulls",
+          "status": "pass"
+        },
+        {
+          "name": "silver_to_gold_transactions",
+          "status": "pass"
+        },
+        {
+          "name": "token_digit_runs",
+          "status": "warn"
+        },
+        {
+          "name": "token_format",
+          "status": "pass"
+        }
+      ]
+    },
+    "s1127092135-a": {
+      "facts": [
+        {
+          "label": "Planned minutes",
+          "value": 60,
+          "unit": "minutes"
+        },
+        {
+          "label": "Release held",
+          "value": "yes",
+          "unit": null
+        },
+        {
+          "label": "Planned gigabytes",
+          "value": 6.845,
+          "unit": "gb"
+        },
+        {
+          "label": "Budget",
+          "value": 5.315022,
+          "unit": "gb"
+        },
+        {
+          "label": "k6 complete",
+          "value": "no",
+          "unit": null
+        },
+        {
+          "label": "curl requests",
+          "value": 1,
+          "unit": "requests"
+        },
+        {
+          "label": "CDN logs collected",
+          "value": "no",
+          "unit": null
+        },
+        {
+          "label": "Window seconds",
+          "value": 429.244,
+          "unit": "seconds"
+        }
+      ],
+      "checks": []
+    },
+    "s1127100843-a": {
+      "facts": [
+        {
+          "label": "Planned minutes",
+          "value": 60,
+          "unit": "minutes"
+        },
+        {
+          "label": "Release held",
+          "value": "yes",
+          "unit": null
+        },
+        {
+          "label": "Planned gigabytes",
+          "value": 6.845,
+          "unit": "gb"
+        },
+        {
+          "label": "Budget",
+          "value": 5.315022,
+          "unit": "gb"
+        },
+        {
+          "label": "k6 requests",
+          "value": 105,
+          "unit": "requests"
+        },
+        {
+          "label": "k6 build requests",
+          "value": 94,
+          "unit": "requests"
+        },
+        {
+          "label": "k6 patch requests",
+          "value": 8,
+          "unit": "requests"
+        },
+        {
+          "label": "k6 licence requests",
+          "value": 2,
+          "unit": "requests"
+        },
+        {
+          "label": "k6 manifest requests",
+          "value": 1,
+          "unit": "requests"
+        },
+        {
+          "label": "k6 complete",
+          "value": "yes",
+          "unit": null
+        },
+        {
+          "label": "curl requests",
+          "value": 4,
+          "unit": "requests"
+        },
+        {
+          "label": "CloudWatch downloaded",
+          "value": 6.316094,
+          "unit": "gb"
+        },
+        {
+          "label": "CDN logs collected",
+          "value": "yes",
+          "unit": null
+        },
+        {
+          "label": "Window seconds",
+          "value": 1405.461,
+          "unit": "seconds"
+        }
+      ],
+      "checks": []
+    },
+    "s1128094243-bcd": {
+      "facts": [
+        {
+          "label": "Planned minutes",
+          "value": 90,
+          "unit": "minutes"
+        },
+        {
+          "label": "Release held",
+          "value": "yes",
+          "unit": null
+        },
+        {
+          "label": "Planned gigabytes",
+          "value": 356.902,
+          "unit": "gb"
+        },
+        {
+          "label": "Budget",
+          "value": 390.37754,
+          "unit": "gb"
+        },
+        {
+          "label": "k6 requests",
+          "value": 1005321,
+          "unit": "requests"
+        },
+        {
+          "label": "k6 build requests",
+          "value": 4510,
+          "unit": "requests"
+        },
+        {
+          "label": "k6 patch requests",
+          "value": 808,
+          "unit": "requests"
+        },
+        {
+          "label": "k6 licence requests",
+          "value": 1000002,
+          "unit": "requests"
+        },
+        {
+          "label": "k6 manifest requests",
+          "value": 1,
+          "unit": "requests"
+        },
+        {
+          "label": "k6 complete",
+          "value": "yes",
+          "unit": null
+        },
+        {
+          "label": "curl requests",
+          "value": 4,
+          "unit": "requests"
+        },
+        {
+          "label": "CloudWatch downloaded",
+          "value": 330.146601,
+          "unit": "gb"
+        },
+        {
+          "label": "CDN logs collected",
+          "value": "yes",
+          "unit": null
+        },
+        {
+          "label": "Window seconds",
+          "value": 3935.685,
+          "unit": "seconds"
+        }
+      ],
+      "checks": []
+    }
+  },
+  "replay": {
+    "label": "synthetic",
+    "persona_label": "(fictional)",
+    "source_label": "frozen synthetic sample (8 hand-made investigations, no model call)",
+    "windows": [
+      {
+        "id": "w01",
+        "from": "2026-11-26T12:00Z",
+        "to": "2026-11-26T16:00Z",
+        "truth": [
+          {
+            "id": "inc-s4",
+            "kind": "incident",
+            "issuer": "p07",
+            "type": "amount_burst",
+            "grade": "medium",
+            "start": "2026-11-26T13:00Z",
+            "end": "2026-11-26T15:00Z"
+          }
+        ],
+        "status": "answered",
+        "stop_reason": null,
+        "steps": [
+          {
+            "n": 1,
+            "tool": "window_overview",
+            "args_summary": "none",
+            "result_summary": {
+              "issuer": null,
+              "row_count": 8,
+              "rows": [
+                {
+                  "issuer": "p01",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p02",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p03",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p04",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p05",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p06",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p07",
+                  "reject_rate": 0.064,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p08",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                }
+              ]
+            }
+          },
+          {
+            "n": 2,
+            "tool": "series",
+            "args_summary": "issuer=p07",
+            "result_summary": {
+              "issuer": "p07",
+              "row_count": 4,
+              "rows": [
+                {
+                  "minute": "2026-11-26T12:55Z",
+                  "reject_rate": 0.011
+                },
+                {
+                  "minute": "2026-11-26T13:00Z",
+                  "reject_rate": 0.07
+                },
+                {
+                  "minute": "2026-11-26T13:12Z",
+                  "reject_rate": 0.07
+                },
+                {
+                  "minute": "2026-11-26T13:20Z",
+                  "reject_rate": 0.07
+                }
+              ]
+            }
+          }
+        ],
+        "answer": {
+          "finding": true,
+          "issuer": "p07",
+          "type": "amount_burst",
+          "start": "2026-11-26T13:12Z",
+          "note": "Effect on p07.",
+          "numbers": [
+            {
+              "label": "p07 reject rate",
+              "value": 0.064,
+              "cite": "t1:rows.6.reject_rate"
+            }
+          ]
+        },
+        "synthetic": true,
+        "fictional": true
+      },
+      {
+        "id": "w02",
+        "from": "2026-11-26T19:00Z",
+        "to": "2026-11-27T00:00Z",
+        "truth": [
+          {
+            "id": "clean-s1",
+            "kind": "clean",
+            "issuer": "p06",
+            "type": null,
+            "grade": null,
+            "start": "2026-11-26T20:00Z",
+            "end": "2026-11-26T23:00Z"
+          }
+        ],
+        "status": "answered",
+        "stop_reason": null,
+        "steps": [
+          {
+            "n": 1,
+            "tool": "window_overview",
+            "args_summary": "none",
+            "result_summary": {
+              "issuer": null,
+              "row_count": 8,
+              "rows": [
+                {
+                  "issuer": "p01",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p02",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p03",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p04",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p05",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p06",
+                  "reject_rate": 0.012,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p07",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p08",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                }
+              ]
+            }
+          }
+        ],
+        "answer": {
+          "finding": false,
+          "issuer": null,
+          "type": null,
+          "start": null,
+          "note": "No sustained effect on any issuer.",
+          "numbers": []
+        },
+        "synthetic": true,
+        "fictional": true
+      },
+      {
+        "id": "w03",
+        "from": "2026-11-25T08:30Z",
+        "to": "2026-11-25T12:30Z",
+        "truth": [
+          {
+            "id": "inc-s1",
+            "kind": "incident",
+            "issuer": "p03",
+            "type": "reject_surge",
+            "grade": "high",
+            "start": "2026-11-25T09:30Z",
+            "end": "2026-11-25T11:30Z"
+          }
+        ],
+        "status": "answered",
+        "stop_reason": null,
+        "steps": [
+          {
+            "n": 1,
+            "tool": "window_overview",
+            "args_summary": "none",
+            "result_summary": {
+              "issuer": null,
+              "row_count": 8,
+              "rows": [
+                {
+                  "issuer": "p01",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p02",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p03",
+                  "reject_rate": 0.083,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p04",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p05",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p06",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p07",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p08",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                }
+              ]
+            }
+          },
+          {
+            "n": 2,
+            "tool": "series",
+            "args_summary": "issuer=p03",
+            "result_summary": {
+              "issuer": "p03",
+              "row_count": 4,
+              "rows": [
+                {
+                  "minute": "2026-11-25T09:25Z",
+                  "reject_rate": 0.011
+                },
+                {
+                  "minute": "2026-11-25T09:30Z",
+                  "reject_rate": 0.09
+                },
+                {
+                  "minute": "2026-11-25T09:35Z",
+                  "reject_rate": 0.09
+                },
+                {
+                  "minute": "2026-11-25T09:40Z",
+                  "reject_rate": 0.09
+                }
+              ]
+            }
+          }
+        ],
+        "answer": {
+          "finding": true,
+          "issuer": "p03",
+          "type": "reject_surge",
+          "start": "2026-11-25T09:30Z",
+          "note": "p03 reject rate is 0.083 and rises at the start.",
+          "numbers": [
+            {
+              "label": "p03 reject rate",
+              "value": 0.083,
+              "cite": "t1:rows.2.reject_rate"
+            },
+            {
+              "label": "reject rate at start",
+              "value": 0.09,
+              "cite": "t2:rows.1.reject_rate"
+            }
+          ]
+        },
+        "synthetic": true,
+        "fictional": true
+      },
+      {
+        "id": "w04",
+        "from": "2026-11-27T13:00Z",
+        "to": "2026-11-27T18:00Z",
+        "truth": [
+          {
+            "id": "inc-s6",
+            "kind": "incident",
+            "issuer": "p04",
+            "type": "pacs002_delay",
+            "grade": "low",
+            "start": "2026-11-27T14:00Z",
+            "end": "2026-11-27T17:00Z"
+          }
+        ],
+        "status": "stopped",
+        "stop_reason": "input_cap",
+        "steps": [
+          {
+            "n": 1,
+            "tool": "window_overview",
+            "args_summary": "none",
+            "result_summary": {
+              "issuer": null,
+              "row_count": 8,
+              "rows": [
+                {
+                  "issuer": "p01",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p02",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p03",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p04",
+                  "reject_rate": 0.06,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p05",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p06",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p07",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p08",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                }
+              ]
+            }
+          }
+        ],
+        "answer": null,
+        "synthetic": true,
+        "fictional": true
+      },
+      {
+        "id": "w05",
+        "from": "2026-11-26T07:00Z",
+        "to": "2026-11-26T11:00Z",
+        "truth": [
+          {
+            "id": "inc-s3",
+            "kind": "incident",
+            "issuer": "p02",
+            "type": "stuck_pending",
+            "grade": "low",
+            "start": "2026-11-26T08:00Z",
+            "end": "2026-11-26T10:00Z"
+          }
+        ],
+        "status": "answered",
+        "stop_reason": null,
+        "steps": [
+          {
+            "n": 1,
+            "tool": "window_overview",
+            "args_summary": "none",
+            "result_summary": {
+              "issuer": null,
+              "row_count": 8,
+              "rows": [
+                {
+                  "issuer": "p01",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p02",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p03",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p04",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p05",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p06",
+                  "reject_rate": 0.05,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p07",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p08",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                }
+              ]
+            }
+          },
+          {
+            "n": 2,
+            "tool": "series",
+            "args_summary": "issuer=p06",
+            "result_summary": {
+              "issuer": "p06",
+              "row_count": 3,
+              "rows": [
+                {
+                  "minute": "2026-11-26T07:55Z",
+                  "reject_rate": 0.011
+                },
+                {
+                  "minute": "2026-11-26T08:00Z",
+                  "reject_rate": 0.06
+                },
+                {
+                  "minute": "2026-11-26T08:05Z",
+                  "reject_rate": 0.06
+                }
+              ]
+            }
+          }
+        ],
+        "answer": {
+          "finding": true,
+          "issuer": "p06",
+          "type": "stuck_pending",
+          "start": "2026-11-26T08:00Z",
+          "note": "p06 stands out.",
+          "numbers": [
+            {
+              "label": "p06 reject rate",
+              "value": 0.05,
+              "cite": "t1:rows.5.reject_rate"
+            }
+          ]
+        },
+        "synthetic": true,
+        "fictional": true
+      },
+      {
+        "id": "w06",
+        "from": "2026-11-28T09:00Z",
+        "to": "2026-11-28T13:00Z",
+        "truth": [
+          {
+            "id": "clean-s2",
+            "kind": "clean",
+            "issuer": "p08",
+            "type": null,
+            "grade": null,
+            "start": "2026-11-28T10:00Z",
+            "end": "2026-11-28T12:00Z"
+          }
+        ],
+        "status": "answered",
+        "stop_reason": null,
+        "steps": [
+          {
+            "n": 1,
+            "tool": "window_overview",
+            "args_summary": "none",
+            "result_summary": {
+              "issuer": null,
+              "row_count": 8,
+              "rows": [
+                {
+                  "issuer": "p01",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p02",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p03",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p04",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p05",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p06",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p07",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p08",
+                  "reject_rate": 0.04,
+                  "volume": 1200
+                }
+              ]
+            }
+          },
+          {
+            "n": 2,
+            "tool": "series",
+            "args_summary": "issuer=p08",
+            "result_summary": {
+              "issuer": "p08",
+              "row_count": 3,
+              "rows": [
+                {
+                  "minute": "2026-11-28T10:40Z",
+                  "reject_rate": 0.05
+                },
+                {
+                  "minute": "2026-11-28T10:45Z",
+                  "reject_rate": 0.05
+                },
+                {
+                  "minute": "2026-11-28T10:50Z",
+                  "reject_rate": 0.05
+                }
+              ]
+            }
+          }
+        ],
+        "answer": {
+          "finding": true,
+          "issuer": "p08",
+          "type": "reject_surge",
+          "start": "2026-11-28T10:40Z",
+          "note": "p08 reject rate is 0.04.",
+          "numbers": [
+            {
+              "label": "p08 reject rate",
+              "value": 0.04,
+              "cite": "t1:rows.7.reject_rate"
+            }
+          ]
+        },
+        "synthetic": true,
+        "fictional": true
+      },
+      {
+        "id": "w07",
+        "from": "2026-11-25T13:00Z",
+        "to": "2026-11-25T17:00Z",
+        "truth": [
+          {
+            "id": "inc-s2",
+            "kind": "incident",
+            "issuer": "p05",
+            "type": "pacs002_delay",
+            "grade": "medium",
+            "start": "2026-11-25T14:00Z",
+            "end": "2026-11-25T16:00Z"
+          }
+        ],
+        "status": "answered",
+        "stop_reason": null,
+        "steps": [
+          {
+            "n": 1,
+            "tool": "window_overview",
+            "args_summary": "none",
+            "result_summary": {
+              "issuer": null,
+              "row_count": 8,
+              "rows": [
+                {
+                  "issuer": "p01",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p02",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p03",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p04",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p05",
+                  "reject_rate": 0.071,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p06",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p07",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p08",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                }
+              ]
+            }
+          },
+          {
+            "n": 2,
+            "tool": "series",
+            "args_summary": "issuer=p05",
+            "result_summary": {
+              "issuer": "p05",
+              "row_count": 4,
+              "rows": [
+                {
+                  "minute": "2026-11-25T13:55Z",
+                  "reject_rate": 0.011
+                },
+                {
+                  "minute": "2026-11-25T14:00Z",
+                  "reject_rate": 0.08
+                },
+                {
+                  "minute": "2026-11-25T14:03Z",
+                  "reject_rate": 0.08
+                },
+                {
+                  "minute": "2026-11-25T14:08Z",
+                  "reject_rate": 0.08
+                }
+              ]
+            }
+          }
+        ],
+        "answer": {
+          "finding": true,
+          "issuer": "p05",
+          "type": "pacs002_delay",
+          "start": "2026-11-25T14:03Z",
+          "note": "Rate 0.071 for 42 minutes.",
+          "numbers": [
+            {
+              "label": "p05 reject rate",
+              "value": 0.071,
+              "cite": "t1:rows.4.reject_rate"
+            },
+            {
+              "label": "invented peak",
+              "value": 0.5,
+              "cite": "t2:rows.2.reject_rate"
+            }
+          ]
+        },
+        "synthetic": true,
+        "fictional": true
+      },
+      {
+        "id": "w08",
+        "from": "2026-11-27T08:00Z",
+        "to": "2026-11-27T12:00Z",
+        "truth": [
+          {
+            "id": "inc-s5",
+            "kind": "incident",
+            "issuer": "p01",
+            "type": "reject_surge",
+            "grade": "high",
+            "start": "2026-11-27T09:00Z",
+            "end": "2026-11-27T11:00Z"
+          }
+        ],
+        "status": "answered",
+        "stop_reason": null,
+        "steps": [
+          {
+            "n": 1,
+            "tool": "window_overview",
+            "args_summary": "none",
+            "result_summary": {
+              "issuer": null,
+              "row_count": 8,
+              "rows": [
+                {
+                  "issuer": "p01",
+                  "reject_rate": 0.09,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p02",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p03",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p04",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p05",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p06",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p07",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                },
+                {
+                  "issuer": "p08",
+                  "reject_rate": 0.011,
+                  "volume": 1200
+                }
+              ]
+            }
+          },
+          {
+            "n": 2,
+            "tool": "series",
+            "args_summary": "issuer=p01",
+            "result_summary": {
+              "issuer": "p01",
+              "row_count": 3,
+              "rows": [
+                {
+                  "minute": "2026-11-27T08:55Z",
+                  "reject_rate": 0.011
+                },
+                {
+                  "minute": "2026-11-27T09:00Z",
+                  "reject_rate": 0.1
+                },
+                {
+                  "minute": "2026-11-27T09:05Z",
+                  "reject_rate": 0.1
+                }
+              ]
+            }
+          }
+        ],
+        "answer": {
+          "finding": true,
+          "issuer": "p99",
+          "type": "reject_surge",
+          "start": "2026-11-27T09:00Z",
+          "note": "Issuer p99.",
+          "numbers": [
+            {
+              "label": "p01 reject rate",
+              "value": 0.09,
+              "cite": "t1:rows.0.reject_rate"
+            }
+          ]
+        },
+        "synthetic": true,
+        "fictional": true
+      }
+    ],
+    "report": {
+      "counts": {
+        "clean_windows": 2,
+        "high_incidents": 2,
+        "incidents": 6
+      },
+      "agent": {
+        "correct": 2,
+        "correct_high": 1,
+        "false_findings": 1,
+        "misses_by_reason": {
+          "citation_failure": 1,
+          "start_off": 1,
+          "stopped": 1,
+          "wrong_issuer": 1
+        },
+        "start_error_min": {
+          "max": 12,
+          "median": 3,
+          "n": 3
+        }
+      },
+      "b0": {
+        "correct": 3,
+        "correct_high": 2,
+        "false_findings": 1,
+        "misses_by_reason": {
+          "no_finding": 2,
+          "wrong_issuer": 1
+        },
+        "start_error_min": {
+          "max": 2,
+          "median": 0,
+          "n": 3
+        }
+      },
+      "b1": {
+        "correct": 5,
+        "correct_high": 2,
+        "false_findings": 0,
+        "misses_by_reason": {
+          "start_off": 1
+        },
+        "start_error_min": {
+          "max": 8,
+          "median": 1.5,
+          "n": 6
+        }
+      },
+      "misses": [
+        {
+          "window": "w01",
+          "issuer": "p07",
+          "type": "amount_burst",
+          "grade": "medium",
+          "reason": "start_off",
+          "synthetic": true,
+          "fictional": true
+        },
+        {
+          "window": "w04",
+          "issuer": "p04",
+          "type": "pacs002_delay",
+          "grade": "low",
+          "reason": "stopped",
+          "synthetic": true,
+          "fictional": true
+        },
+        {
+          "window": "w05",
+          "issuer": "p02",
+          "type": "stuck_pending",
+          "grade": "low",
+          "reason": "wrong_issuer",
+          "synthetic": true,
+          "fictional": true
+        },
+        {
+          "window": "w08",
+          "issuer": "p01",
+          "type": "reject_surge",
+          "grade": "high",
+          "reason": "citation_failure",
+          "synthetic": true,
+          "fictional": true
+        }
+      ]
+    },
+    "calibration": [
+      {
+        "name": "calibration",
+        "payments": 2000000,
+        "b0_high_rate": 0.583333,
+        "preregistered_met": {
+          "b0_high_at_least_90_percent": false,
+          "cal-1_b0_false_at_least_2": true,
+          "cal-1_b0_in_12_21": false,
+          "cal-1_b1_at_least_24": false,
+          "cal-1_b1_false_at_most_1": false,
+          "cal-2_b0_false_at_least_2": true,
+          "cal-2_b0_in_12_21": true,
+          "cal-2_b1_at_least_24": false,
+          "cal-2_b1_false_at_most_1": false,
+          "cal-3_b0_false_at_least_2": true,
+          "cal-3_b0_in_12_21": true,
+          "cal-3_b1_at_least_24": false,
+          "cal-3_b1_false_at_most_1": false,
+          "dev_b0_in_3_7": true
+        },
+        "synthetic": true,
+        "fictional": true
+      },
+      {
+        "name": "calibration-pass4",
+        "payments": 2000000,
+        "b0_high_rate": 0.625,
+        "preregistered_met": {
+          "b0_high_at_least_90_percent": false,
+          "cal-1_b0_false_at_least_2": true,
+          "cal-1_b0_in_12_21": false,
+          "cal-1_b1_at_least_24": false,
+          "cal-1_b1_false_at_most_1": false,
+          "cal-2_b0_false_at_least_2": true,
+          "cal-2_b0_in_12_21": true,
+          "cal-2_b1_at_least_24": false,
+          "cal-2_b1_false_at_most_1": false,
+          "cal-3_b0_false_at_least_2": true,
+          "cal-3_b0_in_12_21": true,
+          "cal-3_b1_at_least_24": false,
+          "cal-3_b1_false_at_most_1": true,
+          "dev_b0_in_3_7": true
+        },
+        "synthetic": true,
+        "fictional": true
+      }
+    ]
+  },
+  "e1_live": {
+    "published": false
+  },
+  "dropped": {
+    "unknown_check_name": 1,
+    "unknown_field": 9
+  }
+}

@@ -2,8 +2,10 @@
 
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
@@ -26,6 +28,7 @@ class Env:
 
     def __init__(self, tmp: Path):
         self.tmp = tmp
+        self.procs: list[subprocess.Popen] = []
         self.state = tmp / "state"
         self.state.mkdir()
         self.log = tmp / "stub.log"
@@ -89,14 +92,34 @@ class Env:
         )
 
     def start(self, script: str, *args: str, **extra: str) -> subprocess.Popen:
-        return subprocess.Popen(
+        # Own session: cleanup() can kill the whole group, so no stub outlives a test.
+        proc = subprocess.Popen(
             [str(REPO / script), *args],
             env=self.environ(**extra),
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL,
             text=True,
+            start_new_session=True,
         )
+        self.procs.append(proc)
+        return proc
+
+    def signal_when_hanging(self, proc: subprocess.Popen, sig: int, wait: float = 120) -> str:
+        """Send sig once the stub apply is hanging (its trap is set); return the output.
+
+        The deadlines are generous but bounded, and they only matter on a hang:
+        a loaded machine slows the run, it must not fail it.
+        """
+        hanging = self.state / "hanging"
+        deadline = time.monotonic() + wait
+        while not hanging.exists():
+            assert time.monotonic() < deadline, "the stub apply never started"
+            assert proc.poll() is None, "the session ended before the stub apply hung"
+            time.sleep(0.05)
+        proc.send_signal(sig)
+        out, _ = proc.communicate(timeout=wait)
+        return out
 
     def calls(self) -> list[str]:
         return self.log.read_text().splitlines() if self.log.exists() else []
@@ -119,6 +142,15 @@ class Env:
         return [json.loads(x)["event"] for x in self.ledger.read_text().splitlines()]
 
     def cleanup(self) -> None:
+        for proc in self.procs:  # kill any group left behind, then reap
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+            try:
+                proc.communicate(timeout=10)
+            except Exception:  # noqa: BLE001 - teardown must not fail the test
+                pass
         shutil.rmtree(self.xdg, ignore_errors=True)
 
 

@@ -71,7 +71,15 @@ EXTRA_STYLE = """
   }
 """
 RUN_ID = re.compile(r"^[a-z0-9-]{1,40}$")
-EXTRACT_NAMES = ("release_window", "isp_minute", "cdn_run", "cdn_minute", "cdn_class", "cdn_subrun")
+EXTRACT_NAMES = (
+    "release_window",
+    "isp_hour",
+    "isp_peak",
+    "cdn_run",
+    "cdn_minute",
+    "cdn_class",
+    "cdn_subrun",
+)
 
 
 # ---------------------------------------------------------------- loading
@@ -93,6 +101,55 @@ def read_window(path: Path):
     if any(type(v) is not int or v <= 0 for v in (start, end)) or end < start:
         return None
     return start, end
+
+
+def read_release_window(path: Path):
+    """{"peak_gbps", "edge_hit_pct"} from release-window.json; each is None unless a finite number in range.
+
+    Only these two numbers are read. No text from the file is ever printed. None when the file is not a dict.
+    """
+    item = read_json(path)
+    if not isinstance(item, dict):
+        return None
+
+    def pick_number(key, top):
+        value = item.get(key)
+        if isinstance(value, bool) or not isinstance(value, int | float):
+            return None
+        value = num(value)
+        if value is None or value < 0 or (top is not None and value > top):
+            return None
+        return value
+
+    return {
+        "peak_gbps": pick_number("peak_gbps", None),
+        "edge_hit_pct": pick_number("edge_hit_pct", 100),
+    }
+
+
+def release_window_facts(runs) -> dict:
+    """The release-window numbers of the first session (by run id) that has the file; None values when absent."""
+    for name in sorted(runs):
+        if runs[name].get("release_window") is not None:
+            return runs[name]["release_window"]
+    return {"peak_gbps": None, "edge_hit_pct": None}
+
+
+def function_answered(rows, runs):
+    """Requests of c-0 in HOLD runs that the edge Function answered: requests minus Hit, RefreshHit and Miss.
+
+    None when there is no c-0 row, a value is not a number, or the difference is negative.
+    """
+    total, found = 0, False
+    for r in rows or []:
+        if r.get("run_id") not in hold_runs(runs) or r.get("sub_run") != "c-0":
+            continue
+        h, rh, m, n = (num(r.get(k)) for k in ("hits", "refresh_hits", "origin_misses", "requests"))
+        if None in (h, rh, m, n) or n < h + rh + m:
+            return None
+        total += int(n - h - rh - m)
+        found = True
+    return total if found else None
 
 
 def load_runs(directory: Path) -> dict:
@@ -119,6 +176,7 @@ def load_runs(directory: Path) -> dict:
                 results[path.stem] = summary
         probe = read_json(sub / "probe-p.json")
         runs[sub.name] = {
+            "release_window": read_release_window(sub / "release-window.json"),
             "record": record,
             "kind": "exercise" if record.get("kind") == "exercise" else "session",
             "results": results,
@@ -131,7 +189,7 @@ def load_runs(directory: Path) -> dict:
 
 
 def load_ledger(path: Path) -> dict:
-    """run_id -> {"kind", "estimate", "usd", "gb"}; the corrected value replaces the estimate."""
+    """run_id -> {"kind", "at", "estimate", "usd", "gb"}; the corrected value replaces the estimate."""
     entries: dict[str, dict] = {}
     if not path.exists():
         return entries
@@ -144,6 +202,7 @@ def load_ledger(path: Path) -> dict:
                 est = Decimal(str(item["estimate_usd"]))
                 entries[item["run_id"]] = {
                     "kind": item.get("kind", "session"),
+                    "at": str(item.get("at", "")),
                     "estimate": est,
                     "usd": est,
                     "gb": Decimal(str(item.get("gb", 0))),
@@ -210,6 +269,10 @@ def usd(value) -> str:
     return NM if value is None else f"${value.quantize(Decimal('0.01'))}"
 
 
+def usd3(value) -> str:
+    return NM if value is None else f"${value.quantize(Decimal('0.001'))}"
+
+
 def cell(value, spec="") -> str:
     return NM if value is None else format(value, spec)
 
@@ -259,32 +322,38 @@ def release_facts(rows):
 
 
 def isp_facts(rows):
+    """Hourly maximum per ISP (isp_hour rows). The exact peaks come from isp_peak_facts."""
     if not rows:
         return None
     cells: dict[str, dict[str, float]] = {}
-    totals: dict[str, float] = {}
     for r in rows:
-        gbps = num(r.get("modelled_gbps"))
-        if gbps is None or not r.get("isp") or not r.get("minute_at"):
+        gbps = num(r.get("peak_gbps"))
+        if gbps is None or not r.get("isp") or not r.get("hour_at"):
             continue
-        minute = r["minute_at"][:16]
-        cells.setdefault(r["isp"], {})
-        cells[r["isp"]][minute] = cells[r["isp"]].get(minute, 0.0) + gbps
-        totals[minute] = totals.get(minute, 0.0) + gbps
+        hour = r["hour_at"][:16]
+        slot = cells.setdefault(r["isp"], {})
+        slot[hour] = max(slot.get(hour, 0.0), gbps)
     if not cells:
         return None
-    peaks = {isp: max(v.values()) for isp, v in cells.items()}
-    top = max(sorted(peaks), key=lambda k: peaks[k])
-    top_minute = max(sorted(cells[top]), key=lambda m: cells[top][m])
-    total_minute = max(sorted(totals), key=lambda m: totals[m])
+    return {"cells": cells, "peaks": {isp: max(v.values()) for isp, v in cells.items()}}
+
+
+def isp_peak_facts(rows):
+    """The exact one-row peak: the busiest ISP minute and the busiest all-ISP minute."""
+    if not rows:
+        return None
+    r = rows[0]
+    top_peak, total_peak = num(r.get("top_gbps")), num(r.get("total_gbps"))
+    if top_peak is None or total_peak is None or not r.get("top_isp"):
+        return None
+    if not r.get("top_minute_at") or not r.get("total_minute_at"):
+        return None
     return {
-        "cells": cells,
-        "peaks": peaks,
-        "top": top,
-        "top_peak": peaks[top],
-        "top_minute": top_minute,
-        "total_peak": totals[total_minute],
-        "total_minute": total_minute,
+        "top": r["top_isp"],
+        "top_peak": top_peak,
+        "top_minute": r["top_minute_at"][:16],
+        "total_peak": total_peak,
+        "total_minute": r["total_minute_at"][:16],
     }
 
 
@@ -349,9 +418,9 @@ def ttfb_facts(runs, cdn_run_rows):
     for rid, run in sorted(runs.items()):
         if run["kind"] != "session":
             continue
-        best = max(
-            (run["results"][k] for k in sorted(run["results"])), key=reqs, default=None
-        )  # the summary with most requests: percentiles cannot be added up
+        best_name = max(sorted(run["results"]), key=lambda k: reqs(run["results"][k]), default=None)
+        best = run["results"][best_name] if best_name else None
+        # the summary with most requests: percentiles cannot be added up
         inst = (
             (p50(best["metrics"], "http_req_waiting"), p99(best["metrics"], "http_req_waiting"))
             if best
@@ -366,7 +435,7 @@ def ttfb_facts(runs, cdn_run_rows):
             else (None, None)
         )
         if inst != (None, None) or probe != (None, None):
-            client.append({"run": rid, "instance": inst, "probe": probe})
+            client.append({"run": rid, "instance": inst, "probe": probe, "from": best_name})
     server = None
     if cdn_run_rows:
         alls = [r for r in cdn_run_rows if r.get("pop") == "ALL" and num(r.get("requests"))]
@@ -407,6 +476,12 @@ def day_of(run) -> str | None:
     stamp = str(record.get("started", ""))
     match = re.match(r"^(\d{4})-?(\d{2})-?(\d{2})", stamp)
     return "-".join(match.groups()) if match else None
+
+
+def ledger_day(item) -> str | None:
+    """The date of a ledger entry, from its own `at` timestamp."""
+    match = re.match(r"^\d{4}-\d{2}-\d{2}", str(item.get("at", "")))
+    return match.group(0) if match else None
 
 
 def cost_read(entries: dict, cost, baseline) -> dict:
@@ -556,7 +631,7 @@ def gb(value) -> str:
 
 def cost_facts(runs, entries, cost, baseline):
     dated = {
-        rid: {**item, "date": day_of(runs[rid]) if rid in runs else None}
+        rid: {**item, "date": ledger_day(item) or (day_of(runs[rid]) if rid in runs else None)}
         for rid, item in entries.items()
     }
     read = cost_read(dated, cost, baseline)
@@ -652,10 +727,10 @@ def chart_release(facts) -> str:
     )
 
 
-def chart_isp_heatmap(facts) -> str:
+def chart_isp_heatmap(facts, peak=None) -> str:
     what = "ISP heatmap"
     if not facts:
-        return nm_chart(what, "The isp_minute extract is missing.")
+        return nm_chart(what, "The isp_hour extract is missing.")
     chosen = sorted(facts["peaks"], key=lambda k: (-facts["peaks"][k], k))[:20]
     minutes = sorted({m for isp in chosen for m in facts["cells"][isp]})
     step = math.ceil(len(minutes) / 150)
@@ -673,17 +748,26 @@ def chart_isp_heatmap(facts) -> str:
                 f'<rect class="s1" fill-opacity="{opacity:.2f}" x="{x0 + c * cw:.2f}" y="{y}" width="{cw + 0.3:.2f}" height="{ch}"/>'
             )
     yb = y0 + len(chosen) * (ch + 2) + 14
-    body.append(txt(x0, yb, minutes[0][11:16] + " UTC", "muted st"))
-    body.append(txt(x0 + 560, yb, minutes[-1][11:16] + " UTC", "muted st", "end"))
+    body.append(txt(x0, yb, minutes[0][5:16] + " UTC", "muted st"))
+    body.append(txt(x0 + 560, yb, minutes[-1][5:16] + " UTC", "muted st", "end"))
     body.append(
-        txt(x0 + 280, yb, f"darker = more Gbps (full dark = {vmax:.2f} Gbps)", "muted st", "middle")
+        txt(
+            x0 + 280,
+            yb,
+            f"darker = more Gbps (highest minute in each cell; full dark = {vmax:.2f} Gbps)",
+            "muted st",
+            "middle",
+        )
     )
-    title = f"Modelled: {facts['top']} peaks at {facts['top_peak']:.2f} Gbps at {facts['top_minute'][11:16]} UTC"
+    if peak:
+        title = f"Modelled: {peak['top']} peaks at {peak['top_peak']:.2f} Gbps at {peak['top_minute'][11:16]} UTC"
+    else:
+        title = "Modelled: hourly peak Gbps per ISP"
     return frame(
         760,
         yb + 24,
         title,
-        "modelled, not measured: each transfer's bytes are spread evenly over its duration. Synthetic telemetry.",
+        "modelled, not measured: each transfer's bytes are spread evenly over its duration; cells show the highest minute of each hour block. Synthetic telemetry.",
         "\n".join(body),
     )
 
@@ -836,7 +920,7 @@ def chart_cost(facts) -> str:
         txt(
             20,
             y,
-            f"Per GB: {usd(facts['per_gb']) if facts['per_gb'] is not None else NM} ({facts['per_gb_basis']}; {facts['k6_gb']:.2f} GB in k6 counters)",
+            f"Per GB: {usd3(facts['per_gb']) if facts['per_gb'] is not None else NM} ({facts['per_gb_basis']}; {facts['k6_gb']:.2f} GB in k6 counters)",
             "ink2 l",
         )
     )
@@ -846,7 +930,7 @@ def chart_cost(facts) -> str:
         txt(
             20,
             y,
-            f"Per million events: {usd(pm) if pm is not None else NM} (exercise ledger cost / events requested)",
+            f"Per million events: {usd3(pm) if pm is not None else NM} (exercise ledger cost / events requested)",
             "ink2 l",
         )
     )
@@ -910,9 +994,22 @@ def table(header, rows) -> str:
     return "\n".join(lines)
 
 
-def subrun_doc(subrun) -> list[str]:
+def licence_note(answered, edge_hit_pct) -> str:
+    count = f"{answered:,}" if answered is not None else NM
+    ratio = f"{edge_hit_pct:.1f}%" if edge_hit_pct is not None else NM
+    return (
+        f"Run C: about {count} of its requests are licence checks answered by the edge Function [extracts/cdn_subrun.csv]; "
+        "the ratio above covers only its chunk requests (Hit, RefreshHit, Miss). "
+        f"Whole session, all chunk requests: edge hit ratio {ratio} [release-window.json]."
+    )
+
+
+def subrun_doc(subrun, note="") -> list[str]:
     if not subrun:
-        return [f"Run D cold against warm: {NM} [extracts/cdn_subrun.csv, results/*.window.json]."]
+        return [
+            f"Run D cold against warm: {NM} [extracts/cdn_subrun.csv, results/*.window.json].",
+            *(["", note] if note else []),
+        ]
     rows = []
     for i in subrun["items"]:
         w = i["window"]
@@ -936,6 +1033,7 @@ def subrun_doc(subrun) -> list[str]:
         ),
         "",
         "[extracts/cdn_subrun.csv, results/*.window.json]",
+        *(["", note] if note else []),
     ]
     cold, warm = subrun["cold"], subrun["warm"]
     if cold and warm and cold["ratio"] is not None and warm["ratio"] is not None:
@@ -1057,15 +1155,18 @@ def render_doc(ctx: dict, img_rel: str) -> str:
         f"Licences granted: {cell(rel and rel['granted'], ',')}; busiest minute in one zone: {cell(rel and rel['peak'])}; "
         f"licence requests refused before release: {cell(rel and rel['early_denials'])} [extracts/release_window.csv]."
     )
-    isp = isp_facts(ex["rows"]["isp_minute"])
+    isp_pk = isp_peak_facts(ex["rows"]["isp_peak"])
     out += ["", "## 2. ISP load (modelled)", "", f"![ISP heatmap]({img_rel}/{IMAGES['isp']})", ""]
     out.append(
         "For network and capacity planning: which ISP would carry the most traffic, and when. This is modelled from synthetic telemetry, not measured. "
-        f"Busiest ISP: {isp['top'] if isp else NM} at {cell(isp and isp['top_peak'], '.2f')} Gbps, {isp['top_minute'] + ' UTC' if isp else NM}; "
-        f"all ISPs together peak at {cell(isp and isp['total_peak'], '.2f')} Gbps [extracts/isp_minute.csv]."
+        f"Busiest ISP: {isp_pk['top'] if isp_pk else NM} at {cell(isp_pk and isp_pk['top_peak'], '.2f')} Gbps, {isp_pk['top_minute'] + ' UTC' if isp_pk else NM}; "
+        f"all ISPs together peak at {cell(isp_pk and isp_pk['total_peak'], '.2f')} Gbps [extracts/isp_peak.csv]. "
+        "The heatmap shows the highest minute of each hour [extracts/isp_hour.csv]."
     )
     cache = cache_facts(ex["rows"]["cdn_class"], runs)
     subrun = subrun_facts(ex["rows"]["cdn_subrun"], runs)
+    rw = release_window_facts(runs)
+    note = licence_note(function_answered(ex["rows"]["cdn_subrun"], runs), rw["edge_hit_pct"])
     out += [
         "",
         "## 3. Cache offload (single metro, 50 virtual clients)",
@@ -1084,12 +1185,12 @@ def render_doc(ctx: dict, img_rel: str) -> str:
             + " [extracts/cdn_class.csv, run.json]."
         )
         out += ["", table(["POP", "URI class", "Hit ratio"], crow)]
-        out += ["", *subrun_doc(subrun)]
+        out += ["", *subrun_doc(subrun, note)]
     else:
         out.append(
             f"For finance and operations: cache offload is {NM}. It needs a HOLD run and the cdn_class extract."
         )
-        out += ["", *subrun_doc(subrun)]
+        out += ["", *subrun_doc(subrun, note)]
     ttfb = ttfb_facts(runs, ex["rows"]["cdn_run"])
     out += [
         "",
@@ -1116,7 +1217,15 @@ def render_doc(ctx: dict, img_rel: str) -> str:
             or [(NM, NM, NM)],
         ),
         "",
-        "[results/*.json, probe-p.json]",
+        "Instance p50 / p99 is the summary with the most requests in each run, not the whole run"
+        + (
+            " ("
+            + "; ".join(f"`{c['run']}`: {c['from']}" for c in ttfb["client"] if c["from"])
+            + ")"
+            if any(c["from"] for c in ttfb["client"])
+            else ""
+        )
+        + " [results/*.json, probe-p.json].",
     ]
     if ttfb["server"]:
         out += [
@@ -1165,12 +1274,12 @@ def render_doc(ctx: dict, img_rel: str) -> str:
             [
                 (
                     "Per GB",
-                    usd(cf["per_gb"]) if cf["per_gb"] is not None else NM,
+                    usd3(cf["per_gb"]) if cf["per_gb"] is not None else NM,
                     cf["per_gb_basis"],
                 ),
                 (
                     "Per million events",
-                    usd(cf["per_million"]) if cf["per_million"] is not None else NM,
+                    usd3(cf["per_million"]) if cf["per_million"] is not None else NM,
                     f"exercise ledger cost / {cf['exercise_events']:,} events requested"
                     if cf["exercise_events"]
                     else NM,
@@ -1188,10 +1297,19 @@ def render_doc(ctx: dict, img_rel: str) -> str:
     out += ["", "## 6. Scale", "", f"![Scale]({img_rel}/{IMAGES['scale']})", ""]
     out.append(
         "For leadership: how far this test is from the real thing. One region; 33.03 Tbps is a total exchange peak, so this is the shape of a launch, not its size. "
-        f"Measured peak {cell(peak and peak['gbps'], '.2f')} Gbps ({peak['run'] + ' at ' + peak['minute'] + ' UTC' if peak else NM}) [extracts/cdn_minute.csv]; "
-        f"modelled peak {cell(isp and isp['total_peak'], '.2f')} Gbps, separate and synthetic [extracts/isp_minute.csv]; "
-        f"target {TARGET_GBPS:,} Gbps [launch plan figure]."
+        f"Measured: highest one-minute average {cell(peak and peak['gbps'], '.2f')} Gbps ({peak['run'] + ' at ' + peak['minute'] + ' UTC' if peak else NM}) [extracts/cdn_minute.csv]; "
+        f"highest 10-second average {cell(rw['peak_gbps'], '.1f')} Gbps from T0 [release-window.json]; "
+        f"modelled peak {cell(isp_pk and isp_pk['total_peak'], '.2f')} Gbps, separate and synthetic [extracts/isp_peak.csv]; "
+        f"target {TARGET_GBPS:,} Gbps [docs/plans/2026-11-25-launch-day.md, section 2, R2]."
     )
+    if isp_pk:
+        over = (isp_pk["total_peak"] / TARGET_GBPS - 1) * 100
+        out.append("")
+        out.append(
+            f"The synthetic model peaks about {abs(over):.1f}% {'over' if over > 0 else 'under'} the target figure and is not a measurement."
+            if over != 0
+            else "The synthetic model peaks at the target figure and is not a measurement."
+        )
     return "\n".join(out) + "\n"
 
 
@@ -1211,17 +1329,18 @@ def build_context(
 
 def render(ctx: dict, doc: Path, img_dir: Path) -> list[Path]:
     ex, runs = ctx["extracts"], ctx["runs"]
-    isp = isp_facts(ex["rows"]["isp_minute"])
+    isp = isp_facts(ex["rows"]["isp_hour"])
+    isp_pk = isp_peak_facts(ex["rows"]["isp_peak"])
     images = {
         "release": chart_release(release_facts(ex["rows"]["release_window"])),
-        "isp": chart_isp_heatmap(isp),
+        "isp": chart_isp_heatmap(isp, isp_pk),
         "cache": chart_cache(
             cache_facts(ex["rows"]["cdn_class"], runs), subrun_facts(ex["rows"]["cdn_subrun"], runs)
         ),
         "ttfb": chart_ttfb(ttfb_facts(runs, ex["rows"]["cdn_run"])),
         "cost": chart_cost(cost_facts(runs, ctx["ledger"], ex["cost"], ctx["baseline"])),
         "scale": chart_scale(
-            measured_peak(ex["rows"]["cdn_minute"]), isp["total_peak"] if isp else None
+            measured_peak(ex["rows"]["cdn_minute"]), isp_pk["total_peak"] if isp_pk else None
         ),
     }
     img_dir.mkdir(parents=True, exist_ok=True)

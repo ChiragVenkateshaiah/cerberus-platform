@@ -1,0 +1,57 @@
+// The footer and the right panel. Both read the store state and show it through SafeText. The
+// token numbers are estimates from the server (ADR 0039 D4).
+import { callMeterText, costMeterText, tokenMeterText, type ConsoleState } from "console-client-core";
+import { SafeText } from "./safe";
+import { modelOf } from "./model-of";
+import { ACCENT, DIM, ERROR, TEXT } from "./colors";
+
+/** The model calls one session may make. Source: MAX_MODEL_CALLS in console/cerberus_investigator/loop.py. */
+export const MAX_MODEL_CALLS = 12;
+export const SIDE_PANEL_COLUMNS = 44;
+
+function tokensText(state: ConsoleState): string {
+  return tokenMeterText(state.context.lastInputTokens, state.context.limitTokens);
+}
+
+/** The label of the model, else its raw id, else "none". */
+function modelLabel(state: ConsoleState): string {
+  return modelOf(state)?.label ?? state.session.model ?? "none";
+}
+
+function evalStatusOf(state: ConsoleState): string {
+  const model = state.session.models.find((m) => m.id === state.session.model);
+  return model?.eval_status ?? "-";
+}
+
+export function Footer(props: { state: ConsoleState }) {
+  const line = () => {
+    const s = props.state;
+    return [
+      `status: ${s.session.status}`,
+      `model: ${modelLabel(s)}`,
+      `eval_status: ${evalStatusOf(s)}`,
+      tokensText(s),
+      callMeterText(s.context.modelCalls, MAX_MODEL_CALLS),
+      costMeterText(modelOf(s)?.cost),
+    ].join(" | ");
+  };
+  const lastError = () => props.state.errors.at(-1)?.text ?? "";
+  return (
+    <box flexDirection="column" flexShrink={0}>
+      <SafeText value={line()} fg={DIM} />
+      <SafeText value={`error: ${lastError() === "" ? "none" : lastError()}`} fg={lastError() === "" ? DIM : ERROR} />
+    </box>
+  );
+}
+
+export function SidePanel(props: { state: ConsoleState }) {
+  return (
+    <box flexDirection="column" width={SIDE_PANEL_COLUMNS} border={["left"]} borderColor={ACCENT} paddingLeft={1}>
+      <SafeText value="CONTEXT" fg={ACCENT} />
+      <SafeText value={`tokens: ${tokensText(props.state)}`} fg={TEXT} />
+      <SafeText value={`model calls: ${props.state.context.modelCalls} of ${MAX_MODEL_CALLS}`} fg={TEXT} />
+      <SafeText value={costMeterText(modelOf(props.state)?.cost)} fg={TEXT} />
+      <SafeText value={`session id: ${props.state.session.id ?? "none"}`} fg={TEXT} />
+    </box>
+  );
+}

@@ -1,0 +1,147 @@
+# Terminal client (21.15)
+
+A terminal client for the local console server. It talks to the investigator routes over
+loopback only (ADR 0040, ADR 0041). It shows synthetic text only, with a fake model.
+
+## Two terminals
+
+Run the server in one terminal, and the client in another.
+
+1. Start the server:
+
+   ```sh
+   make app-investigator
+   ```
+
+   It writes its token to `~/.cerberus/console.token`. The token is new at each start.
+
+2. In a second terminal, start the client:
+
+   ```sh
+   export PATH="$HOME/.bun/bin:$PATH"
+   make tui
+   ```
+
+Bun must be on `PATH`. The client reads `CERBERUS_INV_URL` (the server address) and
+`CERBERUS_INV_TOKEN_FILE` (the token file). Without them it uses the defaults in `src/config.ts`.
+If the settings are bad, the client prints one line and exits with status 1.
+
+Optional settings file: `~/.cerberus/console.json` (card 21.20e). It holds no token. Only the
+`theme` key and the `keys` object are read. `theme` is `"dark"` (the default) or `"light"`. Any other
+value, unknown keys, bad JSON, a file over 4096 bytes, a link, a file of another user or a file that
+the group or others can write give the defaults, with no message. The settings are read at start.
+`/theme` only says how to change it. Example:
+
+```json
+{ "theme": "light" }
+```
+
+The `keys` object (card 21.20i) sets the chord of an action. The actions are `palette`, `sessions`, `new`,
+`cancel`, `export`, `retry` and `help`. A chord is Ctrl or Alt, or both, with one letter or digit, or a
+function key (F1 to F12). Example: `{ "keys": { "sessions": "Alt+S" } }`. A bad chord, a clash, or a
+reserved chord gives that action its default. A Ctrl chord with C, H, I, J, M, Q, S or Z is reserved,
+with or without Alt. The defaults are Ctrl+K palette, Ctrl+O sessions, Ctrl+G new, Ctrl+X cancel,
+Ctrl+E export, Ctrl+Y retry and F1 help.
+
+`make tui ARGS=--last` opens the newest stored session at start. With no session, the client
+shows "No session to resume." The only option is `--last`; any other argument prints one line and
+exits with status 1.
+
+## Live status (owner only)
+
+`make app-investigator-live` adds the live read-only AWS status. It needs short-lived ASIA session
+credentials, and it refuses to start without them (see `console/cerberus_app/README.md`). Each live
+read costs cents, so `/status` asks first every time.
+
+Without `--live`, Yes shows a fixed message, and the server reads nothing.
+
+## Slash commands
+
+Type `/` and press Enter to open the command menu.
+
+| Command | What it does |
+|---|---|
+| `/model` | choose the model for the next turn. The menu lists the models |
+| `/sessions` | open a stored session. Type to filter by title or preview; Escape clears the filter, then closes |
+| `/new` | start a new session |
+| `/delete` | delete this session (the default is No) |
+| `/cancel` | cancel the running turn |
+| `/help` | show the keys and the commands |
+| `/quit` | quit the terminal client |
+| `/status` | live AWS status. A confirm asks "Live read, costs cents. Run?" (default No) |
+| `/runs` | recorded AWS runs |
+| `/cost` | recorded AWS cost |
+| `/tools` | open or fold every tool block. A failed block opens by default and an ok block folds. The header shows the name, the status and "seen in 12 ms" (the time this client saw) |
+| `/export` | saves this session as a text file in `~/.cerberus/exports` (card 21.20c). It reads the history route only, and the text is the server's masked text. The file is new each time (suffixes -2 to -9 for a taken name), mode 0600, in a folder mode 0700. The folder holds at most 100 files; the notice says so. Nothing deletes a file: you delete old exports yourself. Tool arguments and tool results are never written |
+| `/retry` | sends the last message of the session again as a new turn. For an opened session, the text is the last user message of the server history; a text the server cut is refused. Refused during a turn |
+| `/templates` | lists the prompt templates. Enter puts the chosen `/<name> ` in the draft. See Templates below |
+
+`/sessions`, `/new` and `/delete` do not run during a turn. The client shows a fixed text instead.
+
+An unknown command keeps its text in the draft. The notice does not repeat the text.
+
+## Templates (card 21.20p)
+
+A template is a saved prompt. The list is fixed in `console/client-core/src/templates.ts`. No file is read or written.
+
+- The `/` menu lists the commands, then a `Templates` group. Enter on the group header does nothing.
+- A template with no argument fills the draft at once, for example `/last-run`.
+- A template with an argument puts `/<name> ` in the draft. Type the argument, then press Enter.
+- `/templates` lists the templates with their argument hints. Up, Down, Home and End move the marker. Enter puts `/<name> ` in the draft. Escape closes the list.
+- A fill never sends. Press Enter again to send the filled draft.
+- A ref argument is `@run:<id>[#n]`. The `@` menu still opens after `/why-failed `, and it inserts the ref.
+- A refused fill shows a fixed notice and keeps the draft. A refusal is a wrong argument count or a ref that is not one complete reference.
+- A running turn does not stop a fill.
+- The draft belongs to the screen, not to a tab. A fill goes to the shown tab when it is sent.
+
+There is no command to save a template.
+
+The commands come from the shared registry in `console/client-core/src/commands.ts` (card 21.20b). The web console lists the same commands in its palette (Ctrl+K).
+
+## Session references (@)
+
+- Type `@` in the draft to open the session menu. Up to 8 sessions are listed. Type after `@` to filter by title or preview.
+- Up, Down, Home and End move the marker. Enter or Tab inserts `@run:<id>` for the marked session, and closes the menu.
+- Escape closes the menu and keeps the draft. A running turn keeps running on the first Escape.
+- The menu lists the sessions of the shown tab. The list loads once when the menu opens with no session loaded.
+- A turn with refs shows a chip such as `@run:<first 8 characters>#2` and the server's line under the user text.
+- A refused turn (`bad_ref`) keeps the draft. `@finding:` refs are not supported.
+
+## Keys
+
+- Enter sends the draft, or presses the focused button.
+- Escape cancels a running turn. In a menu or dialog, it closes that menu or dialog.
+- Ctrl+C clears the draft. With an empty draft, it quits. In a menu or dialog, it closes that layer.
+- Up and Down move the marker in a menu. Home and End go to the first and the last row.
+- PageUp and PageDown scroll the timeline. In the AWS view they move one page of rows.
+- Tab moves between the buttons of a dialog.
+
+While a menu or dialog is open, typed text and paste do not reach the draft.
+
+## AWS views
+
+- `/status` opens a confirm. Only Yes sends one live read. No, or Escape, sends nothing.
+- `/runs` and `/cost` read the recorded views. No confirm is needed.
+- The view shows the source as `recorded` or `live`. Up, Down, PageUp, PageDown, Home and End scroll it.
+  Enter or Escape closes it.
+- While a read is pending, the view says `Reading`. Escape discards the read. A late reply opens nothing.
+- Only one read runs at a time.
+
+## Errors
+
+- `Token refused. Another server may have replaced it. Restart one server.` is the text for a
+  401 reply. Another server may have replaced the token. Restart one server.
+- Other errors show one fixed line in the footer. The server text is never shown.
+
+## Tests
+
+Run these in `console/tui`:
+
+```sh
+export PATH="$HOME/.bun/bin:$PATH"
+bun --conditions=browser test
+bun run typecheck
+```
+
+`src/source-scan.test.ts` checks the source. Only `src/safe.tsx` draws text, so every other screen
+shows text through `SafeText`. Every other rule in that file applies too.

@@ -1,0 +1,23 @@
+{
+  "name": "cerberus-console-workspace",
+  "private": true,
+  "workspaces": [
+    "client-core",
+    "tui",
+    "web"
+  ],
+  "trustedDependencies": [],
+  "scripts": {
+    "typecheck": "bun run --filter '*' typecheck",
+    "test": "bun run --filter '*' test && bun test ./scripts/check-bun-lock.test.mjs ./scripts/supply-chain.test.mjs",
+    "check-lockfile": "bun scripts/check-bun-lock.mjs bun.lock",
+    "audit": "bun audit --audit-level=high"
+  },
+  "devDependencies": {
+    "@types/bun": "1.5.0",
+    "typescript": "7.0.2"
+  },
+  "overrides": {
+    "parse5": "8.1.1"
+  }
+}
