@@ -798,7 +798,7 @@ hours._
 - [x] 21.15 Terminal client `make tui`: timeline, input, status, AWS view, hostile-data tests (12 h; ADR 0041)
       Done only with keyboard tests for each dialog, menu and list (ADR 0041 D5).
       Done 2026-12-15 (#335, #336, #337), on the fake model only. The owner accepted the look on
-      2026-12-15 and wants fine-tuning towards OpenCode's functionality; planned as 21.20 (ADR 0043, Proposed; plan in docs/plans/2026-12-19-console-opencode-parity.md).
+      2026-12-15 and wants fine-tuning towards OpenCode's functionality; planned as 21.20 (ADR 0043, Accepted 2026-12-23; plan in docs/plans/2026-12-19-console-opencode-parity.md).
 - [ ] 21.16 Developer mode: role-enable PR (owner applies; Sonnet security review) and adapter (2 + 5 h; ADR 0041)
       Gated: the employment-agreement check, 20.2, 21.11b and the money OK; not the E1 report (owner, 2026-12-13). The December OK lapses 2026-12-31; a later month needs a new dated OK.
 - [ ] 21.17 Solid web: our own timeline and components (25 h; ADR 0040)
@@ -811,7 +811,7 @@ hours._
       The owner accepted the 211.7 MB image (#356). Leftovers, with reasons, are in `console/web/README.md`:
       the npm-audit row of the security snapshot, the PR #312 threat-model paths, and the LinkedIn article paths.
 
-- [ ] 21.20 Console parity with open-source coding-agent consoles, as our own code (ADR 0043, Proposed; plan in docs/plans/2026-12-19-console-opencode-parity.md)
+- [ ] 21.20 Console parity with open-source coding-agent consoles, as our own code (ADR 0043, Accepted 2026-12-23; plan in docs/plans/2026-12-19-console-opencode-parity.md)
       Added 2026-12-20. Ideas only, no copied code, text or names (ADR 0043 D2); each PR records its idea source. Fake model only; no real-model call.
       The step stays open until every sub-step is done. The owner's answers of 2026-12-19 are in the plan.
       - 21.20a Session list: filter, search, title, `--last`, model in the status line (done 2026-12-20, #385)

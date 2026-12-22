@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-30T08:46:26Z",
+  "generated_at": "2026-12-22T16:05:19Z",
   "phases": [
     {
       "number": 0,
@@ -1179,15 +1179,21 @@
           },
           {
             "number": 218,
-            "pending": true
+            "title": "9.4b: journey data for the three featured runs",
+            "date": "2026-12-02",
+            "merge": "ff395b2"
           },
           {
             "number": 219,
-            "pending": true
+            "title": "9.4c: interactive landing page that follows a real batch",
+            "date": "2026-12-08",
+            "merge": "6c5a603"
           },
           {
             "number": 238,
-            "pending": true
+            "title": "9.4c-finish: demo-take row, queue-time wording, run-status label (stacks on #219)",
+            "date": "2026-12-08",
+            "merge": "ab758ff"
           }
         ],
         "runs": []
@@ -1311,19 +1317,27 @@
           },
           {
             "number": 237,
-            "pending": true
+            "title": "10.2: lineage L1, an offline extractor for Spark and dbt console-transport events (ADR 0021 Q3)",
+            "date": "2026-12-22",
+            "merge": "4eff9c4"
           },
           {
             "number": 239,
-            "pending": true
+            "title": "10.2: lineage hook L2a, offline lineage_collect.sh and a fail-open call in exercise.sh (stacks on #237)",
+            "date": "2026-12-22",
+            "merge": "b896c2a"
           },
           {
             "number": 260,
-            "pending": true
+            "title": "10.2 L2b: remove OPENLINEAGE_URL from the orchestration runner task definitions",
+            "date": "2026-12-07",
+            "merge": "cf6af77"
           },
           {
             "number": 275,
-            "pending": true
+            "title": "CI apply role: allow ecs:DeregisterTaskDefinition (region-limited); Opus security pass applied",
+            "date": "2026-12-07",
+            "merge": "f502c67"
           }
         ],
         "runs": []
@@ -1440,11 +1454,15 @@
           },
           {
             "number": 237,
-            "pending": true
+            "title": "10.2: lineage L1, an offline extractor for Spark and dbt console-transport events (ADR 0021 Q3)",
+            "date": "2026-12-22",
+            "merge": "4eff9c4"
           },
           {
             "number": 239,
-            "pending": true
+            "title": "10.2: lineage hook L2a, offline lineage_collect.sh and a fail-open call in exercise.sh (stacks on #237)",
+            "date": "2026-12-22",
+            "merge": "b896c2a"
           }
         ],
         "runs": []
@@ -1832,11 +1850,15 @@
           },
           {
             "number": 234,
-            "pending": true
+            "title": "14.3b-2: the cerberus-ops-agent role for Bedrock (disabled until the owner sets the profile)",
+            "date": "2026-12-05",
+            "merge": "12f52fc"
           },
           {
             "number": 235,
-            "pending": true
+            "title": "14.3b-3: the capped live Bedrock sweep for the replay evaluation (dry run by default)",
+            "date": "2026-12-05",
+            "merge": "10a11d1"
           }
         ],
         "runs": []
@@ -2257,7 +2279,9 @@
         "pr": [
           {
             "number": 242,
-            "pending": true
+            "title": "17.7: the Launch Day results document, real extracts, and a pull that fits the row cap",
+            "date": "2026-12-02",
+            "merge": "08b0a12"
           }
         ],
         "runs": []
@@ -2295,7 +2319,9 @@
         "pr": [
           {
             "number": 240,
-            "pending": true
+            "title": "End of day 2026-12-02: 9.4, 10.2 lineage, 14.3, and the 17.9 Cost Explorer read",
+            "date": "2026-12-02",
+            "merge": "b3cf5f2"
           }
         ],
         "runs": []
@@ -2317,7 +2343,9 @@
         "pr": [
           {
             "number": 241,
-            "pending": true
+            "title": "ADR 0033: Phase 17 (Launch Day) Well-Architected review, Proposed (stacks on #240)",
+            "date": "2026-12-02",
+            "merge": "b164589"
           }
         ],
         "runs": []
@@ -2385,15 +2413,21 @@
         "pr": [
           {
             "number": 245,
-            "pending": true
+            "title": "ADR 0032: E1, RTR participant readiness for Kelvora Digital Bank (fictional), Proposed",
+            "date": "2026-12-04",
+            "merge": "34d1472"
           },
           {
             "number": 246,
-            "pending": true
+            "title": "Bronze: expire non-current versions under the generated prefixes only (precondition for ADR 0032)",
+            "date": "2026-12-03",
+            "merge": "e216301"
           },
           {
             "number": 274,
-            "pending": true
+            "title": "ADR 0032 amendment 2 (Accepted 2026-12-07): pre-registered second model row (Amazon Ergo)",
+            "date": "2026-12-08",
+            "merge": "626bb96"
           }
         ],
         "runs": []
@@ -2411,7 +2445,9 @@
         "pr": [
           {
             "number": 250,
-            "pending": true
+            "title": "18.3: E1 discovery brief",
+            "date": "2026-12-05",
+            "merge": "087b417"
           }
         ],
         "runs": []
@@ -2434,23 +2470,33 @@
         "pr": [
           {
             "number": 251,
-            "pending": true
+            "title": "18.4: rtr generator with sealed truth, baselines and recorded calibration",
+            "date": "2026-12-05",
+            "merge": "72e7a5f"
           },
           {
             "number": 252,
-            "pending": true
+            "title": "ADR 0032 amendment (Accepted): uetr, settlement date, purpose code in the rtr payload",
+            "date": "2026-12-05",
+            "merge": "df2d3c4"
           },
           {
             "number": 253,
-            "pending": true
+            "title": "rtr generator v3: three payload keys, crash-safe truth write, ingested_at lag",
+            "date": "2026-12-05",
+            "merge": "5731deb"
           },
           {
             "number": 255,
-            "pending": true
+            "title": "rtr pass 5: pre-registration (participant skew, weekend dip), plan only",
+            "date": "2026-12-05",
+            "merge": "fed133a"
           },
           {
             "number": 261,
-            "pending": true
+            "title": "rtr generator v4 (pass 5): participant skew and weekend dip, pre-registered; pass 4 and pass 5 both published",
+            "date": "2026-12-06",
+            "merge": "e8af6c1"
           }
         ],
         "runs": []
@@ -2468,27 +2514,39 @@
         "pr": [
           {
             "number": 254,
-            "pending": true
+            "title": "cerberus-admin: Service Quotas grant for the E1 policy slot (root paste, nothing applied)",
+            "date": "2026-12-05",
+            "merge": "00d7187"
           },
           {
             "number": 256,
-            "pending": true
+            "title": "18.5 PR1: E1 customer root (customer-kelvora, ca-central-1), Terraform only, nothing applied",
+            "date": "2026-12-05",
+            "merge": "3587ef9"
           },
           {
             "number": 257,
-            "pending": true
+            "title": "18.5 PR2: cerberus-admin-e1 policy (Opus pass applied; ready for your review and root paste)",
+            "date": "2026-12-06",
+            "merge": "6fba2de"
           },
           {
             "number": 259,
-            "pending": true
+            "title": "CI: run the E1 customer-root checks and watch its paths",
+            "date": "2026-12-06",
+            "merge": "2b19865"
           },
           {
             "number": 266,
-            "pending": true
+            "title": "CI: run the E1 admin policy test in the customer-root job",
+            "date": "2026-12-06",
+            "merge": "6ccf47d"
           },
           {
             "number": 340,
-            "pending": true
+            "title": "18.6: residency sweep skips a region the account never enabled",
+            "date": "2026-12-15",
+            "merge": "a145479"
           }
         ],
         "runs": []
@@ -2506,23 +2564,33 @@
         "pr": [
           {
             "number": 264,
-            "pending": true
+            "title": "18.6 PR A: E1 dbt_rtr (silver, gold, reconciliation, data-quality tests), offline",
+            "date": "2026-12-06",
+            "merge": "af261f8"
           },
           {
             "number": 267,
-            "pending": true
+            "title": "18.6 PR B: E1 bronze Glue table, manifest-gated loader, owner-run upload/load/silver/gold targets (offline)",
+            "date": "2026-12-06",
+            "merge": "e0b5ee7"
           },
           {
             "number": 269,
-            "pending": true
+            "title": "18.6 PR C: E1 live data quality, reconciliation, residency check (offline, owner-run); injection-safe rtr targets",
+            "date": "2026-12-07",
+            "merge": "7049bb7"
           },
           {
             "number": 339,
-            "pending": true
+            "title": "18.6: fix rtr-silver test selection",
+            "date": "2026-12-15",
+            "merge": "9176d9f"
           },
           {
             "number": 340,
-            "pending": true
+            "title": "18.6: residency sweep skips a region the account never enabled",
+            "date": "2026-12-15",
+            "merge": "a145479"
           }
         ],
         "runs": []
@@ -2540,11 +2608,15 @@
         "pr": [
           {
             "number": 262,
-            "pending": true
+            "title": "18.7 PR1: rules scoring API for E1 (rules r1, handler, snapshot builder, counts-only eval, 64 tests)",
+            "date": "2026-12-06",
+            "merge": "3833e8f"
           },
           {
             "number": 268,
-            "pending": true
+            "title": "18.7 PR2: E1 fraud API k6 latency test (own SigV4), source_dir packaging, COLD_NONCE, O3 runbook (offline)",
+            "date": "2026-12-06",
+            "merge": "a1e26cc"
           }
         ],
         "runs": []
@@ -2562,31 +2634,45 @@
         "pr": [
           {
             "number": 263,
-            "pending": true
+            "title": "18.8 PR A: E1 triage agent offline core (Converse tool loop, citation validator, scorer, report, frozen-sample CI)",
+            "date": "2026-12-06",
+            "merge": "805ce16"
           },
           {
             "number": 270,
-            "pending": true
+            "title": "Hardening: mktemp traps for Spark scripts, fraud_latency input checks, rtr_load empty and non-integer manifests",
+            "date": "2026-12-07",
+            "merge": "f2d6dbf"
           },
           {
             "number": 271,
-            "pending": true
+            "title": "18.8 PR B: E1 triage tools, Athena reader, tool SQL, owner-run smoke target (offline)",
+            "date": "2026-12-07",
+            "merge": "895e584"
           },
           {
             "number": 272,
-            "pending": true
+            "title": "Leak follow-up: temp-file cleanup traps (token.sh credential file, exercise, launch_exercise, launch_destroy)",
+            "date": "2026-12-07",
+            "merge": "dc5e683"
           },
           {
             "number": 273,
-            "pending": true
+            "title": "agent.tf: S3 grants Athena may need on the results bucket (Opus security pass applied; unproven until the live smoke)",
+            "date": "2026-12-07",
+            "merge": "883214e"
           },
           {
             "number": 276,
-            "pending": true
+            "title": "18.8 PR C1: E1 prompt freeze machinery (FROZEN.json, freeze gate, dev run tools), offline",
+            "date": "2026-12-08",
+            "merge": "40738ca"
           },
           {
             "number": 277,
-            "pending": true
+            "title": "18.8 PR C step E: second model row (Ergo), December $3 ceiling, two-row report (offline)",
+            "date": "2026-12-08",
+            "merge": "345f729"
           }
         ],
         "runs": []
@@ -2645,7 +2731,9 @@
         "pr": [
           {
             "number": 278,
-            "pending": true
+            "title": "ADR 0035 (Accepted 2026-12-08): Cerberus Console v2, an invite-only agent chat panel, installable as a PWA",
+            "date": "2026-12-08",
+            "merge": "8870dae"
           }
         ],
         "runs": []
@@ -2663,15 +2751,21 @@
         "pr": [
           {
             "number": 280,
-            "pending": true
+            "title": "19.1a: run-explorer data builder (offline, public snapshot data)",
+            "date": "2026-12-08",
+            "merge": "1cab523"
           },
           {
             "number": 281,
-            "pending": true
+            "title": "19.1b PR1: Cerberus Console v0.1 shell and styles (public, read-only, no model)",
+            "date": "2026-12-08",
+            "merge": "f768afe"
           },
           {
             "number": 283,
-            "pending": true
+            "title": "19.1b PR2: Cerberus Console run explorer (scale runs, Launch Day, E1 windows)",
+            "date": "2026-12-08",
+            "merge": "4b17d23"
           },
           {
             "number": 288,
@@ -2754,11 +2848,15 @@
         "pr": [
           {
             "number": 282,
-            "pending": true
+            "title": "ADR 0036 (Proposed): Cerberus as one product, two packs and an Incident Replay Lab",
+            "date": "2026-12-08",
+            "merge": "9ac1f0b"
           },
           {
             "number": 284,
-            "pending": true
+            "title": "ADR 0036 Accepted: record acceptance evidence and amend ADR 0025, 0031, 0035",
+            "date": "2026-12-08",
+            "merge": "5d53f7e"
           }
         ],
         "runs": []
@@ -2778,7 +2876,9 @@
         "pr": [
           {
             "number": 286,
-            "pending": true
+            "title": "20.1: source pass and three scenario cards for the Incident Replay Lab",
+            "date": "2026-12-08",
+            "merge": "5cfffde"
           }
         ],
         "runs": []
@@ -2918,7 +3018,9 @@
         "pr": [
           {
             "number": 293,
-            "pending": true
+            "title": "ADR 0037 (Proposed): Cerberus Console as a local product app",
+            "date": "2026-12-10",
+            "merge": "3e4002a"
           }
         ],
         "runs": []
@@ -3078,7 +3180,9 @@
         "pr": [
           {
             "number": 308,
-            "pending": true
+            "title": "21.9c: report-only security workflow (CodeQL + pip-audit)",
+            "date": "2026-12-18",
+            "merge": "84a1d0f"
           },
           {
             "number": 312,
@@ -3102,7 +3206,9 @@
         "pr": [
           {
             "number": 308,
-            "pending": true
+            "title": "21.9c: report-only security workflow (CodeQL + pip-audit)",
+            "date": "2026-12-18",
+            "merge": "84a1d0f"
           },
           {
             "number": 310,
@@ -3218,15 +3324,21 @@
         "pr": [
           {
             "number": 335,
-            "pending": true
+            "title": "21.15 PR1: cancel names its turn, AWS view route, client-core text cleaner",
+            "date": "2026-12-14",
+            "merge": "ee324a2"
           },
           {
             "number": 336,
-            "pending": true
+            "title": "21.15 PR2: terminal client core (make tui)",
+            "date": "2026-12-14",
+            "merge": "12e3443"
           },
           {
             "number": 337,
-            "pending": true
+            "title": "21.15 PR3: slash menu, dialogs, sessions and AWS views in the terminal client",
+            "date": "2026-12-14",
+            "merge": "57179b0"
           }
         ],
         "runs": []
@@ -3295,15 +3407,21 @@
           },
           {
             "number": 351,
-            "pending": true
+            "title": "21.19 PR A: groundwork to retire the React app (hostile fixture generator, health flag, nav hides without /api/inv)",
+            "date": "2026-12-16",
+            "merge": "65e622e"
           },
           {
             "number": 352,
-            "pending": true
+            "title": "21.19 PR B: the container image builds the Solid client on a Bun stage, and the default frontend is web",
+            "date": "2026-12-16",
+            "merge": "e11ff7e"
           },
           {
             "number": 356,
-            "pending": true
+            "title": "ADR 0038 status: the owner accepts an image above 200 MB",
+            "date": "2026-12-17",
+            "merge": "047feb0"
           }
         ],
         "runs": []
@@ -3313,7 +3431,7 @@
     {
       "id": "21.20",
       "phase": 21,
-      "title": "Console parity with open-source coding-agent consoles, as our own code (ADR 0043, Proposed; plan in…",
+      "title": "Console parity with open-source coding-agent consoles, as our own code (ADR 0043, Accepted 2026-12-23; plan in…",
       "checked": false,
       "links": {
         "adr": [
@@ -3325,35 +3443,51 @@
         "pr": [
           {
             "number": 385,
-            "pending": true
+            "title": "console: session filter, title, --last and model in the status (21.20a)",
+            "date": "2026-12-20",
+            "merge": "d5c8cdc"
           },
           {
             "number": 387,
-            "pending": true
+            "title": "console: command palette on web, argument hints, /export stub (21.20b)",
+            "date": "2026-12-20",
+            "merge": "15c80eb"
           },
           {
             "number": 389,
-            "pending": true
+            "title": "21.20n-b: per-call latency sidecar for the triage run (before the E1 freeze)",
+            "date": "2026-12-20",
+            "merge": "f8ea220"
           },
           {
             "number": 392,
-            "pending": true
+            "title": "console: collapsible tool blocks with run time and /tools (21.20d)",
+            "date": "2026-12-20",
+            "merge": "ca09c82"
           },
           {
             "number": 393,
-            "pending": true
+            "title": "21.20c: local /export (masked text, no network) and /retry",
+            "date": "2026-12-20",
+            "merge": "ddd730e"
           },
           {
             "number": 398,
-            "pending": true
+            "title": "21.20e: config file, two themes, turns plural",
+            "date": "2026-12-20",
+            "merge": "5eee5d9"
           },
           {
             "number": 400,
-            "pending": true
+            "title": "21.20n slice 1: run timeline route and runTimeline",
+            "date": "2026-12-20",
+            "merge": "a90086b"
           },
           {
             "number": 401,
-            "pending": true
+            "title": "21.20n slice 2: run view in the terminal and web clients",
+            "date": "2026-12-20",
+            "merge": "8147079"
           }
         ],
         "runs": []
@@ -3744,8 +3878,8 @@
       "number": "0043",
       "file": "0043-console-feature-scope-clean-room.md",
       "title": "Console feature scope: OpenCode-class functions as our own code, then the Cerberus investigator",
-      "status": "Proposed",
-      "accepted": null,
+      "status": "Accepted",
+      "accepted": "2026-12-23",
       "plan": "docs/plans/2026-12-19-console-feature-scope.md",
       "legacy": false
     },
@@ -4037,6 +4171,18 @@
       "merge": "1d86c8e"
     },
     {
+      "number": 218,
+      "title": "9.4b: journey data for the three featured runs",
+      "date": "2026-12-02",
+      "merge": "ff395b2"
+    },
+    {
+      "number": 219,
+      "title": "9.4c: interactive landing page that follows a real batch",
+      "date": "2026-12-08",
+      "merge": "6c5a603"
+    },
+    {
       "number": 221,
       "title": "17.6c: launch run records (Run A, B–D, Run D verdict, 1M/100M exercises)",
       "date": "2026-11-28",
@@ -4095,6 +4241,372 @@
       "title": "18.1: ADR 0031, the FDE engagement program (Accepted 2026-11-30)",
       "date": "2026-11-30",
       "merge": "13bc654"
+    },
+    {
+      "number": 234,
+      "title": "14.3b-2: the cerberus-ops-agent role for Bedrock (disabled until the owner sets the profile)",
+      "date": "2026-12-05",
+      "merge": "12f52fc"
+    },
+    {
+      "number": 235,
+      "title": "14.3b-3: the capped live Bedrock sweep for the replay evaluation (dry run by default)",
+      "date": "2026-12-05",
+      "merge": "10a11d1"
+    },
+    {
+      "number": 237,
+      "title": "10.2: lineage L1, an offline extractor for Spark and dbt console-transport events (ADR 0021 Q3)",
+      "date": "2026-12-22",
+      "merge": "4eff9c4"
+    },
+    {
+      "number": 238,
+      "title": "9.4c-finish: demo-take row, queue-time wording, run-status label (stacks on #219)",
+      "date": "2026-12-08",
+      "merge": "ab758ff"
+    },
+    {
+      "number": 239,
+      "title": "10.2: lineage hook L2a, offline lineage_collect.sh and a fail-open call in exercise.sh (stacks on #237)",
+      "date": "2026-12-22",
+      "merge": "b896c2a"
+    },
+    {
+      "number": 240,
+      "title": "End of day 2026-12-02: 9.4, 10.2 lineage, 14.3, and the 17.9 Cost Explorer read",
+      "date": "2026-12-02",
+      "merge": "b3cf5f2"
+    },
+    {
+      "number": 241,
+      "title": "ADR 0033: Phase 17 (Launch Day) Well-Architected review, Proposed (stacks on #240)",
+      "date": "2026-12-02",
+      "merge": "b164589"
+    },
+    {
+      "number": 242,
+      "title": "17.7: the Launch Day results document, real extracts, and a pull that fits the row cap",
+      "date": "2026-12-02",
+      "merge": "08b0a12"
+    },
+    {
+      "number": 245,
+      "title": "ADR 0032: E1, RTR participant readiness for Kelvora Digital Bank (fictional), Proposed",
+      "date": "2026-12-04",
+      "merge": "34d1472"
+    },
+    {
+      "number": 246,
+      "title": "Bronze: expire non-current versions under the generated prefixes only (precondition for ADR 0032)",
+      "date": "2026-12-03",
+      "merge": "e216301"
+    },
+    {
+      "number": 250,
+      "title": "18.3: E1 discovery brief",
+      "date": "2026-12-05",
+      "merge": "087b417"
+    },
+    {
+      "number": 251,
+      "title": "18.4: rtr generator with sealed truth, baselines and recorded calibration",
+      "date": "2026-12-05",
+      "merge": "72e7a5f"
+    },
+    {
+      "number": 252,
+      "title": "ADR 0032 amendment (Accepted): uetr, settlement date, purpose code in the rtr payload",
+      "date": "2026-12-05",
+      "merge": "df2d3c4"
+    },
+    {
+      "number": 253,
+      "title": "rtr generator v3: three payload keys, crash-safe truth write, ingested_at lag",
+      "date": "2026-12-05",
+      "merge": "5731deb"
+    },
+    {
+      "number": 254,
+      "title": "cerberus-admin: Service Quotas grant for the E1 policy slot (root paste, nothing applied)",
+      "date": "2026-12-05",
+      "merge": "00d7187"
+    },
+    {
+      "number": 255,
+      "title": "rtr pass 5: pre-registration (participant skew, weekend dip), plan only",
+      "date": "2026-12-05",
+      "merge": "fed133a"
+    },
+    {
+      "number": 256,
+      "title": "18.5 PR1: E1 customer root (customer-kelvora, ca-central-1), Terraform only, nothing applied",
+      "date": "2026-12-05",
+      "merge": "3587ef9"
+    },
+    {
+      "number": 257,
+      "title": "18.5 PR2: cerberus-admin-e1 policy (Opus pass applied; ready for your review and root paste)",
+      "date": "2026-12-06",
+      "merge": "6fba2de"
+    },
+    {
+      "number": 259,
+      "title": "CI: run the E1 customer-root checks and watch its paths",
+      "date": "2026-12-06",
+      "merge": "2b19865"
+    },
+    {
+      "number": 260,
+      "title": "10.2 L2b: remove OPENLINEAGE_URL from the orchestration runner task definitions",
+      "date": "2026-12-07",
+      "merge": "cf6af77"
+    },
+    {
+      "number": 261,
+      "title": "rtr generator v4 (pass 5): participant skew and weekend dip, pre-registered; pass 4 and pass 5 both published",
+      "date": "2026-12-06",
+      "merge": "e8af6c1"
+    },
+    {
+      "number": 262,
+      "title": "18.7 PR1: rules scoring API for E1 (rules r1, handler, snapshot builder, counts-only eval, 64 tests)",
+      "date": "2026-12-06",
+      "merge": "3833e8f"
+    },
+    {
+      "number": 263,
+      "title": "18.8 PR A: E1 triage agent offline core (Converse tool loop, citation validator, scorer, report, frozen-sample CI)",
+      "date": "2026-12-06",
+      "merge": "805ce16"
+    },
+    {
+      "number": 264,
+      "title": "18.6 PR A: E1 dbt_rtr (silver, gold, reconciliation, data-quality tests), offline",
+      "date": "2026-12-06",
+      "merge": "af261f8"
+    },
+    {
+      "number": 266,
+      "title": "CI: run the E1 admin policy test in the customer-root job",
+      "date": "2026-12-06",
+      "merge": "6ccf47d"
+    },
+    {
+      "number": 267,
+      "title": "18.6 PR B: E1 bronze Glue table, manifest-gated loader, owner-run upload/load/silver/gold targets (offline)",
+      "date": "2026-12-06",
+      "merge": "e0b5ee7"
+    },
+    {
+      "number": 268,
+      "title": "18.7 PR2: E1 fraud API k6 latency test (own SigV4), source_dir packaging, COLD_NONCE, O3 runbook (offline)",
+      "date": "2026-12-06",
+      "merge": "a1e26cc"
+    },
+    {
+      "number": 269,
+      "title": "18.6 PR C: E1 live data quality, reconciliation, residency check (offline, owner-run); injection-safe rtr targets",
+      "date": "2026-12-07",
+      "merge": "7049bb7"
+    },
+    {
+      "number": 270,
+      "title": "Hardening: mktemp traps for Spark scripts, fraud_latency input checks, rtr_load empty and non-integer manifests",
+      "date": "2026-12-07",
+      "merge": "f2d6dbf"
+    },
+    {
+      "number": 271,
+      "title": "18.8 PR B: E1 triage tools, Athena reader, tool SQL, owner-run smoke target (offline)",
+      "date": "2026-12-07",
+      "merge": "895e584"
+    },
+    {
+      "number": 272,
+      "title": "Leak follow-up: temp-file cleanup traps (token.sh credential file, exercise, launch_exercise, launch_destroy)",
+      "date": "2026-12-07",
+      "merge": "dc5e683"
+    },
+    {
+      "number": 273,
+      "title": "agent.tf: S3 grants Athena may need on the results bucket (Opus security pass applied; unproven until the live smoke)",
+      "date": "2026-12-07",
+      "merge": "883214e"
+    },
+    {
+      "number": 274,
+      "title": "ADR 0032 amendment 2 (Accepted 2026-12-07): pre-registered second model row (Amazon Ergo)",
+      "date": "2026-12-08",
+      "merge": "626bb96"
+    },
+    {
+      "number": 275,
+      "title": "CI apply role: allow ecs:DeregisterTaskDefinition (region-limited); Opus security pass applied",
+      "date": "2026-12-07",
+      "merge": "f502c67"
+    },
+    {
+      "number": 276,
+      "title": "18.8 PR C1: E1 prompt freeze machinery (FROZEN.json, freeze gate, dev run tools), offline",
+      "date": "2026-12-08",
+      "merge": "40738ca"
+    },
+    {
+      "number": 277,
+      "title": "18.8 PR C step E: second model row (Ergo), December $3 ceiling, two-row report (offline)",
+      "date": "2026-12-08",
+      "merge": "345f729"
+    },
+    {
+      "number": 278,
+      "title": "ADR 0035 (Accepted 2026-12-08): Cerberus Console v2, an invite-only agent chat panel, installable as a PWA",
+      "date": "2026-12-08",
+      "merge": "8870dae"
+    },
+    {
+      "number": 280,
+      "title": "19.1a: run-explorer data builder (offline, public snapshot data)",
+      "date": "2026-12-08",
+      "merge": "1cab523"
+    },
+    {
+      "number": 281,
+      "title": "19.1b PR1: Cerberus Console v0.1 shell and styles (public, read-only, no model)",
+      "date": "2026-12-08",
+      "merge": "f768afe"
+    },
+    {
+      "number": 282,
+      "title": "ADR 0036 (Proposed): Cerberus as one product, two packs and an Incident Replay Lab",
+      "date": "2026-12-08",
+      "merge": "9ac1f0b"
+    },
+    {
+      "number": 283,
+      "title": "19.1b PR2: Cerberus Console run explorer (scale runs, Launch Day, E1 windows)",
+      "date": "2026-12-08",
+      "merge": "4b17d23"
+    },
+    {
+      "number": 284,
+      "title": "ADR 0036 Accepted: record acceptance evidence and amend ADR 0025, 0031, 0035",
+      "date": "2026-12-08",
+      "merge": "5d53f7e"
+    },
+    {
+      "number": 286,
+      "title": "20.1: source pass and three scenario cards for the Incident Replay Lab",
+      "date": "2026-12-08",
+      "merge": "5cfffde"
+    },
+    {
+      "number": 293,
+      "title": "ADR 0037 (Proposed): Cerberus Console as a local product app",
+      "date": "2026-12-10",
+      "merge": "3e4002a"
+    },
+    {
+      "number": 308,
+      "title": "21.9c: report-only security workflow (CodeQL + pip-audit)",
+      "date": "2026-12-18",
+      "merge": "84a1d0f"
+    },
+    {
+      "number": 335,
+      "title": "21.15 PR1: cancel names its turn, AWS view route, client-core text cleaner",
+      "date": "2026-12-14",
+      "merge": "ee324a2"
+    },
+    {
+      "number": 336,
+      "title": "21.15 PR2: terminal client core (make tui)",
+      "date": "2026-12-14",
+      "merge": "12e3443"
+    },
+    {
+      "number": 337,
+      "title": "21.15 PR3: slash menu, dialogs, sessions and AWS views in the terminal client",
+      "date": "2026-12-14",
+      "merge": "57179b0"
+    },
+    {
+      "number": 339,
+      "title": "18.6: fix rtr-silver test selection",
+      "date": "2026-12-15",
+      "merge": "9176d9f"
+    },
+    {
+      "number": 340,
+      "title": "18.6: residency sweep skips a region the account never enabled",
+      "date": "2026-12-15",
+      "merge": "a145479"
+    },
+    {
+      "number": 351,
+      "title": "21.19 PR A: groundwork to retire the React app (hostile fixture generator, health flag, nav hides without /api/inv)",
+      "date": "2026-12-16",
+      "merge": "65e622e"
+    },
+    {
+      "number": 352,
+      "title": "21.19 PR B: the container image builds the Solid client on a Bun stage, and the default frontend is web",
+      "date": "2026-12-16",
+      "merge": "e11ff7e"
+    },
+    {
+      "number": 356,
+      "title": "ADR 0038 status: the owner accepts an image above 200 MB",
+      "date": "2026-12-17",
+      "merge": "047feb0"
+    },
+    {
+      "number": 385,
+      "title": "console: session filter, title, --last and model in the status (21.20a)",
+      "date": "2026-12-20",
+      "merge": "d5c8cdc"
+    },
+    {
+      "number": 387,
+      "title": "console: command palette on web, argument hints, /export stub (21.20b)",
+      "date": "2026-12-20",
+      "merge": "15c80eb"
+    },
+    {
+      "number": 389,
+      "title": "21.20n-b: per-call latency sidecar for the triage run (before the E1 freeze)",
+      "date": "2026-12-20",
+      "merge": "f8ea220"
+    },
+    {
+      "number": 392,
+      "title": "console: collapsible tool blocks with run time and /tools (21.20d)",
+      "date": "2026-12-20",
+      "merge": "ca09c82"
+    },
+    {
+      "number": 393,
+      "title": "21.20c: local /export (masked text, no network) and /retry",
+      "date": "2026-12-20",
+      "merge": "ddd730e"
+    },
+    {
+      "number": 398,
+      "title": "21.20e: config file, two themes, turns plural",
+      "date": "2026-12-20",
+      "merge": "5eee5d9"
+    },
+    {
+      "number": 400,
+      "title": "21.20n slice 1: run timeline route and runTimeline",
+      "date": "2026-12-20",
+      "merge": "a90086b"
+    },
+    {
+      "number": 401,
+      "title": "21.20n slice 2: run view in the terminal and web clients",
+      "date": "2026-12-20",
+      "merge": "8147079"
     }
   ]
 }

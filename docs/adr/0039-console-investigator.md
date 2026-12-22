@@ -21,7 +21,7 @@ Amended by [ADR 0041](0041-console-terminal-client.md) (Accepted, 2026-12-13): D
 
 Amended by [ADR 0032](0032-e1-rtr-participant-readiness.md) amendment (Accepted, 2026-12-19): the Bedrock adapter reads its Region from config, default `us-east-1` until Canada access is confirmed. The Decision text is unchanged.
 
-ADR 0043 (Proposed, 2026-12-19) sets the console feature scope; Decisions 1 and 4 are unchanged.
+ADR 0043 (Proposed 2026-12-19, Accepted 2026-12-23) sets the console feature scope; Decisions 1 and 4 are unchanged.
 
 Note (2026-12-14): the owner asked for four routes beyond the four of Decision 2 (list
 sessions, read history, cancel a turn, delete a session) and for a `context` event with

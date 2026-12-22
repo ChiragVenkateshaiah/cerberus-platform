@@ -1,6 +1,7 @@
 # Console and OpenCode parity: gap analysis and steps (21.20)
 
 Date: 2026-12-19. Status: plan, for owner decision. No code in this PR.
+2026-12-23: ADR 0043 was accepted on 2026-12-23 (owner: "Accept ADR 0043 and build 21.20g first"). 21.20g is next.
 
 ## 1. Question and short answer
 
