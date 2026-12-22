@@ -231,6 +231,26 @@ collector layout, `events/received_date=YYYY-MM-DD/<epoch_ms>-<ns>-<job>-<eventT
 - Fixtures are `.txt` (the repo ignores `*.log`) and use the placeholder
   account `123456789012`, which the account-number scan allows.
 
+### Hook (L2a)
+
+`orchestration/lineage_collect.sh --execution NAME` runs the extractor on a
+run's saved Spark driver logs (`--spark-dir`, the `*.log` files) and a dbt
+CloudWatch text file (`--dbt-log`, or `--fetch-dbt --start-time ISO`, a
+read-only fetch of log group `/ecs/cerberus-orchestration-dbt`). It is a dry
+run by default: it prints the object keys and a count. With `--send` (and a
+bucket from `--bucket` or `LINEAGE_BUCKET`) it uploads exactly the extractor's
+files with `aws s3 cp --profile cerberus-admin`. The bucket is shown shortened,
+never in full. Exit codes follow the extractor (1: nothing is uploaded).
+`exercise.sh` calls it after `capture_spark_logs` and before the metric
+collection, through a fail-open `lineage_collect()` (skip it with
+`--no-lineage`; it skips with a log line when no bucket is found), so it never
+blocks the destroy trap. Tests: `orchestration/test_lineage_collect.py`.
+
+Still open: L2b (remove `OPENLINEAGE_URL` from the task definitions in
+`dev-standing`) and the live check (10.6). Owner steps before the live check:
+run `simulate-principal-policy` on `cerberus-admin` for `logs:FilterLogEvents`,
+`s3:PutObject` and `s3:ListBucket`, and paste any missing grant.
+
 UNVERIFIED: the console line shapes of the Spark listener and `dbt-ol`, and the
 CloudWatch prefix. The extractor takes the first `{` on a line to tolerate
 prefix variants. The fixtures re-wrap the four render samples as log lines.

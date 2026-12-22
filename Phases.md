@@ -250,13 +250,13 @@ _Parked under ADR 0031 (Accepted 2026-11-30): 9.6 and 9.7. 9.6 returns before an
         The exercise preflight now simulates `aps:RemoteWrite` on a
         workspace ARN (#211, 2026-11-27). L1 is still open.
       - L1 (the offline extractor, #237) and L2a (the offline hook,
-        `orchestration/lineage_collect.sh`, #239) are built and stay open as
-        parked PRs, stacked in that order. L2b (`OPENLINEAGE_URL` out of the
-        task definitions) is done: #260 merged and was applied locally on
-        2026-12-07 (dbt task definition revision 3, transform revision 4;
-        verified read-only). The CI apply role got `ecs:DeregisterTaskDefinition`
-        in #275, so a CI apply now works for task definition changes. The live
-        lineage check (10.6) is not built.
+        `orchestration/lineage_collect.sh`, #239) are merged (2026-12-22, owner
+        decision). L2b (`OPENLINEAGE_URL` out of the task definitions) is done:
+        #260 merged and was applied locally on 2026-12-07 (dbt task definition
+        revision 3, transform revision 4; verified read-only). The CI apply role
+        got `ecs:DeregisterTaskDefinition` in #275, so a CI apply now works for
+        task definition changes. The live lineage check (10.6) is not run: the
+        next real `make exercise` is the check (`--no-lineage` skips the hook).
 - [ ] 10.3 Grafana pipeline-status dashboard, provisioned as code, with a
       reserved "AI review" panel (tag `cerberus-ai`)
       - 10.3a built 2026-11-20 (dashboard JSON and static checks).
