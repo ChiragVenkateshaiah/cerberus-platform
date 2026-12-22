@@ -32,6 +32,7 @@ const CODE_TEXT: Record<ErrorCode, string> = {
   not_found: "The session was not found.",
   method_not_allowed: "That method is not allowed.",
   busy: "A turn or a stream is already running.",
+  bad_ref: "An evidence reference could not be resolved. Nothing was sent.",
   not_running: "No turn is running.",
   session_ended: "This session has used all of its model calls.",
   session_limit: "There are too many sessions.",
@@ -181,7 +182,8 @@ export function createConsoleSession(options: SessionOptions): ConsoleSession {
       const turn = await api.createTurn(sessionId, text, model);
       accepted = true;
       activeTurn = { sessionId, turn: turn.turn };
-      store.dispatch({ type: "turn/submitted", turn: turn.turn, text, sessionId });
+      // The refs the server accepted with the turn (card 21.20f). A turn with no refs sends none.
+      store.dispatch({ type: "turn/submitted", turn: turn.turn, text, sessionId, refs: turn.refs });
       onAccept?.();
       mayRun = await follow(sessionId, turn.turn);
     } catch (error) {

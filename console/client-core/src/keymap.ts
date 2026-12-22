@@ -144,7 +144,22 @@ export function keymapLines(keys: Keymap): string[] {
   return KEY_ACTIONS.map((action) => `${chordText(keys[action])}  ${KEY_ACTION_TEXT[action]}`);
 }
 
-/** One short line for a footer: "Ctrl+K palette, Ctrl+O sessions, ...". */
+/** The short name of each action in the footer line. Plain words, never the action id. */
+const KEY_ACTION_NAME: Readonly<Record<KeyAction, string>> = {
+  palette: "palette",
+  sessions: "sessions",
+  new: "new",
+  cancel: "cancel",
+  export: "export",
+  retry: "retry",
+  help: "help",
+  tabNew: "new tab",
+  tabClose: "close tab",
+  tabNext: "next tab",
+  tabPrev: "previous tab",
+};
+
+/** One short line for a footer: "Ctrl+K palette, Ctrl+O sessions, Alt+T new tab, ...". */
 export function keymapSummary(keys: Keymap): string {
-  return KEY_ACTIONS.map((action) => `${chordText(keys[action])} ${action}`).join(", ");
+  return KEY_ACTIONS.map((action) => `${chordText(keys[action])} ${KEY_ACTION_NAME[action]}`).join(", ");
 }

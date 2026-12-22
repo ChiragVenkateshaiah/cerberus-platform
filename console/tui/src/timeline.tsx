@@ -5,7 +5,7 @@
 import { createMemo, For, Show } from "solid-js";
 import type { JSX } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { MAX_MESSAGE_BYTES, toolHeader, toolPairs, type TimelineEntry } from "console-client-core";
+import { LINE_CHARS, MAX_MESSAGE_BYTES, refChipText, toolHeader, toolPairs, type ShownRef, type TimelineEntry } from "console-client-core";
 import { SafeText } from "./safe";
 import { ACCENT, DIM, ERROR, TEXT } from "./colors";
 
@@ -28,6 +28,19 @@ function Barred(props: { children: JSX.Element }) {
   return (
     <box flexDirection="column" border={["left"]} borderColor={ACCENT} paddingLeft={1}>
       {props.children}
+    </box>
+  );
+}
+
+/** One evidence ref of a user turn: a chip, then the line the server resolved. Both are text (card 21.20f). */
+function RefLine(props: { shown: ShownRef }) {
+  const chip = () => refChipText(props.shown.ref);
+  return (
+    <box flexDirection="column">
+      <Show when={chip() !== null}>
+        <SafeText value={chip() ?? ""} fg={ACCENT} maxLines={1} />
+      </Show>
+      <SafeText value={props.shown.line} fg={DIM} maxLines={1} maxChars={LINE_CHARS} />
     </box>
   );
 }
@@ -68,6 +81,7 @@ function Block(props: { entry: TimelineEntry; result?: () => TimelineEntry | und
         <Barred>
           <SafeText value="You" fg={DIM} />
           <SafeText value={e.text} fg={TEXT} maxChars={MAX_MESSAGE_BYTES} />
+          <For each={e.refs ?? []}>{(shown) => <RefLine shown={shown} />}</For>
         </Barred>
       );
     case "tool_call":
@@ -77,6 +91,7 @@ function Block(props: { entry: TimelineEntry; result?: () => TimelineEntry | und
     case "started":
       return <SafeText value={`turn ${e.turn} started on ${e.text}`} fg={DIM} />;
     case "context":
+    case "compaction":
       return <SafeText value={e.text} fg={DIM} />;
     case "answer":
       return <SafeText value={e.text} fg={TEXT} maxChars={MAX_ANSWER_CHARS} maxLines={ANSWER_LINES} />;

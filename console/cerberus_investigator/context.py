@@ -16,6 +16,8 @@ Token counts are estimates. CHARS_PER_TOKEN is an assumption (ADR 0039, U), not 
 import json
 import math
 
+from cerberus_console import sanitize
+from cerberus_investigator import refs
 from cerberus_live_check.redact import redact
 
 CHARS_PER_TOKEN = 2.5  # assumed (ADR 0039 U); a returned usage count replaces it in step 21.11f
@@ -60,6 +62,35 @@ def wrap(call_id: str, text: str) -> str:
     return f"{OPEN}{call_id}>>\n{text}\n{CLOSE}"
 
 
+def ref_line(line) -> str:
+    """A stored ref line, read again at render time: cleaned, masked, escaped and cut (21.20f).
+
+    The session file may be planted, so the server's own check is not trusted here.
+    """
+    text = line if isinstance(line, str) else ""
+    clean = mask(sanitize.clean_str(text, cap=len(text) * 2 + 8))
+    return escape(clean)[: refs.LINE_CHARS]
+
+
+def _with_refs(text: str, turn, evidence) -> str:
+    """The user text, then one `ref` block per stored line. Only this function makes those blocks.
+
+    A block id is `r{turn}-{i}`: the turn of the user message and the 1-based index. It differs
+    from a tool call id (`c{turn}-{n}`). The blocks are added after `_defuse`, so no text of the
+    user can forge one.
+    """
+    lines = (
+        [r.get("line") for r in evidence if isinstance(r, dict)]
+        if isinstance(evidence, list)
+        else []
+    )
+    turn = turn if type(turn) is int else 0  # a damaged turn field gives a fixed id part
+    blocks = [
+        wrap(f"r{turn}-{i}", ref_line(line)) for i, line in enumerate(lines[: refs.MAX_REFS], 1)
+    ]
+    return "\n".join([text, *blocks]) if blocks else text
+
+
 def size(system: str, messages: list[dict], tools: list[dict] = ()) -> int:
     """Estimated input tokens of one model call: system prompt, tool schemas and messages."""
     return tokens(system + json.dumps([list(tools), messages], ensure_ascii=True))
@@ -70,8 +101,13 @@ def _render(messages: list[dict]) -> list[dict]:
     for m in messages:
         text = mask(m.get("text", "")) if "text" in m else None
         if text is not None:
-            text = wrap(m.get("id", ""), text) if m.get("role") == "tool" else _defuse(text)
-            m = {**m, "text": text}
+            if m.get("role") == "tool":
+                text = wrap(m.get("id", ""), text)
+            else:
+                text = _defuse(text)
+                if m.get("role") == "user":
+                    text = _with_refs(text, m.get("turn"), m.get("refs"))
+            m = {k: v for k, v in {**m, "text": text}.items() if k not in ("refs", "turn")}
         if m.get("tool_calls"):
             calls = [
                 {**c, "arguments": {_defuse(k): _defuse(v) for k, v in c["arguments"].items()}}
@@ -85,7 +121,14 @@ def _render(messages: list[dict]) -> list[dict]:
 def fit(
     system: str, messages: list[dict], current_ids: set[str], tools: list[dict] = ()
 ) -> list[dict]:
-    """The model input: masked, wrapped and compacted to INPUT_TOKENS, or ContextLimit.
+    """The model input: masked, wrapped and compacted to INPUT_TOKENS, or ContextLimit."""
+    return fit_counted(system, messages, current_ids, tools)[0]
+
+
+def fit_counted(
+    system: str, messages: list[dict], current_ids: set[str], tools: list[dict] = ()
+) -> tuple[list[dict], int]:
+    """As `fit`, and the number of outputs dropped to fit (0 when nothing was compacted).
 
     `messages` come from `loop.history`. `current_ids` are the ids of this turn's tool outputs.
     Compaction replaces the oldest outputs of finished turns with DROPPED, one at a time, and
@@ -94,11 +137,13 @@ def fit(
     msgs = [dict(m) for m in messages]
     rendered = _render(msgs)
     if size(system, rendered, tools) <= INPUT_TOKENS:
-        return rendered
+        return rendered, 0
+    dropped = 0
     for m in msgs:
         if m.get("role") == "tool" and m.get("id") not in current_ids:
             m["text"] = DROPPED
+            dropped += 1
             rendered = _render(msgs)
             if size(system, rendered, tools) <= INPUT_TOKENS:
-                return rendered
+                return rendered, dropped
     raise ContextLimit

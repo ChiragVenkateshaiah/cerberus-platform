@@ -9,11 +9,14 @@
 // was added (its player, library and recorded-data layer). The build measured JS 65.5 KB and CSS 5.4 KB gzip; each is that size plus about 20 percent, rounded up to 0.5 KB.
 // On 2026-12-21 the JS budget was raised from 79 KB to 81 KB (owner decision). The run view, the keymap, the tab chords and the compare
 // panel were added since the last raise; the build measured JS 79.5 KB gzip with the compare panel. CSS stays at 6.5 KB (5.79 KB measured).
+// On 2026-12-21 the JS budget was raised again, from 81 KB to 84 KB (owner decision). The web tabs (80.82 KB) and the status meters
+// (79.86 KB) each fit 81 KB alone and together measured 81.1 KB; the evidence-refs menu is still to come. This is the third raise in a week, so the
+// 20 percent rule of the first budget is relaxed on purpose: the budget now guards against a large regression, not each feature. CSS stays at 6.5 KB.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 
-export const JS_BUDGET_BYTES = 82944; // 81 KB
+export const JS_BUDGET_BYTES = 86016; // 84 KB
 export const CSS_BUDGET_BYTES = 6656; // 6.5 KB
 
 /** True when a file under dist/ is part of the shipped app (not the policy script, not a probe page). */

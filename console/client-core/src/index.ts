@@ -36,6 +36,7 @@ export { MAX_BYTES, SseParser } from "./sse";
 export type { SseItem } from "./sse";
 export { conforms, violation } from "./validate";
 export type { Node } from "./node";
+export { callMeterText, compactionText, costMeterText, countOf, METER_CELLS, tokenMeterText } from "./meters";
 export { initialState, MAX_ERRORS, MAX_TIMELINE, reduce } from "./reducer";
 export type { Action, ConsoleState, ErrorEntry, Status, TimelineEntry, ToolEntry } from "./reducer";
 export { toolHeader, toolPairs, TOOL_NAME_CHARS } from "./tools";
@@ -57,3 +58,4 @@ export {
   type CompareArgs,
   type CompareResult,
 } from "./compare";
+export { CHIP_ID_CHARS, completeRef, LINE_CHARS, MAX_REF_ROWS, MAX_REFS, parseRefs, refAtCaret, refChipText, refRows, type CompletedRef, type ParsedRefs, type RefRow, type RefToken, type RunRef, type ShownRef } from "./refs";

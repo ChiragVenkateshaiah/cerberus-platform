@@ -26,8 +26,8 @@ test("the generator refuses an open object", () => {
   expect(() => render(doc)).toThrow(/additionalProperties: false/);
 });
 
-test("the event names are the six the OpenAPI file lists", () => {
-  expect([...EVENT_TYPES].sort()).toEqual(["context", "tool_call", "tool_result", "turn_done", "turn_failed", "turn_started"]);
+test("the event names are the seven the OpenAPI file lists", () => {
+  expect([...EVENT_TYPES].sort()).toEqual(["compaction", "context", "tool_call", "tool_result", "turn_done", "turn_failed", "turn_started"]);
 });
 
 test("the operation table has the ten routes, each with its method", () => {

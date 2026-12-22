@@ -97,12 +97,13 @@ def turns(records: list[dict]) -> int:
 def history(records: list[dict], current: int) -> list[dict]:
     """The messages for the model: finished turns and the current one. A failed turn is left out.
 
-    A record with `source` "live" (an AWS read, ADR 0041 D3) never reaches the model.
+    A record with `source` "live" (an AWS read, ADR 0041 D3) never reaches the model. Each message
+    keeps its `turn`; `context._render` removes it before the model call (the ref block ids use it).
     """
     done = {r.get("turn") for r in records if r.get("t") == "turn_done"} | {current}
     roles = {"user": "user", "assistant": "assistant", "tool_result": "tool"}
     return [
-        {**{k: v for k, v in r.items() if k not in ("t", "turn")}, "role": roles[r["t"]]}
+        {**{k: v for k, v in r.items() if k != "t"}, "role": roles[r["t"]]}
         for r in records
         if r.get("t") in roles and r.get("turn") in done and r.get("source") != "live"
     ]
@@ -127,7 +128,9 @@ def _run(store, session_id, turn, adapter, registry, emit, cancelled) -> dict:
             r.get("id") for r in records if r.get("t") == "tool_result" and r.get("turn") == turn
         }
         try:
-            model_input = context.fit(PROMPT, history(records, turn), current, tools)
+            model_input, dropped = context.fit_counted(
+                PROMPT, history(records, turn), current, tools
+            )
         except context.ContextLimit:
             return _failed("context_limit")
         if cancelled():
@@ -147,6 +150,9 @@ def _run(store, session_id, turn, adapter, registry, emit, cancelled) -> dict:
             },
         )
         calls_this_turn += 1
+        if dropped:
+            # Sent before the estimate: older outputs were dropped to fit this call (ADR 0039 D4).
+            emit({"type": "compaction", "dropped": dropped})
         emit(
             {
                 "type": "context",

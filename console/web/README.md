@@ -102,6 +102,22 @@ here, with the reason. The web has no DOM test library, so component tests are P
 - The web console uses the default keys only. It reads no settings file.
 - Ctrl+K (Cmd+K on Mac) opens the command palette. F1 shows the keys in the footer notice. Both work from the composer.
 - The other default chords (Ctrl+O, Ctrl+G, Ctrl+X, Ctrl+E, Ctrl+Y) are not bound on the web. The composer keeps its own keys, so Ctrl+X cuts text and Ctrl+Y redoes, and the browser find keys keep working.
+- The tab chords (Alt+T, Alt+W, Alt+N, Alt+P and Alt+1 to Alt+8) are bound. See Tabs below.
+
+## Tabs (21.20k, slice C)
+
+- Up to 8 tabs are open (`MAX_TABS`). A ninth open shows "Tab limit reached (8)". Each tab has its own store and session.
+- Up to 3 turns run at once over all tabs (`MAX_RUNNING`). A fourth send shows "Too many turns are running. Wait for one to end." and keeps the text in the composer.
+- The tab bar is a tablist. Left and Right move the focus along the tabs, and wrap. Home and End move it to the first and the last tab. Enter or Space shows a tab.
+- The close buttons sit in a group after the tab list. A button inside a tablist fails the axe check aria-required-children.
+- A background tab shows its status as text: [run], [err] or [done].
+- The chords are the web defaults only: Alt+T new tab, Alt+W close tab, Alt+N next tab, Alt+P previous tab, and Alt+1 to Alt+8 show tab 1 to tab 8. A chord needs Alt and no Ctrl or Meta. No chord works while a dialog or a panel is open. Alt+digit matches the digit key code.
+- The commands are /tab new, /tab close, /tab <n> and /tabs. /tabs moves the focus to the shown tab in the bar. It does not open a list, as the terminal client does.
+- Closing a running tab asks first. No is the default, and Escape is No. Yes cancels the turn and closes the tab. A tab that does not run closes at once.
+- Opening a stored session that a tab already holds selects that tab. Any other stored session opens in a new tab, so a turn that runs in another tab is not refused.
+- The view of the shown tab is made again on each switch. The text in the composer is not kept when the tab changes.
+- The tab set is made in `src/chat-state.ts` after Connect, because the API client exists only after Connect. `src/main.tsx` is unchanged.
+- The bundle is 80.82 KB gzip against the 81.0 KB budget. The budget is not raised.
 
 ## Command palette: Ctrl+K (21.20b)
 
@@ -117,6 +133,19 @@ here, with the reason. The web has no DOM test library, so component tests are P
 - The web console can no longer send a message that starts with `/`, also after leading spaces. The terminal client has the same rule.
 - The palette makes no request. The source scan and the Trusted Types rules hold for it.
 - CI tests Chromium only. Ctrl+K is not checked in Firefox or Safari, where the browser may use the shortcut first. The toolbar button is the fallback there.
+
+## Evidence refs: the `@` list (21.20f, web slice S4)
+
+- Typing `@` in the composer opens a list of sessions (`role="listbox"`, `aria-label="Sessions to reference"`). The textarea is `role="combobox"`: it keeps the focus, names the marked row in `aria-activedescendant`, and sets `aria-expanded` and `aria-controls` while the list shows rows. The list loads the sessions with the existing sessions call each time it opens. It shows up to 8 rows and filters as you type.
+- The list lists sessions only. The current session may be referenced. A `#n` step is typed by hand. `@finding:` is not supported.
+- Up, Down, Home and End move the mark and stop at both ends. Enter or Tab inserts `@run:<id> ` in place of the token and closes the list. A click on a row inserts it too. Shift+Tab moves the focus as usual.
+- Escape closes the list and keeps the draft and the focus. The first Escape never cancels a running turn, and it never clears the draft.
+- The loading, empty and failed states show fixed text: "Loading sessions.", "No session matches." and "The sessions could not be loaded.". The list is not shown while another layer is open, and it closes when the focus leaves the composer.
+- The server accepts the refs with the turn. The timeline shows each ref under the user text: a chip (`@run:<id8>` or `@run:<id8>#n`) and the resolved line, both as text.
+- A refused turn (422 `bad_ref`) keeps the draft and shows the fixed text "An evidence reference could not be resolved. Nothing was sent.".
+- Keys and texts: `src/refs-menu-logic.ts`; the list and the completion state: `src/refs-menu.tsx`; the parser and the completion helpers: `console/client-core/src/refs.ts`.
+- Tests: `e2e/refs.spec.ts` (the keys with live reads, Escape, click, chips, 422, no token in the URL or storage, the shown tab), and the hostile case in `e2e/hostile.spec.ts`.
+- Idea source: OpenCode `@` references (https://github.com/anomalyco/opencode). Ideas only; the code is ours (ADR 0043 D2).
 
 ## Compare view (21.20j, web slice D)
 

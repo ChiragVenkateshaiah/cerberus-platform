@@ -126,6 +126,23 @@ Owner: "Code is ours and ideas are ours." We take ideas, not code.
 - We may read OpenCode for behaviour, and use it to test ours: compare behaviour, never import
   its code.
 - Each step PR records "idea source" (the public docs page) and "our code" (our files).
+
+### Idea source (owner, 2026-12-21)
+
+The idea source for every console feature in this plan is OpenCode (GitHub repository
+`github.com/anomalyco/opencode` and its public documentation). It is the only repository the owner
+named as the reference for features. The code and the write-up stay ours. Owner direction, 2026-12-21:
+"add all the features it holds, then fine-tune it for the Cerberus Incident Investigator."
+
+- Each step PR names OpenCode as the idea source and states that the code is ours. The earlier PR bodies
+  that say "no outside project code" or "a public URL is still to be added" mean this source; this
+  section is the record.
+- "All the features" does not lift a gate. Functions that conflict with an accepted ADR (shell, file
+  edit or write, plugins and custom tools, client-side MCP, more than one provider, a rules file or user
+  agents, hosted share) stay behind the scope switch of ADR 0043 D3 and each needs its own decision record
+  (ADR 0043 D3 and D6). The model gate of ADR 0039 D8, as amended by ADR 0041 D6, also holds.
+- Order: build the ungated features (fake model, no spend), then fine-tune for the incident investigator
+  (the `cerberus` scope is the default).
 - Where a license does not allow reuse, ideas only, as above.
 
 ## 6. Proposed steps
@@ -140,16 +157,22 @@ need a real model and wait.
 | 21.20b (done) | Command palette on web (Ctrl+K), argument hints, `/export` stub. Done on lane-h-21-20b-palette: shared registry in client-core; Ctrl+K also from the composer; `/model <name>` inserted as `/model ` (owner defaults) | 2 | 4 | T W | none |
 | 21.20c (done) | Local `/export` (text, masked, no network); retry last turn. Done on lane-n-21-20c-export-retry: export reads the history route only; TUI file write under `~/.cerberus/exports` is in its own last commit (owner Q1 default, not yet answered); retry resends the last message, never a cut text | 10, 9 | 6 | S C T W | X masked text |
 | 21.20d (done) | Collapsible tool blocks with arguments and run time. Done on lane-m-21-20d-tool-blocks: one block per call with its result; a failed block opens and an ok block folds (owner default 2026-12-20); run time is the gap this client saw ("seen in 12 ms"), no server change; TUI has no block focus, so `/tools` opens or folds all blocks (no Tab) | 6 | 3 | T W | X text only |
-| 21.20e | Config file `~/.cerberus/console.json` and two themes (TUI and web) | 11, 12 | 8 | T W | X no token, no CSS from file |
-| 21.20f | Evidence refs `@run:<id>`: server resolves an id to one recorded aggregate row | 3 | 6 | S C T W | X aggregates, hostile text; Opus security pass |
+| 21.20e (done, #398) | Config file `~/.cerberus/console.json` and two themes (TUI and web). The web has `/theme` in memory only (a browser cannot read the home folder) | 11, 12 | 8 | T W | X no token, no CSS from file |
+| 21.20f (done 2026-12-21: S1 #424, S2 #428, S3 #429, S4 #430; the Opus security pass found no BLOCK and five cheap fixes, all applied and re-checked by Sonnet; hours about 6 h of 12) | Evidence refs `@run:<id>[#n]`: the server resolves an id to one recorded aggregate row (a fixed-template line from an allowlist, inside the untrusted-data wrapper); a bad ref refuses the turn (422 `bad_ref`); at most 3 distinct refs; the current session may be referenced; completion lists sessions and `#n` is typed by hand; `@finding:` waits until E1-Core ends. Slices: S1 server 3.5 h, S2 client-core 2.5 h, S3 terminal 3 h, S4 web 3 h. Restated by the owner on 2026-12-21 from 6 h to 12 h (stop at 18 h) | 3 | 12 | S C T W | X aggregates, hostile text; Opus security pass |
 | 21.20g | Generic ask-first for any live read | 7 | 3 | S C T W | X default No |
-| 21.20h | API doc and example client from `openapi.json` | 13 | 2 | S C | none |
-| 21.20i | Keymap file. Lane status 2026-12-20: built on its lane (owner report), not on main yet; the web uses the defaults and shows them in help | 11 | 4 | T W | X |
-| 21.20j | Run compare view (diff of two recorded runs) | 8 | 8 | S C W | none |
-| 21.20k | Tabs for several sessions | 14 | 8 | C T W | none |
+| 21.20h (done, #402) | API doc and example client from `openapi.json` | 13 | 2 | S C | none |
+| 21.20i (done, #404) | Keymap file. The terminal reads `keys` from `console.json`; the web uses the defaults (palette and help only; no other chords on the web) and shows them in help | 11 | 4 | T W | X |
+| 21.20j (done: A #407, B and C #412, D #416) | Run compare view (diff of two recorded runs): `/compare <id> [id]`, client only, aligned by index | 8 | 8 | S C W | none |
+| 21.20k (done: A #411, B #415, C #422) | Tabs for several sessions (8 tabs, 3 running turns on the fake model, confirm before closing a running tab) | 14 | 8 | C T W | none |
 | 21.20l | Prompt modes "triage" and "explain"; `/btw` | 5, 20 | 8 | S C T W | G: waits for 21.11f (the ADR 0039 D7 eval, which includes the E1 report); needs eval per mode |
 | 21.20m | House rules file (AGENTS.md style) | 15 | 10 | S | G: waits for its own ADR (ADR 0043 D6); Opus decision |
 | 21.20n (slice 1 done; slice 2 in review, #401) | Slice 1 done (merged in #400) on lane-v-21-20n-run-route: `GET /api/inv/sessions/{id}/run` (aggregates only, 400 bad id, 404 unknown, 100 steps cap), OpenAPI, client-core `runTimeline` with status and stop-reason filter. Web and TUI views are slice 2, in review as #401. Per-call latency is NOT done: the sidecar is keyed by E1 window id, not by session, and the plan keeps the answer record unchanged, so the run view shows `timed: false` (owner to decide). The recommended path, still open, is for the investigator to write duration_ms into its own session records (ADR 0039, note of 2026-12-20). Original card: Local run view: a read-only timeline of one recorded run or session (model call, tool call, tokens, cost, time per step, stop reason), a filter by status and stop reason, and per-call latency (added 2026-12-20, owner yes). Per-call latency is a sidecar `<answers dir>/latency/<window_id>.json`, written by agents/triage before the e1-prompt-freeze tag (ADR 0032 allows draft changes); the answer record is unchanged. The server reads the JSON files only. It never imports agents/triage or agents/agent_eval. | 6, 8 | 9 | S C T W | X masked local records only, no upload, no hosted service; latency is a sidecar file, not a change to the answer record |
+| 21.20o (done, #423) | Cost and context meters: tokens, model calls and model cost in the status line (read from the server, never computed in the client), and a visible marker when the context was compacted. Owner yes 2026-12-21 | OpenCode usage display | 4 | S C T W | none |
+| 21.20p (queued) | Saved prompt templates: a fixed local list of investigator prompts with arguments, run as `/<name>`. Data in `console.json`; no shell output and no file text | OpenCode custom commands | 8 | C T | X a template cannot inject shell or file text; a template list is data. Owner yes needed |
+| 21.20q (queued) | Headless `cerberus run "<question>" [--session <id>]` with text output, for scripts and the CI eval, against the same local server | OpenCode CLI run | 8 | C | X same token and read-only rules. Owner yes needed |
+| 21.20r (queued) | Session import: read a masked export file back as a read-only, replayable session | OpenCode session import | 6 | S C T W | X hostile-corpus cases; masked files only. Owner yes needed |
+| 21.20s (queued) | Read-only policy view: a table of each tool, its limits (3 calls a turn, 16 KiB) and whether it is allowed | OpenCode permissions page, read-only part | 4 | S C T W | none. Owner yes needed |
+| 21.20t (queued) | Leader key and which-key hints; external editor for a long message (4 KiB limit) | OpenCode keybinds and editor | 4 | T W | X the keymap rules of 21.20i. Owner yes needed |
 
 Totals: 21.20a to 21.20e are 26 h. 21.20f to 21.20k are 31 h. 21.20l and 21.20m are 18 h and wait for gates. 21.20n (about 9 h, fake model, no gate, no ADR: it reads records we already write, and the latency sidecar; the answer record is unchanged) was first slotted after 21.20c and before 21.20d, because 21.20d (collapsible tool blocks, 3 h) is its in-chat part and the E1 eval report wants the same view. In the event, 21.20d merged (#392) before 21.20n slice 1 (#400).
 Order inside a week still puts the E1 owner steps first (ADR 0039 D9).

@@ -120,12 +120,15 @@ function bounded(view: RunView): RunView {
 
 export interface CommandDeps {
   api: Api;
-  store: ConsoleStore;
-  session: ConsoleSession;
+  /** The shown tab's store and session, read at each use, so a tab switch reaches the next call (card 21.20k). */
+  store: () => ConsoleStore;
+  session: () => ConsoleSession;
 }
 
 export function createCommands(deps: CommandDeps) {
-  const { api, store, session } = deps;
+  const { api } = deps;
+  const store = () => deps.store();
+  const session = () => deps.session();
 
   /** The history request in progress. Each open or load takes a new id; a reply of an older id is dropped. */
   let historyRequest = 0;
@@ -135,16 +138,16 @@ export function createCommands(deps: CommandDeps) {
 
   /** Show a fixed text in the footer. */
   function notice(text: string): void {
-    store.dispatch({ type: "api/error", code: "command", text });
+    store().dispatch({ type: "api/error", code: "command", text });
   }
 
   function failed(error: unknown): void {
-    store.dispatch({ type: "api/error", ...failureOf(error) });
+    store().dispatch({ type: "api/error", ...failureOf(error) });
   }
 
   /** True when no turn runs. Otherwise the busy text is set and the caller stops. */
   function idleOrNotice(): boolean {
-    if (session.running) {
+    if (session().running) {
       notice(BUSY_TEXT);
       return false;
     }
@@ -160,7 +163,7 @@ export function createCommands(deps: CommandDeps) {
   async function loadModels(): Promise<void> {
     try {
       const list = await api.listModels();
-      store.dispatch({ type: "models/loaded", models: list.models });
+      store().dispatch({ type: "models/loaded", models: list.models });
     } catch (error) {
       failed(error);
     }
@@ -168,9 +171,9 @@ export function createCommands(deps: CommandDeps) {
 
   /** Set the model for the next session and the next turn. A turn already sent keeps its model. */
   function chooseModel(index: number): boolean {
-    const model = store.state.session.models[index];
+    const model = store().state.session.models[index];
     if (model === undefined) return false;
-    session.setModel(model.id);
+    session().setModel(model.id);
     return true;
   }
 
@@ -204,7 +207,7 @@ export function createCommands(deps: CommandDeps) {
 
   /** /compare <id> [id]: parse the argument, then fetch and compare. A bad argument gives its notice and no fetch. */
   async function compare(arg: string): Promise<CompareResult | null> {
-    const parsed = parseCompareArgs(`/compare ${arg}`, store.state.session.id);
+    const parsed = parseCompareArgs(`/compare ${arg}`, store().state.session.id);
     if (parsed.kind === "notice") {
       notice(parsed.text);
       return null;
@@ -216,7 +219,7 @@ export function createCommands(deps: CommandDeps) {
   async function loadSessions(): Promise<boolean> {
     try {
       const list = await api.listSessions();
-      store.dispatch({ type: "sessions/loaded", sessions: list.sessions });
+      store().dispatch({ type: "sessions/loaded", sessions: list.sessions });
       return true;
     } catch (error) {
       failed(error);
@@ -226,7 +229,7 @@ export function createCommands(deps: CommandDeps) {
 
   /** The run of the open session (card 21.20n). Returns the view, or null with the notice or failure shown. */
   async function loadRun(): Promise<RunView | null> {
-    const id = store.state.session.id;
+    const id = store().state.session.id;
     if (id === null) {
       notice(NO_RUN_TEXT);
       return null;
@@ -234,7 +237,7 @@ export function createCommands(deps: CommandDeps) {
     try {
       const view = await api.getRun(id);
       // A view of a session that is no longer open is dropped (N2).
-      return store.state.session.id === id ? view : null;
+      return store().state.session.id === id ? view : null;
     } catch (error) {
       failed(error);
       return null;
@@ -249,7 +252,7 @@ export function createCommands(deps: CommandDeps) {
     if (!idleOrNotice()) return false;
     const id = ++historyRequest;
     historyPendingNow = true;
-    store.dispatch({ type: "session/opened", id: summary.session_id, model: summary.model, turn: summary.turns });
+    store().dispatch({ type: "session/opened", id: summary.session_id, model: summary.model, turn: summary.turns });
     let page: HistoryPage;
     try {
       page = await api.getHistory(summary.session_id, { limit: PAGE_LIMIT });
@@ -263,14 +266,14 @@ export function createCommands(deps: CommandDeps) {
     if (id !== historyRequest) return false;
     historyPendingNow = false;
     // A page of a session that is no longer open is dropped.
-    if (store.state.session.id !== page.session_id) return false;
-    store.dispatch({ type: "history/loaded", page });
+    if (store().state.session.id !== page.session_id) return false;
+    store().dispatch({ type: "history/loaded", page });
     return true;
   }
 
   /** Load the next history page. The reducer keeps only the newest page. Returns true when it is shown. */
   async function loadMore(): Promise<boolean> {
-    const view = store.state.history;
+    const view = store().state.history;
     if (view === null) return false;
     const id = ++historyRequest;
     historyPendingNow = true;
@@ -289,8 +292,8 @@ export function createCommands(deps: CommandDeps) {
     }
     if (id !== historyRequest) return false;
     historyPendingNow = false;
-    if (store.state.session.id !== page.session_id) return false;
-    store.dispatch({ type: "history/loaded", page });
+    if (store().state.session.id !== page.session_id) return false;
+    store().dispatch({ type: "history/loaded", page });
     return true;
   }
 
@@ -303,7 +306,7 @@ export function createCommands(deps: CommandDeps) {
   function newSession(): boolean {
     if (!idleOrNotice()) return false;
     discardHistory();
-    store.dispatch({ type: "session/cleared" });
+    store().dispatch({ type: "session/cleared" });
     return true;
   }
 
@@ -313,7 +316,7 @@ export function createCommands(deps: CommandDeps) {
    */
   function startDelete(): string | null {
     if (!idleOrNotice()) return null;
-    const current = store.state.session.id;
+    const current = store().state.session.id;
     if (current === null) {
       notice(NO_SESSION_TEXT);
       return null;
@@ -328,10 +331,10 @@ export function createCommands(deps: CommandDeps) {
   async function confirmDelete(sessionId: string, yes: boolean): Promise<boolean> {
     if (yes !== true) return false;
     if (!idleOrNotice()) return false;
-    if (store.state.session.id !== sessionId) return false;
+    if (store().state.session.id !== sessionId) return false;
     try {
       await api.deleteSession(sessionId);
-      store.dispatch({ type: "session/deleted", id: sessionId });
+      store().dispatch({ type: "session/deleted", id: sessionId });
       return true;
     } catch (error) {
       failed(error);
@@ -383,7 +386,7 @@ export function createCommands(deps: CommandDeps) {
    */
   async function exportSession(): Promise<{ name: string; text: string } | null> {
     if (!idleOrNotice()) return null;
-    const sessionId = store.state.session.id;
+    const sessionId = store().state.session.id;
     if (sessionId === null) {
       notice(NO_SESSION_EXPORT_TEXT);
       return null;
@@ -391,10 +394,10 @@ export function createCommands(deps: CommandDeps) {
     try {
       const read = await fetchAllHistory(api, sessionId);
       // A session that is no longer open is not exported.
-      if (store.state.session.id !== sessionId) return null;
+      if (store().state.session.id !== sessionId) return null;
       const now = new Date();
-      const model = store.state.session.models.find((m) => m.id === read.model)?.label ?? read.model;
-      const built = exportText({ sessionId, model, turns: store.state.session.turn, now }, read.items, read.total);
+      const model = store().state.session.models.find((m) => m.id === read.model)?.label ?? read.model;
+      const built = exportText({ sessionId, model, turns: store().state.session.turn, now }, read.items, read.total);
       return { name: exportName(sessionId, now), text: built.text };
     } catch (error) {
       failed(error);
@@ -407,7 +410,7 @@ export function createCommands(deps: CommandDeps) {
    * the tail of its stored messages. A cut text is never sent. Refused while a turn runs or a read is pending.
    */
   async function retryLast(): Promise<void> {
-    if (session.running) {
+    if (session().running) {
       notice(BUSY_TEXT);
       return;
     }
@@ -415,12 +418,12 @@ export function createCommands(deps: CommandDeps) {
       notice(HISTORY_WAIT_TEXT);
       return;
     }
-    const sessionId = store.state.session.id;
+    const sessionId = store().state.session.id;
     if (sessionId === null) {
       notice(NO_RETRY_TEXT);
       return;
     }
-    let text = lastUserText(store.state.timeline);
+    let text = lastUserText(store().state.timeline);
     const fromHistory = text === null;
     if (text === null) {
       try {
@@ -429,7 +432,7 @@ export function createCommands(deps: CommandDeps) {
         failed(error);
         return;
       }
-      if (store.state.session.id !== sessionId) return;
+      if (store().state.session.id !== sessionId) return;
       if (text === null) {
         notice(NO_RETRY_TEXT);
         return;
@@ -439,13 +442,13 @@ export function createCommands(deps: CommandDeps) {
         return;
       }
     }
-    if (session.running) {
+    if (session().running) {
       notice(BUSY_TEXT);
       return;
     }
     // The stored text is the server's masked copy, so the user is told (the timeline text is the exact one).
     if (fromHistory) notice(SENT_STORED_TEXT);
-    await session.send(text);
+    await session().send(text);
   }
 
   return {
@@ -521,6 +524,10 @@ export interface SlashDeps {
   openCompare(arg: string): void;
   /** Show a built-in theme on this page only (card 21.20e). */
   setTheme(name: ThemeName): void;
+  /** The /tab command: new, close or a tab number, as the argument after the name (card 21.20k). */
+  tab(arg: string): void;
+  /** Move the focus to the shown tab in the tab bar (card 21.20k). */
+  openTabs(): void;
 }
 
 /** The notice of a command that needs a session and has none. */
@@ -603,6 +610,12 @@ export function runSlash(name: string, arg: string, deps: SlashDeps): void {
       return;
     case "retry":
       deps.retry();
+      return;
+    case "tab":
+      deps.tab(arg);
+      return;
+    case "tabs":
+      deps.openTabs();
       return;
     case "theme": {
       const theme = themeArgument(arg);

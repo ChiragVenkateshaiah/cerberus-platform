@@ -85,3 +85,26 @@ test("connect, send, see the scripted reply and the tool blocks, cancel, keyboar
   expect(await cspViolations(page)).toEqual([]);
   expect(problems).toEqual([]);
 });
+
+test("the status line shows the cost, call and token meters, and they move after a turn", async ({ page }) => {
+  const problems = watch(page);
+  await openConnect(page);
+  const token = readFileSync(TOKEN_FILE, "utf8").trim();
+  const input = page.getByLabel("Access token");
+  await input.fill(token);
+  await input.press("Enter");
+
+  const draft = page.getByLabel("Message", { exact: true });
+  await expect(page.getByText(BANNER)).toBeVisible();
+  // Before a turn: no estimate yet, so the token meter shows dashes, and the cost is the server's text.
+  await expect(page.getByText("- of - tokens (estimate)")).toBeVisible();
+  await expect(page.getByText("model calls 0 of 12")).toBeVisible();
+  await expect(page.getByText("model cost: none (fake model)")).toBeVisible();
+
+  await draft.pressSequentially("meters");
+  await draft.press("Enter");
+  // The scripted turn makes three model calls. The estimate is of the server's input, so only its shape is checked.
+  await expect(page.getByText("model calls 3 of 12")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/^\d+ of 12000 tokens \(estimate\) \[[#-]{10}\] \d+%/)).toBeVisible();
+  expect(problems).toEqual([]);
+});

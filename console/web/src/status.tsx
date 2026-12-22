@@ -1,7 +1,7 @@
 // The banner and the status bar (ADR 0040 D2). Every value is read from the store. The model label,
 // the eval status and the error text are server text, so they go through SafeText.
 import { Show } from "solid-js";
-import type { ConsoleState } from "console-client-core";
+import { callMeterText, costMeterText, tokenMeterText, type ConsoleState } from "console-client-core";
 import { SafeText } from "./safe";
 import { modelOf, showsFakeBanner } from "./model-of";
 
@@ -29,8 +29,9 @@ export function StatusBar(props: { state: ConsoleState }) {
         <SafeText value={`status: ${s().session.status}`} />
         <SafeText value={`model: ${label()}`} />
         <SafeText value={`eval_status: ${evalStatus()}`} />
-        <SafeText value={`${s().context.lastInputTokens ?? "-"} of ${s().context.limitTokens ?? "-"} tokens (estimate)`} />
-        <SafeText value={`model calls ${s().context.modelCalls} of ${MAX_MODEL_CALLS}`} />
+        <SafeText value={tokenMeterText(s().context.lastInputTokens, s().context.limitTokens)} />
+        <SafeText value={callMeterText(s().context.modelCalls, MAX_MODEL_CALLS)} />
+        <SafeText value={costMeterText(modelOf(s())?.cost)} />
       </div>
       <SafeText value={`error: ${lastError()}`} />
     </div>

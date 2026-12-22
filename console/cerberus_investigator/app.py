@@ -23,7 +23,7 @@ from cerberus_app import live as live_mode
 from cerberus_console import api as console_api
 from cerberus_console import config, sanitize
 from cerberus_console.sources import Sources
-from cerberus_investigator import loop, schema
+from cerberus_investigator import context, loop, refs, schema
 from cerberus_investigator import store as session_files
 from cerberus_investigator.adapter import FakeAdapter
 from cerberus_investigator.prompt import PROMPT_SHA256
@@ -69,6 +69,7 @@ _ERRORS = {
     "unauthorized": (401, _TEXT),
     "not_found": (404, "Not found."),
     "method_not_allowed": (405, "That method is not allowed."),
+    "bad_ref": (422, "An evidence reference could not be resolved. Nothing was sent."),
     "busy": (409, "A turn or a stream is already running."),
     "not_running": (409, "No turn is running."),
     "session_ended": (409, "This session has used all of its model calls."),
@@ -151,7 +152,12 @@ def _item(record: dict) -> dict:
     """One stored record as a history item. Text is masked again here (ADR 0039 D4)."""
     kind, turn = record.get("t"), record.get("turn")
     if kind == "user":
-        return {"kind": kind, "turn": turn, "text": _text(record.get("text"))}
+        return {
+            "kind": kind,
+            "turn": turn,
+            "text": _text(record.get("text")),
+            "refs": _shown_refs(record.get("refs")),
+        }
     if kind == "model_call":
         return {
             "kind": kind,
@@ -241,6 +247,73 @@ def _run_step(kind: str, turn, name: str, tokens_in: int) -> dict:
         "timed": False,
         "duration_ms": 0,
     }
+
+
+def _run_body(records: list[dict], busy: bool) -> tuple[dict, list[dict]]:
+    """The run view without its session id, and every step (not only the shown ones)."""
+    steps = _run_steps(records)
+    header = records[0]
+    body = {
+        "model": _run_name(header["model"], schema.MODEL_CHARS),
+        "created": int(header["created"]),
+        "busy": busy,
+        "turns": loop.turns(records),
+        "total": len(steps),
+        "truncated": len(steps) > schema.RUN_STEPS,
+        "cost": "none",
+        "steps": steps[: schema.RUN_STEPS],
+    }
+    return body, steps
+
+
+def run_view(records: list[dict], busy: bool) -> dict:
+    """The run view of one stored session (step 21.20n). `_run` and ref resolution both use it."""
+    return _run_body(records, busy)[0]
+
+
+def _ref_line(records: list[dict], ref_id: str, n: int | None) -> str | None:
+    """The fixed line of one ref (21.20f), or None when step `n` is not in the run view.
+
+    Only the allowlisted fields of `run_view` are read. The id part is the first 8 characters: a
+    run of 12 digits cannot fit there, so masking never changes it.
+    """
+    view, steps = _run_body(records, False)
+    short = ref_id[:8]
+    model = context.escape(view["model"])
+    if n is None:
+        ok = sum(1 for s in steps if s["status"] == "ok")
+        failed = sum(1 for s in steps if s["status"] == "failed")
+        not_run = sum(1 for s in steps if s["status"] == "not_run")
+        line = (
+            f"run {short}: {model} | {view['turns']} turns | {view['total']} steps | "
+            f"ok {ok}, failed {failed}, not_run {not_run}"
+        )
+    else:
+        if n > len(view["steps"]):
+            return None
+        step = view["steps"][n - 1]
+        name = context.escape(_run_name(step["name"]))
+        label = " ".join(part for part in (step["kind"], name) if part)
+        tail = step["stop_reason"]
+        if tail == "none":
+            tail = f"tokens in {step['tokens_in']}"
+        line = (
+            f"run {short} step {n} of {view['total']}: {label} | {step['status']} | "
+            f"turn {step['turn']} | {tail}"
+        )
+    return line[: refs.LINE_CHARS]
+
+
+def _shown_refs(value) -> list[dict]:
+    """The stored refs of a history item, read again: a damaged or old record shows no ref."""
+    if not isinstance(value, list):
+        return []
+    shown = []
+    for item in value[: refs.MAX_REFS]:
+        if isinstance(item, dict) and re.fullmatch(refs.LABEL, str(item.get("ref", ""))):
+            line = loop.bounded(str(item.get("line", "")), refs.LINE_CHARS)[0]
+            shown.append({"ref": str(item["ref"]), "line": line})
+    return shown
 
 
 def _wire(body: dict) -> bytes:
@@ -427,7 +500,7 @@ class Investigator:
 
     async def _models(self, scope, receive, send):
         a = self.adapter
-        models = [{"id": a.id, "label": a.label, "eval_status": a.eval_status}]
+        models = [{"id": a.id, "label": a.label, "eval_status": a.eval_status, "cost": a.cost}]
         await _send_json(send, 200, {"ok": True, "models": models})
 
     async def _create(self, scope, receive, send):
@@ -441,9 +514,33 @@ class Investigator:
                 raise Refuse("session_limit") from None
         await _send_json(send, 201, {"ok": True, "session_id": session_id, "model": model})
 
+    def _evidence(self, message: str) -> list[dict]:
+        """The refs of one message, each with its line frozen now (21.20f). Call without the lock.
+
+        Any ref that does not resolve refuses the whole message. Only the other sessions' files are
+        read, each distinct id once per call; nothing is written. `store.records` takes no lock, so
+        the event loop does not wait on a file read. Call this before the lock and the turn slot.
+        """
+        found = refs.find(message)
+        if len(found) > refs.MAX_REFS:
+            raise Refuse("bad_ref")
+        read = {}  # session id -> its records, or None: unknown, damaged, linked or oversize
+        evidence = []
+        for ref_id, n in found:
+            if ref_id not in read:
+                read[ref_id] = self.store.records(ref_id)
+            records = read[ref_id]
+            line = None if records is None else _ref_line(records, ref_id, n)
+            if line is None:
+                raise Refuse("bad_ref")
+            evidence.append({"ref": refs.label(ref_id, n), "line": line})
+        return evidence
+
     async def _turn(self, scope, receive, send, session_id):
         body = await self._body(scope, receive, schema.TurnRequest)
         model = self._model(body.model)
+        # Before the lock and the slot: a refused message holds nothing, writes nothing (21.20f D3).
+        evidence = self._evidence(body.message)
         with self._lock:
             state, records = self._state(session_id)
             if state.busy:
@@ -458,7 +555,9 @@ class Investigator:
             turn = loop.turns(records) + 1
             text = loop.bounded(body.message, loop.MAX_MESSAGE_BYTES)[0]
             try:
-                self.store.append(session_id, {"t": "user", "turn": turn, "text": text})
+                self.store.append(
+                    session_id, {"t": "user", "turn": turn, "text": text, "refs": evidence}
+                )
             except (OSError, StoreError):
                 if serial:
                     self._slot.release()
@@ -479,14 +578,15 @@ class Investigator:
             if serial:
                 self._slot.release()
             raise Refuse("unavailable") from None
-        await _send_json(send, 202, {"ok": True, "turn": turn})
+        await _send_json(send, 202, {"ok": True, "turn": turn, "refs": evidence})
 
     @staticmethod
     def _emit(state: _Session, turn: int, event: dict) -> None:
         """Add one event. Call with the lock held.
 
         seq is turn * 100 + position, so it keeps rising across a server restart (a turn has
-        at most twelve events: a start, four context counts, three tool pairs and an end).
+        at most sixteen events: a start, four model calls (each a compaction and a context count),
+        three tool pairs and an end).
         """
         seq = turn * 100 + len(state.events) + 1
         state.events.append({**event, "seq": seq, "turn": turn})
@@ -571,20 +671,7 @@ class Investigator:
         with self._lock:
             state, records = self._state(session_id)
             busy = state.busy
-        steps = _run_steps(records)
-        header = records[0]
-        body = {
-            "ok": True,
-            "session_id": session_id,
-            "model": _run_name(header["model"], schema.MODEL_CHARS),
-            "created": int(header["created"]),
-            "busy": busy,
-            "turns": loop.turns(records),
-            "total": len(steps),
-            "truncated": len(steps) > schema.RUN_STEPS,
-            "cost": "none",
-            "steps": steps[: schema.RUN_STEPS],
-        }
+        body = {"ok": True, "session_id": session_id, **run_view(records, busy)}
         await _send_json(send, 200, body)
 
     async def _cancel(self, scope, receive, send, session_id):

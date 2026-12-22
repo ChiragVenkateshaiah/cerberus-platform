@@ -70,6 +70,34 @@ test("Enter sends the typed text and clears the draft", async () => {
   }
 });
 
+test("the status line shows the token, call and cost meters, and a compaction line", async () => {
+  const { setup, store } = await mount(200, 40);
+  const sid = "b".repeat(32);
+  try {
+    store.dispatch({
+      type: "models/loaded",
+      models: [{ id: "fake", label: "Fake model", eval_status: "not-a-model", cost: "none (fake model)" }],
+    });
+    store.dispatch({ type: "session/created", id: sid, model: "fake" });
+    const events: StreamEvent[] = [
+      { type: "turn_started", turn: 1, seq: 101, model: "fake" },
+      { type: "compaction", turn: 1, seq: 102, dropped: 2 },
+      { type: "context", turn: 1, seq: 103, input_tokens: 812, limit_tokens: 12000, basis: "estimate" },
+      { type: "turn_done", turn: 1, seq: 104, text: "all done", model_calls: 1 },
+    ];
+    for (const event of events) {
+      store.dispatch({ type: "stream/event", event, sessionId: sid });
+    }
+    const frame = await frameOf(setup);
+    expect(frame).toContain("812 of 12000 tokens (estimate) [#---------] 7%");
+    expect(frame).toContain("model calls 1 of 12");
+    expect(frame).toContain("model cost: none (fake model)");
+    expect(frame).toContain("context compacted: 2 older outputs dropped");
+  } finally {
+    await setup.dispose();
+  }
+});
+
 test("events from the store render in the timeline", async () => {
   const { setup, store } = await mount(100, 40);
   try {

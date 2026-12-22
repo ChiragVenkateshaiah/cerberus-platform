@@ -13,6 +13,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.json_schema import models_json_schema
 
+from cerberus_investigator import refs
 from cerberus_investigator.loop import MAX_MESSAGE_BYTES
 
 TOKEN_HEADER = "X-Cerberus-Token"  # noqa: S105 - a header name, not a secret
@@ -22,6 +23,7 @@ PREVIEW_CHARS = 80  # the last message in the list
 RUN_STEPS = 100  # steps shown in one run view; `total` counts all of them (step 21.20n)
 RUN_NAME_CHARS = 40  # a tool name in a run step, as the tool block header shows it
 MODEL_CHARS = 64  # a model id in a run view; the same bound the request accepts
+COST_CHARS = 64  # the cost text a model list carries (Model.cost)
 
 
 class _Shape(BaseModel):
@@ -57,9 +59,19 @@ class SessionCreated(_Shape):
     model: str
 
 
+class EvidenceRef(_Shape):
+    """One evidence ref of a user message: its label and the line the server built (21.20f)."""
+
+    ref: str = Field(pattern=refs.LABEL, description="A session id, with `#n` for one step.")
+    line: str = Field(max_length=refs.LINE_CHARS, description="One line, masked and escaped.")
+
+
 class TurnAccepted(_Shape):
     ok: Literal[True]
     turn: int
+    refs: list[EvidenceRef] = Field(
+        default_factory=list, description="The refs sent; at most 3. Not required (additive)."
+    )
 
 
 class SessionSummary(_Shape):
@@ -89,6 +101,9 @@ class HistoryUser(_Shape):
     kind: Literal["user"]
     turn: int
     text: str
+    refs: list[EvidenceRef] = Field(
+        default_factory=list, description="The refs sent; at most 3. Not required (additive)."
+    )
 
 
 class HistoryModelCall(_Shape):
@@ -219,6 +234,14 @@ class Model(_Shape):
     id: str
     label: str
     eval_status: str
+    cost: str = Field(
+        default="",
+        max_length=COST_CHARS,
+        description=(
+            "The model cost as the adapter states it. Empty when no cost is stated. "
+            "No amount is computed here."
+        ),
+    )
 
 
 class ModelList(_Shape):
@@ -281,7 +304,22 @@ class ContextEvent(_Event):
     basis: Literal["estimate"]
 
 
-EVENTS = (TurnStarted, ContextEvent, ToolCallEvent, ToolResultEvent, TurnDone, TurnFailed)
+class CompactionEvent(_Event):
+    """Sent before a model call that drops older tool outputs to fit the input (ADR 0039 D4)."""
+
+    type: Literal["compaction"]
+    dropped: int = Field(description="Outputs of finished turns replaced by a marker. At least 1.")
+
+
+EVENTS = (
+    TurnStarted,
+    ContextEvent,
+    CompactionEvent,
+    ToolCallEvent,
+    ToolResultEvent,
+    TurnDone,
+    TurnFailed,
+)
 _REQUESTS = (SessionRequest, TurnRequest, EmptyRequest, CancelRequest)
 _ANSWERS = (
     SessionCreated,
@@ -381,7 +419,13 @@ def document() -> dict:
         "Send one message. The answer arrives on the event stream.",
         "202",
         _json(TurnAccepted, "Accepted."),
-        {**post, 404: "No session.", 409: "Turn running or session ended.", 503: "Not available."},
+        {
+            **post,
+            404: "No session.",
+            409: "Turn running or session ended.",
+            422: "An evidence reference could not be resolved. Nothing was sent.",
+            503: "Not available.",
+        },
         _ref(TurnRequest),
     )
     events = _operation(

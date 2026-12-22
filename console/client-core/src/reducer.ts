@@ -1,8 +1,10 @@
 // The event reducer: a pure function from (state, action) to the next state. It never mutates
 // its input. Model and tool text is data: it is stored as the server sent it and never parsed,
 // rendered as markup or run. The UI shows it as plain text.
-import type { HistoryPage, ModelList, SessionSummary, StreamEvent } from "./api-schema.gen";
+import type { EvidenceRef, HistoryPage, ModelList, SessionSummary, StreamEvent } from "./api-schema.gen";
 import { MAX_PAGE, MAX_SESSIONS } from "./api";
+import { compactionText } from "./meters";
+import { type ShownRef, shownRefs } from "./refs";
 import { clean } from "./sanitize";
 
 export type Status = "idle" | "running" | "done" | "failed";
@@ -21,7 +23,7 @@ export interface HistoryView {
 
 export interface TimelineEntry {
   key: string; // turn:seq, unique per event; a replayed event is not added twice
-  kind: "user" | "started" | "context" | "tool_call" | "tool_result" | "answer" | "failed";
+  kind: "user" | "started" | "context" | "compaction" | "tool_call" | "tool_result" | "answer" | "failed";
   turn: number;
   seq: number;
   text: string;
@@ -34,6 +36,8 @@ export interface TimelineEntry {
   startedAt?: number;
   /** On a tool_result: the gap in ms from the matching call as this client saw it, or undefined (no call seen). */
   ms?: number;
+  /** On a user entry: the evidence refs the server accepted with the turn, if any. Text only (card 21.20f). */
+  refs?: ShownRef[];
 }
 
 export interface ToolEntry {
@@ -87,7 +91,8 @@ export type Action =
   | { type: "session/created"; id: string; model: string }
   | { type: "session/opened"; id: string; model: string; turn: number }
   // The id of the session the turn was sent to. A turn of another session is dropped, as a stream event is.
-  | { type: "turn/submitted"; turn: number; text: string; sessionId?: string }
+  // The refs are those of the turn-accepted reply. They are optional: a turn with no refs has none.
+  | { type: "turn/submitted"; turn: number; text: string; sessionId?: string; refs?: readonly EvidenceRef[] }
   | { type: "session/cleared" }
   // Events carry no session id. Pass the id of the stream, so that a late event of an old
   // session is dropped and cannot take the place of a new event with the same seq.
@@ -103,6 +108,11 @@ export const MAX_TIMELINE = 1000;
 export const MAX_ERRORS = 100;
 /** The longest run time shown for a tool call, in ms. A longer gap is clamped to this value (card 21.20d). */
 export const MAX_TOOL_MS = 3_600_000;
+
+/** The refs of a history item as text, or no key when the item has no refs field. */
+function refsPatch(item: object): { refs?: ShownRef[] } {
+  return "refs" in item ? { refs: shownRefs((item as { refs?: unknown }).refs) } : {};
+}
 
 /** A clock reading, or undefined when the clock gives no finite number. */
 function clockValue(clock: () => number): number | undefined {
@@ -248,6 +258,12 @@ function applyEvent(state: ConsoleState, event: StreamEvent, clock: () => number
           limitTokens: event.limit_tokens,
         },
       };
+    case "compaction":
+      // The server dropped older outputs to fit this call. The marker is a line of the timeline only.
+      return {
+        ...state,
+        timeline: place(state.timeline, { ...base, kind: "compaction", text: compactionText(event.dropped) }),
+      };
     case "turn_failed": {
       const next: ConsoleState = {
         ...state,
@@ -290,7 +306,15 @@ export function reduce(state: ConsoleState, action: Action, clock: () => number 
       // The user's text is cleaned like the output sanitiser does. Its key is unique per turn, as for server events.
       const key = `${action.turn}:${action.turn * 100}`;
       if (state.timeline.some((entry) => entry.key === key)) return state;
-      const entry: TimelineEntry = { key, kind: "user", turn: action.turn, seq: action.turn * 100, text: clean(action.text) };
+      const refs = shownRefs(action.refs);
+      const entry: TimelineEntry = {
+        key,
+        kind: "user",
+        turn: action.turn,
+        seq: action.turn * 100,
+        text: clean(action.text),
+        ...(refs.length > 0 ? { refs } : {}),
+      };
       return { ...state, timeline: place(state.timeline, entry) };
     }
     case "session/cleared":
@@ -319,7 +343,10 @@ export function reduce(state: ConsoleState, action: Action, clock: () => number 
           sessionId: action.page.session_id,
           total: action.page.total,
           offset: action.page.offset,
-          items: action.page.items.slice(0, MAX_PAGE).map((item, i) => ({ ...item, key: `h${action.page.offset + i}` })),
+          // A history item keeps its refs as text, the same as a submitted turn (card 21.20f).
+          items: action.page.items
+            .slice(0, MAX_PAGE)
+            .map((item, i) => ({ ...item, ...refsPatch(item), key: `h${action.page.offset + i}` })),
         },
       };
     case "session/deleted": {
