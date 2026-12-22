@@ -102,10 +102,11 @@ test("ArrowDown from the filter reaches the list, and Up, Down, Home and End sto
   await expect(palette(page).getByRole("option", { name: /^\/model/ })).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await expect(palette(page).getByRole("option", { name: /^\/model/ })).toBeFocused();
+  // End lands on the last row, which is the last template (card 21.20p): /theme is the last built-in.
   await page.keyboard.press("End");
-  await expect(palette(page).getByRole("option", { name: /^\/theme/ })).toBeFocused();
+  await expect(palette(page).getByRole("option", { name: /^\/cost-recent/ })).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  await expect(palette(page).getByRole("option", { name: /^\/theme/ })).toBeFocused();
+  await expect(palette(page).getByRole("option", { name: /^\/cost-recent/ })).toBeFocused();
   await page.keyboard.press("Home");
   await expect(palette(page).getByRole("option", { name: /^\/model/ })).toBeFocused();
 });

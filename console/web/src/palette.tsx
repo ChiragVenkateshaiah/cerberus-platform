@@ -3,6 +3,7 @@
 // filter moves the focus to the list. Enter runs the marked command (the first one when the filter has the
 // focus). The screen runs it, or puts "/name " in the composer for a command that takes an argument.
 // Escape clears a non-empty filter first, then closes. The screen puts the focus back when the palette closes.
+// The templates (card 21.20p) are a second group, after the built-in commands, under a heading that is not a row.
 // Idea source: https://opencode.ai/docs (commands, command palette). Code: ours (ADR 0043 D2).
 // The keyboard cases for the Playwright spec (e2e/palette.spec.ts):
 // - open: the title shows, the filter has the focus, and the list is one ArrowDown away;
@@ -12,13 +13,22 @@
 // - a hostile filter text stays text and matches nothing.
 import * as Dialog from "@kobalte/core/dialog";
 import { createSignal, For, Show } from "solid-js";
-import { commandLine, filterCommands, MAX_COMMAND_QUERY } from "console-client-core";
+import { commandLine, type MenuEntry, MAX_COMMAND_QUERY, menuEntries } from "console-client-core";
 import { SafeText } from "./safe";
 import { List } from "./list";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
 const SURFACE = "bg-white text-neutral-900 dark:bg-neutral-900 dark:text-neutral-100";
 export const NO_COMMAND_TEXT = "No command matches the filter.";
+/** The heading of the template group in the palette (card 21.20p). */
+export const TEMPLATES_TEXT = "Templates";
+
+/** The text of one row. A template shows its argument hint, as a command does (card 21.20p). */
+function rowText(entry: MenuEntry): string {
+  if (entry.kind === "command") return commandLine(entry);
+  const hint = entry.hint === "" ? "" : ` ${entry.hint}`;
+  return `/${entry.name}${hint}  ${entry.summary}`;
+}
 
 export interface CommandPaletteProps {
   /** True while the palette is shown. The screen owns this value. */
@@ -32,13 +42,19 @@ export interface CommandPaletteProps {
 export function CommandPalette(props: CommandPaletteProps) {
   let filter: HTMLInputElement | undefined;
   const [query, setQuery] = createSignal("");
-  // The commands the list shows. A new filter makes a new list, so the mark starts at the first row.
-  const shown = () => filterCommands(query());
+  // The commands and the templates the list shows. A new filter makes a new list, so the mark starts at the first row.
+  const shown = (): MenuEntry[] => menuEntries(query());
 
   function run(index: number): void {
-    const spec = shown()[index];
-    if (spec !== undefined) props.onRun(spec.name);
+    const entry = shown()[index];
+    if (entry !== undefined) props.onRun(entry.name);
   }
+
+  // The first template row starts the template group. No group is shown when no template matches.
+  const headings = () => {
+    const first = shown().findIndex((entry) => entry.kind === "template");
+    return first < 0 ? [] : [{ label: TEMPLATES_TEXT, index: first }];
+  };
 
   // Escape in the list (the dialog does not see it there): clear a filter, else close the palette.
   function escapeInList(): void {
@@ -115,7 +131,8 @@ export function CommandPalette(props: CommandPaletteProps) {
                 {/* scan-ok: the child is the list of the filtered rows; every row goes through SafeText in List */}
                 {() => (
                   <List
-                    rows={shown().map((spec) => commandLine(spec))}
+                    rows={shown().map((entry) => rowText(entry))}
+                    headings={headings()}
                     labelledBy="palette-title"
                     onSelect={run}
                     onClose={escapeInList}

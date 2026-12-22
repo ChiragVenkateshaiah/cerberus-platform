@@ -288,6 +288,34 @@ test("the palette filter and a typed /model argument stay text, bounded, and mak
   expect(pageErrors).toEqual([]);
 });
 
+// Card 21.20p: a template argument is server-free text the user typed. A hostile one gives the fixed notice, shows no
+// escape or bidi text, and sends nothing.
+test("a hostile template argument stays text, bounded, and sends no turn", async ({ page }) => {
+  let turns = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/turns")) turns += 1;
+  });
+  const pageErrors: string[] = [];
+  page.on("pageerror", (e) => pageErrors.push(e.message));
+  await connect(page);
+  const draft = page.getByLabel("Message", { exact: true });
+  await draft.fill(`/why-failed ${ESC}${RLO}<img/src=x/onerror="window.__pwned=1">${"x".repeat(10_000)}`);
+  await draft.press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: /\S/ })).toContainText("must be one complete reference");
+  const dom = await page.evaluate(() => ({
+    injected: document.querySelectorAll("img").length,
+    pwned: (window as unknown as { __pwned?: number }).__pwned === undefined,
+    text: document.body.textContent ?? "",
+  }));
+  expect(dom.injected).toBe(0);
+  expect(dom.pwned).toBe(true);
+  expect(dom.text).not.toContain("<img");
+  expect(dom.text).not.toContain(ESC);
+  expect(dom.text).not.toContain(RLO);
+  expect(turns).toBe(0);
+  expect(pageErrors).toEqual([]);
+});
+
 // The run view (card 21.20n): a step name is server text. It shows as text, at most 40 characters, and no markup runs.
 test("hostile step names in the run view stay text, at most 40 characters, with no markup", async ({ page }) => {
   await connect(page);

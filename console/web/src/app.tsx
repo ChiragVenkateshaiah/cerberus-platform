@@ -3,7 +3,7 @@
 // view panel. While a layer is open the composer is read-only, and Escape discards a pending AWS read.
 // Each dialog and list is tested with the keyboard in e2e/keyboard.spec.ts (ADR 0040 D2).
 import { createEffect, createSignal, on, onCleanup, onMount, Show } from "solid-js";
-import { type AwsView, commandSpec, type CompareResult, DEFAULT_KEYMAP, isKnownCommand, type KeyAction, matchAction, type RunView, slashArgument, slashName } from "console-client-core";
+import { type AwsView, commandSpec, type CompareResult, DEFAULT_KEYMAP, findTemplate, isKnownCommand, type KeyAction, matchAction, type RunView, slashArgument, slashName } from "console-client-core";
 import { AwsPanel } from "./aws-view";
 import type { ChatState } from "./chat-state";
 import { ConfirmDialog } from "./dialog";
@@ -19,6 +19,7 @@ import {
   MORE_ROW,
   deleteBody,
   CLEAR_FIRST_TEXT,
+  TEMPLATE_CLEAR_TEXT,
   historyRows,
   runSlash,
   type SlashDeps,
@@ -183,10 +184,11 @@ export function ChatView(props: { chat: ChatState }) {
   function onPaletteRun(name: string): void {
     setPaletteOpen(false);
     const spec = commandSpec(name);
-    if (spec?.arg !== undefined) {
+    const template = spec === undefined ? findTemplate(name) : undefined;
+    if (spec?.arg !== undefined || (template !== undefined && template.args.length > 0)) {
       // A typed message stays as it is; the notice says what to do.
       if (composer?.insert(`/${name} `) !== true) {
-        commands.notice(CLEAR_FIRST_TEXT);
+        commands.notice(template === undefined ? CLEAR_FIRST_TEXT : TEMPLATE_CLEAR_TEXT);
         paletteOpener?.focus();
       }
       return;
@@ -222,11 +224,15 @@ export function ChatView(props: { chat: ChatState }) {
       setTheme: (name) => setTheme(name),
       tab: (arg) => runTabCommand(props.chat, arg),
       openTabs: () => focusShownTab(),
+      fillDraft: (text) => {
+        if (composer?.insert(text) !== true) commands.notice(TEMPLATE_CLEAR_TEXT);
+      },
     };
   }
 
   // A draft that starts with "/" is a command. The text is cleaned and capped by the composer.
   // It returns false for an unknown name, so the composer keeps the text. The notice does not repeat it.
+  // A template returns false too: the composer then keeps the draft, which holds the expansion (or the unchanged command).
   function onCommand(text: string): boolean {
     const name = slashName(text) ?? "";
     runSlash(name, slashArgument(text), slashDeps());

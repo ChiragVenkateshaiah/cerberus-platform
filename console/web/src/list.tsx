@@ -26,9 +26,23 @@ export interface ListRow {
   text: string;
 }
 
+/** A group heading (card 21.20p): a fixed label shown before the row with this index. It is not a row and never marked. */
+export interface ListHeading {
+  label: string;
+  index: number;
+}
+
+/** A group of rows, as Kobalte takes it: the rows sit under the heading (its options). */
+interface ListGroup {
+  label: string;
+  options: ListRow[];
+}
+
 export interface ListProps {
   /** The rows. Each one is data text. */
   rows: string[];
+  /** Group headings, in row order. Without them the rows form one flat list. */
+  headings?: readonly ListHeading[];
   /** The fixed text shown when there are no rows. */
   emptyText?: string;
   /** The id of the element that names the list (a heading in the screen). Set with the fixed names of the screen. */
@@ -43,6 +57,23 @@ export interface ListProps {
 
 export function List(props: ListProps) {
   const items = (): ListRow[] => props.rows.map((text, index) => ({ key: String(index), text }));
+  // The rows with their headings: a row before the first heading stays at the top, the rest sit under their heading.
+  const options = (): (ListRow | ListGroup)[] => {
+    const heads = props.headings ?? [];
+    if (heads.length === 0) return items();
+    const out: (ListRow | ListGroup)[] = [];
+    let group: ListGroup | undefined;
+    for (const row of items()) {
+      const head = heads.find((h) => h.index === Number(row.key));
+      if (head !== undefined) {
+        group = { label: head.label, options: [] };
+        out.push(group);
+      }
+      if (group === undefined) out.push(row);
+      else group.options.push(row);
+    }
+    return out;
+  };
   // The marked row. The first row is marked at the start.
   const [marked, setMarked] = createSignal("0");
 
@@ -55,10 +86,16 @@ export function List(props: ListProps) {
       when={props.rows.length > 0}
       fallback={<SafeText value={props.emptyText ?? EMPTY_TEXT} />}
     >
-      <Listbox.Root<ListRow>
-        options={items()}
+      <Listbox.Root<ListRow, ListGroup>
+        options={options()}
         optionValue="key"
         optionTextValue="text"
+        optionGroupChildren="options"
+        renderSection={(section) => (
+          <Listbox.Section class="px-2 pt-2 font-semibold">
+            <SafeText value={section.rawValue.label} />
+          </Listbox.Section>
+        )}
         selectionMode="single"
         disallowEmptySelection
         autoFocus={props.autoFocus}
