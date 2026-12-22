@@ -147,6 +147,17 @@ here, with the reason. The web has no DOM test library, so component tests are P
 - Tests: `e2e/refs.spec.ts` (the keys with live reads, Escape, click, chips, 422, no token in the URL or storage, the shown tab), and the hostile case in `e2e/hostile.spec.ts`.
 - Idea source: OpenCode `@` references (https://github.com/anomalyco/opencode). Ideas only; the code is ours (ADR 0043 D2).
 
+## Saved prompt templates (21.20p, web slice S3)
+
+- A template is a fixed prompt with `$1`, `$2` or `$ARGUMENTS` placeholders. The seven built-in templates are in `console/client-core/src/templates.ts`. No file is read or written, and no save command exists.
+- `/name` in the draft expands the template. The expanded text fills the draft, the composer keeps the focus, and nothing is sent. Press Enter to send it. A template never runs a command.
+- The palette (Ctrl+K) lists a Templates group after the built-in commands, under a heading that is not a row. Enter on a template with an argument puts `/name ` in the draft. Enter on a template with no argument fills the draft at once. `/templates` opens the palette.
+- A name that is a built-in command wins over a template. A name that is neither gives "Unknown command". `__proto__` and the other object names are unknown.
+- A run argument must be one complete reference (`@run:<id>` and an optional `#n`). A wrong argument count, a bad reference, a result over the message limit or a refused fill shows a fixed notice, and the draft stays as it was. The typed text is never shown.
+- A template fills the draft even while a turn runs (it sends nothing). A typed message in the draft is never replaced: the notice says "Clear the message first.".
+- Logic: `runSlash` (`src/commands.ts`) and the palette groups (`src/palette.tsx`, `src/list.tsx`). Tests: `src/commands.test.ts` (the template branch), `e2e/templates.spec.ts` (the group, fill and send, ref chip, missing argument, hostile argument, keys with live reads, axe), and the hostile case in `e2e/hostile.spec.ts`.
+- Idea source: OpenCode custom commands (https://opencode.ai/docs). Ideas only; the code is ours (ADR 0043 D2).
+
 ## Compare view (21.20j, web slice D)
 
 - `/compare <id> [id]` in the composer, or from the palette. The palette puts `/compare ` into the composer, as it does for `/model`. One id compares the open session (the first run) with that id. Two ids compare the first with the second.

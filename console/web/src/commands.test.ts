@@ -505,6 +505,7 @@ function slashFake(over: { running?: boolean; session?: boolean; models?: Model[
     setTheme: (name) => calls.push(`theme ${name}`),
     tab: (arg) => calls.push(`tab ${arg}`),
     openTabs: () => calls.push("tabs"),
+    fillDraft: (text) => calls.push(`fill ${text}`),
   };
   return { deps, calls, notes };
 }
@@ -526,6 +527,7 @@ test("runSlash maps each command to its action, the same as the buttons", () => 
     ["tab", "new", ["tab new"]],
     ["tab", "2", ["tab 2"]],
     ["tabs", "", ["tabs"]],
+    ["templates", "", ["palette"]],
     ["theme", "dark", ["theme dark"]],
     ["model", "", ["focus model"]],
     ["model", "m-b", ["choose m-b"]],
@@ -795,4 +797,66 @@ test("a run of more than 100 steps is cut to 100 and marked truncated", async ()
   const result = await commands.compare(`${LEFT} ${RIGHT}`);
   expect(result?.rows.length).toBe(100);
   expect(result?.truncated).toBe(true);
+});
+
+// Card 21.20p: a name that is not a built-in is a template. The result fills the draft and nothing is sent.
+test("a template with no argument fills the draft with its text, once, and sends nothing", () => {
+  const fake = slashFake();
+  runSlash("summarise", "", fake.deps);
+  expect(fake.calls).toHaveLength(1);
+  expect(fake.calls[0]).toMatch(/^fill Summarise this session in five lines/);
+  expect(fake.notes).toEqual([]);
+});
+
+test("a template with a run reference fills the draft with the reference", () => {
+  const fake = slashFake();
+  runSlash("why-failed", `@run:${A}`, fake.deps);
+  expect(fake.calls).toEqual([`fill Use the run tool on @run:${A}. Say which step failed and why. Cite the step number and the recorded reason. If no step failed, say so.`]);
+  expect(fake.notes).toEqual([]);
+});
+
+test("a template with the wrong argument shows its usage notice, and the draft is left alone", () => {
+  const fake = slashFake();
+  runSlash("why-failed", "", fake.deps);
+  runSlash("summarise", "extra words", fake.deps);
+  expect(fake.calls).toEqual([]);
+  expect(fake.notes).toHaveLength(2);
+  expect(fake.notes[0]).toContain("/why-failed takes 1 argument");
+  expect(fake.notes[1]).toBe("/summarise takes no argument.");
+});
+
+test("a hostile or 10 KB argument gives a fixed notice and is never shown back", () => {
+  const fake = slashFake();
+  const typed = `${HOSTILE}\u202e${"x".repeat(10_000)}`;
+  runSlash("why-failed", typed, fake.deps);
+  runSlash("why-failed", "x".repeat(10_000), fake.deps);
+  expect(fake.calls).toEqual([]);
+  expect(fake.notes).toHaveLength(2);
+  expect(fake.notes[0]).toBe("/why-failed takes 1 argument: @run:<id>[#n].");
+  expect(fake.notes[1]).toContain("must be one complete reference");
+  expect(fake.notes.join(" ")).not.toContain("img");
+});
+
+test("a template still fills the draft while a turn runs, and sends nothing (owner decision 2026-12-22)", () => {
+  const fake = slashFake({ running: true });
+  runSlash("summarise", "", fake.deps);
+  expect(fake.calls).toHaveLength(1);
+  expect(fake.calls[0]).toMatch(/^fill Summarise this session in five lines/);
+  expect(fake.notes).toEqual([]);
+});
+
+test("a name that is no template and no command is unknown, including the object names", () => {
+  for (const name of ["nope", "__proto__", "constructor", "toString"]) {
+    const fake = slashFake();
+    runSlash(name, "", fake.deps);
+    expect(fake.calls).toEqual([]);
+    expect(fake.notes).toEqual([UNKNOWN_WEB_TEXT]);
+  }
+});
+
+test("a built-in name still wins over a template: /templates opens the palette and fills nothing", () => {
+  const fake = slashFake();
+  runSlash("templates", "", fake.deps);
+  expect(fake.calls).toEqual(["palette"]);
+  expect(fake.notes).toEqual([]);
 });

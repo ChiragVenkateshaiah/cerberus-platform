@@ -18,6 +18,8 @@ import {
   replyMismatch,
   chordText,
   DEFAULT_KEYMAP,
+  expandTemplate,
+  findTemplate,
   keymapSummary,
   NO_SESSION_EXPORT_TEXT,
   QUIT_WEB_TEXT,
@@ -481,6 +483,8 @@ export const UNKNOWN_WEB_TEXT = "Unknown command. Press Ctrl+K to see the comman
 export const HELP_WEB_TEXT = `Press ${chordText(DEFAULT_KEYMAP.palette)} for the command list. Keys: ${keymapSummary(DEFAULT_KEYMAP)}.`;
 /** The notice when a palette command with an argument finds a typed message in the draft (review fix). */
 export const CLEAR_FIRST_TEXT = "Clear the message first, then choose /model";
+/** The notice when a template cannot fill the draft because a typed message is in it (card 21.20p). */
+export const TEMPLATE_CLEAR_TEXT = "Clear the message first.";
 /** The notice of /model with a name that no model has. The typed text is never shown. */
 export const NO_MODEL_TEXT = "No such model.";
 /** The notice of /theme with a name that is not dark or light. The typed text is never shown. */
@@ -504,8 +508,10 @@ export interface SlashDeps {
   chooseModel(id: string): void;
   /** Move the focus to the model select. */
   focusModel(): void;
-  /** Open the palette. A lone "/" does this. */
+  /** Open the palette. A lone "/" does this, and so does /templates (the palette lists the templates). */
   openPalette(): void;
+  /** Put a filled template in the draft. The composer keeps the focus; nothing is sent (card 21.20p). */
+  fillDraft(text: string): void;
   openSessions(): void;
   newSession(): void;
   askDelete(): void;
@@ -538,6 +544,21 @@ function noSessionText(name: string): string {
 }
 
 /**
+ * A name that is not a built-in command. A known template is filled with the argument text into the draft, and a
+ * refusal shows its fixed notice and leaves the draft as it was (card 21.20p). Nothing is sent, and the expanded text
+ * never goes back into runSlash. A template is refused while a turn runs, as the commands are.
+ */
+function runTemplate(name: string, arg: string, deps: SlashDeps): void {
+  if (findTemplate(name) === undefined) {
+    deps.notice(UNKNOWN_WEB_TEXT);
+    return;
+  }
+  const result = expandTemplate(name, arg);
+  if (result.ok) deps.fillDraft(result.text);
+  else deps.notice(result.notice);
+}
+
+/**
  * Run one command by its name (client-core COMMAND_SPECS). The palette, the toolbar and a typed "/" line share
  * this path. A command that changes the session is refused while a turn runs, and delete is refused with no
  * session open. The argument is the text after the name, already cleaned and capped by the caller.
@@ -549,7 +570,7 @@ export function runSlash(name: string, arg: string, deps: SlashDeps): void {
   }
   const spec = commandSpec(name);
   if (spec === undefined) {
-    deps.notice(UNKNOWN_WEB_TEXT);
+    runTemplate(name, arg, deps);
     return;
   }
   if (spec.blockedWhileRunning === true && deps.running()) {
@@ -616,6 +637,9 @@ export function runSlash(name: string, arg: string, deps: SlashDeps): void {
       return;
     case "tabs":
       deps.openTabs();
+      return;
+    case "templates":
+      deps.openPalette();
       return;
     case "theme": {
       const theme = themeArgument(arg);
