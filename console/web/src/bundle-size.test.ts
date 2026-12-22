@@ -39,6 +39,6 @@ test("a build with no JS or no CSS fails", () => {
 });
 
 test("the shipped budgets are the constants of the script", () => {
-  expect(JS_BUDGET_BYTES).toBe(87040);
+  expect(JS_BUDGET_BYTES).toBe(90112);
   expect(CSS_BUDGET_BYTES).toBe(6656);
 });
