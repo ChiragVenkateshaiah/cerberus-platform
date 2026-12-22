@@ -232,6 +232,149 @@
         "title": "EvidenceRef",
         "type": "object"
       },
+      "FindingItem": {
+        "additionalProperties": false,
+        "description": "One row of the findings and reviews list. Status is mapped from the record (never a file\nfield); `approved` is not a status in this slice (no approval record exists yet).",
+        "properties": {
+          "cited": {
+            "description": "Counts only: 'n of m' numbers that resolve. Empty for a review.",
+            "maxLength": 24,
+            "pattern": "^([0-9]+ of [0-9]+)?$",
+            "title": "Cited",
+            "type": "string"
+          },
+          "finding": {
+            "description": "As recorded. Absent when not recorded.",
+            "type": "boolean"
+          },
+          "id": {
+            "pattern": "^(triage|review):[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "triage",
+              "review"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "description": "Cleaned and cut.",
+            "maxLength": 200,
+            "title": "Note",
+            "type": "string"
+          },
+          "numbers": {
+            "description": "At most 5 numbers.",
+            "items": {
+              "$ref": "#/components/schemas/FindingNumber"
+            },
+            "title": "Numbers",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "answered",
+              "stopped",
+              "no_finding",
+              "finding",
+              "reviewed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "description": "A window or a run id.",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "title": "Subject",
+            "type": "string"
+          },
+          "title": {
+            "description": "A fixed template.",
+            "maxLength": 60,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "status",
+          "cited",
+          "subject",
+          "numbers",
+          "note"
+        ],
+        "title": "FindingItem",
+        "type": "object"
+      },
+      "FindingNumber": {
+        "additionalProperties": false,
+        "description": "One number of a row, kept only when its cite resolves in the stored result.",
+        "properties": {
+          "label": {
+            "description": "Cleaned and cut.",
+            "maxLength": 60,
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "description": "The number as text (format 'g').",
+            "maxLength": 24,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "FindingNumber",
+        "type": "object"
+      },
+      "FindingsList": {
+        "additionalProperties": false,
+        "description": "The findings and reviews list. `skipped` counts the files left out (a link, an oversize,\na bad name, a damaged file); `truncated` is true when `total` is more than the items shown.",
+        "properties": {
+          "items": {
+            "description": "At most 100 items.",
+            "items": {
+              "$ref": "#/components/schemas/FindingItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "ok": {
+            "const": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "items",
+          "total",
+          "truncated",
+          "skipped"
+        ],
+        "title": "FindingsList",
+        "type": "object"
+      },
       "HistoryAssistant": {
         "additionalProperties": false,
         "properties": {
@@ -1191,6 +1334,54 @@
           }
         },
         "summary": "One AWS view. Shown to the owner only; never stored, never sent to a model."
+      }
+    },
+    "/api/inv/findings": {
+      "get": {
+        "operationId": "listFindings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingsList"
+                }
+              }
+            },
+            "description": "The list."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Foreign Origin."
+          }
+        },
+        "summary": "The findings and reviews list: triage answers of the frozen sample and the run reviews of the recorded runs. Read only; no model call; no query."
       }
     },
     "/api/inv/models": {

@@ -23,7 +23,7 @@ from cerberus_app import live as live_mode
 from cerberus_console import api as console_api
 from cerberus_console import config, sanitize
 from cerberus_console.sources import Sources
-from cerberus_investigator import context, loop, refs, schema
+from cerberus_investigator import context, findings, loop, refs, schema
 from cerberus_investigator import store as session_files
 from cerberus_investigator.adapter import FakeAdapter
 from cerberus_investigator.prompt import PROMPT_SHA256
@@ -61,6 +61,7 @@ _ROUTES = (
     (re.compile(rf"/api/inv/sessions/{_ID}/cancel"), "POST", "_cancel"),
     (re.compile(rf"/api/inv/sessions/{_ID}/delete"), "POST", "_delete"),
     (re.compile(r"/api/inv/aws/(status|runs|cost)"), "GET", "_aws"),
+    (re.compile(r"/api/inv/findings"), "GET", "_findings"),
 )
 
 _TEXT = "That request is not allowed."
@@ -748,6 +749,12 @@ class Investigator:
                     state.streaming = False
             if watcher is not None:
                 watcher.cancel()
+
+    async def _findings(self, scope, receive, send):
+        """The findings and reviews list (approval queue, slice 1): read only, no model call."""
+        _ints(scope, {})  # no query for this list
+        result = await asyncio.to_thread(findings.collect)
+        await _send_json(send, 200, {"ok": True, **result})
 
     async def _aws(self, scope, receive, send, command):
         """ADR 0041 D3: the AWS views for the owner. Shown only; never stored or sent to a model."""

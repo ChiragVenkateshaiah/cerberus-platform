@@ -17,6 +17,7 @@ The token is read from a file on the owner's machine (ADR 0039 D3). A client doe
 | Method | Path | Operation | Summary | Responses |
 | --- | --- | --- | --- | --- |
 | GET | `/api/inv/aws/{command}` | `awsView` | One AWS view. Shown to the owner only; never stored, never sent to a model. | 200, 400, 401, 403, 404 |
+| GET | `/api/inv/findings` | `listFindings` | The findings and reviews list: triage answers of the frozen sample and the run reviews of the recorded runs. Read only; no model call; no query. | 200, 400, 401, 403 |
 | GET | `/api/inv/models` | `listModels` | The offered models. | 200, 400, 401, 403 |
 | GET | `/api/inv/sessions` | `listSessions` | Stored sessions, newest first. A bounded page; text is not included. | 200, 400, 401, 403 |
 | POST | `/api/inv/sessions` | `createSession` | Start a session. | 201, 400, 401, 403, 409, 413, 415, 503 |
@@ -43,6 +44,17 @@ Responses:
 - 401: No valid token.
 - 403: Foreign Origin.
 - 404: Unknown command.
+
+## `listFindings`
+
+`GET /api/inv/findings`
+
+Responses:
+
+- 200: The list.
+- 400: Refused.
+- 401: No valid token.
+- 403: Foreign Origin.
 
 ## `listModels`
 
@@ -302,6 +314,43 @@ One evidence ref of a user message: its label and the line the server built (21.
 | --- | --- | --- | --- |
 | `line` | string, at most 200 characters | yes | One line, masked and escaped. |
 | `ref` | string, matches `^[0-9a-f]{32}(#[1-9][0-9]{0,2})?$` | yes | A session id, with `#n` for one step. |
+
+### `FindingItem`
+
+One row of the findings and reviews list. Status is mapped from the record (never a file field); `approved` is not a status in this slice (no approval record exists yet).
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `cited` | string, at most 24 characters, matches `^([0-9]+ of [0-9]+)?$` | yes | Counts only: 'n of m' numbers that resolve. Empty for a review. |
+| `finding` | boolean | no | As recorded. Absent when not recorded. |
+| `id` | string, matches `^(triage\|review):[A-Za-z0-9][A-Za-z0-9._-]{0,63}$` | yes |  |
+| `kind` | `"triage"` or `"review"` | yes |  |
+| `note` | string, at most 200 characters | yes | Cleaned and cut. |
+| `numbers` | array of `FindingNumber` | yes | At most 5 numbers. |
+| `status` | `"answered"` or `"stopped"` or `"no_finding"` or `"finding"` or `"reviewed"` | yes |  |
+| `subject` | string, matches `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$` | yes | A window or a run id. |
+| `title` | string, at most 60 characters | yes | A fixed template. |
+
+### `FindingNumber`
+
+One number of a row, kept only when its cite resolves in the stored result.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `label` | string, at most 60 characters | yes | Cleaned and cut. |
+| `value` | string, at most 24 characters | yes | The number as text (format 'g'). |
+
+### `FindingsList`
+
+The findings and reviews list. `skipped` counts the files left out (a link, an oversize, a bad name, a damaged file); `truncated` is true when `total` is more than the items shown.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | array of `FindingItem` | yes | At most 100 items. |
+| `ok` | `true` | yes |  |
+| `skipped` | integer | yes |  |
+| `total` | integer | yes |  |
+| `truncated` | boolean | yes |  |
 
 ### `HistoryAssistant`
 

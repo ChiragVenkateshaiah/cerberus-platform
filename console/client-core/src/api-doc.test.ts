@@ -36,11 +36,12 @@ test("every route and every schema is named in the reference", () => {
 
 test("a pipe or a line break in a description cannot break a table row", () => {
   const doc = structuredClone(openapi);
-  doc.components.schemas.Model.properties.label.description = "a | b\nc";
+  // eval_status is unique in the schema; label is not (a findings number also has one).
+  doc.components.schemas.Model.properties.eval_status.description = "a | b\nc";
   const row = renderDoc(doc)
     .split("\n")
-    .find((line) => line.startsWith("| `label` |"));
-  expect(row).toBe("| `label` | string | yes | a \\| b c |");
+    .find((line) => line.startsWith("| `eval_status` |"));
+  expect(row).toBe("| `eval_status` | string | yes | a \\| b c |");
 });
 
 test("cell escapes every pipe and backslash, not only the first", () => {
