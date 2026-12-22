@@ -4,7 +4,23 @@ import { chmodSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MAX_MESSAGE_BYTES } from "../api";
-import { MAX_STREAM_BYTES, NO_SERVER_TEXT, QUESTION_TEXT, runCli, SESSION_TEXT, TOKEN_REFUSED_TEXT, USAGE_TEXT } from "./run-cli";
+import {
+  ANSWER_CAP_BYTES,
+  CANCELLED_TEXT,
+  MAX_STREAM_BYTES,
+  NO_SERVER_TEXT,
+  QUESTION_TEXT,
+  jsonLine,
+  type Report,
+  RunControl,
+  runCli,
+  SESSION_TEXT,
+  TOKEN_REFUSED_TEXT,
+  USAGE_TEXT,
+} from "./run-cli";
+
+const CLIENT_ROOT = join(import.meta.dir, "..", "..");
+const JSON_KEYS = ["session", "turn", "status", "stop_reason", "answer", "tool_calls", "model_calls", "cost", "error_code", "truncated"];
 
 const TOKEN = "0123456789abcdef".repeat(4); // 64 hex characters, as the server writes it
 const OTHER_TOKEN = "fedcba9876543210".repeat(4);
@@ -34,6 +50,8 @@ interface FakeOptions {
   /** Keep the stream open after the events. */
   hold?: boolean;
   onUnauthorized?: () => void;
+  /** When true, the run view route fails (the cost read then gives null). */
+  noRun?: boolean;
 }
 
 interface Fake {
@@ -77,6 +95,10 @@ function startFake(options: FakeOptions = {}): Fake {
         return options.turn ? options.turn() : json(202, { ok: true, turn: 1 });
       }
       if (req.method === "POST" && url.pathname.endsWith("/cancel")) return json(202, { ok: true, turn: 1 });
+      if (req.method === "GET" && url.pathname.endsWith("/run") && !options.noRun) {
+        const runView = { ok: true, session_id: SID, model: "fake", created: 1, busy: false, turns: 1, total: 0, truncated: false, cost: "none", steps: [] };
+        return json(200, runView);
+      }
       if (req.method === "GET" && url.pathname.endsWith("/events")) {
         const chunks = options.events ?? [];
         const stream = new ReadableStream<Uint8Array>({
@@ -127,7 +149,7 @@ interface Result {
   err: string;
 }
 
-async function run(argv: string[], url: string, stdin?: string | Uint8Array): Promise<Result> {
+async function run(argv: string[], url: string, stdin?: string | Uint8Array, control?: RunControl): Promise<Result> {
   const out: string[] = [];
   const err: string[] = [];
   const exits: number[] = [];
@@ -149,13 +171,26 @@ async function run(argv: string[], url: string, stdin?: string | Uint8Array): Pr
     clearTimer: (handle) => {
       clearTimeout(handle as ReturnType<typeof setTimeout>);
     },
-  });
+  }, control);
   expect(exits).toEqual([code]);
   return { code, out: out.join(""), err: err.join("") };
 }
 
 function turnPosts(fake: Fake): Hit[] {
   return fake.hits.filter((h) => h.method === "POST" && h.path.endsWith("/turns"));
+}
+
+function cancelPosts(fake: Fake): Hit[] {
+  return fake.hits.filter((h) => h.path.endsWith("/cancel"));
+}
+
+/** Poll until the test condition holds, for at most 5 s. */
+async function waitFor(condition: () => boolean): Promise<void> {
+  const until = Date.now() + 5000;
+  while (!condition()) {
+    if (Date.now() > until) throw new Error("the condition did not hold in time");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
 }
 
 beforeEach(() => {
@@ -227,11 +262,18 @@ test("a token refused twice exits 3 with the refusal line and no turn", async ()
   expect(fake.hits.filter((h) => h.path === "/api/inv/sessions")).toHaveLength(2);
 });
 
+test("a missing token file exits 3 with the start line, and no request is sent", async () => {
+  const fake = startFake({ events: [started(), done("x")] });
+  rmSync(tokenFile, { force: true });
+  const result = await run(["--", "q"], fake.url);
+  expect(result).toEqual({ code: 3, out: "", err: `${NO_SERVER_TEXT}\n` });
+  expect(fake.hits).toHaveLength(0);
+});
+
 test("a bad token file exits 2 and the message names no path", async () => {
   const fake = startFake({ events: [started(), done("x")] });
   const cases: [string, () => void][] = [
     ["mode", () => setToken(`${TOKEN}\n`, 0o644)],
-    ["missing", () => rmSync(tokenFile, { force: true })],
     ["large", () => setToken("a".repeat(300))],
     [
       "link",
@@ -406,6 +448,311 @@ test("the token never appears in any output or exit path", async () => {
   results.push(await run(["--token", MARK, "--", "q"], startFake().url));
   for (const result of results) {
     expect(result.out + result.err).not.toContain(MARK);
+  }
+  expect(results.map((r) => r.code)).toEqual([0, 1, 4, 3, 3, 2, 2]);
+});
+
+/** Let the client take its turn reply before a press, so the turn is known to the run. */
+const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 200));
+
+test("stdin: one trailing LF or CRLF is stripped before the limit; the text may be 4096 bytes", async () => {
+  const fake = startFake({ events: [started(), done("ok")] });
+  const text = "a".repeat(MAX_MESSAGE_BYTES);
+  expect((await run(["-"], fake.url, `${text}\n`)).code).toBe(0);
+  expect((await run(["-"], fake.url, `${text}\r\n`)).code).toBe(0);
+  expect((await run(["-"], fake.url, text)).code).toBe(0);
+  expect(turnPosts(fake).map((h) => JSON.parse(h.body).message)).toEqual([text, text, text]);
+});
+
+test("stdin: only one newline is stripped, and an over-limit text is refused before any request", async () => {
+  const fake = startFake({ events: [started(), done("ok")] });
+  const text = "a".repeat(MAX_MESSAGE_BYTES);
+  expect(await run(["-"], fake.url, `${text}a\n`)).toEqual({ code: 2, out: "", err: `${QUESTION_TEXT}\n` });
+  expect((await run(["-"], fake.url, `${text}\n\n`)).code).toBe(2);
+  expect((await run(["-"], fake.url, `${text}\r\n\n`)).code).toBe(2);
+  expect((await run(["-"], fake.url, `${text}\n${"b".repeat(10)}`)).code).toBe(2);
+  expect(turnPosts(fake)).toHaveLength(0);
+});
+
+test("stdin: inner newlines stay in the question", async () => {
+  const fake = startFake({ events: [started(), done("ok")] });
+  expect((await run(["-"], fake.url, "first\nsecond\n")).code).toBe(0);
+  expect(JSON.parse(turnPosts(fake)[0].body).message).toBe("first\nsecond");
+});
+
+test("50 refs in the question go through, and the server refuses them with exit 4", async () => {
+  const question = Array.from({ length: 50 }, () => `@run:${SID}#1`).join(" ");
+  const fake = startFake({ turn: () => json(400, { ok: false, error: "bad_ref", text: "" }) });
+  const result = await run(["--", question], fake.url);
+  expect(result).toEqual({ code: 4, out: "", err: "The server refused the question: a reference in it is not valid.\n" });
+  expect(turnPosts(fake)[0].body).toContain(`@run:${SID}#1`);
+});
+
+test("100 malformed frames exit 1 with the bad data line", async () => {
+  const bad = "event: turn_done\nid: 2\ndata: {\n\n";
+  const fake = startFake({ events: [started(), ...Array.from({ length: 100 }, () => bad)] });
+  expect(await run(["--", "q"], fake.url)).toEqual({ code: 1, out: "", err: "The server sent bad data.\n" });
+});
+
+test("a 200 KB SSE line is one frame: a bad one is counted and the turn still ends", async () => {
+  const long = `event: tool_result\nid: 2\ndata: ${"x".repeat(200 * 1024)}\n\n`;
+  const fake = startFake({ events: [started(), long, done("after the long line", 3)] });
+  expect(await run(["--", "q"], fake.url)).toEqual({ code: 0, out: "after the long line\n", err: "" });
+});
+
+test("a stream that keeps sending tool lines and never ends: the timeout wins, exit 5, cancel once", async () => {
+  const fake = startFake({ events: [started(), tool("search", true, 2), tool("fetch", true, 3)], hold: true });
+  const result = await run(["--timeout", "1", "--", "q"], fake.url);
+  expect(result).toEqual({ code: 5, out: "", err: "The turn did not finish within 1 seconds.\n" });
+  expect(cancelPosts(fake)).toHaveLength(1);
+});
+
+test("the control: a press cancels the turn once, prints Cancelled. and exits 1", async () => {
+  const fake = startFake({ events: [started()], hold: true });
+  const control = new RunControl();
+  const pending = run(["--", "q"], fake.url, undefined, control);
+  await waitFor(() => turnPosts(fake).length > 0);
+  await settle();
+  expect(control.press()).toBe("first");
+  expect(await pending).toEqual({ code: 1, out: "", err: `${CANCELLED_TEXT}\n` });
+  expect(cancelPosts(fake)).toHaveLength(1);
+});
+
+test("the first press aborts the run; a later press says again", () => {
+  const control = new RunControl();
+  expect(control.interrupted).toBe(false);
+  expect(control.press()).toBe("first");
+  expect(control.controller.signal.aborted).toBe(true);
+  expect(control.interrupted).toBe(true);
+  expect(control.press()).toBe("again");
+});
+
+test("a press before any turn exists sends no cancel and still exits 1", async () => {
+  const fake = startFake({ events: [started()], hold: true });
+  const control = new RunControl();
+  control.press();
+  expect(await run(["--", "q"], fake.url, undefined, control)).toEqual({ code: 1, out: "", err: `${CANCELLED_TEXT}\n` });
+  expect(cancelPosts(fake)).toHaveLength(0);
+});
+
+/** An io for a stdin read that never ends. It records the stdout and stderr text and the exit code. */
+function hangingStdinIo(url: string, err: string[], exits: number[]) {
+  return {
+    env: { CERBERUS_INV_URL: url, CERBERUS_INV_TOKEN_FILE: tokenFile },
+    home: dir,
+    stdout: () => {},
+    stderr: (text: string) => {
+      err.push(text);
+    },
+    readStdin: () => new Promise<Uint8Array>(() => {}),
+    exit: (c: number) => {
+      exits.push(c);
+    },
+    setTimer: (fn: () => void, ms: number) => setTimeout(fn, ms),
+    clearTimer: (handle: unknown) => {
+      clearTimeout(handle as ReturnType<typeof setTimeout>);
+    },
+  };
+}
+
+test("a stdin read that never ends is cut by --timeout: exit 5, no request", async () => {
+  const fake = startFake();
+  const err: string[] = [];
+  const exits: number[] = [];
+  const code = await runCli(["--timeout", "1", "-"], hangingStdinIo(fake.url, err, exits));
+  expect(code).toBe(5);
+  expect(exits).toEqual([5]);
+  expect(err.join("")).toBe("The turn did not finish within 1 seconds.\n");
+  expect(fake.hits).toHaveLength(0);
+});
+
+test("a stdin read that never ends is stopped by a press: exit 1 with Cancelled.", async () => {
+  const fake = startFake();
+  const err: string[] = [];
+  const exits: number[] = [];
+  const control = new RunControl();
+  const pending = runCli(["-"], hangingStdinIo(fake.url, err, exits), control);
+  await settle();
+  control.press();
+  expect(await pending).toBe(1);
+  expect(err.join("")).toBe(`${CANCELLED_TEXT}\n`);
+  expect(fake.hits).toHaveLength(0);
+});
+
+test("SIGINT to the real entry cancels the turn once and exits 1 (child process)", async () => {
+  const fake = startFake({ events: [started()], hold: true });
+  const proc = Bun.spawn([process.execPath, "--conditions=browser", "bin/cerberus-run.ts", "--", "q"], {
+    cwd: CLIENT_ROOT,
+    env: { CERBERUS_INV_URL: fake.url, CERBERUS_INV_TOKEN_FILE: tokenFile },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  await waitFor(() => turnPosts(fake).length > 0);
+  await settle();
+  proc.kill("SIGINT");
+  const code = await proc.exited;
+  expect(code).toBe(1);
+  expect(await new Response(proc.stderr).text()).toContain(`${CANCELLED_TEXT}\n`);
+  expect(cancelPosts(fake)).toHaveLength(1);
+});
+
+test("--json prints one line with the exact key set on a good turn", async () => {
+  const fake = startFake({ events: [started(), tool("search", true, 2), done("Hello json.", 3)] });
+  const result = await run(["--json", "--", "q"], fake.url);
+  expect(result.code).toBe(0);
+  expect(result.err).toBe("");
+  expect(result.out.split("\n")).toHaveLength(2);
+  const object = JSON.parse(result.out);
+  expect(Object.keys(object)).toEqual(JSON_KEYS);
+  expect(object).toEqual({
+    session: SID,
+    turn: 1,
+    status: "ok",
+    stop_reason: null,
+    answer: "Hello json.",
+    tool_calls: [{ name: "search", ok: true }],
+    model_calls: 1,
+    cost: "none",
+    error_code: null,
+    truncated: false,
+  });
+});
+
+test("--json on a failed turn, a refusal and a usage error: the same keys, and the exit code", async () => {
+  const failing = startFake({ events: [started(), failed("model_unavailable", "The model is not there.")] });
+  const bad = await run(["--json", "--", "q"], failing.url);
+  expect(bad.code).toBe(1);
+  expect(JSON.parse(bad.out)).toEqual({
+    session: SID,
+    turn: 1,
+    status: "failed",
+    stop_reason: "model_unavailable",
+    answer: "",
+    tool_calls: [],
+    model_calls: null,
+    cost: "none",
+    error_code: "turn_failed",
+    truncated: false,
+  });
+  const busy = startFake({ turn: () => json(409, { ok: false, error: "busy", text: "" }) });
+  const refused = await run(["--json", "--", "q"], busy.url);
+  expect(refused.code).toBe(4);
+  expect(JSON.parse(refused.out)).toEqual({
+    session: SID,
+    turn: null,
+    status: "refused",
+    stop_reason: null,
+    answer: "",
+    tool_calls: [],
+    model_calls: null,
+    cost: "none",
+    error_code: "busy",
+    truncated: false,
+  });
+  const usage = await run(["--json", "--timeout", "0", "--", "q"], busy.url);
+  expect(usage.code).toBe(2);
+  expect(usage.err).toContain("The timeout is not valid");
+  expect(JSON.parse(usage.out)).toEqual({
+    session: null,
+    turn: null,
+    status: "failed",
+    stop_reason: null,
+    answer: "",
+    tool_calls: [],
+    model_calls: null,
+    cost: null,
+    error_code: "usage",
+    truncated: false,
+  });
+});
+
+test("--json cost is null when the run view read fails", async () => {
+  const fake = startFake({ noRun: true, events: [started(), done("x")] });
+  const result = await run(["--json", "--", "q"], fake.url);
+  expect(result.code).toBe(0);
+  expect(JSON.parse(result.out).cost).toBeNull();
+});
+
+test("--json caps the answer at 64 KiB and sets truncated (the cap is checked on the line builder)", () => {
+  const report: Report = {
+    session: SID,
+    turn: 1,
+    status: "ok",
+    stop_reason: null,
+    answer: "A".repeat(ANSWER_CAP_BYTES + 500),
+    tool_calls: [],
+    model_calls: 1,
+    cost: "none",
+    error_code: null,
+    truncated: false,
+  };
+  const object = JSON.parse(jsonLine(report));
+  expect(object.answer).toBe("A".repeat(ANSWER_CAP_BYTES));
+  expect(object.truncated).toBe(true);
+  report.answer = "A".repeat(ANSWER_CAP_BYTES);
+  expect(JSON.parse(jsonLine(report)).truncated).toBe(false);
+});
+
+test("--json sends a 60 KiB answer whole (the stream bound is 64 KiB per event)", async () => {
+  const text = "B".repeat(60 * 1024);
+  const fake = startFake({ events: [started(), done(text)] });
+  const object = JSON.parse((await run(["--json", "--", "q"], fake.url)).out);
+  expect(object.answer).toBe(text);
+  expect(object.truncated).toBe(false);
+});
+
+test("--json on a timeout: status timeout, error_code timeout, exit 5, one cancel", async () => {
+  const fake = startFake({ events: [started()], hold: true });
+  const result = await run(["--json", "--timeout", "1", "--", "q"], fake.url);
+  expect(result.code).toBe(5);
+  expect(JSON.parse(result.out)).toEqual({
+    session: SID,
+    turn: 1,
+    status: "timeout",
+    stop_reason: null,
+    answer: "",
+    tool_calls: [],
+    model_calls: null,
+    cost: "none",
+    error_code: "timeout",
+    truncated: false,
+  });
+  expect(cancelPosts(fake)).toHaveLength(1);
+});
+
+test("--json on a press: status failed, error_code cancelled, exit 1", async () => {
+  const fake = startFake({ events: [started()], hold: true });
+  const control = new RunControl();
+  const pending = run(["--json", "--", "q"], fake.url, undefined, control);
+  await waitFor(() => turnPosts(fake).length > 0);
+  await settle();
+  control.press();
+  const result = await pending;
+  expect(result.code).toBe(1);
+  expect(result.err).toBe(`${CANCELLED_TEXT}\n`);
+  const object = JSON.parse(result.out);
+  expect(object.status).toBe("failed");
+  expect(object.error_code).toBe("cancelled");
+});
+
+test("the token never appears in --json output on any exit path", async () => {
+  setToken(`${MARK}\n`);
+  const results: Result[] = [];
+  results.push(await run(["--json", "--", "q"], startFake({ accept: MARK, events: [started(), done("fine")] }).url));
+  results.push(await run(["--json", "--", "q"], startFake({ accept: MARK, events: [started(), failed("internal", "bad")] }).url));
+  results.push(await run(["--json", "--", "q"], startFake({ accept: MARK, turn: () => json(409, { ok: false, error: "busy", text: "" }) }).url));
+  results.push(await run(["--json", "--", "q"], startFake({ accept: OTHER_TOKEN }).url));
+  const gone = startFake();
+  gone.stop();
+  results.push(await run(["--json", "--", "q"], gone.url));
+  setToken(`${MARK}\n`, 0o644);
+  results.push(await run(["--json", "--", "q"], startFake().url));
+  setToken(`${MARK}\n`);
+  results.push(await run(["--json", "--token", MARK, "--", "q"], startFake().url));
+  for (const result of results) {
+    expect(result.out + result.err).not.toContain(MARK);
+    expect(result.out.split("\n")).toHaveLength(2);
+    expect(Object.keys(JSON.parse(result.out))).toEqual(JSON_KEYS);
   }
   expect(results.map((r) => r.code)).toEqual([0, 1, 4, 3, 3, 2, 2]);
 });

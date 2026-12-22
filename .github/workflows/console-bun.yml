@@ -22,6 +22,7 @@ on:
       # 21.18 (web-e2e job): the server that serves console/web/dist and the packages it imports.
       - "console/requirements-app.txt"
       - "console/cerberus_app/**"
+      - "console/client-core/**"
       - "console/cerberus_console/**"
       - "console/cerberus_investigator/**"
       - "console/cerberus_landing/**"
@@ -126,6 +127,11 @@ jobs:
         env:
           CI: "true"
         run: bun run e2e
+
+      # 21.20q slice 3: the headless run client against the same real server (make run-e2e, a few
+      # seconds). It uses the .venv-app made above and a throwaway HOME. No secrets.
+      - name: headless run e2e (console/client-core)
+        run: make run-e2e
 
       # actions/upload-artifact v7.0.2, pinned by commit SHA (as in the console-image job).
       - name: upload Playwright report and test results (failure only)

@@ -135,9 +135,13 @@ tui: ## LOCAL, no AWS: the terminal client on the local console server (CERBERUS
 	cd console/tui && bun --conditions=browser src/main.tsx $(ARGS)
 
 .PHONY: run
-run: ## LOCAL, no AWS: headless question (Q="..." SESSION=<id> ARGS="--json"); the answer goes to stdout, exit codes in console/client-core/src/cli/run-cli.ts
-	@if [ -z "$(Q)" ]; then echo 'usage: make run Q="your question" [SESSION=<id>] [ARGS="--tools --timeout 60"]'; exit 2; fi
+run: ## LOCAL, no AWS: headless question (Q="..." SESSION=<id> ARGS="--json --tools --timeout 60" or ARGS="--last"); the answer goes to stdout (one JSON line with --json), exit codes in console/client-core/src/cli/run-cli.ts
+	@if [ -z "$(Q)" ]; then echo 'usage: make run Q="your question" [SESSION=<id>] [ARGS="--json --tools --timeout 60"]'; exit 2; fi
 	cd console/client-core && bun --conditions=browser bin/cerberus-run.ts $(if $(SESSION),--session $(SESSION)) $(ARGS) -- "$$Q"
+
+.PHONY: run-e2e
+run-e2e: ## LOCAL and CI (job web-e2e, console-bun.yml): the headless run client against the real local server with the fake model (a free port and a throwaway HOME; needs .venv-app, skipped with a message without it; after console-bun-install; it also runs in console-bun-check when .venv-app exists)
+	cd console/client-core && bun --conditions=browser test e2e
 
 .PHONY: verify verify-full
 verify: ## OFFLINE, no AWS: the standard checks for a change, one run at a time per repository (see orchestration/verify.sh)
