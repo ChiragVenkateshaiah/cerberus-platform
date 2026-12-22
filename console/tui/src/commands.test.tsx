@@ -1592,6 +1592,7 @@ describe("registry", () => {
       "/compare <id> [id]  compare the steps of two runs, read only",
       "/tab new|close|<n>  open a new tab, close this tab, or show tab n",
       "/tabs  list the open tabs and choose one",
+      "/findings  findings and reviews, recorded status, read only",
       "/templates  list the prompt templates; a template fills the draft",
       "/theme <name>  choose the colour theme, dark or light",
       "Templates. A template fills the draft. Press Enter to send it.",

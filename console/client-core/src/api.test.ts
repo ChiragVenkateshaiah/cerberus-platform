@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { ApiError, ConfigError, InputError, NetworkError, ProtocolError } from "./errors";
 import { createApi, type FetchLike } from "./api";
-import type { AwsView, RunView, StreamEvent } from "./api-schema.gen";
+import type { AwsView, FindingsList, RunView, StreamEvent } from "./api-schema.gen";
 
 const TOKEN = "0123456789abcdef".repeat(4); // 64 hex characters, as the server writes it
 const BASE = "http://127.0.0.1:8765";
@@ -294,4 +294,19 @@ test("the run call sends the session id route and the token in one header, and c
   expect((calls[0].init.headers as Record<string, string>)["X-Cerberus-Token"]).toBe(TOKEN);
   await expect(api.getRun("../etc")).rejects.toBeInstanceOf(InputError);
   expect(calls).toHaveLength(1);
+});
+
+test("the findings call is a GET of the findings route, and a reply that breaks the schema is refused", async () => {
+  const list: FindingsList = { ok: true, items: [], total: 0, truncated: false, skipped: 0 };
+  const { fetch, calls } = fake(() => json(200, list));
+  const api = createApi({ baseUrl: BASE, token: TOKEN, fetch });
+  expect(await api.getFindings()).toEqual(list);
+  expect(calls.map((c) => c.url)).toEqual([`${BASE}/api/inv/findings`]);
+  expect(calls[0].init.method).toBe("GET");
+  expect((calls[0].init.headers as Record<string, string>)["X-Cerberus-Token"]).toBe(TOKEN);
+  // A status the schema does not list is not shown: the reply is refused, not passed on.
+  const item = { id: "triage:a1", kind: "triage", title: "t", status: "approved", cited: "", subject: "s", numbers: [], note: "" };
+  const bad = fake(() => json(200, { ...list, items: [item], total: 1 }));
+  const badApi = createApi({ baseUrl: BASE, token: TOKEN, fetch: bad.fetch });
+  await expect(badApi.getFindings()).rejects.toBeInstanceOf(ProtocolError);
 });
