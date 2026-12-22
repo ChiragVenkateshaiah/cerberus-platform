@@ -184,6 +184,7 @@
       "Action": [
         "apigateway:GET",
         "apigateway:POST",
+        "apigateway:PUT",
         "apigateway:DELETE"
       ],
       "Resource": "arn:aws:apigateway:us-east-1::/tags/*"
@@ -192,10 +193,12 @@
       "Sid": "ApiGatewayStageTags",
       "Effect": "Allow",
       "Action": [
-        "apigateway:TagResource",
-        "apigateway:UntagResource"
+        "apigateway:PUT"
       ],
-      "Resource": "arn:aws:apigateway:us-east-1::/apis/*"
+      "Resource": [
+        "arn:aws:apigateway:us-east-1::/apis/*/stages",
+        "arn:aws:apigateway:us-east-1::/apis/*/stages/*"
+      ]
     },
     {
       "Sid": "HttpApiLogDelivery",
