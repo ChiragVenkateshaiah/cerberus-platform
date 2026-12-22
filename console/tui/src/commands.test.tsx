@@ -1592,6 +1592,7 @@ describe("registry", () => {
       "/compare <id> [id]  compare the steps of two runs, read only",
       "/tab new|close|<n>  open a new tab, close this tab, or show tab n",
       "/tabs  list the open tabs and choose one",
+      "/templates  list the prompt templates; a template fills the draft",
       "/theme <name>  choose the colour theme, dark or light",
     ]);
     expect(HELP_BODY.split("\n").slice(2)).toEqual(COMMAND_SPECS.map((spec) => commandLine(spec)));
