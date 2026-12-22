@@ -129,7 +129,7 @@ here, with the reason. The web has no DOM test library, so component tests are P
 - A typed message is never replaced. `/model` from the palette goes into the draft only when the draft is empty or holds a command. Otherwise the draft stays and the notice says "Clear the message first, then choose /model".
 - After a command that opens a confirm (Delete, Status), the confirm returns the focus to the Commands button when it closes.
 - A lone `/` and Enter opens the palette. This is the accepted choice (card 21.20b).
-- A draft that starts with `/` is a command on submit. It is never sent as a message. An unknown command keeps its text in the draft and shows "Unknown command. Press Ctrl+K to see the commands."; the text is not echoed. Commands: `model`, `sessions`, `new`, `delete`, `cancel`, `help`, `quit`, `status`, `runs`, `cost`, `tools`, `export`, `retry`, `run`, `compare`. `/tools` opens or folds every tool block (21.20d). `/export` builds the session text from the history route and starts one download (a Blob, no disk path, no server route); the buttons Export and Retry do the same. `/retry` sends the last message again as a new turn. `/quit` shows "Quit is for the terminal client.".
+- A draft that starts with `/` is a command on submit. It is never sent as a message. An unknown command keeps its text in the draft and shows "Unknown command. Press Ctrl+K to see the commands."; the text is not echoed. Commands: `model`, `sessions`, `new`, `delete`, `cancel`, `help`, `quit`, `status`, `runs`, `cost`, `tools`, `export`, `retry`, `run`, `compare`, `findings`. `/tools` opens or folds every tool block (21.20d). `/export` builds the session text from the history route and starts one download (a Blob, no disk path, no server route); the buttons Export and Retry do the same. `/retry` sends the last message again as a new turn. `/quit` shows "Quit is for the terminal client.".
 - The web console can no longer send a message that starts with `/`, also after leading spaces. The terminal client has the same rule.
 - The palette makes no request. The source scan and the Trusted Types rules hold for it.
 - CI tests Chromium only. Ctrl+K is not checked in Firefox or Safari, where the browser may use the shortcut first. The toolbar button is the fallback there.
@@ -157,6 +157,18 @@ here, with the reason. The web has no DOM test library, so component tests are P
 - A template fills the draft even while a turn runs (it sends nothing). A typed message in the draft is never replaced: the notice says "Clear the message first.".
 - Logic: `runSlash` (`src/commands.ts`) and the palette groups (`src/palette.tsx`, `src/list.tsx`). Tests: `src/commands.test.ts` (the template branch), `e2e/templates.spec.ts` (the group, fill and send, ref chip, missing argument, hostile argument, keys with live reads, axe), and the hostile case in `e2e/hostile.spec.ts`.
 - Idea source: OpenCode custom commands (https://opencode.ai/docs). Ideas only; the code is ours (ADR 0043 D2).
+
+## Findings and reviews (21.20r, web slice)
+
+- `/findings` in the composer, or from the palette. The dialog opens at once with the loading text. The reply fills it.
+- The list is read only. Each row shows the status AS RECORDED (`status: finding`, `status: reviewed`, and so on). No text says "approved", and no action changes a finding. A title that says "approved" is text.
+- The one request is `GET /api/inv/findings`, with no query and no token in the URL. The client reads it through client-core `getFindings()`. The row and detail texts come from client-core `findings.ts`, the same as the terminal client.
+- Keys: Up, Down, Home and End move the mark and stop at both ends. PageUp and PageDown move it 10 rows (`PAGE_ROWS`) and stop at both ends. Enter, or a click on a row, opens the detail. Escape closes the detail first, then the dialog. Focus returns to the opener.
+- The mark stays on its row when a detail closes. The detail is text, in the dialog, cut to 14 lines and 2048 characters.
+- A reply that comes after the dialog closed is dropped (`findings-logic.ts`). A failed read shows the fixed text only. No server text is shown.
+- Notices: "N files skipped" when files were skipped, and "Showing N of M findings." when the server cut the list. Each row is cut to 200 characters.
+- The Playwright cases are in `e2e/findings.spec.ts` (mocked route, with axe) and the hostile case in `e2e/hostile.spec.ts`.
+- Idea source: ADR 0025 drafts and reviews (our own design). The owner decided on 2026-12-22 that no approve or reject action exists yet.
 
 ## Compare view (21.20j, web slice D)
 

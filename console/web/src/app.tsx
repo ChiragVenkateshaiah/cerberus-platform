@@ -25,6 +25,8 @@ import {
   type SlashDeps,
 } from "./commands";
 import { CommandPalette } from "./palette";
+import { FindingsPanel } from "./findings-panel";
+import { createFindingsRead, type FindingsShown } from "./findings-logic";
 import { List } from "./list";
 import { modelOf } from "./model-of";
 import { SafeText } from "./safe";
@@ -58,6 +60,9 @@ export function ChatView(props: { chat: ChatState }) {
   const [run, setRun] = createSignal<RunView | null>(null);
   // The result of the last /compare (card 21.20j). Made before the panel opens, as the run is.
   const [compare, setCompare] = createSignal<CompareResult | null>(null);
+  // The findings dialog (card 21.20r): loading at once, then the reply. A reply after a close is dropped.
+  const [findings, setFindings] = createSignal<FindingsShown | null>(null);
+  const findingsRead = createFindingsRead(() => commands.loadFindings(), (shown) => setFindings(shown));
   // True while an AWS read is pending. Escape then discards it (AWS_BUSY_TEXT says so).
   const [reading, setReading] = createSignal(false);
   const [chosen, setChosen] = createSignal<string | null>(null);
@@ -71,7 +76,7 @@ export function ChatView(props: { chat: ChatState }) {
   let composer: ComposerHandle | undefined;
 
   // True while any layer is open. The composer is then read-only, so typing and paste do not reach it.
-  const layerOpen = () => confirm() !== null || props.chat.closing() !== null || sessionsOpen() || view() !== null || run() !== null || compare() !== null || paletteOpen();
+  const layerOpen = () => confirm() !== null || props.chat.closing() !== null || sessionsOpen() || view() !== null || run() !== null || compare() !== null || findings() !== null || paletteOpen();
   const modelId = () => chosen() ?? modelOf(state)?.id ?? null;
   const notice = () => state.errors.filter((e) => e.code === "command").at(-1)?.text ?? "";
   const confirmHeading = () => {
@@ -140,6 +145,11 @@ export function ChatView(props: { chat: ChatState }) {
   async function openCompare(arg: string): Promise<void> {
     const result = await commands.compare(arg);
     if (result !== null && !layerOpen()) setCompare(result);
+  }
+
+  // /findings (card 21.20r): the dialog opens at once, loading. It opens only when no other layer is open.
+  function showFindings(): void {
+    if (!layerOpen()) findingsRead.open();
   }
 
   // A session that is open in a tab selects that tab and is not loaded again (card 21.20k).
@@ -221,6 +231,7 @@ export function ChatView(props: { chat: ChatState }) {
       toggleTools: () => tools.toggleAll(),
       openRun: () => void openRun(),
       openCompare: (arg) => void openCompare(arg),
+      openFindings: () => showFindings(),
       setTheme: (name) => setTheme(name),
       tab: (arg) => runTabCommand(props.chat, arg),
       openTabs: () => focusShownTab(),
@@ -375,6 +386,7 @@ export function ChatView(props: { chat: ChatState }) {
       <AwsPanel view={view()} onClose={() => setView(null)} />
       <RunPanel view={run()} onClose={() => setRun(null)} />
       <ComparePanel result={compare()} onClose={() => setCompare(null)} />
+      <FindingsPanel shown={findings()} onClose={() => findingsRead.close()} />
       <CommandPalette open={paletteOpen()} onRun={onPaletteRun} onClose={closePalette} />
     </div>
   );
