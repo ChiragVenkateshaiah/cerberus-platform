@@ -837,11 +837,12 @@ test("a hostile or 10 KB argument gives a fixed notice and is never shown back",
   expect(fake.notes.join(" ")).not.toContain("img");
 });
 
-test("a template is refused while a turn runs, and fills nothing", () => {
+test("a template still fills the draft while a turn runs, and sends nothing (owner decision 2026-12-22)", () => {
   const fake = slashFake({ running: true });
-  runSlash("last-run", "", fake.deps);
-  expect(fake.calls).toEqual([]);
-  expect(fake.notes).toEqual([BUSY_TEXT]);
+  runSlash("summarise", "", fake.deps);
+  expect(fake.calls).toHaveLength(1);
+  expect(fake.calls[0]).toMatch(/^fill Summarise this session in five lines/);
+  expect(fake.notes).toEqual([]);
 });
 
 test("a name that is no template and no command is unknown, including the object names", () => {

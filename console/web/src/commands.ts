@@ -553,10 +553,6 @@ function runTemplate(name: string, arg: string, deps: SlashDeps): void {
     deps.notice(UNKNOWN_WEB_TEXT);
     return;
   }
-  if (deps.running()) {
-    deps.notice(BUSY_TEXT);
-    return;
-  }
   const result = expandTemplate(name, arg);
   if (result.ok) deps.fillDraft(result.text);
   else deps.notice(result.notice);
