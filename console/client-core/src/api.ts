@@ -16,6 +16,7 @@ import {
 } from "./api-schema.gen";
 import { ApiError, ConfigError, ERROR_CODES, type ErrorCode, InputError, NetworkError, ProtocolError } from "./errors";
 import { decodeFrame } from "./events";
+import { LIVE_NEEDS_CONFIRM_TEXT, liveReadPolicy } from "./live-policy";
 import { SseParser } from "./sse";
 import { violation } from "./validate";
 
@@ -85,7 +86,7 @@ export interface Api {
   cancelTurn(sessionId: string, turn: number, signal?: AbortSignal): Promise<CancelAccepted>;
   /** Delete the session file. The server refuses while a turn or a stream runs. */
   deleteSession(sessionId: string, signal?: AbortSignal): Promise<Deleted>;
-  /** One AWS view (ADR 0041 D3). `confirm` is sent only with status, and it is the one live read. */
+  /** One AWS view (ADR 0041 D3). Only status is live: it needs `confirm` true, and no request is sent without it. */
   aws(command: (typeof AWS_COMMANDS)[number], confirm?: boolean, signal?: AbortSignal): Promise<AwsView>;
 }
 
@@ -315,8 +316,10 @@ export function createApi(options: ClientOptions): Api {
     },
 
     async aws(command, confirm = false, signal) {
-      if (!(AWS_COMMANDS as readonly string[]).includes(command)) throw new InputError("The command is not valid.");
-      if (confirm && command !== "status") throw new InputError("Only status takes confirm.");
+      // An unknown command throws here. A live view sends no request without confirm (ADR 0039 D4).
+      const policy = liveReadPolicy(command);
+      if (policy.needsConfirm && confirm !== true) throw new InputError(LIVE_NEEDS_CONFIRM_TEXT);
+      if (confirm && !policy.needsConfirm) throw new InputError("Only status takes confirm.");
       const query = confirm ? "?confirm=1" : "";
       return json<AwsView>({ method: "GET", route: "awsView", command, query }, 200, "AwsView", signal);
     },

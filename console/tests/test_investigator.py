@@ -1623,6 +1623,17 @@ def test_status_without_confirm_is_400_and_reads_nothing(data, tmp_path, query):
     assert live.calls == 0
 
 
+def test_no_confirm_no_live_read(data, tmp_path):
+    """ADR 0039 D4: the server refuses a live read unless confirm is exactly 1."""
+    live = FakeLive()
+    _, client = make(data, tmp_path, live=live)
+    for query in ("", "?confirm=0", "?confirm=2"):
+        resp = aws(client, "status" + query)
+        assert resp.status_code == 400
+        assert TOKEN not in resp.text
+    assert live.calls == 0
+
+
 def test_status_with_confirm_calls_the_reader_once_and_shows_sanitized_lines(data, tmp_path):
     live = FakeLive()
     _, client = make(data, tmp_path, live=live)

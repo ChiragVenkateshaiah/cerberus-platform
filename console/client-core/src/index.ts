@@ -62,3 +62,4 @@ export {
 export { CHIP_ID_CHARS, completeRef, LINE_CHARS, MAX_REF_ROWS, MAX_REFS, parseRefs, refAtCaret, refChipText, refRows, type CompletedRef, type ParsedRefs, type RefRow, type RefToken, type RunRef, type ShownRef } from "./refs";
 export { expandSpec, expandTemplate, findTemplate, menuEntries, NO_SUCH_TEMPLATE_TEXT, TEMPLATE_SPECS, templateRows, type ExpandResult, type MenuEntry, type TemplateRow, type TemplateSpec } from "./templates";
 export { FINDINGS_EMPTY_TEXT, FINDINGS_FAILED_TEXT, FINDINGS_HEADER, FINDINGS_LOADING_TEXT, findingDetail, findingLine, findingText, skippedText, truncatedText } from "./findings";
+export { LIVE_CONFIRM_TEXT, LIVE_NEEDS_CONFIRM_TEXT, LIVE_READ_POLICY, LIVE_TITLE, liveReadPolicy, type AwsCommand, type LiveReadChoice, type LiveReadRow } from "./live-policy";
