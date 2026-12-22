@@ -17,7 +17,7 @@ This ADR amends
 One "Amended by ADR 0040 (Accepted, 2026-12-13)" note is in the Status of each. No
 Decision text is rewritten.
 
-Amended by [ADR 0043](0043-console-feature-scope-clean-room.md) (Proposed, 2026-12-19): the no-copy wording of Decision 2 is replaced by the stricter clean-room rule of ADR 0043 D2, and the `@opencode/ui` allowance of Decision 2 is withdrawn. The Decision text is unchanged.
+Amended by [ADR 0043](0043-console-feature-scope-clean-room.md) (Proposed 2026-12-19, Accepted 2026-12-23): the no-copy wording of Decision 2 is replaced by the stricter clean-room rule of ADR 0043 D2, and the `@opencode/ui` allowance of Decision 2 is withdrawn. The Decision text is unchanged.
 
 It is one of three records: [0041](0041-console-terminal-client.md) (terminal client) and
 [0042](0042-console-desktop-and-rust.md) (desktop and Rust). The facts, options and build

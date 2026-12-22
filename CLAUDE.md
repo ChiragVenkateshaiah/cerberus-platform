@@ -27,13 +27,13 @@ A solo AWS data platform portfolio, evidence-first. The repo is public.
 - Every dialog, menu and list needs keyboard tests (ADR 0040 D2, ADR 0041 D5).
 - Use Trusted Types (ADR 0040 D6).
 - Clients hold no AWS or Bedrock credentials (ADR 0041 D2). The web client keeps its token only in memory, never in the URL (`console/web/README.md`).
-- The `cerberus` scope is the default. The `generic` scope stays local only (ADR 0043 (Proposed) D3).
+- The `cerberus` scope is the default. The `generic` scope stays local only (ADR 0043 (Accepted 2026-12-23) D3).
 
 ## Clean-room rule
 
 - Take ideas only. Copy no code, text, names or assets from any open-source project.
 - Each PR records its idea source and states that the code is ours.
-- See ADR 0043 (Proposed) D2. Until that ADR is accepted, this rule is proposed.
+- See ADR 0043 (Accepted 2026-12-23) D2.
 
 ## Inference Region
 

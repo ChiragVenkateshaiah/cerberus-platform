@@ -4,7 +4,25 @@ Date: 2026-12-19
 
 ## Status
 
-Proposed (2026-12-19). The owner decides acceptance. Phase A steps 21.20a, 21.20b, 21.20d and the 21.20n-b latency sidecar are merged under the parity plan (PRs #385, #387, #392, #389); 21.20c is in PR #393.
+Accepted (2026-12-23), design stage. The owner answer, 2026-12-23: "Accept ADR 0043 and build 21.20g first" (given to a prompt and relayed by the main session). The acceptance covers the record as written; the Decision text is unchanged. Runtime claims are unverified. The scope switch (D3) is not built, and no gated function is built. No real model call exists.
+
+Built under this ADR before acceptance (merged on `origin/main`, PR numbers from the parity plan and `git log`):
+
+- 21.20a #385, 21.20b #387, 21.20c #393, 21.20d #392, 21.20e #398.
+- 21.20f #424, #428, #429, #430 (evidence refs, Opus security pass).
+- 21.20h #402, 21.20i #404, 21.20j #407, #412, #416, 21.20k #411, #415, #422.
+- 21.20n #400 and #401 (run view), with the latency sidecar #389 (21.20n-b).
+- 21.20o #423, 21.20p #434, #435, #436, 21.20q #438 and #439.
+
+Not built:
+
+- 21.20g (generic ask-first for any live read) is next. The owner chose to build it first.
+- 21.20l (prompt modes, `/btw`) waits for the model gate (21.11f). 21.20m (house rules file) waits for its own decision record and the model gate.
+- The scope switch of D3 is built with the first gated function, not before.
+- 21.20r, 21.20s and 21.20t are queued in the plan and not built.
+
+D6 note. The rule that no gated function gets a decision record before 21.20a to 21.20k are done is in D3. Steps 21.20a to 21.20k are done except 21.20g. The owner chose to build 21.20g first, so the rule holds: no decision record for a gated function opens before 21.20g is merged. The record for the first gated function opens after that. ADR 0039 D8, as amended by ADR 0041 D6, is untouched; no real model call is made.
+
 This ADR amends [ADR 0040](0040-console-frontend-stack.md) by name, for its Decision 2: the no-copy wording is replaced, and the `@opencode/ui` allowance is withdrawn. Decisions 1 and 4 of [ADR 0039](0039-console-investigator.md) are unchanged.
 Through [ADR 0040](0040-console-frontend-stack.md) D2, the no-copy rule of ADR 0035 D1, ADR 0037 D1 and ADR 0039 D1 takes the ADR 0043 D2 wording. Their other text is unchanged.
 The facts and steps are in [the plan](../plans/2026-12-19-console-feature-scope.md). Marks: (V) verified from a file or public source on 2026-12-19; (U) unverified.
@@ -77,13 +95,19 @@ Set the scope to `cerberus`. Delete the `generic` code paths and their tests.
 
 ## Acceptance evidence
 
-Status: **Proposed** (2026-12-19). Nothing built. The owner decides acceptance.
+Status: **Accepted** (2026-12-23), design stage. The steps listed under Status are built. 21.20g and the scope switch are not built.
 
-| Claim | Evidence | State on 2026-12-19 |
+| Claim | Evidence | State on 2026-12-23 |
 |---|---|---|
 | Owner goal (quoted above) | owner prompt of 2026-12-19, relayed by the main session | recorded |
 | Owner answers 1 to 3 | plan, "Owner words and answers" | recorded |
+| Owner decision | "Accept ADR 0043 and build 21.20g first", 2026-12-23, relayed by the main session | accepted (design) |
+| Clean-room idea source | OpenCode (public repository and docs), named in the parity plan, "Idea source" (2026-12-21); ideas only | recorded; each PR names it; no code comparison done (U) |
 | OpenCode is MIT | per the parity plan (PR #376), read from the public repository LICENSE on 2026-12-19 | not re-read for this ADR |
-| ADR 0040 D2 no-copy wording and `@opencode/ui` allowance | `docs/adr/0040-console-frontend-stack.md`, D2 | read |
-| Parity table, 21.20a to 21.20m | PR #376 | not on this branch (U) |
-| Scope switch and clean-room checks | the 21.20 steps | not built |
+| Threat-model rows 28 (model prompt), 32 (evidence refs), 33 (saved templates), 34 (headless client) | `docs/security/console-threat-model.md`; `make threat-model-check` on 2026-12-23 | rows exist with paths and named tests; the named tests are not re-run for this record (U) |
+| Threat-model row 35 | named in the owner card; the file ends at row 34 | **does not exist** (U) |
+| Tests of the built steps | each step's PR; `make verify` on 2026-12-23 for this docs-only change | the steps' tests ran in their PRs; this record adds no code |
+| Real model call | none in any 21.20 step; ADR 0039 D8 as amended by ADR 0041 D6 untouched | no real-model run exists (U) |
+| Scope switch and generic scope | not built (D3) | not built |
+| Gated functions (shell, file write, plugins, client MCP, providers, rules file, hosted share, cookie pairing) | none built; each needs its own decision record and a Sonnet security review | not started |
+| Hours | the parity plan, section 6 | estimate (U) |
