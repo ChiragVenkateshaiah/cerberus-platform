@@ -12,6 +12,7 @@ import { Footer, SidePanel } from "./status";
 import { SessionsPanel } from "./sessions-panel";
 import { RunPanel } from "./run-panel";
 import { ComparePanel } from "./compare-panel";
+import { FindingsPanel, type FindingsShown } from "./findings-panel";
 import { TabsBar, tabRow } from "./tabs-bar";
 import type { ConsoleSession, ConsoleStore } from "./session";
 import {
@@ -58,7 +59,7 @@ export const NO_SUCH_TAB_TEXT = "No tab has that number.";
 export const CLOSE_TAB_BODY = "The turn in this tab is running. Closing the tab cancels it.";
 
 /** The menus and dialogs. Only one is open at a time. */
-type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "status" | "aws" | "run" | "compare" | "tabs" | "closeTab" | "templates";
+type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "status" | "aws" | "run" | "compare" | "tabs" | "closeTab" | "templates" | "findings";
 
 export interface AppProps {
   session: ConsoleSession;
@@ -235,6 +236,21 @@ export function App(props: AppProps) {
     setPanel("compare");
   }
 
+  // The findings read (card 21.20r, slice 2). The panel opens at once, loading; only the newest open may fill it.
+  const [findings, setFindings] = createSignal<FindingsShown>({ state: "loading" });
+  let findingsRequest = 0;
+
+  /** Read the findings and show them. The panel opens at once, loading. A reply for a closed panel is dropped. */
+  function openFindings(): void {
+    const id = ++findingsRequest;
+    setFindings({ state: "loading" });
+    setPanel("findings");
+    void commands.loadFindings().then((outcome) => {
+      if (id !== findingsRequest || panel() !== "findings") return;
+      setFindings(outcome.ok ? { state: "ready", list: outcome.list } : { state: "failed" });
+    });
+  }
+
   /** Show a new empty tab. A refused tab shows the notice of the limit in the shown tab. */
   function openTab(): void {
     const refused = tabs.open();
@@ -376,6 +392,9 @@ export function App(props: AppProps) {
         return;
       case "tabs":
         setPanel("tabs");
+        return;
+      case "findings":
+        openFindings();
         return;
       case "templates":
         setPanel("templates");
@@ -601,6 +620,9 @@ export function App(props: AppProps) {
               }}
               onClose={closeHistory}
             />
+          </Match>
+          <Match when={panel() === "findings"}>
+            <FindingsPanel shown={findings()} onClose={closePanel} />
           </Match>
           <Match when={panel() === "tabs"}>
             <List

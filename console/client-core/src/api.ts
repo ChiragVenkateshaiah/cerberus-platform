@@ -5,6 +5,7 @@ import {
   type Deleted,
   type AwsView,
   type ErrorBody,
+  type FindingsList,
   type HistoryPage,
   type ModelList,
   type RunView,
@@ -76,6 +77,8 @@ export interface Api {
   listSessions(limit?: number, signal?: AbortSignal): Promise<SessionList>;
   /** The steps of one session (card 21.20n): kind, name, status, stop reason, tokens and time. Aggregates only. */
   getRun(sessionId: string, signal?: AbortSignal): Promise<RunView>;
+  /** The findings and the run reviews, read only: the status as recorded. No call changes a finding. */
+  getFindings(signal?: AbortSignal): Promise<FindingsList>;
   /** One page of a stored session. Its text is masked by the server. */
   getHistory(sessionId: string, options?: HistoryOptions): Promise<HistoryPage>;
   /** Stop the running turn `turn`. The turn then ends on the stream with turn_failed (cancelled). Another turn is refused (409). */
@@ -276,6 +279,10 @@ export function createApi(options: ClientOptions): Api {
     async getRun(sessionId, signal) {
       const id = checkSession(sessionId);
       return json<RunView>({ method: "GET", route: "getRun", sessionId: id }, 200, "RunView", signal);
+    },
+
+    async getFindings(signal) {
+      return json<FindingsList>({ method: "GET", route: "listFindings" }, 200, "FindingsList", signal);
     },
 
     async getHistory(sessionId, options = {}) {

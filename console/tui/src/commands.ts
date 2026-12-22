@@ -24,6 +24,7 @@ import {
   type CommandSpec,
   type CompareResult,
   compareRuns,
+  type FindingsList,
   type ConsoleState,
   type MenuEntry,
   replyMismatch,
@@ -177,6 +178,9 @@ export interface CommandDeps {
   session: () => ConsoleSession;
 }
 
+/** The findings read (card 21.20r slice 2). A failure carries no server text: the panel shows its fixed text. */
+export type FindingsOutcome = { ok: true; list: FindingsList } | { ok: false };
+
 export function createCommands(deps: CommandDeps) {
   const { api, store, session } = deps;
 
@@ -206,6 +210,15 @@ export function createCommands(deps: CommandDeps) {
     } catch (error) {
       failed(error);
       return null;
+    }
+  }
+
+  /** The findings and reviews, read only. Resolves to the list, or to a failure that shows no server text. */
+  async function loadFindings(): Promise<FindingsOutcome> {
+    try {
+      return { ok: true, list: await api.getFindings() };
+    } catch {
+      return { ok: false };
     }
   }
 
@@ -407,6 +420,7 @@ export function createCommands(deps: CommandDeps) {
     notice,
     loadSessions,
     loadRun,
+    loadFindings,
     loadCompare,
     resumeLast,
     openSession,
