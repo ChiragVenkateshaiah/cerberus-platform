@@ -208,12 +208,12 @@ describe("slash menu", () => {
     }
   });
 
-  test("Home and End jump to the first and the last command", async () => {
+  test("Home and End jump to the first command and to the last template", async () => {
     const { setup } = await mount();
     try {
       await command(setup, "/");
       setup.mockInput.pressKey("END");
-      expect(await frameOf(setup)).toContain("> /theme <name>");
+      expect(await frameOf(setup)).toContain("> /cost-recent  recorded cost by day, totals only");
       setup.mockInput.pressKey("HOME");
       expect(await frameOf(setup)).toContain("> /model");
     } finally {
@@ -1594,8 +1594,16 @@ describe("registry", () => {
       "/tabs  list the open tabs and choose one",
       "/templates  list the prompt templates; a template fills the draft",
       "/theme <name>  choose the colour theme, dark or light",
+      "Templates. A template fills the draft. Press Enter to send it.",
+      "/last-run  what changed in the latest recorded run",
+      "/why-failed @run:<id>[#n]  which step failed in a run, and why",
+      "/explain-step @run:<id>[#n]  explain one step of a run in plain words",
+      "/compare-runs @run:<id>[#n] @run:<id>[#n]  compare the steps of two runs",
+      "/summarise  summarise this session in five lines",
+      "/slo-dq  check the SLO and data-quality status",
+      "/cost-recent  recorded cost by day, totals only",
     ]);
-    expect(HELP_BODY.split("\n").slice(2)).toEqual(COMMAND_SPECS.map((spec) => commandLine(spec)));
+    expect(HELP_BODY.split("\n").slice(2, 2 + COMMAND_SPECS.length)).toEqual(COMMAND_SPECS.map((spec) => commandLine(spec)));
   });
 });
 
