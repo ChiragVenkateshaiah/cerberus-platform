@@ -74,10 +74,27 @@ Type `/` and press Enter to open the command menu.
 | `/tools` | open or fold every tool block. A failed block opens by default and an ok block folds. The header shows the name, the status and "seen in 12 ms" (the time this client saw) |
 | `/export` | saves this session as a text file in `~/.cerberus/exports` (card 21.20c). It reads the history route only, and the text is the server's masked text. The file is new each time (suffixes -2 to -9 for a taken name), mode 0600, in a folder mode 0700. The folder holds at most 100 files; the notice says so. Nothing deletes a file: you delete old exports yourself. Tool arguments and tool results are never written |
 | `/retry` | sends the last message of the session again as a new turn. For an opened session, the text is the last user message of the server history; a text the server cut is refused. Refused during a turn |
+| `/templates` | lists the prompt templates. Enter puts the chosen `/<name> ` in the draft. See Templates below |
 
 `/sessions`, `/new` and `/delete` do not run during a turn. The client shows a fixed text instead.
 
 An unknown command keeps its text in the draft. The notice does not repeat the text.
+
+## Templates (card 21.20p)
+
+A template is a saved prompt. The list is fixed in `console/client-core/src/templates.ts`. No file is read or written.
+
+- The `/` menu lists the commands, then a `Templates` group. Enter on the group header does nothing.
+- A template with no argument fills the draft at once, for example `/last-run`.
+- A template with an argument puts `/<name> ` in the draft. Type the argument, then press Enter.
+- `/templates` lists the templates with their argument hints. Up, Down, Home and End move the marker. Enter puts `/<name> ` in the draft. Escape closes the list.
+- A fill never sends. Press Enter again to send the filled draft.
+- A ref argument is `@run:<id>[#n]`. The `@` menu still opens after `/why-failed `, and it inserts the ref.
+- A refused fill shows a fixed notice and keeps the draft. A refusal is a wrong argument count or a ref that is not one complete reference.
+- A running turn does not stop a fill.
+- The draft belongs to the screen, not to a tab. A fill goes to the shown tab when it is sent.
+
+There is no command to save a template.
 
 The commands come from the shared registry in `console/client-core/src/commands.ts` (card 21.20b). The web console lists the same commands in its palette (Ctrl+K).
 

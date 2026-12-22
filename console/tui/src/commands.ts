@@ -12,6 +12,7 @@ import {
   isServerCut,
   lastUserFromHistory,
   lastUserText,
+  menuEntries,
   NO_RETRY_TEXT,
   NO_SESSION_EXPORT_TEXT,
   SENT_STORED_TEXT,
@@ -24,11 +25,14 @@ import {
   type CompareResult,
   compareRuns,
   type ConsoleState,
+  type MenuEntry,
   replyMismatch,
+  templateRows,
   type HistoryPage,
   type Model,
   type RunView,
   type SessionSummary,
+  type TemplateRow,
 } from "console-client-core";
 import { ExportFolderError } from "./export-file";
 import { failureOf, type ConsoleSession, type ConsoleStore } from "./session";
@@ -63,11 +67,18 @@ export type CommandInfo = CommandSpec;
 /** The commands in menu order (client-core COMMAND_SPECS). */
 export const COMMANDS: readonly CommandInfo[] = COMMAND_SPECS;
 
-/** The help text: the keys, then one line per command from the registry. */
+/** The header of the template group in the `/` menu. It is shown, but Enter on it does nothing. */
+export const MENU_TEMPLATE_HEADER = "Templates";
+/** The help line above the template rows (card 21.20p, S2). */
+export const HELP_TEMPLATE_HEADER = "Templates. A template fills the draft. Press Enter to send it.";
+
+/** The help text: the keys, one line per command from the registry, then the templates. */
 export const HELP_BODY = [
   "Enter sends. Escape cancels a running turn. Ctrl+C clears the draft or quits.",
   "Type / and press Enter to open the command menu.",
   ...COMMAND_SPECS.map((spec) => commandLine(spec)),
+  HELP_TEMPLATE_HEADER,
+  ...templateRows("").map((row) => templateLine(row)),
 ].join("\n");
 
 /** The command name of input that starts with "/" (client-core slashName). Words after the name are not used. */
@@ -83,8 +94,39 @@ export function isBlockedWhileRunning(name: string): boolean {
   return isBlockedWhileRunningCommand(name);
 }
 
+/** One template line: "/name <hint>  summary". The hint is left out when the template takes no argument. */
+export function templateLine(row: TemplateRow): string {
+  const hint = row.hint === "" ? "" : ` ${row.hint}`;
+  return `/${row.name}${hint}  ${row.summary}`;
+}
+
+/**
+ * The rows of the `/` menu, with the entry under each row. The built-in commands come first, then a header row
+ * (entry null), then the templates. The rows and the entries have the same length, so a row index maps to its entry.
+ */
+export interface MenuRows {
+  rows: string[];
+  entries: (MenuEntry | null)[];
+}
+
+export function menuRows(): MenuRows {
+  const rows: string[] = [];
+  const entries: (MenuEntry | null)[] = [];
+  let headed = false;
+  for (const entry of menuEntries("")) {
+    if (entry.kind === "template" && !headed) {
+      headed = true;
+      rows.push(MENU_TEMPLATE_HEADER);
+      entries.push(null);
+    }
+    rows.push(entry.kind === "command" ? commandLine(entry) : templateLine(entry));
+    entries.push(entry);
+  }
+  return { rows, entries };
+}
+
 export function slashRows(): string[] {
-  return COMMANDS.map((command) => commandLine(command));
+  return menuRows().rows;
 }
 
 export function modelRows(models: Model[]): string[] {

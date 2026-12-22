@@ -3,7 +3,7 @@
 import { createEffect, createMemo, createSignal, Match, on, Show, Switch, type Accessor } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, refAtCaret, refRows, slashArgument, toolHeader, toolPairs, type Api, type CompareResult, type KeyAction, type Keymap, type RunView, type SessionSummary, type TabSet, type TimelineEntry } from "console-client-core";
+import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, expandTemplate, findTemplate, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, refAtCaret, refRows, slashArgument, templateRows, toolHeader, toolPairs, type Api, type CompareResult, type KeyAction, type Keymap, type RunView, type SessionSummary, type TabSet, type TimelineEntry } from "console-client-core";
 import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { RefMenu } from "./ref-menu";
@@ -19,7 +19,6 @@ import {
   AWS_SOURCE,
   AWS_TITLE,
   BUSY_TEXT,
-  COMMANDS,
   CONFIRM_TEXT,
   HELP_BODY,
   NO_RUN_TEXT,
@@ -30,9 +29,11 @@ import {
   historyRows,
   isBlockedWhileRunning,
   isKnown,
+  menuRows,
   modelRows,
   slashName,
   slashRows,
+  templateLine,
   type AwsCommand,
   type ExportWriter,
 } from "./commands";
@@ -57,7 +58,7 @@ export const NO_SUCH_TAB_TEXT = "No tab has that number.";
 export const CLOSE_TAB_BODY = "The turn in this tab is running. Closing the tab cancels it.";
 
 /** The menus and dialogs. Only one is open at a time. */
-type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "status" | "aws" | "run" | "compare" | "tabs" | "closeTab";
+type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "status" | "aws" | "run" | "compare" | "tabs" | "closeTab" | "templates";
 
 export interface AppProps {
   session: ConsoleSession;
@@ -272,10 +273,42 @@ export function App(props: AppProps) {
     else runCommand(action === "palette" ? "" : action);
   }
 
+  /** Put "/<name> " in the draft, so the user types the argument. Nothing is sent or run. */
+  function startTemplate(name: string): void {
+    const text = `/${name} `;
+    setDraft(text);
+    setCursor(text.length);
+  }
+
+  /** Fill the draft with the expanded template (card 21.20p, S2). A refusal keeps the draft and shows the notice. */
+  function fillTemplate(name: string, argument: string): void {
+    const result = expandTemplate(name, argument);
+    if (!result.ok) {
+      commands.notice(result.notice);
+      return;
+    }
+    setDraft(result.text);
+    setCursor(result.text.length);
+  }
+
+  /** Enter on a row of the `/` menu. The group header does nothing. A template with no argument expands at once. */
+  function chooseMenuRow(index: number): void {
+    const entry = menuRows().entries[index];
+    if (entry === undefined || entry === null) return;
+    setPanel(null);
+    if (entry.kind === "command" || entry.hint === "") runCommand(entry.name);
+    else startTemplate(entry.name);
+  }
+
   /** Run one slash command by its name. "" (a lone "/") opens the command menu. The argument is the text after the name. */
   function runCommand(name: string, argument = ""): void {
     if (name === "") {
       setPanel("slash");
+      return;
+    }
+    // A template fills the draft. It never sends and never runs a command, so its text does not come back here.
+    if (!isKnown(name) && findTemplate(name) !== undefined) {
+      fillTemplate(name, argument);
       return;
     }
     if (!isKnown(name)) {
@@ -343,6 +376,9 @@ export function App(props: AppProps) {
         return;
       case "tabs":
         setPanel("tabs");
+        return;
+      case "templates":
+        setPanel("templates");
         return;
       case "theme":
         // The theme is fixed at start-up from the settings file, so this client only says how to change it.
@@ -519,9 +555,17 @@ export function App(props: AppProps) {
           <Match when={panel() === "slash"}>
             <List
               items={slashRows()}
+              onSelect={chooseMenuRow}
+              onClose={closePanel}
+            />
+          </Match>
+          <Match when={panel() === "templates"}>
+            <List
+              items={templateRows("").map((row) => templateLine(row))}
               onSelect={(i) => {
+                const row = templateRows("")[i];
                 setPanel(null);
-                runCommand(COMMANDS[i].name);
+                if (row !== undefined) startTemplate(row.name);
               }}
               onClose={closePanel}
             />
