@@ -337,6 +337,93 @@ and the idle cut-over).
 
 The Solid web client in `console/web`, served by `make app-web` on 127.0.0.1; see `console/web/README.md`.
 
+## Headless run (21.20q)
+
+`cerberus run` asks one question of the local console server and prints the answer.
+It is for scripts. The code is in `console/client-core/src/cli/run-cli.ts`, and the
+entry is `console/client-core/bin/cerberus-run.ts`. It needs the server first:
+`make app-investigator` (the fake model; this client never starts the server).
+
+```
+make run Q="What is in the last run?"
+make run Q="Follow up" SESSION=<32 hex characters>
+make run Q="Show the tools" ARGS="--tools --timeout 60"
+make run Q="Summarise" ARGS="--json"
+cd console/client-core && bun --conditions=browser bin/cerberus-run.ts -- "<question>"
+printf '%s\n' "a question" | make run Q=-
+make run-e2e                     # the e2e against a real local server (see below)
+```
+
+Flags:
+
+- `--session <id>`: continue a session (32 lowercase hex characters).
+- `--last`: continue the newest stored session. It cannot be used with `--session`.
+- `--tools`: print one line per tool call to stderr.
+- `--json`: print one JSON object on one line to stdout (see below).
+- `--timeout <s>`: from 1 to 600 seconds. The default is 120.
+- `-` as the question: read the question from stdin.
+
+The question is 1 to 4096 bytes. With stdin, one trailing LF or CRLF is removed
+first, and the limit is checked after that. Newlines inside the text stay. Nothing
+else is removed. A path given as the question is sent as text, never read.
+
+The client does not expand prompt templates (21.20p). A question such as `/name`
+or a `{placeholder}` is sent as typed (owner decision, 2026-12-22).
+
+Each run asks one turn. A session can take more turns, one run each, with
+`--session`. A session ends after 12 model calls or turns (`MAX_MODEL_CALLS` in
+`console/cerberus_investigator/loop.py`); the server then refuses the question. The
+server keeps at most 100 session files (`MAX_SESSIONS` in
+`console/cerberus_investigator/store.py`). A new session is refused after that.
+
+Evidence refs (`@run:<id>`) in the question go through unchanged. A bad ref makes the
+server refuse the question, and the run exits 4.
+
+Sessions a script creates stay under `~/.cerberus/sessions`. Version 1 has no cleanup
+flag. A script loop can reach the 100-session limit, so it should stop when exit 4 comes.
+
+Exit codes:
+
+| Code | Meaning |
+|---|---|
+| 0 | The answer was printed (with `--json`, the JSON line). |
+| 1 | The turn failed, the stream was bad or ended early, or the run was cancelled. |
+| 2 | Usage error, a bad question, or a bad token file (any problem except a missing file). |
+| 3 | No server: the token file is missing, or the server is down. The token was refused twice. |
+| 4 | Refused by the server: busy, bad ref, session limit, session ended, not found; or `--last` with no stored session. |
+| 5 | The turn did not finish within `--timeout`. A cancel is sent (3 seconds at most). |
+
+The token comes only from the token file. It is `~/.cerberus/console.token` by
+default, or the path in `CERBERUS_INV_TOKEN_FILE`. The URL comes from
+`CERBERUS_INV_URL` (loopback only; default `http://127.0.0.1:8765`). The token is
+never on the command line and never printed. A missing token file gives exit 3 with
+the start line, and a bad file gives exit 2. Neither message names a path.
+
+Interrupts: the first Ctrl+C or SIGTERM cancels the turn once (3 seconds at most),
+prints `Cancelled.` to stderr and exits 1. A second signal exits at once.
+
+With `--json`, stdout holds one line for every exit code, the errors included:
+
+```
+{"session":"<32 hex>","turn":1,"status":"ok","stop_reason":null,"answer":"...","tool_calls":[{"name":"...","ok":true}],"model_calls":1,"cost":"none","error_code":null,"truncated":false}
+```
+
+`status` is `ok`, `failed`, `refused` or `timeout`. `cost` is read from the run view,
+and it is `"none"` in this build (null when the read fails). The answer is capped at
+64 KiB, and `truncated` says when it was cut. Every string is cleaned. A CI eval can
+call `make run` with `ARGS="--json"` later; that is not built yet.
+
+Tests: `console/client-core/src/cli/run-cli.test.ts` (a fake server on 127.0.0.1; the
+exit codes, the stdin limit, the hostile replies, `--json`, the interrupts and one
+child process that gets SIGINT), `console/client-core/src/cli/source-scan.test.ts`
+(no child process, no file write, no other environment value, no token in a write),
+and `console/client-core/src/token-file.test.ts`.
+
+`make run-e2e` (also in `console-bun-check` when `.venv-app` exists) starts
+`console/web/e2e/serve.py --investigator` on a free port with a throwaway HOME, runs
+the client against it, and stops the server. It is skipped with a message when
+`.venv-app` is missing. CI runs it in the `web-e2e` job.
+
 ## Live session link: `live.json`
 
 While a Grafana session runs, `terraform/envs/dev-console` writes `live.json` at

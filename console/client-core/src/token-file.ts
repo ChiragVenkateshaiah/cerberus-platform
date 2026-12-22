@@ -9,6 +9,9 @@ export const MAX_TOKEN_BYTES = 256;
 /** A token file refusal. The message is fixed text: it names no path and no token. */
 export class TokenFileError extends Error {}
 
+/** The token file does not exist (no server has written it yet). The message still names no path. */
+export class TokenFileMissingError extends TokenFileError {}
+
 /**
  * Read the token file without a check-then-read race: open without following a link, check the
  * open descriptor, then read from that descriptor only. It must be a regular file, owned by the
@@ -20,9 +23,11 @@ export function readTokenFile(path: string): string {
     // O_NONBLOCK: a FIFO at this path is refused at the fstat check, not waited on.
     fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ELOOP") {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ELOOP") {
       throw new TokenFileError("The token file must be a regular file and not a link.");
     }
+    if (code === "ENOENT") throw new TokenFileMissingError("The token file is missing or cannot be read.");
     throw new TokenFileError("The token file is missing or cannot be read.");
   }
   try {

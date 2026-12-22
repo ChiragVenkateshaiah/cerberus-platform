@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
-import { MAX_TOKEN_BYTES, readTokenFile, TokenFileError } from "./token-file";
+import { MAX_TOKEN_BYTES, readTokenFile, TokenFileError, TokenFileMissingError } from "./token-file";
 
 const TOKEN = "0123456789abcdef".repeat(4); // 64 hex characters, as the server writes it
 const dir = mkdtempSync(join(tmpdir(), "client-core-token-file-"));
@@ -41,6 +41,26 @@ test("a private regular file is read and trimmed", () => {
 
 test("a missing file is refused as missing", () => {
   refused(join(dir, "missing"), "is missing or cannot be read");
+});
+
+test("a missing file is the missing class; a link or a folder is not", () => {
+  let missing: unknown;
+  try {
+    readTokenFile(join(dir, "absent"));
+  } catch (error) {
+    missing = error;
+  }
+  expect(missing).toBeInstanceOf(TokenFileMissingError);
+  const folder = join(dir, "folder-not-missing");
+  mkdirSync(folder);
+  let other: unknown;
+  try {
+    readTokenFile(folder);
+  } catch (error) {
+    other = error;
+  }
+  expect(other).toBeInstanceOf(TokenFileError);
+  expect(other).not.toBeInstanceOf(TokenFileMissingError);
 });
 
 test("a link is refused, not followed", () => {
