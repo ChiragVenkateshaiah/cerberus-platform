@@ -1,0 +1,84 @@
+{
+  "b0_findings": [
+    {
+      "issuer": "p03",
+      "metric": "reject",
+      "score": -30.5,
+      "start_min": 3450
+    },
+    {
+      "issuer": "p05",
+      "metric": "slow",
+      "score": -22.0,
+      "start_min": 3722
+    },
+    {
+      "issuer": "p01",
+      "metric": "reject",
+      "score": -18.25,
+      "start_min": 5100
+    },
+    {
+      "issuer": "p01",
+      "metric": "reject",
+      "score": -41.0,
+      "start_min": 6300
+    },
+    {
+      "issuer": "p08",
+      "metric": "pattern",
+      "score": -15.0,
+      "start_min": 7830
+    }
+  ],
+  "survivors": [
+    {
+      "issuer": "p03",
+      "metric": "reject",
+      "onset": 3450,
+      "peak": 9.5,
+      "peak_at": 0,
+      "run_start": 0
+    },
+    {
+      "issuer": "p05",
+      "metric": "slow",
+      "onset": 3721,
+      "peak": 8.0,
+      "peak_at": 0,
+      "run_start": 0
+    },
+    {
+      "issuer": "p02",
+      "metric": "pending",
+      "onset": 4798,
+      "peak": 7.0,
+      "peak_at": 0,
+      "run_start": 0
+    },
+    {
+      "issuer": "p07",
+      "metric": "pattern",
+      "onset": 5108,
+      "peak": 6.5,
+      "peak_at": 0,
+      "run_start": 0
+    },
+    {
+      "issuer": "p01",
+      "metric": "reject",
+      "onset": 6300,
+      "peak": 10.0,
+      "peak_at": 0,
+      "run_start": 0
+    },
+    {
+      "issuer": "p04",
+      "metric": "slow",
+      "onset": 6603,
+      "peak": 7.5,
+      "peak_at": 0,
+      "run_start": 0
+    }
+  ]
+}

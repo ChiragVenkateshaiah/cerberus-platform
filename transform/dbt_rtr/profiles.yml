@@ -1,0 +1,24 @@
+# The E1 customer-root profile. Region, workgroup and schema are fixed by ADR 0032
+# Decision 5. Bucket names come from the environment only (they hold the AWS account
+# number, which must not sit in the repository). No aws_profile_name: export
+# AWS_PROFILE for the E1 operator before running, as the customer root's README does.
+#
+#   KELVORA_ATHENA_RESULTS_BUCKET   cerberus-kelvora-athena-results-<ACCOUNT_ID>
+#   KELVORA_SILVER_BUCKET           cerberus-kelvora-silver-<ACCOUNT_ID>
+#   KELVORA_GOLD_BUCKET             cerberus-kelvora-gold-<ACCOUNT_ID>
+#
+# env_var has no default here, so a missing variable stops the run.
+kelvora_rtr:
+  target: dev
+  outputs:
+    dev:
+      type: athena
+      region_name: ca-central-1
+      s3_staging_dir: "s3://{{ env_var('KELVORA_ATHENA_RESULTS_BUCKET') }}/dbt/"
+      s3_data_dir: "s3://{{ env_var('KELVORA_GOLD_BUCKET') }}/"
+      s3_data_naming: schema_table_unique
+      work_group: cerberus_kelvora
+      schema: kelvora
+      database: awsdatacatalog
+      threads: 2
+      num_retries: 3

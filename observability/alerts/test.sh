@@ -11,7 +11,7 @@ set -euo pipefail
 # Pinned by index digest. Prometheus v3.15.0 is the image `make status-e2e` uses.
 PROM_IMAGE="prom/prometheus:v3.15.0@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e"
 AM_IMAGE="prom/alertmanager:v0.35.0@sha256:e638797febd034838eca8b98cdbd46f951e9bf7f178777aa8669167406a9946c"
-PYTHON="${PYTHON:-uv run --no-project --python 3.12 --with PyYAML==6.0.3 python}"
+PYTHON="${PYTHON:-uv run --no-project --python 3.12 --with PyYAML==6.0.4 python}"
 
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../.."
 

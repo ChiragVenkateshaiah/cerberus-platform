@@ -4,7 +4,8 @@ Run it with PYTHONPATH=agents:console from the repo root. `--write` writes the r
 (report.md and report.json) in the docs/eval folder; `--answers FILE` scores stored answers
 instead of the echo answerer. Exit code 0 when the ADR 0025 bar is met (this includes cited
 validity of 100%), 1 when it is not, 2 when a case file, an answers file or an answer is bad
-(fail closed). Offline: no model, no AWS, no boto3.
+(fail closed). Offline: no model, no AWS, no boto3. A live sweep file (docs/eval/answers) is
+scored once per repeat; a partial sweep or a repeat with an error exits 2.
 """
 
 import argparse
@@ -12,7 +13,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import score
+from . import live, score
 from .answerers import ANSWERERS
 from .cases import CaseError, load_cases
 
@@ -53,7 +54,18 @@ def main(argv=None):
     try:
         if args.answers:
             name = "stored answers"
-            report = score.run_answers(load_answers(args.answers), cases)
+            stored = load_answers(args.answers)
+            if live.is_sweep_file(stored):  # a live sweep file: score each repeat separately
+                summary = live.score_sweep_file(stored, cases)
+                sys.stdout.write(
+                    json.dumps(summary, sort_keys=True, indent=2) + "\n"
+                    if args.json
+                    else live.summary_markdown(summary)
+                )
+                if not summary["passed"]:
+                    print("agent eval: the ADR 0025 bar FAILED", file=sys.stderr)
+                return 0 if summary["passed"] else 1
+            report = score.run_answers(stored, cases)
         else:
             name = args.answerer
             report = score.run(ANSWERERS[name], cases)

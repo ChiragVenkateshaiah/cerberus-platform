@@ -1,0 +1,30 @@
+# 18.6 (ADR 0032 Decisions 2 and 4, owner answer 2026-12-05): the E1 `rtr` silver and
+# gold, a SEPARATE dbt project from transform/dbt. The scheduled platform `dbt-ol build`
+# runs in transform/dbt and never sees these models. Everything here runs against the
+# customer root (ca-central-1, workgroup cerberus_kelvora, Glue database kelvora).
+name: 'cerberus_kelvora_rtr'
+version: '1.0.0'
+config-version: 2
+
+profile: 'kelvora_rtr'
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  cerberus_kelvora_rtr:
+    marts:
+      # Same Iceberg gold shape as transform/dbt (ADR 0017): each build gets its own
+      # prefix, so a rebuild swaps the table safely. Each mart sets s3_data_dir to the
+      # gold bucket itself (macros/rtr_s3_dir.sql).
+      +materialized: table
+      +table_type: iceberg
+      +s3_data_naming: schema_table_unique
+
+# The run_id values to load. `rtr_load.py` (PR B) fills it from the manifests after its
+# file-count and byte check; the silver model fails when it is empty.
+vars:
+  rtr_run_ids: []

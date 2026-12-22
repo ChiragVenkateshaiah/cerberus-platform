@@ -12,7 +12,7 @@ set -euo pipefail
 IMAGE="prom/prometheus:v3.15.0@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e"
 NAME="cerberus-status-e2e"
 PORT="9099"
-PYTEST="${PYTEST:-uv run --no-project --python 3.12 --with pytest==9.1.1 python -m pytest}"
+PYTEST="${PYTEST:-uv run --no-project --python 3.12 --with pytest==9.2.0 python -m pytest}"
 
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../.."
 

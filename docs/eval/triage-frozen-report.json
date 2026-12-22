@@ -1,0 +1,169 @@
+{
+  "agent": {
+    "correct": 2,
+    "correct_high": 1,
+    "false_findings": 1,
+    "misses_by_reason": {
+      "citation_failure": 1,
+      "start_off": 1,
+      "stopped": 1,
+      "wrong_issuer": 1
+    },
+    "start_error_min": {
+      "max": 12.0,
+      "median": 3.0,
+      "n": 3
+    }
+  },
+  "agent_extra": {
+    "answered": 7,
+    "citation_failures": 1,
+    "note_digits_dropped": 2,
+    "numbers_dropped": 1,
+    "stopped": [
+      {
+        "reason": "input_cap",
+        "window": "w04"
+      }
+    ],
+    "type_correct_of_findings": 5,
+    "uncited_rate_before_validator": 0.231
+  },
+  "agent_false_findings": [
+    {
+      "issuer": "p08",
+      "window": "w06"
+    }
+  ],
+  "agent_misses": [
+    {
+      "grade": "medium",
+      "issuer": "p07",
+      "reason": "start_off",
+      "type": "amount_burst",
+      "window": "w01"
+    },
+    {
+      "grade": "low",
+      "issuer": "p04",
+      "reason": "stopped",
+      "type": "pacs002_delay",
+      "window": "w04"
+    },
+    {
+      "grade": "low",
+      "issuer": "p02",
+      "reason": "wrong_issuer",
+      "type": "stuck_pending",
+      "window": "w05"
+    },
+    {
+      "grade": "high",
+      "issuer": "p01",
+      "reason": "citation_failure",
+      "type": "reject_surge",
+      "window": "w08"
+    }
+  ],
+  "b0": {
+    "correct": 3,
+    "correct_high": 2,
+    "false_findings": 1,
+    "misses_by_reason": {
+      "no_finding": 2,
+      "wrong_issuer": 1
+    },
+    "start_error_min": {
+      "max": 2.0,
+      "median": 0.0,
+      "n": 3
+    }
+  },
+  "b1": {
+    "correct": 5,
+    "correct_high": 2,
+    "false_findings": 0,
+    "misses_by_reason": {
+      "start_off": 1
+    },
+    "start_error_min": {
+      "max": 8.0,
+      "median": 1.5,
+      "n": 6
+    }
+  },
+  "bar": {
+    "applicable": false,
+    "flags": {
+      "false_findings_le_1": true,
+      "primary_correct_ge_24": false,
+      "published_numbers_all_cited": true
+    },
+    "passed": false
+  },
+  "counts": {
+    "clean_windows": 2,
+    "high_incidents": 2,
+    "incidents": 6
+  },
+  "per_window": [
+    {
+      "agent": "start_off",
+      "b0": "wrong_issuer",
+      "b1": "start_off",
+      "kind": "incident",
+      "window": "w01"
+    },
+    {
+      "agent": "ok",
+      "b0": "ok",
+      "b1": "ok",
+      "kind": "clean",
+      "window": "w02"
+    },
+    {
+      "agent": "correct",
+      "b0": "correct",
+      "b1": "correct",
+      "kind": "incident",
+      "window": "w03"
+    },
+    {
+      "agent": "stopped",
+      "b0": "no_finding",
+      "b1": "correct",
+      "kind": "incident",
+      "window": "w04"
+    },
+    {
+      "agent": "wrong_issuer",
+      "b0": "no_finding",
+      "b1": "correct",
+      "kind": "incident",
+      "window": "w05"
+    },
+    {
+      "agent": "false_finding",
+      "b0": "false_finding",
+      "b1": "ok",
+      "kind": "clean",
+      "window": "w06"
+    },
+    {
+      "agent": "correct",
+      "b0": "correct",
+      "b1": "correct",
+      "kind": "incident",
+      "window": "w07"
+    },
+    {
+      "agent": "citation_failure",
+      "b0": "correct",
+      "b1": "correct",
+      "kind": "incident",
+      "window": "w08"
+    }
+  ],
+  "repeat": null,
+  "schema": 1
+}

@@ -193,7 +193,7 @@ Deliberately excluded, with the reason:
 
 | Not measured | Why |
 |---|---|
-| **Bronze data freshness** | The ingestion Lambda is capped by `RETIRE_ON_OR_AFTER=2026-08-17` ([ADR 0005](adr/0005-push-vs-pull-ingestion.md)), so bronze does not refresh from the orchestrated run — new data needs a manual `generate_payments.py`. Bronze freshness is a manual-generation concern, not a pipeline-health signal. No `BronzeData` alarm either, for the same reason. |
+| **Bronze data freshness** | The ingestion Lambda is capped by `RETIRE_ON_OR_AFTER` ([ADR 0005](adr/0005-push-vs-pull-ingestion.md)), set to 2027-01-31 since 2026-12-09 (it had lapsed on 2026-10-30, so bronze did not refresh). After the cap date, bronze does not refresh from the orchestrated run — new data needs a manual `generate_payments.py`. Bronze freshness is a manual-generation concern, not a pipeline-health signal. No `BronzeData` alarm either, for the same reason. |
 | **Infrastructure uptime** | EKS, the NAT Gateway, and the Spark stack are spin-up/destroy by design (ADR 0007/0011). "The cluster is down" is the intended steady state, not downtime. |
 | **CI/CD availability** | GitHub Actions and the `terraform plan`/`apply` workflows are dev-time infrastructure, not a runtime service users depend on. Their health is visible in the README build badges. |
 | **True latency percentiles** | A once-daily pipeline does not produce the datapoint population for p90/p99. Objective 3 uses "N of the trailing 20 runs" as the honest stand-in until there is enough history. |

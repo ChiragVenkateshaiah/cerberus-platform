@@ -51,9 +51,15 @@ token="$(api POST "/api/serviceaccounts/$id/tokens" \
 [[ -n "$token" && "$token" != null ]] || { echo "Grafana returned no token" >&2; exit 1; }
 
 # Replace the key in .env, keeping every other line. Owner-only at every step.
+# The trap removes the token-bearing temp file on any failure after mktemp; the
+# variable is cleared once mv has moved the file, so a success keeps .env.
 umask 077
+tmp=""
+trap '[[ -z "$tmp" ]] || rm -f -- "$tmp"' EXIT
 tmp="$(mktemp "$DIR/.env.XXXXXX")"
+chmod 600 "$tmp"
 { grep -v '^GRAFANA_ANNOTATE_TOKEN=' "$ENV_FILE" || true; printf 'GRAFANA_ANNOTATE_TOKEN=%s\n' "$token"; } >"$tmp"
 chmod 600 "$tmp"
 mv "$tmp" "$ENV_FILE"
+tmp=""
 echo "wrote GRAFANA_ANNOTATE_TOKEN to observability/grafana/.env (mode 600, expires in 30 days)"

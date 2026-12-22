@@ -1,0 +1,193 @@
+[
+  {
+    "text": "@run:0123456789abcdef0123456789abcdef",
+    "refs": [
+      [
+        "0123456789abcdef0123456789abcdef",
+        null
+      ]
+    ]
+  },
+  {
+    "text": "@run:0123456789abcdef0123456789abcdef#1",
+    "refs": [
+      [
+        "0123456789abcdef0123456789abcdef",
+        1
+      ]
+    ]
+  },
+  {
+    "text": "@run:0123456789abcdef0123456789abcdef#100",
+    "refs": [
+      [
+        "0123456789abcdef0123456789abcdef",
+        100
+      ]
+    ]
+  },
+  {
+    "text": "@run:0123456789abcdef0123456789abcdef#101",
+    "refs": [
+      [
+        "0123456789abcdef0123456789abcdef",
+        101
+      ]
+    ]
+  },
+  {
+    "text": "@run:0123456789abcdef0123456789abcdef#0",
+    "refs": []
+  },
+  {
+    "text": "@run:0123456789abcdef0123456789abcdef#01",
+    "refs": []
+  },
+  {
+    "text": "@run:0123456789abcdef0123456789abcdef#1000",
+    "refs": []
+  },
+  {
+    "text": "@run:0123456789abcdef0123456789abcdef#1#2",
+    "refs": []
+  },
+  {
+    "text": "@run:0123456789abcdef0123456789abcdef#1-",
+    "refs": []
+  },
+  {
+    "text": "@run:0123456789abcdef0123456789abcdef_",
+    "refs": []
+  },
+  {
+    "text": "@run:0123456789abcdef0123456789abcdef0",
+    "refs": []
+  },
+  {
+    "text": "@run:0123456789abcdef0123456789abcdef-x",
+    "refs": []
+  },
+  {
+    "text": "x@run:0123456789abcdef0123456789abcdef",
+    "refs": []
+  },
+  {
+    "text": "\"@run:0123456789abcdef0123456789abcdef\"",
+    "refs": []
+  },
+  {
+    "text": "'@run:0123456789abcdef0123456789abcdef",
+    "refs": []
+  },
+  {
+    "text": "see @run:0123456789abcdef0123456789abcdef.",
+    "refs": [
+      [
+        "0123456789abcdef0123456789abcdef",
+        null
+      ]
+    ]
+  },
+  {
+    "text": "a\n@run:0123456789abcdef0123456789abcdef",
+    "refs": [
+      [
+        "0123456789abcdef0123456789abcdef",
+        null
+      ]
+    ]
+  },
+  {
+    "text": "@RUN:0123456789abcdef0123456789abcdef",
+    "refs": []
+  },
+  {
+    "text": "@run:0123456789ABCDEF0123456789abcdef",
+    "refs": []
+  },
+  {
+    "text": "@run:0123456789abcdef0123456789abcde",
+    "refs": []
+  },
+  {
+    "text": "%40run%3A0123456789abcdef0123456789abcdef",
+    "refs": []
+  },
+  {
+    "text": "@run:0123456789abcdef0123456789abcdef @run:0123456789abcdef0123456789abcdef#1",
+    "refs": [
+      [
+        "0123456789abcdef0123456789abcdef",
+        null
+      ],
+      [
+        "0123456789abcdef0123456789abcdef",
+        1
+      ]
+    ]
+  },
+  {
+    "text": "@run:0123456789abcdef0123456789abcdef @run:0123456789abcdef0123456789abcdef",
+    "refs": [
+      [
+        "0123456789abcdef0123456789abcdef",
+        null
+      ]
+    ]
+  },
+  {
+    "text": "`@run:0123456789abcdef0123456789abcdef`",
+    "refs": []
+  },
+  {
+    "text": "```\n@run:0123456789abcdef0123456789abcdef\n```",
+    "refs": []
+  },
+  {
+    "text": "```\nx\n```\n@run:0123456789abcdef0123456789abcdef",
+    "refs": [
+      [
+        "0123456789abcdef0123456789abcdef",
+        null
+      ]
+    ]
+  },
+  {
+    "text": "~~~\n@run:0123456789abcdef0123456789abcdef\n~~~",
+    "refs": []
+  },
+  {
+    "text": "`code` @run:ffffffffffffffffffffffffffffffff#2",
+    "refs": [
+      [
+        "ffffffffffffffffffffffffffffffff",
+        2
+      ]
+    ]
+  },
+  {
+    "text": "@run:ffffffffffffffffffffffffffffffff @run:0123456789abcdef0123456789abcdef#3 @run:00000000000000000000000000000000#4",
+    "refs": [
+      [
+        "ffffffffffffffffffffffffffffffff",
+        null
+      ],
+      [
+        "0123456789abcdef0123456789abcdef",
+        3
+      ],
+      [
+        "00000000000000000000000000000000",
+        4
+      ]
+    ]
+  },
+  {
+    "text": "`see @run:0123456789abcdef0123456789abcdef`",
+    "refs": []
+  },
+  {
+    "text": "no refs here at all",
+    "refs": []
+  }
+]

@@ -1,0 +1,16 @@
+# CI-only profile, same idea as transform/dbt/ci_profiles: `dbt parse` never opens a
+# connection, so these values are placeholders and never reach AWS.
+kelvora_rtr:
+  target: ci
+  outputs:
+    ci:
+      type: athena
+      region_name: ca-central-1
+      s3_staging_dir: s3://dummy-bucket/dbt/
+      s3_data_dir: s3://dummy-bucket/
+      s3_data_naming: schema_table_unique
+      work_group: cerberus_kelvora
+      schema: kelvora
+      database: awsdatacatalog
+      threads: 2
+      num_retries: 0

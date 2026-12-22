@@ -1,0 +1,381 @@
+// The connected screen (ADR 0040 D2): the banner, the toolbar, the status bar, the history list, the timeline,
+// the composer and a footer notice line. The toolbar opens the confirm dialogs, the sessions panel and the AWS
+// view panel. While a layer is open the composer is read-only, and Escape discards a pending AWS read.
+// Each dialog and list is tested with the keyboard in e2e/keyboard.spec.ts (ADR 0040 D2).
+import { createEffect, createSignal, on, onCleanup, onMount, Show } from "solid-js";
+import { type AwsView, commandSpec, type CompareResult, DEFAULT_KEYMAP, findTemplate, isKnownCommand, type KeyAction, matchAction, type RunView, slashArgument, slashName } from "console-client-core";
+import { AwsPanel } from "./aws-view";
+import type { ChatState } from "./chat-state";
+import { ConfirmDialog } from "./dialog";
+import { ComparePanel } from "./compare-panel";
+import { download } from "./download";
+import { setTheme } from "./theme";
+import { Composer, type ComposerHandle } from "./composer";
+import {
+  type AwsCommand,
+  CONFIRM_TEXT,
+  DELETE_TITLE,
+  LIVE_TITLE,
+  MORE_ROW,
+  deleteBody,
+  CLEAR_FIRST_TEXT,
+  TEMPLATE_CLEAR_TEXT,
+  historyRows,
+  runSlash,
+  type SlashDeps,
+} from "./commands";
+import { CommandPalette } from "./palette";
+import { List } from "./list";
+import { modelOf } from "./model-of";
+import { SafeText } from "./safe";
+import { ModelSelect } from "./select";
+import { RunPanel } from "./run-panel";
+import { SessionsPanel } from "./sessions";
+import { Banner, StatusBar } from "./status";
+import { createToolView } from "./tool-view";
+import { Timeline } from "./timeline";
+import { focusShownTab, jumpNumber, jumpTo, runTabChord, runTabCommand } from "./tabs-logic";
+
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
+// The actions the web answers to a chord (card 21.20i, review F1). The other actions have no web chord.
+const WEB_ACTIONS: readonly KeyAction[] = ["palette", "help", "tabNew", "tabClose", "tabNext", "tabPrev"];
+const BUTTON = `rounded border px-3 py-1 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
+
+/** A confirm the screen shows: the delete of one session, or the live status read (asked every time). */
+type Confirm = { kind: "delete"; sessionId: string } | { kind: "status" };
+
+export function ChatView(props: { chat: ChatState }) {
+  const state = props.chat.store.state;
+  const commands = props.chat.commands;
+  // The open or folded state of the tool blocks. /tools opens or folds all of them (card 21.20d).
+  const tools = createToolView();
+  // A new, opened or deleted session changes the id. The tool choices of the old session must not reach the new one.
+  createEffect(on(() => state.session.id, () => tools.reset(), { defer: true }));
+  const [confirm, setConfirm] = createSignal<Confirm | null>(null);
+  const [sessionsOpen, setSessionsOpen] = createSignal(false);
+  const [view, setView] = createSignal<AwsView | null>(null);
+  // The run of the open session (card 21.20n). Read once when the panel opens; the panel never refreshes it.
+  const [run, setRun] = createSignal<RunView | null>(null);
+  // The result of the last /compare (card 21.20j). Made before the panel opens, as the run is.
+  const [compare, setCompare] = createSignal<CompareResult | null>(null);
+  // True while an AWS read is pending. Escape then discards it (AWS_BUSY_TEXT says so).
+  const [reading, setReading] = createSignal(false);
+  const [chosen, setChosen] = createSignal<string | null>(null);
+  // The id of the AWS read in progress. Escape takes a new id too, so a reply of a discarded read is dropped.
+  let viewRequest = 0;
+  // The id of the sessions load in progress. Only the newest load may open the panel.
+  let sessionsRequest = 0;
+  const [paletteOpen, setPaletteOpen] = createSignal(false);
+  // The control that had the focus when the palette opened. Focus goes back there when no other layer opens.
+  let paletteOpener: HTMLElement | null = null;
+  let composer: ComposerHandle | undefined;
+
+  // True while any layer is open. The composer is then read-only, so typing and paste do not reach it.
+  const layerOpen = () => confirm() !== null || props.chat.closing() !== null || sessionsOpen() || view() !== null || run() !== null || compare() !== null || paletteOpen();
+  const modelId = () => chosen() ?? modelOf(state)?.id ?? null;
+  const notice = () => state.errors.filter((e) => e.code === "command").at(-1)?.text ?? "";
+  const confirmHeading = () => {
+    const c = confirm();
+    return c?.kind === "status" ? LIVE_TITLE : c?.kind === "delete" ? DELETE_TITLE : "";
+  };
+  const confirmBody = () => {
+    const c = confirm();
+    return c?.kind === "status" ? CONFIRM_TEXT : c?.kind === "delete" ? deleteBody(c.sessionId) : "";
+  };
+
+  function focusDraft(): void {
+    document.getElementById("draft")?.focus();
+  }
+
+  function askDelete(): void {
+    const sessionId = commands.startDelete();
+    if (sessionId !== null) setConfirm({ kind: "delete", sessionId });
+  }
+
+  // Export builds the text, then starts one download of it. The notice names the file, never the content.
+  async function exportSession(): Promise<void> {
+    const out = await commands.exportSession();
+    if (out !== null && download(out.name, out.text)) commands.notice(`Export started: ${out.name}`);
+  }
+
+  function onConfirm(): void {
+    const c = confirm();
+    setConfirm(null);
+    if (c?.kind === "delete") void commands.confirmDelete(c.sessionId, true);
+    if (c?.kind === "status") void readView("status", true);
+  }
+
+  // One AWS read. A busy call only sets the busy notice; the read in progress keeps the reading flag.
+  async function readView(command: AwsCommand, confirmed: boolean): Promise<void> {
+    if (commands.awsPending()) {
+      await commands.readAws(command, confirmed);
+      return;
+    }
+    const id = ++viewRequest;
+    setReading(true);
+    const outcome = await commands.readAws(command, confirmed);
+    // A discarded read, or a read that a newer id replaced, changes no flag and shows nothing.
+    if (id !== viewRequest) return;
+    setReading(false);
+    // One layer at a time: a reply that comes while another layer is open is dropped.
+    if (outcome.kind === "done" && !layerOpen()) setView(outcome.view);
+  }
+
+  // The list is loaded before the panel opens, so the rows do not change under the focus of the panel.
+  // The panel opens only when the load worked, it is the newest load, and no other layer is open.
+  async function openSessions(): Promise<void> {
+    const id = ++sessionsRequest;
+    const loaded = await commands.loadSessions();
+    if (!loaded || id !== sessionsRequest || layerOpen()) return;
+    setSessionsOpen(true);
+  }
+
+  // The run is loaded before the view opens. The view opens only when the load worked and no other layer is open.
+  async function openRun(): Promise<void> {
+    const loaded = await commands.loadRun();
+    if (loaded !== null && !layerOpen()) setRun(loaded);
+  }
+
+  // /compare: the two runs are fetched before the panel opens. The panel opens only when no other layer is open.
+  async function openCompare(arg: string): Promise<void> {
+    const result = await commands.compare(arg);
+    if (result !== null && !layerOpen()) setCompare(result);
+  }
+
+  // A session that is open in a tab selects that tab and is not loaded again (card 21.20k).
+  function openRow(sessionId: string): void {
+    const summary = state.sessions.find((s) => s.session_id === sessionId);
+    setSessionsOpen(false);
+    if (summary === undefined) return;
+    const shownBefore = props.chat.store;
+    const opened = props.chat.tabs.openSession(sessionId);
+    if ("notice" in opened) commands.notice(opened.notice);
+    // The history loads for a new tab, and for the tab that is already shown. Another open tab is only selected.
+    else if (opened.created || opened.tab.store === shownBefore) void commands.openSession(summary);
+  }
+
+  // The last history row is the "more" row: it loads the next page. Other rows only show text.
+  function onHistoryRow(index: number): void {
+    const rows = historyRows(state.history);
+    if (index === rows.length - 1 && rows[index] === MORE_ROW) void commands.loadMore();
+  }
+
+  function onModel(id: string): void {
+    const index = state.session.models.findIndex((m) => m.id === id);
+    if (index < 0) return;
+    setChosen(id);
+    commands.chooseModel(index);
+  }
+
+  // Ctrl+K (Cmd+K on Mac) opens the palette. Only a plain chord with no other layer open does it.
+  function openPalette(): void {
+    if (layerOpen()) return;
+    paletteOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setPaletteOpen(true);
+  }
+
+  function closePalette(): void {
+    setPaletteOpen(false);
+    paletteOpener?.focus();
+  }
+
+  // The palette ran a command. A command with an argument goes into the composer as "/name ". Any other
+  // command runs now. The focus goes back to the opener only when the command opened no other layer.
+  function onPaletteRun(name: string): void {
+    setPaletteOpen(false);
+    const spec = commandSpec(name);
+    const template = spec === undefined ? findTemplate(name) : undefined;
+    if (spec?.arg !== undefined || (template !== undefined && template.args.length > 0)) {
+      // A typed message stays as it is; the notice says what to do.
+      if (composer?.insert(`/${name} `) !== true) {
+        commands.notice(template === undefined ? CLEAR_FIRST_TEXT : TEMPLATE_CLEAR_TEXT);
+        paletteOpener?.focus();
+      }
+      return;
+    }
+    // The focus goes to the opener before the command runs. A confirm then records the opener, so it returns there.
+    paletteOpener?.focus();
+    runSlash(name, "", slashDeps());
+  }
+
+  // The actions a command runs. The buttons and a typed "/" line use the same functions.
+  function slashDeps(): SlashDeps {
+    return {
+      running: () => props.chat.session.running,
+      sessionOpen: () => state.session.id !== null,
+      models: () => state.session.models,
+      notice: (text) => commands.notice(text),
+      chooseModel: (id) => onModel(id),
+      focusModel: () => document.getElementById("model-trigger")?.focus(),
+      openPalette,
+      openSessions: () => void openSessions(),
+      newSession: () => {
+        commands.newSession();
+      },
+      askDelete,
+      cancel: () => void props.chat.session.cancel(),
+      askStatus: () => setConfirm({ kind: "status" }),
+      readView: (command) => void readView(command, false),
+      exportSession: () => void exportSession(),
+      retry: () => void commands.retryLast(),
+      toggleTools: () => tools.toggleAll(),
+      openRun: () => void openRun(),
+      openCompare: (arg) => void openCompare(arg),
+      setTheme: (name) => setTheme(name),
+      tab: (arg) => runTabCommand(props.chat, arg),
+      openTabs: () => focusShownTab(),
+      fillDraft: (text) => {
+        if (composer?.insert(text) !== true) commands.notice(TEMPLATE_CLEAR_TEXT);
+      },
+    };
+  }
+
+  // A draft that starts with "/" is a command. The text is cleaned and capped by the composer.
+  // It returns false for an unknown name, so the composer keeps the text. The notice does not repeat it.
+  // A template returns false too: the composer then keeps the draft, which holds the expansion (or the unchanged command).
+  function onCommand(text: string): boolean {
+    const name = slashName(text) ?? "";
+    runSlash(name, slashArgument(text), slashDeps());
+    return name === "" || isKnownCommand(name);
+  }
+
+  // The keys of the actions (card 21.20i, 21.20k). The web reads no settings file, so it uses the defaults. Meta
+  // counts as Ctrl, as the palette chord always has. Only the palette, the help and the tab chords are active
+  // here: the other chords are not bound on the web, so Ctrl+X, Ctrl+Y and the browser find keys reach the composer.
+  // Alt+1 to Alt+8 show a tab. They match the digit key by its code, so a key layout does not change them.
+  function onChord(event: KeyboardEvent): void {
+    const action = matchAction(DEFAULT_KEYMAP, { key: event.key, ctrl: event.ctrlKey || event.metaKey, alt: event.altKey, shift: event.shiftKey });
+    const jump = event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey ? jumpNumber(event.code) : 0;
+    if (jump === 0 && (action === null || !WEB_ACTIONS.includes(action))) return;
+    if (event.isComposing || event.keyCode === 229 || event.defaultPrevented || layerOpen()) return;
+    event.preventDefault();
+    if (jump > 0) jumpTo(props.chat, jump);
+    else if (action === "palette") openPalette();
+    else if (action?.startsWith("tab")) runTabChord(props.chat, action);
+    else if (action !== null) runSlash(action, "", slashDeps());
+  }
+
+  function discardRead(): void {
+    viewRequest += 1;
+    commands.discardAws();
+    setReading(false);
+  }
+
+  // The listener runs in the capture phase, before a dialog handles the key. So a layer that this Escape
+  // closes is still open here, and its Escape does not discard the read.
+  function onKeyDown(event: KeyboardEvent): void {
+    if (event.key !== "Escape" || !reading() || layerOpen() || event.defaultPrevented) return;
+    discardRead();
+  }
+
+  onMount(() => {
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("keydown", onChord);
+  });
+  onCleanup(() => {
+    window.removeEventListener("keydown", onKeyDown, true);
+    window.removeEventListener("keydown", onChord);
+  });
+
+  return (
+    <div class="mx-auto flex h-full max-w-4xl flex-col gap-3 p-4">
+      <h1 class="sr-only">Cerberus Console</h1>
+      <Banner state={state} />
+      <div class="flex flex-wrap items-end gap-2">
+        <div class="w-56">
+          <ModelSelect
+            models={state.session.models}
+            value={modelId()}
+            onChange={onModel}
+            disabled={state.session.models.length <= 1}
+          />
+        </div>
+        <button type="button" class={BUTTON} onClick={() => void openSessions()}>
+          Sessions
+        </button>
+        <button type="button" class={BUTTON} onClick={() => commands.newSession()}>
+          New session
+        </button>
+        <button
+          type="button"
+          class={BUTTON}
+          onClick={() => {
+            runSlash("export", "", slashDeps());
+            focusDraft();
+          }}
+        >
+          Export
+        </button>
+        <button
+          type="button"
+          class={BUTTON}
+          onClick={() => {
+            runSlash("retry", "", slashDeps());
+            focusDraft();
+          }}
+        >
+          Retry
+        </button>
+        <button type="button" class={BUTTON} onClick={askDelete}>
+          Delete session
+        </button>
+        <button type="button" class={BUTTON} onClick={() => void readView("runs", false)}>
+          Runs
+        </button>
+        <button type="button" class={BUTTON} onClick={() => void readView("cost", false)}>
+          Cost
+        </button>
+        <button type="button" class={BUTTON} onClick={() => setConfirm({ kind: "status" })}>
+          Status
+        </button>
+        <button type="button" class={BUTTON} onClick={openPalette}>
+          Commands (Ctrl+K)
+        </button>
+      </div>
+      <StatusBar state={state} />
+      <Show when={state.history !== null}>
+        <section class="flex max-h-40 flex-col gap-1">
+          <h2 id="history-title" class="text-sm font-medium">
+            History
+          </h2>
+          <div class="min-h-0 overflow-y-auto">
+            <List
+              rows={historyRows(state.history)}
+              labelledBy="history-title"
+              onSelect={onHistoryRow}
+              onClose={focusDraft}
+            />
+          </div>
+        </section>
+      </Show>
+      <Timeline state={state} tools={tools} />
+      <Composer
+        session={props.chat.session}
+        locked={layerOpen()}
+        onCommand={onCommand}
+        expose={(handle) => (composer = handle)}
+        refs={{ sessions: () => state.sessions, load: () => commands.loadSessions() }}
+      />
+      <p role="status" class="text-sm">
+        <SafeText value={notice()} />
+      </p>
+      <ConfirmDialog
+        open={confirm() !== null}
+        heading={confirmHeading()}
+        body={confirmBody()}
+        onConfirm={onConfirm}
+        onCancel={() => setConfirm(null)}
+      />
+      <SessionsPanel
+        open={sessionsOpen()}
+        sessions={state.sessions}
+        onOpen={openRow}
+        onClose={() => setSessionsOpen(false)}
+      />
+      <AwsPanel view={view()} onClose={() => setView(null)} />
+      <RunPanel view={run()} onClose={() => setRun(null)} />
+      <ComparePanel result={compare()} onClose={() => setCompare(null)} />
+      <CommandPalette open={paletteOpen()} onRun={onPaletteRun} onClose={closePalette} />
+    </div>
+  );
+}

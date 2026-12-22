@@ -33,7 +33,7 @@ Every engagement ships all eight artifacts.
 | 8 | Engagement report (LinkedIn article) written as a customer case study | the story recruiters see |
 
 Rules:
-- **Customers are fictional and labelled so** (for example "Laurentide Digital
+- **Customers are fictional and labelled so** (for example "Kelvora Digital
   Bank (fictional)"). No real company is named as a customer. No real bank or
   ISP appears in the data. No logos. Real events are cited only as context,
   with a source (see the table at the end).
@@ -89,7 +89,7 @@ employment-agreement check; it stays out unless both change.
 
 ## 4. E1: RTR participant readiness (Phase 18)
 
-**Discovery brief (draft).** *Laurentide Digital Bank (fictional)* is a
+**Discovery brief (draft).** *Kelvora Digital Bank (fictional)* is a
 federally regulated digital bank. It joins Canada's Real-Time Rail in a 2027
 access wave. It has a batch-era data stack, no 24/7 operations and a board
 that worries about fraud on irrevocable instant payments. It asks for: RTR
@@ -150,7 +150,7 @@ anomaly detector as the triage baseline. The agent and eval move to E1-Plus.
 | 18.2 | ADR 0032: E1 design (customer role, residency and inference trade-off, ISO 20022 subset, fraud serving path, agent tools and limits, eval method, cost) | D (`/decision`) |
 | 18.3 | Discovery brief `docs/engagements/e1-rtr/brief.md` | T |
 | 18.4 | `rtr` generator, deterministic, labels in a sealed truth table | C |
-| 18.5 | Customer root `envs/customer-laurentide` (`ca-central-1`), customer IAM role | S |
+| 18.5 | Customer root `envs/customer-kelvora` (`ca-central-1`), customer IAM role | S |
 | 18.6 | Silver, gold, reconciliation, data-quality suite with residency check | C |
 | 18.7 | Rules fraud API and k6 latency test | C |
 | 18.8 | Triage agent v0 and eval harness (CI on a frozen sample). Whether the E1 agent uses cerberus-ops-agent or a new customer role is decided in ADR 0032; the security tier (S) covers its IAM (ADR 0025 decision 6) | C (S for its IAM) |

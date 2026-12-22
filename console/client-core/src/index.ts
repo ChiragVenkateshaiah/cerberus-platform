@@ -1,0 +1,62 @@
+// The public surface of console/client-core (ADR 0040 D3). No UI code lives here.
+export * from "./api-schema.gen";
+export { createApi, MAX_MESSAGE_BYTES, MAX_REPLY_BYTES, MAX_SESSIONS, TOKEN_HEADER } from "./api";
+export type { Api, ClientOptions, FetchLike, StreamHandlers } from "./api";
+export { ApiError, ConfigError, ERROR_CODES, InputError, NetworkError, ProtocolError } from "./errors";
+export type { ErrorCode } from "./errors";
+export { decodeFrame, EVENT_TYPES } from "./events";
+export { clean } from "./sanitize";
+export { COMMAND_SPECS, commandLine, commandSpec, filterCommands, isBlockedWhileRunning, isKnownCommand, MAX_COMMAND_QUERY, normaliseCommandQuery, QUIT_WEB_TEXT, slashArgument, slashName } from "./commands";
+export type { CommandSpec } from "./commands";
+export { DEFAULT_THEME, defaultConfig, isThemeName, MAX_CONFIG_BYTES, parseConsoleConfig, THEMES } from "./console-config";
+export type { ConsoleConfig, ThemeName } from "./console-config";
+export { chordId, chordText, DEFAULT_KEYMAP, KEY_ACTION_TEXT, KEY_ACTIONS, keymapLines, keymapSummary, MAX_CHORD_CHARS, matchAction, parseChord, parseKeymap } from "./keymap";
+export type { Chord, KeyAction, KeyInput, Keymap } from "./keymap";
+export { EXPORT_CUT_PREFIX, EXPORT_END, EXPORT_MAX_BYTES, EXPORT_MAX_PAGES, EXPORT_PAGE, EXPORT_TITLE, exportLines, exportName, exportText, fetchAllHistory, lastUserFromHistory, maskExport, NO_SESSION_EXPORT_TEXT } from "./export";
+export type { ExportMeta, HistoryItem, HistoryRead, SessionExport } from "./export";
+export { isServerCut, lastUserText, NO_RETRY_TEXT, SENT_STORED_TEXT, TOO_LONG_TO_RETRY } from "./retry";
+export { filterSessions, MAX_QUERY, MAX_RESULTS, NO_MESSAGE, normaliseQuery, sessionLine, sessionTitle, TITLE_CHARS, turnsText } from "./sessions";
+export {
+  MAX_RUN_STEPS,
+  NO_TIMING_TEXT,
+  nextFilterValue,
+  RUN_ANY_TEXT,
+  RUN_EMPTY_TEXT,
+  RUN_NAME_CHARS,
+  RUN_NO_MATCH_TEXT,
+  RUN_STATUSES,
+  RUN_STOP_REASONS,
+  runDuration,
+  runHeader,
+  runLine,
+  runTimeline,
+} from "./run";
+export type { RunFilter, RunStatus, RunStopReason } from "./run";
+export { MAX_BYTES, SseParser } from "./sse";
+export type { SseItem } from "./sse";
+export { conforms, violation } from "./validate";
+export type { Node } from "./node";
+export { callMeterText, compactionText, costMeterText, countOf, METER_CELLS, tokenMeterText } from "./meters";
+export { initialState, MAX_ERRORS, MAX_TIMELINE, reduce } from "./reducer";
+export type { Action, ConsoleState, ErrorEntry, Status, TimelineEntry, ToolEntry } from "./reducer";
+export { toolHeader, toolPairs, TOOL_NAME_CHARS } from "./tools";
+export type { ToolHeader, ToolPairs } from "./tools";
+export { createConsoleStore } from "./store";
+export { createTabSet, MAX_RUNNING, MAX_TABS, NEW_TAB_TEXT, RUNNING_LIMIT_TEXT, TAB_LABEL_CHARS, TAB_LIMIT_TEXT, tabLabel, type CloseResult, type OpenSessionResult, type TabHandle, type TabParts, type TabSession, type TabSet, type TabSetOptions } from "./tabs";
+export {
+  BAD_ID_TEXT,
+  COST_TEXT,
+  NO_OPEN_SESSION_TEXT,
+  NO_DIFFERENCES_TEXT,
+  REPLY_MISMATCH_TEXT,
+  SAME_SESSION_TEXT,
+  TIMING_TEXT,
+  USAGE_TEXT,
+  compareRuns,
+  parseCompareArgs,
+  replyMismatch,
+  type CompareArgs,
+  type CompareResult,
+} from "./compare";
+export { CHIP_ID_CHARS, completeRef, LINE_CHARS, MAX_REF_ROWS, MAX_REFS, parseRefs, refAtCaret, refChipText, refRows, type CompletedRef, type ParsedRefs, type RefRow, type RefToken, type RunRef, type ShownRef } from "./refs";
+export { expandSpec, expandTemplate, findTemplate, menuEntries, NO_SUCH_TEMPLATE_TEXT, TEMPLATE_SPECS, templateRows, type ExpandResult, type MenuEntry, type TemplateRow, type TemplateSpec } from "./templates";
