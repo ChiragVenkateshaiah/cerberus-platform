@@ -134,6 +134,11 @@ web-e2e: ## LOCAL and CI (job web-e2e in console-bun.yml, not a required check),
 tui: ## LOCAL, no AWS: the terminal client on the local console server (CERBERUS_INV_URL, CERBERUS_INV_TOKEN_FILE; needs Bun; exits 1 with one line when the settings are bad; ARGS=--last opens the newest session)
 	cd console/tui && bun --conditions=browser src/main.tsx $(ARGS)
 
+.PHONY: run
+run: ## LOCAL, no AWS: headless question (Q="..." SESSION=<id> ARGS="--json"); the answer goes to stdout, exit codes in console/client-core/src/cli/run-cli.ts
+	@if [ -z "$(Q)" ]; then echo 'usage: make run Q="your question" [SESSION=<id>] [ARGS="--tools --timeout 60"]'; exit 2; fi
+	cd console/client-core && bun --conditions=browser bin/cerberus-run.ts $(if $(SESSION),--session $(SESSION)) $(ARGS) -- "$$Q"
+
 .PHONY: verify verify-full
 verify: ## OFFLINE, no AWS: the standard checks for a change, one run at a time per repository (see orchestration/verify.sh)
 	orchestration/verify.sh
