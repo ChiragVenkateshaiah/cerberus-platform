@@ -53,6 +53,12 @@ export interface ListProps {
   onSelect: (index: number) => void;
   /** Called when Escape is pressed. */
   onClose: () => void;
+  /** The marked row, when the screen owns the mark (the findings dialog keeps it across a detail). Without it the List keeps its own. */
+  mark?: number;
+  /** Called with the index of the row the mark moves to (a key or a click). */
+  onMark?: (index: number) => void;
+  /** Called with the index of a row that is clicked. Without it a click only selects, as before. */
+  onActivate?: (index: number) => void;
 }
 
 export function List(props: ListProps) {
@@ -74,8 +80,9 @@ export function List(props: ListProps) {
     }
     return out;
   };
-  // The marked row. The first row is marked at the start.
-  const [marked, setMarked] = createSignal("0");
+  // The marked row. The first row is marked at the start, unless the screen owns the mark.
+  const [own, setOwn] = createSignal("0");
+  const marked = () => (props.mark === undefined ? own() : String(props.mark));
 
   function selectedIndex(): number {
     return Number(marked());
@@ -104,7 +111,9 @@ export function List(props: ListProps) {
         value={[marked()]}
         onChange={(keys) => {
           const [first] = [...keys];
-          if (first !== undefined) setMarked(first);
+          if (first === undefined) return;
+          setOwn(first);
+          props.onMark?.(Number(first));
         }}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
@@ -116,7 +125,11 @@ export function List(props: ListProps) {
           }
         }}
         renderItem={(item) => (
-          <Listbox.Item item={item} class="flex cursor-default gap-2 px-2 py-1">
+          <Listbox.Item
+            item={item}
+            class="flex cursor-default gap-2 px-2 py-1"
+            onClick={props.onActivate === undefined ? undefined : () => props.onActivate?.(Number(item.rawValue.key))}
+          >
             <span aria-hidden="true" class="w-3 shrink-0">
               <Listbox.ItemIndicator>&gt;</Listbox.ItemIndicator>
             </span>

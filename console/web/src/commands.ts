@@ -8,6 +8,7 @@ import {
   compareRuns,
   exportName,
   exportText,
+  type FindingsList,
   fetchAllHistory,
   isServerCut,
   lastUserFromHistory,
@@ -41,6 +42,9 @@ import { failureOf, type ConsoleSession, type ConsoleStore } from "./session";
 
 export const BUSY_TEXT = "A turn is running. Wait for it to end, or press Escape to cancel it.";
 export const NO_SESSION_TEXT = "There is no session to delete.";
+/** The findings read (card 21.20r). A failure carries no server text: the dialog shows its fixed text. */
+export type FindingsOutcome = { ok: true; list: FindingsList } | { ok: false };
+
 /** The notice of /run with no session open (card 21.20n). */
 export const NO_RUN_TEXT = "No session is open. Open a session to see its run.";
 export const DELETE_TITLE = "Delete this session?";
@@ -177,6 +181,15 @@ export function createCommands(deps: CommandDeps) {
     if (model === undefined) return false;
     session().setModel(model.id);
     return true;
+  }
+
+  /** The findings and reviews, read only (card 21.20r). Resolves to the list, or to a failure with no server text. */
+  async function loadFindings(): Promise<FindingsOutcome> {
+    try {
+      return { ok: true, list: await api.getFindings() };
+    } catch {
+      return { ok: false };
+    }
   }
 
   /** One run for the compare. A 404 shows the fixed sentence; another failure shows its usual text. Null after a notice. */
@@ -462,6 +475,7 @@ export function createCommands(deps: CommandDeps) {
     chooseModel,
     loadSessions,
     loadRun,
+    loadFindings,
     compare,
     openSession,
     loadMore,
@@ -528,6 +542,8 @@ export interface SlashDeps {
   openRun(): void;
   /** Compare two runs, given as the text after "/compare" (card 21.20j). */
   openCompare(arg: string): void;
+  /** Open the read-only list of the findings and reviews (card 21.20r). */
+  openFindings(): void;
   /** Show a built-in theme on this page only (card 21.20e). */
   setTheme(name: ThemeName): void;
   /** The /tab command: new, close or a tab number, as the argument after the name (card 21.20k). */
@@ -625,6 +641,9 @@ export function runSlash(name: string, arg: string, deps: SlashDeps): void {
       return;
     case "compare":
       deps.openCompare(arg);
+      return;
+    case "findings":
+      deps.openFindings();
       return;
     case "export":
       deps.exportSession();
