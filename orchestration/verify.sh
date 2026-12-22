@@ -112,6 +112,9 @@ check "launch data-quality tests (py3.10)" uv run --no-project --python 3.10 \
   --with pytest==9.2.0 --with sqlglot==30.35.0 python -m pytest -q observability/launch
 check "launch_exercise tests (stubs)" uv run --no-project --python 3.12 \
   --with pytest==9.2.0 python -m pytest -q orchestration/test_launch_exercise.py
+# 10.2 L1: the offline lineage extractor and its key-parity test (boto3 stubbed).
+check "lineage extractor tests" uv run --no-project --python 3.12 \
+  --with pytest==9.2.0 python -m pytest -q lineage/extract
 # 18.5: the customer root, read as text, and its plan checker. No terraform, no AWS.
 check "customer root tests" uv run --no-project --python 3.12 \
   --with pytest==9.2.0 python -m pytest -q orchestration/test_customer_root.py

@@ -1,0 +1,279 @@
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000] OpenLineage event:
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000] {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]   "eventTime": "2026-09-07T07:23:21.906465+00:00",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]   "eventType": "COMPLETE",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]   "inputs": [
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]     {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]       "facets": {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "dataQualityAssertions": {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]           "_producer": "https://github.com/OpenLineage/OpenLineage/tree/1.53.0/client/python",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]           "_schemaURL": "https://openlineage.io/spec/facets/1-1-0/DataQualityAssertionsDatasetFacet.json#/$defs/DataQualityAssertionsDatasetFacet",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]           "assertions": [
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "actual": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "assertion": "accepted_values",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "column": "event_type",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "expected": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "name": "source_accepted_values_cerberus_platform_payments_events_event_type__created__authorized__settled__failed__refunded",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "params": {},
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "severity": "error",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "success": true
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "actual": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "assertion": "accepted_values",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "column": "currency",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "expected": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "name": "source_accepted_values_cerberus_platform_payments_events_currency__USD__EUR__GBP",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "params": {},
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "severity": "error",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "success": true
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "actual": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "assertion": "non_negative",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "column": "amount",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "expected": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "name": "source_non_negative_cerberus_platform_payments_events_amount",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "params": {},
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "severity": "error",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "success": true
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "actual": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "assertion": "not_null",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "column": "amount",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "expected": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "name": "source_not_null_cerberus_platform_payments_events_amount",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "params": {},
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "severity": "error",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "success": true
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "actual": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "assertion": "not_null",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "column": "currency",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "expected": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "name": "source_not_null_cerberus_platform_payments_events_currency",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "params": {},
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "severity": "error",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "success": true
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "actual": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "assertion": "not_null",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "column": "event_timestamp",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "expected": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "name": "source_not_null_cerberus_platform_payments_events_event_timestamp",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "params": {},
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "severity": "error",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "success": true
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "actual": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "assertion": "not_null",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "column": "event_type",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "expected": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "name": "source_not_null_cerberus_platform_payments_events_event_type",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "params": {},
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "severity": "error",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "success": true
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "actual": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "assertion": "not_null",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "column": "transaction_id",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "expected": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "name": "source_not_null_cerberus_platform_payments_events_transaction_id",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "params": {},
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "severity": "error",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "success": true
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             }
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]           ]
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "symlinks": {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]           "_producer": "https://github.com/OpenLineage/OpenLineage/tree/1.53.0/client/python",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]           "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/SymlinksDatasetFacet.json#/$defs/SymlinksDatasetFacet",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]           "identifiers": [
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "name": "table/cerberus_platform/payments_events",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "namespace": "arn:aws:glue:us-east-1:123456789012",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "type": "TABLE"
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             }
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]           ]
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         }
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]       },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]       "inputFacets": {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "dataQualityAssertions": {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]           "_producer": "https://github.com/OpenLineage/OpenLineage/tree/1.53.0/client/python",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]           "_schemaURL": "https://openlineage.io/spec/facets/1-1-0/DataQualityAssertionsDatasetFacet.json#/$defs/DataQualityAssertionsDatasetFacet",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]           "assertions": [
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "actual": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "assertion": "accepted_values",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "column": "event_type",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "expected": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "name": "source_accepted_values_cerberus_platform_payments_events_event_type__created__authorized__settled__failed__refunded",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "params": {},
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "severity": "error",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "success": true
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "actual": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "assertion": "accepted_values",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "column": "currency",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "expected": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "name": "source_accepted_values_cerberus_platform_payments_events_currency__USD__EUR__GBP",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "params": {},
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "severity": "error",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "success": true
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "actual": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "assertion": "non_negative",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "column": "amount",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "expected": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "name": "source_non_negative_cerberus_platform_payments_events_amount",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "params": {},
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "severity": "error",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "success": true
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "actual": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "assertion": "not_null",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "column": "amount",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "expected": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "name": "source_not_null_cerberus_platform_payments_events_amount",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "params": {},
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "severity": "error",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "success": true
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "actual": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "assertion": "not_null",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "column": "currency",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "expected": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "name": "source_not_null_cerberus_platform_payments_events_currency",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "params": {},
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "severity": "error",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "success": true
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "actual": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "assertion": "not_null",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "column": "event_timestamp",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "expected": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "name": "source_not_null_cerberus_platform_payments_events_event_timestamp",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "params": {},
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "severity": "error",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "success": true
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "actual": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "assertion": "not_null",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "column": "event_type",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "expected": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "name": "source_not_null_cerberus_platform_payments_events_event_type",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "params": {},
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "severity": "error",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "success": true
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "actual": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "assertion": "not_null",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "column": "transaction_id",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "expected": "0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "name": "source_not_null_cerberus_platform_payments_events_transaction_id",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "params": {},
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "severity": "error",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]               "success": true
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             }
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]           ]
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         }
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]       },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]       "name": "awsdatacatalog.cerberus_platform.payments_events",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]       "namespace": "awsathena://athena.us-east-1.amazonaws.com"
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]     }
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]   ],
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]   "job": {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]     "facets": {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]       "dbt_node": {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "_producer": "https://github.com/OpenLineage/OpenLineage/tree/1.53.0/client/python",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "_schemaURL": "https://github.com/OpenLineage/OpenLineage/tree/main/integration/common/openlineage/schema/dbt-node-job-facet.json",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "database": "awsdatacatalog",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "original_file_path": "models/sources.yml",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "schema": "cerberus_platform",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "unique_id": "source.cerberus_platform.cerberus_platform.payments_events"
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]       },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]       "jobType": {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "_producer": "https://github.com/OpenLineage/OpenLineage/tree/1.53.0/integration/dbt",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "_schemaURL": "https://openlineage.io/spec/facets/2-0-4/JobTypeJobFacet.json#/$defs/JobTypeJobFacet",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "integration": "DBT",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "jobType": "TEST",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "processingType": "BATCH"
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]       }
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]     },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]     "name": "awsdatacatalog.cerberus_platform.source.cerberus_platform.cerberus_platform.payments_events.build.test",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]     "namespace": "cerberus-platform"
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]   },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]   "outputs": [],
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]   "producer": "https://github.com/OpenLineage/OpenLineage/tree/1.53.0/integration/dbt",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]   "run": {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]     "facets": {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]       "dbt_run": {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "_producer": "https://github.com/OpenLineage/OpenLineage/tree/1.53.0/client/python",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "_schemaURL": "https://github.com/OpenLineage/OpenLineage/tree/main/integration/common/openlineage/schema/dbt-run-run-facet.json",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "dbt_runtime": "core",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "invocation_id": "64333157-a2ae-4be6-b2e3-ea947681296a",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "profile_name": "cerberus_platform",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "project_name": "cerberus_platform",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "project_version": "1.0.0"
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]       },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]       "dbt_version": {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "_producer": "https://github.com/OpenLineage/OpenLineage/tree/1.53.0/client/python",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "_schemaURL": "https://github.com/OpenLineage/OpenLineage/tree/main/integration/common/openlineage/schema/dbt-version-run-facet.json",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "version": "1.12.0"
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]       },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]       "parent": {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "_producer": "https://github.com/OpenLineage/OpenLineage/tree/1.53.0/client/python",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "_schemaURL": "https://openlineage.io/spec/facets/1-2-0/ParentRunFacet.json#/$defs/ParentRunFacet",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "job": {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]           "name": "dbt-run-cerberus_platform",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]           "namespace": "cerberus-platform"
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "root": {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]           "job": {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             "name": "dbt-run-cerberus_platform",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             "namespace": "cerberus-platform"
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]           },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]           "run": {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             "runId": "01a07ab8-9b37-71c7-9c3f-4edb076eb566"
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]           }
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "run": {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]           "runId": "01a07ab8-9b37-71c7-9c3f-4edb076eb566"
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         }
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]       },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]       "processing_engine": {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "_producer": "https://github.com/OpenLineage/OpenLineage/tree/1.53.0/client/python",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "_schemaURL": "https://openlineage.io/spec/facets/1-1-1/ProcessingEngineRunFacet.json#/$defs/ProcessingEngineRunFacet",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "name": "dbt",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "openlineageAdapterVersion": "1.53.0",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "version": "1.12.0"
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]       },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]       "tags": {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "_producer": "https://github.com/OpenLineage/OpenLineage/tree/1.53.0/client/python",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "_schemaURL": "https://openlineage.io/spec/facets/1-0-0/TagsRunFacet.json#/$defs/TagsRunFacet",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         "tags": [
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]           {
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             "key": "openlineage_client_version",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             "source": "OPENLINEAGE_CLIENT",
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]             "value": "1.53.0"
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]           }
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]         ]
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]       }
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]     },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]     "runId": "01a07ac0-0db3-7439-b5ab-f76b5dbff6c7"
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]   },
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000]   "schemaURL": "https://openlineage.io/spec/2-0-2/OpenLineage.json#/$defs/RunEvent"
+2026-09-07T07:15:12.000Z [cerberus-dbt/dbt/0000000000000000] }
