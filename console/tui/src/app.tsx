@@ -3,7 +3,7 @@
 import { createEffect, createMemo, createSignal, Match, on, Show, Switch, type Accessor } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, expandTemplate, findTemplate, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, refAtCaret, refRows, slashArgument, templateRows, toolHeader, toolPairs, type Api, type CompareResult, type KeyAction, type Keymap, type RunView, type SessionSummary, type TabSet, type TimelineEntry } from "console-client-core";
+import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, expandTemplate, findTemplate, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, refAtCaret, refRows, slashArgument, templateRows, toolHeader, toolPairs, type Api, type CompareResult, type KeyAction, type Keymap, type RunView, type SessionSummary, type TabSet, type TimelineEntry } from "console-client-core";
 import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { RefMenu } from "./ref-menu";
@@ -20,7 +20,6 @@ import {
   AWS_SOURCE,
   AWS_TITLE,
   BUSY_TEXT,
-  CONFIRM_TEXT,
   HELP_BODY,
   NO_RUN_TEXT,
   NO_SESSION_TEXT,
@@ -95,6 +94,8 @@ export function App(props: AppProps) {
   const [draft, setDraft] = createSignal("");
   const [cursor, setCursor] = createSignal(0);
   const [panel, setPanel] = createSignal<Panel | null>(null);
+  // The AWS view the "status" dialog asks about. The dialog title and text come from the policy (ADR 0039 D4).
+  const [liveAsk, setLiveAsk] = createSignal<AwsCommand>("status");
   // /tools: true opens every tool block, false folds them, null keeps each block at its default (card 21.20d).
   const [toolsOpen, setToolsOpen] = createSignal<boolean | null>(null);
   // The commands read the shown tab's store and session at each use (card 21.20k).
@@ -140,10 +141,20 @@ export function App(props: AppProps) {
     setPanel("aws");
     void commands.readAws(command, confirm).then((view) => {
       if (id !== awsRequest) return;
-      // A failed read shows its text in the footer, and no panel stays open.
-      if (view === null) closeAws();
+      // A failed read shows its text in the footer, and no panel stays open. An "ask" sends nothing and opens no panel.
+      if (view === null || view === "ask") closeAws();
       else setAws({ title: AWS_TITLE[command], source: view.source, pending: false, text: view.text });
     });
+  }
+
+  /** The one door to an AWS read (ADR 0039 D4). A view whose policy needs confirm opens its dialog, and sends nothing. */
+  function askLive(command: AwsCommand): void {
+    if (liveReadPolicy(command).needsConfirm) {
+      setLiveAsk(command);
+      setPanel("status");
+      return;
+    }
+    openAws(command, false);
   }
 
   /** Open a stored session and its history. The panel opens at once, pending; only the newest request may close it. */
@@ -366,14 +377,10 @@ export function App(props: AppProps) {
         props.onQuit();
         return;
       case "status":
-        // Live status reads only after Yes in the confirm, every time (ADR 0039 D4).
-        setPanel("status");
-        return;
       case "runs":
-        openAws("runs", false);
-        return;
       case "cost":
-        openAws("cost", false);
+        // A live view reads only after Yes in its confirm, every time (ADR 0039 D4). A recorded view opens at once.
+        askLive(name);
         return;
       case "tools":
         // Open every block when any block is folded (or none is shown); otherwise fold every block.
@@ -677,16 +684,17 @@ export function App(props: AppProps) {
           </Match>
           <Match when={panel() === "status"}>
             <Dialog
+              // The source scan allows only a literal title. The title is the status view's policy title (LIVE_TITLE).
               title="Live status"
-              body={CONFIRM_TEXT}
+              body={liveReadPolicy(liveAsk()).text}
               buttons={[
-                // The first button has focus, so the default is No. Only Yes reads the live status.
+                // The first button has focus, so the default is No. Only Yes reads the live view.
                 { label: "No", onPress: closePanel },
                 {
                   label: "Yes",
                   onPress: () => {
                     setPanel(null);
-                    openAws("status", true);
+                    openAws(liveAsk(), true);
                   },
                 },
               ]}

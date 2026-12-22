@@ -8,6 +8,7 @@ import {
   commandLine,
   createConsoleStore,
   createTabSet,
+  LIVE_CONFIRM_TEXT,
   NO_RETRY_TEXT,
   NO_SESSION_EXPORT_TEXT,
   SENT_STORED_TEXT,
@@ -20,7 +21,6 @@ import {
 import { App } from "./app";
 import {
   BUSY_TEXT,
-  CONFIRM_TEXT,
   EXPORT_FAILED_TEXT,
   type ExportWriter,
   HELP_BODY,
@@ -243,7 +243,7 @@ describe("slash menu", () => {
       for (let i = 0; i < 7; i += 1) setup.mockInput.pressArrow("down");
       setup.mockInput.pressEnter();
       const frame = await frameOf(setup);
-      expect(frame).toContain(CONFIRM_TEXT);
+      expect(frame).toContain(LIVE_CONFIRM_TEXT);
       expect(frame).not.toContain("> /model");
     } finally {
       await setup.dispose();
@@ -1077,7 +1077,7 @@ describe("status confirm", () => {
       await command(setup, "/status");
       const frame = await frameOf(setup);
       expect(frame).toContain("Live status");
-      expect(frame).toContain(CONFIRM_TEXT);
+      expect(frame).toContain(LIVE_CONFIRM_TEXT);
       expect(frame).toContain("> No");
       expect(frame).toContain("  Yes");
       expect(calls).toEqual([]);
@@ -1092,7 +1092,7 @@ describe("status confirm", () => {
       await command(setup, "/status");
       setup.mockInput.pressEnter();
       await settle(setup);
-      expect(await frameOf(setup)).not.toContain(CONFIRM_TEXT);
+      expect(await frameOf(setup)).not.toContain(LIVE_CONFIRM_TEXT);
       expect(calls).toEqual([]);
     } finally {
       await setup.dispose();
@@ -1110,7 +1110,7 @@ describe("status confirm", () => {
       expect(calls).toEqual([{ command: "status", confirm: true }]);
       expect(frame).toContain("source: live");
       expect(frame).toContain("Live line");
-      expect(frame).not.toContain(CONFIRM_TEXT);
+      expect(frame).not.toContain(LIVE_CONFIRM_TEXT);
     } finally {
       await setup.dispose();
     }
@@ -1140,7 +1140,7 @@ describe("status confirm", () => {
       await settle(setup);
       await escape(setup);
       await command(setup, "/status");
-      expect(await frameOf(setup)).toContain(CONFIRM_TEXT);
+      expect(await frameOf(setup)).toContain(LIVE_CONFIRM_TEXT);
       expect(calls.length).toBe(1);
     } finally {
       await setup.dispose();
@@ -1156,7 +1156,7 @@ describe("status confirm", () => {
       const frame = await frameOf(setup);
       expect(frame).not.toContain("zq|");
       expect(frame).not.toContain("pq|");
-      expect(frame).toContain(CONFIRM_TEXT);
+      expect(frame).toContain(LIVE_CONFIRM_TEXT);
     } finally {
       await setup.dispose();
     }
@@ -1171,7 +1171,7 @@ describe("status confirm", () => {
       setup.mockInput.pressTab();
       const frame = await frameOf(setup);
       expect(frame).toContain("> No");
-      expect(frame).toContain(CONFIRM_TEXT);
+      expect(frame).toContain(LIVE_CONFIRM_TEXT);
     } finally {
       await setup.dispose();
     }
@@ -1208,7 +1208,7 @@ describe("status confirm", () => {
     try {
       await command(setup, "/status");
       await escape(setup);
-      expect(await frameOf(setup)).not.toContain(CONFIRM_TEXT);
+      expect(await frameOf(setup)).not.toContain(LIVE_CONFIRM_TEXT);
       await setup.mockInput.typeText("ok");
       expect(await frameOf(setup)).toContain("> ok|");
       expect(calls).toEqual([]);
@@ -1222,7 +1222,7 @@ describe("status confirm", () => {
     try {
       await command(setup, "/status");
       setup.mockInput.pressCtrlC();
-      expect(await frameOf(setup)).not.toContain(CONFIRM_TEXT);
+      expect(await frameOf(setup)).not.toContain(LIVE_CONFIRM_TEXT);
       expect(calls).toEqual([]);
       expect(quits()).toBe(0);
     } finally {
@@ -1234,7 +1234,41 @@ describe("status confirm", () => {
     const { setup } = await withReader((c) => reply(c, "live", "Live line"));
     try {
       await command(setup, "/status");
-      expect(await frameOf(setup)).toContain(CONFIRM_TEXT);
+      expect(await frameOf(setup)).toContain(LIVE_CONFIRM_TEXT);
+    } finally {
+      await setup.dispose();
+    }
+  });
+
+  test("nothing is remembered: after Yes, a second /status asks again and sends nothing until its own Yes", async () => {
+    const { setup, calls } = await withReader((c) => reply(c, "live", "Live line"));
+    try {
+      await command(setup, "/status");
+      setup.mockInput.pressTab();
+      setup.mockInput.pressEnter();
+      await settle(setup);
+      await escape(setup);
+      await command(setup, "/status");
+      expect(await frameOf(setup)).toContain(LIVE_CONFIRM_TEXT);
+      expect(calls.length).toBe(1);
+      setup.mockInput.pressTab();
+      setup.mockInput.pressEnter();
+      await settle(setup);
+      expect(calls.length).toBe(2);
+    } finally {
+      await setup.dispose();
+    }
+  });
+
+  test("hostile text in the live reply renders as text", async () => {
+    const { setup } = await withReader((c) => reply(c, "live", "<img src=x> [bold]live"));
+    try {
+      await command(setup, "/status");
+      setup.mockInput.pressTab();
+      setup.mockInput.pressEnter();
+      await settle(setup);
+      const frame = await frameOf(setup);
+      expect(frame).toContain("<img src=x> [bold]live");
     } finally {
       await setup.dispose();
     }
@@ -1245,7 +1279,7 @@ describe("status confirm", () => {
     try {
       await command(setup, "/status");
       const frame = await frameOf(setup);
-      expect(frame).toContain(CONFIRM_TEXT);
+      expect(frame).toContain(LIVE_CONFIRM_TEXT);
       expect(frame).toContain("> No");
       expect(frame).toContain("  Yes");
       expect(frame).toContain("Enter sends");

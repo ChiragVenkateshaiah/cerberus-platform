@@ -415,6 +415,21 @@ test("a view with available false is returned with its text, as the server sends
   });
 });
 
+test("nothing is remembered: after a confirmed status read, an unconfirmed one asks and sends nothing", async () => {
+  const calls: unknown[][] = [];
+  const { commands } = setup(
+    fakeApi({
+      aws: async (...args) => {
+        calls.push(args.slice(0, 2));
+        return view({ command: "status", source: "live" });
+      },
+    }),
+  );
+  expect((await commands.readAws("status", true)).kind).toBe("done");
+  expect(await commands.readAws("status", false)).toEqual({ kind: "ask" });
+  expect(calls).toEqual([["status", true]]);
+});
+
 test("one AWS read at a time: a second read shows the busy text and sends nothing", async () => {
   const late = deferred<AwsView>();
   let reads = 0;
@@ -495,8 +510,7 @@ function slashFake(over: { running?: boolean; session?: boolean; models?: Model[
     newSession: () => calls.push("new"),
     askDelete: () => calls.push("delete"),
     cancel: () => calls.push("cancel"),
-    askStatus: () => calls.push("status"),
-    readView: (command) => calls.push(`view ${command}`),
+    askLive: (command) => calls.push(`live ${command}`),
     exportSession: () => calls.push("export"),
     retry: () => calls.push("retry"),
     toggleTools: () => calls.push("tools"),
@@ -517,9 +531,9 @@ test("runSlash maps each command to its action, the same as the buttons", () => 
     ["new", "", ["new"]],
     ["delete", "", ["delete"]],
     ["cancel", "", ["cancel"]],
-    ["status", "", ["status"]],
-    ["runs", "", ["view runs"]],
-    ["cost", "", ["view cost"]],
+    ["status", "", ["live status"]],
+    ["runs", "", ["live runs"]],
+    ["cost", "", ["live cost"]],
     ["tools", "", ["tools"]],
     ["run", "", ["run"]],
     ["findings", "", ["findings"]],
