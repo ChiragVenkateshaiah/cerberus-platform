@@ -14,11 +14,14 @@
 // 20 percent rule of the first budget is relaxed on purpose: the budget now guards against a large regression, not each feature. CSS stays at 6.5 KB.
 // On 2026-12-22 the JS budget was raised from 84 KB to 85 KB (owner approval, one raise). The saved prompt templates (card 21.20p, slice S3)
 // added the template runs, the palette group and the list headings; the build measured JS 84.82 KB gzip. CSS stays at 6.5 KB.
+// On 2026-12-23 the JS budget was raised from 85 KB to 88 KB (owner decision). The findings and reviews list adds its schema to the client types
+// (85.1 KB measured with the types alone, before any screen) and a list screen for the terminal and the web. Policy (ADR 0040 note of 2026-12-23):
+// the budget guards against a large regression, it is no longer "measured plus 20 percent", and each raise needs an owner decision recorded in the PR.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 
-export const JS_BUDGET_BYTES = 87040; // 85 KB
+export const JS_BUDGET_BYTES = 90112; // 88 KB
 export const CSS_BUDGET_BYTES = 6656; // 6.5 KB
 
 /** True when a file under dist/ is part of the shipped app (not the policy script, not a probe page). */
