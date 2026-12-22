@@ -1,0 +1,17 @@
+{
+  "name": "console-tui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "bun --conditions=browser test"
+  },
+  "dependencies": {
+    "@opentui/core": "0.9.17",
+    "@opentui/solid": "0.9.17",
+    "console-client-core": "workspace:*",
+    "solid-js": "1.9.21"
+  }
+}

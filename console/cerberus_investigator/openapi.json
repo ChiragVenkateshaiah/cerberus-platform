@@ -1,0 +1,2062 @@
+{
+  "components": {
+    "schemas": {
+      "AwsView": {
+        "additionalProperties": false,
+        "description": "One AWS view (ADR 0041 D3). `text` is empty when `available` is false.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "command": {
+            "enum": [
+              "status",
+              "runs",
+              "cost"
+            ],
+            "title": "Command",
+            "type": "string"
+          },
+          "ok": {
+            "const": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "source": {
+            "enum": [
+              "recorded",
+              "live"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "command",
+          "source",
+          "available",
+          "text"
+        ],
+        "title": "AwsView",
+        "type": "object"
+      },
+      "CancelAccepted": {
+        "additionalProperties": false,
+        "properties": {
+          "ok": {
+            "const": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ok",
+          "turn"
+        ],
+        "title": "CancelAccepted",
+        "type": "object"
+      },
+      "CancelRequest": {
+        "additionalProperties": false,
+        "description": "The turn to stop. A cancel for another turn is refused, so it cannot stop the next one.",
+        "properties": {
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "turn"
+        ],
+        "title": "CancelRequest",
+        "type": "object"
+      },
+      "CompactionEvent": {
+        "additionalProperties": false,
+        "description": "Sent before a model call that drops older tool outputs to fit the input (ADR 0039 D4).",
+        "properties": {
+          "dropped": {
+            "description": "Outputs of finished turns replaced by a marker. At least 1.",
+            "title": "Dropped",
+            "type": "integer"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          },
+          "type": {
+            "const": "compaction",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "turn",
+          "type",
+          "dropped"
+        ],
+        "title": "CompactionEvent",
+        "type": "object"
+      },
+      "ContextEvent": {
+        "additionalProperties": false,
+        "description": "Sent before each model call. The count is an estimate (ADR 0039 D4), not a billed usage.",
+        "properties": {
+          "basis": {
+            "const": "estimate",
+            "title": "Basis",
+            "type": "string"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "limit_tokens": {
+            "title": "Limit Tokens",
+            "type": "integer"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          },
+          "type": {
+            "const": "context",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "turn",
+          "type",
+          "input_tokens",
+          "limit_tokens",
+          "basis"
+        ],
+        "title": "ContextEvent",
+        "type": "object"
+      },
+      "Deleted": {
+        "additionalProperties": false,
+        "properties": {
+          "ok": {
+            "const": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "session_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "session_id"
+        ],
+        "title": "Deleted",
+        "type": "object"
+      },
+      "EmptyRequest": {
+        "additionalProperties": false,
+        "description": "A POST with no fields. The body must still be JSON: `{}`.",
+        "properties": {},
+        "title": "EmptyRequest",
+        "type": "object"
+      },
+      "Error": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "ok": {
+            "const": false,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "error",
+          "text"
+        ],
+        "title": "Error",
+        "type": "object"
+      },
+      "EvidenceRef": {
+        "additionalProperties": false,
+        "description": "One evidence ref of a user message: its label and the line the server built (21.20f).",
+        "properties": {
+          "line": {
+            "description": "One line, masked and escaped.",
+            "maxLength": 200,
+            "title": "Line",
+            "type": "string"
+          },
+          "ref": {
+            "description": "A session id, with `#n` for one step.",
+            "pattern": "^[0-9a-f]{32}(#[1-9][0-9]{0,2})?$",
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "line"
+        ],
+        "title": "EvidenceRef",
+        "type": "object"
+      },
+      "HistoryAssistant": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "assistant",
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "tool_calls": {
+            "items": {
+              "$ref": "#/components/schemas/ToolCallRecord"
+            },
+            "title": "Tool Calls",
+            "type": "array"
+          },
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "turn",
+          "text",
+          "tool_calls"
+        ],
+        "title": "HistoryAssistant",
+        "type": "object"
+      },
+      "HistoryModelCall": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "const": "estimate",
+            "title": "Basis",
+            "type": "string"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "model_call",
+            "title": "Kind",
+            "type": "string"
+          },
+          "limit_tokens": {
+            "title": "Limit Tokens",
+            "type": "integer"
+          },
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "turn",
+          "input_tokens",
+          "limit_tokens",
+          "basis"
+        ],
+        "title": "HistoryModelCall",
+        "type": "object"
+      },
+      "HistoryPage": {
+        "additionalProperties": false,
+        "description": "One page of a stored session. Text is masked; `items` is set in `document()`.",
+        "properties": {
+          "busy": {
+            "title": "Busy",
+            "type": "boolean"
+          },
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "discriminator": {
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/HistoryUser"
+                },
+                {
+                  "$ref": "#/components/schemas/HistoryModelCall"
+                },
+                {
+                  "$ref": "#/components/schemas/HistoryAssistant"
+                },
+                {
+                  "$ref": "#/components/schemas/HistoryToolResult"
+                },
+                {
+                  "$ref": "#/components/schemas/HistoryTurnDone"
+                },
+                {
+                  "$ref": "#/components/schemas/HistoryTurnFailed"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "ok": {
+            "const": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "session_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ok",
+          "session_id",
+          "model",
+          "created",
+          "busy",
+          "total",
+          "offset",
+          "items"
+        ],
+        "title": "HistoryPage",
+        "type": "object"
+      },
+      "HistoryToolResult": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "tool_result",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "turn",
+          "id",
+          "name",
+          "ok",
+          "text"
+        ],
+        "title": "HistoryToolResult",
+        "type": "object"
+      },
+      "HistoryTurnDone": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "turn_done",
+            "title": "Kind",
+            "type": "string"
+          },
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "turn"
+        ],
+        "title": "HistoryTurnDone",
+        "type": "object"
+      },
+      "HistoryTurnFailed": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "turn_failed",
+            "title": "Kind",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "turn",
+          "reason"
+        ],
+        "title": "HistoryTurnFailed",
+        "type": "object"
+      },
+      "HistoryUser": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "user",
+            "title": "Kind",
+            "type": "string"
+          },
+          "refs": {
+            "description": "The refs sent; at most 3. Not required (additive).",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "title": "Refs",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "turn",
+          "text"
+        ],
+        "title": "HistoryUser",
+        "type": "object"
+      },
+      "Model": {
+        "additionalProperties": false,
+        "properties": {
+          "cost": {
+            "default": "",
+            "description": "The model cost as the adapter states it. Empty when no cost is stated. No amount is computed here.",
+            "maxLength": 64,
+            "title": "Cost",
+            "type": "string"
+          },
+          "eval_status": {
+            "title": "Eval Status",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "eval_status"
+        ],
+        "title": "Model",
+        "type": "object"
+      },
+      "ModelList": {
+        "additionalProperties": false,
+        "properties": {
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/Model"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "ok": {
+            "const": true,
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "models"
+        ],
+        "title": "ModelList",
+        "type": "object"
+      },
+      "RunStep": {
+        "additionalProperties": false,
+        "description": "One model call or one tool call of a session, in stored order. No tool output is included.",
+        "properties": {
+          "duration_ms": {
+            "description": "Milliseconds. 0 when `timed` is false.",
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "model_call",
+              "tool_call"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "description": "The tool name, masked and cut. Empty for a model call.",
+            "maxLength": 40,
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "failed",
+              "not_run"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "stop_reason": {
+            "description": "How a model call ended. `none` for a tool call.",
+            "enum": [
+              "tool_use",
+              "end_turn",
+              "model_unavailable",
+              "tool_limit",
+              "call_limit",
+              "context_limit",
+              "cancelled",
+              "internal",
+              "none"
+            ],
+            "title": "Stop Reason",
+            "type": "string"
+          },
+          "timed": {
+            "description": "True when `duration_ms` was recorded. Not in this build.",
+            "title": "Timed",
+            "type": "boolean"
+          },
+          "tokens_in": {
+            "description": "The input estimate of a model call (ADR 0039 D4). 0 for a tool call.",
+            "title": "Tokens In",
+            "type": "integer"
+          },
+          "tokens_out": {
+            "description": "Always 0 in this build: no output count is stored.",
+            "title": "Tokens Out",
+            "type": "integer"
+          },
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "turn",
+          "name",
+          "status",
+          "stop_reason",
+          "tokens_in",
+          "tokens_out",
+          "timed",
+          "duration_ms"
+        ],
+        "title": "RunStep",
+        "type": "object"
+      },
+      "RunView": {
+        "additionalProperties": false,
+        "description": "The timeline of one stored session (step 21.20n). Aggregates only; no tool text.",
+        "properties": {
+          "busy": {
+            "title": "Busy",
+            "type": "boolean"
+          },
+          "cost": {
+            "const": "none",
+            "description": "The fake model costs nothing. No billed count is stored in this build.",
+            "title": "Cost",
+            "type": "string"
+          },
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          },
+          "model": {
+            "maxLength": 64,
+            "title": "Model",
+            "type": "string"
+          },
+          "ok": {
+            "const": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "session_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "steps": {
+            "description": "At most 100 steps, in stored order.",
+            "items": {
+              "$ref": "#/components/schemas/RunStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "total": {
+            "description": "All steps of the session.",
+            "title": "Total",
+            "type": "integer"
+          },
+          "truncated": {
+            "description": "True when `total` is more than the steps shown.",
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "turns": {
+            "title": "Turns",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ok",
+          "session_id",
+          "model",
+          "created",
+          "busy",
+          "turns",
+          "total",
+          "truncated",
+          "cost",
+          "steps"
+        ],
+        "title": "RunView",
+        "type": "object"
+      },
+      "SessionCreated": {
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "ok": {
+            "const": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "session_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "session_id",
+          "model"
+        ],
+        "title": "SessionCreated",
+        "type": "object"
+      },
+      "SessionList": {
+        "additionalProperties": false,
+        "properties": {
+          "ok": {
+            "const": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/SessionSummary"
+            },
+            "title": "Sessions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok",
+          "sessions"
+        ],
+        "title": "SessionList",
+        "type": "object"
+      },
+      "SessionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "default": null,
+            "maxLength": 64,
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "title": "SessionRequest",
+        "type": "object"
+      },
+      "SessionSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "busy": {
+            "title": "Busy",
+            "type": "boolean"
+          },
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "preview": {
+            "description": "The last message text, cut; masked.",
+            "maxLength": 80,
+            "title": "Preview",
+            "type": "string"
+          },
+          "session_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "title": {
+            "description": "The first user message, cut; masked.",
+            "maxLength": 60,
+            "title": "Title",
+            "type": "string"
+          },
+          "turns": {
+            "title": "Turns",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session_id",
+          "created",
+          "model",
+          "turns",
+          "busy",
+          "title",
+          "preview"
+        ],
+        "title": "SessionSummary",
+        "type": "object"
+      },
+      "ToolCallEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "arguments": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Arguments",
+            "type": "object"
+          },
+          "call_id": {
+            "title": "Call Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          },
+          "type": {
+            "const": "tool_call",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "turn",
+          "type",
+          "call_id",
+          "name",
+          "arguments"
+        ],
+        "title": "ToolCallEvent",
+        "type": "object"
+      },
+      "ToolCallRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "arguments": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Arguments",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "arguments"
+        ],
+        "title": "ToolCallRecord",
+        "type": "object"
+      },
+      "ToolResultEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "title": "Call Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          },
+          "type": {
+            "const": "tool_result",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "turn",
+          "type",
+          "call_id",
+          "name",
+          "ok",
+          "text",
+          "truncated"
+        ],
+        "title": "ToolResultEvent",
+        "type": "object"
+      },
+      "TurnAccepted": {
+        "additionalProperties": false,
+        "properties": {
+          "ok": {
+            "const": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "refs": {
+            "description": "The refs sent; at most 3. Not required (additive).",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "title": "Refs",
+            "type": "array"
+          },
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ok",
+          "turn"
+        ],
+        "title": "TurnAccepted",
+        "type": "object"
+      },
+      "TurnDone": {
+        "additionalProperties": false,
+        "properties": {
+          "model_calls": {
+            "title": "Model Calls",
+            "type": "integer"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          },
+          "type": {
+            "const": "turn_done",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "turn",
+          "type",
+          "text",
+          "model_calls"
+        ],
+        "title": "TurnDone",
+        "type": "object"
+      },
+      "TurnFailed": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "enum": [
+              "model_unavailable",
+              "tool_limit",
+              "call_limit",
+              "context_limit",
+              "cancelled",
+              "internal"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          },
+          "type": {
+            "const": "turn_failed",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "turn",
+          "type",
+          "reason",
+          "text"
+        ],
+        "title": "TurnFailed",
+        "type": "object"
+      },
+      "TurnRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "description": "At most 4096 bytes of UTF-8. Synthetic text only.",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "model": {
+            "default": null,
+            "maxLength": 64,
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "TurnRequest",
+        "type": "object"
+      },
+      "TurnStarted": {
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          },
+          "type": {
+            "const": "turn_started",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "turn",
+          "type",
+          "model"
+        ],
+        "title": "TurnStarted",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "token": {
+        "in": "header",
+        "name": "X-Cerberus-Token",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "description": "Local only (127.0.0.1). Fake model only in this version.",
+    "title": "Cerberus Console Investigator",
+    "version": "1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/inv/aws/{command}": {
+      "get": {
+        "operationId": "awsView",
+        "parameters": [
+          {
+            "description": "status (live, one read with confirm=1), runs or cost (recorded).",
+            "in": "path",
+            "name": "command",
+            "required": true,
+            "schema": {
+              "enum": [
+                "status",
+                "runs",
+                "cost"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 confirms one live status read (required for status).",
+            "in": "query",
+            "name": "confirm",
+            "required": false,
+            "schema": {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwsView"
+                }
+              }
+            },
+            "description": "The view."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Foreign Origin."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unknown command."
+          }
+        },
+        "summary": "One AWS view. Shown to the owner only; never stored, never sent to a model."
+      }
+    },
+    "/api/inv/models": {
+      "get": {
+        "operationId": "listModels",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelList"
+                }
+              }
+            },
+            "description": "Models."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Foreign Origin."
+          }
+        },
+        "summary": "The offered models."
+      }
+    },
+    "/api/inv/sessions": {
+      "get": {
+        "operationId": "listSessions",
+        "parameters": [
+          {
+            "description": "Sessions per page, 1 to 50 (default 20).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionList"
+                }
+              }
+            },
+            "description": "Sessions."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Foreign Origin."
+          }
+        },
+        "summary": "Stored sessions, newest first. A bounded page; text is not included."
+      },
+      "post": {
+        "operationId": "createSession",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionCreated"
+                }
+              }
+            },
+            "description": "Created."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Foreign Origin."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too many sessions."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too large."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not application/json."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not available."
+          }
+        },
+        "summary": "Start a session."
+      }
+    },
+    "/api/inv/sessions/{session_id}/cancel": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "session_id",
+          "required": true,
+          "schema": {
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "cancelTurn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelAccepted"
+                }
+              }
+            },
+            "description": "Cancel requested."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Foreign Origin."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No session."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No turn running, or not this turn."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too large."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not application/json."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not available."
+          }
+        },
+        "summary": "Stop the running turn. It ends with turn_failed (cancelled). The session stays usable."
+      }
+    },
+    "/api/inv/sessions/{session_id}/delete": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "session_id",
+          "required": true,
+          "schema": {
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "deleteSession",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deleted"
+                }
+              }
+            },
+            "description": "Deleted."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Foreign Origin."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No session."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Turn or stream running."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too large."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not application/json."
+          }
+        },
+        "summary": "Delete one session file. Refused while a turn or a stream runs."
+      }
+    },
+    "/api/inv/sessions/{session_id}/events": {
+      "get": {
+        "operationId": "streamEvents",
+        "parameters": [
+          {
+            "description": "Send only events after this seq. Without it, the latest turn is sent.",
+            "in": "header",
+            "name": "Last-Event-ID",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9]{1,9}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "discriminator": {
+                    "propertyName": "type"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/TurnStarted"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ContextEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CompactionEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ToolCallEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ToolResultEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TurnDone"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TurnFailed"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Server-sent events. Each `data` line is one event object; `event` is its type and `id` its seq. The stream ends after turn_done or turn_failed, or when idle."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Foreign Origin."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No session."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A stream is open."
+          }
+        },
+        "summary": "The event stream of one session."
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "session_id",
+          "required": true,
+          "schema": {
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/inv/sessions/{session_id}/history": {
+      "get": {
+        "operationId": "getHistory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Items to skip, 0 to 100000 (default 0).",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "maximum": 100000,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Items per page, 1 to 50 (default 50).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryPage"
+                }
+              }
+            },
+            "description": "One page."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Foreign Origin."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No session."
+          }
+        },
+        "summary": "One stored session: its masked turns, a bounded page at a time."
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "session_id",
+          "required": true,
+          "schema": {
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/inv/sessions/{session_id}/run": {
+      "get": {
+        "operationId": "getRun",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            },
+            "description": "The timeline."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Foreign Origin."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No session."
+          }
+        },
+        "summary": "One stored session as a timeline: each model call and tool call, with status and stop reason. Aggregates only; no tool output."
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "session_id",
+          "required": true,
+          "schema": {
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/inv/sessions/{session_id}/turns": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "session_id",
+          "required": true,
+          "schema": {
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "createTurn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnAccepted"
+                }
+              }
+            },
+            "description": "Accepted."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Foreign Origin."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No session."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Turn running or session ended."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too large."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not application/json."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An evidence reference could not be resolved. Nothing was sent."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not available."
+          }
+        },
+        "summary": "Send one message. The answer arrives on the event stream."
+      }
+    }
+  },
+  "security": [
+    {
+      "token": []
+    }
+  ]
+}

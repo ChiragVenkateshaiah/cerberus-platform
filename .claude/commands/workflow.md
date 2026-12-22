@@ -1,5 +1,5 @@
 ---
-description: Run a task with the model split - Sonnet plans, executes and reviews, Haiku runs git; Opus only through /decision
+description: Run a task with the model split - Haiku writes code and runs git, Sonnet plans, tests and reviews; Opus only through /decision
 argument-hint: <the task, e.g. a Phases.md subtask like "10.5">
 ---
 
@@ -11,7 +11,8 @@ amendment) goes through `/decision`, which is the only place Opus is used.
 | Step | Agent | Model |
 |---|---|---|
 | Plan | `cerberus-planner` | Sonnet |
-| Execute | `cerberus-executor` | Sonnet |
+| Execute | `cerberus-executor` | Haiku |
+| Test | `cerberus-tester` | Sonnet |
 | Review | `cerberus-reviewer` | Sonnet |
 | Git and GitHub | `cerberus-git` | Haiku |
 | Decision (ADR) | `cerberus-decision` | Opus, via `/decision` only |
@@ -24,8 +25,8 @@ Task: $ARGUMENTS
 |---|---|---|
 | T | Docs, comments, a test, a rename, a README or Phases.md line | executor, `make verify`, git. No planner, no reviewer. CI is the gate. |
 | C | Code, tests with logic, dashboards, alert rules, scripts | planner (or a task card), executor, `make verify`, reviewer, git |
-| D | A decision: new ADR, an amendment, a change to the security or cost model | `/decision` (Opus plans and reviews the ADR), then the Tier C loop for the build |
-| S | IAM, trust or bucket/SNS/KMS policy, a public endpoint, credentials | Tier C, and the reviewer sets `escalate: opus-security`; the owner decides whether to spend an Opus review. Owner-run applies and pastes as before. |
+| D | A decision: new ADR, an amendment, a change to the security or cost model | `/decision` (Opus plans; Sonnet reviews the ADR), then the Tier C loop for the build |
+| S | IAM, trust or bucket/SNS/KMS policy, a public endpoint, credentials | Tier C; the Sonnet reviewer does the security check. No Opus. Owner-run applies and pastes stay with the owner. |
 
 The planner replies `NEEDS DECISION` when a task is really Tier D. The
 reviewer sets `escalate: opus-design` when a change quietly changes an
@@ -39,7 +40,7 @@ to an escalation, or runs `/decision`.
    goal, the files, the acceptance tests, about 10 lines. Otherwise start
    `cerberus-planner`. Show the owner the steps and the open questions only
    when there is a real decision; otherwise go on.
-2. **Execute (Sonnet).** Start `cerberus-executor` with the plan path or the
+2. **Execute (Haiku), then test (Sonnet, Tier C and S).** Start `cerberus-executor` with the plan path or the
    task card. The standing rules (no git, no AWS writes, no secrets,
    `make verify`, report format) live in the agent file. Do not repeat them.
    Anything that changes AWS is the owner's to run; the executor prepares it

@@ -22,6 +22,12 @@ Amended by ADR 0027 (2026-11-20): a public, anonymous, static
 metrics and comparison view on the standing edge; the terminal and the live
 Grafana stay invite-only. See [ADR 0027](0027-public-showcase.md).
 
+Amended by [ADR 0035](0035-cerberus-console-v2.md) (Accepted 2026-12-08): a chat route, a role, a table and a group, plus the PWA files.
+
+Amended by [ADR 0037](0037-console-local-product-app.md) (Accepted 2026-12-10): a second, local surface (React and FastAPI on 127.0.0.1); rules 1 to 9 and the 2026-11-12 amendment apply to it; the no-npm practice in `code-ci.yml` (a CI convention, not an ADR rule) does not bind `console/app`.
+
+Amended by [ADR 0039](0039-console-investigator.md) (Accepted, 2026-12-13): token-checked POST routes on the local surface, where rules 1, 2, 8 and 9 are restated for one free-text message field. The Decision text is unchanged.
+
 ## Context
 
 Phase 9's goal is to show Cerberus in a browser to someone who will not read

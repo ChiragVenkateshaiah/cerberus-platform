@@ -139,7 +139,7 @@ never fail the check. Only PRs named in Phases.md appear here.
 | 9.1 ADR: the demo console (one start/stop EC2 instance vs. | x | [0021](adr/0021-pipeline-status-and-alerting.md) Pipeline status and alerting: AMP as the store and the alert evaluator, run-end remote-write, local Grafana<br>[0024](adr/0024-demo-console.md) Demo console: a serverless read-only terminal and landing page, live Grafana per session | none (before traceability) | #129 ADR 0024 amendment: standing-edge rate bounds and sign-in pages (Accepted) (2026-11-09) | none (before traceability) |
 | 9.2 Terraform: the standing edge (S3 + CloudFront + Cognito + API Gateway + the command Lambda, read-only roles) and the per-session Grafana… |  | [0024](adr/0024-demo-console.md) Demo console: a serverless read-only terminal and landing page, live Grafana per session | - | #123 9.2: demo console IAM prerequisites (2026-10-27)<br>#124 9.2: VPC-origin spike (gate passed) (2026-10-28)<br>#125 9.2: read-only roles, console subnet, AMP retention 400 days (2026-10-29)<br>#126 9.2: local Grafana on short-lived read-only credentials (merge after 8.10) (2026-11-09)<br>#130 9.2: standing console edge (applied and checked 2026-11-09) (2026-11-09)<br>#136 8.10: record the 100M take and the two rehearsals (2026-11-09)<br>#148 ADR 0024 step 11: remove the in-cluster Grafana (2026-11-12) | - |
 | 9.3 The read-only command set: `cerberus status`, `runs`, `run <id>`, `cost`, `dq`, `slo`; an allowlist, no shell, no write, fail-closed… | x | none (before traceability) | none (before traceability) | #127 9.3: console Athena workgroup and read grants (merge after 8.10) (2026-11-09)<br>#128 9.3: read-only console command set (2026-11-09)<br>#130 9.2: standing console edge (applied and checked 2026-11-09) (2026-11-09) | none (before traceability) |
-| 9.4 The UI outline: a landing page (architecture, phase status, the latest run), Grafana and Prometheus panels, a terminal panel Builder… |  | - | - | #131 9.4 step 8a: the landing page builder (2026-11-09)<br>#142 9.4 step 8b: publish the landing page to the console edge (2026-11-12) | - |
+| 9.4 The UI outline: a landing page (architecture, phase status, the latest run), Grafana and Prometheus panels, a terminal panel Builder… |  | - | - | #131 9.4 step 8a: the landing page builder (2026-11-09)<br>#142 9.4 step 8b: publish the landing page to the console edge (2026-11-12)<br>#218 (pending)<br>#219 (pending)<br>#238 (pending) | - |
 | 9.5 The terminal panel wired to the command set in the browser, with a session time limit (a 60-minute token and a 15-minute idle drop) Plan… | x | [0024](adr/0024-demo-console.md) Demo console: a serverless read-only terminal and landing page, live Grafana per session | none (before traceability) | #149 9.5: ADR 0024 amendment (Proposed), a plain DOM terminal (2026-11-12)<br>#151 9.5 PR B: register the terminal logout URL (2026-11-12)<br>#152 9.5 PR C: the browser terminal page (2026-11-12) | none (before traceability) |
 | 9.6 Safety and live check: escape and injection tests for the command set in CI; a demo from a clean browser; torn down to $0 |  | - | - | - | - |
 | 9.7 Well-Architected pass + ADR ADR 0026 Proposed 2026-11-14, Accepted 2026-11-20 (plan… |  | [0026](adr/0026-phase-9-well-architected-review.md) Phase 9 Well-Architected review | [2026-11-13-phase-9-well-architected-review.md](plans/2026-11-13-phase-9-well-architected-review.md) | #163 9.7 PR 2: two always-on console alarms (ADR 0026) (2026-11-20)<br>#187 9.7: move DescribeAlarms into the orchestration policy (2026-11-27) | - |
@@ -149,11 +149,11 @@ never fail the check. Only PRs named in Phases.md appear here.
 | Subtask | Done | ADR | Plan | PR | Runs |
 | --- | --- | --- | --- | --- | --- |
 | 10.1 ADR: where pipeline status lives while `dev-compute` is down (local stack, AMP, or Grafana Cloud free tier), dashboard tooling, no new… | x | none (before traceability) | none (before traceability) | none (before traceability) | none (before traceability) |
-| 10.2 Pipeline status exporter: per-run status, failed step, step durations, events, data-quality result, last-success timestamps; per-execution… |  | [0021](adr/0021-pipeline-status-and-alerting.md) Pipeline status and alerting: AMP as the store and the alert evaluator, run-end remote-write, local Grafana | [2026-11-20-pipeline-status-exporter.md](plans/2026-11-20-pipeline-status-exporter.md) | #189 10.2: build the AMP URL from workspaceId (smoke KeyError) (2026-11-25)<br>#211 10.2d: the preflight simulates aps:RemoteWrite on a workspace ARN (2026-11-27) | - |
+| 10.2 Pipeline status exporter: per-run status, failed step, step durations, events, data-quality result, last-success timestamps; per-execution… |  | [0021](adr/0021-pipeline-status-and-alerting.md) Pipeline status and alerting: AMP as the store and the alert evaluator, run-end remote-write, local Grafana | [2026-11-20-pipeline-status-exporter.md](plans/2026-11-20-pipeline-status-exporter.md) | #189 10.2: build the AMP URL from workspaceId (smoke KeyError) (2026-11-25)<br>#211 10.2d: the preflight simulates aps:RemoteWrite on a workspace ARN (2026-11-27)<br>#237 (pending)<br>#239 (pending)<br>#260 (pending)<br>#275 (pending) | - |
 | 10.3 Grafana pipeline-status dashboard, provisioned as code, with a reserved "AI review" panel (tag `cerberus-ai`) |  | - | - | - | - |
-| 10.4 Alerting as code: failed run, DQ errors, never reported, error budget over runs (ADR 0021); alerts carry `execution`; `promtool test… |  | [0021](adr/0021-pipeline-status-and-alerting.md) Pipeline status and alerting: AMP as the store and the alert evaluator, run-end remote-write, local Grafana | - | #176 10.4b: Terraform and IAM that put the status alert rules into AMP (2026-11-25)<br>#214 10.4/10.5: ADR 0021 amendment, 30-day windows in AMP, SLO 1 from run records (Proposed) (2026-11-28) | - |
-| 10.5 Terminal status view (`make status`) from the named query set (same code as `cerberus status`) |  | [0021](adr/0021-pipeline-status-and-alerting.md) Pipeline status and alerting: AMP as the store and the alert evaluator, run-end remote-write, local Grafana | - | #191 10.5c: the console reads pipeline status from AMP (security tier) (2026-11-25)<br>#213 10.5: run the AMP status queries in parallel (status was Unavailable) (2026-11-28)<br>#214 10.4/10.5: ADR 0021 amendment, 30-day windows in AMP, SLO 1 from run records (Proposed) (2026-11-28) | - |
-| 10.6 Live check: one passing and one deliberately failed exercise, shown correctly on the dashboard, in the terminal and as an alert |  | - | [2026-11-25-10-6-live-check.md](plans/2026-11-25-10-6-live-check.md) | #193 10.6: plan for the pipeline status live check (2026-11-27) | - |
+| 10.4 Alerting as code: failed run, DQ errors, never reported, error budget over runs (ADR 0021); alerts carry `execution`; `promtool test… |  | [0021](adr/0021-pipeline-status-and-alerting.md) Pipeline status and alerting: AMP as the store and the alert evaluator, run-end remote-write, local Grafana | - | #176 10.4b: Terraform and IAM that put the status alert rules into AMP (2026-11-25)<br>#214 10.4/10.5: ADR 0021 amendment, 30-day windows in AMP, SLO 1 from run records (Proposed) (2026-11-28)<br>#226 10.4/10.5: 30-day windows in AMP and a 31-day cap guard (ADR 0021 amendment, step 1) (2026-11-29)<br>#228 10.4: make slo, SLO 1 from the run records (ADR 0021 amendment, step 3) (2026-11-29)<br>#229 10.4: make alerts-health and the aps:ListRules grant (ADR 0021 amendment, step 4) (2026-11-29) | - |
+| 10.5 Terminal status view (`make status`) from the named query set (same code as `cerberus status`) |  | - | - | #191 10.5c: the console reads pipeline status from AMP (security tier) (2026-11-25)<br>#213 10.5: run the AMP status queries in parallel (status was Unavailable) (2026-11-28)<br>#226 10.4/10.5: 30-day windows in AMP and a 31-day cap guard (ADR 0021 amendment, step 1) (2026-11-29) | - |
+| 10.6 Live check: one passing and one deliberately failed exercise, shown correctly on the dashboard, in the terminal and as an alert |  | - | [2026-11-25-10-6-live-check.md](plans/2026-11-25-10-6-live-check.md) | #193 10.6: plan for the pipeline status live check (2026-11-27)<br>#237 (pending)<br>#239 (pending) | - |
 | 10.7 Well-Architected pass + ADR |  | - | - | - | - |
 
 ## Phase 11 — Databricks interoperability
@@ -161,7 +161,7 @@ never fail the check. Only PRs named in Phases.md appear here.
 | Subtask | Done | ADR | Plan | PR | Runs |
 | --- | --- | --- | --- | --- | --- |
 | 11.1 ADR: Databricks Free Edition as the partner workspace and presentation layer; trial and Glue federation re-verified by an amendment before… | x | [0028](adr/0028-databricks-free-edition.md) Databricks Free Edition as the partner workspace and presentation layer | - | #170 ADR 0028 and 0029 (Proposed): Databricks Free Edition, platform traceability (2026-11-20) | - |
-| 11.2 Free Edition |  | [0026](adr/0026-phase-9-well-architected-review.md) Phase 9 Well-Architected review | - | - | - |
+| 11.2 Free Edition |  | [0026](adr/0026-phase-9-well-architected-review.md) Phase 9 Well-Architected review<br>[0034](adr/0034-databricks-platform-evaluation.md) Where the Databricks platform earns its place: a scored Free Edition evaluation | - | - | - |
 | 11.3 Trial preparation: IAM role in `dev-standing`; Terraform for the service credential, connection, external location, foreign catalog and… |  | - | - | - | - |
 | 11.4 Trial: Glue federation live; Databricks SQL reads Cerberus's Iceberg gold with no copy |  | - | - | - | - |
 | 11.5 Measured comparison: same input on both engines, run time and cost per million events. |  | [0027](adr/0027-public-showcase.md) Public showcase: a published metrics snapshot on the standing edge, with Databricks as a partner column | - | - | - |
@@ -184,11 +184,11 @@ never fail the check. Only PRs named in Phases.md appear here.
 
 | Subtask | Done | ADR | Plan | PR | Runs |
 | --- | --- | --- | --- | --- | --- |
-| 13.1 ADR: streaming design (Kafka on start/stop EC2, bronze prefix, delivery guarantees, Airflow or not) |  | - | - | - | - |
+| 13.1 ADR: streaming design (Kafka on start/stop EC2, bronze prefix, delivery guarantees, Airflow or not) Note (ADR 0033): the Launch Day… |  | [0032](adr/0032-e1-rtr-participant-readiness.md) E1: RTR participant readiness for Kelvora Digital Bank (fictional)<br>[0033](adr/0033-phase-17-well-architected-review.md) Phase 17 Well-Architected review | - | - | - |
 | 13.2 Terraform: start/stop Kafka (KRaft) instance, tagged, torn down to $0 |  | - | - | - | - |
 | 13.3 Go producer: synthetic payment events at a configurable rate |  | - | - | - | - |
 | 13.4 Go consumer: batched JSON Lines into bronze, at-least-once |  | - | - | - | - |
-| 13.5 Silver job and data-quality suite cover the streaming prefix |  | - | - | - | - |
+| 13.5 Silver job and data-quality suite: one silver job across payments, downloads and streaming; `rtr` excluded, SQL silver in the customer… |  | [0032](adr/0032-e1-rtr-participant-readiness.md) E1: RTR participant readiness for Kelvora Digital Bank (fictional) | - | - | - |
 | 13.6 Sustained-load test: throughput, consumer lag, cost per hour |  | - | - | - | - |
 | 13.7 Well-Architected pass + ADR |  | - | - | - | - |
 
@@ -198,7 +198,7 @@ never fail the check. Only PRs named in Phases.md appear here.
 | --- | --- | --- | --- | --- | --- |
 | 14.1 ADR: AI operations agents (rules detect, Claude on Bedrock explains, a human approves; local trigger; read-only role; $0 idle). | x | [0025](adr/0025-ai-operations-agents.md) AI operations agents: rules detect, Claude on Bedrock explains, a human approves | none (before traceability) | none (before traceability) | none (before traceability) |
 | 14.2 Deterministic review core and the agent tool registry on the 9.3 command set: masking, size caps, a local stdio MCP server _Done… | x | - | - | #181 14.2a: the model-free review core for the AI operations agents (2026-11-22)<br>#182 14.2b: the agent tool registry on the 9.3 command set (2026-11-22)<br>#183 14.2c: the local stdio MCP server for the nine review tools (2026-11-22) | - |
-| 14.3 Evaluation: labelled replay set from past runs (failed runs, Glue timeouts, Spot interruption, Athena queue time, clean runs) and a scored… |  | - | - | - | - |
+| 14.3 Evaluation: labelled replay set from past runs (failed runs, Glue timeouts, Spot interruption, Athena queue time, clean runs) and a scored… |  | - | - | #227 14.3a: fail-closed replay scorer, three-way split, circularity note (2026-11-29)<br>#230 14.3b-1: the offline threshold sweep for the replay evaluation (2026-11-29)<br>#231 14.3c: make agent-eval, stored-answer scoring and the verify and CI check (2026-11-29)<br>#234 (pending)<br>#235 (pending) | - |
 | 14.4 Run reviewer (first agent, report only): review file, Grafana annotation and an "AI review" panel on the Phase 10 run-status dashboard |  | - | - | - | - |
 | 14.5 Failure triage: root cause with cited log lines and metric values; a draft issue or PR for human approval Delivered by 18.8 (Phase 18, E1) |  | - | - | - | - |
 | 14.6 Pre-flight rules (Athena headroom, budget, Spot quota, CloudWatch SEARCH index), cost guardian and data-quality analyst |  | - | - | - | - |
@@ -211,7 +211,7 @@ never fail the check. Only PRs named in Phases.md appear here.
 | --- | --- | --- | --- | --- | --- |
 | 15.1 ADR: the public showcase (a sanitised static snapshot on the standing edge vs. | x | [0027](adr/0027-public-showcase.md) Public showcase: a published metrics snapshot on the standing edge, with Databricks as a partner column | - | #169 ADR 0027 (Proposed): public showcase, and the new Phase 15 (2026-11-20) | - |
 | 15.2 Showcase publish: use the 11.2a builder; add the Databricks images (11.2c); published by `console-site.yml` |  | - | - | - | - |
-| 15.3 The showcase view on the 9.4 page: run explorer, scale story and the Cerberus \| Databricks (partner engine) columns with scope and source… |  | - | - | - | - |
+| 15.3 _Replaced by 19.1 (ADR 0035, Accepted 2026-12-08); stays parked and unticked._ The showcase view on the 9.4 page: run explorer, scale… |  | [0035](adr/0035-cerberus-console-v2.md) Cerberus Console v2: an invite-only agent chat panel on the serverless console, installable as a PWA | - | - | - |
 | 15.4 Public-edge protection, before any public link: the $0 CloudFront Free flat-rate plan spike (ADR 0026 gap 1), adopt or not; a CloudFront… |  | [0026](adr/0026-phase-9-well-architected-review.md) Phase 9 Well-Architected review | - | - | - |
 | 15.5 Links: README and the LinkedIn post point at the page; the live Grafana link shows only while `live.json` `ends` is in the future |  | - | - | - | - |
 | 15.6 Live check: from a clean browser and a phone through the GitHub and LinkedIn links; headers by curl; no account ID, ARN or S3 URI in the… |  | - | - | - | - |
@@ -237,10 +237,10 @@ never fail the check. Only PRs named in Phases.md appear here.
 | 17.4 Session tooling: scenarios, k6 scripts, byte guard, `launch-*` Make targets (built 2026-11-25, #199; proven live only in 17.6) | x | - | - | #199 17.4: launch session tooling, byte guards, ledger and scenarios (2026-11-25) | - |
 | 17.5 Silver job `promote_downloads_spark.py`, `launch-exercise`, dbt `marts/downloads/` and the data-quality suite (built 2026-11-25, #197 and… | x | - | - | #197 17.5a: downloads catalog tables and grants (2026-11-25)<br>#198 17.5b: downloads silver, launch exercise, marts and data quality (2026-11-25) | - |
 | 17.6 Live runs (owner): smoke, then pre-load, release, probe and the 100M-event telemetry; `launch-check` shows 0 resources (Run A | x | - | - | #221 17.6c: launch run records (Run A, B–D, Run D verdict, 1M/100M exercises) (2026-11-28) | - |
-| 17.7 Results document and charts, every number traced to a run record (results doc not written) |  | - | - | - | - |
+| 17.7 Results document and charts, every number traced to a run record | x | - | - | #242 (pending) | - |
 | 17.8 LinkedIn article, owner publishes by Sun 2026-11-29 (draft #205; article scheduled 2026-11-30 08:30 IST) | x | - | - | #205 17.8: article draft and runbook update (2026-11-26) | - |
-| 17.9 Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer lags about a day. |  | - | - | - | - |
-| 17.10 Well-Architected pass + ADR 0033 |  | - | - | - | - |
+| 17.9 Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer lags about a day. | x | - | - | #240 (pending) | - |
+| 17.10 Well-Architected pass + ADR 0033 ADR 0033 filed Proposed in #241 (plan: docs/plans/2026-12-02-adr-0033-phase-17-well-architected.md) and | x | [0033](adr/0033-phase-17-well-architected-review.md) Phase 17 Well-Architected review | [2026-12-02-adr-0033-phase-17-well-architected.md](plans/2026-12-02-adr-0033-phase-17-well-architected.md) | #241 (pending) | - |
 
 ## Phase 18 — Engagement E1: RTR participant readiness
 
@@ -248,16 +248,69 @@ never fail the check. Only PRs named in Phases.md appear here.
 | --- | --- | --- | --- | --- | --- |
 | 18.0 Plan saved; Phases.md, docs/plan.md and README get Phase 18 | x | - | - | #232 18.0: the FDE engagements plan and the Phase 18 stub (E1, RTR participant readiness) (2026-11-29) | - |
 | 18.1 ADR 0031: the engagement program; amends ADR 0025 (via `/decision`) | x | [0025](adr/0025-ai-operations-agents.md) AI operations agents: rules detect, Claude on Bedrock explains, a human approves<br>[0031](adr/0031-fde-engagement-program.md) The FDE engagement program | - | #233 18.1: ADR 0031, the FDE engagement program (Accepted 2026-11-30) (2026-11-30) | - |
-| 18.2 ADR 0032: E1 design (via `/decision`) |  | - | - | - | - |
-| 18.3 Discovery brief `docs/engagements/e1-rtr/brief.md` |  | - | - | - | - |
-| 18.4 `rtr` generator with injected fraud and incidents, sealed truth |  | - | - | - | - |
-| 18.5 Customer root `envs/customer-laurentide` in `ca-central-1` |  | - | - | - | - |
-| 18.6 Silver, gold, reconciliation, data quality and residency check |  | - | - | - | - |
-| 18.7 Rules fraud API and k6 latency test |  | - | - | - | - |
-| 18.8 Triage agent v0 and eval harness |  | - | - | - | - |
+| 18.2 ADR 0032: E1 design (via `/decision`) Design accepted 2026-12-05 (outcome evidence closes at 18.11). | x | [0025](adr/0025-ai-operations-agents.md) AI operations agents: rules detect, Claude on Bedrock explains, a human approves<br>[0031](adr/0031-fde-engagement-program.md) The FDE engagement program<br>[0032](adr/0032-e1-rtr-participant-readiness.md) E1: RTR participant readiness for Kelvora Digital Bank (fictional)<br>[0033](adr/0033-phase-17-well-architected-review.md) Phase 17 Well-Architected review | [2026-12-02-e1-rtr-design-adr.md](plans/2026-12-02-e1-rtr-design-adr.md) | #245 (pending)<br>#246 (pending)<br>#274 (pending) | - |
+| 18.3 Discovery brief `docs/engagements/e1-rtr/brief.md`. | x | - | - | #250 (pending) | - |
+| 18.4 `rtr` generator with injected fraud and incidents, sealed truth | x | [0032](adr/0032-e1-rtr-participant-readiness.md) E1: RTR participant readiness for Kelvora Digital Bank (fictional) | [2026-12-05-rtr-generator-effects.md](plans/2026-12-05-rtr-generator-effects.md)<br>[2026-12-05-rtr-pass5-skew-weekend.md](plans/2026-12-05-rtr-pass5-skew-weekend.md) | #251 (pending)<br>#252 (pending)<br>#253 (pending)<br>#255 (pending)<br>#261 (pending) | - |
+| 18.5 Customer root `envs/customer-kelvora` in `ca-central-1` PR1 merged 2026-12-05 (#256, Terraform only, nothing applied). |  | - | - | #254 (pending)<br>#256 (pending)<br>#257 (pending)<br>#259 (pending)<br>#266 (pending)<br>#340 (pending) | - |
+| 18.6 Silver, gold, reconciliation, data quality and residency check Plan card and owner answers 2026-12-05 (plan card in `docs/plans`). |  | - | - | #264 (pending)<br>#267 (pending)<br>#269 (pending)<br>#339 (pending)<br>#340 (pending) | - |
+| 18.7 Rules fraud API and k6 latency test Plan card and owner answers 2026-12-05 (plan card in `docs/plans`). |  | - | - | #262 (pending)<br>#268 (pending) | - |
+| 18.8 Triage agent v0 and eval harness Plan card and owner answers 2026-12-05 (plan card in `docs/plans`). |  | - | - | #263 (pending)<br>#270 (pending)<br>#271 (pending)<br>#272 (pending)<br>#273 (pending)<br>#276 (pending)<br>#277 (pending) | - |
 | 18.9 Live run (owner): traffic, live eval on 30 incidents, teardown |  | - | - | - | - |
 | 18.10 Eval report, handoff pack, demo, engagement report |  | - | - | - | - |
 | 18.11 Well-Architected pass + ADR |  | - | - | - | - |
+
+## Phase 19 — Cerberus Console v2
+
+| Subtask | Done | ADR | Plan | PR | Runs |
+| --- | --- | --- | --- | --- | --- |
+| 19.0 ADR 0035 and plan (#278) | x | [0035](adr/0035-cerberus-console-v2.md) Cerberus Console v2: an invite-only agent chat panel on the serverless console, installable as a PWA | - | #278 (pending) | - |
+| 19.1 Stage 1: run explorer and E1 replay (no model cost, no new AWS resource; replaces parked 15.3) | x | - | - | #280 (pending)<br>#281 (pending)<br>#283 (pending)<br>#288 (pending) | - |
+| 19.2 Stage 2: the agent chat, gated on a merged E1 live report |  | - | - | - | - |
+| 19.3 PWA manifest, service worker, icons |  | - | [2026-12-09-console-pwa.md](plans/2026-12-09-console-pwa.md) | #290 (pending) | - |
+| 19.4 Optional native wrapper (needs its own amendment; not planned) |  | - | - | - | - |
+| 19.5 Well-Architected pass + ADR |  | - | - | - | - |
+
+## Phase 20 — Cerberus Incident Replay Lab (Platform Ops pack)
+
+| Subtask | Done | ADR | Plan | PR | Runs |
+| --- | --- | --- | --- | --- | --- |
+| 20.0 ADR 0036 and plan (3 h; ADR 0036 Accepted 2026-12-08, #282 and #284) | x | [0036](adr/0036-cerberus-product-ops-packs-incident-lab.md) Cerberus as one product: two packs, agent roles with limits and an Incident Replay Lab | - | #282 (pending)<br>#284 (pending) | - |
+| 20.1 Source pass and scenario cards (3 h) |  | [0031](adr/0031-fde-engagement-program.md) The FDE engagement program | - | #286 (pending) | - |
+| 20.2 `cerberus_core` with parity and closure tests (6 h; Opus security pass on masking and validator) |  | - | - | - | - |
+| 20.3 Connectors and RBAC YAML (8 h; Opus pass; local `kubectl auth can-i` matrix) |  | - | - | - | - |
+| 20.4 Lab harness and scenario 1, drift (8 h; truth hash) |  | - | - | - | - |
+| 20.5 Scenarios 2 and 3 (10 h) |  | - | - | - | - |
+| 20.6 Role 6 loop offline and injection suite (8 h; Opus pass) |  | - | - | - | - |
+| 20.7 Pre-registration, freeze, owner live run, report with the miss (4 h) |  | - | - | - | - |
+| 20.8 Console L1: hero "Replay a real outage", incident library, one-mode player (12 h) |  | - | - | - | - |
+| 20.9 Console L2: side by side, after the L1 exit (8 h) |  | - | - | - | - |
+| 20.10 Well-Architected pass + ADR (3 h) |  | - | - | - | - |
+
+## Phase 21 — Cerberus Console local app
+
+| Subtask | Done | ADR | Plan | PR | Runs |
+| --- | --- | --- | --- | --- | --- |
+| 21.0 ADR 0037 and plan, Phase 21 entries, "Amended by" lines in ADR 0024, 0035 and 0036, adr-status record (3 h; ADR 0037 Accepted 2026-12-10… | x | [0024](adr/0024-demo-console.md) Demo console: a serverless read-only terminal and landing page, live Grafana per session<br>[0035](adr/0035-cerberus-console-v2.md) Cerberus Console v2: an invite-only agent chat panel on the serverless console, installable as a PWA<br>[0036](adr/0036-cerberus-product-ops-packs-incident-lab.md) Cerberus as one product: two packs, agent roles with limits and an Incident Replay Lab<br>[0037](adr/0037-console-local-product-app.md) Cerberus Console as a local product app: React and FastAPI on 127.0.0.1 | - | #293 (pending) | - |
+| 21.1 Scaffold `console/app`: lockfile, `.npmrc`, `.nvmrc`, ESLint `no-danger`, source scan, Vitest, CI job, `.github/dependabot.yml` (6 h; done… | x | - | - | #295 (pending) | - |
+| 21.2 `console/cerberus_app` FastAPI: serves `dist/`, recorded endpoints, CSP, Host and Origin checks, hostile corpus, `make app` (6 h; Opus… | x | - | - | #298 (pending) | - |
+| 21.3 App shell and the E1 replay screen; Playwright, axe, CSP-violation listener (10 h; done 2026-12-10, #301: 22 Playwright tests; #302 21.3b… | x | - | - | #301 (pending)<br>#302 (pending) | - |
+| 21.4 Run explorer screen (6 h; done 2026-12-11, #303: Replay and Runs nav, hash routes, hand-built SVG scale chart, 38 Playwright tests passed… | x | - | - | #303 (pending) | - |
+| 21.5 Design pass: dark and light themes, empty and error states, video-ready layout (6 h) | x | - | - | #304 (pending) | - |
+| 21.6 `--live` read-only mode through `dispatch`, `ASIA`-only check, `make app-live` (6 h; Opus security pass) |  | - | - | #305 (pending) | - |
+| 21.7 Chat panel with SSE (10 h; **gated**: the 19.2 gate plus 20.2 `cerberus_core`; Opus security pass) Replaced by step 21.11 (ADR 0039… |  | [0039](adr/0039-console-investigator.md) Cerberus Console Investigator: a local server with CLI and web clients | - | - | - |
+| 21.8 Well-Architected pass + ADR (2 h) |  | - | - | - | - |
+| 21.9 Security evidence and a Security checks screen (about 15 h; **Accepted** as a design 2026-12-11) About 15 h with the 50% stop. |  | [0037](adr/0037-console-local-product-app.md) Cerberus Console as a local product app: React and FastAPI on 127.0.0.1 | - | #308 (pending)<br>#312 (pending) | - |
+| 21.10 Console container image: local, recorded data only (about 13 h; ADR 0038 Accepted 2026-12-12 as a design) About 13 h with the 50% stop. |  | [0038](adr/0038-console-container-image.md) Console container image: local, recorded data only | - | #308 (pending)<br>#310 (pending) | - |
+| 21.11 Console Investigator: local server, CLI and web clients (about 39 h plus 20.2; ADR 0039 Accepted 2026-12-13 as a design) ADR 0039 was… |  | [0039](adr/0039-console-investigator.md) Cerberus Console Investigator: a local server with CLI and web clients<br>[0040](adr/0040-console-frontend-stack.md) Cerberus Console front end: SolidJS with our own components<br>[0041](adr/0041-console-terminal-client.md) Cerberus Console terminal client first, with a developer mode on Bedrock | - | #329 (pending)<br>#331 (pending) | - |
+| 21.12 ADR 0040 to 0042: SolidJS front end, terminal client first, desktop and Rust later (3 h; Accepted 2026-12-13 as designs) Plan… | x | [0040](adr/0040-console-frontend-stack.md) Cerberus Console front end: SolidJS with our own components | [2026-12-13-frontend-solid-tui.md](plans/2026-12-13-frontend-solid-tui.md) | #328 (pending) | - |
+| 21.13 Bun workspace and supply-chain CI: frozen lockfile, no install scripts, registry check, audit (3 h; ADR 0040) | x | [0040](adr/0040-console-frontend-stack.md) Cerberus Console front end: SolidJS with our own components | - | #330 (pending) | - |
+| 21.14 `client-core`: types from the OpenAPI file, SSE event reducer, Solid stores (4 h; ADR 0040) | x | [0039](adr/0039-console-investigator.md) Cerberus Console Investigator: a local server with CLI and web clients<br>[0040](adr/0040-console-frontend-stack.md) Cerberus Console front end: SolidJS with our own components | - | #333 (pending) | - |
+| 21.15 Terminal client `make tui`: timeline, input, status, AWS view, hostile-data tests (12 h; ADR 0041) Done only with keyboard tests for each… | x | [0041](adr/0041-console-terminal-client.md) Cerberus Console terminal client first, with a developer mode on Bedrock<br>[0043](adr/0043-console-feature-scope-clean-room.md) Console feature scope: OpenCode-class functions as our own code, then the Cerberus investigator | [2026-12-19-console-opencode-parity.md](plans/2026-12-19-console-opencode-parity.md) | #335 (pending)<br>#336 (pending)<br>#337 (pending) | - |
+| 21.16 Developer mode: role-enable PR (owner applies; Sonnet security review) and adapter (2 + 5 h; ADR 0041) Gated: the employment-agreement… |  | [0041](adr/0041-console-terminal-client.md) Cerberus Console terminal client first, with a developer mode on Bedrock | - | - | - |
+| 21.17 Solid web: our own timeline and components (25 h; ADR 0040) Kobalte for dialogs, menus and lists; each is done only with its keyboard… |  | [0040](adr/0040-console-frontend-stack.md) Cerberus Console front end: SolidJS with our own components | - | - | - |
+| 21.18 Solid web: rebuild the replay, runs and security screens with their tests (12 h; ADR 0040) Built and merged; waiting for the owner's look… |  | [0040](adr/0040-console-frontend-stack.md) Cerberus Console front end: SolidJS with our own components | - | - | - |
+| 21.19 Retire the React app after parity and switch the image to the Solid build (3 h; ADR 0040) | x | [0040](adr/0040-console-frontend-stack.md) Cerberus Console front end: SolidJS with our own components | - | #312 (pending)<br>#351 (pending)<br>#352 (pending)<br>#356 (pending) | - |
+| 21.20 Console parity with open-source coding-agent consoles, as our own code (ADR 0043, Proposed; plan in… |  | [0043](adr/0043-console-feature-scope-clean-room.md) Console feature scope: OpenCode-class functions as our own code, then the Cerberus investigator | [2026-12-19-console-opencode-parity.md](plans/2026-12-19-console-opencode-parity.md) | #385 (pending)<br>#387 (pending)<br>#389 (pending)<br>#392 (pending)<br>#393 (pending)<br>#398 (pending)<br>#400 (pending)<br>#401 (pending) | - |
 
 ## ADRs
 
@@ -294,3 +347,16 @@ never fail the check. Only PRs named in Phases.md appear here.
 | [0029](adr/0029-platform-traceability.md) Platform-development traceability | Accepted | 2026-11-20 | [2026-11-20-databricks-free-edition-showcase.md](plans/2026-11-20-databricks-free-edition-showcase.md) |
 | [0030](adr/0030-launch-day.md) Launch day: a second event family and a per-session delivery edge | Accepted | 2026-11-28 | [2026-11-25-launch-day-decision.md](plans/2026-11-25-launch-day-decision.md) |
 | [0031](adr/0031-fde-engagement-program.md) The FDE engagement program | Accepted | 2026-11-30 | [2026-11-27-fde-engagements.md](plans/2026-11-27-fde-engagements.md) |
+| [0032](adr/0032-e1-rtr-participant-readiness.md) E1: RTR participant readiness for Kelvora Digital Bank (fictional) | Accepted | - | [2026-12-02-e1-rtr-design-adr.md](plans/2026-12-02-e1-rtr-design-adr.md) |
+| [0033](adr/0033-phase-17-well-architected-review.md) Phase 17 Well-Architected review | Accepted | - | [2026-12-02-adr-0033-phase-17-well-architected.md](plans/2026-12-02-adr-0033-phase-17-well-architected.md) |
+| [0034](adr/0034-databricks-platform-evaluation.md) Where the Databricks platform earns its place: a scored Free Edition evaluation | Proposed | - | [2026-12-02-databricks-platform-evaluation.md](plans/2026-12-02-databricks-platform-evaluation.md) |
+| [0035](adr/0035-cerberus-console-v2.md) Cerberus Console v2: an invite-only agent chat panel on the serverless console, installable as a PWA | Accepted | 2026-12-08 | [2026-12-08-console-v2.md](plans/2026-12-08-console-v2.md) |
+| [0036](adr/0036-cerberus-product-ops-packs-incident-lab.md) Cerberus as one product: two packs, agent roles with limits and an Incident Replay Lab | Accepted | 2026-12-08 | [2026-12-08-cerberus-product.md](plans/2026-12-08-cerberus-product.md) |
+| [0037](adr/0037-console-local-product-app.md) Cerberus Console as a local product app: React and FastAPI on 127.0.0.1 | Accepted | 2026-12-10 | [2026-12-10-console-local-app.md](plans/2026-12-10-console-local-app.md) |
+| [0038](adr/0038-console-container-image.md) Console container image: local, recorded data only | Accepted | 2026-12-12 | [2026-12-11-console-container-image.md](plans/2026-12-11-console-container-image.md) |
+| [0039](adr/0039-console-investigator.md) Cerberus Console Investigator: a local server with CLI and web clients | Accepted | 2026-12-13 | [2026-12-13-console-investigator.md](plans/2026-12-13-console-investigator.md) |
+| [0040](adr/0040-console-frontend-stack.md) Cerberus Console front end: SolidJS with our own components | Accepted | 2026-12-13 | [2026-12-13-frontend-solid-tui.md](plans/2026-12-13-frontend-solid-tui.md) |
+| [0041](adr/0041-console-terminal-client.md) Cerberus Console terminal client first, with a developer mode on Bedrock | Accepted | 2026-12-13 | [2026-12-13-frontend-solid-tui.md](plans/2026-12-13-frontend-solid-tui.md) |
+| [0042](adr/0042-console-desktop-and-rust.md) Cerberus Console desktop and Rust: later, and only on a trigger | Accepted | 2026-12-13 | [2026-12-13-frontend-solid-tui.md](plans/2026-12-13-frontend-solid-tui.md) |
+| [0043](adr/0043-console-feature-scope-clean-room.md) Console feature scope: OpenCode-class functions as our own code, then the Cerberus investigator | Proposed | - | [2026-12-19-console-feature-scope.md](plans/2026-12-19-console-feature-scope.md) |
+| [0044](adr/0044-agent-runtime-framework-later.md) Agent runtime: our own loop now, a Bedrock-native framework later (Strands Agents SDK first), conditions and spike | Proposed | - | [2026-12-20-agent-runtime-framework.md](plans/2026-12-20-agent-runtime-framework.md) |

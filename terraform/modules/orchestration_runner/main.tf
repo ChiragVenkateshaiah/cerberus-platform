@@ -165,9 +165,8 @@ resource "aws_ecs_task_definition" "transform" {
         { name = "CLUSTER_NAME", value = var.cluster_name },
         { name = "AWS_REGION", value = var.region },
         { name = "SILVER_BUCKET", value = var.silver_bucket_name },
-        # 6.4c: entrypoint_transform.sh substitutes this into
-        # spark-application.yaml's OpenLineage listener config.
-        { name = "OPENLINEAGE_URL", value = var.openlineage_url },
+        # 10.2 L2b: no OPENLINEAGE_URL. Unset, entrypoint_transform.sh
+        # switches the Spark listener to the console transport (ADR 0021 Q3).
         { name = "OPENLINEAGE_NAMESPACE", value = var.openlineage_namespace },
       ]
 
@@ -201,10 +200,9 @@ resource "aws_ecs_task_definition" "dbt" {
       command   = ["/opt/runner/entrypoint_dbt.sh"]
       essential = true
 
-      # 6.4c: `dbt-ol build` (entrypoint_dbt.sh) reads these to emit
-      # OpenLineage events to the collector.
+      # 10.2 L2b: no OPENLINEAGE_URL. Unset, `dbt-ol build`
+      # (entrypoint_dbt.sh) uses the console transport (ADR 0021 Q3).
       environment = [
-        { name = "OPENLINEAGE_URL", value = var.openlineage_url },
         { name = "OPENLINEAGE_NAMESPACE", value = var.openlineage_namespace },
       ]
 

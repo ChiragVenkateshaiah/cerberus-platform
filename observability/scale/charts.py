@@ -34,6 +34,9 @@ LADDER = [
     ("100M (8.9)", "exercise-20261013T055859Z"),
     ("100M (demo take)", "demo-100m-20261108T135119Z"),
 ]
+# The run-time chart leaves out the demo take: its silver size before the run is
+# not reliable, so the subtitle could not state it.
+RUN_TIME_LADDER = [r for r in LADDER if not r[0].endswith("(demo take)")]
 STATES = ["InvokeIngestion", "RunTransform", "RunDbt", "RunServingQuery"]
 
 # Executors registered by the silver job, counted from each exercise's driver
@@ -140,7 +143,7 @@ def run_time_chart():
     row, thick = 62, 24
     scale_max = 900
     plot_w = width - left - right
-    height = top + row * len(LADDER) + 50
+    height = top + row * len(RUN_TIME_LADDER) + 50
     xs = lambda s: left + s / scale_max * plot_w  # noqa: E731
     out = []
     # legend, one row above the plot
@@ -153,17 +156,17 @@ def run_time_chart():
         x = xs(s)
         out.append(
             f'<line class="grid" x1="{x:.1f}" y1="{top - 8}" x2="{x:.1f}" '
-            f'y2="{top + row * len(LADDER) - 16}" stroke-width="1"/>'
+            f'y2="{top + row * len(RUN_TIME_LADDER) - 16}" stroke-width="1"/>'
         )
         out.append(
-            f'<text class="tick muted" x="{x:.1f}" y="{top + row * len(LADDER) + 2}" '
+            f'<text class="tick muted" x="{x:.1f}" y="{top + row * len(RUN_TIME_LADDER) + 2}" '
             f'text-anchor="middle">{s}</text>'
         )
     out.append(
-        f'<text class="tick muted" x="{left + plot_w}" y="{top + row * len(LADDER) + 20}" '
+        f'<text class="tick muted" x="{left + plot_w}" y="{top + row * len(RUN_TIME_LADDER) + 20}" '
         f'text-anchor="end">seconds</text>'
     )
-    for r, (step, execution) in enumerate(LADDER):
+    for r, (step, execution) in enumerate(RUN_TIME_LADDER):
         rec = load(execution)
         seconds = {s["state"]: s["seconds"] for s in rec["states"]}
         y = top + r * row
@@ -197,14 +200,17 @@ def run_time_chart():
             ]
             out.append(
                 f'<text class="tick ink2" x="{dbt_x:.1f}" y="{y + thick + 14}">'
-                f"↑ RunDbt includes {queue:.0f} s of Athena queue time</text>"
+                f"↑ RunDbt: Athena queue time (waiting, not working): {queue:.1f} s,</text>"
+            )
+            out.append(
+                f'<text class="tick ink2" x="{dbt_x:.1f}" y="{y + thick + 29}">'
+                "summed over this step's queries, which can overlap</text>"
             )
     return svg(
         width,
         height,
         "Run time per state",
-        "The clean run at each step of the ladder. Each run starts on a larger silver table: "
-        "1.1M, 37.1M, 137.1M events.",
+        "Silver events before the run: 1M 137.1M, 10M 1.1M, 100M (8.9) 37.1M",
         "\n".join(out) + "\n",
     )
 
@@ -268,8 +274,8 @@ def cost_chart():
         width,
         height,
         "Cost per million events, orchestrated run",
-        "The run costs $0.10–0.52 at every step, so the cost per event falls about 56 times "
-        "from 1M to the 100M demo take.",
+        "Estimated run cost: $0.10–0.52 at every step. Runs differ in day and table size, "
+        "so this is not a scaling test.",
         "\n".join(out) + "\n",
     )
 
@@ -328,8 +334,7 @@ def throughput_chart():
         width,
         height,
         "RunTransform input throughput against executors",
-        "Spark input bytes per second of the step. Throughput follows the input size "
-        "more than the executor count.",
+        "Spark input bytes per second of the step. Input and table sizes differ between runs.",
         "\n".join(out) + "\n",
     )
 

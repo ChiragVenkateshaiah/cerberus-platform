@@ -1,0 +1,187 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { ConfigError, DEFAULT_KEYMAP, MAX_CONFIG_BYTES } from "console-client-core";
+import { DEFAULT_URL, MAX_TOKEN_BYTES, loadApi, readConsoleConfig, readToken, settingsPath, tokenPath } from "./config";
+
+// A token of the shape the server writes (64 hex characters, no newline).
+const TOKEN = "0123456789abcdef".repeat(4);
+let dir = "";
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "tui-config-"));
+});
+
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+function tokenFile(name: string, text: string, mode: number): string {
+  const path = join(dir, name);
+  writeFileSync(path, text);
+  chmodSync(path, mode);
+  return path;
+}
+
+async function refusal(path: string): Promise<string> {
+  try {
+    readToken(path);
+  } catch (error) {
+    expect(error).toBeInstanceOf(ConfigError);
+    return (error as Error).message;
+  }
+  throw new Error("the token file was accepted");
+}
+
+test("the default token path is under the home folder", () => {
+  expect(tokenPath({})).toMatch(/[/\\]\.cerberus[/\\]console\.token$/);
+  expect(tokenPath({ CERBERUS_INV_TOKEN_FILE: "/x/token" })).toBe("/x/token");
+});
+
+test("a 0600 token file is read and returned as text", () => {
+  const path = tokenFile("ok.token", TOKEN, 0o600);
+  expect(readToken(path)).toBe(TOKEN);
+});
+
+test("the API client takes the URL and the token from the environment", async () => {
+  const path = tokenFile("env.token", TOKEN, 0o600);
+  const seen: string[] = [];
+  const api = loadApi({ CERBERUS_INV_TOKEN_FILE: path }, async (input) => {
+    seen.push(input);
+    return new Response(JSON.stringify({ ok: true, models: [] }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  });
+  await api.listModels();
+  expect(seen[0].startsWith(`${DEFAULT_URL}/`)).toBe(true);
+});
+
+test("a symlink to a good token file is refused", async () => {
+  const target = tokenFile("real.token", TOKEN, 0o600);
+  const link = join(dir, "link.token");
+  symlinkSync(target, link);
+  const message = await refusal(link);
+  expect(message).toBe("The token file must not be a link.");
+  expect(message).not.toContain(TOKEN);
+});
+
+test("a token file with mode 0644 is refused", async () => {
+  const path = tokenFile("open.token", TOKEN, 0o644);
+  const message = await refusal(path);
+  expect(message).toContain("mode 0600");
+  expect(message).not.toContain(TOKEN);
+});
+
+test("a token file with a group or a world read bit is refused", async () => {
+  for (const mode of [0o640, 0o604]) {
+    const path = tokenFile(`open-${mode}.token`, TOKEN, mode);
+    const message = await refusal(path);
+    expect(message).toContain("mode 0600");
+    expect(message).not.toContain(TOKEN);
+  }
+});
+
+test("a token file of another user is refused", async () => {
+  const path = tokenFile("other.token", TOKEN, 0o600);
+  const realGetuid = process.getuid;
+  process.getuid = () => (realGetuid ? realGetuid.call(process) : 0) + 1;
+  try {
+    expect(await refusal(path)).toBe("The token file must belong to the current user.");
+  } finally {
+    process.getuid = realGetuid;
+  }
+});
+
+test("a directory at the token path is refused", async () => {
+  const path = join(dir, "dir.token");
+  mkdirSync(path, { mode: 0o700 });
+  const message = await refusal(path);
+  expect(message).toBe("The token file must be a regular file.");
+});
+
+test("a missing token file is refused with fixed text", async () => {
+  const message = await refusal(join(dir, "missing.token"));
+  expect(message).toBe("The token file is missing or cannot be opened.");
+});
+
+test("a token file over the size bound is refused without its content", async () => {
+  const big = TOKEN + "a".repeat(MAX_TOKEN_BYTES);
+  const path = tokenFile("big.token", big, 0o600);
+  const message = await refusal(path);
+  expect(message).toBe("The token file is too large.");
+  expect(message).not.toContain(TOKEN);
+});
+
+test("loadApi refuses a token file that is not valid", async () => {
+  const path = tokenFile("short.token", "abc", 0o600);
+  let caught = "";
+  try {
+    loadApi({ CERBERUS_INV_TOKEN_FILE: path });
+  } catch (error) {
+    caught = (error as Error).message;
+  }
+  expect(caught).toBe("The token is not valid.");
+});
+
+// The settings file (card 21.20e). Every hostile or bad case gives the defaults, with no throw.
+function settingsFile(name: string, text: string): string {
+  const path = join(dir, name);
+  writeFileSync(path, text);
+  // The mode is set, not left to the umask: a umask of 002 would give a group write bit, which is refused.
+  chmodSync(path, 0o600);
+  return path;
+}
+
+test("the settings path is under the home folder", () => {
+  expect(settingsPath("/h/user")).toMatch(/[/\\]\.cerberus[/\\]console\.json$/);
+});
+
+test("a missing settings file gives the dark default", () => {
+  expect(readConsoleConfig(join(dir, "none.json"))).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP });
+});
+
+test("a valid theme in the settings file is read", () => {
+  expect(readConsoleConfig(settingsFile("ok.json", '{"theme":"light"}'))).toEqual({ theme: "light", keys: DEFAULT_KEYMAP });
+});
+
+test("a huge settings file gives the defaults", () => {
+  const path = settingsFile("huge.json", `{"theme":"light","pad":"${"x".repeat(MAX_CONFIG_BYTES * 4)}"}`);
+  expect(readConsoleConfig(path)).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP });
+});
+
+test("bad JSON, wrong types, unknown themes and CSS give the defaults", () => {
+  const texts = ["{", "[]", '{"theme":7}', '{"theme":"blue"}', '{"theme":"body{color:red}"}', "null"];
+  for (const [index, text] of texts.entries()) {
+    expect(readConsoleConfig(settingsFile(`bad-${index}.json`, text))).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP });
+  }
+});
+
+test("a settings file that is a link gives the defaults, even when its target is valid", () => {
+  const target = settingsFile("target.json", '{"theme":"light"}');
+  const link = join(dir, "link.json");
+  symlinkSync(target, link);
+  expect(readConsoleConfig(link)).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP });
+});
+
+test("a settings directory gives the defaults", () => {
+  mkdirSync(join(dir, "folder.json"));
+  expect(readConsoleConfig(join(dir, "folder.json"))).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP });
+});
+
+test("a settings file with a group or other write bit gives the defaults", () => {
+  for (const mode of [0o620, 0o602, 0o662, 0o666]) {
+    const path = settingsFile(`open-write-${mode}.json`, '{"theme":"light"}');
+    chmodSync(path, mode);
+    expect(readConsoleConfig(path)).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP });
+  }
+});
+
+test("a settings file with no group or other write bit is read", () => {
+  for (const mode of [0o600, 0o644]) {
+    const path = settingsFile(`owner-only-${mode}.json`, '{"theme":"light"}');
+    chmodSync(path, mode);
+    expect(readConsoleConfig(path)).toEqual({ theme: "light", keys: DEFAULT_KEYMAP });
+  }
+});

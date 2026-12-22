@@ -6,19 +6,23 @@ hash of their content, so the publish step can mark them immutable.
 """
 
 import hashlib
+import json
 import re
 import tomllib
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 
-from cerberus_landing import page, phases, runs
+from cerberus_landing import console_page, icons, journey, page, phases, pwa, runs
 
 PKG = Path(__file__).resolve().parent
 EXPECTED_CHARTS = ("cost-per-million-events", "run-time-per-state", "transform-throughput")
 MAX_CHART_BYTES = 64 * 1024
 CONSOLE = PKG.parent / "cerberus_console"
+LIGHT_THEME = "#f1f4f8"  # --bg of the light theme in console.css
 CONSOLE_FILES = ("records.py", "sanitize.py", "grammar.py", "config.py")
+# The run explorer data that 19.1a commits; the console page loads a hashed copy of it.
+EXPLORER = PKG.parents[1] / "observability" / "showcase" / "explorer.json"
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 _CTRL = re.compile(r"[\t\r\n]")
 # A flat file name: no scheme, no slash and no backslash, so it stays on this site.
@@ -202,7 +206,9 @@ def _read_charts(charts_dir: Path, c: dict):
     return charts, outputs, inputs
 
 
-def build(out: Path, runs_dir: Path, phases_file: Path, charts_dir: Path) -> BuildInfo:
+def build(
+    out: Path, runs_dir: Path, phases_file: Path, charts_dir: Path, explorer_file: Path = EXPLORER
+) -> BuildInfo:
     content_bytes = (PKG / "content.toml").read_bytes()
     c = tomllib.loads(content_bytes.decode("utf-8"))
     phases_bytes = phases_file.read_bytes()
@@ -213,7 +219,11 @@ def build(out: Path, runs_dir: Path, phases_file: Path, charts_dir: Path) -> Bui
     if sorted(c["phases"]) != sorted(f"p{p.number}" for p in plist):
         raise BuildError("content.toml [phases] does not match the phases in Phases.md")
 
-    latest, largest, n_records, n_ok = runs.pick(runs_dir)
+    try:
+        featured_runs = journey.load(runs_dir)
+    except journey.JourneyError as exc:
+        raise BuildError(str(exc)) from exc
+    latest, n_records, n_ok = runs.pick(runs_dir)
     charts, chart_outputs, chart_inputs = _read_charts(charts_dir, c)
 
     css = (PKG / "static" / "site.css").read_bytes()
@@ -224,10 +234,26 @@ def build(out: Path, runs_dir: Path, phases_file: Path, charts_dir: Path) -> Bui
     if problems:
         raise BuildError(f"architecture.svg: {', '.join(problems)}")
 
+    try:
+        explorer = Path(explorer_file).read_bytes()
+        if json.loads(explorer.decode("utf-8")).get("schema_version") != 1:
+            raise ValueError("schema_version is not 1")
+    except (OSError, ValueError, AttributeError) as exc:
+        raise BuildError(f"explorer.json: {exc}") from exc
+    console_css = (PKG / "static" / "console.css").read_bytes()
+    console_js = (PKG / "static" / "console.js").read_bytes()
+    try:
+        icon_bytes = {name: (PKG / "static" / "icons" / name).read_bytes() for name in icons.SPECS}
+        sw_template = (PKG / "static" / "sw.js").read_bytes()
+    except OSError as exc:
+        raise BuildError(f"PWA file: {exc}") from exc
+
     # The build id covers every input byte and the builder's own code.
     inputs = [("content", content_bytes), ("phases", phases_bytes), ("css", css), ("js", js)]
     inputs += [("favicon", favicon), ("architecture", arch.encode("utf-8"))]
     inputs += chart_inputs
+    inputs += [("console_css", console_css), ("console_js", console_js), ("explorer", explorer)]
+    inputs += [("sw", sw_template)] + [(f"icon/{n}", b) for n, b in sorted(icon_bytes.items())]
     for path in sorted(Path(runs_dir).glob("*.json")):
         inputs.append((f"run/{path.name}", path.read_bytes()))
     for path in sorted(PKG.glob("*.py")):
@@ -246,8 +272,8 @@ def build(out: Path, runs_dir: Path, phases_file: Path, charts_dir: Path) -> Bui
     index = page.render(
         c,
         plist,
+        featured_runs,
         latest,
-        largest,
         n_records,
         n_ok,
         charts,
@@ -261,8 +287,36 @@ def build(out: Path, runs_dir: Path, phases_file: Path, charts_dir: Path) -> Bui
     if problems:
         raise BuildError(f"index.html: {', '.join(sorted(set(problems)))}")
 
+    # The console page sits in console/ and names its files without a directory.
+    c_css = f"console.{_digest(console_css)}.css"
+    c_js = f"console.{_digest(console_js)}.js"
+    c_data = f"explorer.{_digest(explorer)}.json"
+    icon_names = {n: f"{n.rsplit('.', 1)[0]}.{_digest(b)}.png" for n, b in icon_bytes.items()}
+    manifest = pwa.manifest(icon_names)
+    m_name = f"manifest.{_digest(manifest)}.webmanifest"
+    links = console_page.pwa_links(m_name, icon_names["icon-192.png"], LIGHT_THEME, pwa.THEME)
+    shell = console_page.render(c_css, c_js, c_data, f"../{icon_name}", build_id, links)
+    notice = pwa.offline_page(c_css, f"../{icon_name}", build_id)
+    for label, markup in (("console/index.html", shell), ("console/offline.html", notice)):
+        problems = csp_problems(markup)
+        if problems:
+            raise BuildError(f"{label}: {', '.join(sorted(set(problems)))}")
+    # The worker may cache these static files and no others.
+    try:
+        worker = pwa.service_worker(build_id, ["index.html", "offline.html", c_css, c_js, c_data])
+    except pwa.PwaError as exc:
+        raise BuildError(f"console/sw.js: {exc}") from exc
+
     files = [
         ("index.html", index.encode("utf-8")),
+        ("console/index.html", shell.encode("utf-8")),
+        ("console/offline.html", notice.encode("utf-8")),
+        ("console/sw.js", worker),
+        (f"console/{m_name}", manifest),
+        *[(f"console/{icon_names[n]}", b) for n, b in sorted(icon_bytes.items())],
+        (f"console/{c_css}", console_css),
+        (f"console/{c_js}", console_js),
+        (f"console/{c_data}", explorer),
         (css_name, css),
         (js_name, js),
         (icon_name, favicon),

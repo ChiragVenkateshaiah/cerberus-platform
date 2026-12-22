@@ -90,12 +90,27 @@
     {
       "number": 17,
       "title": "Launch Day",
-      "status": "in progress"
+      "status": "complete"
     },
     {
       "number": 18,
       "title": "Engagement E1: RTR participant readiness",
-      "status": "planned"
+      "status": "in progress"
+    },
+    {
+      "number": 19,
+      "title": "Cerberus Console v2",
+      "status": "in progress"
+    },
+    {
+      "number": 20,
+      "title": "Cerberus Incident Replay Lab (Platform Ops pack)",
+      "status": "in progress"
+    },
+    {
+      "number": 21,
+      "title": "Cerberus Console local app",
+      "status": "in progress"
     }
   ],
   "subtasks": [
@@ -1161,6 +1176,18 @@
             "title": "9.4 step 8b: publish the landing page to the console edge",
             "date": "2026-11-12",
             "merge": "8666cde"
+          },
+          {
+            "number": 218,
+            "pending": true
+          },
+          {
+            "number": 219,
+            "pending": true
+          },
+          {
+            "number": 238,
+            "pending": true
           }
         ],
         "runs": []
@@ -1281,6 +1308,22 @@
             "title": "10.2d: the preflight simulates aps:RemoteWrite on a workspace ARN",
             "date": "2026-11-27",
             "merge": "fe5fb12"
+          },
+          {
+            "number": 237,
+            "pending": true
+          },
+          {
+            "number": 239,
+            "pending": true
+          },
+          {
+            "number": 260,
+            "pending": true
+          },
+          {
+            "number": 275,
+            "pending": true
           }
         ],
         "runs": []
@@ -1322,6 +1365,24 @@
             "title": "10.4/10.5: ADR 0021 amendment, 30-day windows in AMP, SLO 1 from run records (Proposed)",
             "date": "2026-11-28",
             "merge": "1d86c8e"
+          },
+          {
+            "number": 226,
+            "title": "10.4/10.5: 30-day windows in AMP and a 31-day cap guard (ADR 0021 amendment, step 1)",
+            "date": "2026-11-29",
+            "merge": "70a5808"
+          },
+          {
+            "number": 228,
+            "title": "10.4: make slo, SLO 1 from the run records (ADR 0021 amendment, step 3)",
+            "date": "2026-11-29",
+            "merge": "37122fd"
+          },
+          {
+            "number": 229,
+            "title": "10.4: make alerts-health and the aps:ListRules grant (ADR 0021 amendment, step 4)",
+            "date": "2026-11-29",
+            "merge": "7a19c38"
           }
         ],
         "runs": []
@@ -1334,9 +1395,7 @@
       "title": "Terminal status view (`make status`) from the named query set (same code as `cerberus status`)",
       "checked": false,
       "links": {
-        "adr": [
-          "0021"
-        ],
+        "adr": [],
         "plan": [],
         "pr": [
           {
@@ -1352,10 +1411,10 @@
             "merge": "6240f90"
           },
           {
-            "number": 214,
-            "title": "10.4/10.5: ADR 0021 amendment, 30-day windows in AMP, SLO 1 from run records (Proposed)",
-            "date": "2026-11-28",
-            "merge": "1d86c8e"
+            "number": 226,
+            "title": "10.4/10.5: 30-day windows in AMP and a 31-day cap guard (ADR 0021 amendment, step 1)",
+            "date": "2026-11-29",
+            "merge": "70a5808"
           }
         ],
         "runs": []
@@ -1378,6 +1437,14 @@
             "title": "10.6: plan for the pipeline status live check",
             "date": "2026-11-27",
             "merge": "e407948"
+          },
+          {
+            "number": 237,
+            "pending": true
+          },
+          {
+            "number": 239,
+            "pending": true
           }
         ],
         "runs": []
@@ -1426,7 +1493,8 @@
       "checked": false,
       "links": {
         "adr": [
-          "0026"
+          "0026",
+          "0034"
         ],
         "plan": [],
         "pr": [],
@@ -1595,10 +1663,13 @@
     {
       "id": "13.1",
       "phase": 13,
-      "title": "ADR: streaming design (Kafka on start/stop EC2, bronze prefix, delivery guarantees, Airflow or not)",
+      "title": "ADR: streaming design (Kafka on start/stop EC2, bronze prefix, delivery guarantees, Airflow or not) Note (ADR 0033): the Launch Day…",
       "checked": false,
       "links": {
-        "adr": [],
+        "adr": [
+          "0032",
+          "0033"
+        ],
         "plan": [],
         "pr": [],
         "runs": []
@@ -1647,10 +1718,12 @@
     {
       "id": "13.5",
       "phase": 13,
-      "title": "Silver job and data-quality suite cover the streaming prefix",
+      "title": "Silver job and data-quality suite: one silver job across payments, downloads and streaming; `rtr` excluded, SQL silver in the customer…",
       "checked": false,
       "links": {
-        "adr": [],
+        "adr": [
+          "0032"
+        ],
         "plan": [],
         "pr": [],
         "runs": []
@@ -1738,7 +1811,34 @@
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 227,
+            "title": "14.3a: fail-closed replay scorer, three-way split, circularity note",
+            "date": "2026-11-29",
+            "merge": "3c700c3"
+          },
+          {
+            "number": 230,
+            "title": "14.3b-1: the offline threshold sweep for the replay evaluation",
+            "date": "2026-11-29",
+            "merge": "2558314"
+          },
+          {
+            "number": 231,
+            "title": "14.3c: make agent-eval, stored-answer scoring and the verify and CI check",
+            "date": "2026-11-29",
+            "merge": "7772745"
+          },
+          {
+            "number": 234,
+            "pending": true
+          },
+          {
+            "number": 235,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -1846,10 +1946,12 @@
     {
       "id": "15.3",
       "phase": 15,
-      "title": "The showcase view on the 9.4 page: run explorer, scale story and the Cerberus | Databricks (partner engine) columns with scope and source…",
+      "title": "_Replaced by 19.1 (ADR 0035, Accepted 2026-12-08); stays parked and unticked._ The showcase view on the 9.4 page: run explorer, scale…",
       "checked": false,
       "links": {
-        "adr": [],
+        "adr": [
+          "0035"
+        ],
         "plan": [],
         "pr": [],
         "runs": []
@@ -2147,12 +2249,17 @@
     {
       "id": "17.7",
       "phase": 17,
-      "title": "Results document and charts, every number traced to a run record (results doc not written)",
-      "checked": false,
+      "title": "Results document and charts, every number traced to a run record",
+      "checked": true,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 242,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2181,11 +2288,16 @@
       "id": "17.9",
       "phase": 17,
       "title": "Teardown proof and Cost Explorer read (Tue 2026-12-01; Cost Explorer lags about a day.",
-      "checked": false,
+      "checked": true,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 240,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2193,12 +2305,21 @@
     {
       "id": "17.10",
       "phase": 17,
-      "title": "Well-Architected pass + ADR 0033",
-      "checked": false,
+      "title": "Well-Architected pass + ADR 0033 ADR 0033 filed Proposed in #241 (plan: docs/plans/2026-12-02-adr-0033-phase-17-well-architected.md) and",
+      "checked": true,
       "links": {
-        "adr": [],
-        "plan": [],
-        "pr": [],
+        "adr": [
+          "0033"
+        ],
+        "plan": [
+          "docs/plans/2026-12-02-adr-0033-phase-17-well-architected.md"
+        ],
+        "pr": [
+          {
+            "number": 241,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2249,12 +2370,32 @@
     {
       "id": "18.2",
       "phase": 18,
-      "title": "ADR 0032: E1 design (via `/decision`)",
-      "checked": false,
+      "title": "ADR 0032: E1 design (via `/decision`) Design accepted 2026-12-05 (outcome evidence closes at 18.11).",
+      "checked": true,
       "links": {
-        "adr": [],
-        "plan": [],
-        "pr": [],
+        "adr": [
+          "0025",
+          "0031",
+          "0032",
+          "0033"
+        ],
+        "plan": [
+          "docs/plans/2026-12-02-e1-rtr-design-adr.md"
+        ],
+        "pr": [
+          {
+            "number": 245,
+            "pending": true
+          },
+          {
+            "number": 246,
+            "pending": true
+          },
+          {
+            "number": 274,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2262,12 +2403,17 @@
     {
       "id": "18.3",
       "phase": 18,
-      "title": "Discovery brief `docs/engagements/e1-rtr/brief.md`",
-      "checked": false,
+      "title": "Discovery brief `docs/engagements/e1-rtr/brief.md`.",
+      "checked": true,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 250,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2276,11 +2422,37 @@
       "id": "18.4",
       "phase": 18,
       "title": "`rtr` generator with injected fraud and incidents, sealed truth",
-      "checked": false,
+      "checked": true,
       "links": {
-        "adr": [],
-        "plan": [],
-        "pr": [],
+        "adr": [
+          "0032"
+        ],
+        "plan": [
+          "docs/plans/2026-12-05-rtr-generator-effects.md",
+          "docs/plans/2026-12-05-rtr-pass5-skew-weekend.md"
+        ],
+        "pr": [
+          {
+            "number": 251,
+            "pending": true
+          },
+          {
+            "number": 252,
+            "pending": true
+          },
+          {
+            "number": 253,
+            "pending": true
+          },
+          {
+            "number": 255,
+            "pending": true
+          },
+          {
+            "number": 261,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2288,12 +2460,37 @@
     {
       "id": "18.5",
       "phase": 18,
-      "title": "Customer root `envs/customer-laurentide` in `ca-central-1`",
+      "title": "Customer root `envs/customer-kelvora` in `ca-central-1` PR1 merged 2026-12-05 (#256, Terraform only, nothing applied).",
       "checked": false,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 254,
+            "pending": true
+          },
+          {
+            "number": 256,
+            "pending": true
+          },
+          {
+            "number": 257,
+            "pending": true
+          },
+          {
+            "number": 259,
+            "pending": true
+          },
+          {
+            "number": 266,
+            "pending": true
+          },
+          {
+            "number": 340,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2301,12 +2498,33 @@
     {
       "id": "18.6",
       "phase": 18,
-      "title": "Silver, gold, reconciliation, data quality and residency check",
+      "title": "Silver, gold, reconciliation, data quality and residency check Plan card and owner answers 2026-12-05 (plan card in `docs/plans`).",
       "checked": false,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 264,
+            "pending": true
+          },
+          {
+            "number": 267,
+            "pending": true
+          },
+          {
+            "number": 269,
+            "pending": true
+          },
+          {
+            "number": 339,
+            "pending": true
+          },
+          {
+            "number": 340,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2314,12 +2532,21 @@
     {
       "id": "18.7",
       "phase": 18,
-      "title": "Rules fraud API and k6 latency test",
+      "title": "Rules fraud API and k6 latency test Plan card and owner answers 2026-12-05 (plan card in `docs/plans`).",
       "checked": false,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 262,
+            "pending": true
+          },
+          {
+            "number": 268,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2327,12 +2554,41 @@
     {
       "id": "18.8",
       "phase": 18,
-      "title": "Triage agent v0 and eval harness",
+      "title": "Triage agent v0 and eval harness Plan card and owner answers 2026-12-05 (plan card in `docs/plans`).",
       "checked": false,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 263,
+            "pending": true
+          },
+          {
+            "number": 270,
+            "pending": true
+          },
+          {
+            "number": 271,
+            "pending": true
+          },
+          {
+            "number": 272,
+            "pending": true
+          },
+          {
+            "number": 273,
+            "pending": true
+          },
+          {
+            "number": 276,
+            "pending": true
+          },
+          {
+            "number": 277,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2372,6 +2628,734 @@
         "adr": [],
         "plan": [],
         "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "19.0",
+      "phase": 19,
+      "title": "ADR 0035 and plan (#278)",
+      "checked": true,
+      "links": {
+        "adr": [
+          "0035"
+        ],
+        "plan": [],
+        "pr": [
+          {
+            "number": 278,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "19.1",
+      "phase": 19,
+      "title": "Stage 1: run explorer and E1 replay (no model cost, no new AWS resource; replaces parked 15.3)",
+      "checked": true,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [
+          {
+            "number": 280,
+            "pending": true
+          },
+          {
+            "number": 281,
+            "pending": true
+          },
+          {
+            "number": 283,
+            "pending": true
+          },
+          {
+            "number": 288,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "19.2",
+      "phase": 19,
+      "title": "Stage 2: the agent chat, gated on a merged E1 live report",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "19.3",
+      "phase": 19,
+      "title": "PWA manifest, service worker, icons",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [
+          "docs/plans/2026-12-09-console-pwa.md"
+        ],
+        "pr": [
+          {
+            "number": 290,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "19.4",
+      "phase": 19,
+      "title": "Optional native wrapper (needs its own amendment; not planned)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "19.5",
+      "phase": 19,
+      "title": "Well-Architected pass + ADR",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.0",
+      "phase": 20,
+      "title": "ADR 0036 and plan (3 h; ADR 0036 Accepted 2026-12-08, #282 and #284)",
+      "checked": true,
+      "links": {
+        "adr": [
+          "0036"
+        ],
+        "plan": [],
+        "pr": [
+          {
+            "number": 282,
+            "pending": true
+          },
+          {
+            "number": 284,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.1",
+      "phase": 20,
+      "title": "Source pass and scenario cards (3 h)",
+      "checked": false,
+      "links": {
+        "adr": [
+          "0031"
+        ],
+        "plan": [],
+        "pr": [
+          {
+            "number": 286,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.2",
+      "phase": 20,
+      "title": "`cerberus_core` with parity and closure tests (6 h; Opus security pass on masking and validator)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.3",
+      "phase": 20,
+      "title": "Connectors and RBAC YAML (8 h; Opus pass; local `kubectl auth can-i` matrix)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.4",
+      "phase": 20,
+      "title": "Lab harness and scenario 1, drift (8 h; truth hash)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.5",
+      "phase": 20,
+      "title": "Scenarios 2 and 3 (10 h)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.6",
+      "phase": 20,
+      "title": "Role 6 loop offline and injection suite (8 h; Opus pass)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.7",
+      "phase": 20,
+      "title": "Pre-registration, freeze, owner live run, report with the miss (4 h)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.8",
+      "phase": 20,
+      "title": "Console L1: hero \"Replay a real outage\", incident library, one-mode player (12 h)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.9",
+      "phase": 20,
+      "title": "Console L2: side by side, after the L1 exit (8 h)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "20.10",
+      "phase": 20,
+      "title": "Well-Architected pass + ADR (3 h)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.0",
+      "phase": 21,
+      "title": "ADR 0037 and plan, Phase 21 entries, \"Amended by\" lines in ADR 0024, 0035 and 0036, adr-status record (3 h; ADR 0037 Accepted 2026-12-10…",
+      "checked": true,
+      "links": {
+        "adr": [
+          "0024",
+          "0035",
+          "0036",
+          "0037"
+        ],
+        "plan": [],
+        "pr": [
+          {
+            "number": 293,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.1",
+      "phase": 21,
+      "title": "Scaffold `console/app`: lockfile, `.npmrc`, `.nvmrc`, ESLint `no-danger`, source scan, Vitest, CI job, `.github/dependabot.yml` (6 h; done…",
+      "checked": true,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [
+          {
+            "number": 295,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.2",
+      "phase": 21,
+      "title": "`console/cerberus_app` FastAPI: serves `dist/`, recorded endpoints, CSP, Host and Origin checks, hostile corpus, `make app` (6 h; Opus…",
+      "checked": true,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [
+          {
+            "number": 298,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.3",
+      "phase": 21,
+      "title": "App shell and the E1 replay screen; Playwright, axe, CSP-violation listener (10 h; done 2026-12-10, #301: 22 Playwright tests; #302 21.3b…",
+      "checked": true,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [
+          {
+            "number": 301,
+            "pending": true
+          },
+          {
+            "number": 302,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.4",
+      "phase": 21,
+      "title": "Run explorer screen (6 h; done 2026-12-11, #303: Replay and Runs nav, hash routes, hand-built SVG scale chart, 38 Playwright tests passed…",
+      "checked": true,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [
+          {
+            "number": 303,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.5",
+      "phase": 21,
+      "title": "Design pass: dark and light themes, empty and error states, video-ready layout (6 h)",
+      "checked": true,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [
+          {
+            "number": 304,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.6",
+      "phase": 21,
+      "title": "`--live` read-only mode through `dispatch`, `ASIA`-only check, `make app-live` (6 h; Opus security pass)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [
+          {
+            "number": 305,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.7",
+      "phase": 21,
+      "title": "Chat panel with SSE (10 h; **gated**: the 19.2 gate plus 20.2 `cerberus_core`; Opus security pass) Replaced by step 21.11 (ADR 0039…",
+      "checked": false,
+      "links": {
+        "adr": [
+          "0039"
+        ],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.8",
+      "phase": 21,
+      "title": "Well-Architected pass + ADR (2 h)",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.9",
+      "phase": 21,
+      "title": "Security evidence and a Security checks screen (about 15 h; **Accepted** as a design 2026-12-11) About 15 h with the 50% stop.",
+      "checked": false,
+      "links": {
+        "adr": [
+          "0037"
+        ],
+        "plan": [],
+        "pr": [
+          {
+            "number": 308,
+            "pending": true
+          },
+          {
+            "number": 312,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.10",
+      "phase": 21,
+      "title": "Console container image: local, recorded data only (about 13 h; ADR 0038 Accepted 2026-12-12 as a design) About 13 h with the 50% stop.",
+      "checked": false,
+      "links": {
+        "adr": [
+          "0038"
+        ],
+        "plan": [],
+        "pr": [
+          {
+            "number": 308,
+            "pending": true
+          },
+          {
+            "number": 310,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.11",
+      "phase": 21,
+      "title": "Console Investigator: local server, CLI and web clients (about 39 h plus 20.2; ADR 0039 Accepted 2026-12-13 as a design) ADR 0039 was…",
+      "checked": false,
+      "links": {
+        "adr": [
+          "0039",
+          "0040",
+          "0041"
+        ],
+        "plan": [],
+        "pr": [
+          {
+            "number": 329,
+            "pending": true
+          },
+          {
+            "number": 331,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.12",
+      "phase": 21,
+      "title": "ADR 0040 to 0042: SolidJS front end, terminal client first, desktop and Rust later (3 h; Accepted 2026-12-13 as designs) Plan…",
+      "checked": true,
+      "links": {
+        "adr": [
+          "0040"
+        ],
+        "plan": [
+          "docs/plans/2026-12-13-frontend-solid-tui.md"
+        ],
+        "pr": [
+          {
+            "number": 328,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.13",
+      "phase": 21,
+      "title": "Bun workspace and supply-chain CI: frozen lockfile, no install scripts, registry check, audit (3 h; ADR 0040)",
+      "checked": true,
+      "links": {
+        "adr": [
+          "0040"
+        ],
+        "plan": [],
+        "pr": [
+          {
+            "number": 330,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.14",
+      "phase": 21,
+      "title": "`client-core`: types from the OpenAPI file, SSE event reducer, Solid stores (4 h; ADR 0040)",
+      "checked": true,
+      "links": {
+        "adr": [
+          "0039",
+          "0040"
+        ],
+        "plan": [],
+        "pr": [
+          {
+            "number": 333,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.15",
+      "phase": 21,
+      "title": "Terminal client `make tui`: timeline, input, status, AWS view, hostile-data tests (12 h; ADR 0041) Done only with keyboard tests for each…",
+      "checked": true,
+      "links": {
+        "adr": [
+          "0041",
+          "0043"
+        ],
+        "plan": [
+          "docs/plans/2026-12-19-console-opencode-parity.md"
+        ],
+        "pr": [
+          {
+            "number": 335,
+            "pending": true
+          },
+          {
+            "number": 336,
+            "pending": true
+          },
+          {
+            "number": 337,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.16",
+      "phase": 21,
+      "title": "Developer mode: role-enable PR (owner applies; Sonnet security review) and adapter (2 + 5 h; ADR 0041) Gated: the employment-agreement…",
+      "checked": false,
+      "links": {
+        "adr": [
+          "0041"
+        ],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.17",
+      "phase": 21,
+      "title": "Solid web: our own timeline and components (25 h; ADR 0040) Kobalte for dialogs, menus and lists; each is done only with its keyboard…",
+      "checked": false,
+      "links": {
+        "adr": [
+          "0040"
+        ],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.18",
+      "phase": 21,
+      "title": "Solid web: rebuild the replay, runs and security screens with their tests (12 h; ADR 0040) Built and merged; waiting for the owner's look…",
+      "checked": false,
+      "links": {
+        "adr": [
+          "0040"
+        ],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.19",
+      "phase": 21,
+      "title": "Retire the React app after parity and switch the image to the Solid build (3 h; ADR 0040)",
+      "checked": true,
+      "links": {
+        "adr": [
+          "0040"
+        ],
+        "plan": [],
+        "pr": [
+          {
+            "number": 312,
+            "pending": true
+          },
+          {
+            "number": 351,
+            "pending": true
+          },
+          {
+            "number": 352,
+            "pending": true
+          },
+          {
+            "number": 356,
+            "pending": true
+          }
+        ],
+        "runs": []
+      },
+      "legacy": false
+    },
+    {
+      "id": "21.20",
+      "phase": 21,
+      "title": "Console parity with open-source coding-agent consoles, as our own code (ADR 0043, Proposed; plan in…",
+      "checked": false,
+      "links": {
+        "adr": [
+          "0043"
+        ],
+        "plan": [
+          "docs/plans/2026-12-19-console-opencode-parity.md"
+        ],
+        "pr": [
+          {
+            "number": 385,
+            "pending": true
+          },
+          {
+            "number": 387,
+            "pending": true
+          },
+          {
+            "number": 389,
+            "pending": true
+          },
+          {
+            "number": 392,
+            "pending": true
+          },
+          {
+            "number": 393,
+            "pending": true
+          },
+          {
+            "number": 398,
+            "pending": true
+          },
+          {
+            "number": 400,
+            "pending": true
+          },
+          {
+            "number": 401,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -2655,6 +3639,123 @@
       "status": "Accepted",
       "accepted": "2026-11-30",
       "plan": "docs/plans/2026-11-27-fde-engagements.md",
+      "legacy": false
+    },
+    {
+      "number": "0032",
+      "file": "0032-e1-rtr-participant-readiness.md",
+      "title": "E1: RTR participant readiness for Kelvora Digital Bank (fictional)",
+      "status": "Accepted",
+      "accepted": null,
+      "plan": "docs/plans/2026-12-02-e1-rtr-design-adr.md",
+      "legacy": false
+    },
+    {
+      "number": "0033",
+      "file": "0033-phase-17-well-architected-review.md",
+      "title": "Phase 17 Well-Architected review",
+      "status": "Accepted",
+      "accepted": null,
+      "plan": "docs/plans/2026-12-02-adr-0033-phase-17-well-architected.md",
+      "legacy": false
+    },
+    {
+      "number": "0034",
+      "file": "0034-databricks-platform-evaluation.md",
+      "title": "Where the Databricks platform earns its place: a scored Free Edition evaluation",
+      "status": "Proposed",
+      "accepted": null,
+      "plan": "docs/plans/2026-12-02-databricks-platform-evaluation.md",
+      "legacy": false
+    },
+    {
+      "number": "0035",
+      "file": "0035-cerberus-console-v2.md",
+      "title": "Cerberus Console v2: an invite-only agent chat panel on the serverless console, installable as a PWA",
+      "status": "Accepted",
+      "accepted": "2026-12-08",
+      "plan": "docs/plans/2026-12-08-console-v2.md",
+      "legacy": false
+    },
+    {
+      "number": "0036",
+      "file": "0036-cerberus-product-ops-packs-incident-lab.md",
+      "title": "Cerberus as one product: two packs, agent roles with limits and an Incident Replay Lab",
+      "status": "Accepted",
+      "accepted": "2026-12-08",
+      "plan": "docs/plans/2026-12-08-cerberus-product.md",
+      "legacy": false
+    },
+    {
+      "number": "0037",
+      "file": "0037-console-local-product-app.md",
+      "title": "Cerberus Console as a local product app: React and FastAPI on 127.0.0.1",
+      "status": "Accepted",
+      "accepted": "2026-12-10",
+      "plan": "docs/plans/2026-12-10-console-local-app.md",
+      "legacy": false
+    },
+    {
+      "number": "0038",
+      "file": "0038-console-container-image.md",
+      "title": "Console container image: local, recorded data only",
+      "status": "Accepted",
+      "accepted": "2026-12-12",
+      "plan": "docs/plans/2026-12-11-console-container-image.md",
+      "legacy": false
+    },
+    {
+      "number": "0039",
+      "file": "0039-console-investigator.md",
+      "title": "Cerberus Console Investigator: a local server with CLI and web clients",
+      "status": "Accepted",
+      "accepted": "2026-12-13",
+      "plan": "docs/plans/2026-12-13-console-investigator.md",
+      "legacy": false
+    },
+    {
+      "number": "0040",
+      "file": "0040-console-frontend-stack.md",
+      "title": "Cerberus Console front end: SolidJS with our own components",
+      "status": "Accepted",
+      "accepted": "2026-12-13",
+      "plan": "docs/plans/2026-12-13-frontend-solid-tui.md",
+      "legacy": false
+    },
+    {
+      "number": "0041",
+      "file": "0041-console-terminal-client.md",
+      "title": "Cerberus Console terminal client first, with a developer mode on Bedrock",
+      "status": "Accepted",
+      "accepted": "2026-12-13",
+      "plan": "docs/plans/2026-12-13-frontend-solid-tui.md",
+      "legacy": false
+    },
+    {
+      "number": "0042",
+      "file": "0042-console-desktop-and-rust.md",
+      "title": "Cerberus Console desktop and Rust: later, and only on a trigger",
+      "status": "Accepted",
+      "accepted": "2026-12-13",
+      "plan": "docs/plans/2026-12-13-frontend-solid-tui.md",
+      "legacy": false
+    },
+    {
+      "number": "0043",
+      "file": "0043-console-feature-scope-clean-room.md",
+      "title": "Console feature scope: OpenCode-class functions as our own code, then the Cerberus investigator",
+      "status": "Proposed",
+      "accepted": null,
+      "plan": "docs/plans/2026-12-19-console-feature-scope.md",
+      "legacy": false
+    },
+    {
+      "number": "0044",
+      "file": "0044-agent-runtime-framework-later.md",
+      "title": "Agent runtime: our own loop now, a Bedrock-native framework later (Strands Agents SDK first), conditions and spike",
+      "status": "Proposed",
+      "accepted": null,
+      "plan": "docs/plans/2026-12-20-agent-runtime-framework.md",
       "legacy": false
     }
   ],
@@ -2946,6 +4047,42 @@
       "title": "ADR 0030: Proposed → Accepted, with the acceptance record",
       "date": "2026-11-28",
       "merge": "857532c"
+    },
+    {
+      "number": 226,
+      "title": "10.4/10.5: 30-day windows in AMP and a 31-day cap guard (ADR 0021 amendment, step 1)",
+      "date": "2026-11-29",
+      "merge": "70a5808"
+    },
+    {
+      "number": 227,
+      "title": "14.3a: fail-closed replay scorer, three-way split, circularity note",
+      "date": "2026-11-29",
+      "merge": "3c700c3"
+    },
+    {
+      "number": 228,
+      "title": "10.4: make slo, SLO 1 from the run records (ADR 0021 amendment, step 3)",
+      "date": "2026-11-29",
+      "merge": "37122fd"
+    },
+    {
+      "number": 229,
+      "title": "10.4: make alerts-health and the aps:ListRules grant (ADR 0021 amendment, step 4)",
+      "date": "2026-11-29",
+      "merge": "7a19c38"
+    },
+    {
+      "number": 230,
+      "title": "14.3b-1: the offline threshold sweep for the replay evaluation",
+      "date": "2026-11-29",
+      "merge": "2558314"
+    },
+    {
+      "number": 231,
+      "title": "14.3c: make agent-eval, stored-answer scoring and the verify and CI check",
+      "date": "2026-11-29",
+      "merge": "7772745"
     },
     {
       "number": 232,

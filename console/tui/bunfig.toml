@@ -1,0 +1,6 @@
+# ADR 0040 D5: no [install] section here. The root bunfig.toml sets exact = true.
+# The OpenTUI Solid preload makes JSX work under bun test (ADR 0040 D4).
+preload = ["@opentui/solid/preload"]
+
+[test]
+preload = ["@opentui/solid/preload"]

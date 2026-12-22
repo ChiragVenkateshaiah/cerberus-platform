@@ -4,7 +4,12 @@ Date: 2026-11-08
 
 ## Status
 
-Accepted (2026-11-08). This ADR takes 0025. The 9.7 Well-Architected ADR, planned as 0025
+Accepted (2026-11-08). Amended by [ADR 0032](0032-e1-rtr-participant-readiness.md)
+(Accepted 2026-12-05), for E1 only: decision 5 (the trigger is a detector
+finding through `make triage`, still local) and decision 6 (the identity is
+`cerberus-kelvora-triage-agent` in the customer root `envs/customer-kelvora`,
+not `cerberus-ops-agent`). Decisions 1-4 and 7-10 and the $2 cap are not
+changed by ADR 0032. This ADR takes 0025. The 9.7 Well-Architected ADR, planned as 0025
 in [ADR 0024](0024-demo-console.md) build step 13, takes the next free number
 when it is written (the precedent is [ADR 0022](0022-live-observability-for-a-recorded-run.md),
 which took 0022 and moved the planned 8.11 Well-Architected ADR to 0023).
@@ -16,6 +21,12 @@ this ADR are in [the plan](../plans/2026-11-08-ai-operations-agents.md).
 Amended by [ADR 0021](0021-pipeline-status-and-alerting.md)'s amendment of 2026-11-12 (Accepted 2026-11-12): 14.2–14.4 run directly after Phase 10, and decision 8's AI review panel goes on the Phase 10 run-status dashboard.
 
 Amended by [ADR 0031](0031-fde-engagement-program.md) (Accepted 2026-11-30): decision 2 (role 2, failure triage, is built first, as the E1 triage agent) and decision 10 (triage is placed in Phase 18).
+
+Amended by [ADR 0035](0035-cerberus-console-v2.md) (Accepted 2026-12-08): decisions 2 and 7. A second, server-side ledger with a separate $1 a month console line; chat answers are not "actions" under Decision 7, and evidence-or-silence still applies; the chat is a sixth, interactive use under Decision 2 and changes neither the roles nor their order; Bedrock Agents, AgentCore and Guardrails stay excluded.
+
+Amended by [ADR 0036](0036-cerberus-product-ops-packs-incident-lab.md) (Accepted 2026-12-08): decisions 2, 4, 8 and 9. Decision 2 adds role 6 (SRE incident triage, K8s and Docker) and groups the roles into the Data Ops and Platform Ops packs; decision 4 adds two connectors (K8s and captured Docker artefacts) with fixed named calls; decision 8 sends lab outputs to `lab/results/`; decision 9 adds a second eval set (the replay set). Decisions 3 and 7 do not change: the decision 7 safe-action list stays for roles 1 to 5, and role 6 writes only to `lab/results/`.
+
+Amended by [ADR 0039](0039-console-investigator.md) (Accepted, 2026-12-13): decisions 2 and 4, in part. A local investigator is a second interactive use, not a role, and reaches the registry tools through the model's tool calls only. The Decision text is unchanged.
 
 ## Context
 
@@ -218,6 +229,9 @@ Lambda is deferred (see "Revisit if").
 - The CI role manages exactly the two console role names today (`github_oidc`,
   Sid `ManageConsoleIamRoles`), so this role needs a `github_oidc` extension
   and a local first apply by the user, who also enables Bedrock model access.
+  Updated 2026-11-30 (PR for 14.3b-2): the CI role now also manages
+  `role/cerberus-ops-agent`, three exact role names in all; the role is created
+  disabled (`enabled = false`) until the owner sets the inference profile.
 
 **7. Guardrails.**
 

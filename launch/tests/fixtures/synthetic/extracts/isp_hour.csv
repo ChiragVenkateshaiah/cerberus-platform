@@ -1,0 +1,19 @@
+run_id,isp,hour_at,peak_gbps
+synthetic-exercise,synthetic-isp-a,2026-11-19 00:00:00.000,2.500000
+synthetic-exercise,synthetic-isp-a,2026-11-19 01:00:00.000,2.104512
+synthetic-exercise,synthetic-isp-a,2026-11-19 02:00:00.000,1.730118
+synthetic-exercise,synthetic-isp-a,2026-11-19 03:00:00.000,1.402975
+synthetic-exercise,synthetic-isp-a,2026-11-19 04:00:00.000,1.066420
+synthetic-exercise,synthetic-isp-a,2026-11-19 05:00:00.000,0.812337
+synthetic-exercise,synthetic-isp-b,2026-11-19 00:00:00.000,1.900000
+synthetic-exercise,synthetic-isp-b,2026-11-19 01:00:00.000,1.612844
+synthetic-exercise,synthetic-isp-b,2026-11-19 02:00:00.000,1.297301
+synthetic-exercise,synthetic-isp-b,2026-11-19 03:00:00.000,1.050663
+synthetic-exercise,synthetic-isp-b,2026-11-19 04:00:00.000,0.804129
+synthetic-exercise,synthetic-isp-b,2026-11-19 05:00:00.000,0.605518
+synthetic-exercise,synthetic-isp-c,2026-11-19 00:00:00.000,1.300000
+synthetic-exercise,synthetic-isp-c,2026-11-19 01:00:00.000,1.108206
+synthetic-exercise,synthetic-isp-c,2026-11-19 02:00:00.000,0.903774
+synthetic-exercise,synthetic-isp-c,2026-11-19 03:00:00.000,0.710245
+synthetic-exercise,synthetic-isp-c,2026-11-19 04:00:00.000,0.552981
+synthetic-exercise,synthetic-isp-c,2026-11-19 05:00:00.000,0.401856

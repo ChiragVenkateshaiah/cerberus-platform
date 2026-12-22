@@ -1,3 +1,4 @@
 run_id,sub_run,requests,hits,refresh_hits,origin_misses,hit_ratio
+synthetic-bcd,c-0,1100,80,0,20,0.800000
 synthetic-bcd,d-0,150,100,10,40,0.666667
 synthetic-bcd,d-1,50,49,0,1,0.980000
