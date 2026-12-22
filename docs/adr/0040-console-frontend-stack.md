@@ -25,6 +25,8 @@ steps are in [the plan](../plans/2026-12-13-frontend-solid-tui.md) (an Opus plan
 2026-12-13, with the owner's answers). Where the plan and this ADR differ, this ADR holds.
 Marks: (V) verified from a file or a public source on 2026-12-13; (U) unverified.
 
+Note 2026-12-23 (bundle budget): the web JS budget is a gzip size check in `console/web/scripts/check-bundle-size.mjs`. It was set at 63 KB (measured plus 20 percent, 2026-12-15) and has been raised to 79, 81, 84, 85 and 88 KB as screens and views were added. Since 2026-12-21 it guards against a large regression and is no longer "measured plus 20 percent". Each raise needs an owner decision, recorded in the pull request and in the history comment of the script. The Decision text is unchanged.
+
 ## Context
 
 The owner rejected the look of the React app, chose SolidJS, chose our own timeline and

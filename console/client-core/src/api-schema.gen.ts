@@ -48,6 +48,28 @@ export type EvidenceRef = {
   line: string;
   ref: string;
 };
+export type FindingItem = {
+  cited: string;
+  finding?: boolean;
+  id: string;
+  kind: "triage" | "review";
+  note: string;
+  numbers: (FindingNumber)[];
+  status: "answered" | "stopped" | "no_finding" | "finding" | "reviewed";
+  subject: string;
+  title: string;
+};
+export type FindingNumber = {
+  label: string;
+  value: string;
+};
+export type FindingsList = {
+  items: (FindingItem)[];
+  ok: true;
+  skipped: number;
+  total: number;
+  truncated: boolean;
+};
 export type HistoryAssistant = {
   kind: "assistant";
   text: string;
@@ -204,6 +226,7 @@ export type StreamEvent = TurnStarted | ContextEvent | CompactionEvent | ToolCal
 
 export const OPERATIONS = {
   awsView: { method: "GET", path: "/api/inv/aws/{command}" },
+  listFindings: { method: "GET", path: "/api/inv/findings" },
   listModels: { method: "GET", path: "/api/inv/models" },
   listSessions: { method: "GET", path: "/api/inv/sessions" },
   createSession: { method: "POST", path: "/api/inv/sessions" },
@@ -225,6 +248,9 @@ export const SCHEMAS: Readonly<Record<string, Node>> = {
   "EmptyRequest": { t: "object", props: {  }, required: [], closed: true },
   "Error": { t: "object", props: { error: { t: "string" }, ok: { t: "const", v: false }, text: { t: "string" } }, required: ["ok","error","text"], closed: true },
   "EvidenceRef": { t: "object", props: { line: { t: "string", maxLength: 200 }, ref: { t: "string", pattern: "^[0-9a-f]{32}(#[1-9][0-9]{0,2})?$" } }, required: ["ref","line"], closed: true },
+  "FindingItem": { t: "object", props: { cited: { t: "string", pattern: "^([0-9]+ of [0-9]+)?$", maxLength: 24 }, finding: { t: "boolean" }, id: { t: "string", pattern: "^(triage|review):[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }, kind: { t: "enum", values: ["triage","review"] }, note: { t: "string", maxLength: 200 }, numbers: { t: "array", items: { t: "ref", name: "FindingNumber" } }, status: { t: "enum", values: ["answered","stopped","no_finding","finding","reviewed"] }, subject: { t: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }, title: { t: "string", maxLength: 60 } }, required: ["id","kind","title","status","cited","subject","numbers","note"], closed: true },
+  "FindingNumber": { t: "object", props: { label: { t: "string", maxLength: 60 }, value: { t: "string", maxLength: 24 } }, required: ["label","value"], closed: true },
+  "FindingsList": { t: "object", props: { items: { t: "array", items: { t: "ref", name: "FindingItem" } }, ok: { t: "const", v: true }, skipped: { t: "integer" }, total: { t: "integer" }, truncated: { t: "boolean" } }, required: ["ok","items","total","truncated","skipped"], closed: true },
   "HistoryAssistant": { t: "object", props: { kind: { t: "const", v: "assistant" }, text: { t: "string" }, tool_calls: { t: "array", items: { t: "ref", name: "ToolCallRecord" } }, turn: { t: "integer" } }, required: ["kind","turn","text","tool_calls"], closed: true },
   "HistoryModelCall": { t: "object", props: { basis: { t: "const", v: "estimate" }, input_tokens: { t: "integer" }, kind: { t: "const", v: "model_call" }, limit_tokens: { t: "integer" }, turn: { t: "integer" } }, required: ["kind","turn","input_tokens","limit_tokens","basis"], closed: true },
   "HistoryPage": { t: "object", props: { busy: { t: "boolean" }, created: { t: "integer" }, items: { t: "array", items: { t: "union", members: [{ t: "ref", name: "HistoryUser" }, { t: "ref", name: "HistoryModelCall" }, { t: "ref", name: "HistoryAssistant" }, { t: "ref", name: "HistoryToolResult" }, { t: "ref", name: "HistoryTurnDone" }, { t: "ref", name: "HistoryTurnFailed" }] } }, model: { t: "string" }, offset: { t: "integer" }, ok: { t: "const", v: true }, session_id: { t: "string", pattern: "^[0-9a-f]{32}$" }, total: { t: "integer" } }, required: ["ok","session_id","model","created","busy","total","offset","items"], closed: true },

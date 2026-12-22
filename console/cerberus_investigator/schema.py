@@ -24,6 +24,17 @@ RUN_STEPS = 100  # steps shown in one run view; `total` counts all of them (step
 RUN_NAME_CHARS = 40  # a tool name in a run step, as the tool block header shows it
 MODEL_CHARS = 64  # a model id in a run view; the same bound the request accepts
 COST_CHARS = 64  # the cost text a model list carries (Model.cost)
+# The findings and reviews list (approval queue, slice 1; ADR 0025 D7 and D8). Read only.
+FINDINGS_MAX = 100  # items in one list; `total` counts all of them before this cut
+FINDING_NUMBERS = 5  # numbers shown in one row
+FINDING_LABEL_CHARS = 60  # a number label, cleaned
+FINDING_TITLE_CHARS = 60  # a row title, fixed text
+FINDING_NOTE_CHARS = 200  # a row note, cleaned and cut
+NUMBER_CHARS = 24  # a number of a row as text
+CITED_CHARS = 24  # 'n of m' as text
+# A subject is a window id or a run id. The Rust regex of pydantic has no lookahead, so the
+# twelve-digit rule (masking) is checked in findings.py only.
+SUBJECT_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
 
 
 class _Shape(BaseModel):
@@ -230,6 +241,43 @@ class AwsView(_Shape):
     text: str
 
 
+class FindingNumber(_Shape):
+    """One number of a row, kept only when its cite resolves in the stored result."""
+
+    label: str = Field(max_length=FINDING_LABEL_CHARS, description="Cleaned and cut.")
+    value: str = Field(max_length=NUMBER_CHARS, description="The number as text (format 'g').")
+
+
+class FindingItem(_Shape):
+    """One row of the findings and reviews list. Status is mapped from the record (never a file
+    field); `approved` is not a status in this slice (no approval record exists yet)."""
+
+    id: str = Field(pattern=r"^(triage|review):[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+    kind: Literal["triage", "review"]
+    title: str = Field(max_length=FINDING_TITLE_CHARS, description="A fixed template.")
+    status: Literal["answered", "stopped", "no_finding", "finding", "reviewed"]
+    finding: bool | None = Field(default=None, description="As recorded. Absent when not recorded.")
+    cited: str = Field(
+        pattern=r"^([0-9]+ of [0-9]+)?$",
+        max_length=CITED_CHARS,
+        description="Counts only: 'n of m' numbers that resolve. Empty for a review.",
+    )
+    subject: str = Field(pattern=SUBJECT_PATTERN, description="A window or a run id.")
+    numbers: list[FindingNumber] = Field(description=f"At most {FINDING_NUMBERS} numbers.")
+    note: str = Field(max_length=FINDING_NOTE_CHARS, description="Cleaned and cut.")
+
+
+class FindingsList(_Shape):
+    """The findings and reviews list. `skipped` counts the files left out (a link, an oversize,
+    a bad name, a damaged file); `truncated` is true when `total` is more than the items shown."""
+
+    ok: Literal[True]
+    items: list[FindingItem] = Field(description=f"At most {FINDINGS_MAX} items.")
+    total: int
+    truncated: bool
+    skipped: int
+
+
 class Model(_Shape):
     id: str
     label: str
@@ -332,6 +380,7 @@ _ANSWERS = (
     CancelAccepted,
     Deleted,
     AwsView,
+    FindingsList,
     *HISTORY_ITEMS,
 )
 
@@ -378,6 +427,12 @@ def document() -> dict:
             "oneOf": [_ref(m) for m in HISTORY_ITEMS],
             "discriminator": {"propertyName": "kind"},
         },
+    }
+    # Optional, so the key is absent when no flag is recorded. Pydantic writes anyOf for a
+    # nullable field, which the client generator does not read.
+    defs["$defs"]["FindingItem"]["properties"]["finding"] = {
+        "type": "boolean",
+        "description": "As recorded. Absent when not recorded.",
     }
     session = {
         "name": "session_id",
@@ -507,6 +562,14 @@ def document() -> dict:
         command,
         _query("confirm", "1 confirms one live status read (required for status).", 0, 1),
     ]
+    findings = _operation(
+        "listFindings",
+        "The findings and reviews list: triage answers of the frozen sample and the run reviews "
+        "of the recorded runs. Read only; no model call; no query.",
+        "200",
+        _json(FindingsList, "The list."),
+        common,
+    )
     return {
         "openapi": "3.1.0",
         "info": {
@@ -525,6 +588,7 @@ def document() -> dict:
             "/api/inv/sessions/{session_id}/cancel": {"parameters": [session], "post": cancel},
             "/api/inv/sessions/{session_id}/delete": {"parameters": [session], "post": delete},
             "/api/inv/aws/{command}": {"get": aws},
+            "/api/inv/findings": {"get": findings},
         },
         "components": {
             "securitySchemes": {"token": {"type": "apiKey", "in": "header", "name": TOKEN_HEADER}},
