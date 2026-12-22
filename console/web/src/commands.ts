@@ -13,6 +13,7 @@ import {
   isServerCut,
   lastUserFromHistory,
   lastUserText,
+  liveReadPolicy,
   MAX_RUN_STEPS,
   NO_RETRY_TEXT,
   parseCompareArgs,
@@ -49,9 +50,6 @@ export type FindingsOutcome = { ok: true; list: FindingsList } | { ok: false };
 export const NO_RUN_TEXT = "No session is open. Open a session to see its run.";
 export const DELETE_TITLE = "Delete this session?";
 export const DELETE_BODY = "The server deletes the session file.";
-export const LIVE_TITLE = "Live status";
-/** ADR 0041 D3: status is a live read, so it asks first. The text is fixed and the default is No. */
-export const CONFIRM_TEXT = "Live read, costs cents. Run?";
 export const AWS_BUSY_TEXT = "A read is already running. Press Escape to discard it.";
 export type AwsCommand = AwsView["command"];
 export const AWS_TITLE: Record<AwsCommand, string> = { status: "Status", runs: "Runs", cost: "Cost" };
@@ -64,7 +62,7 @@ const PAGE_LIMIT = 50;
 
 /** The outcome of one AWS read. Only "done" carries a reply, and its text is data for SafeText. */
 export type AwsOutcome =
-  /** Status was not confirmed. No read was sent; the caller shows CONFIRM_TEXT with No focused. */
+  /** A live read was not confirmed. No read was sent; the caller shows the live dialog with No focused. */
   | { kind: "ask" }
   /** Another read is pending. The notice is set and no read was sent. */
   | { kind: "busy" }
@@ -74,11 +72,6 @@ export type AwsOutcome =
   | { kind: "failed" }
   /** Escape discarded the read. Its reply, if it comes, is dropped. */
   | { kind: "discarded" };
-
-/** Only status asks first. The other views are recorded and need no confirm. */
-export function asksFirst(command: AwsCommand): boolean {
-  return command === "status";
-}
 
 export function modelRows(models: Model[]): string[] {
   return models.map((model) => `${model.label}  ${model.eval_status}`);
@@ -369,11 +362,12 @@ export function createCommands(deps: CommandDeps) {
   }
 
   /**
-   * Read one AWS view. For status, confirmed must be true, and only then is the live read sent.
-   * Without it the result is "ask" and no read is sent. Runs and cost are recorded and take no confirm.
+   * Read one AWS view. A view whose policy needs confirm is sent only when confirmed is true (ADR 0039 D4).
+   * Without it the result is "ask" and no read is sent. Recorded views take no confirm.
    */
   async function readAws(command: AwsCommand, confirmed: boolean): Promise<AwsOutcome> {
-    if (asksFirst(command) && confirmed !== true) return { kind: "ask" };
+    const policy = liveReadPolicy(command);
+    if (policy.needsConfirm && confirmed !== true) return { kind: "ask" };
     if (pendingAws !== null) {
       notice(AWS_BUSY_TEXT);
       return { kind: "busy" };
@@ -381,9 +375,8 @@ export function createCommands(deps: CommandDeps) {
     const controller = new AbortController();
     pendingAws = controller;
     try {
-      const view = asksFirst(command)
-        ? await api.aws("status", true, controller.signal)
-        : await api.aws(command, false, controller.signal);
+      // The confirm is sent only for a view that needs it; the gate above has already seen the yes.
+      const view = await api.aws(command, policy.needsConfirm, controller.signal);
       if (controller.signal.aborted) return { kind: "discarded" };
       return { kind: "done", view };
     } catch (error) {
@@ -530,8 +523,8 @@ export interface SlashDeps {
   newSession(): void;
   askDelete(): void;
   cancel(): void;
-  askStatus(): void;
-  readView(command: "runs" | "cost"): void;
+  /** Run one AWS view from the palette or a slash command. The screen asks first when its policy needs confirm. */
+  askLive(command: AwsCommand): void;
   /** Start the download of the open session (card 21.20c). */
   exportSession(): void;
   /** Send the last user message again. */
@@ -627,11 +620,9 @@ export function runSlash(name: string, arg: string, deps: SlashDeps): void {
       deps.notice(QUIT_WEB_TEXT);
       return;
     case "status":
-      deps.askStatus();
-      return;
     case "runs":
     case "cost":
-      deps.readView(name);
+      deps.askLive(name);
       return;
     case "tools":
       deps.toggleTools();

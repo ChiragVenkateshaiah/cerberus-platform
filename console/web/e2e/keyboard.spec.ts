@@ -331,6 +331,59 @@ test.describe("live status confirm", () => {
     expect(calls).toEqual([]);
   });
 
+  test("nothing is remembered: after Yes, a second Status asks again and sends nothing until its own Yes", async ({ page }) => {
+    const calls = await mockAws(page);
+    await page.getByRole("button", { name: "Status", exact: true }).click();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: "Status" })).toBeVisible();
+    expect(calls).toEqual(["/api/inv/aws/status?confirm=1"]);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Status", exact: true }).click();
+    await expect(page.getByRole("alertdialog", { name: LIVE_TITLE })).toBeVisible();
+    await expect(page.getByRole("button", { name: "No", exact: true })).toBeFocused();
+    expect(calls).toHaveLength(1);
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: "Status" })).toBeVisible();
+    expect(calls).toEqual(["/api/inv/aws/status?confirm=1", "/api/inv/aws/status?confirm=1"]);
+  });
+
+  test("Yes in one tab does not answer the dialog of another tab", async ({ page, context }) => {
+    const calls = await mockAws(page);
+    const other = await context.newPage();
+    const otherCalls = await mockAws(other);
+    await connect(other);
+    await page.getByRole("button", { name: "Status", exact: true }).click();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: "Status" })).toBeVisible();
+    expect(calls).toHaveLength(1);
+    await other.bringToFront();
+    await other.getByRole("button", { name: "Status", exact: true }).click();
+    await expect(other.getByRole("alertdialog", { name: LIVE_TITLE })).toBeVisible();
+    await expect(other.getByRole("button", { name: "No", exact: true })).toBeFocused();
+    expect(otherCalls).toEqual([]);
+    await other.close();
+  });
+
+  test("hostile text in the live view renders as text", async ({ page }) => {
+    const calls: string[] = [];
+    const hostile = "<img src=x onerror=alert(1)> live";
+    await page.route(/\/api\/inv\/aws\/status/, async (route) => {
+      const url = new URL(route.request().url());
+      calls.push(url.pathname + url.search);
+      const body = { ok: true, command: "status", source: "live", available: true, text: hostile };
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    });
+    await page.getByRole("button", { name: "Status", exact: true }).click();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    const view = page.getByRole("dialog", { name: "Status" });
+    await expect(view).toContainText(hostile);
+    expect(calls).toEqual(["/api/inv/aws/status?confirm=1"]);
+  });
+
   test("a click on the overlay closes with no status request", async ({ page }) => {
     const calls = await mockAws(page);
     await page.getByRole("button", { name: "Status", exact: true }).click();

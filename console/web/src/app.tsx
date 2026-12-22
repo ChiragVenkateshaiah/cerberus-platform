@@ -3,7 +3,7 @@
 // view panel. While a layer is open the composer is read-only, and Escape discards a pending AWS read.
 // Each dialog and list is tested with the keyboard in e2e/keyboard.spec.ts (ADR 0040 D2).
 import { createEffect, createSignal, on, onCleanup, onMount, Show } from "solid-js";
-import { type AwsView, commandSpec, type CompareResult, DEFAULT_KEYMAP, findTemplate, isKnownCommand, type KeyAction, matchAction, type RunView, slashArgument, slashName } from "console-client-core";
+import { type AwsView, commandSpec, type CompareResult, DEFAULT_KEYMAP, findTemplate, isKnownCommand, type KeyAction, liveReadPolicy, matchAction, type RunView, slashArgument, slashName } from "console-client-core";
 import { AwsPanel } from "./aws-view";
 import type { ChatState } from "./chat-state";
 import { ConfirmDialog } from "./dialog";
@@ -13,9 +13,7 @@ import { setTheme } from "./theme";
 import { Composer, type ComposerHandle } from "./composer";
 import {
   type AwsCommand,
-  CONFIRM_TEXT,
   DELETE_TITLE,
-  LIVE_TITLE,
   MORE_ROW,
   deleteBody,
   CLEAR_FIRST_TEXT,
@@ -43,8 +41,8 @@ const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 const WEB_ACTIONS: readonly KeyAction[] = ["palette", "help", "tabNew", "tabClose", "tabNext", "tabPrev"];
 const BUTTON = `rounded border px-3 py-1 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
 
-/** A confirm the screen shows: the delete of one session, or the live status read (asked every time). */
-type Confirm = { kind: "delete"; sessionId: string } | { kind: "status" };
+/** A confirm the screen shows: the delete of one session, or a live read (asked every time, ADR 0039 D4). */
+type Confirm = { kind: "delete"; sessionId: string } | { kind: "live"; command: AwsCommand };
 
 export function ChatView(props: { chat: ChatState }) {
   const state = props.chat.store.state;
@@ -81,11 +79,11 @@ export function ChatView(props: { chat: ChatState }) {
   const notice = () => state.errors.filter((e) => e.code === "command").at(-1)?.text ?? "";
   const confirmHeading = () => {
     const c = confirm();
-    return c?.kind === "status" ? LIVE_TITLE : c?.kind === "delete" ? DELETE_TITLE : "";
+    return c?.kind === "live" ? liveReadPolicy(c.command).title : c?.kind === "delete" ? DELETE_TITLE : "";
   };
   const confirmBody = () => {
     const c = confirm();
-    return c?.kind === "status" ? CONFIRM_TEXT : c?.kind === "delete" ? deleteBody(c.sessionId) : "";
+    return c?.kind === "live" ? liveReadPolicy(c.command).text : c?.kind === "delete" ? deleteBody(c.sessionId) : "";
   };
 
   function focusDraft(): void {
@@ -107,7 +105,7 @@ export function ChatView(props: { chat: ChatState }) {
     const c = confirm();
     setConfirm(null);
     if (c?.kind === "delete") void commands.confirmDelete(c.sessionId, true);
-    if (c?.kind === "status") void readView("status", true);
+    if (c?.kind === "live") void readView(c.command, true);
   }
 
   // One AWS read. A busy call only sets the busy notice; the read in progress keeps the reading flag.
@@ -124,6 +122,12 @@ export function ChatView(props: { chat: ChatState }) {
     setReading(false);
     // One layer at a time: a reply that comes while another layer is open is dropped.
     if (outcome.kind === "done" && !layerOpen()) setView(outcome.view);
+  }
+
+  // The one door to an AWS read (ADR 0039 D4). A view whose policy needs confirm opens its dialog and sends nothing.
+  function askLive(command: AwsCommand): void {
+    if (liveReadPolicy(command).needsConfirm) setConfirm({ kind: "live", command });
+    else void readView(command, false);
   }
 
   // The list is loaded before the panel opens, so the rows do not change under the focus of the panel.
@@ -224,8 +228,7 @@ export function ChatView(props: { chat: ChatState }) {
       },
       askDelete,
       cancel: () => void props.chat.session.cancel(),
-      askStatus: () => setConfirm({ kind: "status" }),
-      readView: (command) => void readView(command, false),
+      askLive,
       exportSession: () => void exportSession(),
       retry: () => void commands.retryLast(),
       toggleTools: () => tools.toggleAll(),
@@ -330,13 +333,13 @@ export function ChatView(props: { chat: ChatState }) {
         <button type="button" class={BUTTON} onClick={askDelete}>
           Delete session
         </button>
-        <button type="button" class={BUTTON} onClick={() => void readView("runs", false)}>
+        <button type="button" class={BUTTON} onClick={() => askLive("runs")}>
           Runs
         </button>
-        <button type="button" class={BUTTON} onClick={() => void readView("cost", false)}>
+        <button type="button" class={BUTTON} onClick={() => askLive("cost")}>
           Cost
         </button>
-        <button type="button" class={BUTTON} onClick={() => setConfirm({ kind: "status" })}>
+        <button type="button" class={BUTTON} onClick={() => askLive("status")}>
           Status
         </button>
         <button type="button" class={BUTTON} onClick={openPalette}>

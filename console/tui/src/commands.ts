@@ -12,6 +12,7 @@ import {
   isServerCut,
   lastUserFromHistory,
   lastUserText,
+  liveReadPolicy,
   menuEntries,
   NO_RETRY_TEXT,
   NO_SESSION_EXPORT_TEXT,
@@ -53,7 +54,6 @@ export const NO_RUN_TEXT = "No session is open. Open a session to see its run.";
 export const THEME_RESTART_TEXT = "The theme is set in the settings file. Restart the client to change it.";
 /** ADR 0041 D3: the AWS views. Status is live and asks first; runs and cost are recorded. */
 export type AwsCommand = AwsView["command"];
-export const CONFIRM_TEXT = "Live read, costs cents. Run?";
 export const AWS_BUSY_TEXT = "A read is already running. Press Escape to discard it.";
 export const AWS_TITLE: Record<AwsCommand, string> = { status: "Status", runs: "Runs", cost: "Cost" };
 /** The source each command reads. The reply carries the same value. */
@@ -316,10 +316,13 @@ export function createCommands(deps: CommandDeps) {
   }
 
   /**
-   * Read one AWS view. Resolves to the reply, or to null when the read failed, was discarded, or
+   * Read one AWS view. A view whose policy needs confirm is not sent without confirm true: the result is "ask"
+   * and no read is sent (ADR 0039 D4). Resolves to the reply, or to null when the read failed, was discarded, or
    * another read is running (that read is not sent again). A failure shows its fixed text in the footer.
    */
-  async function readAws(command: AwsCommand, confirm: boolean): Promise<AwsView | null> {
+  async function readAws(command: AwsCommand, confirm: boolean): Promise<AwsView | "ask" | null> {
+    const policy = liveReadPolicy(command);
+    if (policy.needsConfirm && confirm !== true) return "ask";
     if (pendingAws !== null) {
       notice(AWS_BUSY_TEXT);
       return null;
@@ -327,7 +330,8 @@ export function createCommands(deps: CommandDeps) {
     const controller = new AbortController();
     pendingAws = controller;
     try {
-      const view = await api.aws(command, confirm, controller.signal);
+      // The confirm is sent only for a view that needs it; a recorded view never takes one.
+      const view = await api.aws(command, policy.needsConfirm, controller.signal);
       return controller.signal.aborted ? null : view;
     } catch (error) {
       if (!controller.signal.aborted) failed(error);
