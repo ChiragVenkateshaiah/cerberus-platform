@@ -225,6 +225,8 @@ make compute-destroy   # failure path only
 
 Set `TF_BIN=tofu` to use OpenTofu instead of Terraform.
 
+Terraform providers share one cache at `~/.terraform.d/plugin-cache` (override with `TF_PLUGIN_CACHE_DIR`), so each worktree does not copy about 675 MB again. `make clean-worktree` removes this worktree's `terraform/envs/*/.terraform` folders and nothing else. A lane should run it after its PR merges.
+
 ## Repository layout
 
 ```
