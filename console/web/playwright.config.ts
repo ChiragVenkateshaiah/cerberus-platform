@@ -31,6 +31,10 @@ const E2E_HOME = process.env.WEB_E2E_HOME ?? "";
 const CLEAR_SESSIONS = E2E_HOME.includes("cerberus-web-e2e-home")
   ? `rm -rf "${E2E_HOME}/.cerberus/sessions"`
   : "exit 1";
+// The decision log of the throwaway HOME is cleared too: a mark from an earlier run would change the list (ADR 0045).
+const CLEAR_DECISIONS = E2E_HOME.includes("cerberus-web-e2e-home")
+  ? `rm -rf "${E2E_HOME}/.cerberus/decisions"`
+  : "exit 1";
 
 export default defineConfig({
   testDir: "e2e",
@@ -41,7 +45,7 @@ export default defineConfig({
   webServer: {
     // The sessions folder of the throwaway HOME is cleared first: the server refuses a new session after 100 (MAX_SESSIONS).
     // The path is explicit and guarded, never "$HOME": a missing HOME override must not reach the real home.
-    command: `${CLEAR_SESSIONS} && CONSOLE_WEB_PROBE=1 bun run build && ../../.venv-app/bin/python e2e/serve.py ${PORT} --investigator`,
+    command: `${CLEAR_SESSIONS} && ${CLEAR_DECISIONS} && CONSOLE_WEB_PROBE=1 bun run build && ../../.venv-app/bin/python e2e/serve.py ${PORT} --investigator --decisions`,
     url: `http://127.0.0.1:${PORT}/api/health`,
     reuseExistingServer: false,
     timeout: 180_000,

@@ -24,7 +24,7 @@ import {
 } from "./commands";
 import { CommandPalette } from "./palette";
 import { FindingsPanel } from "./findings-panel";
-import { createFindingsRead, type FindingsShown } from "./findings-logic";
+import { applyMark, createFindingsRead, type FindingsShown } from "./findings-logic";
 import { List } from "./list";
 import { modelOf } from "./model-of";
 import { SafeText } from "./safe";
@@ -389,7 +389,13 @@ export function ChatView(props: { chat: ChatState }) {
       <AwsPanel view={view()} onClose={() => setView(null)} />
       <RunPanel view={run()} onClose={() => setRun(null)} />
       <ComparePanel result={compare()} onClose={() => setCompare(null)} />
-      <FindingsPanel shown={findings()} onClose={() => findingsRead.close()} />
+      <FindingsPanel
+        shown={findings()}
+        onClose={() => findingsRead.close()}
+        save={(body) => commands.saveMark(body)}
+        onMarked={(id, owner) => setFindings((shown) => (shown?.state === "ready" ? { state: "ready", list: applyMark(shown.list, id, owner) } : shown))}
+        onReread={() => findingsRead.open()}
+      />
       <CommandPalette open={paletteOpen()} onRun={onPaletteRun} onClose={closePalette} />
     </div>
   );

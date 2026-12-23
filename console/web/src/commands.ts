@@ -8,8 +8,11 @@ import {
   compareRuns,
   exportName,
   exportText,
+  type DecisionRequest,
   type FindingsList,
   fetchAllHistory,
+  markFailureText,
+  type OwnerMark,
   isServerCut,
   lastUserFromHistory,
   lastUserText,
@@ -45,6 +48,8 @@ export const BUSY_TEXT = "A turn is running. Wait for it to end, or press Escape
 export const NO_SESSION_TEXT = "There is no session to delete.";
 /** The findings read (card 21.20r). A failure carries no server text: the dialog shows its fixed text. */
 export type FindingsOutcome = { ok: true; list: FindingsList } | { ok: false };
+/** One mark save (ADR 0045 D4). A failure carries the fixed text; `changed` is true for item_changed (the list is read again). */
+export type MarkOutcome = { ok: true; mark: OwnerMark } | { ok: false; text: string; changed: boolean };
 
 /** The notice of /run with no session open (card 21.20n). */
 export const NO_RUN_TEXT = "No session is open. Open a session to see its run.";
@@ -182,6 +187,16 @@ export function createCommands(deps: CommandDeps) {
       return { ok: true, list: await api.getFindings() };
     } catch {
       return { ok: false };
+    }
+  }
+
+  /** One owner mark (ADR 0045 D4). Resolves to the new mark, or to the fixed text of the failure. */
+  async function saveMark(body: DecisionRequest): Promise<MarkOutcome> {
+    try {
+      const accepted = await api.createDecision(body);
+      return { ok: true, mark: accepted.owner_mark };
+    } catch (error) {
+      return { ok: false, text: markFailureText(error), changed: error instanceof ApiError && error.code === "item_changed" };
     }
   }
 
@@ -469,6 +484,7 @@ export function createCommands(deps: CommandDeps) {
     loadSessions,
     loadRun,
     loadFindings,
+    saveMark,
     compare,
     openSession,
     loadMore,

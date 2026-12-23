@@ -156,7 +156,10 @@ test.describe("findings dialog", () => {
     await expect(dialog(page)).toBeVisible();
     await expect(rows(page)).toHaveCount(2);
     await expect(marked(page)).toContainText("first");
+    // Wait for the focus to be back on the marked row: a key sent before that is lost (slow CI), and Enter would reopen the first row.
+    await expect(marked(page)).toBeFocused();
     await page.keyboard.press("ArrowDown");
+    await expect(marked(page)).toContainText("other");
     await page.keyboard.press("Enter");
     await expect(dialog(page)).toContainText("id: triage:a2");
     await page.keyboard.press("Escape");

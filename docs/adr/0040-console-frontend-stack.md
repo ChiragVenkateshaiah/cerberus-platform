@@ -25,7 +25,7 @@ steps are in [the plan](../plans/2026-12-13-frontend-solid-tui.md) (an Opus plan
 2026-12-13, with the owner's answers). Where the plan and this ADR differ, this ADR holds.
 Marks: (V) verified from a file or a public source on 2026-12-13; (U) unverified.
 
-Note 2026-12-23 (bundle budget): the web JS budget is a gzip size check in `console/web/scripts/check-bundle-size.mjs`. It was set at 63 KB (measured plus 20 percent, 2026-12-15) and has been raised to 79, 81, 84, 85 and 88 KB as screens and views were added. Since 2026-12-21 it guards against a large regression and is no longer "measured plus 20 percent". Each raise needs an owner decision, recorded in the pull request and in the history comment of the script. The Decision text is unchanged.
+Note 2026-12-23 (bundle budget): the web JS budget is a gzip size check in `console/web/scripts/check-bundle-size.mjs`. It was set at 63 KB (measured plus 20 percent, 2026-12-15) and has been raised to 79, 81, 84, 85, 88 and 90 KB (90 KB on 2026-12-23 for the owner decision marks dialog, ADR 0045 S4; owner decision) as screens and views were added. Since 2026-12-21 it guards against a large regression and is no longer "measured plus 20 percent". Each raise needs an owner decision, recorded in the pull request and in the history comment of the script. The Decision text is unchanged.
 
 ## Context
 
