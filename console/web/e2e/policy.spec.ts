@@ -121,16 +121,22 @@ test.describe("tool policy dialog", () => {
     await expect(marked(page)).toContainText("tool  status");
     await page.keyboard.press("PageDown");
     await expect(marked(page)).toContainText("gate g");
+    await expect(marked(page)).toBeFocused();
     await page.keyboard.press("PageDown");
     await expect(marked(page)).toContainText("gate l");
+    await expect(marked(page)).toBeFocused();
     await page.keyboard.press("PageDown");
     await expect(marked(page)).toContainText("gate l");
+    await expect(marked(page)).toBeFocused();
     await page.keyboard.press("PageUp");
     await expect(marked(page)).toContainText("gate b");
+    await expect(marked(page)).toBeFocused();
     await page.keyboard.press("PageUp");
     await expect(marked(page)).toContainText("tool  status");
+    await expect(marked(page)).toBeFocused();
     await page.keyboard.press("PageUp");
     await expect(marked(page)).toContainText("tool  status");
+    await expect(marked(page)).toBeFocused();
     await expect(marked(page)).toHaveCount(1);
   });
 
@@ -164,6 +170,9 @@ test.describe("tool policy dialog", () => {
     await expect(dialog(page)).toContainText("The tool policy could not be read.");
     await expect(dialog(page)).not.toContainText("SERVER TEXT");
     await expect(dialog(page).locator("b")).toHaveCount(0);
+    // Tab keeps the focus inside the dialog, also when no row is shown.
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') !== null)).toBe(true);
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toBeHidden();
     await expect(draft(page)).toBeFocused();

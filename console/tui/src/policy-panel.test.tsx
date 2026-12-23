@@ -53,11 +53,13 @@ const VIEW: PolicyView = {
 // The row of the gated function "gate f": index 10 of the rows (2 tools, 3 AWS rows, then the gated rows).
 const GATE_F = "> gated  gate f  not allowed";
 
-type Reply = { view: PolicyView } | { fail: true } | { wait: Promise<PolicyView> } | { raw: unknown };
+type Reply = { view: PolicyView } | { fail: true } | { wait: Promise<PolicyView> } | { seq: Promise<PolicyView>[] } | { raw: unknown };
 
 function mount(reply: Reply, size = { width: 100, height: 30 }) {
   const session = { running: false, send: async () => {}, cancel: async () => {}, setModel: () => {} };
   const store = createConsoleStore();
+  // Each call takes the next promise of a "seq" reply, so a test can hold the first reply and answer the second.
+  let calls = 0;
   const api =
     "raw" in reply
       ? createApi({
@@ -68,6 +70,7 @@ function mount(reply: Reply, size = { width: 100, height: 30 }) {
       : ({
           getPolicy: async () => {
             if ("fail" in reply) throw new Error("SERVER-SECRET-TEXT");
+            if ("seq" in reply) return reply.seq[calls++] ?? reply.seq[0];
             if ("wait" in reply) return reply.wait;
             return reply.view;
           },
@@ -174,20 +177,34 @@ test("Escape closes the panel and the composer gets the focus back", async () =>
   }
 });
 
-test("a reply that comes after the panel closed is dropped", async () => {
-  let release: (view: PolicyView) => void = () => {};
-  const wait = new Promise<PolicyView>((resolve) => {
-    release = resolve;
+test("a reply that comes after the panel closed is dropped, even when the panel is open again", async () => {
+  let releaseFirst: (view: PolicyView) => void = () => {};
+  let releaseSecond: (view: PolicyView) => void = () => {};
+  const first = new Promise<PolicyView>((resolve) => {
+    releaseFirst = resolve;
   });
-  const { setup } = await mount({ wait });
+  const second = new Promise<PolicyView>((resolve) => {
+    releaseSecond = resolve;
+  });
+  const STALE = { ...VIEW, rows: [{ kind: "tool", name: "stale tool", reads: "none", allowed: true, reason: "from the first open" }] } as PolicyView;
+  const { setup } = await mount({ seq: [first, second] });
   try {
     await openPolicy(setup);
     await escape(setup);
-    release(VIEW);
+    // The panel is open again: the second request is pending, and the first reply arrives last.
+    await openPolicy(setup);
+    expect(await frameOf(setup)).toContain(POLICY_LOADING_TEXT);
+    releaseFirst(STALE);
     await new Promise((resolve) => setTimeout(resolve, 20));
-    const frame = await frameOf(setup);
-    expect(frame).not.toContain(POLICY_TITLE);
-    expect(frame).not.toContain("> tool  status");
+    let frame = await frameOf(setup);
+    expect(frame).toContain(POLICY_LOADING_TEXT);
+    expect(frame).not.toContain("stale tool");
+    releaseSecond(VIEW);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    frame = await frameOf(setup);
+    expect(frame).not.toContain(POLICY_LOADING_TEXT);
+    expect(frame).toContain("> tool  status");
+    expect(frame).not.toContain("stale tool");
   } finally {
     await setup.dispose();
   }

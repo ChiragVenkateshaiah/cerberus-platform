@@ -27,6 +27,19 @@ test("a failed read shows the failed state", async () => {
   expect(shown.at(-1)).toEqual({ state: "failed" });
 });
 
+test("a double open keeps the second reply when the first reply comes last", async () => {
+  const SECOND = { ...VIEW, scope: "generic" } as unknown as PolicyView;
+  const releases: ((value: { ok: true; view: PolicyView }) => void)[] = [];
+  const { read, shown } = setup(() => new Promise((resolve) => releases.push(resolve)));
+  read.open();
+  read.open();
+  releases[1]?.({ ok: true, view: SECOND });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  releases[0]?.({ ok: true, view: VIEW });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(shown.at(-1)).toEqual({ state: "ready", view: SECOND });
+});
+
 test("a reply that comes after close is dropped", async () => {
   let release: (value: { ok: true; view: PolicyView }) => void = () => {};
   const { read, shown } = setup(() => new Promise((resolve) => (release = resolve)));
