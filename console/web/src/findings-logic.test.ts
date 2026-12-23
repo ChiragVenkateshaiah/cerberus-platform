@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { FindingsList } from "console-client-core";
 import type { FindingsOutcome } from "./commands";
-import { createFindingsRead, type FindingsShown, pageTarget, PAGE_ROWS } from "./findings-logic";
+import { applyMark, createFindingsRead, type FindingsShown, pageTarget, PAGE_ROWS } from "./findings-logic";
 
 // The findings dialog logic (card 21.20r, web slice): the stale reply drop and the page step clamp.
 
@@ -92,4 +92,17 @@ test("the page step moves PAGE_ROWS rows and stops at both ends", () => {
 test("the page step with no rows stays at the first row", () => {
   expect(pageTarget(0, PAGE_ROWS, 0)).toBe(0);
   expect(pageTarget(0, -PAGE_ROWS, 0)).toBe(0);
+});
+
+test("applyMark replaces the owner mark of one row, and keeps the other rows and the input", () => {
+  const hash = "a".repeat(64);
+  const row = (id: string) => ({ id, kind: "triage" as const, title: id, status: "finding" as const, cited: "", subject: "alpha", numbers: [], note: "", item_sha256: hash });
+  const before: FindingsList = { ...LIST, items: [row("triage:a1"), row("triage:a2")] };
+  const mark = { at: "2026-12-23T10:00:00Z", mark: "approved" as const, note: "", state: "current" as const };
+  const after = applyMark(before, "triage:a2", mark);
+  expect(after.items[1]?.owner_mark).toEqual(mark);
+  expect(after.items[0]?.owner_mark).toBeUndefined();
+  expect(after.items).not.toBe(before.items);
+  expect(before.items[1]?.owner_mark).toBeUndefined();
+  expect(applyMark(before, "triage:none", mark).items).toEqual(before.items);
 });

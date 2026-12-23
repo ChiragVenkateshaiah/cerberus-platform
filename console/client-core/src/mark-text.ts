@@ -8,6 +8,8 @@ export const MARK_FIXED_LINE = "A mark is a note on this laptop. It runs nothing
 export const MARK_APPROVE_LABEL = "Mark approved";
 export const MARK_REJECT_LABEL = "Mark rejected";
 export const MARK_WITHDRAW_LABEL = "Withdraw mark";
+/** The button of the detail that opens the mark dialog (web) and the key hint. */
+export const MARK_OPEN_LABEL = "Mark...";
 export const MARK_DIALOG_TITLE = "Owner mark";
 export const MARK_NO_LABEL = "No";
 export const MARK_NOTE_LABEL = "Note (optional, 200 characters at most)";

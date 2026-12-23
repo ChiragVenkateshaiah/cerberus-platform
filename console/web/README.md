@@ -161,14 +161,17 @@ here, with the reason. The web has no DOM test library, so component tests are P
 ## Findings and reviews (21.20r, web slice)
 
 - `/findings` in the composer, or from the palette. The dialog opens at once with the loading text. The reply fills it.
-- The list is read only. Each row shows the status AS RECORDED (`status: finding`, `status: reviewed`, and so on). No text says "approved", and no action changes a finding. A title that says "approved" is text.
+- The list is read only. Each row shows the status AS RECORDED (`status: finding`, `status: reviewed`, and so on). No text says "approved" for a finding, and no action changes a finding's status. A title that says "approved" is text.
+- Owner marks (ADR 0045, slice S4). When the server runs with `--decisions`, the detail has a `Mark...` button, and the key `m` on a row opens the mark dialog. The dialog is a Kobalte AlertDialog with a note field (200 characters at most) and the buttons No (focused first), Mark approved, Mark rejected and Withdraw mark (only when a mark stands). Escape, the overlay and No send nothing. The dialog holds one save at a time, so a double Enter sends one `POST /api/inv/decisions`. A saved mark changes only its row, with no reread. The detail shows the mark line, for example `Owner mark: approved (record only)`. A mark that the server says is `changed` reads the list again.
+- The mark text is in client-core `mark-text.ts`; the web client has no mark string of its own. The scope line (`scope: cerberus`) shows in the header when the decision log is on. `Marks ignored: ...` shows when the log is not usable, and then no mark button and no `m` key. With the decision log off, nothing of the marks shows.
+- The findings dialog stops trapping the focus while the mark dialog is open (`modal` follows the mark dialog). Two focus traps moved the focus back and forth in Kobalte 0.13.15 (the Playwright run hit a call stack overflow).
 - The one request is `GET /api/inv/findings`, with no query and no token in the URL. The client reads it through client-core `getFindings()`. The row and detail texts come from client-core `findings.ts`, the same as the terminal client.
 - Keys: Up, Down, Home and End move the mark and stop at both ends. PageUp and PageDown move it 10 rows (`PAGE_ROWS`) and stop at both ends. Enter, or a click on a row, opens the detail. Escape closes the detail first, then the dialog. Focus returns to the opener.
 - The mark stays on its row when a detail closes. The detail is text, in the dialog, cut to 14 lines and 2048 characters.
 - A reply that comes after the dialog closed is dropped (`findings-logic.ts`). A failed read shows the fixed text only. No server text is shown.
 - Notices: "N files skipped" when files were skipped, and "Showing N of M findings." when the server cut the list. Each row is cut to 200 characters.
-- The Playwright cases are in `e2e/findings.spec.ts` (mocked route, with axe) and the hostile case in `e2e/hostile.spec.ts`.
-- Idea source: ADR 0025 drafts and reviews (our own design). The owner decided on 2026-12-22 that no approve or reject action exists yet.
+- The Playwright cases are in `e2e/findings.spec.ts` (mocked route, with axe), `e2e/marks.spec.ts` (the mark dialog: mocked list and POST, one case on the real server, axe) and the hostile case in `e2e/hostile.spec.ts`. The e2e server runs with `--investigator --decisions` (`e2e/serve.py`), and its decision folder is cleared on each run.
+- Idea source: ADR 0025 drafts and reviews (our own design). The owner decided on 2026-12-22 that no approve or reject action exists for a finding yet. The owner marks (ADR 0045) are a local record only.
 
 ## Compare view (21.20j, web slice D)
 

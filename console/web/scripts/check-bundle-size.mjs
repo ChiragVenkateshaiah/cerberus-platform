@@ -17,11 +17,13 @@
 // On 2026-12-23 the JS budget was raised from 85 KB to 88 KB (owner decision). The findings and reviews list adds its schema to the client types
 // (85.1 KB measured with the types alone, before any screen) and a list screen for the terminal and the web. Policy (ADR 0040 note of 2026-12-23):
 // the budget guards against a large regression, it is no longer "measured plus 20 percent", and each raise needs an owner decision recorded in the PR.
+// On 2026-12-23 the JS budget was raised from 88 KB to 90 KB (owner decision). The owner decision marks dialog (ADR 0045, slice S4) adds about 2.05 KB gzip
+// (measured 88.60 KB); the dialog, the mark line, the scope label and the save path are the feature itself, and nothing was cut.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 
-export const JS_BUDGET_BYTES = 90112; // 88 KB
+export const JS_BUDGET_BYTES = 92160; // 90 KB
 export const CSS_BUDGET_BYTES = 6656; // 6.5 KB
 
 /** True when a file under dist/ is part of the shipped app (not the policy script, not a probe page). */
