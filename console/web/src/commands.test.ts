@@ -29,6 +29,7 @@ import {
   type SlashDeps,
   UNKNOWN_WEB_TEXT,
   COMPARE_MISSING_TEXT,
+  POLICY_ARGUMENT_TEXT,
 } from "./commands";
 import { NO_RETRY_TEXT, NO_SESSION_EXPORT_TEXT, QUIT_WEB_TEXT, SENT_STORED_TEXT, TOO_LONG_TO_RETRY, exportName } from "console-client-core";
 import { EXPORT_NAME } from "./download";
@@ -517,6 +518,7 @@ function slashFake(over: { running?: boolean; session?: boolean; models?: Model[
     openRun: () => calls.push("run"),
     openCompare: (arg) => calls.push(`compare ${arg}`),
     openFindings: () => calls.push("findings"),
+    openPolicy: () => calls.push("policy"),
     setTheme: (name) => calls.push(`theme ${name}`),
     tab: (arg) => calls.push(`tab ${arg}`),
     openTabs: () => calls.push("tabs"),
@@ -524,6 +526,13 @@ function slashFake(over: { running?: boolean; session?: boolean; models?: Model[
   };
   return { deps, calls, notes };
 }
+
+test("/policy with extra text is refused with its notice, and opens nothing", () => {
+  const fake = slashFake();
+  runSlash("policy", "now", fake.deps);
+  expect(fake.calls).toEqual([]);
+  expect(fake.notes).toEqual([POLICY_ARGUMENT_TEXT]);
+});
 
 test("runSlash maps each command to its action, the same as the buttons", () => {
   const cases: [string, string, string[]][] = [
@@ -537,6 +546,7 @@ test("runSlash maps each command to its action, the same as the buttons", () => 
     ["tools", "", ["tools"]],
     ["run", "", ["run"]],
     ["findings", "", ["findings"]],
+    ["policy", "", ["policy"]],
     ["compare", "", ["compare "]],
     ["compare", "a".repeat(32), [`compare ${"a".repeat(32)}`]],
     ["theme", "light", ["theme light"]],

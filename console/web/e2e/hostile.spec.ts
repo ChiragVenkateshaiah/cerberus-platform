@@ -519,3 +519,31 @@ test("hostile findings text stays text, and a title that says approved is not an
   expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
   await expect(dialog.getByRole("button", { name: /approve|reject/i })).toHaveCount(0);
 });
+
+// The policy dialog (card 21.20s, PR 2): a reason with an escape byte and markup breaks the schema, so the dialog shows
+// its fixed failed text and no row, and nothing runs.
+test("a hostile policy reason with an escape byte and markup shows the failed text, and nothing runs", async ({ page }) => {
+  const reason = `${ESC}[31m<img src=x onerror="window.__pwned=1">`;
+  await page.route(/\/api\/inv\/policy$/, (route) =>
+    answer(route, 200, {
+      ok: true,
+      scope: "cerberus",
+      live: false,
+      decisions: false,
+      limits: { calls_per_turn: 3, result_bytes: 16384, turn_result_tokens: 8000, calls_per_session: 12, arguments: 4, message_bytes: 4096 },
+      rows: [{ kind: "tool", name: "status", reads: "recorded data", allowed: true, reason }],
+    }),
+  );
+  await connect(page);
+  const draft = page.getByLabel("Message", { exact: true });
+  await draft.focus();
+  await draft.pressSequentially("/policy");
+  await draft.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Tool policy" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("The tool policy could not be read.");
+  await expect(dialog.getByRole("option")).toHaveCount(0);
+  await expect(dialog.locator("img")).toHaveCount(0);
+  await expect(dialog).not.toContainText("[31m");
+  expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
+});
