@@ -56,7 +56,8 @@ def test_version_valid_semver():
     assert v.parse_version("0.1.0-dev") == (0, 1, 0, "dev")
     assert v.parse_version("1.0.0") == (1, 0, 0, "")
     assert v.parse_version("12.34.56-rc.3") == (12, 34, 56, "rc.3")
-    assert v.read_version(REAL_ROOT) == "0.1.0-dev"
+    # The real VERSION moves at every release: it must parse, not equal one fixed string.
+    assert v.parse_version(v.read_version(REAL_ROOT))
 
 
 def test_version_matches_name_table(root):
