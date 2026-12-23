@@ -2,6 +2,8 @@ import {
   OPERATIONS,
   SCHEMAS,
   type CancelAccepted,
+  type DecisionAccepted,
+  type DecisionRequest,
   type Deleted,
   type AwsView,
   type ErrorBody,
@@ -17,6 +19,7 @@ import {
 import { ApiError, ConfigError, ERROR_CODES, type ErrorCode, InputError, NetworkError, ProtocolError } from "./errors";
 import { decodeFrame } from "./events";
 import { LIVE_NEEDS_CONFIRM_TEXT, liveReadPolicy } from "./live-policy";
+import { MARK_INVALID_TEXT } from "./mark-text";
 import { SseParser } from "./sse";
 import { violation } from "./validate";
 
@@ -88,6 +91,8 @@ export interface Api {
   deleteSession(sessionId: string, signal?: AbortSignal): Promise<Deleted>;
   /** One AWS view (ADR 0041 D3). Only status is live: it needs `confirm` true, and no request is sent without it. */
   aws(command: (typeof AWS_COMMANDS)[number], confirm?: boolean, signal?: AbortSignal): Promise<AwsView>;
+  /** Set, change or withdraw the owner mark of one item (ADR 0045 D4). A mark is a record only. The body is checked first. */
+  createDecision(body: DecisionRequest, signal?: AbortSignal): Promise<DecisionAccepted>;
 }
 
 function checkToken(token: unknown): string {
@@ -322,6 +327,16 @@ export function createApi(options: ClientOptions): Api {
       if (confirm && !policy.needsConfirm) throw new InputError("Only status takes confirm.");
       const query = confirm ? "?confirm=1" : "";
       return json<AwsView>({ method: "GET", route: "awsView", command, query }, 200, "AwsView", signal);
+    },
+
+    async createDecision(body, signal) {
+      if (violation(SCHEMAS.DecisionRequest, body) !== null) throw new InputError(MARK_INVALID_TEXT);
+      return json<DecisionAccepted>(
+        { method: "POST", route: "createDecision", body },
+        200,
+        "DecisionAccepted",
+        signal,
+      );
     },
 
     async streamEvents(sessionId, handlers, options = {}) {

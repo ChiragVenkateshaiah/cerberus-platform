@@ -63,3 +63,7 @@ export { CHIP_ID_CHARS, completeRef, LINE_CHARS, MAX_REF_ROWS, MAX_REFS, parseRe
 export { expandSpec, expandTemplate, findTemplate, menuEntries, NO_SUCH_TEMPLATE_TEXT, TEMPLATE_SPECS, templateRows, type ExpandResult, type MenuEntry, type TemplateRow, type TemplateSpec } from "./templates";
 export { FINDINGS_EMPTY_TEXT, FINDINGS_FAILED_TEXT, FINDINGS_HEADER, FINDINGS_LOADING_TEXT, findingDetail, findingLine, findingText, skippedText, truncatedText } from "./findings";
 export { LIVE_CONFIRM_TEXT, LIVE_NEEDS_CONFIRM_TEXT, LIVE_READ_POLICY, LIVE_TITLE, liveReadPolicy, type AwsCommand, type LiveReadChoice, type LiveReadRow } from "./live-policy";
+export { MARK_APPROVE_LABEL, MARK_CHANGED_TEXT, MARK_DIALOG_TITLE, MARK_ERROR_TEXT, MARK_FALLBACK_TEXT, MARK_FIXED_LINE, MARK_IGNORED_TEXT, MARK_INVALID_TEXT, MARK_NO_HASH_TEXT, MARK_NO_LABEL, MARK_NOTE_LABEL, MARK_NOTE_MAX, MARK_REJECT_LABEL, MARK_SAVED_TEXT, MARK_WITHDRAW_LABEL, markDisplay, markScopeLabel } from "./mark-text";
+export type { MarkErrorCode } from "./mark-text";
+export { checkNote, markChoices, markFailureText, markLine, markRequest, markState, marksEnabled, marksIgnored } from "./marks";
+export type { MarkChoice, MarkState } from "./marks";

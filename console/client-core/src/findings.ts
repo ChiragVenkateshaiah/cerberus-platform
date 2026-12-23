@@ -3,6 +3,7 @@
 // 2026-12-22 that no approve or reject action exists yet. The text is cleaned, and a line holds no newline.
 // No UI code lives here.
 import type { FindingItem } from "./api-schema.gen";
+import { markLine } from "./marks";
 import { clean } from "./sanitize";
 
 export const FINDINGS_HEADER = "Findings and reviews: recorded status, read only.";
@@ -31,7 +32,7 @@ export function findingLine(item: FindingItem): string {
   );
 }
 
-/** The detail of one item: the row, the id, one line per number, then the note. Each entry is one cleaned line. */
+/** The detail of one item: the row, the id, one line per number, then the note, then the owner mark when one stands. Each entry is one cleaned line. */
 export function findingDetail(item: FindingItem): string[] {
   const lines = [findingLine(item), `id: ${oneLine(item.id)}`];
   if (item.numbers.length === 0) lines.push(`numbers: ${NOT_RECORDED}`);
@@ -39,6 +40,8 @@ export function findingDetail(item: FindingItem): string[] {
   const note = clean(item.note);
   if (note === "") lines.push(`note: ${NOT_RECORDED}`);
   else for (const [index, part] of note.split("\n").entries()) lines.push(index === 0 ? `note: ${part}` : part);
+  const mark = markLine(item);
+  if (mark !== null) lines.push(`mark: ${mark}`);
   return lines;
 }
 
