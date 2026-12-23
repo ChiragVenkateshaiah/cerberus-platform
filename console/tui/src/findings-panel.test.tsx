@@ -34,6 +34,10 @@ const LIST = (items: FindingItem[], extra: Partial<FindingsList> = {}): Findings
   total: items.length,
   truncated: false,
   skipped: 0,
+  decisions: false,
+  scope: "cerberus",
+  marks_ignored: false,
+  marks_ignored_lines: 0,
   ...extra,
 });
 const THREE = [item("a"), item("b"), item("c")];

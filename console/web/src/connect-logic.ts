@@ -32,6 +32,13 @@ const CODE_TEXT: Record<ErrorCode, string> = {
   too_large: "The request is too large.",
   media_type: "The request type was refused.",
   unavailable: "The server is not available right now.",
+  item_unknown: "That item is not in the list.",
+  item_changed: "The item changed. Reload the list.",
+  note_refused: "The note is over 200 characters or has control characters.",
+  marks_busy: "A mark is being written.",
+  log_unusable: "The decision log is not usable. Move the file and restart.",
+  log_full: "The decision log is full. Move the file and restart.",
+  rate_limited: "Too many marks. Wait a minute.",
   unexpected: "The server sent an unexpected reply.",
   unknown: "The server sent an unknown error.",
 };

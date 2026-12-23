@@ -17,6 +17,7 @@ The token is read from a file on the owner's machine (ADR 0039 D3). A client doe
 | Method | Path | Operation | Summary | Responses |
 | --- | --- | --- | --- | --- |
 | GET | `/api/inv/aws/{command}` | `awsView` | One AWS view. Shown to the owner only; never stored, never sent to a model. | 200, 400, 401, 403, 404 |
+| POST | `/api/inv/decisions` | `createDecision` | Set or withdraw the owner mark of one finding row (ADR 0045). Adds one line to the local decisions log. Served only with --decisions; otherwise the route is not found. | 200, 400, 401, 403, 404, 409, 413, 415, 422, 429 |
 | GET | `/api/inv/findings` | `listFindings` | The findings and reviews list: triage answers of the frozen sample and the run reviews of the recorded runs. Read only; no model call; no query. | 200, 400, 401, 403 |
 | GET | `/api/inv/models` | `listModels` | The offered models. | 200, 400, 401, 403 |
 | GET | `/api/inv/sessions` | `listSessions` | Stored sessions, newest first. A bounded page; text is not included. | 200, 400, 401, 403 |
@@ -44,6 +45,25 @@ Responses:
 - 401: No valid token.
 - 403: Foreign Origin.
 - 404: Unknown command.
+
+## `createDecision`
+
+`POST /api/inv/decisions`
+
+Request body: `DecisionRequest` (JSON).
+
+Responses:
+
+- 200: The mark as stored.
+- 400: Refused.
+- 401: No valid token.
+- 403: Foreign Origin.
+- 404: No such row in the list.
+- 409: The row changed, the log is not usable or full, or a mark is being written.
+- 413: Too large.
+- 415: Not application/json.
+- 422: The note is over 200 characters or has a control character.
+- 429: Too many marks in one minute.
 
 ## `listFindings`
 
@@ -284,6 +304,27 @@ Sent before each model call. The count is an estimate (ADR 0039 D4), not a bille
 | `turn` | integer | yes |  |
 | `type` | `"context"` | yes |  |
 
+### `DecisionAccepted`
+
+The mark as stored. `unchanged` is true when the same mark was already the last line.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `ok` | `true` | yes |  |
+| `owner_mark` | `OwnerMark` | yes |  |
+| `unchanged` | boolean | yes |  |
+
+### `DecisionRequest`
+
+One owner mark. A withdraw is `withdrawn`; an empty note is allowed. The note is checked by the app (over 200 characters or a control character is refused with 422).
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `item_id` | string, matches `^(triage\|review):[A-Za-z0-9][A-Za-z0-9._-]{0,63}$` | yes | A row id of the list. |
+| `item_sha256` | string, matches `^[0-9a-f]{64}$` | yes | The hash of the row the owner saw (`changed`). |
+| `mark` | `"approved"` or `"rejected"` or `"withdrawn"` | yes |  |
+| `note` | string | no | Plain text, at most 200 characters. |
+
 ### `Deleted`
 
 | Field | Type | Required | Description |
@@ -317,7 +358,7 @@ One evidence ref of a user message: its label and the line the server built (21.
 
 ### `FindingItem`
 
-One row of the findings and reviews list. Status is mapped from the record (never a file field); `approved` is not a status in this slice (no approval record exists yet).
+One row of the findings and reviews list. Status is mapped from the record (never a file field). A mark is the separate `owner_mark` field (ADR 0045); it never sets the status.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -327,6 +368,7 @@ One row of the findings and reviews list. Status is mapped from the record (neve
 | `kind` | `"triage"` or `"review"` | yes |  |
 | `note` | string, at most 200 characters | yes | Cleaned and cut. |
 | `numbers` | array of `FindingNumber` | yes | At most 5 numbers. |
+| `owner_mark` | `OwnerMark` | no | Only with --decisions and a valid log. Absent otherwise. |
 | `status` | `"answered"` or `"stopped"` or `"no_finding"` or `"finding"` or `"reviewed"` | yes |  |
 | `subject` | string, matches `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$` | yes | A window or a run id. |
 | `title` | string, at most 60 characters | yes | A fixed template. |
@@ -342,12 +384,16 @@ One number of a row, kept only when its cite resolves in the stored result.
 
 ### `FindingsList`
 
-The findings and reviews list. `skipped` counts the files left out (a link, an oversize, a bad name, a damaged file); `truncated` is true when `total` is more than the items shown.
+The findings and reviews list. `skipped` counts the files left out (a link, an oversize, a bad name, a damaged file); `truncated` is true when `total` is more than the items shown. `decisions` is true with --decisions; `marks_ignored` is true when the decisions log is not valid (no `owner_mark` is shown then). `scope` is the console scope (ADR 0045 D5).
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `decisions` | boolean | yes | True when the decision marks are on (--decisions). |
 | `items` | array of `FindingItem` | yes | At most 100 items. |
+| `marks_ignored` | boolean | yes | True when the decisions log is not valid. |
+| `marks_ignored_lines` | integer | yes | Lines counted in an invalid log; 0 otherwise. |
 | `ok` | `true` | yes |  |
+| `scope` | `"cerberus"` or `"generic"` | yes |  |
 | `skipped` | integer | yes |  |
 | `total` | integer | yes |  |
 | `truncated` | boolean | yes |  |
@@ -436,6 +482,17 @@ One page of a stored session. Text is masked; `items` is set in `document()`.
 | --- | --- | --- | --- |
 | `models` | array of `Model` | yes |  |
 | `ok` | `true` | yes |  |
+
+### `OwnerMark`
+
+The owner's mark on one row (ADR 0045). A separate field: the status is never changed.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `at` | string | yes | The time of the mark line, UTC. Empty when there is none. |
+| `mark` | `"approved"` or `"rejected"` or `"withdrawn"` or `"none"` | yes |  |
+| `note` | string, at most 200 characters | yes | The stored note, cleaned. Empty when none. |
+| `state` | `"current"` or `"changed"` or `"none"` | yes | `changed` when the row differs from the marked row. `none` for no mark. |
 
 ### `RunStep`
 

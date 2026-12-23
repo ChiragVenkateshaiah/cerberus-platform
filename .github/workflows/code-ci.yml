@@ -310,7 +310,7 @@ jobs:
       - name: pytest app server
         env:
           CERBERUS_REQUIRE_APP: "1"
-        run: cd console && python -m pytest -q tests/test_app_server.py tests/test_app_live.py tests/test_app_closure.py tests/test_hostile_fixture.py
+        run: cd console && python -m pytest -q tests/test_app_server.py tests/test_app_live.py tests/test_app_closure.py tests/test_hostile_fixture.py tests/test_decisions.py
 
   # 21.10c and 21.10d (ADR 0038 D5 and D7): build the console image, run it and test it with
   # console/docker_smoke.sh, then scan it. No push, no registry login, no secrets, no AWS.

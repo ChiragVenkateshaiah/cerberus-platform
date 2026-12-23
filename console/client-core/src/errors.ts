@@ -16,6 +16,13 @@ export const ERROR_CODES = [
   "too_large",
   "media_type",
   "unavailable",
+  "item_unknown",
+  "item_changed",
+  "note_refused",
+  "marks_busy",
+  "log_unusable",
+  "log_full",
+  "rate_limited",
   "unexpected",
   "unknown",
 ] as const;

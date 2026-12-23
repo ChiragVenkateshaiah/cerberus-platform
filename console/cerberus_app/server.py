@@ -369,6 +369,10 @@ def _container_refusal(args: argparse.Namespace, env) -> str | None:
         return f"the port is fixed at {DEFAULT_PORT} in container mode."
     if args.live:
         return "live mode is not allowed in container mode."
+    if args.decisions:
+        return "decision marks are not allowed in container mode."
+    if getattr(args, "scope", "cerberus") == "generic":
+        return "the generic scope is not allowed in container mode."
     if args.investigator:
         return "the investigator is not allowed in container mode."
     if any(name.startswith(REFUSED_AWS_PREFIX) for name in env):
@@ -407,6 +411,19 @@ def main(argv: list[str], environ=None) -> int:
         action="store_true",
         help="add the token-checked /api/inv routes (fake model only; synthetic text only)",
     )
+    parser.add_argument(
+        "--decisions",
+        action="store_true",
+        help="add the owner decision marks to the investigator (local only; needs --investigator)",
+    )
+    # The names of cerberus_investigator.scope.SCOPES. Literal here, so the package is not
+    # imported without --investigator; a test holds the two equal.
+    parser.add_argument(
+        "--scope",
+        choices=("cerberus", "generic"),
+        default="cerberus",
+        help="the console scope; generic is local only (default cerberus)",
+    )
     args = parser.parse_args(argv)
     container = args.container
     bind = CONTAINER_HOST if container else HOST
@@ -419,6 +436,12 @@ def main(argv: list[str], environ=None) -> int:
         if refusal:
             print(f"Refused: {refusal}", file=sys.stderr)
             return 2
+    if args.decisions and not args.investigator:
+        print("Refused: --decisions needs --investigator.", file=sys.stderr)
+        return 2
+    if args.decisions and args.scope == "generic":
+        print("Refused: decision marks need the cerberus scope.", file=sys.stderr)
+        return 2
     try:
         port = DEFAULT_PORT if args.port is None else int(args.port)
     except ValueError:
@@ -466,7 +489,7 @@ def main(argv: list[str], environ=None) -> int:
                 sock = _bind(bind, port)
                 from cerberus_investigator.app import build
 
-                investigator = build(live=reader)
+                investigator = build(live=reader, decisions=args.decisions, scope=args.scope)
             except AlreadyRunning:  # S2: the token file of the running server is not replaced
                 sock.close()
                 print(
@@ -500,6 +523,8 @@ def main(argv: list[str], environ=None) -> int:
     access = "read only"
     if investigator is not None:
         access = "investigator routes on, fake model, synthetic text only; token: make inv-token"
+        if args.decisions:
+            access += "; decision marks on"
     print(f"http://{HOST}:{port}/  ({mode}, {access}; Ctrl-C to stop)", flush=True)
     options = {
         "log_level": "warning",

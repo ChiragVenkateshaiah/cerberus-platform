@@ -5,7 +5,17 @@ import { createFindingsRead, type FindingsShown, pageTarget, PAGE_ROWS } from ".
 
 // The findings dialog logic (card 21.20r, web slice): the stale reply drop and the page step clamp.
 
-const LIST: FindingsList = { ok: true, items: [], total: 0, truncated: false, skipped: 0 };
+const LIST: FindingsList = {
+  ok: true,
+  items: [],
+  total: 0,
+  truncated: false,
+  skipped: 0,
+  decisions: false,
+  scope: "cerberus",
+  marks_ignored: false,
+  marks_ignored_lines: 0,
+};
 
 /** A load that waits for the test to resolve it. */
 function deferred(): { load: () => Promise<FindingsOutcome>; resolve: (outcome: FindingsOutcome) => void } {

@@ -15,6 +15,8 @@ import logging
 import re
 import threading
 import time
+from collections import deque
+from datetime import UTC, datetime
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -23,7 +25,8 @@ from cerberus_app import live as live_mode
 from cerberus_console import api as console_api
 from cerberus_console import config, sanitize
 from cerberus_console.sources import Sources
-from cerberus_investigator import context, findings, loop, refs, schema
+from cerberus_investigator import context, decisions, findings, loop, refs, schema
+from cerberus_investigator import scope as investigator_scope
 from cerberus_investigator import store as session_files
 from cerberus_investigator.adapter import FakeAdapter
 from cerberus_investigator.prompt import PROMPT_SHA256
@@ -48,6 +51,8 @@ HISTORY_TEXT_CHARS = 2048
 _HISTORY_TYPES = ("user", "model_call", "assistant", "tool_result", "turn_done", "turn_failed")
 _ID = "([0-9a-f]{32})"
 AWS_NO_LIVE = "Live status is off. Start the app with --live to read it."
+MARK_WINDOW_SECONDS = 60.0  # the rate cap of marks: MARK_LIMIT requests in this window (ADR 0045)
+MARK_LIMIT = 30
 
 _ROUTES = (
     (re.compile(r"/api/inv/models"), "GET", "_models"),
@@ -62,6 +67,7 @@ _ROUTES = (
     (re.compile(rf"/api/inv/sessions/{_ID}/delete"), "POST", "_delete"),
     (re.compile(r"/api/inv/aws/(status|runs|cost)"), "GET", "_aws"),
     (re.compile(r"/api/inv/findings"), "GET", "_findings"),
+    (re.compile(r"/api/inv/decisions"), "POST", "_decide"),
 )
 
 _TEXT = "That request is not allowed."
@@ -78,6 +84,14 @@ _ERRORS = {
     "too_large": (413, "The request is too large."),
     "media_type": (415, "Send application/json."),
     "unavailable": (503, "Not available right now."),
+    # The decision marks (ADR 0045). Fixed texts: no path, no file content.
+    "item_unknown": (404, "That item is not in the list."),
+    "item_changed": (409, "The item changed. Reload the list."),
+    "note_refused": (422, "The note is over 200 characters or has control characters."),
+    "marks_busy": (409, "A mark is being written."),
+    "log_unusable": (409, "The decision log is not usable. Move the file and restart."),
+    "log_full": (409, "The decision log is full. Move the file and restart."),
+    "rate_limited": (429, "Too many marks. Wait a minute."),
 }
 
 
@@ -378,6 +392,10 @@ class Investigator:
         stream_idle: float = STREAM_IDLE_SECONDS,
         body_seconds: float = BODY_SECONDS,
         live=None,
+        decisions_dir: Path | None = None,
+        scope: str = investigator_scope.DEFAULT,
+        clock=time.monotonic,
+        wall=lambda: datetime.now(UTC),
     ):
         if len(token) < 32:
             raise ValueError("token too short")
@@ -388,6 +406,13 @@ class Investigator:
         self.stream_idle = stream_idle
         self.body_seconds = body_seconds
         self.live = live  # the `Live` reader of --live (ADR 0041 D3), or None
+        # The state folder of the decision marks, or None when they are off (ADR 0045 D1).
+        self.decisions_dir = decisions_dir
+        self.scope = investigator_scope.parse(scope)
+        self._clock = clock  # the rate cap of marks (injected in tests)
+        self._wall = wall  # the time of a mark line, UTC (injected in tests)
+        self._decision_lock = threading.Lock()  # one mark written at a time; a second is 409
+        self._mark_times: deque[float] = deque()
         self._lock = threading.Lock()
         self._sessions: dict[str, _Session] = {}
         # One turn in flight on the whole server (S4), for an adapter with `serial` set (a real
@@ -417,6 +442,8 @@ class Investigator:
                 match = pattern.fullmatch(scope["path"])
                 if match is None:
                     continue
+                if name == "_decide" and self.decisions_dir is None:  # off: no such route
+                    continue
                 if scope["method"] == method:
                     await getattr(self, name)(scope, receive, tracked, *match.groups())
                     return
@@ -437,7 +464,7 @@ class Investigator:
                 status, text = _ERRORS["unavailable"]
                 await _send_json(send, status, {"ok": False, "error": "unavailable", "text": text})
 
-    async def _body(self, scope, receive, shape):
+    async def _body(self, scope, receive, shape, limit: int = schema.MAX_BODY_BYTES):
         kinds = _header(scope, b"content-type")
         parts = [p.strip().lower() for p in kinds[0].split(";")] if len(kinds) == 1 else [""]
         if parts[0] != "application/json" or parts[1:] not in ([], ["charset=utf-8"]):
@@ -447,7 +474,7 @@ class Investigator:
         for declared in _header(scope, b"content-length"):
             if not (declared.isascii() and declared.isdigit()):
                 raise Refuse("refused")
-            if int(declared) > schema.MAX_BODY_BYTES:
+            if int(declared) > limit:
                 raise Refuse("too_large")
         raw = bytearray()
         try:
@@ -457,7 +484,7 @@ class Investigator:
                     if message["type"] != "http.request":
                         raise _Gone
                     raw += message.get("body", b"")
-                    if len(raw) > schema.MAX_BODY_BYTES:
+                    if len(raw) > limit:
                         raise Refuse("too_large")
                     if not message.get("more_body", False):
                         break
@@ -754,7 +781,84 @@ class Investigator:
         """The findings and reviews list (approval queue, slice 1): read only, no model call."""
         _ints(scope, {})  # no query for this list
         result = await asyncio.to_thread(findings.collect)
+        if self.decisions_dir is None:
+            result.update(decisions=False, marks_ignored=False, marks_ignored_lines=0)
+        else:
+            marks = await asyncio.to_thread(decisions.read, self.decisions_dir)
+            decisions.annotate(result, marks)
+            result["decisions"] = True
+        result["scope"] = self.scope
         await _send_json(send, 200, {"ok": True, **result})
+
+    async def _decide(self, scope, receive, send):
+        """ADR 0045: one owner mark. One line in the decisions log, or none when unchanged."""
+        body = await self._body(
+            scope, receive, schema.DecisionRequest, limit=schema.DECISION_BODY_BYTES
+        )
+        # The rate cap: every request that passed the body check counts; 30 in 60 s is the limit.
+        # Only this loop thread touches the times, so no lock is needed here.
+        now = self._clock()
+        while self._mark_times and now - self._mark_times[0] > MARK_WINDOW_SECONDS:
+            self._mark_times.popleft()
+        limited = len(self._mark_times) >= MARK_LIMIT
+        self._mark_times.append(now)
+        if limited:
+            raise Refuse("rate_limited")
+        if not self._decision_lock.acquire(blocking=False):
+            raise Refuse("marks_busy")
+        # The worker releases the lock when it ends, so a cancelled request does not free it while
+        # the thread still writes. The thread is started at once here: a not-yet-run coroutine
+        # (asyncio.to_thread) could be cancelled before its thread starts, and then nothing would
+        # release the lock. If the thread cannot start, release the lock here.
+        try:
+            work = asyncio.get_running_loop().run_in_executor(None, self._mark_locked, body)
+        except BaseException:
+            self._decision_lock.release()
+            raise
+        result = await work
+        await _send_json(send, 200, result)
+
+    def _mark_locked(self, body: schema.DecisionRequest) -> dict:
+        """The thread of `_decide`: one mark, then the mark lock is released, even on an error."""
+        try:
+            return self._mark(body)
+        finally:
+            self._decision_lock.release()
+
+    def _mark(self, body: schema.DecisionRequest) -> dict:
+        """The checks of one mark, in order, then the write. Call with the mark lock held.
+
+        A refusal writes nothing. An unchanged mark (the same mark, hash and note as the last line;
+        or a withdraw with no mark) writes nothing and answers `unchanged`.
+        """
+        listed = findings.collect()
+        row = next((i for i in listed["items"] if i["id"] == body.item_id), None)
+        if row is None:
+            raise Refuse("item_unknown")
+        item_sha = decisions.item_hash(row)
+        if body.item_sha256 != item_sha:
+            raise Refuse("item_changed")
+        note = decisions.clean_note(body.note)
+        if note is None:
+            raise Refuse("note_refused")
+        marks = decisions.read(self.decisions_dir)
+        if not marks.valid:
+            raise Refuse("log_unusable")
+        last = marks.latest.get(body.item_id)
+        if body.mark == "withdrawn":
+            unchanged = last is None or last["mark"] == "withdrawn"
+        else:
+            same = (last["mark"], last["item_sha256"], last["note"]) if last else None
+            unchanged = same == (body.mark, item_sha, note)
+        if unchanged:
+            return {"ok": True, "unchanged": True, "owner_mark": decisions.state_of(row, last)}
+        try:
+            line = decisions.append(
+                self.decisions_dir, marks, body.item_id, item_sha, body.mark, note, self._wall()
+            )
+        except decisions.DecisionError as exc:
+            raise Refuse("log_full" if exc.reason == "full" else "log_unusable") from None
+        return {"ok": True, "unchanged": False, "owner_mark": decisions.state_of(row, line)}
 
     async def _aws(self, scope, receive, send, command):
         """ADR 0041 D3: the AWS views for the owner. Shown only; never stored or sent to a model."""
@@ -790,18 +894,31 @@ class Investigator:
         await _send_json(send, 200, view)
 
 
-def build(state_dir: Path | None = None, *, live=None) -> Investigator:
+def build(
+    state_dir: Path | None = None,
+    *,
+    live=None,
+    decisions: bool = False,
+    scope: str = "cerberus",
+) -> Investigator:
     """Start-up: the state lock, private folders, expired sessions deleted, a new token.
 
     The lock comes first (S2): a second server on the same folder raises AlreadyRunning before it
     purges a session or replaces the token. Fake model only.
 
     `live` is the `Live` reader of --live, or None. It serves only the AWS status view.
+    `decisions` turns on the owner decision marks in the same folder (ADR 0045); off by default.
     """
     state_dir = state_dir or Path.home() / ".cerberus"
     lock = hold_lock(state_dir)
     store = Store(state_dir)
     store.purge()
-    inv = Investigator(write_token(state_dir), store, live=live)
+    inv = Investigator(
+        write_token(state_dir),
+        store,
+        live=live,
+        decisions_dir=state_dir if decisions else None,
+        scope=scope,
+    )
     inv.state_lock = lock
     return inv

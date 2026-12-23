@@ -30,7 +30,7 @@ test("the event names are the seven the OpenAPI file lists", () => {
   expect([...EVENT_TYPES].sort()).toEqual(["compaction", "context", "tool_call", "tool_result", "turn_done", "turn_failed", "turn_started"]);
 });
 
-test("the operation table has the eleven routes, each with its method", () => {
+test("the operation table has the twelve routes, each with its method", () => {
   expect(OPERATIONS).toEqual({
     getRun: { method: "GET", path: "/api/inv/sessions/{session_id}/run" },
     listFindings: { method: "GET", path: "/api/inv/findings" },
@@ -43,6 +43,7 @@ test("the operation table has the eleven routes, each with its method", () => {
     getHistory: { method: "GET", path: "/api/inv/sessions/{session_id}/history" },
     cancelTurn: { method: "POST", path: "/api/inv/sessions/{session_id}/cancel" },
     deleteSession: { method: "POST", path: "/api/inv/sessions/{session_id}/delete" },
+    createDecision: { method: "POST", path: "/api/inv/decisions" },
   });
 });
 
