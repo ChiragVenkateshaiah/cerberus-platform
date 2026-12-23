@@ -1,0 +1,40 @@
+FAKE MODEL - synthetic text only
+> 1 What is in the l
+                                                                            │ CONTEXT
+estimate: 1969 of 12000 input tokens                                        │ tokens: 2114 of 12000 tokens (estimate) [
+                                                                            │ ##--------] 18%
+│ tool review ok, seen in 1 ms                                              │ model calls: 3 of 12
+│ arguments: id=latest                                                      │ model cost: none (fake model)
+│ result: {                                                                 │ session id:
+│   "evidence": [],                                                         │ 9e56fb433aa7963e1790b16a25299559
+│   "execution": "demo-100m-20261108T135119Z",                              │
+│   "findings": [],                                                         │
+│   "scale_class": "100m"                                                   │
+│ }                                                                         │
+│                                                                          █│
+                                                                           █│
+estimate: 2114 of 12000 input tokens                                       █│
+                                                                           █│
+This is a scripted reply from the fake model. No model was called and      █│
+nothing was analysed. The tool results above come from the recorded run    █│
+data.                                                                      █│
+                                                                           █│
+Findings and reviews: recorded status, read only.
+scope: cerberus
+> triage  status: finding  finding: yes  cited: 1 of 1  subject: w01  Triage answer
+  triage  status: no_finding  finding: no  cited: 0 of 0  subject: w02  Triage answer
+  triage  status: finding  finding: yes  cited: 2 of 2  subject: w03  Triage answer
+  triage  status: stopped  finding: not recorded  cited: not recorded  subject: w04  Triage answer
+  triage  status: finding  finding: yes  cited: 1 of 1  subject: w05  Triage answer
+  triage  status: finding  finding: yes  cited: 1 of 1  subject: w06  Triage answer
+  triage  status: finding  finding: yes  cited: 1 of 2  subject: w07  Triage answer
+  triage  status: finding  finding: yes  cited: 1 of 1  subject: w08  Triage answer
+  review  status: reviewed  finding: no  cited: not recorded  subject: demo-100m-20261108T135119Z  Run review
+  review  status: reviewed  finding: yes  cited: not recorded  subject: demo-7-8-take1-20261006T075445  Run review
+Mark saved.
+│ > |
+│ Enter sends. Escape cancels a running turn. Ctrl+C clears or quits.
+Cerberus 0.1.0-dev Acheron (alpha)
+status: done | model: Fake model (scripted, no cost) | eval_status: not-a-model | 2114 of 12000 tokens (estimate) [##---
+-----] 18% | model calls 3 of 12 | model cost: none (fake model)
+error: none

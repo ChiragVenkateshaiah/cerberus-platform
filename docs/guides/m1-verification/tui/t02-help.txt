@@ -1,0 +1,40 @@
+FAKE MODEL - synthetic text only
+> 1 What is in the l
+estimate: 1155 of 12000 input tokens                                        │ CONTEXT
+                                                                            │ tokens: 2114 of 12000 tokens (estimate) [
+│ tool runs ok, seen in 3 ms                                                │ ##--------] 18%
+                                                                            │ model calls: 3 of 12
+estimate: 1969 of 12000 input tokens                                       █│ model cost: none (fake model)
+                                                                           █│ session id:
+│ tool review ok, seen in 1 ms                                             █│ 9e56fb433aa7963e1790b16a25299559
+                                                                           █│
+estimate: 2114 of 12000 input tokens                                       █│
+                                                                           █│
+This is a scripted reply from the fake model. No model was called and      █│
+nothing was analysed. The tool results above come from the recorded run    █│
+data.                                                                      █│
+                                                                           █│
+┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ Help                                                                                                                 │
+│ Enter sends. Escape cancels a running turn. Ctrl+C clears the draft or quits.                                        │
+│ Type / and press Enter to open the command menu.                                                                     │
+│ /model <name>  choose the model for the next turn                                                                    │
+│ /sessions  open a stored session                                                                                     │
+│ /new  start a new session                                                                                            │
+│ /delete  delete this session                                                                                         │
+│ /cancel  cancel the running turn                                                                                     │
+│ /help  show the keys and the commands                                                                                │
+│ /quit  quit the terminal client                                                                                      │
+│ /status  live AWS status, asks first                                                                                 │
+│ /runs  recorded AWS runs                                                                                             │
+│ /cost  recorded AWS cost                                                                                             │
+│ /tools  open or fold every tool block                                                                                │
+│ /export  save this ...                                                                                               │
+│ Tab moves. Enter presses. Escape closes.                                                                             │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+│ > |
+│ Enter sends. Escape cancels a running turn. Ctrl+C clears or quits.
+Cerberus 0.1.0-dev Acheron (alpha)
+status: done | model: Fake model (scripted, no cost) | eval_status: not-a-model | 2114 of 12000 tokens (estimate) [##---
+-----] 18% | model calls 3 of 12 | model cost: none (fake model)
+error: none
