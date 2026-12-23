@@ -1,9 +1,9 @@
 // The terminal screen. It owns the draft and the keys. It sends turns through the session
 // controller, which the caller passes in, so a test can use a fake one.
-import { createEffect, createMemo, createSignal, Match, on, Show, Switch, type Accessor } from "solid-js";
+import { createEffect, createMemo, createSignal, Match, on, onCleanup, Show, Switch, type Accessor } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, expandTemplate, findTemplate, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, refAtCaret, refRows, slashArgument, templateRows, toolHeader, toolPairs, type Api, type CompareResult, type KeyAction, type Keymap, type RunView, type SessionSummary, type TabSet, type TimelineEntry } from "console-client-core";
+import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, expandTemplate, findTemplate, LEADER_IDLE, LEADER_TIMEOUT_MS, leaderStep, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, refAtCaret, refRows, slashArgument, templateRows, toolHeader, toolPairs, type Api, type Chord, type CompareResult, type KeyAction, type Keymap, type LeaderState, type RunView, type SessionSummary, type TabSet, type TimelineEntry } from "console-client-core";
 import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { RefMenu } from "./ref-menu";
@@ -15,6 +15,7 @@ import { ComparePanel } from "./compare-panel";
 import { FindingsPanel, type FindingsShown } from "./findings-panel";
 import { PolicyPanel, type PolicyShown } from "./policy-panel";
 import { TabsBar, tabRow } from "./tabs-bar";
+import { LeaderHint } from "./leader-hint";
 import type { ConsoleSession, ConsoleStore } from "./session";
 import {
   AWS_BUSY_TEXT,
@@ -71,6 +72,8 @@ export interface AppProps {
   onQuit: () => void;
   /** The key chords of the actions (card 21.20i). The defaults when the caller passes none. */
   keys?: Keymap;
+  /** The chord that arms the leader key (card 21.20t). Ctrl+L when the caller passes none. */
+  leader?: Chord;
   /** The focus stack of the screen. The app makes its own when the caller passes none. */
   focus?: FocusStack;
   /** The --last option: open the newest session once, at start (card 21.20a). */
@@ -112,6 +115,17 @@ export function App(props: AppProps) {
   const [historyPending, setHistoryPending] = createSignal(false);
   // The tab that the close dialog asks about (card 21.20k).
   const [closing, setClosing] = createSignal<number | null>(null);
+  // The leader key (card 21.20t). Armed after the leader chord; the hint shows while it is armed. The timer ends an
+  // armed leader after LEADER_TIMEOUT_MS. Each change clears the timer, and the timer ends with the screen.
+  const [leader, setLeader] = createSignal<LeaderState>(LEADER_IDLE);
+  let leaderTimer: ReturnType<typeof setTimeout> | undefined;
+  function setLeaderState(next: LeaderState): void {
+    clearTimeout(leaderTimer);
+    leaderTimer = undefined;
+    setLeader(next);
+    if (next.armedAt !== null) leaderTimer = setTimeout(() => setLeader(LEADER_IDLE), LEADER_TIMEOUT_MS);
+  }
+  onCleanup(() => clearTimeout(leaderTimer));
   let scroller: ScrollBoxRenderable | undefined;
   const dimensions = useTerminalDimensions();
   const wide = () => dimensions().width >= WIDE_COLUMNS;
@@ -524,10 +538,21 @@ export function App(props: AppProps) {
     // While a dialog or list is open, the composer gets no keys (ADR 0041 D5). The layer on top gets them.
     if (focus.isOpen()) return;
     if (key.ctrl && key.name === "c") {
+      setLeaderState(LEADER_IDLE);
       if (draft() !== "") clearDraft();
       else props.onQuit();
       return;
     }
+    // The leader key (card 21.20t). It arms only here, so no dialog, panel or list is open. Armed, the next key
+    // runs its action or cancels, and is never typed. Escape only closes the hint: it does not cancel a turn.
+    const before = leader();
+    const step = leaderStep(before, { key: key.name, ctrl: key.ctrl, alt: key.meta, shift: key.shift }, Date.now(), props.leader ?? DEFAULT_LEADER);
+    if (step.state !== before) setLeaderState(step.state);
+    if (step.action !== null) {
+      runAction(step.action);
+      return;
+    }
+    if (step.swallowed) return;
     // The `@` menu takes its keys before Escape cancels a turn, so the first Escape only closes the menu.
     if (!key.ctrl && !key.meta && refKey(key.name)) return;
     if (key.name === "return" || key.name === "kpenter") {
@@ -744,6 +769,9 @@ export function App(props: AppProps) {
             loading={refLoading()}
             noSessions={props.store.state.sessions.length === 0}
           />
+        </Show>
+        <Show when={leader().armedAt !== null}>
+          <LeaderHint />
         </Show>
         <Composer draft={draft()} cursor={cursor()} columns={dimensions().width} />
         <Footer state={props.store.state} />

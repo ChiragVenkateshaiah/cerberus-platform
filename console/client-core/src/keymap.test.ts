@@ -1,6 +1,6 @@
 // The keymap of the console clients (card 21.20i). Bad, hostile and oversized settings give the defaults per action.
 import { expect, test } from "bun:test";
-import { DEFAULT_KEYMAP, KEY_ACTIONS, MAX_CHORD_CHARS, chordId, chordText, keymapLines, keymapSummary, matchAction, parseChord, parseKeymap, type Keymap } from "./keymap";
+import { DEFAULT_KEYMAP, DEFAULT_LEADER, KEY_ACTION_TEXT, KEY_ACTIONS, LEADER_IDLE, LEADER_KEYS, LEADER_TIMEOUT_MS, MAX_CHORD_CHARS, chordId, chordText, keymapLines, keymapSummary, leaderLines, leaderStep, matchAction, parseChord, parseKeymap, parseLeader, type Keymap } from "./keymap";
 import { MAX_CONFIG_BYTES, parseConsoleConfig } from "./console-config";
 
 const ctrlK = { key: "k", ctrl: true, alt: false };
@@ -216,8 +216,10 @@ test("matchAction finds the tab actions on their Alt chords", () => {
 
 test("the help lines and the footer text show the chords as plain text only", () => {
   const lines = keymapLines(DEFAULT_KEYMAP);
-  expect(lines).toHaveLength(KEY_ACTIONS.length);
+  // One line per action, then the leader line (card 21.20t).
+  expect(lines).toHaveLength(KEY_ACTIONS.length + 1);
   expect(lines[0]).toBe("Ctrl+K  open the command menu");
+  expect(lines[KEY_ACTIONS.length]).toBe("Ctrl+L then a key: see the hint");
   expect(keymapSummary(DEFAULT_KEYMAP)).toContain("Ctrl+K palette");
   // The footer names each action in plain words, never by its id (card 21.20k).
   expect(keymapSummary(DEFAULT_KEYMAP)).toContain("Alt+T new tab, Alt+W close tab, Alt+N next tab, Alt+P previous tab");
@@ -225,4 +227,75 @@ test("the help lines and the footer text show the chords as plain text only", ()
   expect(chordText({ key: "f1", ctrl: false, alt: false })).toBe("F1");
   // Only printable ASCII: no escape, no bidi, no control character.
   for (const text of [...lines, keymapSummary(DEFAULT_KEYMAP)]) expect(/^[\x20-\x7e]*$/.test(text)).toBe(true);
+});
+
+// The leader key (card 21.20t). The second keys are fixed in code; a file changes only the leader chord.
+const leaderInput = { key: "l", ctrl: true, alt: false, shift: false };
+const letter = (key: string) => ({ key, ctrl: false, alt: false, shift: false });
+
+test("the default leader is Ctrl+L and is not an action chord", () => {
+  expect(DEFAULT_LEADER).toEqual({ key: "l", ctrl: true, alt: false });
+  expect(KEY_ACTIONS.map((action) => chordId(DEFAULT_KEYMAP[action]))).not.toContain(chordId(DEFAULT_LEADER));
+});
+
+test("every action has exactly one unique leader key, a single letter", () => {
+  const keysOf = KEY_ACTIONS.map((action) => LEADER_KEYS[action]);
+  expect(new Set(keysOf).size).toBe(KEY_ACTIONS.length);
+  for (const key of keysOf) expect(key).toMatch(/^[a-z]$/);
+  expect(LEADER_KEYS.sessions).toBe("s");
+  expect(LEADER_KEYS.palette).toBe("p");
+});
+
+test("leaderLines is built from the tables and holds no file text", () => {
+  const lines = leaderLines();
+  expect(lines).toHaveLength(KEY_ACTIONS.length);
+  expect(lines[0]).toBe("p  open the command menu");
+  KEY_ACTIONS.forEach((action, index) => {
+    expect(lines[index]).toBe(`${LEADER_KEYS[action]}  ${KEY_ACTION_TEXT[action]}`);
+  });
+  for (const line of lines) expect(/^[a-z]  [\x20-\x7e]+$/.test(line)).toBe(true);
+});
+
+test("parseLeader refuses a reserved chord, a chord of an action, a long text, a non-string, an object, a prototype key and falls back to Ctrl+L", () => {
+  const bad = ["Ctrl+C", "Ctrl+H", "Ctrl+Alt+Q", "Alt+3", "Ctrl+K", "Ctrl+O", "Alt+T", "Ctrl+" + "l".repeat(20), "__proto__", "constructor", "Shift+K", "Ctrl+Enter"];
+  for (const text of bad) expect(parseLeader(text, DEFAULT_KEYMAP)).toEqual(DEFAULT_LEADER);
+  for (const value of [7, true, null, undefined, { key: "x", ctrl: true, alt: false }, ["Alt+G"], () => "Alt+G"]) {
+    expect(parseLeader(value, DEFAULT_KEYMAP)).toEqual(DEFAULT_LEADER);
+  }
+  expect(parseLeader("Alt+G", DEFAULT_KEYMAP)).toEqual({ key: "g", ctrl: false, alt: true });
+  // A chord that the file gives to an action is refused too.
+  expect(parseLeader("Alt+G", parseKeymap({ new: "Alt+G" }))).toEqual(DEFAULT_LEADER);
+});
+
+test("leaderStep arms on the leader chord, runs the action on a mapped key, and goes idle", () => {
+  const armed = leaderStep(LEADER_IDLE, leaderInput, 1000);
+  expect(armed).toEqual({ state: { armedAt: 1000 }, action: null, swallowed: true });
+  const ran = leaderStep(armed.state, letter("s"), 1500);
+  expect(ran).toEqual({ state: LEADER_IDLE, action: "sessions", swallowed: true });
+  for (const action of KEY_ACTIONS) {
+    expect(leaderStep({ armedAt: 0 }, letter(LEADER_KEYS[action]), 1).action).toBe(action);
+  }
+  // Idle, a key that is not the leader is not swallowed, so it reaches the draft as before.
+  expect(leaderStep(LEADER_IDLE, letter("s"), 0)).toEqual({ state: LEADER_IDLE, action: null, swallowed: false });
+});
+
+test("Escape, an unknown key, Ctrl+key and Alt+key cancel with no action", () => {
+  const armed = { armedAt: 0 };
+  const cancels = [
+    { key: "escape", ctrl: false, alt: false, shift: false },
+    letter("z"),
+    { key: "s", ctrl: true, alt: false, shift: false },
+    { key: "s", ctrl: false, alt: true, shift: false },
+    { key: "s", ctrl: false, alt: false, shift: true },
+    { key: "l", ctrl: true, alt: false, shift: false },
+  ];
+  for (const input of cancels) {
+    expect(leaderStep(armed, input, 10)).toEqual({ state: LEADER_IDLE, action: null, swallowed: true });
+  }
+});
+
+test("the timeout at 2000 ms cancels; 1999 ms still runs", () => {
+  expect(LEADER_TIMEOUT_MS).toBe(2000);
+  expect(leaderStep({ armedAt: 1000 }, letter("s"), 2999).action).toBe("sessions");
+  expect(leaderStep({ armedAt: 1000 }, letter("s"), 3000)).toEqual({ state: LEADER_IDLE, action: null, swallowed: false });
 });
