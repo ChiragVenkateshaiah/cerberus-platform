@@ -156,3 +156,27 @@ def test_create_app_opens_nothing_under_agents_triage(monkeypatch):
     create_app(8765)
     assert opened  # the watch works: the data file was read
     assert not [p for p in opened if p.is_relative_to(triage)]
+
+
+def test_decisions_module_not_imported_by_model_path():
+    """ADR 0045: a mark never reaches the model path. Its module is outside that closure."""
+    model_path = [
+        INVESTIGATOR / "context.py",
+        INVESTIGATOR / "loop.py",
+        INVESTIGATOR / "refs.py",
+        INVESTIGATOR / "adapter.py",
+        INVESTIGATOR / "prompt.py",
+        REPO / "agents" / "cerberus_agents" / "tools.py",
+    ]
+    reached = closure(model_path)
+    assert (REPO / "agents" / "cerberus_agents" / "tools.py").resolve() in reached
+    assert (INVESTIGATOR / "decisions.py").resolve() not in reached
+
+
+def test_decisions_module_imported_only_by_list_and_route():
+    """ADR 0045 Q3: `app.py` is the only non-test importer (the list and the route)."""
+    importers = set()
+    for path in [*APP.rglob("*.py"), *INVESTIGATOR.rglob("*.py")]:
+        if "cerberus_investigator.decisions" in _imports(path, "cerberus_investigator"):
+            importers.add(path.relative_to(REPO).as_posix())
+    assert importers == {"console/cerberus_investigator/app.py"}

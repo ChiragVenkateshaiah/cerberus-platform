@@ -297,7 +297,17 @@ test("the run call sends the session id route and the token in one header, and c
 });
 
 test("the findings call is a GET of the findings route, and a reply that breaks the schema is refused", async () => {
-  const list: FindingsList = { ok: true, items: [], total: 0, truncated: false, skipped: 0 };
+  const list: FindingsList = {
+    ok: true,
+    items: [],
+    total: 0,
+    truncated: false,
+    skipped: 0,
+    decisions: false,
+    scope: "cerberus",
+    marks_ignored: false,
+    marks_ignored_lines: 0,
+  };
   const { fetch, calls } = fake(() => json(200, list));
   const api = createApi({ baseUrl: BASE, token: TOKEN, fetch });
   expect(await api.getFindings()).toEqual(list);

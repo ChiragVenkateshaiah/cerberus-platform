@@ -155,6 +155,71 @@
         "title": "ContextEvent",
         "type": "object"
       },
+      "DecisionAccepted": {
+        "additionalProperties": false,
+        "description": "The mark as stored. `unchanged` is true when the same mark was already the last line.",
+        "properties": {
+          "ok": {
+            "const": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "owner_mark": {
+            "$ref": "#/components/schemas/OwnerMark"
+          },
+          "unchanged": {
+            "title": "Unchanged",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "unchanged",
+          "owner_mark"
+        ],
+        "title": "DecisionAccepted",
+        "type": "object"
+      },
+      "DecisionRequest": {
+        "additionalProperties": false,
+        "description": "One owner mark. A withdraw is `withdrawn`; an empty note is allowed. The note is checked\nby the app (over 200 characters or a control character is refused with 422).",
+        "properties": {
+          "item_id": {
+            "description": "A row id of the list.",
+            "pattern": "^(triage|review):[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "item_sha256": {
+            "description": "The hash of the row the owner saw (`changed`).",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Item Sha256",
+            "type": "string"
+          },
+          "mark": {
+            "enum": [
+              "approved",
+              "rejected",
+              "withdrawn"
+            ],
+            "title": "Mark",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "description": "Plain text, at most 200 characters.",
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "item_sha256",
+          "mark"
+        ],
+        "title": "DecisionRequest",
+        "type": "object"
+      },
       "Deleted": {
         "additionalProperties": false,
         "properties": {
@@ -234,7 +299,7 @@
       },
       "FindingItem": {
         "additionalProperties": false,
-        "description": "One row of the findings and reviews list. Status is mapped from the record (never a file\nfield); `approved` is not a status in this slice (no approval record exists yet).",
+        "description": "One row of the findings and reviews list. Status is mapped from the record (never a file\nfield). A mark is the separate `owner_mark` field (ADR 0045); it never sets the status.",
         "properties": {
           "cited": {
             "description": "Counts only: 'n of m' numbers that resolve. Empty for a review.",
@@ -250,6 +315,11 @@
           "id": {
             "pattern": "^(triage|review):[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
             "title": "Id",
+            "type": "string"
+          },
+          "item_sha256": {
+            "description": "The hash of the row, sent back with a mark. Only with --decisions.",
+            "pattern": "^[0-9a-f]{64}$",
             "type": "string"
           },
           "kind": {
@@ -273,6 +343,10 @@
             },
             "title": "Numbers",
             "type": "array"
+          },
+          "owner_mark": {
+            "$ref": "#/components/schemas/OwnerMark",
+            "description": "Only with --decisions and a valid log. Absent otherwise."
           },
           "status": {
             "enum": [
@@ -337,8 +411,13 @@
       },
       "FindingsList": {
         "additionalProperties": false,
-        "description": "The findings and reviews list. `skipped` counts the files left out (a link, an oversize,\na bad name, a damaged file); `truncated` is true when `total` is more than the items shown.",
+        "description": "The findings and reviews list. `skipped` counts the files left out (a link, an oversize,\na bad name, a damaged file); `truncated` is true when `total` is more than the items shown.\n`decisions` is true with --decisions; `marks_ignored` is true when the decisions log is not\nvalid (no `owner_mark` is shown then). `scope` is the console scope (ADR 0045 D5).",
         "properties": {
+          "decisions": {
+            "description": "True when the decision marks are on (--decisions).",
+            "title": "Decisions",
+            "type": "boolean"
+          },
           "items": {
             "description": "At most 100 items.",
             "items": {
@@ -347,10 +426,28 @@
             "title": "Items",
             "type": "array"
           },
+          "marks_ignored": {
+            "description": "True when the decisions log is not valid.",
+            "title": "Marks Ignored",
+            "type": "boolean"
+          },
+          "marks_ignored_lines": {
+            "description": "Lines counted in an invalid log; 0 otherwise.",
+            "title": "Marks Ignored Lines",
+            "type": "integer"
+          },
           "ok": {
             "const": true,
             "title": "Ok",
             "type": "boolean"
+          },
+          "scope": {
+            "enum": [
+              "cerberus",
+              "generic"
+            ],
+            "title": "Scope",
+            "type": "string"
           },
           "skipped": {
             "title": "Skipped",
@@ -370,7 +467,11 @@
           "items",
           "total",
           "truncated",
-          "skipped"
+          "skipped",
+          "decisions",
+          "scope",
+          "marks_ignored",
+          "marks_ignored_lines"
         ],
         "title": "FindingsList",
         "type": "object"
@@ -690,6 +791,51 @@
           "models"
         ],
         "title": "ModelList",
+        "type": "object"
+      },
+      "OwnerMark": {
+        "additionalProperties": false,
+        "description": "The owner's mark on one row (ADR 0045). A separate field: the status is never changed.",
+        "properties": {
+          "at": {
+            "description": "The time of the mark line, UTC. Empty when there is none.",
+            "title": "At",
+            "type": "string"
+          },
+          "mark": {
+            "enum": [
+              "approved",
+              "rejected",
+              "withdrawn",
+              "none"
+            ],
+            "title": "Mark",
+            "type": "string"
+          },
+          "note": {
+            "description": "The stored note, cleaned. Empty when none.",
+            "maxLength": 200,
+            "title": "Note",
+            "type": "string"
+          },
+          "state": {
+            "description": "`changed` when the row differs from the marked row. `none` for no mark.",
+            "enum": [
+              "current",
+              "changed",
+              "none"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mark",
+          "at",
+          "note",
+          "state"
+        ],
+        "title": "OwnerMark",
         "type": "object"
       },
       "RunStep": {
@@ -1334,6 +1480,124 @@
           }
         },
         "summary": "One AWS view. Shown to the owner only; never stored, never sent to a model."
+      }
+    },
+    "/api/inv/decisions": {
+      "post": {
+        "operationId": "createDecision",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionAccepted"
+                }
+              }
+            },
+            "description": "The mark as stored."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Foreign Origin."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such row in the list."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The row changed, the log is not usable or full, or a mark is being written."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too large."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not application/json."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The note is over 200 characters or has a control character."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too many marks in one minute."
+          }
+        },
+        "summary": "Set or withdraw the owner mark of one finding row (ADR 0045). Adds one line to the local decisions log. Served only with --decisions; otherwise the route is not found."
       }
     },
     "/api/inv/findings": {

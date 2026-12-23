@@ -35,6 +35,9 @@ CITED_CHARS = 24  # 'n of m' as text
 # A subject is a window id or a run id. The Rust regex of pydantic has no lookahead, so the
 # twelve-digit rule (masking) is checked in findings.py only.
 SUBJECT_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+FINDING_ID_PATTERN = r"^(triage|review):[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+# The owner decision mark (ADR 0045): one POST, a small body. The note is checked in the app.
+DECISION_BODY_BYTES = 2048
 
 
 class _Shape(BaseModel):
@@ -248,11 +251,22 @@ class FindingNumber(_Shape):
     value: str = Field(max_length=NUMBER_CHARS, description="The number as text (format 'g').")
 
 
+class OwnerMark(_Shape):
+    """The owner's mark on one row (ADR 0045). A separate field: the status is never changed."""
+
+    mark: Literal["approved", "rejected", "withdrawn", "none"]
+    at: str = Field(description="The time of the mark line, UTC. Empty when there is none.")
+    note: str = Field(max_length=200, description="The stored note, cleaned. Empty when none.")
+    state: Literal["current", "changed", "none"] = Field(
+        description="`changed` when the row differs from the marked row. `none` for no mark."
+    )
+
+
 class FindingItem(_Shape):
     """One row of the findings and reviews list. Status is mapped from the record (never a file
-    field); `approved` is not a status in this slice (no approval record exists yet)."""
+    field). A mark is the separate `owner_mark` field (ADR 0045); it never sets the status."""
 
-    id: str = Field(pattern=r"^(triage|review):[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+    id: str = Field(pattern=FINDING_ID_PATTERN)
     kind: Literal["triage", "review"]
     title: str = Field(max_length=FINDING_TITLE_CHARS, description="A fixed template.")
     status: Literal["answered", "stopped", "no_finding", "finding", "reviewed"]
@@ -265,17 +279,51 @@ class FindingItem(_Shape):
     subject: str = Field(pattern=SUBJECT_PATTERN, description="A window or a run id.")
     numbers: list[FindingNumber] = Field(description=f"At most {FINDING_NUMBERS} numbers.")
     note: str = Field(max_length=FINDING_NOTE_CHARS, description="Cleaned and cut.")
+    item_sha256: str | None = Field(
+        default=None,
+        pattern=r"^[0-9a-f]{64}$",
+        description="The hash of the row, sent back with a mark. Only with --decisions.",
+    )
+    owner_mark: OwnerMark | None = Field(
+        default=None, description="Only with --decisions and a valid log. Absent otherwise."
+    )
 
 
 class FindingsList(_Shape):
     """The findings and reviews list. `skipped` counts the files left out (a link, an oversize,
-    a bad name, a damaged file); `truncated` is true when `total` is more than the items shown."""
+    a bad name, a damaged file); `truncated` is true when `total` is more than the items shown.
+    `decisions` is true with --decisions; `marks_ignored` is true when the decisions log is not
+    valid (no `owner_mark` is shown then). `scope` is the console scope (ADR 0045 D5)."""
 
     ok: Literal[True]
     items: list[FindingItem] = Field(description=f"At most {FINDINGS_MAX} items.")
     total: int
     truncated: bool
     skipped: int
+    decisions: bool = Field(description="True when the decision marks are on (--decisions).")
+    scope: Literal["cerberus", "generic"]
+    marks_ignored: bool = Field(description="True when the decisions log is not valid.")
+    marks_ignored_lines: int = Field(description="Lines counted in an invalid log; 0 otherwise.")
+
+
+class DecisionRequest(_Shape):
+    """One owner mark. A withdraw is `withdrawn`; an empty note is allowed. The note is checked
+    by the app (over 200 characters or a control character is refused with 422)."""
+
+    item_id: str = Field(pattern=FINDING_ID_PATTERN, description="A row id of the list.")
+    item_sha256: str = Field(
+        pattern=r"^[0-9a-f]{64}$", description="The hash of the row the owner saw (`changed`)."
+    )
+    mark: Literal["approved", "rejected", "withdrawn"]
+    note: str = Field(default="", description="Plain text, at most 200 characters.")
+
+
+class DecisionAccepted(_Shape):
+    """The mark as stored. `unchanged` is true when the same mark was already the last line."""
+
+    ok: Literal[True]
+    unchanged: bool
+    owner_mark: OwnerMark
 
 
 class Model(_Shape):
@@ -368,7 +416,7 @@ EVENTS = (
     TurnDone,
     TurnFailed,
 )
-_REQUESTS = (SessionRequest, TurnRequest, EmptyRequest, CancelRequest)
+_REQUESTS = (SessionRequest, TurnRequest, EmptyRequest, CancelRequest, DecisionRequest)
 _ANSWERS = (
     SessionCreated,
     TurnAccepted,
@@ -381,6 +429,7 @@ _ANSWERS = (
     Deleted,
     AwsView,
     FindingsList,
+    DecisionAccepted,
     *HISTORY_ITEMS,
 )
 
@@ -433,6 +482,17 @@ def document() -> dict:
     defs["$defs"]["FindingItem"]["properties"]["finding"] = {
         "type": "boolean",
         "description": "As recorded. Absent when not recorded.",
+    }
+    # The same for the hash: absent unless --decisions is on (ADR 0045 D4).
+    defs["$defs"]["FindingItem"]["properties"]["item_sha256"] = {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "The hash of the row, sent back with a mark. Only with --decisions.",
+    }
+    # The same for the mark: absent unless --decisions is on and the log is valid (ADR 0045).
+    defs["$defs"]["FindingItem"]["properties"]["owner_mark"] = {
+        **_ref(OwnerMark),
+        "description": "Only with --decisions and a valid log. Absent otherwise.",
     }
     session = {
         "name": "session_id",
@@ -570,6 +630,21 @@ def document() -> dict:
         _json(FindingsList, "The list."),
         common,
     )
+    decision = _operation(
+        "createDecision",
+        "Set or withdraw the owner mark of one finding row (ADR 0045). Adds one line to the local "
+        "decisions log. Served only with --decisions; otherwise the route is not found.",
+        "200",
+        _json(DecisionAccepted, "The mark as stored."),
+        {
+            **post,
+            404: "No such row in the list.",
+            409: "The row changed, the log is not usable or full, or a mark is being written.",
+            422: "The note is over 200 characters or has a control character.",
+            429: "Too many marks in one minute.",
+        },
+        _ref(DecisionRequest),
+    )
     return {
         "openapi": "3.1.0",
         "info": {
@@ -589,6 +664,7 @@ def document() -> dict:
             "/api/inv/sessions/{session_id}/delete": {"parameters": [session], "post": delete},
             "/api/inv/aws/{command}": {"get": aws},
             "/api/inv/findings": {"get": findings},
+            "/api/inv/decisions": {"post": decision},
         },
         "components": {
             "securitySchemes": {"token": {"type": "apiKey", "in": "header", "name": TOKEN_HEADER}},
