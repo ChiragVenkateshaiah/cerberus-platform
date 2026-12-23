@@ -14,7 +14,7 @@ export interface CommandSpec {
   blockedWhileRunning?: boolean;
 }
 
-/** The commands in menu order (card 21.20b; export and retry in card 21.20c; compare in card 21.20j; tab and tabs in card 21.20k; findings (read only) before policy (card 21.20s) and templates; templates in card 21.20p; theme in card 21.20e, last). */
+/** The commands in menu order (card 21.20b; export and retry in card 21.20c; compare in card 21.20j; tab and tabs in card 21.20k; findings (read only) before policy (card 21.20s) and import (card 21.20r), then templates; templates in card 21.20p; theme in card 21.20e, last). */
 export const COMMAND_SPECS: readonly CommandSpec[] = [
   { name: "model", summary: "choose the model for the next turn", arg: "<name>" },
   { name: "sessions", summary: "open a stored session", blockedWhileRunning: true },
@@ -35,6 +35,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
   { name: "tabs", summary: "list the open tabs and choose one" },
   { name: "findings", summary: "findings and reviews, recorded status, read only" },
   { name: "policy", summary: "tool limits and what is allowed, read only" },
+  { name: "import", summary: "read an export file, read only", needsSession: false, blockedWhileRunning: false },
   { name: "templates", summary: "list the prompt templates; a template fills the draft" },
   { name: "theme", summary: "choose the colour theme, dark or light", arg: "<name>" },
 ];
