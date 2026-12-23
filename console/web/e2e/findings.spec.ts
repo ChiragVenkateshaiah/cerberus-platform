@@ -44,7 +44,19 @@ function many(n: number) {
   return Array.from({ length: n }, (_, i) => item({ id: `triage:i${String(i).padStart(2, "0")}`, title: `row ${String(i + 1).padStart(2, "0")}` }));
 }
 
-const LIST = (items: unknown[], over: Record<string, unknown> = {}) => ({ ok: true, items, total: items.length, truncated: false, skipped: 0, ...over });
+// The four list fields the schema requires (ADR 0045 D5): the decision log is off here, so no mark shows (marks.spec.ts has the marks).
+const LIST = (items: unknown[], over: Record<string, unknown> = {}) => ({
+  ok: true,
+  items,
+  total: items.length,
+  truncated: false,
+  skipped: 0,
+  decisions: false,
+  scope: "cerberus",
+  marks_ignored: false,
+  marks_ignored_lines: 0,
+  ...over,
+});
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Findings and reviews" });
 const rows = (page: Page) => dialog(page).getByRole("listbox").getByRole("option");
