@@ -30,6 +30,8 @@ export const IMPORT_NO_END_TEXT = "The file has no end line. It is not read.";
 export const IMPORT_TOO_MANY_ITEMS_TEXT = "The file has over 500 items. It is not read.";
 /** The notice of a Turns line that is smaller than a failed turn in the file. */
 export const IMPORT_TURNS_TEXT = "Turns is smaller than a failed turn. It is not read.";
+/** The notice of /import in the web client. The file read is terminal only; every client shares this text. */
+export const IMPORT_TERMINAL_ONLY_TEXT = "Import is available in the terminal client only.";
 
 /** One item of the file. The text fields are cleaned and masked again. A status is one of two words. */
 export type ImportItem =

@@ -31,7 +31,7 @@ import {
   COMPARE_MISSING_TEXT,
   POLICY_ARGUMENT_TEXT,
 } from "./commands";
-import { NO_RETRY_TEXT, NO_SESSION_EXPORT_TEXT, QUIT_WEB_TEXT, SENT_STORED_TEXT, TOO_LONG_TO_RETRY, exportName } from "console-client-core";
+import { IMPORT_TERMINAL_ONLY_TEXT, NO_RETRY_TEXT, NO_SESSION_EXPORT_TEXT, QUIT_WEB_TEXT, SENT_STORED_TEXT, TOO_LONG_TO_RETRY, exportName } from "console-client-core";
 import { EXPORT_NAME } from "./download";
 import type { ConsoleSession } from "./session";
 
@@ -632,6 +632,13 @@ test("delete with no session open shows the notice and asks nothing", () => {
   runSlash("delete", "", fake.deps);
   expect(fake.calls).toEqual([]);
   expect(fake.notes).toEqual([NO_SESSION_TEXT]);
+});
+
+test("/import is terminal only: the web notice is shown and nothing is sent", () => {
+  const fake = slashFake();
+  runSlash("import", "cerberus-export-01234567-20261220T143005Z.txt", fake.deps);
+  expect(fake.calls).toEqual([]);
+  expect(fake.notes).toEqual([IMPORT_TERMINAL_ONLY_TEXT]);
 });
 
 test("an unknown name shows the web notice and sends nothing", () => {

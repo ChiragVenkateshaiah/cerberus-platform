@@ -83,6 +83,7 @@ Type `/` and press Enter to open the command menu.
 | `/retry` | sends the last message of the session again as a new turn. For an opened session, the text is the last user message of the server history; a text the server cut is refused. Refused during a turn |
 | `/findings` | lists the findings and reviews, read only. Each row shows the status as recorded. Enter opens the detail; Escape closes the detail, then the list. With the server flag `--decisions`, the key `m` opens the owner mark dialog for the shown row (see below) |
 | `/policy` | shows the tool policy, read only: each model tool with its limit and whether it is allowed, the AWS views, the gated functions and the session limits. It takes no argument; extra text is refused. Escape closes it. No row can be approved, edited or marked here |
+| `/import <name>` | opens one export file, read only. The name is a bare file name in `~/.cerberus/exports` (card 21.20r, slice B), for example `cerberus-export-<id>-<stamp>.txt`. Escape closes the panel. Nothing is sent, resumed or copied to the draft |
 | `/templates` | lists the prompt templates. Enter puts the chosen `/<name> ` in the draft. See Templates below |
 
 `/sessions`, `/new` and `/delete` do not run during a turn. The client shows a fixed text instead.
@@ -90,6 +91,8 @@ Type `/` and press Enter to open the command menu.
 `/policy` shows the limits and the tool rules that the server sends. It is read only, and the values come from `GET /api/inv/policy`. A failed read shows a fixed text, never the server's text.
 
 `/findings` shows the status the server recorded for each item. The panel has no action that changes a recorded status. It shows the `skipped` count as "N files skipped" when it is above 0. A failed read shows a fixed text, never the server's text.
+
+`/import` shows an export file as a transcript, not a replay. The panel starts with the banner "Imported file, read only, not a live session". It shows the date, the model, the eight-character session id and the turns, then the items as text lines. Up, Down, PageUp, PageDown, Home and End scroll the items. A name that is not an export file name, a file that is a link, a folder or a pipe, a file that another user owns or that has a group or other write bit, and a file over 256 KiB are refused. The notice is fixed text. A file that does not parse shows the notice with its line number. The client reads the file only; it never writes, moves or deletes it. The web client answers `/import` with a terminal-only notice.
 
 Owner marks (ADR 0045). When the server runs with `--decisions`, the header shows the scope, and the key `m` opens the mark dialog on the shown row, in the list or in the detail. The dialog has "No" first, then "Mark approved" and "Mark rejected", and "Withdraw mark" only when a mark stands. It has a note field of 200 characters at most. The fixed line says that a mark is a note on this laptop and that it runs nothing and sends nothing. The detail shows "Owner mark: approved (record only)" apart from the recorded status. A mark that no longer matches its item shows "changed since the mark". When the decision log is not usable, the panel shows a fixed text and the key `m` does nothing. Without `--decisions`, the panel shows no mark text and the key `m` does nothing.
 
