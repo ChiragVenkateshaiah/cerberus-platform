@@ -72,6 +72,25 @@ test("--version with --json still prints only the version line", async () => {
   expect(fetchCalls).toBe(0);
 });
 
+test("a --version after another flag still prints the version and reads nothing", async () => {
+  // "--version" is here the value of "--session". wantsVersion checks the flags before "--" only.
+  const { io, out, codes, reads } = fakeIo();
+  await runCli(["--session", "--version"], io, new RunControl());
+  expect(codes).toEqual([0]);
+  expect(out).toEqual([`${VERSION_LINE}\n`]);
+  expect(reads).toEqual({ stdin: 0, timers: 0 });
+  expect(fetchCalls).toBe(0);
+});
+
+test("extra arguments after --version are ignored", async () => {
+  const { io, out, codes, reads } = fakeIo();
+  await runCli(["--version", "extra"], io, new RunControl());
+  expect(codes).toEqual([0]);
+  expect(out).toEqual([`${VERSION_LINE}\n`]);
+  expect(reads).toEqual({ stdin: 0, timers: 0 });
+  expect(fetchCalls).toBe(0);
+});
+
 test("--version after -- is a question, not the option", async () => {
   const { io, out, codes } = fakeIo();
   await runCli(["--", "--version"], io, new RunControl());

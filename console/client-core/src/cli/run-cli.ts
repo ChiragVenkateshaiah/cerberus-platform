@@ -480,6 +480,7 @@ function parseArguments(argv: readonly string[]): {
 function wantsVersion(argv: readonly string[]): boolean {
   const end = argv.indexOf("--");
   const flags = end === -1 ? argv : argv.slice(0, end);
+  // A --version before "--" wins even as another flag's value or with extra arguments (cli-version.test.ts).
   return flags.includes("--version");
 }
 

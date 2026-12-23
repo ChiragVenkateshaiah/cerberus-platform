@@ -62,6 +62,16 @@ def test_version_valid_semver():
     assert v.parse_version(v.read_version(REAL_ROOT))
 
 
+def test_read_version_refuses_crlf_and_hostile_files(root):
+    """The console refuses a CRLF VERSION, so the tool must too (one rule in both places)."""
+    for raw in (b"0.1.0\r\n", b"0.1.0\n\n", b"0.1.0", b"0.1.0\n<script>\n", b"\xff\xfe0.1.0\n"):
+        (root / "VERSION").write_bytes(raw)
+        with pytest.raises(ValueError):
+            v.read_version(root)
+    (root / "VERSION").write_bytes(b"0.1.0-dev\n")
+    assert v.read_version(root) == "0.1.0-dev"
+
+
 def test_version_matches_name_table(root):
     assert v.check(root) == []
     row = v._find_row(_names(root), v.minor_of("0.1.0-dev"))

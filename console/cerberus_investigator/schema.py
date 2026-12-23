@@ -7,6 +7,7 @@ The clients generate their types from the committed `openapi.json`. A test holds
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Literal
@@ -503,17 +504,42 @@ def _operation(name, summary, ok_status, ok, errors, body=None) -> dict:
     return op
 
 
+# The same rule as _SEMVER_RE and MAX_LENGTH in tools/version/check.py. The console does not import
+# tools/. console/tests/test_openapi_release.py checks that the two accept the same strings.
+_RELEASE_RE = re.compile(
+    r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(dev|rc\.(?:0|[1-9][0-9]*)))?"
+)
+_RELEASE_MAX = 40
+
+
+def _read_release(path: Path) -> str | None:
+    """The version in one VERSION file, or None when it is not exactly one strict version line."""
+    try:
+        # Bytes, not read_text: read_text turns CRLF into LF and would accept it.
+        text = path.read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    if not text.endswith("\n") or text.count("\n") != 1:
+        return None
+    value = text[:-1]
+    if len(value) > _RELEASE_MAX or _RELEASE_RE.fullmatch(value) is None:
+        return None
+    return value
+
+
 def release_version(start: Path | None = None) -> str | None:
     """The text of the repo VERSION file, found by walking up from `start` (default: this file).
 
-    Returns None when no VERSION file is on the way up (an installed copy or a container). The
-    caller then leaves the key out instead of failing (21.21 S2).
+    Returns None when no VERSION file is on the way up (an installed copy or a container), or when
+    the file is not one strict version line. The caller then leaves the key out instead of failing
+    (21.21 S2). The first VERSION entry found decides, so a directory or a broken link gives None.
     """
     here = Path(__file__).resolve() if start is None else Path(start).resolve()
     for folder in (here, *here.parents):
         candidate = folder / "VERSION"
-        if candidate.is_file():
-            return candidate.read_text(encoding="utf-8").rstrip("\n")
+        # exists() is False for a symlink loop, so is_symlink() keeps it from being skipped.
+        if candidate.exists() or candidate.is_symlink():
+            return _read_release(candidate)
     return None
 
 

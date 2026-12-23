@@ -136,7 +136,8 @@ def load_names(path):
 def read_version(root=ROOT):
     """Return the version text in VERSION. The file is one line with a trailing newline."""
     try:
-        text = (Path(root) / VERSION_FILE).read_text(encoding="utf-8")
+        # Bytes, not text: read_text turns CRLF into LF and would accept what the console refuses.
+        text = (Path(root) / VERSION_FILE).read_bytes().decode("utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise ValueError("cannot read VERSION") from exc
     if not text.endswith("\n") or text.count("\n") != 1:
