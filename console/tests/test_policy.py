@@ -158,7 +158,7 @@ def test_policy_text_is_fixed_ascii(built):
     for row in body_of(client)["rows"]:
         assert re.fullmatch(r"[ -~]+", row["reads"]), row
         assert re.fullmatch(r"[ -~]+", row["reason"]), row
-        # The server does not validate its own reply: this test holds the schema bounds (name pattern, length caps).
+        # The server does not check its own reply: this holds the schema bounds.
         assert re.fullmatch(r"[a-z_ -]{1,40}", row["name"]), row
         assert 1 <= len(row["reads"]) <= 160, row
         assert 1 <= len(row["reason"]) <= 120, row
