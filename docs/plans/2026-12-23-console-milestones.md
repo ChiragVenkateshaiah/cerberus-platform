@@ -45,8 +45,8 @@ rules file (21.20m, needs its own decision record).
 
 - [x] All Milestone 1 feature rows above are merged on `main` (2026-12-23).
 - [ ] `make verify` and the CI checks are green on `main`.
-- [ ] A "run from zero" check on a fresh clone: clone, install, start the investigator server and both clients, open
-      each Milestone 1 feature. Write the steps in `docs/` and record the date of the run. (not started)
+- [x] A "run from zero" check on a fresh clone: clone, install, start the investigator server and both clients, open
+      each Milestone 1 feature. Write the steps in `docs/` and record the date of the run. done 2026-12-23, see docs/guides/run-from-zero.md (pass with notes)
 - [ ] A demo script of about 10 minutes, with the order of features and the points to say. (not started)
 - [ ] A screen recording as a backup in case the live run fails. (not started)
 - [ ] The README status block and the console README describe what is shown and what is not (fake model, no real
@@ -55,7 +55,7 @@ rules file (21.20m, needs its own decision record).
 - [ ] Owner items that a visitor could see: the failing CI apply of `dev-standing` (the owner's local apply clears it),
       and the model-select flake (retried once in CI, root cause not proven). Optional for the demo.
 
-Size limits to keep in mind: the web JS bundle is 89.70 KB of a 90 KB budget (owner decision 2026-12-23). Any new web
+Size limits to keep in mind: the web JS bundle is 89.80 KB of a 90 KB budget (owner decision 2026-12-23). Any new web
 screen needs a budget decision first.
 
 ## Milestone 2: real model and the public version
@@ -100,3 +100,4 @@ Canadian-only inference.
 |---|---|
 | 2026-12-23 | File created. Milestone 1: ADR 0045 marks, `/policy`, the Playwright retry and the leader key (#454) are merged; the session import parser is built (not merged) and its terminal slice is next. Run-from-zero check, demo script and recording are not started. Milestone 2: no gate is closed. |
 | 2026-12-23 | Session import for the terminal (#457), the versioning core (#458), the shared Terraform cache (#456) and this tracker (#455) are merged. All Milestone 1 feature rows are merged. Left for the owner's look: the run-from-zero check, the demo script, the recording, the README wording check, and the version display (21.21 S2). Release 0.1.0 Acheron is cut after the owner accepts Milestone 1. |
+| 2026-12-23 | Run-from-zero check done on a fresh checkout, pass with notes: `docs/guides/run-from-zero.md`. The web JS bundle is 89.80 KB gzip (budget 90 KB) on this tree. The version footer and `--version` are re-verified. The demo script and the recording are still open. |

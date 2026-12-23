@@ -211,7 +211,7 @@ Subtask-level progress is in [Phases.md](Phases.md), and the full plan is in [do
 
 ## Run it yourself
 
-Prerequisites: an AWS account, Terraform or OpenTofu, the AWS CLI with a `cerberus-admin` profile, Docker, and uv. The Terraform state bucket name in `terraform/envs/*/versions.tf` is account-specific, so a fork must change it first.
+Prerequisites: an AWS account, Terraform or OpenTofu, the AWS CLI with a `cerberus-admin` profile, Docker, uv, Python 3.12 and Bun 1.5.0. The local console below needs only uv, Python 3.12 and Bun. The Terraform state bucket name in `terraform/envs/*/versions.tf` is account-specific, so a fork must change it first.
 
 `make exercise` creates billable resources (EKS, NAT, Spot nodes) and destroys them when it exits.
 
@@ -228,6 +228,21 @@ make compute-destroy   # failure path only
 Set `TF_BIN=tofu` to use OpenTofu instead of Terraform.
 
 Terraform providers share one cache at `~/.terraform.d/plugin-cache` (override with `TF_PLUGIN_CACHE_DIR`), so each worktree does not copy about 675 MB again. `make clean-worktree` removes this worktree's `terraform/envs/*/.terraform` folders and nothing else. A lane should run it after its PR merges.
+
+### Run the local console
+
+The local console runs on your machine, on 127.0.0.1. It uses the fake model and recorded data only, and it makes no AWS call. Bun 1.5.0 often sits in `$HOME/.bun/bin`, which may not be on `PATH`. tmux is optional.
+
+```bash
+export PATH="$HOME/.bun/bin:$PATH"
+make console-bun-install
+make app-investigator-marks   # terminal 1: the server with owner marks on, http://127.0.0.1:8765/
+make tui                      # terminal 2: the terminal client
+```
+
+Open `http://127.0.0.1:8765/#/investigator` for the web client. Run `make inv-token` to get the token, and paste it into "Access token". The token changes at each server start.
+
+The full steps, the expected output and the troubleshooting table are in [docs/guides/run-from-zero.md](docs/guides/run-from-zero.md).
 
 ## Repository layout
 
