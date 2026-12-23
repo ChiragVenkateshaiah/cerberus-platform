@@ -47,8 +47,8 @@ rules file (21.20m, needs its own decision record).
 - [ ] `make verify` and the CI checks are green on `main`.
 - [x] A "run from zero" check on a fresh clone: clone, install, start the investigator server and both clients, open
       each Milestone 1 feature. Write the steps in `docs/` and record the date of the run. done 2026-12-23, see docs/guides/run-from-zero.md (pass with notes)
-- [ ] A demo script of about 10 minutes, with the order of features and the points to say. (not started)
-- [ ] A screen recording as a backup in case the live run fails. (not started)
+- [ ] A demo script of about 10 minutes, with the order of features and the points to say. (written 2026-12-23, not rehearsed or recorded yet; `docs/guides/demo-script.md`)
+- [ ] A screen recording as a backup in case the live run fails. (written 2026-12-23, not rehearsed or recorded yet; `docs/guides/demo-recording-plan.md`)
 - [ ] The README status block and the console README describe what is shown and what is not (fake model, no real
       answers). (U: check before the look)
 - [ ] The threat model rows and their tests are current (`make threat-model-check` passes). (done on `main` as of 2026-12-23)
@@ -101,3 +101,4 @@ Canadian-only inference.
 | 2026-12-23 | File created. Milestone 1: ADR 0045 marks, `/policy`, the Playwright retry and the leader key (#454) are merged; the session import parser is built (not merged) and its terminal slice is next. Run-from-zero check, demo script and recording are not started. Milestone 2: no gate is closed. |
 | 2026-12-23 | Session import for the terminal (#457), the versioning core (#458), the shared Terraform cache (#456) and this tracker (#455) are merged. All Milestone 1 feature rows are merged. Left for the owner's look: the run-from-zero check, the demo script, the recording, the README wording check, and the version display (21.21 S2). Release 0.1.0 Acheron is cut after the owner accepts Milestone 1. |
 | 2026-12-23 | Run-from-zero check done on a fresh checkout, pass with notes: `docs/guides/run-from-zero.md`. The web JS bundle is 89.80 KB gzip (budget 90 KB) on this tree. The version footer and `--version` are re-verified. The demo script and the recording are still open. |
+| 2026-12-23 | Demo script (`docs/guides/demo-script.md`) and recording plan (`docs/guides/demo-recording-plan.md`) written. Not rehearsed or recorded yet, so their rows stay unticked until the owner rehearses and records. |
