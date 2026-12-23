@@ -79,6 +79,17 @@ async function lastIsHighlighted(page: Page): Promise<boolean> {
 }
 
 /**
+ * True when the DOM focus itself is on the last option. The highlight (aria-activedescendant) can reach the last option
+ * a moment before the DOM focus does; Enter acts on the focused option, so a case that presses Enter waits for this.
+ */
+async function lastIsFocused(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const options = document.querySelectorAll('[role="listbox"] [role="option"]');
+    return options.length > 0 && document.activeElement === options[options.length - 1];
+  });
+}
+
+/**
  * Presses an idempotent key (Home or End) until the check holds. The list can take the key before its own focus
  * state is ready; Kobalte then moves the marked key without moving the DOM focus, and the first press is lost
  * (a flaky CI failure: after End the first option was still the active one). Pressing the key again is safe,
@@ -487,6 +498,8 @@ test.describe("model select", () => {
     // The list takes the keys once it has the highlight; wait for it before the first key.
     await expect.poll(() => firstIsHighlighted(page)).toBe(true);
     await pressUntil(page, "End", lastIsHighlighted);
+    // Enter acts on the focused option: wait until the DOM focus is on the last one too (CI failed with the first model kept).
+    await expect.poll(() => lastIsFocused(page)).toBe(true);
     await page.keyboard.press("Enter");
     await expect(page.getByRole("listbox")).toHaveCount(0);
     await expect(trigger(page)).toContainText("Third model");
