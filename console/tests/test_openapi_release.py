@@ -20,6 +20,13 @@ sys.path.insert(0, str(REPO / "agents"))
 sys.path.insert(0, str(REPO / "console"))
 # ruff: noqa: E402  (the imports below need the paths above)
 
+# schema.py needs pydantic. The plain console job has no app dependencies and skips this file.
+# With CERBERUS_REQUIRE_APP (verify, strict CI step) the import must work: no silent skip.
+if os.environ.get("CERBERUS_REQUIRE_APP"):
+    import pydantic  # noqa: F401
+else:
+    pytest.importorskip("pydantic")
+
 from cerberus_investigator import schema
 
 VERSION_TEXT = (REPO / "VERSION").read_text(encoding="utf-8").rstrip("\n")
