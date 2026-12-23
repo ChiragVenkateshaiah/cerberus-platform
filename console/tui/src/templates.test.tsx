@@ -104,7 +104,7 @@ describe("the / menu group", () => {
     const { setup } = await mount();
     try {
       await command(setup, "/");
-      await downs(setup, 19);
+      await downs(setup, 20);
       expect(await frameOf(setup)).toContain("> /theme <name>");
       setup.mockInput.pressArrow("down");
       expect(await frameOf(setup)).toContain("> Templates");
@@ -119,7 +119,7 @@ describe("the / menu group", () => {
     const { setup, first } = await mount();
     try {
       await command(setup, "/");
-      await downs(setup, 20);
+      await downs(setup, 21);
       setup.mockInput.pressEnter();
       const frame = await frameOf(setup);
       expect(frame).toContain("> Templates");
@@ -133,7 +133,7 @@ describe("the / menu group", () => {
     const { setup, first } = await mount();
     try {
       await command(setup, "/");
-      await downs(setup, 21);
+      await downs(setup, 22);
       setup.mockInput.pressEnter();
       expect(await frameOf(setup)).toContain(`${LAST_RUN}|`);
       expect(first.sent).toEqual([]);
@@ -162,7 +162,7 @@ describe("the / menu group", () => {
     const { setup, first } = await mount();
     try {
       await command(setup, "/");
-      await downs(setup, 22);
+      await downs(setup, 23);
       setup.mockInput.pressEnter();
       expect(await frameOf(setup)).toContain("/why-failed |");
       expect(first.sent).toEqual([]);

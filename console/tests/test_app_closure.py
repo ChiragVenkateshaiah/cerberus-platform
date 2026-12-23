@@ -180,3 +180,21 @@ def test_decisions_module_imported_only_by_list_and_route():
         if "cerberus_investigator.decisions" in _imports(path, "cerberus_investigator"):
             importers.add(path.relative_to(REPO).as_posix())
     assert importers == {"console/cerberus_investigator/app.py"}
+
+
+def test_policy_module_not_imported_by_model_path():
+    """Card 21.20s: the policy view is outside the model path. Only `app.py` imports it."""
+    model_path = [
+        INVESTIGATOR / "context.py",
+        INVESTIGATOR / "loop.py",
+        INVESTIGATOR / "refs.py",
+        INVESTIGATOR / "adapter.py",
+        INVESTIGATOR / "prompt.py",
+        REPO / "agents" / "cerberus_agents" / "tools.py",
+    ]
+    assert (INVESTIGATOR / "policy.py").resolve() not in closure(model_path)
+    importers = set()
+    for path in [*APP.rglob("*.py"), *INVESTIGATOR.rglob("*.py")]:
+        if "cerberus_investigator.policy" in _imports(path, "cerberus_investigator"):
+            importers.add(path.relative_to(REPO).as_posix())
+    assert importers == {"console/cerberus_investigator/app.py"}

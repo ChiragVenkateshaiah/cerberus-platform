@@ -10,6 +10,7 @@ import {
   type FindingsList,
   type HistoryPage,
   type ModelList,
+  type PolicyView,
   type RunView,
   type SessionCreated,
   type SessionList,
@@ -83,6 +84,8 @@ export interface Api {
   getRun(sessionId: string, signal?: AbortSignal): Promise<RunView>;
   /** The findings and the run reviews, read only: the status as recorded. No call changes a finding. */
   getFindings(signal?: AbortSignal): Promise<FindingsList>;
+  /** The read-only tool policy (card 21.20s): the tools, the gated functions and the limits. Fixed text; no call changes it. */
+  getPolicy(signal?: AbortSignal): Promise<PolicyView>;
   /** One page of a stored session. Its text is masked by the server. */
   getHistory(sessionId: string, options?: HistoryOptions): Promise<HistoryPage>;
   /** Stop the running turn `turn`. The turn then ends on the stream with turn_failed (cancelled). Another turn is refused (409). */
@@ -289,6 +292,10 @@ export function createApi(options: ClientOptions): Api {
 
     async getFindings(signal) {
       return json<FindingsList>({ method: "GET", route: "listFindings" }, 200, "FindingsList", signal);
+    },
+
+    async getPolicy(signal) {
+      return json<PolicyView>({ method: "GET", route: "getPolicy" }, 200, "PolicyView", signal);
     },
 
     async getHistory(sessionId, options = {}) {
