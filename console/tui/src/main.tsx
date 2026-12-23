@@ -79,6 +79,7 @@ async function main(): Promise<void> {
           resumeLast={resumeLast}
           writeExport={writeExport}
           keys={settings.keys}
+          leader={settings.leader}
         />
       ),
       renderer,

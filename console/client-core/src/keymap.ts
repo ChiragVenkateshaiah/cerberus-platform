@@ -139,9 +139,10 @@ export function matchAction(keys: Keymap, input: KeyInput): KeyAction | null {
   return null;
 }
 
-/** One help line per action: "Ctrl+K  open the command menu". */
-export function keymapLines(keys: Keymap): string[] {
-  return KEY_ACTIONS.map((action) => `${chordText(keys[action])}  ${KEY_ACTION_TEXT[action]}`);
+/** One help line per action: "Ctrl+K  open the command menu", then the leader line (card 21.20t). */
+export function keymapLines(keys: Keymap, leader: Chord = DEFAULT_LEADER): string[] {
+  const lines = KEY_ACTIONS.map((action) => `${chordText(keys[action])}  ${KEY_ACTION_TEXT[action]}`);
+  return [...lines, `${chordText(leader)} then a key: see the hint`];
 }
 
 /** The short name of each action in the footer line. Plain words, never the action id. */
@@ -162,4 +163,89 @@ const KEY_ACTION_NAME: Readonly<Record<KeyAction, string>> = {
 /** One short line for a footer: "Ctrl+K palette, Ctrl+O sessions, Alt+T new tab, ...". */
 export function keymapSummary(keys: Keymap): string {
   return KEY_ACTIONS.map((action) => `${chordText(keys[action])} ${KEY_ACTION_NAME[action]}`).join(", ");
+}
+
+// The leader key (card 21.20t). A leader press arms a second key. The second keys are fixed here, in one table: a
+// file may change only the leader chord, and only to a chord that no action uses.
+/** The chord that arms the leader. Ctrl+L is not reserved and no action uses it. */
+export const DEFAULT_LEADER: Chord = { key: "l", ctrl: true, alt: false };
+
+/** The second key of each action: one lower-case letter. Every action has its own letter. */
+export const LEADER_KEYS: Readonly<Record<KeyAction, string>> = {
+  palette: "p",
+  sessions: "s",
+  new: "n",
+  cancel: "x",
+  export: "e",
+  retry: "r",
+  help: "h",
+  tabNew: "t",
+  tabClose: "w",
+  tabNext: "j",
+  tabPrev: "k",
+};
+
+/** How long an armed leader waits for its second key, in milliseconds. At this time the leader is idle. */
+export const LEADER_TIMEOUT_MS = 2000;
+
+/** The leader state. armedAt is the time of the leader press, or null when the leader is idle. */
+export interface LeaderState {
+  readonly armedAt: number | null;
+}
+
+export const LEADER_IDLE: LeaderState = { armedAt: null };
+
+/** The result of one key: the next state, the action to run (or null), and whether the key is kept from the draft. */
+export interface LeaderStep {
+  readonly state: LeaderState;
+  readonly action: KeyAction | null;
+  readonly swallowed: boolean;
+}
+
+/**
+ * The leader chord, or the file's chord when parseLeader accepts it, and the default when it does not. A chord that
+ * an action uses (default or file) is refused, so the leader never hides an action. The grammar refuses the
+ * reserved keys, the tab jump keys and the text keys already (parseChord).
+ */
+export function parseLeader(value: unknown, keys: Keymap): Chord {
+  const chord = parseChord(value);
+  if (chord === null) return DEFAULT_LEADER;
+  const id = chordId(chord);
+  const used = KEY_ACTIONS.some((action) => chordId(DEFAULT_KEYMAP[action]) === id || chordId(keys[action]) === id);
+  return used ? DEFAULT_LEADER : chord;
+}
+
+/** True when a key press is this chord. A press with Shift is never the chord. */
+function isChord(chord: Chord, input: KeyInput): boolean {
+  return !input.shift && input.key.toLowerCase() === chord.key && input.ctrl === chord.ctrl && input.alt === chord.alt;
+}
+
+/** The action of the second key, or null. Only a plain letter of LEADER_KEYS matches. */
+function leaderAction(input: KeyInput): KeyAction | null {
+  if (input.shift || input.ctrl || input.alt) return null;
+  const key = input.key.toLowerCase();
+  for (const action of KEY_ACTIONS) {
+    if (LEADER_KEYS[action] === key) return action;
+  }
+  return null;
+}
+
+/**
+ * One key press of the leader. Idle: the leader chord arms it and is swallowed; any other key is not swallowed.
+ * Armed: the key is swallowed, and the leader goes idle. A letter of LEADER_KEYS gives its action. Any other key
+ * (Escape, an unknown key, Ctrl+key, Alt+key) gives no action. A key at or after LEADER_TIMEOUT_MS finds the leader
+ * idle. The clock is passed in, so a test can use a fake one.
+ */
+export function leaderStep(state: LeaderState, input: KeyInput, now: number, leader: Chord = DEFAULT_LEADER): LeaderStep {
+  const armed = state.armedAt !== null && now - state.armedAt < LEADER_TIMEOUT_MS;
+  if (!armed) {
+    if (isChord(leader, input)) return { state: { armedAt: now }, action: null, swallowed: true };
+    return { state: LEADER_IDLE, action: null, swallowed: false };
+  }
+  return { state: LEADER_IDLE, action: leaderAction(input), swallowed: true };
+}
+
+/** The hint rows, one per action: "s  open a stored session". Built only from the fixed tables. */
+export function leaderLines(): string[] {
+  return KEY_ACTIONS.map((action) => `${LEADER_KEYS[action]}  ${KEY_ACTION_TEXT[action]}`);
 }

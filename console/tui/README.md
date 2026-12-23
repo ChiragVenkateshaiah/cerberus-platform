@@ -43,6 +43,13 @@ reserved chord gives that action its default. A Ctrl chord with C, H, I, J, M, Q
 with or without Alt. The defaults are Ctrl+K palette, Ctrl+O sessions, Ctrl+G new, Ctrl+X cancel,
 Ctrl+E export, Ctrl+Y retry and F1 help.
 
+The leader key (card 21.20t) arms a second key. Press Ctrl+L, then one letter within 2 seconds. A hint
+shows the letters: `s` sessions, `n` new, `x` cancel, `e` export, `r` retry, `h` help, `t` new tab,
+`w` close tab, `j` next tab, `k` previous tab and `p` palette. Escape closes the hint and does not cancel
+a running turn. Any other key closes the hint and is not typed. The `keys.leader` value sets another
+chord, for example `{ "keys": { "leader": "Alt+G" } }`. A chord that an action uses, a reserved chord or
+a bad value gives Ctrl+L. The second letters are fixed in code. The web console has no leader key.
+
 `make tui ARGS=--last` opens the newest stored session at start. With no session, the client
 shows "No session to resume." The only option is `--last`; any other argument prints one line and
 exits with status 1.
