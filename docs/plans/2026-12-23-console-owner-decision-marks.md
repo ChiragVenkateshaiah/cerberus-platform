@@ -35,6 +35,8 @@ Risks: a mark is read as a go-ahead later (mitigations D2, row 39, forbidden-wor
 
 ## Owner answers (2026-12-23)
 
+Accepted by the owner 2026-12-23.
+
 The owner answered the four questions. Each answer is the recommended one.
 
 - Q1, UI words: buttons "Mark approved" and "Mark rejected"; display "Owner mark: approved (record only)"; fixed line "A mark is a note on this laptop. It runs nothing and sends nothing."

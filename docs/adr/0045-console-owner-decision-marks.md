@@ -4,9 +4,9 @@ Date: 2026-12-23
 
 ## Status
 
-Proposed (2026-12-23), design stage. The owner decides acceptance. The owner said yes to the design on 2026-12-23 and answered four questions (see the plan). Nothing is built. No code, no Terraform, no model call and no AWS call is part of this record.
+Accepted (2026-12-23), design stage. The owner approved this record on 2026-12-23: "I approve ADR 0045 and continue the development". The owner answered four questions (see the plan). Nothing is built yet. No code, no Terraform, no model call and no AWS call is part of this record.
 
-This ADR amends [ADR 0039](0039-console-investigator.md) Decision 1 by name, for one function only: local owner decision marks. It is the first gated function of [ADR 0043](0043-console-feature-scope-clean-room.md) D3. The owner's 2026-12-23 answer points to it in place of the short list in ADR 0043 D3 (hosted share or rules file). That pick stays pending until the owner states it in the acceptance PR. ADR 0043 D3 text is not edited.
+This ADR amends [ADR 0039](0039-console-investigator.md) Decision 1 by name, for one function only: local owner decision marks. It is the first gated function of [ADR 0043](0043-console-feature-scope-clean-room.md) D3. The owner's 2026-12-23 answer points to it in place of the short list in ADR 0043 D3 (hosted share or rules file). The owner's approval of 2026-12-23 makes that pick. ADR 0043 D3 text is not edited.
 
 The facts and steps are in [the plan](../plans/2026-12-23-console-owner-decision-marks.md). Marks: (V) verified from a file or public source on 2026-12-23; (U) unverified.
 
@@ -228,17 +228,18 @@ Remove the `--decisions` flag, the route, the decisions module and its tests. Th
 
 ## Acceptance evidence
 
-Status: **Proposed** (2026-12-23), design stage. Nothing is built. The owner decides acceptance.
+Status: **Accepted** (2026-12-23), design stage. Nothing is built yet. The owner approved this record on 2026-12-23.
 
 | Claim | Evidence | State on 2026-12-23 |
 |---|---|---|
-| Owner yes to the design | owner answer of 2026-12-23, relayed by the main session | recorded (owner yes, 2026-12-23) |
-| Owner answers Q1 to Q4 (UI words, scope switch, changed item, damaged log) | the plan, "Owner answers (2026-12-23)" | recorded (owner answers, 2026-12-23) |
-| The owner pick that replaces the ADR 0043 D3 short list | owner answer of 2026-12-23; ADR 0043 D3 text not edited | pending; stays pending in this table until the owner states it in the acceptance PR |
-| ADR 0043 acceptance table: a line "first gated function: ADR 0045" and the "none built" text updated | the ADR 0043 file, required in the acceptance PR | pending (required) |
-| Sonnet security review verdict | review of S1 (D8) | pending |
+| Owner yes to the design | owner answer of 2026-12-23, relayed by the main session | done 2026-12-23 |
+| Owner answers Q1 to Q4 (UI words, scope switch, changed item, damaged log) | the plan, "Owner answers (2026-12-23)" | done |
+| The owner pick that replaces the ADR 0043 D3 short list | owner approval of this record, 2026-12-23; ADR 0043 D3 text not edited | done 2026-12-23 |
+| ADR 0043 acceptance table: a line "first gated function: ADR 0045" and the "none built" text updated | the ADR 0043 file | done 2026-12-23 |
+| Sonnet review of this record | review of the record, 2026-12-23: verdict CHANGES, 8 findings applied | done 2026-12-23 |
+| Sonnet security review of the build | review of S1 (D8) | pending |
 | Threat-model rows 37 to 39 with test names | `make threat-model-check` after the rows are written | pending |
-| Row 9 note (does not cover marks) and row 35 residual text | the threat model file: the row 9 note at acceptance, row 35 after the build | pending |
+| Row 9 note (does not cover marks) and row 35 residual text | the threat model file: the row 9 note at acceptance, row 35 after the build | row 9 note done 2026-12-23; row 35 pending |
 | No-write test run (`tree_hashes` extended) | test named in D8, run in S1 | pending |
 | Closure tests (no model-path import; only the list builder and the route import the decisions module) | tests named in D8, run in S1 | pending |
 | Flag default off; route 404 with the flag off; image excludes the function | tests named in D8; the image check in S1 | pending |
@@ -246,4 +247,4 @@ Status: **Proposed** (2026-12-23), design stage. Nothing is built. The owner dec
 | No real model call | none in any step of this record; ADR 0039 D8 as amended by ADR 0041 D6 untouched | pending (no model call is made) |
 | Hours | D9 | estimate (U) |
 
-Nothing is built. The design is accepted first, and the build follows acceptance.
+Nothing is built yet. The design is accepted. The build starts with slice S1.

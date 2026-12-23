@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-22T16:05:19Z",
+  "generated_at": "2026-12-22T19:47:02Z",
   "phases": [
     {
       "number": 0,
@@ -3435,7 +3435,8 @@
       "checked": false,
       "links": {
         "adr": [
-          "0043"
+          "0043",
+          "0045"
         ],
         "plan": [
           "docs/plans/2026-12-19-console-opencode-parity.md"
@@ -3488,6 +3489,24 @@
             "title": "21.20n slice 2: run view in the terminal and web clients",
             "date": "2026-12-20",
             "merge": "8147079"
+          },
+          {
+            "number": 440,
+            "title": "Findings and reviews list, slice 1: the read-only server route",
+            "date": "2026-12-22",
+            "merge": "58191bc"
+          },
+          {
+            "number": 441,
+            "title": "Findings and reviews list, slice 2: the terminal screen (stacked on #440)",
+            "date": "2026-12-22",
+            "merge": "9bdbedd"
+          },
+          {
+            "number": 443,
+            "title": "Findings and reviews list, slice 3: the web screen",
+            "date": "2026-12-22",
+            "merge": "36daa47"
           }
         ],
         "runs": []
@@ -3896,8 +3915,8 @@
       "number": "0045",
       "file": "0045-console-owner-decision-marks.md",
       "title": "Console: local owner decision marks on findings and reviews",
-      "status": "Proposed",
-      "accepted": null,
+      "status": "Accepted",
+      "accepted": "2026-12-23",
       "plan": "docs/plans/2026-12-23-console-owner-decision-marks.md",
       "legacy": false
     }
@@ -4616,6 +4635,24 @@
       "title": "21.20n slice 2: run view in the terminal and web clients",
       "date": "2026-12-20",
       "merge": "8147079"
+    },
+    {
+      "number": 440,
+      "title": "Findings and reviews list, slice 1: the read-only server route",
+      "date": "2026-12-22",
+      "merge": "58191bc"
+    },
+    {
+      "number": 441,
+      "title": "Findings and reviews list, slice 2: the terminal screen (stacked on #440)",
+      "date": "2026-12-22",
+      "merge": "9bdbedd"
+    },
+    {
+      "number": 443,
+      "title": "Findings and reviews list, slice 3: the web screen",
+      "date": "2026-12-22",
+      "merge": "36daa47"
     }
   ]
 }
