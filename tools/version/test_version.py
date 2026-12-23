@@ -112,7 +112,7 @@ def test_gen_ts_in_sync(root):
     assert v.sync(root) == [v.GEN_TS_FILE]
     assert v.check(root) == []
     text = gen.read_text(encoding="utf-8")
-    assert 'export const CERBERUS_VERSION = "0.1.0-dev";' in text
+    assert 'export const CERBERUS_VERSION = "0.1.0";' in text
     assert 'export const CERBERUS_CODENAME = "Acheron";' in text
     assert 'export const CERBERUS_STABILITY = "alpha";' in text
 
@@ -131,7 +131,7 @@ def test_rc_version_checks_against_same_row(root):
     readme = root / v.README_FILE
     readme.write_text(
         readme.read_text(encoding="utf-8").replace(
-            "Version 0.1.0-dev Acheron", "Version 0.1.0-rc.2 Acheron"
+            "Version 0.1.0 Acheron", "Version 0.1.0-rc.2 Acheron"
         ),
         encoding="utf-8",
     )
@@ -287,20 +287,20 @@ def test_missing_readme_status_line_fails(root):
     readme = root / v.README_FILE
     text = readme.read_text(encoding="utf-8")
     readme.write_text(
-        text.replace("Version 0.1.0-dev Acheron (alpha)", "Version 0.0.9 Acheron (alpha)"),
+        text.replace("Version 0.1.0 Acheron (alpha)", "Version 0.0.9 Acheron (alpha)"),
         encoding="utf-8",
     )
     assert any(
-        v.README_FILE in err and "Version 0.1.0-dev Acheron (alpha)" in err for err in v.check(root)
+        v.README_FILE in err and "Version 0.1.0 Acheron (alpha)" in err for err in v.check(root)
     )
 
 
 def test_readme_status_line_matching_passes(root):
     readme = root / v.README_FILE
     text = readme.read_text(encoding="utf-8")
-    assert "Version 0.1.0-dev Acheron (alpha)" in text
+    assert "Version 0.1.0 Acheron (alpha)" in text
     assert v.check(root) == []
-    readme.write_text(text.replace("Version 0.1.0-dev Acheron (alpha)", ""), encoding="utf-8")
+    readme.write_text(text.replace("Version 0.1.0 Acheron (alpha)", ""), encoding="utf-8")
     assert any(v.README_FILE in err for err in v.check(root))
 
 

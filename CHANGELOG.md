@@ -6,7 +6,7 @@ All notable changes to Cerberus are listed here, newest first. The format follow
 
 Nothing yet.
 
-## [0.1.0] Acheron, unreleased (alpha)
+## [0.1.0] Acheron, 2026-12-24 (alpha)
 
 ### Added
 
@@ -76,6 +76,12 @@ Nothing yet.
 **Releases**
 
 - One Cerberus version for the whole product, a codename for each minor version, a names table and a `make version-check` that keeps every version number in step (#458).
+- The Cerberus version is shown in the terminal, the CLI and the OpenAPI document (#460).
+- The Cerberus version is shown in the web footer (#461).
+
+**Guides**
+
+- Run-from-zero guide: a fresh-checkout walk-through with its run log and screenshots (#462).
 
 ### Changed
 
