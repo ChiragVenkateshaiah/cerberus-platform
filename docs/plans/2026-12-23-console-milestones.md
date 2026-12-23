@@ -1,0 +1,100 @@
+# Console milestones: Milestone 1 and Milestone 2
+
+Created 2026-12-23. Owner request: "Add milestone 1 and milestone 2 progression as a checkpoint for us to lookup.
+Once milestone 1 is completed, I will have a look at it. Until then let's keep building."
+
+This file is a lookup table, not the session checkpoint. `checkpoint.md` is written only by `/end-day`. Update the
+status columns here in the PR that changes a status, with the PR number and an absolute date.
+
+## How to read this file
+
+- **Milestone 1** is a local demo of the console on the fake model. It spends nothing and needs no AWS account.
+  The owner looks at it when every row in the "Done when" list is ticked.
+- **Milestone 2** is the console with the real model, and the public version. It waits for gates that the owner and the
+  plan hold. It does not start before Milestone 1 is accepted.
+- Status words: done (merged, with the PR), in review (PR open), planned (plan written), waiting (a gate), not started.
+
+## Milestone 1: local console demo on the fake model
+
+Goal: show the investigator console (terminal and web) and its safety design, running locally, with recorded data and
+the scripted fake model. No real model answer is claimed. The demo is about 10 minutes.
+
+### Features (all fake model, read-only except one local record)
+
+| Feature | Plan row | Status |
+|---|---|---|
+| Investigator server, token auth, loopback only, sessions on disk with purge | 19.x, ADR 0039 | done |
+| Terminal and web clients, shared client-core | ADR 0040, ADR 0041 | done |
+| Session list, palette, export, retry, tool blocks, themes, config file, keymap | 21.20a to 21.20e, 21.20i | done |
+| Evidence refs (`@run:<id>`), API doc and example client | 21.20f, 21.20h | done (#424 to #430, #402) |
+| Ask-first policy for live reads (default No) | 21.20g | done (#444, #445) |
+| Run compare, tabs, cost and context meters, saved templates, headless `cerberus run` | 21.20j, 21.20k, 21.20o, 21.20p, 21.20q | done |
+| Findings and reviews list (read only) | 21.20v | done (#440, #441, #443) |
+| Owner decision marks (a local record; nothing runs or leaves the laptop) | 21.20u, ADR 0045 | done (#446 to #450) |
+| Read-only tool policy view, `/policy` | 21.20s | done (#452, #453) |
+| Leader key and which-key hint (terminal) | 21.20t slice A | in review (#454) |
+| Session import, read-only transcript view (terminal first) | 21.20r | in progress (slice A parser being built) |
+| Playwright retry in CI | n/a | done (#451) |
+
+Not in Milestone 1: the external editor (21.20t slice B, a gated function that needs its own decision record), the
+web side of session import (needs a web bundle budget decision), prompt modes (21.20l, waits for the eval), the house
+rules file (21.20m, needs its own decision record).
+
+### Done when (ticks for the owner's look)
+
+- [ ] All Milestone 1 feature rows above are merged on `main` (open: 21.20t slice A #454, 21.20r terminal slices).
+- [ ] `make verify` and the CI checks are green on `main`.
+- [ ] A "run from zero" check on a fresh clone: clone, install, start the investigator server and both clients, open
+      each Milestone 1 feature. Write the steps in `docs/` and record the date of the run. (not started)
+- [ ] A demo script of about 10 minutes, with the order of features and the points to say. (not started)
+- [ ] A screen recording as a backup in case the live run fails. (not started)
+- [ ] The README status block and the console README describe what is shown and what is not (fake model, no real
+      answers). (U: check before the look)
+- [ ] The threat model rows and their tests are current (`make threat-model-check` passes). (done on `main` as of 2026-12-23)
+- [ ] Owner items that a visitor could see: the failing CI apply of `dev-standing` (the owner's local apply clears it),
+      and the model-select flake (retried once in CI, root cause not proven). Optional for the demo.
+
+Size limits to keep in mind: the web JS bundle is 89.70 KB of a 90 KB budget (owner decision 2026-12-23). Any new web
+screen needs a budget decision first.
+
+## Milestone 2: real model and the public version
+
+Goal: the console answers with the real model (Bedrock, `ca-central-1` first, else `us-east-1` with a recorded reason,
+ADR 0032 amendment of 2026-12-19), on a real E1 engagement, and a public demo for chosen audiences. Reports never claim
+Canadian-only inference.
+
+### Gates (all must hold; ADR 0039 D8 as amended by ADR 0041 D6)
+
+| Gate | Status |
+|---|---|
+| The employment-agreement check is recorded (before 20.2) | not done (owner) |
+| `cerberus_core` 20.2 merged (Opus security pass) | not started |
+| The role PR is applied (by the owner; agents run plan only) | not started |
+| A dated money OK from the owner (budget: $20 a month and $0 idle, ADR 0037) | not given |
+| E1 live run and a merged E1 report (18.9 and 18.10) | not started: 18.5 to 18.8 are open |
+| The ADR 0039 D7 eval for the model (21.11f; includes the E1 report) | waiting |
+| 19.2 stage 2, the agent chat on the public edge | waiting on the E1 live report |
+
+### Work that follows the gates
+
+- Prompt modes "triage" and "explain" and `/btw` (21.20l, needs an eval per mode).
+- House rules file (21.20m, needs its own decision record).
+- External editor (21.20t slice B, gated: its own decision record and a Sonnet security review).
+- Web side of session import, if the budget decision allows it.
+- Read-only MCP packaging for the owner's own Claude Desktop and Claude Code (after E1-Core).
+- Container image for the console, per demo (ADR 0038); no always-on live demo (cost and reasons are recorded).
+- Public showcase after E1-Core, with an audience plan (security audience as well as data audience).
+- Slack read-only mobile bot (after E1-Core and MCP; owner only).
+
+### Done when
+
+- [ ] Every gate above is closed with a date and a link.
+- [ ] A live eval on the real model with a measured result is on `main` (pre-registered second model row is optional).
+- [ ] A demo run that includes a real model answer, recorded, with the cost of the run noted.
+- [ ] `dev-compute` is destroyed to zero after the run (CLAUDE.md safety rule).
+
+## Progress log
+
+| Date | Change |
+|---|---|
+| 2026-12-23 | File created. Milestone 1: ADR 0045 marks, `/policy` and the Playwright retry are merged; the leader key is in review (#454); the session import parser is in progress. Run-from-zero check, demo script and recording are not started. Milestone 2: no gate is closed. |
