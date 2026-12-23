@@ -7,7 +7,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, s
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { IMPORT_MAX_BYTES } from "console-client-core";
-import { IMPORT_MISSING_TEXT, IMPORT_NAME_TEXT, IMPORT_REFUSED_TEXT, readExportFile } from "./import-file";
+import { IMPORT_MISSING_TEXT, IMPORT_NAME_TEXT, IMPORT_REFUSED_TEXT, readExportFile, type ReadAt } from "./import-file";
 
 const NAME = "cerberus-export-01234567-20261220T143005Z.txt";
 const TEXT = "Cerberus console export\nend of export\n";
@@ -145,6 +145,72 @@ describe("reading a bare export name", () => {
     await readExportFile(NAME.replace(".txt", "-8.txt"), folder);
     expect(snapshot()).toEqual(before);
     expect(statSync(folder).mtimeMs).toBe(folderTime);
+  });
+});
+
+describe("the export folder", () => {
+  /** The listing and the mtimes of a folder, with each file's bytes. A read must leave this unchanged. */
+  const folderState = (dir: string) =>
+    readdirSync(dir)
+      .sort()
+      .map((entry) => {
+        const info = statSync(join(dir, entry));
+        return [entry, info.size, info.mtimeMs, info.mode & 0o777, readFileSync(join(dir, entry), "utf8")];
+      });
+
+  test("a symlinked export folder is refused, and the target folder is not read", async () => {
+    const link = join(root, "linked");
+    symlinkSync(folder, link);
+    const read = await readExportFile(NAME, link);
+    expect(read).toEqual({ ok: false, notice: IMPORT_REFUSED_TEXT });
+  });
+
+  test("a folder with a group write bit or an other write bit is refused", async () => {
+    for (const mode of [0o720, 0o702]) {
+      chmodSync(folder, mode);
+      expect(await readText(NAME)).toBe(IMPORT_REFUSED_TEXT);
+    }
+    chmodSync(folder, 0o700);
+  });
+
+  test("a normal folder reads the file", async () => {
+    chmodSync(folder, 0o755);
+    expect(await readText(NAME)).toBe(TEXT);
+    chmodSync(folder, 0o700);
+  });
+
+  test("a missing folder gives the fixed missing notice and is not made", async () => {
+    const missing = join(root, "nowhere");
+    expect(await readExportFile(NAME, missing)).toEqual({ ok: false, notice: IMPORT_MISSING_TEXT });
+    expect(() => statSync(missing)).toThrow();
+  });
+
+  test("the folder checks make no change to the folder, its files or their times", async () => {
+    const folderTime = statSync(folder).mtimeMs;
+    const before = folderState(folder);
+    const link = join(root, "linked");
+    symlinkSync(folder, link);
+    await readExportFile(NAME, link);
+    chmodSync(folder, 0o720);
+    await readExportFile(NAME, folder);
+    chmodSync(folder, 0o700);
+    await readExportFile(NAME, join(root, "nowhere"));
+    await readExportFile(NAME, folder);
+    expect(folderState(folder)).toEqual(before);
+    expect(statSync(folder).mtimeMs).toBe(folderTime);
+  });
+});
+
+describe("the size rule", () => {
+  test("a read that gives more bytes than the size is refused with the fixed notice", async () => {
+    const grown = NAME.replace(".txt", "-9.txt");
+    writeFileSync(join(folder, grown), "0123456789", { mode: 0o600 });
+    const fakeRead: ReadAt = async (_handle, buffer, offset, length) => {
+      buffer.fill(0x78, offset, offset + length);
+      return { bytesRead: length };
+    };
+    const read = await readExportFile(grown, folder, fakeRead);
+    expect(read).toEqual({ ok: false, notice: IMPORT_REFUSED_TEXT });
   });
 });
 
