@@ -33,8 +33,9 @@ the scripted fake model. No real model answer is claimed. The demo is about 10 m
 | Owner decision marks (a local record; nothing runs or leaves the laptop) | 21.20u, ADR 0045 | done (#446 to #450) |
 | Read-only tool policy view, `/policy` | 21.20s | done (#452, #453) |
 | Leader key and which-key hint (terminal) | 21.20t slice A | done (#454) |
-| Session import, read-only transcript view (terminal first) | 21.20r | in progress (slice A parser built; slice B terminal panel and file read next) |
+| Session import, read-only transcript view (terminal; the web side waits for a bundle budget decision) | 21.20r | done for the terminal (#457) |
 | Playwright retry in CI | n/a | done (#451) |
+| One Cerberus version, names table and `make version-check` (S1) | 21.21 | done (#458); display (S2) in progress; changelog and release notes draft (S3) in review |
 
 Not in Milestone 1: the external editor (21.20t slice B, a gated function that needs its own decision record), the
 web side of session import (needs a web bundle budget decision), prompt modes (21.20l, waits for the eval), the house
@@ -42,7 +43,7 @@ rules file (21.20m, needs its own decision record).
 
 ### Done when (ticks for the owner's look)
 
-- [ ] All Milestone 1 feature rows above are merged on `main` (open: 21.20r terminal slices).
+- [x] All Milestone 1 feature rows above are merged on `main` (2026-12-23).
 - [ ] `make verify` and the CI checks are green on `main`.
 - [ ] A "run from zero" check on a fresh clone: clone, install, start the investigator server and both clients, open
       each Milestone 1 feature. Write the steps in `docs/` and record the date of the run. (not started)
@@ -98,3 +99,4 @@ Canadian-only inference.
 | Date | Change |
 |---|---|
 | 2026-12-23 | File created. Milestone 1: ADR 0045 marks, `/policy`, the Playwright retry and the leader key (#454) are merged; the session import parser is built (not merged) and its terminal slice is next. Run-from-zero check, demo script and recording are not started. Milestone 2: no gate is closed. |
+| 2026-12-23 | Session import for the terminal (#457), the versioning core (#458), the shared Terraform cache (#456) and this tracker (#455) are merged. All Milestone 1 feature rows are merged. Left for the owner's look: the run-from-zero check, the demo script, the recording, the README wording check, and the version display (21.21 S2). Release 0.1.0 Acheron is cut after the owner accepts Milestone 1. |
