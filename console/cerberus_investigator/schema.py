@@ -326,6 +326,44 @@ class DecisionAccepted(_Shape):
     owner_mark: OwnerMark
 
 
+class PolicyRow(_Shape):
+    """One row of the tool policy (card 21.20s). Fixed text only; no file, run or query text."""
+
+    kind: Literal["tool", "gated", "mark"]
+    name: str = Field(
+        pattern=r"^[a-z_ -]{1,40}$", description="A tool, a gated function or a mark."
+    )
+    reads: str = Field(max_length=160, pattern=r"^[ -~]*$", description="What the row reads.")
+    allowed: bool = Field(description="True only for a model tool. Gated rows and marks are false.")
+    reason: str = Field(max_length=120, pattern=r"^[ -~]*$", description="A fixed line.")
+
+
+class PolicyLimits(_Shape):
+    """The limits of a turn and a session, read from the loop and the context (never copied)."""
+
+    calls_per_turn: int = Field(description="Tool calls in one user turn.")
+    result_bytes: int = Field(description="Bytes of one tool result, cut above this.")
+    turn_result_tokens: int = Field(
+        description="Tokens of all tool results in one turn (estimate)."
+    )
+    calls_per_session: int = Field(description="Model calls in one session.")
+    arguments: int = Field(description="Arguments of one tool call.")
+    message_bytes: int = Field(description="Bytes of one user message.")
+
+
+class PolicyView(_Shape):
+    """The read-only tool policy (card 21.20s). `live` and `decisions` follow the server flags."""
+
+    ok: Literal[True]
+    scope: Literal["cerberus", "generic"]
+    live: bool = Field(description="True when the server runs with --live.")
+    decisions: bool = Field(description="True when the server runs with --decisions.")
+    limits: PolicyLimits
+    rows: list[PolicyRow] = Field(
+        description="The model tools, then the gated rows, then the mark."
+    )
+
+
 class Model(_Shape):
     id: str
     label: str
@@ -430,6 +468,7 @@ _ANSWERS = (
     AwsView,
     FindingsList,
     DecisionAccepted,
+    PolicyView,
     *HISTORY_ITEMS,
 )
 
@@ -645,6 +684,14 @@ def document() -> dict:
         },
         _ref(DecisionRequest),
     )
+    policy = _operation(
+        "getPolicy",
+        "The read-only tool policy: each model tool, the gated functions that are off, the mark, "
+        "and the limits of a turn. Fixed text; no model call; no file or run text.",
+        "200",
+        _json(PolicyView, "The policy."),
+        common,
+    )
     return {
         "openapi": "3.1.0",
         "info": {
@@ -665,6 +712,7 @@ def document() -> dict:
             "/api/inv/aws/{command}": {"get": aws},
             "/api/inv/findings": {"get": findings},
             "/api/inv/decisions": {"post": decision},
+            "/api/inv/policy": {"get": policy},
         },
         "components": {
             "securitySchemes": {"token": {"type": "apiKey", "in": "header", "name": TOKEN_HEADER}},

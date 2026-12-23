@@ -34,6 +34,8 @@ returns aggregates only: the kind, name, status, stop reason, tokens in, timed, 
 step. The output is masked and capped at 100 steps. Per-call latency for sessions is not recorded
 yet, because the timing sidecar is keyed by the E1 window id. The recommended path is for the
 investigator to write duration_ms into its own session records. That owner decision is still open.
+
+Note (2026-12-23): the read-only route `GET /api/inv/policy` (card 21.20s, PR 1) returns the fixed tool policy: the nine model tools, the gated functions (all off), the owner mark, and the turn limits. It takes no query and no model call. The Decision text is unchanged.
 The Decision text is unchanged.
 
 [ADR 0022](0022-live-observability-for-a-recorded-run.md),

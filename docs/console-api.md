@@ -20,6 +20,7 @@ The token is read from a file on the owner's machine (ADR 0039 D3). A client doe
 | POST | `/api/inv/decisions` | `createDecision` | Set or withdraw the owner mark of one finding row (ADR 0045). Adds one line to the local decisions log. Served only with --decisions; otherwise the route is not found. | 200, 400, 401, 403, 404, 409, 413, 415, 422, 429 |
 | GET | `/api/inv/findings` | `listFindings` | The findings and reviews list: triage answers of the frozen sample and the run reviews of the recorded runs. Read only; no model call; no query. | 200, 400, 401, 403 |
 | GET | `/api/inv/models` | `listModels` | The offered models. | 200, 400, 401, 403 |
+| GET | `/api/inv/policy` | `getPolicy` | The read-only tool policy: each model tool, the gated functions that are off, the mark, and the limits of a turn. Fixed text; no model call; no file or run text. | 200, 400, 401, 403 |
 | GET | `/api/inv/sessions` | `listSessions` | Stored sessions, newest first. A bounded page; text is not included. | 200, 400, 401, 403 |
 | POST | `/api/inv/sessions` | `createSession` | Start a session. | 201, 400, 401, 403, 409, 413, 415, 503 |
 | POST | `/api/inv/sessions/{session_id}/cancel` | `cancelTurn` | Stop the running turn. It ends with turn_failed (cancelled). The session stays usable. | 202, 400, 401, 403, 404, 409, 413, 415, 503 |
@@ -83,6 +84,17 @@ Responses:
 Responses:
 
 - 200: Models.
+- 400: Refused.
+- 401: No valid token.
+- 403: Foreign Origin.
+
+## `getPolicy`
+
+`GET /api/inv/policy`
+
+Responses:
+
+- 200: The policy.
 - 400: Refused.
 - 401: No valid token.
 - 403: Foreign Origin.
@@ -494,6 +506,44 @@ The owner's mark on one row (ADR 0045). A separate field: the status is never ch
 | `mark` | `"approved"` or `"rejected"` or `"withdrawn"` or `"none"` | yes |  |
 | `note` | string, at most 200 characters | yes | The stored note, cleaned. Empty when none. |
 | `state` | `"current"` or `"changed"` or `"none"` | yes | `changed` when the row differs from the marked row. `none` for no mark. |
+
+### `PolicyLimits`
+
+The limits of a turn and a session, read from the loop and the context (never copied).
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `arguments` | integer | yes | Arguments of one tool call. |
+| `calls_per_session` | integer | yes | Model calls in one session. |
+| `calls_per_turn` | integer | yes | Tool calls in one user turn. |
+| `message_bytes` | integer | yes | Bytes of one user message. |
+| `result_bytes` | integer | yes | Bytes of one tool result, cut above this. |
+| `turn_result_tokens` | integer | yes | Tokens of all tool results in one turn (estimate). |
+
+### `PolicyRow`
+
+One row of the tool policy (card 21.20s). Fixed text only; no file, run or query text.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `allowed` | boolean | yes | True only for a model tool. Gated rows and marks are false. |
+| `kind` | `"tool"` or `"gated"` or `"mark"` | yes |  |
+| `name` | string, matches `^[a-z_ -]{1,40}$` | yes | A tool, a gated function or a mark. |
+| `reads` | string, at most 160 characters, matches `^[ -~]*$` | yes | What the row reads. |
+| `reason` | string, at most 120 characters, matches `^[ -~]*$` | yes | A fixed line. |
+
+### `PolicyView`
+
+The read-only tool policy (card 21.20s). `live` and `decisions` follow the server flags.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `decisions` | boolean | yes | True when the server runs with --decisions. |
+| `limits` | `PolicyLimits` | yes |  |
+| `live` | boolean | yes | True when the server runs with --live. |
+| `ok` | `true` | yes |  |
+| `rows` | array of `PolicyRow` | yes | The model tools, then the gated rows, then the mark. |
+| `scope` | `"cerberus"` or `"generic"` | yes |  |
 
 ### `RunStep`
 

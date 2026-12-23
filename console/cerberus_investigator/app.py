@@ -25,7 +25,7 @@ from cerberus_app import live as live_mode
 from cerberus_console import api as console_api
 from cerberus_console import config, sanitize
 from cerberus_console.sources import Sources
-from cerberus_investigator import context, decisions, findings, loop, refs, schema
+from cerberus_investigator import context, decisions, findings, loop, policy, refs, schema
 from cerberus_investigator import scope as investigator_scope
 from cerberus_investigator import store as session_files
 from cerberus_investigator.adapter import FakeAdapter
@@ -68,6 +68,7 @@ _ROUTES = (
     (re.compile(r"/api/inv/aws/(status|runs|cost)"), "GET", "_aws"),
     (re.compile(r"/api/inv/findings"), "GET", "_findings"),
     (re.compile(r"/api/inv/decisions"), "POST", "_decide"),
+    (re.compile(r"/api/inv/policy"), "GET", "_policy"),
 )
 
 _TEXT = "That request is not allowed."
@@ -788,6 +789,19 @@ class Investigator:
             decisions.annotate(result, marks)
             result["decisions"] = True
         result["scope"] = self.scope
+        await _send_json(send, 200, {"ok": True, **result})
+
+    async def _policy(self, scope, receive, send):
+        """Card 21.20s: the read-only tool policy. Fixed text; no model call.
+
+        The tools come from the registry, so a new tool shows at once. Each flag is the
+        server's own, never the request's.
+        """
+        _ints(scope, {})  # no query for this view
+        registry = await asyncio.to_thread(self.registry_factory)
+        result = policy.collect(
+            registry, self.scope, self.live is not None, self.decisions_dir is not None
+        )
         await _send_json(send, 200, {"ok": True, **result})
 
     async def _decide(self, scope, receive, send):
