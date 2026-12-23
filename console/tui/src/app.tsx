@@ -629,7 +629,12 @@ export function App(props: AppProps) {
             />
           </Match>
           <Match when={panel() === "findings"}>
-            <FindingsPanel shown={findings()} onClose={closePanel} />
+            <FindingsPanel
+              shown={findings()}
+              onClose={closePanel}
+              onMark={(body) => commands.saveMark(body)}
+              onReread={openFindings}
+            />
           </Match>
           <Match when={panel() === "tabs"}>
             <List

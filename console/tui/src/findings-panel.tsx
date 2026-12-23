@@ -1,20 +1,31 @@
 // The findings panel (card 21.20r, slice 2): a read-only list of the findings and reviews, each with the status
 // as recorded. Up, Down, Home and End move the marked row, and they stop at both ends. Enter opens the detail of
 // the marked row. Escape closes the detail first, then the panel. The panel has no action that changes a finding.
-import { Accessor, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
+// With the decision log on (ADR 0045), the key m opens the owner mark dialog for the shown row. A mark is a record.
+import { Accessor, createEffect, createSignal, For, Match, on, onCleanup, Show, Switch } from "solid-js";
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import {
   FINDINGS_EMPTY_TEXT,
   FINDINGS_FAILED_TEXT,
   FINDINGS_HEADER,
   FINDINGS_LOADING_TEXT,
+  MARK_IGNORED_TEXT,
+  MARK_NO_HASH_TEXT,
+  MARK_SAVED_TEXT,
   findingDetail,
   findingLine,
+  marksEnabled,
+  marksIgnored,
+  markScopeLabel,
   skippedText,
   truncatedText,
+  type DecisionRequest,
   type FindingItem,
   type FindingsList,
+  type OwnerMark,
 } from "console-client-core";
+import type { MarkOutcome } from "./commands";
+import { MarkDialog } from "./mark-dialog";
 import { SafeText } from "./safe";
 import { DIM, TEXT } from "./colors";
 import { useFocus } from "./ui/focus";
@@ -34,6 +45,10 @@ export interface FindingsPanelProps {
   shown: FindingsShown;
   /** Called after Escape or Ctrl+C closes the panel (not the detail). */
   onClose: () => void;
+  /** Save one owner mark (ADR 0045 D4). The reply shows in the panel. */
+  onMark: (body: DecisionRequest) => Promise<MarkOutcome>;
+  /** Read the list again. Called after a save says the item changed. */
+  onReread: () => void;
 }
 
 export function FindingsPanel(props: FindingsPanelProps) {
@@ -48,21 +63,56 @@ export function FindingsPanel(props: FindingsPanelProps) {
   const [top, setTop] = createSignal(0);
   // The index of the row whose detail is open, or null while the list is shown.
   const [detail, setDetail] = createSignal<number | null>(null);
+  // The marks saved in this panel, by item id. They are cleared when the shown list changes.
+  const [marks, setMarks] = createSignal<Record<string, OwnerMark>>({});
+  // The line about the last mark: saved, refused or changed. Null when there is none.
+  const [notice, setNotice] = createSignal<string | null>(null);
+  // The item whose mark dialog is open, or null. It is kept as it was when the dialog opened.
+  const [marking, setMarking] = createSignal<FindingItem | null>(null);
   const at = () => Math.min(selected(), Math.max(0, items().length - 1));
   const start = () => keepVisible(top(), at(), DEFAULT_ROWS);
   const visible = () =>
     items()
       .slice(start(), start() + DEFAULT_ROWS)
       .map((item, i) => ({ index: start() + i, item }));
+  // The item as shown: the list item, with a mark saved in this panel put in its place.
+  const shownItem = (item: FindingItem): FindingItem => {
+    const mark = marks()[item.id];
+    return mark === undefined ? item : { ...item, owner_mark: mark };
+  };
   const detailItem = (): FindingItem | undefined => {
     const index = detail();
-    return index === null ? undefined : items()[index];
+    const item = index === null ? undefined : items()[index];
+    return item === undefined ? undefined : shownItem(item);
   };
+  const decisionsOn = (): boolean => list()?.decisions === true;
+  const enabled = (): boolean => {
+    const current = list();
+    return current !== null && marksEnabled(current);
+  };
+  const ignored = (): boolean => {
+    const current = list();
+    return current !== null && marksIgnored(current);
+  };
+  const scopeLine = (): string => {
+    const current = list();
+    return current === null ? "" : markScopeLabel(current.scope);
+  };
+
+  // A new list (a new read, or a reread after a changed item) clears the marks saved in this panel.
+  createEffect(
+    on(
+      () => props.shown,
+      () => setMarks({}),
+      { defer: true },
+    ),
+  );
 
   function moveTo(index: number): void {
     const next = Math.max(0, Math.min(index, items().length - 1));
     setSelected(next);
     setTop(keepVisible(top(), next, DEFAULT_ROWS));
+    setNotice(null);
   }
 
   function close(): void {
@@ -70,8 +120,38 @@ export function FindingsPanel(props: FindingsPanelProps) {
     props.onClose();
   }
 
+  /** Open the mark dialog for the shown row. It opens only when the marks are on, and only for an item with a hash. */
+  function openMark(): void {
+    if (!enabled() || items().length === 0) return;
+    const item = items()[at()];
+    if (item === undefined) return;
+    setNotice(null);
+    if (item.item_sha256 === undefined) {
+      setNotice(MARK_NO_HASH_TEXT);
+      return;
+    }
+    setMarking(shownItem(item));
+  }
+
+  /** The reply of a save: a saved mark stays in the panel; a changed item rereads the list. */
+  function finishMark(item: FindingItem, outcome: MarkOutcome): void {
+    setMarking(null);
+    if (outcome.ok) {
+      setMarks({ ...marks(), [item.id]: outcome.mark });
+      setNotice(MARK_SAVED_TEXT);
+      return;
+    }
+    setNotice(outcome.text);
+    if (outcome.changed) props.onReread();
+  }
+
   useKeyboard((key) => {
     if (!focus.isTop(layer)) return;
+    // The mark key works in the list and in the detail, and only when the marks are on.
+    if (key.name === "m" && !key.ctrl && !key.meta) {
+      if (decisionsOn()) openMark();
+      return;
+    }
     // The detail takes only Escape and Ctrl+C: they close the detail, and the list stays open.
     if (detail() !== null) {
       if (key.name === "escape" || (key.ctrl && key.name === "c")) setDetail(null);
@@ -100,6 +180,12 @@ export function FindingsPanel(props: FindingsPanelProps) {
           <SafeText value={FINDINGS_FAILED_TEXT} fg={DIM} maxLines={1} />
         </Match>
         <Match when={list() !== null}>
+          <Show when={decisionsOn()}>
+            <SafeText value={scopeLine()} fg={DIM} maxLines={1} />
+          </Show>
+          <Show when={ignored()}>
+            <SafeText value={MARK_IGNORED_TEXT} fg={DIM} maxLines={1} />
+          </Show>
           <Show when={(list()?.skipped ?? 0) > 0}>
             <SafeText value={skippedText(list()?.skipped ?? 0)} fg={DIM} maxLines={1} />
           </Show>
@@ -125,6 +211,19 @@ export function FindingsPanel(props: FindingsPanelProps) {
                 <SafeText value={findingDetail(item()).join("\n")} fg={TEXT} maxLines={DETAIL_LINES} maxChars={DETAIL_CHARS} />
               )}
             </Show>
+          </Show>
+          <Show when={notice()}>
+            {(text: Accessor<string>) => <SafeText value={text()} fg={DIM} maxLines={1} />}
+          </Show>
+          <Show when={marking()}>
+            {(item: Accessor<FindingItem>) => (
+              <MarkDialog
+                item={item()}
+                onMark={props.onMark}
+                onDone={(outcome) => finishMark(item(), outcome)}
+                onClose={() => setMarking(null)}
+              />
+            )}
           </Show>
         </Match>
       </Switch>

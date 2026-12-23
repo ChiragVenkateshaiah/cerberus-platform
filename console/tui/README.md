@@ -74,12 +74,14 @@ Type `/` and press Enter to open the command menu.
 | `/tools` | open or fold every tool block. A failed block opens by default and an ok block folds. The header shows the name, the status and "seen in 12 ms" (the time this client saw) |
 | `/export` | saves this session as a text file in `~/.cerberus/exports` (card 21.20c). It reads the history route only, and the text is the server's masked text. The file is new each time (suffixes -2 to -9 for a taken name), mode 0600, in a folder mode 0700. The folder holds at most 100 files; the notice says so. Nothing deletes a file: you delete old exports yourself. Tool arguments and tool results are never written |
 | `/retry` | sends the last message of the session again as a new turn. For an opened session, the text is the last user message of the server history; a text the server cut is refused. Refused during a turn |
-| `/findings` | lists the findings and reviews, read only. Each row shows the status as recorded. Enter opens the detail; Escape closes the detail, then the list. There is no approve or reject action |
+| `/findings` | lists the findings and reviews, read only. Each row shows the status as recorded. Enter opens the detail; Escape closes the detail, then the list. With the server flag `--decisions`, the key `m` opens the owner mark dialog for the shown row (see below) |
 | `/templates` | lists the prompt templates. Enter puts the chosen `/<name> ` in the draft. See Templates below |
 
 `/sessions`, `/new` and `/delete` do not run during a turn. The client shows a fixed text instead.
 
-`/findings` shows the status the server recorded for each item. The panel has no action that changes an item. It shows the `skipped` count as "N files skipped" when it is above 0. A failed read shows a fixed text, never the server's text.
+`/findings` shows the status the server recorded for each item. The panel has no action that changes a recorded status. It shows the `skipped` count as "N files skipped" when it is above 0. A failed read shows a fixed text, never the server's text.
+
+Owner marks (ADR 0045). When the server runs with `--decisions`, the header shows the scope, and the key `m` opens the mark dialog on the shown row, in the list or in the detail. The dialog has "No" first, then "Mark approved" and "Mark rejected", and "Withdraw mark" only when a mark stands. It has a note field of 200 characters at most. The fixed line says that a mark is a note on this laptop and that it runs nothing and sends nothing. The detail shows "Owner mark: approved (record only)" apart from the recorded status. A mark that no longer matches its item shows "changed since the mark". When the decision log is not usable, the panel shows a fixed text and the key `m` does nothing. Without `--decisions`, the panel shows no mark text and the key `m` does nothing.
 
 An unknown command keeps its text in the draft. The notice does not repeat the text.
 
