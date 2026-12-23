@@ -1628,6 +1628,7 @@ describe("registry", () => {
       "/tabs  list the open tabs and choose one",
       "/findings  findings and reviews, recorded status, read only",
       "/policy  tool limits and what is allowed, read only",
+      "/import  read an export file, read only",
       "/templates  list the prompt templates; a template fills the draft",
       "/theme <name>  choose the colour theme, dark or light",
       "Templates. A template fills the draft. Press Enter to send it.",

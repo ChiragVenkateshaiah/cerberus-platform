@@ -129,5 +129,5 @@ test("getPolicy refuses a row name that breaks the name pattern", async () => {
 
 test("policy is a command after findings and the palette finds it", () => {
   expect(commandSpec("policy")?.summary).toBe("tool limits and what is allowed, read only");
-  expect(filterCommands("po").map((spec) => spec.name)).toEqual(["policy", "export"]);
+  expect(filterCommands("po").map((spec) => spec.name)).toEqual(["policy", "export", "import"]);
 });

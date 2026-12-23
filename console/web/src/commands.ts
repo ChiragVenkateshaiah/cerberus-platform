@@ -11,6 +11,7 @@ import {
   type DecisionRequest,
   type FindingsList,
   fetchAllHistory,
+  IMPORT_TERMINAL_ONLY_TEXT,
   markFailureText,
   type OwnerMark,
   type PolicyView,
@@ -695,6 +696,9 @@ export function runSlash(name: string, arg: string, deps: SlashDeps): void {
       else deps.setTheme(theme);
       return;
     }
+    case "import":
+      deps.notice(IMPORT_TERMINAL_ONLY_TEXT);
+      return;
     default:
       deps.notice(UNKNOWN_WEB_TEXT);
   }
