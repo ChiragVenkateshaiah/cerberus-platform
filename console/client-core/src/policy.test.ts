@@ -116,6 +116,17 @@ test("getPolicy refuses an extra key, a long reason and a control character", as
   await refuse({ ...VIEW, rows: [{ ...VIEW.rows[0], reason: "bad\u0007text" }] });
 });
 
+test("getPolicy refuses a row name that breaks the name pattern", async () => {
+  const refuse = async (name: string) => {
+    const api = createApi({ baseUrl: BASE, token: TOKEN, fetch: fake(() => json(200, { ...VIEW, rows: [{ ...VIEW.rows[0], name }] })).fetch });
+    await expect(api.getPolicy()).rejects.toBeInstanceOf(ProtocolError);
+  };
+  await refuse("Status");
+  await refuse("bad;name");
+  await refuse("x".repeat(41));
+  await refuse("");
+});
+
 test("policy is a command after findings and the palette finds it", () => {
   expect(commandSpec("policy")?.summary).toBe("tool limits and what is allowed, read only");
   expect(filterCommands("po").map((spec) => spec.name)).toEqual(["policy", "export"]);
