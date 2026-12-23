@@ -63,8 +63,8 @@ def canonical(row: dict) -> bytes:
 
 
 def item_hash(row: dict) -> str:
-    """The hash of a findings row without its owner mark: the row the owner saw."""
-    body = {k: v for k, v in row.items() if k != "owner_mark"}
+    """The hash of a findings row without its owner mark or its hash key: the row the owner saw."""
+    body = {k: v for k, v in row.items() if k not in ("owner_mark", "item_sha256")}
     return hashlib.sha256(canonical(body)).hexdigest()
 
 
@@ -183,11 +183,13 @@ def state_of(row: dict, latest: dict | None) -> dict:
 
 
 def annotate(result: dict, marks: Marks) -> None:
-    """Add the marks to a findings list: `owner_mark` per item when the log is valid."""
+    """Add to a findings list: `item_sha256` per item (always, with the marks on) and `owner_mark`
+    per item when the log is valid. The hash does not depend on the log."""
     result["marks_ignored"] = not marks.valid
     result["marks_ignored_lines"] = marks.ignored_lines
-    if marks.valid:
-        for item in result["items"]:
+    for item in result["items"]:
+        item["item_sha256"] = item_hash(item)
+        if marks.valid:
             item["owner_mark"] = state_of(item, marks.latest.get(item["id"]))
 
 

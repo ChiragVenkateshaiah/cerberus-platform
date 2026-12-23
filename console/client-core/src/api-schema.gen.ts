@@ -63,6 +63,7 @@ export type FindingItem = {
   cited: string;
   finding?: boolean;
   id: string;
+  item_sha256?: string;
   kind: "triage" | "review";
   note: string;
   numbers: (FindingNumber)[];
@@ -273,7 +274,7 @@ export const SCHEMAS: Readonly<Record<string, Node>> = {
   "EmptyRequest": { t: "object", props: {  }, required: [], closed: true },
   "Error": { t: "object", props: { error: { t: "string" }, ok: { t: "const", v: false }, text: { t: "string" } }, required: ["ok","error","text"], closed: true },
   "EvidenceRef": { t: "object", props: { line: { t: "string", maxLength: 200 }, ref: { t: "string", pattern: "^[0-9a-f]{32}(#[1-9][0-9]{0,2})?$" } }, required: ["ref","line"], closed: true },
-  "FindingItem": { t: "object", props: { cited: { t: "string", pattern: "^([0-9]+ of [0-9]+)?$", maxLength: 24 }, finding: { t: "boolean" }, id: { t: "string", pattern: "^(triage|review):[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }, kind: { t: "enum", values: ["triage","review"] }, note: { t: "string", maxLength: 200 }, numbers: { t: "array", items: { t: "ref", name: "FindingNumber" } }, owner_mark: { t: "ref", name: "OwnerMark" }, status: { t: "enum", values: ["answered","stopped","no_finding","finding","reviewed"] }, subject: { t: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }, title: { t: "string", maxLength: 60 } }, required: ["id","kind","title","status","cited","subject","numbers","note"], closed: true },
+  "FindingItem": { t: "object", props: { cited: { t: "string", pattern: "^([0-9]+ of [0-9]+)?$", maxLength: 24 }, finding: { t: "boolean" }, id: { t: "string", pattern: "^(triage|review):[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }, item_sha256: { t: "string", pattern: "^[0-9a-f]{64}$" }, kind: { t: "enum", values: ["triage","review"] }, note: { t: "string", maxLength: 200 }, numbers: { t: "array", items: { t: "ref", name: "FindingNumber" } }, owner_mark: { t: "ref", name: "OwnerMark" }, status: { t: "enum", values: ["answered","stopped","no_finding","finding","reviewed"] }, subject: { t: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" }, title: { t: "string", maxLength: 60 } }, required: ["id","kind","title","status","cited","subject","numbers","note"], closed: true },
   "FindingNumber": { t: "object", props: { label: { t: "string", maxLength: 60 }, value: { t: "string", maxLength: 24 } }, required: ["label","value"], closed: true },
   "FindingsList": { t: "object", props: { decisions: { t: "boolean" }, items: { t: "array", items: { t: "ref", name: "FindingItem" } }, marks_ignored: { t: "boolean" }, marks_ignored_lines: { t: "integer" }, ok: { t: "const", v: true }, scope: { t: "enum", values: ["cerberus","generic"] }, skipped: { t: "integer" }, total: { t: "integer" }, truncated: { t: "boolean" } }, required: ["ok","items","total","truncated","skipped","decisions","scope","marks_ignored","marks_ignored_lines"], closed: true },
   "HistoryAssistant": { t: "object", props: { kind: { t: "const", v: "assistant" }, text: { t: "string" }, tool_calls: { t: "array", items: { t: "ref", name: "ToolCallRecord" } }, turn: { t: "integer" } }, required: ["kind","turn","text","tool_calls"], closed: true },

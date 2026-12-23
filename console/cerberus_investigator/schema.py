@@ -279,6 +279,11 @@ class FindingItem(_Shape):
     subject: str = Field(pattern=SUBJECT_PATTERN, description="A window or a run id.")
     numbers: list[FindingNumber] = Field(description=f"At most {FINDING_NUMBERS} numbers.")
     note: str = Field(max_length=FINDING_NOTE_CHARS, description="Cleaned and cut.")
+    item_sha256: str | None = Field(
+        default=None,
+        pattern=r"^[0-9a-f]{64}$",
+        description="The hash of the row, sent back with a mark. Only with --decisions.",
+    )
     owner_mark: OwnerMark | None = Field(
         default=None, description="Only with --decisions and a valid log. Absent otherwise."
     )
@@ -477,6 +482,12 @@ def document() -> dict:
     defs["$defs"]["FindingItem"]["properties"]["finding"] = {
         "type": "boolean",
         "description": "As recorded. Absent when not recorded.",
+    }
+    # The same for the hash: absent unless --decisions is on (ADR 0045 D4).
+    defs["$defs"]["FindingItem"]["properties"]["item_sha256"] = {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "The hash of the row, sent back with a mark. Only with --decisions.",
     }
     # The same for the mark: absent unless --decisions is on and the log is valid (ADR 0045).
     defs["$defs"]["FindingItem"]["properties"]["owner_mark"] = {

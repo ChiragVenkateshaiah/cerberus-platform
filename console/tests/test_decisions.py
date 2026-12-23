@@ -677,3 +677,36 @@ def test_canary_note_never_reaches_fake_adapter(tmp_path, data):
     assert adapter.seen
     assert canary not in json.dumps(adapter.seen, ensure_ascii=False)
     assert inv.store.records(sid)[0]["prompt_sha256"] == prompt.PROMPT_SHA256
+
+
+# ---- the hash the list serves (ADR 0045 D4) ----------------------------------------------
+
+
+def test_list_items_carry_item_sha256_when_on(tmp_path, data):
+    body = listed(on(data, tmp_path)[1])
+    assert body["items"]
+    for item in body["items"]:
+        assert len(item["item_sha256"]) == 64
+        assert item["item_sha256"] == decisions.item_hash(item)
+
+
+def test_list_items_have_no_item_sha256_when_off(tmp_path, data):
+    body = listed(make(data, tmp_path)[1])
+    assert body["items"]
+    assert all("item_sha256" not in item for item in body["items"])
+
+
+def test_posted_hash_from_the_list_is_accepted(tmp_path, data):
+    client = on(data, tmp_path)[1]
+    item = mark_of(listed(client))
+    body = {"item_id": item["id"], "item_sha256": item["item_sha256"], "mark": "approved"}
+    resp = client.post(MARKS, content=json.dumps(body).encode(), headers=JSON)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["unchanged"] is False
+
+
+def test_item_hash_ignores_owner_mark_and_item_sha256():
+    base = row()
+    marked = {**base, "owner_mark": {"mark": "approved"}, "item_sha256": UNKNOWN_SHA}
+    assert decisions.item_hash(marked) == decisions.item_hash(base)
+    assert decisions.item_hash({**base, "note": "changed"}) != decisions.item_hash(base)

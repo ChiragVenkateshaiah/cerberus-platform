@@ -365,6 +365,7 @@ One row of the findings and reviews list. Status is mapped from the record (neve
 | `cited` | string, at most 24 characters, matches `^([0-9]+ of [0-9]+)?$` | yes | Counts only: 'n of m' numbers that resolve. Empty for a review. |
 | `finding` | boolean | no | As recorded. Absent when not recorded. |
 | `id` | string, matches `^(triage\|review):[A-Za-z0-9][A-Za-z0-9._-]{0,63}$` | yes |  |
+| `item_sha256` | string, matches `^[0-9a-f]{64}$` | no | The hash of the row, sent back with a mark. Only with --decisions. |
 | `kind` | `"triage"` or `"review"` | yes |  |
 | `note` | string, at most 200 characters | yes | Cleaned and cut. |
 | `numbers` | array of `FindingNumber` | yes | At most 5 numbers. |

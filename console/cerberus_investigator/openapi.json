@@ -317,6 +317,11 @@
             "title": "Id",
             "type": "string"
           },
+          "item_sha256": {
+            "description": "The hash of the row, sent back with a mark. Only with --decisions.",
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
           "kind": {
             "enum": [
               "triage",
