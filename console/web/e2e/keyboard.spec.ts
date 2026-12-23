@@ -344,7 +344,7 @@ test.describe("live status confirm", () => {
     await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
     const view = page.getByRole("dialog", { name: "Status" });
-    await expect(view).toContainText("Source: not read (no live data on this server).");
+    await expect(view).toContainText("Source: not read (no live data returned).");
     await expect(view).not.toContainText("Source: live");
     expect(calls).toEqual(["/api/inv/aws/status?confirm=1"]);
   });
