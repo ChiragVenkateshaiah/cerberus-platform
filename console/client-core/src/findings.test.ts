@@ -1,6 +1,6 @@
 // The findings text: one row per item, the detail, and the notices. Status is shown as recorded.
 import { expect, test } from "bun:test";
-import type { FindingItem } from "./api-schema.gen";
+import type { FindingItem, OwnerMark } from "./api-schema.gen";
 import { findingDetail, findingLine, findingText, skippedText, truncatedText } from "./findings";
 
 const cp = (hex: string): string => String.fromCharCode(Number.parseInt(hex, 16));
@@ -83,4 +83,15 @@ test("a 10 KB note stays one line of text in the detail", () => {
 test("the skipped and truncated notices", () => {
   expect(skippedText(2)).toBe("2 files skipped");
   expect(truncatedText(50, 120)).toBe("Showing 50 of 120 findings.");
+});
+
+test("the detail shows the owner mark on its own line, and the status stays as recorded", () => {
+  const owner: OwnerMark = { mark: "approved", at: "2026-12-23T10:00:00Z", note: "", state: "current" };
+  const marked: FindingItem = { ...ITEM, item_sha256: "a".repeat(64), owner_mark: owner };
+  const lines = findingDetail(marked);
+  expect(lines).toContain("mark: Owner mark: approved (record only)");
+  expect(lines[0]).toBe(findingLine(marked));
+  expect(findingLine(marked)).toContain("status: finding");
+  expect(findingLine(marked)).not.toContain("Owner mark");
+  expect(findingDetail(ITEM).some((line) => line.startsWith("mark:"))).toBe(false);
 });

@@ -828,7 +828,7 @@ hours._
       - 21.20l Prompt modes "triage" and "explain", and `/btw` (planned; gated: needs an eval per mode)
       - 21.20m House rules file (planned; gated: needs an ADR and an Opus decision)
       - 21.20n Local run view: a read-only timeline of one recorded run or session, with per-call latency (slice 1 done 2026-12-20, #400: read-only route `GET /api/inv/sessions/{id}/run`, aggregates only; slice 2, the web and TUI views, in review as #401; per-call latency for sessions is not recorded yet; 21.20n-b, the triage latency sidecar, merged in #389)
-      - 21.20u Owner decision marks (ADR 0045; gated; 18.5 h in 4 slices S1 server, S2 client-core, S3 terminal, S4 web; the scope switch is part of S1) (ACCEPTED, next)
+      - 21.20u Owner decision marks (ADR 0045; gated; 18.5 h in 4 slices S1 server, S2 client-core, S3 terminal, S4 web; the scope switch is part of S1) (ACCEPTED, next; S1 server done (#447), S2 client-core built)
       - 21.20v Findings and reviews list, read only: server route, terminal and web screens (done, #440, #441, #443)
 
 ---

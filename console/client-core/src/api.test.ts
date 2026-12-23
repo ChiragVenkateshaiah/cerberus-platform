@@ -320,3 +320,46 @@ test("the findings call is a GET of the findings route, and a reply that breaks 
   const badApi = createApi({ baseUrl: BASE, token: TOKEN, fetch: bad.fetch });
   await expect(badApi.getFindings()).rejects.toBeInstanceOf(ProtocolError);
 });
+
+const MARK_REQUEST = { item_id: "triage:a1", item_sha256: "a".repeat(64), mark: "approved" as const };
+const MARK_OWNER = { mark: "approved" as const, at: "2026-12-23T10:00:00Z", note: "", state: "current" as const };
+
+test("createDecision POSTs to the decisions route with the token header and a JSON body", async () => {
+  const { fetch, calls } = fake(() => json(200, { ok: true, unchanged: false, owner_mark: MARK_OWNER }));
+  const api = createApi({ baseUrl: BASE, token: TOKEN, fetch });
+  expect((await api.createDecision(MARK_REQUEST)).owner_mark).toEqual(MARK_OWNER);
+  expect(calls.map((c) => c.url)).toEqual([`${BASE}/api/inv/decisions`]);
+  expect(calls[0].init.method).toBe("POST");
+  expect(calls[0].init.body).toBe(JSON.stringify(MARK_REQUEST));
+  expect((calls[0].init.headers as Record<string, string>)["X-Cerberus-Token"]).toBe(TOKEN);
+  expect((calls[0].init.headers as Record<string, string>)["Content-Type"]).toBe("application/json; charset=utf-8");
+  expect(calls[0].url).not.toContain(TOKEN);
+});
+
+test("createDecision rejects an extra key before any request", async () => {
+  const { fetch, calls } = fake(() => json(200, { ok: true, unchanged: false, owner_mark: MARK_OWNER }));
+  const api = createApi({ baseUrl: BASE, token: TOKEN, fetch });
+  const extra = { ...MARK_REQUEST, extra: "x" } as unknown as typeof MARK_REQUEST;
+  await expect(api.createDecision(extra)).rejects.toBeInstanceOf(InputError);
+  expect(calls).toHaveLength(0);
+});
+
+test("createDecision: a 409 item_changed becomes ApiError code item_changed", async () => {
+  const api = createApi({
+    baseUrl: BASE,
+    token: TOKEN,
+    fetch: fake(() => json(409, { ok: false, error: "item_changed", text: "The item changed. Reload the list." })).fetch,
+  });
+  const error = await api.createDecision(MARK_REQUEST).catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(ApiError);
+  expect((error as ApiError).code).toBe("item_changed");
+});
+
+test("createDecision: a reply that breaks the schema is ProtocolError", async () => {
+  const api = createApi({
+    baseUrl: BASE,
+    token: TOKEN,
+    fetch: fake(() => json(200, { ok: true, unchanged: "no", owner_mark: MARK_OWNER })).fetch,
+  });
+  await expect(api.createDecision(MARK_REQUEST)).rejects.toBeInstanceOf(ProtocolError);
+});
