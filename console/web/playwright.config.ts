@@ -40,6 +40,9 @@ export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
+  // One retry in CI only. The model-select and findings keyboard cases raced on slow runners (five variants in 2026-12);
+  // a case that fails twice still fails the run, and the list reporter shows a retried case as flaky. Locally there is no retry.
+  retries: process.env.CI ? 1 : 0,
   reporter: "list",
   use: { baseURL: `http://127.0.0.1:${PORT}` },
   webServer: {
