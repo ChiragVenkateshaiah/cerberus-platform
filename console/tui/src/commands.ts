@@ -28,6 +28,7 @@ import {
   type CompareResult,
   type DecisionRequest,
   type OwnerMark,
+  type PolicyView,
   compareRuns,
   type FindingsList,
   type ConsoleState,
@@ -56,6 +57,8 @@ export const NO_SESSION_TO_RESUME = "No session to resume.";
 export const NO_RUN_TEXT = "No session is open. Open a session to see its run.";
 /** The notice of /theme. The theme is read at start-up, so a change takes a restart (card 21.20e). */
 export const THEME_RESTART_TEXT = "The theme is set in the settings file. Restart the client to change it.";
+/** The notice of /policy with extra text. The command takes no argument (card 21.20s, PR 2). */
+export const POLICY_ARGUMENT_TEXT = "/policy takes no argument.";
 /** ADR 0041 D3: the AWS views. Status is live and asks first; runs and cost are recorded. */
 export type AwsCommand = AwsView["command"];
 export const AWS_BUSY_TEXT = "A read is already running. Press Escape to discard it.";
@@ -185,6 +188,9 @@ export interface CommandDeps {
 /** The findings read (card 21.20r slice 2). A failure carries no server text: the panel shows its fixed text. */
 export type FindingsOutcome = { ok: true; list: FindingsList } | { ok: false };
 
+/** The tool policy read (card 21.20s, PR 2). A failure carries no server text: the panel shows its fixed text. */
+export type PolicyOutcome = { ok: true; view: PolicyView } | { ok: false };
+
 /** The result of one owner mark save (ADR 0045 D4). A failure carries the fixed text only; `changed` is true for item_changed. */
 export type MarkOutcome = { ok: true; mark: OwnerMark } | { ok: false; text: string; changed: boolean };
 
@@ -224,6 +230,15 @@ export function createCommands(deps: CommandDeps) {
   async function loadFindings(): Promise<FindingsOutcome> {
     try {
       return { ok: true, list: await api.getFindings() };
+    } catch {
+      return { ok: false };
+    }
+  }
+
+  /** The tool policy, read only (card 21.20s, PR 2). Resolves to the view, or to a failure that shows no server text. */
+  async function loadPolicy(): Promise<PolicyOutcome> {
+    try {
+      return { ok: true, view: await api.getPolicy() };
     } catch {
       return { ok: false };
     }
@@ -442,6 +457,7 @@ export function createCommands(deps: CommandDeps) {
     loadSessions,
     loadRun,
     loadFindings,
+    loadPolicy,
     saveMark,
     loadCompare,
     resumeLast,

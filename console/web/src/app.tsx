@@ -24,6 +24,8 @@ import {
 } from "./commands";
 import { CommandPalette } from "./palette";
 import { FindingsPanel } from "./findings-panel";
+import { PolicyPanel } from "./policy-panel";
+import { createPolicyRead, type PolicyShown } from "./policy-logic";
 import { applyMark, createFindingsRead, type FindingsShown } from "./findings-logic";
 import { List } from "./list";
 import { modelOf } from "./model-of";
@@ -61,6 +63,9 @@ export function ChatView(props: { chat: ChatState }) {
   // The findings dialog (card 21.20r): loading at once, then the reply. A reply after a close is dropped.
   const [findings, setFindings] = createSignal<FindingsShown | null>(null);
   const findingsRead = createFindingsRead(() => commands.loadFindings(), (shown) => setFindings(shown));
+  // The tool policy dialog (card 21.20s, PR 2): loading at once, then the reply. A reply after a close is dropped.
+  const [policy, setPolicy] = createSignal<PolicyShown | null>(null);
+  const policyRead = createPolicyRead(() => commands.loadPolicy(), (shown) => setPolicy(shown));
   // True while an AWS read is pending. Escape then discards it (AWS_BUSY_TEXT says so).
   const [reading, setReading] = createSignal(false);
   const [chosen, setChosen] = createSignal<string | null>(null);
@@ -74,7 +79,7 @@ export function ChatView(props: { chat: ChatState }) {
   let composer: ComposerHandle | undefined;
 
   // True while any layer is open. The composer is then read-only, so typing and paste do not reach it.
-  const layerOpen = () => confirm() !== null || props.chat.closing() !== null || sessionsOpen() || view() !== null || run() !== null || compare() !== null || findings() !== null || paletteOpen();
+  const layerOpen = () => confirm() !== null || props.chat.closing() !== null || sessionsOpen() || view() !== null || run() !== null || compare() !== null || findings() !== null || policy() !== null || paletteOpen();
   const modelId = () => chosen() ?? modelOf(state)?.id ?? null;
   const notice = () => state.errors.filter((e) => e.code === "command").at(-1)?.text ?? "";
   const confirmHeading = () => {
@@ -156,6 +161,11 @@ export function ChatView(props: { chat: ChatState }) {
     if (!layerOpen()) findingsRead.open();
   }
 
+  // /policy (card 21.20s, PR 2): the dialog opens at once, loading. It opens only when no other layer is open.
+  function showPolicy(): void {
+    if (!layerOpen()) policyRead.open();
+  }
+
   // A session that is open in a tab selects that tab and is not loaded again (card 21.20k).
   function openRow(sessionId: string): void {
     const summary = state.sessions.find((s) => s.session_id === sessionId);
@@ -235,6 +245,7 @@ export function ChatView(props: { chat: ChatState }) {
       openRun: () => void openRun(),
       openCompare: (arg) => void openCompare(arg),
       openFindings: () => showFindings(),
+      openPolicy: () => showPolicy(),
       setTheme: (name) => setTheme(name),
       tab: (arg) => runTabCommand(props.chat, arg),
       openTabs: () => focusShownTab(),
@@ -396,6 +407,7 @@ export function ChatView(props: { chat: ChatState }) {
         onMarked={(id, owner) => setFindings((shown) => (shown?.state === "ready" ? { state: "ready", list: applyMark(shown.list, id, owner) } : shown))}
         onReread={() => findingsRead.open()}
       />
+      <PolicyPanel shown={policy()} onClose={() => policyRead.close()} />
       <CommandPalette open={paletteOpen()} onRun={onPaletteRun} onClose={closePalette} />
     </div>
   );

@@ -129,7 +129,7 @@ here, with the reason. The web has no DOM test library, so component tests are P
 - A typed message is never replaced. `/model` from the palette goes into the draft only when the draft is empty or holds a command. Otherwise the draft stays and the notice says "Clear the message first, then choose /model".
 - After a command that opens a confirm (Delete, Status), the confirm returns the focus to the Commands button when it closes.
 - A lone `/` and Enter opens the palette. This is the accepted choice (card 21.20b).
-- A draft that starts with `/` is a command on submit. It is never sent as a message. An unknown command keeps its text in the draft and shows "Unknown command. Press Ctrl+K to see the commands."; the text is not echoed. Commands: `model`, `sessions`, `new`, `delete`, `cancel`, `help`, `quit`, `status`, `runs`, `cost`, `tools`, `export`, `retry`, `run`, `compare`, `findings`. `/tools` opens or folds every tool block (21.20d). `/export` builds the session text from the history route and starts one download (a Blob, no disk path, no server route); the buttons Export and Retry do the same. `/retry` sends the last message again as a new turn. `/quit` shows "Quit is for the terminal client.".
+- A draft that starts with `/` is a command on submit. It is never sent as a message. An unknown command keeps its text in the draft and shows "Unknown command. Press Ctrl+K to see the commands."; the text is not echoed. Commands: `model`, `sessions`, `new`, `delete`, `cancel`, `help`, `quit`, `status`, `runs`, `cost`, `tools`, `export`, `retry`, `run`, `compare`, `findings`, `policy`. `/tools` opens or folds every tool block (21.20d). `/export` builds the session text from the history route and starts one download (a Blob, no disk path, no server route); the buttons Export and Retry do the same. `/retry` sends the last message again as a new turn. `/quit` shows "Quit is for the terminal client.".
 - The web console can no longer send a message that starts with `/`, also after leading spaces. The terminal client has the same rule.
 - The palette makes no request. The source scan and the Trusted Types rules hold for it.
 - CI tests Chromium only. Ctrl+K is not checked in Firefox or Safari, where the browser may use the shortcut first. The toolbar button is the fallback there.
@@ -157,6 +157,15 @@ here, with the reason. The web has no DOM test library, so component tests are P
 - A template fills the draft even while a turn runs (it sends nothing). A typed message in the draft is never replaced: the notice says "Clear the message first.".
 - Logic: `runSlash` (`src/commands.ts`) and the palette groups (`src/palette.tsx`, `src/list.tsx`). Tests: `src/commands.test.ts` (the template branch), `e2e/templates.spec.ts` (the group, fill and send, ref chip, missing argument, hostile argument, keys with live reads, axe), and the hostile case in `e2e/hostile.spec.ts`.
 - Idea source: OpenCode custom commands (https://opencode.ai/docs). Ideas only; the code is ours (ADR 0043 D2).
+
+## Tool policy (21.20s, PR 2)
+
+- `/policy` in the composer, or from the palette (Ctrl+K). The dialog opens at once with the loading text. The reply fills it. `/policy` with extra text shows "/policy takes no argument." and opens nothing.
+- The dialog is read only. It shows the title, the header, the limits line and one row per policy row (client-core `policyRows` and `policyLine`). Its one button is Close. No row can be approved, edited or marked.
+- The one request is `GET /api/inv/policy`, with no query and no token in the URL. The client reads it through client-core `getPolicy()`.
+- Keys: Up, Down, Home and End move the mark and stop at both ends. PageUp and PageDown move it 10 rows (`PAGE_ROWS`) and stop at both ends. Escape closes the dialog. Focus returns to the opener. Tab stays inside.
+- A reply that comes after the dialog closed is dropped (`policy-logic.ts`). A failed read, or a body that breaks the schema, shows the fixed text only.
+- The Playwright cases are in `e2e/policy.spec.ts` (mocked route, with axe) and the hostile case in `e2e/hostile.spec.ts`.
 
 ## Findings and reviews (21.20r, web slice)
 

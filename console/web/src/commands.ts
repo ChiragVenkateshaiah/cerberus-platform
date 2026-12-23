@@ -13,6 +13,7 @@ import {
   fetchAllHistory,
   markFailureText,
   type OwnerMark,
+  type PolicyView,
   isServerCut,
   lastUserFromHistory,
   lastUserText,
@@ -48,6 +49,10 @@ export const BUSY_TEXT = "A turn is running. Wait for it to end, or press Escape
 export const NO_SESSION_TEXT = "There is no session to delete.";
 /** The findings read (card 21.20r). A failure carries no server text: the dialog shows its fixed text. */
 export type FindingsOutcome = { ok: true; list: FindingsList } | { ok: false };
+/** The tool policy read (card 21.20s, PR 2). A failure carries no server text: the dialog shows its fixed text. */
+export type PolicyOutcome = { ok: true; view: PolicyView } | { ok: false };
+/** The notice of /policy with extra text. The command takes no argument (card 21.20s, PR 2). */
+export const POLICY_ARGUMENT_TEXT = "/policy takes no argument.";
 /** One mark save (ADR 0045 D4). A failure carries the fixed text; `changed` is true for item_changed (the list is read again). */
 export type MarkOutcome = { ok: true; mark: OwnerMark } | { ok: false; text: string; changed: boolean };
 
@@ -185,6 +190,15 @@ export function createCommands(deps: CommandDeps) {
   async function loadFindings(): Promise<FindingsOutcome> {
     try {
       return { ok: true, list: await api.getFindings() };
+    } catch {
+      return { ok: false };
+    }
+  }
+
+  /** The tool policy, read only (card 21.20s, PR 2). Resolves to the view, or to a failure with no server text. */
+  async function loadPolicy(): Promise<PolicyOutcome> {
+    try {
+      return { ok: true, view: await api.getPolicy() };
     } catch {
       return { ok: false };
     }
@@ -484,6 +498,7 @@ export function createCommands(deps: CommandDeps) {
     loadSessions,
     loadRun,
     loadFindings,
+    loadPolicy,
     saveMark,
     compare,
     openSession,
@@ -553,6 +568,8 @@ export interface SlashDeps {
   openCompare(arg: string): void;
   /** Open the read-only list of the findings and reviews (card 21.20r). */
   openFindings(): void;
+  /** Open the read-only tool policy (card 21.20s, PR 2). */
+  openPolicy(): void;
   /** Show a built-in theme on this page only (card 21.20e). */
   setTheme(name: ThemeName): void;
   /** The /tab command: new, close or a tab number, as the argument after the name (card 21.20k). */
@@ -651,6 +668,11 @@ export function runSlash(name: string, arg: string, deps: SlashDeps): void {
       return;
     case "findings":
       deps.openFindings();
+      return;
+    case "policy":
+      // The policy takes no argument: extra text is refused and nothing opens.
+      if (arg !== "") deps.notice(POLICY_ARGUMENT_TEXT);
+      else deps.openPolicy();
       return;
     case "export":
       deps.exportSession();
