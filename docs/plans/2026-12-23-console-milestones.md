@@ -32,8 +32,8 @@ the scripted fake model. No real model answer is claimed. The demo is about 10 m
 | Findings and reviews list (read only) | 21.20v | done (#440, #441, #443) |
 | Owner decision marks (a local record; nothing runs or leaves the laptop) | 21.20u, ADR 0045 | done (#446 to #450) |
 | Read-only tool policy view, `/policy` | 21.20s | done (#452, #453) |
-| Leader key and which-key hint (terminal) | 21.20t slice A | in review (#454) |
-| Session import, read-only transcript view (terminal first) | 21.20r | in progress (slice A parser being built) |
+| Leader key and which-key hint (terminal) | 21.20t slice A | done (#454) |
+| Session import, read-only transcript view (terminal first) | 21.20r | in progress (slice A parser built; slice B terminal panel and file read next) |
 | Playwright retry in CI | n/a | done (#451) |
 
 Not in Milestone 1: the external editor (21.20t slice B, a gated function that needs its own decision record), the
@@ -42,7 +42,7 @@ rules file (21.20m, needs its own decision record).
 
 ### Done when (ticks for the owner's look)
 
-- [ ] All Milestone 1 feature rows above are merged on `main` (open: 21.20t slice A #454, 21.20r terminal slices).
+- [ ] All Milestone 1 feature rows above are merged on `main` (open: 21.20r terminal slices).
 - [ ] `make verify` and the CI checks are green on `main`.
 - [ ] A "run from zero" check on a fresh clone: clone, install, start the investigator server and both clients, open
       each Milestone 1 feature. Write the steps in `docs/` and record the date of the run. (not started)
@@ -97,4 +97,4 @@ Canadian-only inference.
 
 | Date | Change |
 |---|---|
-| 2026-12-23 | File created. Milestone 1: ADR 0045 marks, `/policy` and the Playwright retry are merged; the leader key is in review (#454); the session import parser is in progress. Run-from-zero check, demo script and recording are not started. Milestone 2: no gate is closed. |
+| 2026-12-23 | File created. Milestone 1: ADR 0045 marks, `/policy`, the Playwright retry and the leader key (#454) are merged; the session import parser is built (not merged) and its terminal slice is next. Run-from-zero check, demo script and recording are not started. Milestone 2: no gate is closed. |
