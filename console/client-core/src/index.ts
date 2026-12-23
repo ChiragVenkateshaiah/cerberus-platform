@@ -34,6 +34,8 @@ export {
 } from "./run";
 export type { RunFilter, RunStatus, RunStopReason } from "./run";
 export { MAX_BYTES, SseParser } from "./sse";
+export { CERBERUS_CODENAME, CERBERUS_STABILITY, CERBERUS_VERSION } from "./version.gen";
+export { FOOTER_VERSION, VERSION_LINE } from "./version-line";
 export type { SseItem } from "./sse";
 export { conforms, violation } from "./validate";
 export type { Node } from "./node";

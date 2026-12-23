@@ -10,6 +10,7 @@ import { ApiError, ConfigError, InputError, NetworkError, ProtocolError } from "
 import type { StreamEvent, ToolResultEvent, TurnAccepted, TurnDone, TurnFailed } from "../api-schema.gen";
 import { clean } from "../sanitize";
 import { readTokenFile, TokenFileError, TokenFileMissingError } from "../token-file";
+import { VERSION_LINE } from "../version-line";
 
 /** The server default, the same as the terminal client and the example. Only a loopback http URL is accepted. */
 export const DEFAULT_URL = "http://127.0.0.1:8765";
@@ -475,6 +476,14 @@ function parseArguments(argv: readonly string[]): {
   };
 }
 
+/** --version is read before anything else (21.21 S2). Only the flags before "--" count. */
+function wantsVersion(argv: readonly string[]): boolean {
+  const end = argv.indexOf("--");
+  const flags = end === -1 ? argv : argv.slice(0, end);
+  // A --version before "--" wins even as another flag's value or with extra arguments (cli-version.test.ts).
+  return flags.includes("--version");
+}
+
 /** --json is read before the parse, so a usage error still prints the JSON line. Only the flags before "--" count. */
 function wantsJson(argv: readonly string[]): boolean {
   const end = argv.indexOf("--");
@@ -599,6 +608,12 @@ async function readCost(run: RunRecord, io: CliIo): Promise<string | null> {
  * With --json, one JSON line goes to stdout for every exit code, the errors included.
  */
 export async function runCli(argv: readonly string[], io: CliIo, control: RunControl = new RunControl()): Promise<number> {
+  // --version prints the one line and exits 0 before any argument, token, network or stdin read.
+  if (wantsVersion(argv)) {
+    io.stdout(`${VERSION_LINE}\n`);
+    io.exit(0);
+    return 0;
+  }
   const json = wantsJson(argv);
   const run: RunRecord = { report: emptyReport(), answer: "" };
   let code: number;

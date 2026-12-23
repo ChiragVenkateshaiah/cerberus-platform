@@ -31,8 +31,11 @@ const GLOBAL_RULES: { rule: string; re: RegExp }[] = [
   { rule: "console.", re: /\bconsole\.(?!token\b|json\b)/ },
   { rule: "non-ASCII byte", re: /[^\x00-\x7f]/ },
   { rule: "TextRenderable", re: /\bTextRenderable\b/ },
-  { rule: "process.stdout.write", re: /process\.stdout\.write\b/ },
 ];
+// Only the --version line in main.tsx may write to stdout: it prints before the renderer starts (21.21 S2).
+const STDOUT_RULE = { rule: "process.stdout.write", re: /process\.stdout\.write\b/ };
+// The one allowed statement, exactly as written in main.tsx. A comment or a longer line does not match.
+const VERSION_STATEMENT = /^\s*process\.stdout\.write\(`\$\{VERSION_LINE\}\\n`\);$/;
 // Only main.tsx and crash.ts may write to stderr: the fixed config line and the crash line.
 const STDERR_RULE = { rule: "process.stderr.write", re: /process\.stderr\.write\b/ };
 const STDERR_FILES = ["main.tsx", "crash.ts"];
@@ -52,6 +55,8 @@ export function scanSource(name: string, text: string): string[] {
       if (re.test(line)) hits.push(`${where} ${rule}`);
     }
     if (!stderrAllowed && STDERR_RULE.re.test(line)) hits.push(`${where} ${STDERR_RULE.rule}`);
+    const versionLine = name === "main.tsx" && VERSION_STATEMENT.test(line);
+    if (!versionLine && STDOUT_RULE.re.test(line)) hits.push(`${where} ${STDOUT_RULE.rule}`);
     if (isTsx && !isSafe) {
       for (const { rule, re } of TAG_RULES) {
         if (re.test(line)) hits.push(`${where} ${rule}`);
@@ -110,6 +115,8 @@ test("the scan catches each banned pattern in a bad sample", () => {
     ["session.ts", `const view = new TextRenderable(ctx, {});`, "TextRenderable"],
     ["safe.tsx", `const view = new TextRenderable(ctx, {});`, "TextRenderable"],
     ["session.ts", `process.stdout.write("x");`, "process.stdout.write"],
+    ["main.tsx", `process.stdout.write("x");`, "process.stdout.write"],
+    ["main.tsx", `process.stdout.write(token); // VERSION_LINE`, "process.stdout.write"],
     ["safe.tsx", `process.stdout.write("x");`, "process.stdout.write"],
     ["app.tsx", `process.stderr.write("x");`, "process.stderr.write"],
     ["session.ts", `process.stderr.write("x");`, "process.stderr.write"],
@@ -134,6 +141,7 @@ test("the scan allows safe.tsx to use text tags and ignores look-alike names", (
     ["screen.tsx", `return <box bottomTitle="Keys" title='Status' />;`],
     ["screen.tsx", `return <box bottomTitle={"Keys"} />;`],
     ["main.tsx", `process.stderr.write(CONFIG_LINE);`],
+    ["main.tsx", "    process.stdout.write(`${VERSION_LINE}\\n`);"],
     ["crash.ts", `process.stderr.write(CRASH_LINE);`],
   ];
   for (const [name, text] of ok) {
