@@ -23,6 +23,14 @@ BASE="${VERIFY_BASE:-origin/main}"
 FULL=0
 [ "${1:-}" = "--full" ] && FULL=1
 
+# The shared provider cache (see the Makefile). Set it only when unset, so an existing value
+# wins. The directory must exist before terraform init (the init steps below).
+if [ -z "${TF_PLUGIN_CACHE_DIR+x}" ]; then
+  TF_PLUGIN_CACHE_DIR="$HOME/.terraform.d/plugin-cache"
+  export TF_PLUGIN_CACHE_DIR
+fi
+[ -n "$TF_PLUGIN_CACHE_DIR" ] && mkdir -p "$TF_PLUGIN_CACHE_DIR"
+
 verify_lock || exit 1
 verify_init
 
