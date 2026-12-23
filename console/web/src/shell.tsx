@@ -75,7 +75,8 @@ export function Shell() {
         </Show>
       </main>
       <footer class="border-t border-gray-300 px-4 py-2 text-xs text-gray-700 dark:border-gray-700 dark:text-gray-300">
-        Cerberus Console, served by the local server.
+        Cerberus Console, served by the local server.{" "}
+        <span>{/* scan-ok: the build-time version constant from vite.config.ts, not server text */}{__CERBERUS_VERSION__}</span>
       </footer>
     </div>
   );

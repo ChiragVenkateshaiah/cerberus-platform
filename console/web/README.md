@@ -13,6 +13,8 @@ serves its build by default. The build goes to `dist/`. Nothing is deployed from
 
 To build only, run `make web-build`. It runs the build and the bundle budget.
 
+The footer shows the release version from the repo `VERSION` at build time (21.21 S2).
+
 ## Theme
 
 The page follows the system colour scheme. `/theme dark` or `/theme light` (card 21.20e) sets the
