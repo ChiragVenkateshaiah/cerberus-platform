@@ -17,6 +17,7 @@ import {
   markFailureText,
   menuEntries,
   NO_RETRY_TEXT,
+  parseExportBytes,
   NO_SESSION_EXPORT_TEXT,
   SENT_STORED_TEXT,
   sessionLine,
@@ -36,17 +37,21 @@ import {
   replyMismatch,
   templateRows,
   type HistoryPage,
+  type ImportView,
   type Model,
   type RunView,
   type SessionSummary,
   type TemplateRow,
 } from "console-client-core";
 import { ExportFolderError } from "./export-file";
+import { readExportFile } from "./import-file";
 import { failureOf, type ConsoleSession, type ConsoleStore } from "./session";
 
 export const UNKNOWN_TEXT = "Unknown command. Type / and press Enter to see the commands.";
 export const BUSY_TEXT = "A turn is running. Wait for it to end, or press Escape to cancel it.";
 export const NO_SESSION_TEXT = "There is no session to delete.";
+/** The notice of /import with no file name (card 21.20r, slice B). */
+export const IMPORT_USAGE_TEXT = "Use /import <file name> (a file in ~/.cerberus/exports).";
 /** The notice when an export cannot be saved. Nothing is written in that case. */
 export const EXPORT_FAILED_TEXT = "Export failed. Nothing was saved.";
 /** The export writer: it saves the text under the name and resolves to the saved path (card 21.20c). */
@@ -409,6 +414,28 @@ export function createCommands(deps: CommandDeps) {
   }
 
   /**
+   * Read one export file by its bare name and parse it (card 21.20r, slice B). With no name, a bad name, a refused
+   * file or a parse refusal, the notice shows and null comes back. Only a parsed view is returned. Nothing is sent.
+   */
+  async function readImport(name: string, dir?: string): Promise<ImportView | null> {
+    if (name === "") {
+      notice(IMPORT_USAGE_TEXT);
+      return null;
+    }
+    const read = await readExportFile(name, dir);
+    if (!read.ok) {
+      notice(read.notice);
+      return null;
+    }
+    const parsed = parseExportBytes(read.bytes);
+    if (!parsed.ok) {
+      notice(parsed.notice);
+      return null;
+    }
+    return parsed.view;
+  }
+
+  /**
    * Send the last user message again as a new turn. The text is the timeline's copy of the message, or for an
    * opened session the tail of its stored messages. A cut text is never sent. One send runs at a time (session.send).
    */
@@ -468,6 +495,7 @@ export function createCommands(deps: CommandDeps) {
     discardAws,
     readAws,
     exportSession,
+    readImport,
     retryLast,
   };
 }

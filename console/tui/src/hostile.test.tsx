@@ -1,7 +1,8 @@
 // ADR 0040: hostile server text in every field the screen shows. The text goes through the real
 // reducer and the real App. Each text renderable and the captured frame must hold printable ASCII only.
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { testRender } from "@opentui/solid";
 import { TextRenderable, type Renderable } from "@opentui/core";
@@ -335,5 +336,64 @@ test("hostile findings text reaches the screen as printable ASCII, and a title t
     }
   } finally {
     await setup.dispose();
+  }
+});
+
+// The import panel (card 21.20r, slice B): a valid export file whose message holds markup, a ref and the word approved
+// shows that text only. The file is written in ASCII, so the file itself is in the grammar.
+test("hostile text in an import file reaches the import panel as printable ASCII, and approved is only text", async () => {
+  const root = mkdtempSync(join(tmpdir(), "cerberus-import-hostile-"));
+  const folder = join(root, "exports");
+  mkdirSync(folder, { mode: 0o700 });
+  const name = "cerberus-export-01234567-20261220T143005Z.txt";
+  const markup = "<b>bold</b> [link](http://example.com) `code` **star** @run:" + "0".repeat(32) + "#3 approved, 0 failed";
+  const path = join(folder, name);
+  writeFileSync(
+    path,
+    [
+      "Cerberus console export",
+      "Date (UTC): 2026-12-20T14:30:05Z",
+      "Model: fake-model",
+      "Session: 01234567",
+      "Turns: 1",
+      "",
+      `you: ${markup}`,
+      "assistant: approved ok",
+      "tool call: approved",
+      "tool deploy: ok, 9 chars",
+      "turn 1 failed: approved",
+      "end of export",
+    ].join("\n") + "\n",
+    { mode: 0o600 },
+  );
+  chmodSync(path, 0o600);
+  const session = { running: false, send: async () => {}, cancel: async () => {}, setModel: () => {} };
+  const store = createConsoleStore();
+  const setup = await testRender(
+    () => <App session={session as ConsoleSession} store={store} api={{} as Api} onQuit={() => {}} importDir={folder} />,
+    { width: 160, height: 60, exitOnCtrlC: false },
+  );
+  try {
+    await setup.mockInput.typeText(`/import ${name}`);
+    setup.mockInput.pressEnter();
+    await setup.renderOnce();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await setup.renderOnce();
+
+    const texts = textNodes(setup.renderer.root).map(textOf);
+    for (const text of texts) {
+      expect(text).toMatch(PRINTABLE);
+    }
+    const frame = setup.captureCharFrame();
+    expect(frame).not.toMatch(FORBIDDEN);
+    expect(frame).toContain("you: <b>bold</b>");
+    expect(frame).toContain("@run:");
+    expect(frame).toContain("assistant: approved ok");
+    expect(frame).toContain("tool call: approved");
+    expect(frame).toContain("tool deploy: ok, 9 chars");
+    expect(frame).toContain("turn 1 failed: approved");
+  } finally {
+    await setup.dispose();
+    rmSync(root, { recursive: true, force: true });
   }
 });

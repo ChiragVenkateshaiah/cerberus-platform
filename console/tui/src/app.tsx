@@ -3,7 +3,7 @@
 import { createEffect, createMemo, createSignal, Match, on, onCleanup, Show, Switch, type Accessor } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, expandTemplate, findTemplate, LEADER_IDLE, LEADER_TIMEOUT_MS, leaderStep, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, refAtCaret, refRows, slashArgument, templateRows, toolHeader, toolPairs, type Api, type Chord, type CompareResult, type KeyAction, type Keymap, type LeaderState, type RunView, type SessionSummary, type TabSet, type TimelineEntry } from "console-client-core";
+import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, expandTemplate, findTemplate, LEADER_IDLE, LEADER_TIMEOUT_MS, leaderStep, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, refAtCaret, refRows, slashArgument, templateRows, toolHeader, toolPairs, type Api, type Chord, type CompareResult, type ImportView, type KeyAction, type Keymap, type LeaderState, type RunView, type SessionSummary, type TabSet, type TimelineEntry } from "console-client-core";
 import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { RefMenu } from "./ref-menu";
@@ -12,6 +12,7 @@ import { Footer, SidePanel } from "./status";
 import { SessionsPanel } from "./sessions-panel";
 import { RunPanel } from "./run-panel";
 import { ComparePanel } from "./compare-panel";
+import { ImportPanel } from "./import-panel";
 import { FindingsPanel, type FindingsShown } from "./findings-panel";
 import { PolicyPanel, type PolicyShown } from "./policy-panel";
 import { TabsBar, tabRow } from "./tabs-bar";
@@ -61,7 +62,7 @@ export const NO_SUCH_TAB_TEXT = "No tab has that number.";
 export const CLOSE_TAB_BODY = "The turn in this tab is running. Closing the tab cancels it.";
 
 /** The menus and dialogs. Only one is open at a time. */
-type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "status" | "aws" | "run" | "compare" | "tabs" | "closeTab" | "templates" | "findings" | "policy";
+type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "status" | "aws" | "run" | "compare" | "import" | "tabs" | "closeTab" | "templates" | "findings" | "policy";
 
 export interface AppProps {
   session: ConsoleSession;
@@ -85,6 +86,8 @@ export interface AppProps {
    * has one tab, and a new tab is an error.
    */
   tabs?: TabSet;
+  /** The folder /import reads (card 21.20r, slice B). Without one, the export folder of the home folder. */
+  importDir?: string;
 }
 
 /** The one tab of a screen without a tab set. A second tab needs a tab set (card 21.20k). */
@@ -250,6 +253,17 @@ export function App(props: AppProps) {
   // The result of the last /compare (card 21.20j). It is read once when the panel opens, as the run is.
   const [compare, setCompare] = createSignal<CompareResult | null>(null);
 
+  // The file read by /import (card 21.20r, slice B). It is read once when the panel opens; the panel never reads again.
+  const [importView, setImportView] = createSignal<ImportView | null>(null);
+
+  /** Read one export file by its bare name, then show it. A refusal shows its notice and opens nothing. */
+  async function openImport(name: string): Promise<void> {
+    const view = await commands.readImport(name, props.importDir);
+    if (view === null || panel() !== null) return;
+    setImportView(view);
+    setPanel("import");
+  }
+
   /** Parse "/compare <id> [id]", fetch both runs, then show the compare. A bad line shows its notice and fetches nothing. */
   async function openCompare(text: string): Promise<void> {
     const parsed = parseCompareArgs(text, props.store.state.session.id);
@@ -387,6 +401,9 @@ export function App(props: AppProps) {
         return;
       case "run":
         void openRun();
+        return;
+      case "import":
+        void openImport(argument);
         return;
       case "compare":
         void openCompare(argument === "" ? "/compare" : `/compare ${argument}`);
@@ -666,6 +683,9 @@ export function App(props: AppProps) {
           </Match>
           <Match when={panel() === "compare"}>
             <Show when={compare()}>{(result: Accessor<CompareResult>) => <ComparePanel result={result()} onClose={closePanel} />}</Show>
+          </Match>
+          <Match when={panel() === "import"}>
+            <Show when={importView()}>{(view: Accessor<ImportView>) => <ImportPanel view={view()} onClose={closePanel} />}</Show>
           </Match>
           <Match when={panel() === "history"}>
             <List
