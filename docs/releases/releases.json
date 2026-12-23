@@ -1,0 +1,50 @@
+[
+  {
+    "version": "0.1",
+    "codename": "Acheron",
+    "status": "planned",
+    "date": null,
+    "stability": "alpha",
+    "milestone": 1
+  },
+  {
+    "version": "0.2",
+    "codename": "Styx",
+    "status": "planned",
+    "date": null,
+    "stability": "alpha",
+    "milestone": null
+  },
+  {
+    "version": "0.3",
+    "codename": "Lethe",
+    "status": "planned",
+    "date": null,
+    "stability": "alpha",
+    "milestone": null
+  },
+  {
+    "version": "0.4",
+    "codename": "Cocytus",
+    "status": "planned",
+    "date": null,
+    "stability": "alpha",
+    "milestone": null
+  },
+  {
+    "version": "0.5",
+    "codename": "Phlegethon",
+    "status": "planned",
+    "date": null,
+    "stability": "alpha",
+    "milestone": null
+  },
+  {
+    "version": "1.0",
+    "codename": "Elysium",
+    "status": "planned",
+    "date": null,
+    "stability": "stable",
+    "milestone": 2
+  }
+]

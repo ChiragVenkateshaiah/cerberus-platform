@@ -470,6 +470,15 @@ traceability: ## Regenerate observability/showcase/history.json and docs/traceab
 traceability-check: ## Fail if the traceability files are stale or a link dangles (what CI runs)
 	python3 tools/traceability/generate.py --check
 
+# 21.21 (S1): one version for the product. VERSION, the names table, CHANGELOG and the
+# console versions. Stdlib only, offline.
+.PHONY: version-check version-sync
+version-check: ## OFFLINE: fail when VERSION, the names table, CHANGELOG or the console versions disagree (verify and CI run it)
+	python3 tools/version/check.py check
+
+version-sync: ## OFFLINE: write the console package versions and version.gen.ts from VERSION (no network)
+	python3 tools/version/check.py sync
+
 # 17.3b (ADR 0030): the per-session launch edge. The 17.4 targets sit between
 # launch-plan and launch-function-test; launch-exercise (17.5) goes at the end of the file.
 .PHONY: launch-plan launch-function-test

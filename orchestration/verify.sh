@@ -163,6 +163,11 @@ else
   skip "traceability" "not on this branch"
 fi
 
+# 21.21 (S1): the version files (VERSION, names table, CHANGELOG, console versions). Offline.
+check "version tests" uv run --no-project --python 3.12 \
+  --with pytest==9.2.0 python -m pytest -q tools/version
+check "version check" make version-check
+
 # E1 report drafts (18.10/18.11): every number needs a (src:) or a [[LIVE:]] mark.
 if [ -f orchestration/check_e1_drafts.py ]; then
   check "e1 drafts" make e1-drafts-check

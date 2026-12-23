@@ -1,5 +1,6 @@
 {
   "name": "cerberus-console-workspace",
+  "version": "0.1.0-dev",
   "private": true,
   "workspaces": [
     "client-core",

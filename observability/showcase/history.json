@@ -3518,6 +3518,19 @@
         "runs": []
       },
       "legacy": false
+    },
+    {
+      "id": "21.21",
+      "phase": 21,
+      "title": "Versioning and releases (VERSION, names table, CHANGELOG, display, release procedure; 3 slices: S1 core, S2 display, S3 docs and CHANGELOG…",
+      "checked": false,
+      "links": {
+        "adr": [],
+        "plan": [],
+        "pr": [],
+        "runs": []
+      },
+      "legacy": false
     }
   ],
   "adrs": [

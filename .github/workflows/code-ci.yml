@@ -24,6 +24,10 @@ on:
       - "docs/lab/**"
       - "docs/traceability.md"
       - "tools/traceability/**"
+      - "tools/version/**"
+      - "VERSION"
+      - "CHANGELOG.md"
+      - "docs/releases/**"
       - "docs/slo.md"
       - "orchestration/state_machine.asl.json.tftpl"
       - "terraform/modules/console_roles/variables.tf"
@@ -483,6 +487,12 @@ jobs:
 
       - name: traceability check
         run: python tools/traceability/generate.py --check
+
+      - name: version tests
+        run: pytest tools/version
+
+      - name: version check
+        run: make version-check
 
   dbt-validate:
     runs-on: ubuntu-latest
