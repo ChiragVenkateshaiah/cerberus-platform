@@ -10,7 +10,7 @@
 // - typing and paste do not reach the composer.
 import { Show } from "solid-js";
 import * as Dialog from "@kobalte/core/dialog";
-import type { AwsView } from "console-client-core";
+import { type AwsView, shownSource } from "console-client-core";
 import { AWS_TITLE } from "./commands";
 import { SafeText } from "./safe";
 
@@ -96,7 +96,7 @@ export function AwsPanel(props: AwsPanelProps) {
                   <SafeText value={AWS_TITLE[view().command]} />
                 </Dialog.Title>
                 <Dialog.Description class="text-sm">
-                  Read-only. Source: <SafeText value={view().source} />.
+                  Read-only. Source: <SafeText value={shownSource(view())} />.
                 </Dialog.Description>
                 <div
                   ref={(el) => (region = el)}

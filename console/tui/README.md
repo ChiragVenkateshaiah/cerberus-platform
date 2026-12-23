@@ -140,7 +140,7 @@ While a menu or dialog is open, typed text and paste do not reach the draft.
 
 - `/status` opens a confirm. Only Yes sends one live read. No, or Escape, sends nothing.
 - `/runs` and `/cost` read the recorded views. No confirm is needed.
-- The view shows the source as `recorded` or `live`. Up, Down, PageUp, PageDown, Home and End scroll it.
+- The view shows the source as `recorded` or `live`. When the server read no live data (live off), it shows `not read (no live data on this server)`. Up, Down, PageUp, PageDown, Home and End scroll it.
   Enter or Escape closes it.
 - While a read is pending, the view says `Reading`. Escape discards the read. A late reply opens nothing.
 - Only one read runs at a time.

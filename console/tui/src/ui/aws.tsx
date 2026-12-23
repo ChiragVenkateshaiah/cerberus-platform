@@ -31,8 +31,8 @@ export function wrapRows(text: string): string[] {
 export interface AwsShown {
   /** The fixed title: Status, Runs or Cost. */
   title: string;
-  /** The source of the reply: recorded or live. While the read is pending, the source the command reads. */
-  source: "recorded" | "live";
+  /** The source of the reply: recorded, live, or the not-read text (shownSource). While the read is pending, the source the command reads. */
+  source: string;
   /** True until the reply comes. */
   pending: boolean;
   /** The reply text. Data text, shown through SafeText. */
