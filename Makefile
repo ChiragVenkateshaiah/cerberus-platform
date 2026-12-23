@@ -328,7 +328,7 @@ status: ## READ-ONLY, owner-run: pipeline status from AMP + Step Functions + Ath
 # requirements files, so verify and the other CI jobs never need them.
 APP_VENV := .venv-app
 
-.PHONY: app app-live app-server-test app-investigator app-investigator-live app-web inv-token
+.PHONY: app app-live app-server-test app-investigator app-investigator-marks app-investigator-live app-web inv-token
 app: web-build ## OFFLINE, local only: serve the local app on http://127.0.0.1:8765/ with recorded data, read only, the web build in console/web/dist (PORT=8765; builds it first; installs hash-pinned deps into .venv-app)
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt
@@ -343,6 +343,11 @@ app-investigator: web-build ## OFFLINE, local only: like app, plus the token-che
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt
 	cd console && PYTHONPATH=../agents ../$(APP_VENV)/bin/python -m cerberus_app --investigator --port $${PORT:-8765}
+
+app-investigator-marks: web-build ## OFFLINE, local only: the investigator with the owner decision marks ON (ADR 0045), fake model, loopback only
+	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
+	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt
+	cd console && PYTHONPATH=../agents ../$(APP_VENV)/bin/python -m cerberus_app --investigator --decisions --port $${PORT:-8765}
 
 app-web: app-investigator ## OFFLINE, local only: an alias of app-investigator (the web build is the default frontend, ADR 0040 D8); kept for existing commands
 
