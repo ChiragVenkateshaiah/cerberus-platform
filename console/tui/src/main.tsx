@@ -2,7 +2,7 @@
 // line to stderr and exits 1: the text never names a path, a token or a server reply.
 import { createCliRenderer, type CliRenderer } from "@opentui/core";
 import { render } from "@opentui/solid";
-import { createConsoleStore, createTabSet, type Api } from "console-client-core";
+import { createConsoleStore, createTabSet, VERSION_LINE, type Api } from "console-client-core";
 import { App } from "./app";
 import { writeExport } from "./export-file";
 import { loadApi, readConsoleConfig } from "./config";
@@ -16,6 +16,11 @@ const ARGS_LINE = "The only option is --last.\n";
 async function main(): Promise<void> {
   // The only option is --last. Any other argument prints one fixed line; the argument is not echoed.
   const args = process.argv.slice(2);
+  // --version and -V print one line and exit 0. This runs before the settings, the token and the raw mode (21.21 S2).
+  if (args.length === 1 && (args[0] === "--version" || args[0] === "-V")) {
+    process.stdout.write(`${VERSION_LINE}\n`);
+    process.exit(0);
+  }
   if (args.length > 1 || (args.length === 1 && args[0] !== "--last")) {
     process.stderr.write(ARGS_LINE);
     process.exit(1);

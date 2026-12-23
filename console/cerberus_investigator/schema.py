@@ -8,6 +8,7 @@ The clients generate their types from the committed `openapi.json`. A test holds
 
 import json
 import sys
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -502,6 +503,20 @@ def _operation(name, summary, ok_status, ok, errors, body=None) -> dict:
     return op
 
 
+def release_version(start: Path | None = None) -> str | None:
+    """The text of the repo VERSION file, found by walking up from `start` (default: this file).
+
+    Returns None when no VERSION file is on the way up (an installed copy or a container). The
+    caller then leaves the key out instead of failing (21.21 S2).
+    """
+    here = Path(__file__).resolve() if start is None else Path(start).resolve()
+    for folder in (here, *here.parents):
+        candidate = folder / "VERSION"
+        if candidate.is_file():
+            return candidate.read_text(encoding="utf-8").rstrip("\n")
+    return None
+
+
 def document() -> dict:
     _, defs = models_json_schema(
         [(m, "validation") for m in (*_REQUESTS, *_ANSWERS, *EVENTS)],
@@ -692,7 +707,7 @@ def document() -> dict:
         _json(PolicyView, "The policy."),
         common,
     )
-    return {
+    doc = {
         "openapi": "3.1.0",
         "info": {
             "title": "Cerberus Console Investigator",
@@ -719,6 +734,11 @@ def document() -> dict:
             "schemas": defs["$defs"],
         },
     }
+    # The release (VERSION) is an extension key. "version" stays "1": it is the API version.
+    release = release_version()
+    if release is not None:
+        doc["info"]["x-cerberus-release"] = release
+    return doc
 
 
 def render() -> str:

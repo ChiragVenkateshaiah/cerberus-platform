@@ -24,6 +24,8 @@ COPIED = (
     "console/tui/package.json",
     "console/web/package.json",
     "console/client-core/src/version.gen.ts",
+    "console/cerberus_investigator/openapi.json",
+    "README.md",
 )
 
 
@@ -114,6 +116,15 @@ def test_prerelease_suffix_ignored_for_name_lookup():
 def test_rc_version_checks_against_same_row(root):
     (root / "VERSION").write_text("0.1.0-rc.2\n", encoding="utf-8")
     v.sync(root)
+    # The release key and the README status line follow VERSION too (21.21 S2).
+    _set_openapi_release(root, "0.1.0-rc.2")
+    readme = root / v.README_FILE
+    readme.write_text(
+        readme.read_text(encoding="utf-8").replace(
+            "Version 0.1.0-dev Acheron", "Version 0.1.0-rc.2 Acheron"
+        ),
+        encoding="utf-8",
+    )
     assert v.check(root) == []
 
 
@@ -234,3 +245,55 @@ def test_hostile_names_file_is_a_check_error(root):
     (root / v.NAMES_FILE).write_text('[{"version": 1}]', encoding="utf-8")
     errors = v.check(root)
     assert any(err.startswith(v.NAMES_FILE) for err in errors)
+
+
+def _set_openapi_release(root, value):
+    path = root / v.OPENAPI_FILE
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["info"][v.RELEASE_KEY] = value
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def test_openapi_release_key_mismatch_fails(root):
+    _set_openapi_release(root, "0.0.0")
+    errors = v.check(root)
+    assert any(v.OPENAPI_FILE in err and v.RELEASE_KEY in err for err in errors)
+
+
+def test_openapi_release_key_missing_fails(root):
+    path = root / v.OPENAPI_FILE
+    data = json.loads(path.read_text(encoding="utf-8"))
+    del data["info"][v.RELEASE_KEY]
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    assert any(v.RELEASE_KEY in err for err in v.check(root))
+
+
+def test_openapi_release_key_matching_passes(root):
+    _set_openapi_release(root, v.read_version(root))
+    assert v.check(root) == []
+
+
+def test_missing_readme_status_line_fails(root):
+    readme = root / v.README_FILE
+    text = readme.read_text(encoding="utf-8")
+    readme.write_text(
+        text.replace("Version 0.1.0-dev Acheron (alpha)", "Version 0.0.9 Acheron (alpha)"),
+        encoding="utf-8",
+    )
+    assert any(
+        v.README_FILE in err and "Version 0.1.0-dev Acheron (alpha)" in err for err in v.check(root)
+    )
+
+
+def test_readme_status_line_matching_passes(root):
+    readme = root / v.README_FILE
+    text = readme.read_text(encoding="utf-8")
+    assert "Version 0.1.0-dev Acheron (alpha)" in text
+    assert v.check(root) == []
+    readme.write_text(text.replace("Version 0.1.0-dev Acheron (alpha)", ""), encoding="utf-8")
+    assert any(v.README_FILE in err for err in v.check(root))
+
+
+def test_missing_openapi_file_is_not_an_error(root):
+    (root / v.OPENAPI_FILE).unlink()
+    assert v.check(root) == []

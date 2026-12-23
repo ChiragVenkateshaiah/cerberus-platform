@@ -830,7 +830,7 @@ hours._
       - 21.20n Local run view: a read-only timeline of one recorded run or session, with per-call latency (slice 1 done 2026-12-20, #400: read-only route `GET /api/inv/sessions/{id}/run`, aggregates only; slice 2, the web and TUI views, in review as #401; per-call latency for sessions is not recorded yet; 21.20n-b, the triage latency sidecar, merged in #389)
       - 21.20u Owner decision marks (ADR 0045; gated; 18.5 h in 4 slices S1 server, S2 client-core, S3 terminal, S4 web; the scope switch is part of S1) (ACCEPTED, next; S1 server done (#447), S2 client-core built)
       - 21.20v Findings and reviews list, read only: server route, terminal and web screens (done, #440, #441, #443)
-- [ ] 21.21 Versioning and releases (VERSION, names table, CHANGELOG, display, release procedure; 3 slices: S1 core, S2 display, S3 docs and CHANGELOG backfill)
+- [ ] 21.21 Versioning and releases (VERSION, names table, CHANGELOG, display, release procedure; 3 slices: S1 core, S2 display, S3 docs and CHANGELOG backfill) (S1 done, #458; S2 done: OpenAPI release key, footer and --version in the terminal and run client, README status line; the web footer is open, see the S2 report)
 
 ---
 
