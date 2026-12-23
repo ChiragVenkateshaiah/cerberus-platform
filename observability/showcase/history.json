@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-22T19:47:02Z",
+  "generated_at": "2026-12-23T11:58:20Z",
   "phases": [
     {
       "number": 0,
@@ -3507,6 +3507,12 @@
             "title": "Findings and reviews list, slice 3: the web screen",
             "date": "2026-12-22",
             "merge": "36daa47"
+          },
+          {
+            "number": 447,
+            "title": "ADR 0045 S1: owner decision marks, server (stacked on #446)",
+            "date": "2026-12-23",
+            "merge": "338e42f"
           }
         ],
         "runs": []
@@ -4653,6 +4659,12 @@
       "title": "Findings and reviews list, slice 3: the web screen",
       "date": "2026-12-22",
       "merge": "36daa47"
+    },
+    {
+      "number": 447,
+      "title": "ADR 0045 S1: owner decision marks, server (stacked on #446)",
+      "date": "2026-12-23",
+      "merge": "338e42f"
     }
   ]
 }
