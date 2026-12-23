@@ -1,6 +1,8 @@
 // The footer and the right panel. Both read the store state and show it through SafeText. The
 // token numbers are estimates from the server (ADR 0039 D4).
-import { callMeterText, costMeterText, tokenMeterText, type ConsoleState } from "console-client-core";
+import { useTerminalDimensions } from "@opentui/solid";
+import { Show } from "solid-js";
+import { callMeterText, costMeterText, FOOTER_VERSION, tokenMeterText, type ConsoleState } from "console-client-core";
 import { SafeText } from "./safe";
 import { modelOf } from "./model-of";
 import { ACCENT, DIM, ERROR, TEXT } from "./colors";
@@ -8,6 +10,8 @@ import { ACCENT, DIM, ERROR, TEXT } from "./colors";
 /** The model calls one session may make. Source: MAX_MODEL_CALLS in console/cerberus_investigator/loop.py. */
 export const MAX_MODEL_CALLS = 12;
 export const SIDE_PANEL_COLUMNS = 44;
+/** The footer shows the version from this width. Below it, the version line is dropped and nothing else (21.21 S2). */
+export const VERSION_COLUMNS = 120;
 
 function tokensText(state: ConsoleState): string {
   return tokenMeterText(state.context.lastInputTokens, state.context.limitTokens);
@@ -24,6 +28,8 @@ function evalStatusOf(state: ConsoleState): string {
 }
 
 export function Footer(props: { state: ConsoleState }) {
+  const dimensions = useTerminalDimensions();
+  const showVersion = () => dimensions().width >= VERSION_COLUMNS;
   const line = () => {
     const s = props.state;
     return [
@@ -38,6 +44,9 @@ export function Footer(props: { state: ConsoleState }) {
   const lastError = () => props.state.errors.at(-1)?.text ?? "";
   return (
     <box flexDirection="column" flexShrink={0}>
+      <Show when={showVersion()}>
+        <SafeText value={FOOTER_VERSION} fg={DIM} />
+      </Show>
       <SafeText value={line()} fg={DIM} />
       <SafeText value={`error: ${lastError() === "" ? "none" : lastError()}`} fg={lastError() === "" ? DIM : ERROR} />
     </box>

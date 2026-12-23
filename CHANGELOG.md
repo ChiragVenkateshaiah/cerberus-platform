@@ -1,7 +1,141 @@
 # Changelog
 
-All notable changes to Cerberus are listed here. The format follows
-[Keep a Changelog](https://keepachangelog.com/). The versions follow
-[Semantic Versioning](https://semver.org/).
+All notable changes to Cerberus are listed here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/) with a codename per minor version (see docs/releases/README.md).
 
 ## [Unreleased]
+
+Nothing yet.
+
+## [0.1.0] Acheron, unreleased (alpha)
+
+### Added
+
+**Investigator server and clients**
+
+- Local investigator server that answers questions about recorded runs. The model is a scripted fake for now (#325, #329).
+- Context limits, compaction (shortening of old turns) and masking of sensitive values (#331).
+- Shared client core: typed API, live event stream (SSE), state and text cleaning for both clients (#333, #335).
+- Terminal client: slash command menu, dialogs, session and AWS views (#336, #337).
+- Web client: token entry, chat view, dialogs, model switch, sessions, AWS views and keyboard tests (#341, #344, #345).
+- Web client: bundle size and theme checks, reduced-motion checks (less animation), and a shell with replay,
+  runs, security and parity screens (#346, #347, #348, #349, #350).
+
+**Sessions, tabs, compare and run views**
+
+- Session list with a filter, a title, a `--last` start flag, and the model shown in the status line (#385).
+- Run timeline: each step of one recorded run, on the server and in both clients (#400, #401).
+- Compare view for two recorded runs: `/compare` in the terminal and a panel in the web client (#407, #412, #416).
+- Tabs for several sessions, in the shared core, the terminal client and the web client (#411, #415, #422).
+
+**Commands, palette and tool blocks**
+
+- Command palette on the web (Ctrl+K), argument hints, and an `/export` stub (#387).
+- Local `/export` writes masked text with no network, and `/retry` sends the last message again (#393).
+- Tool blocks that fold and expand, with run time, and a `/tools` command (#392).
+
+**Evidence refs**
+
+- Evidence refs (`@run:<id>`): attach one recorded run to a question. The server checks each reference (#424, #428, #429, #430).
+
+**Saved templates and headless run**
+
+- Built-in saved prompt templates, in the shared core and both clients (#434, #435, #436).
+- Headless `cerberus run`: ask one question from a script or the command line, with text or JSON output (#438, #439).
+
+**Findings and reviews list**
+
+- Read-only list of findings and reviews: server route, terminal screen and web screen (#440, #441, #443).
+
+**Owner decision marks (ADR 0045)**
+
+- Local owner decision marks on findings and reviews. The record stays on the laptop (#446, #447, #448, #449, #450).
+
+**Read-only policy view**
+
+- `/policy`: a read-only table of each tool and its limits, in the terminal and the web client (#452, #453).
+
+**Leader key**
+
+- Leader key and which-key hint (a menu of the keys that come next) in the terminal client (#454).
+
+**Session import**
+
+- `/import` in the terminal: read a masked export file back as a read-only session (#457).
+
+**Live reads**
+
+- Ask-first for live reads: one shared policy used by the web and terminal clients (#444, #445).
+
+**API, config and meters**
+
+- API reference from the server's OpenAPI file, with an example client (#402).
+- Config file `~/.cerberus/console.json` with two themes (#398).
+- Keymap setting for the terminal and web clients (#404).
+- Cost and context meters in the status line (#423).
+
+**Releases**
+
+- One Cerberus version for the whole product, a codename for each minor version, a names table and a `make version-check` that keeps every version number in step (#458).
+
+### Changed
+
+**Web client**
+
+- Web bundle size budget raised from 81 KB to 84 KB, by owner decision (#425). Later raises to 85, 88 and 90 KB were also owner decisions, recorded in ADR 0040 and the budget script (#440, #450).
+- The old React app is retired. The container builds the Solid client (a web UI library) by default (#351, #352, #357).
+- Container image may be above 200 MB, by owner decision under ADR 0038 (#356).
+- Bun (a JavaScript runtime) pins moved together to 1.4.5 and 1.5.0, and TypeScript to 7.0.2 (#361, #370, #371).
+
+**Tests and tools**
+
+- Playwright (a browser test tool) retries a failed test once in CI (#451).
+- One shared Terraform provider cache, and `make clean-worktree` (#456).
+- `make verify` runs one check at a time, shows step timing and does not skip silently (#383).
+- Console milestone tracker added, for Milestone 1 and Milestone 2 (#455).
+
+**Decisions**
+
+- ADR 0040 to 0042 accepted: the console front end is SolidJS, terminal first (#328).
+- ADR 0043 (console feature scope and clean-room rule) proposed, then accepted on 2026-12-23 (#382, #442).
+- ADR 0044 proposed: our own agent loop now, a Bedrock-native framework (AWS model service) later (#391).
+
+### Fixed
+
+**Web end-to-end test races**
+
+- The model select test waits for the list to take focus (#388).
+- Each web test run uses a free port and a throwaway home folder (#399).
+- Read option highlights are checked live in the keyboard tests (#413).
+- Home and End are pressed until the model list takes the key (#427).
+- A duplicate RunView import is removed. It broke the typecheck on main (#421).
+
+**Other**
+
+- Launch tests: the signal tests no longer time out under load (#390).
+- Security snapshot: the npm-audit row reads `ran:false`, by owner decision (#360).
+
+### Security
+
+- Evidence refs went through an Opus security pass (a review by the Opus model) before merge (#424).
+- The console accepts only the literal 127.0.0.1 address (#380).
+- Investigator hardening: list bounds, a run lock and a serial gate (#405).
+- Run route and run view follow-ups from the Opus security review (#408).
+- Console threat model rewritten from the current code, with a check that stops it going stale (#366).
+- Threat model tests for rows 7, 10, 21 and 27 (#375, #397), rows 5 and 26 (FIFO session names, HEAD
+  framing) (#414), and rows 25 and 27 (busy port) (#403).
+- Docs fixes after the Opus reviews of the console ADR chain (#395, #406).
+- GitHub Actions pinned by commit SHA (#365, #410).
+- Safe Python dependency update group (#409), and a pip group bump across 2 directories (#432).
+- parse5 (an HTML parser) overridden to 8.1.1, for a known advisory (#433).
+- bun-audit row replaces the npm-audit row in the security snapshot (#381).
+
+### Known issues
+
+- The web model-select end-to-end test is flaky. CI retries it once. The root cause in the Kobalte
+  component library is not proven (#388, #427, #451).
+- The CI apply of `dev-standing` fails. The owner's local apply clears it.
+- The model is a scripted fake. It gives no real answers (#329).
+- The web import screen is not built. Session import works in the terminal only (#457).
+- The external editor is not built. It needs its own decision record first (#454).
+
+Earlier history (data platform phases 0 to 20, Launch Day) is in Phases.md and the README.

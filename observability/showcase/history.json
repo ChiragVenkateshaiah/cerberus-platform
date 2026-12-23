@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T11:58:20Z",
+  "generated_at": "2026-12-23T16:32:26Z",
   "phases": [
     {
       "number": 0,
@@ -3527,7 +3527,14 @@
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 458,
+            "title": "21.21 S1: one Cerberus version (VERSION, names table, version-check)",
+            "date": "2026-12-23",
+            "merge": "1c6fc2b"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -4678,6 +4685,12 @@
       "title": "ADR 0045 S1: owner decision marks, server (stacked on #446)",
       "date": "2026-12-23",
       "merge": "338e42f"
+    },
+    {
+      "number": 458,
+      "title": "21.21 S1: one Cerberus version (VERSION, names table, version-check)",
+      "date": "2026-12-23",
+      "merge": "1c6fc2b"
     }
   ]
 }

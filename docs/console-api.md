@@ -5,7 +5,7 @@
 
 Local only (127.0.0.1). Fake model only in this version.
 
-Version 1. OpenAPI 3.1.0.
+Release 0.1.0-dev, API version 1. OpenAPI 3.1.0.
 
 ## Authentication
 

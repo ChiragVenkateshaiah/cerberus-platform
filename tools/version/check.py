@@ -7,6 +7,8 @@ One version covers the whole product (owner decision 2026-12-23). The files:
     CHANGELOG.md                             must have an "## [Unreleased]" heading
     console/*/package.json "version"         must equal VERSION
     console/client-core/src/version.gen.ts   generated from VERSION and the names row
+    console/cerberus_investigator/openapi.json   info["x-cerberus-release"] must equal VERSION
+    README.md                                a "Version <VERSION> <Codename> (<stability>)" line
 
     python tools/version/check.py check      exits 1 and lists every error
     python tools/version/check.py sync       rewrites the package versions and version.gen.ts
@@ -34,6 +36,9 @@ PACKAGE_FILES = (
     "console/web/package.json",
 )
 GEN_TS_FILE = "console/client-core/src/version.gen.ts"
+OPENAPI_FILE = "console/cerberus_investigator/openapi.json"
+RELEASE_KEY = "x-cerberus-release"
+README_FILE = "README.md"
 MAX_LENGTH = 40
 NAME_FIELDS = ("version", "codename", "status", "date", "stability", "milestone")
 STATUSES = ("planned", "released")
@@ -131,7 +136,8 @@ def load_names(path):
 def read_version(root=ROOT):
     """Return the version text in VERSION. The file is one line with a trailing newline."""
     try:
-        text = (Path(root) / VERSION_FILE).read_text(encoding="utf-8")
+        # Bytes, not text: read_text turns CRLF into LF and would accept what the console refuses.
+        text = (Path(root) / VERSION_FILE).read_bytes().decode("utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise ValueError("cannot read VERSION") from exc
     if not text.endswith("\n") or text.count("\n") != 1:
@@ -198,6 +204,32 @@ def _package_errors(root, rel, version):
     return []
 
 
+def _openapi_errors(root, version):
+    """Return the errors of the OpenAPI release key. No file means nothing to check."""
+    path = Path(root) / OPENAPI_FILE
+    if not path.is_file():
+        return []
+    try:
+        data = _read_json(path, OPENAPI_FILE)
+    except ValueError as exc:
+        return [str(exc)]
+    info = data.get("info") if isinstance(data, dict) else None
+    if not isinstance(info, dict) or info.get(RELEASE_KEY) != version:
+        return [f"{OPENAPI_FILE}: info.{RELEASE_KEY} is not {version} (regenerate with schema.py)"]
+    return []
+
+
+def _readme_errors(root, row, version):
+    """Return the error of the README status line: "Version <VERSION> <Codename> (<stability>)"."""
+    text = _read_text_or_none(Path(root) / README_FILE)
+    if text is None:
+        return [f"{README_FILE}: missing or not UTF-8"]
+    line = f"Version {version} {row['codename']} ({row['stability']})"
+    if re.search(rf"^{re.escape(line)}[ \t]*$", text, re.MULTILINE) is None:
+        return [f"{README_FILE}: no status line '{line}'"]
+    return []
+
+
 def check(root=ROOT):
     """Return a list of error strings. An empty list means the version files agree."""
     root = Path(root)
@@ -227,6 +259,9 @@ def check(root=ROOT):
     if version is not None and row is not None:
         if _read_text_or_none(root / GEN_TS_FILE) != render_gen_ts(version, row):
             errors.append(f"{GEN_TS_FILE}: stale or missing (run make version-sync)")
+        errors.extend(_readme_errors(root, row, version))
+    if version is not None:
+        errors.extend(_openapi_errors(root, version))
     return errors
 
 

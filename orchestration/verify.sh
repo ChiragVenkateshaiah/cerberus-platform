@@ -41,14 +41,14 @@ check "ruff format" uvx ruff@0.17.7 format --check -q .
 check "console tests" bash -c 'cd console && uv run --no-project --python 3.12 \
   --with pytest==9.2.0 --with PyYAML==6.0.4 python -m pytest -q \
   --ignore=tests/test_app_server.py --ignore=tests/test_app_live.py --ignore=tests/test_app_closure.py \
-  --ignore=tests/test_investigator.py --ignore=tests/test_hostile_fixture.py --ignore=tests/test_decisions.py --ignore=tests/test_policy.py'
+  --ignore=tests/test_investigator.py --ignore=tests/test_hostile_fixture.py --ignore=tests/test_decisions.py --ignore=tests/test_policy.py --ignore=tests/test_openapi_release.py'
 # The app server tests (ADR 0037, 21.2): like `make app-server-test` (the same venv and hash-pinned install,
 # CERBERUS_REQUIRE_APP=1), and CI job console-app-tests, which runs the same files except test_investigator.py.
 # A skipped test fails the step.
 check_strict "app server tests" bash -c 'test -x .venv-app/bin/python || uv venv -q --python 3.12 .venv-app
   uv pip install -q --python .venv-app/bin/python --require-hashes -r console/requirements-app-test.txt
   cd console && CERBERUS_REQUIRE_APP=1 ../.venv-app/bin/python -m pytest -q tests/test_app_server.py \
-    tests/test_app_live.py tests/test_app_closure.py tests/test_investigator.py tests/test_hostile_fixture.py tests/test_decisions.py tests/test_policy.py'
+    tests/test_app_live.py tests/test_app_closure.py tests/test_investigator.py tests/test_hostile_fixture.py tests/test_decisions.py tests/test_policy.py tests/test_openapi_release.py'
 check "verify lib tests" uv run --no-project --python 3.12 \
   --with pytest==9.2.0 python -m pytest -q orchestration/test_verify_lib.py
 check "verify_scan tests" uv run --no-project --python 3.12 \
