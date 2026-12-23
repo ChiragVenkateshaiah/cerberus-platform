@@ -3,6 +3,11 @@
 # Override with `make standing-plan TF_BIN=tofu` to use OpenTofu instead of Terraform.
 TF_BIN ?= terraform
 
+# The shared provider cache: one provider copy for every worktree (each copy is about 675 MB).
+# The owner or CI may set another path; an existing value always wins. The directory must exist
+# before terraform init, so each init target below runs mkdir -p first.
+export TF_PLUGIN_CACHE_DIR ?= $(HOME)/.terraform.d/plugin-cache
+
 # Every target runs as cerberus-admin unless the shell already sets a
 # profile (`AWS_PROFILE=other make ...` still wins). Terraform's S3 backend
 # and providers read it from the environment; without it, a shell with no
@@ -22,6 +27,7 @@ help: ## Show this help
 
 .PHONY: bootstrap-init bootstrap-plan bootstrap-apply
 bootstrap-init: ## terraform init the state-backend bootstrap
+	mkdir -p $(TF_PLUGIN_CACHE_DIR)
 	cd $(TF_BOOTSTRAP_DIR) && $(TF_BIN) init
 
 bootstrap-plan: ## terraform plan the state-backend bootstrap
@@ -32,6 +38,7 @@ bootstrap-apply: ## terraform apply the state-backend bootstrap
 
 .PHONY: standing-init standing-plan standing-apply standing-destroy
 standing-init: ## terraform init the CI-managed standing environment (S3/IAM/Glue/Athena/Lambda/orchestration)
+	mkdir -p $(TF_PLUGIN_CACHE_DIR)
 	cd $(TF_STANDING_DIR) && $(TF_BIN) init
 
 standing-plan: ## terraform plan the standing environment -- same plan GitHub Actions runs on PR
@@ -45,6 +52,7 @@ standing-destroy: ## terraform destroy the standing environment (rarely needed -
 
 .PHONY: compute-init compute-plan compute-apply compute-destroy
 compute-init: ## terraform init the human-run compute environment (VPC NAT/EIP, EKS, Spark)
+	mkdir -p $(TF_PLUGIN_CACHE_DIR)
 	cd $(TF_COMPUTE_DIR) && $(TF_BIN) init
 
 compute-plan: ## terraform plan the compute environment -- spin up for a Spark exercise
@@ -64,7 +72,7 @@ compute-destroy: ## terraform destroy the compute environment -- tear down after
 # use the same helper, so all of them agree.
 MINUTES ?= 90
 console-plan: ## READ-ONLY, owner-run: init dev-console against the shared state backend, then terraform plan (applies nothing)
-	@TF_BIN=$(TF_BIN) orchestration/console_init.sh && \
+	@mkdir -p $(TF_PLUGIN_CACHE_DIR) && TF_BIN=$(TF_BIN) orchestration/console_init.sh && \
 	$(TF_BIN) -chdir=$(TF_CONSOLE_DIR) plan
 
 console-session: ## AWS WRITE, owner-run: one live Grafana session -- preflight, y/N, apply, countdown, destroy from an EXIT trap, check (MINUTES=90, 1 to 120; ARGS=--yes; about 0.068 USD/hour)
@@ -421,9 +429,15 @@ security-collect-bun: ## LIVE, not in verify: run bun audit --json in console/ (
 fmt: ## terraform fmt across the whole terraform/ tree
 	$(TF_BIN) fmt -recursive terraform/
 
-.PHONY: clean
+.PHONY: clean clean-worktree
 clean: ## Remove local Terraform working state (not remote state)
 	find terraform -type d -name ".terraform" -prune -exec rm -rf {} +
+
+# Only the per-env .terraform folders of THIS worktree. Never state, tfvars or the shared plugin cache.
+clean-worktree: ## remove regenerable Terraform build output of THIS worktree (terraform/envs/*/.terraform only; console/node_modules and console/web/dist are NOT removed)
+	@root="$$(git rev-parse --show-toplevel 2>/dev/null)" || root=""; \
+	test -n "$$root" -a -d "$$root/terraform/envs" || { echo "clean-worktree: cannot find the repo root; nothing removed"; exit 1; }; \
+	cd "$$root" && find terraform/envs -mindepth 2 -maxdepth 2 -type d -name .terraform -print -exec rm -rf {} + && echo "clean-worktree: done"
 
 .PHONY: console-terminal console-terminal-preview console-terminal-publish
 console-terminal: ## build the terminal page into console/terminal-dist (plain DOM terminal, no AWS; ADR 0024 amendment 2026-11-12)
@@ -460,7 +474,7 @@ traceability-check: ## Fail if the traceability files are stale or a link dangle
 # launch-plan and launch-function-test; launch-exercise (17.5) goes at the end of the file.
 .PHONY: launch-plan launch-function-test
 launch-plan: ## READ-ONLY, owner-run: init dev-launch against the shared state backend, then terraform plan with no load generator (applies nothing)
-	@TF_BIN=$(TF_BIN) orchestration/launch_init.sh && \
+	@mkdir -p $(TF_PLUGIN_CACHE_DIR) && TF_BIN=$(TF_BIN) orchestration/launch_init.sh && \
 	$(TF_BIN) -chdir=$(TF_LAUNCH_DIR) plan -var create_load_gen=false
 
 # 17.4 (ADR 0030): the launch session tooling. Pass flags with ARGS, for
@@ -648,7 +662,7 @@ fraud-latency: ## OFFLINE, no AWS: server p50/p95/p99 from an access-log JSON-li
 .PHONY: customer-plan customer-apply customer-destroy customer-check customer-clean
 customer-plan: ## READ-ONLY, owner-run: init customer-kelvora, plan, then fail on any resource or provider outside ca-central-1 (applies nothing)
 	@rm -f $(TF_CUSTOMER_DIR)/.build/plan.ok && \
-	TF_BIN=$(TF_BIN) orchestration/customer_init.sh && \
+	mkdir -p $(TF_PLUGIN_CACHE_DIR) && TF_BIN=$(TF_BIN) orchestration/customer_init.sh && \
 	mkdir -p $(TF_CUSTOMER_DIR)/.build && \
 	$(TF_BIN) -chdir=$(TF_CUSTOMER_DIR) plan -out=.build/plan.out && \
 	$(TF_BIN) -chdir=$(TF_CUSTOMER_DIR) show -json .build/plan.out | python3 orchestration/customer_plan_check.py && \
@@ -660,12 +674,12 @@ customer-plan: ## READ-ONLY, owner-run: init customer-kelvora, plan, then fail o
 customer-apply: ## AWS WRITE, owner-run only: apply the saved customer-kelvora plan (run customer-plan first; refuses a stale or unchecked plan)
 	@test -f $(TF_CUSTOMER_DIR)/.build/plan.out -a -f $(TF_CUSTOMER_DIR)/.build/plan.ok || { echo "customer-apply: run make customer-plan first (no checked plan)"; exit 1; }
 	@test -z "$$(find $(TF_CUSTOMER_DIR) -path '*/.build' -prune -o -type f \( -name '*.tf' -o -name '*.py' \) -newer $(TF_CUSTOMER_DIR)/.build/plan.ok -print)" || { echo "customer-apply: a file changed after the plan; run make customer-plan again"; exit 1; }
-	@TF_BIN=$(TF_BIN) orchestration/customer_init.sh && \
+	@mkdir -p $(TF_PLUGIN_CACHE_DIR) && TF_BIN=$(TF_BIN) orchestration/customer_init.sh && \
 	$(TF_BIN) -chdir=$(TF_CUSTOMER_DIR) apply .build/plan.out && \
 	rm -f $(TF_CUSTOMER_DIR)/.build/plan.out $(TF_CUSTOMER_DIR)/.build/plan.ok
 
 customer-destroy: ## AWS WRITE, owner-run only: destroy customer-kelvora (the teardown to $0); run customer-check after it
-	@TF_BIN=$(TF_BIN) orchestration/customer_init.sh && \
+	@mkdir -p $(TF_PLUGIN_CACHE_DIR) && TF_BIN=$(TF_BIN) orchestration/customer_init.sh && \
 	TF_VAR_alert_email="$${TF_VAR_alert_email:-destroy-placeholder}" \
 	TF_VAR_inference_profile_id="$${TF_VAR_inference_profile_id:-us.destroy-placeholder}" \
 	TF_VAR_bedrock_source_region="$${TF_VAR_bedrock_source_region:-ca-central-1}" \
