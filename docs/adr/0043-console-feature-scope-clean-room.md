@@ -109,5 +109,6 @@ Status: **Accepted** (2026-12-23), design stage. The steps listed under Status a
 | Tests of the built steps | each step's PR; `make verify` on 2026-12-23 for this docs-only change | the steps' tests ran in their PRs; this record adds no code |
 | Real model call | none in any 21.20 step; ADR 0039 D8 as amended by ADR 0041 D6 untouched | no real-model run exists (U) |
 | Scope switch and generic scope | not built (D3) | not built |
-| Gated functions (shell, file write, plugins, client MCP, providers, rules file, hosted share, cookie pairing) | none built; each needs its own decision record and a Sonnet security review | not started |
+| First gated function | first gated function: ADR 0045 (Accepted 2026-12-23) | accepted; build not started |
+| Gated functions (shell, file write, plugins, client MCP, providers, rules file, hosted share, cookie pairing) | none built; each needs its own decision record and a Sonnet security review | first record accepted (ADR 0045); no gated function built |
 | Hours | the parity plan, section 6 | estimate (U) |

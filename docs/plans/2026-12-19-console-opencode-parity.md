@@ -174,6 +174,8 @@ need a real model and wait.
 | 21.20r (queued) | Session import: read a masked export file back as a read-only, replayable session | OpenCode session import | 6 | S C T W | X hostile-corpus cases; masked files only. Owner yes needed |
 | 21.20s (queued) | Read-only policy view: a table of each tool, its limits (3 calls a turn, 16 KiB) and whether it is allowed | OpenCode permissions page, read-only part | 4 | S C T W | none. Owner yes needed |
 | 21.20t (queued) | Leader key and which-key hints; external editor for a long message (4 KiB limit) | OpenCode keybinds and editor | 4 | T W | X the keymap rules of 21.20i. Owner yes needed |
+| 21.20u (ACCEPTED, next) | Owner decision marks (ADR 0045; gated; 18.5 h in 4 slices S1 server, S2 client-core, S3 terminal, S4 web; the scope switch is part of S1) | OpenCode permission and approval ideas (ideas only) | 18.5 | S C T W | X record only; no code reads a mark to act (ADR 0045 D2, D7) |
+| 21.20v (done, #440, #441, #443) | Findings and reviews list, read only: slice 1 server route (#440), slice 2 terminal screen (#441), slice 3 web screen (#443) | not recorded (U) | not estimated (U) | S T W | X row 35 |
 
 Totals: 21.20a to 21.20e are 26 h. 21.20f to 21.20k are 31 h. 21.20l and 21.20m are 18 h and wait for gates. 21.20n (about 9 h, fake model, no gate, no ADR: it reads records we already write, and the latency sidecar; the answer record is unchanged) was first slotted after 21.20c and before 21.20d, because 21.20d (collapsible tool blocks, 3 h) is its in-chat part and the E1 eval report wants the same view. In the event, 21.20d merged (#392) before 21.20n slice 1 (#400).
 Order inside a week still puts the E1 owner steps first (ADR 0039 D9).

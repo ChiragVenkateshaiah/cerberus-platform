@@ -23,6 +23,7 @@ A solo AWS data platform portfolio, evidence-first. The repo is public.
 
 - Use the fake model only until the gates in ADR 0039 D8, as amended by ADR 0041 D6, are met.
 - Keep the console read-only and aggregates only (ADR 0039 D1, ADR 0032 D8; defined in ADR 0043 D4).
+- One local write is allowed: owner decision marks, off by default (ADR 0045). A mark is a record only.
 - Render hostile text as text only (ADR 0040 D6, ADR 0041 D5).
 - Every dialog, menu and list needs keyboard tests (ADR 0040 D2, ADR 0041 D5).
 - Use Trusted Types (ADR 0040 D6).

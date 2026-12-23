@@ -23,6 +23,8 @@ Amended by [ADR 0032](0032-e1-rtr-participant-readiness.md) amendment (Accepted,
 
 ADR 0043 (Proposed 2026-12-19, Accepted 2026-12-23) sets the console feature scope; Decisions 1 and 4 are unchanged.
 
+Amended by [ADR 0045](0045-console-owner-decision-marks.md) (Accepted, 2026-12-23): Decision 1, for one function only (local owner decision marks). The Decision text is unchanged.
+
 Note (2026-12-14): the owner asked for four routes beyond the four of Decision 2 (list
 sessions, read history, cancel a turn, delete a session) and for a `context` event with
 token estimates, for the terminal client. The Decision text is unchanged.
