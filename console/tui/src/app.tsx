@@ -536,7 +536,11 @@ export function App(props: AppProps) {
 
   useKeyboard((key) => {
     // While a dialog or list is open, the composer gets no keys (ADR 0041 D5). The layer on top gets them.
-    if (focus.isOpen()) return;
+    if (focus.isOpen()) {
+      // A layer that opened while the leader was armed ends the leader, so the next key after it is not swallowed.
+      if (leader().armedAt !== null) setLeaderState(LEADER_IDLE);
+      return;
+    }
     if (key.ctrl && key.name === "c") {
       setLeaderState(LEADER_IDLE);
       if (draft() !== "") clearDraft();
