@@ -2,6 +2,7 @@
 // sent as a message. This file holds the names, the fixed texts, the rows of the menus and the async
 // steps. The screen (app.tsx) opens the menus and runs the commands through these functions.
 import {
+  ApiError,
   COMMAND_SPECS,
   commandLine,
   exportName,
@@ -13,6 +14,7 @@ import {
   lastUserFromHistory,
   lastUserText,
   liveReadPolicy,
+  markFailureText,
   menuEntries,
   NO_RETRY_TEXT,
   NO_SESSION_EXPORT_TEXT,
@@ -24,6 +26,8 @@ import {
   type AwsView,
   type CommandSpec,
   type CompareResult,
+  type DecisionRequest,
+  type OwnerMark,
   compareRuns,
   type FindingsList,
   type ConsoleState,
@@ -181,6 +185,9 @@ export interface CommandDeps {
 /** The findings read (card 21.20r slice 2). A failure carries no server text: the panel shows its fixed text. */
 export type FindingsOutcome = { ok: true; list: FindingsList } | { ok: false };
 
+/** The result of one owner mark save (ADR 0045 D4). A failure carries the fixed text only; `changed` is true for item_changed. */
+export type MarkOutcome = { ok: true; mark: OwnerMark } | { ok: false; text: string; changed: boolean };
+
 export function createCommands(deps: CommandDeps) {
   const { api, store, session } = deps;
 
@@ -219,6 +226,16 @@ export function createCommands(deps: CommandDeps) {
       return { ok: true, list: await api.getFindings() };
     } catch {
       return { ok: false };
+    }
+  }
+
+  /** Save one owner mark (ADR 0045 D4). A failure gives the fixed text of its code, never the server's text. */
+  async function saveMark(body: DecisionRequest): Promise<MarkOutcome> {
+    try {
+      const accepted = await api.createDecision(body);
+      return { ok: true, mark: accepted.owner_mark };
+    } catch (error) {
+      return { ok: false, text: markFailureText(error), changed: error instanceof ApiError && error.code === "item_changed" };
     }
   }
 
@@ -425,6 +442,7 @@ export function createCommands(deps: CommandDeps) {
     loadSessions,
     loadRun,
     loadFindings,
+    saveMark,
     loadCompare,
     resumeLast,
     openSession,
