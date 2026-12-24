@@ -140,6 +140,7 @@ Text is kept on disk.
 | `GET /api/inv/sessions/{id}/events` | server-sent events of the latest turn |
 | `GET /api/inv/aws/{status\|runs\|cost}` | the AWS views for the owner; see below |
 
+- Owner marks (ADR 0045): only with `--decisions` (`make app-investigator-marks`), `POST /api/inv/decisions` writes one local record. Without the flag that route does not exist. A mark runs nothing, sends nothing and reaches no model.
 - Every route needs the header `X-Cerberus-Token`. The token is new at each start, in
   `~/.cerberus/console.token` (0600); `make inv-token` prints it. A foreign `Origin` or a wrong
   `Host` is refused even with the token. A process of the same OS user can read the file.
