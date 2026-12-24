@@ -128,7 +128,7 @@ Each row was run in a browser on 2026-12-23. Keys work on the web client as list
 | 2 | Session list and new session | "Sessions" button, then Escape; "New session" button | the list shows the earlier sessions; the new session has no old turn | pass |
 | 3 | Command palette | Ctrl+K, or the "Commands (Ctrl+K)" button | the "Commands" dialog opens; Escape closes it | pass |
 | 4 | Tabs | "New tab" button; Alt+T; Alt+1 to Alt+8 | two tabs, the second one named "New" | pass |
-| 5 | Compare | `/compare <id> <id>` with two full 32-character session ids | the "Compare" dialog with rows such as `tokens_in 1153 -> 1155` | pass (the ids came from the server list, see the known gaps, F5) |
+| 5 | Compare | `/compare <id> <id>` with two full 32-character session ids | the "Compare" dialog. Each row is one step and shows `same` or `only in the second run`. Two runs of the same question show `No differences.` | pass (the ids came from the server list, see the known gaps, F5). The 2026-12-24 check used one id of a session with 1 turn and one with 2 turns |
 | 6 | Findings and reviews (read only) | `/findings` | the "Findings and reviews" dialog, one row per item, status as recorded | pass (25 rows) |
 | 7 | Owner mark (a local record) | the server must run with the marks on: step 5, or `make app-investigator-marks`; then `/findings`, select a row, "Mark...", "Mark approved" | the mark dialog; then the line `Owner mark: approved (record only)` | pass |
 | 8 | Tool policy (read only) | `/policy` | the "Tool policy" dialog; one row per tool; nothing can be changed | pass |
@@ -270,15 +270,16 @@ Do not say that the answers come from a real model, that the console runs on AWS
 
 ## What was not verified
 
-- The footer was checked on Chromium at 1280 by 800 pixels, on Linux only. The `--version` output was checked on Linux only.
-- Tool blocks, themes, the config file `~/.cerberus/console.json`, keymap changes, `/retry`, the cost and context meters,
-  saved templates (`/templates`), and the Replay, Runs and Security screens: not checked in this run.
-- Saving a mark from the terminal client: the dialog was opened, not saved (the web client saved one).
-- Ctrl+L followed by a letter: only the hint was checked.
-- The headless exit codes 1 and 5: not tested.
-- The full end-to-end suite (`make web-e2e`): not run. The browser checks used a local script, which is not in the repo.
+The second run on 2026-12-24 (`docs/guides/m1-verification.md`) covered tool blocks, themes, `/retry`, the cost and
+context meters, saved templates, the Replay, Runs and Security screens, the keymap file, the leader second keys, the
+terminal mark save, and the headless exit codes 1 and 5. Still not verified:
+
+- The footer was checked on Chromium at 1280 by 800 pixels, on Linux only. The `--version` output was checked on
+  Linux only. Firefox and Safari were not run.
+- A failed tool block: the fake script has only successful calls, so no input reaches a failing tool (B5).
+- The full end-to-end suite (`make web-e2e`): not run in these runs. CI runs it.
 - Cold-cache install times and a Python download by uv: not measured.
-- A clone from the public URL: the test used a local clone. Keyboard-only use and other operating systems: not verified.
+- A clone from the public URL: the tests used a local clone. Other operating systems: not verified.
 - Any AWS path (`make app-investigator-live`, `make app-live`): out of scope, not run.
 
 ## Findings for the owner
@@ -306,3 +307,11 @@ These gaps are open. This guide does not change the code for them.
 - F5. The web Sessions list shows 8-character id prefixes (screenshot `02-sessions-list.png`). `/compare` needs full 32-character ids. The web UI shows no full id. The terminal client shows it in the CONTEXT panel ("session id:"). A demo that compares in the web client needs another way to get the id. The line in the web code was not traced.
 - F7. `console/client-core/src/token-file.ts:4` imports `node:fs`. The web build warns that the module is externalized for the browser. The build passes and the budget holds. The import chain that puts this file in the browser graph was not traced.
 - F12. While a dialog or the help panel is open, typed keys do not reach the composer. The rule is documented in `console/tui/README.md:137`. It is not a fault, but a command typed at that time is lost. Say so before a demo.
+- B1. `console/client-core/src/cli/run-cli.ts:555`. The timeout text says `1 seconds` for a 1-second timeout. Being fixed in a follow-up PR.
+- B2. `console/tui/src/commands.ts:206-208` and `console/tui/src/status.tsx:51`. Success notes, such as the export note and the `/theme` note, show with the label `error:`. Being fixed in a follow-up PR.
+- B3. `console/web/src/commands.ts:68` and `console/tui/src/commands.ts:72`. `/status` always sets the source to `live`, even when nothing is read. The panels then show `Source: live.` or `source: live`. Being fixed in a follow-up PR.
+- B5. `console/cerberus_investigator/adapter.py:41-46`. The fake script has only ok tool calls, so no question shows a failed tool block. Open. Do not claim a failed block on stage.
+- B6. `console/web/src/list.tsx` and `console/web/src/sessions.tsx:120`. In one Playwright test, a mouse click on a session row did not open the session. The keyboard works. Open, not traced.
+- B7. `console/cerberus_app/server.py:496`. `make app-investigator-marks` refuses to start while another investigator uses the same state folder. Open. The demo script says so.
+- B8. `docs/guides/m1-verification/tui/t12-import.txt`. The first `/import` after `/export` showed no panel in 1.5 seconds. The next try opened it. Not reproduced in a loop. Open.
+- B9. The status line shows `- of - tokens (estimate)` before the first turn, in the web and the terminal. Cosmetic. Open. The verification doc gives no file or line.

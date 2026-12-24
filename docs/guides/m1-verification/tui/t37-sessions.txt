@@ -1,0 +1,40 @@
+FAKE MODEL - synthetic text only
+  1 New |   2 New | > 3 New
+                                                                            │ CONTEXT
+                                                                            │ tokens: - of - tokens (estimate)
+                                                                            │ model calls: 0 of 12
+                                                                            │ model cost: none (fake model)
+                                                                            │ session id: none
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+Filter:
+> What is in the last run?  fake  2 turns  62a35325
+  What is in the last run?  fake  1 turn  9e56fb43
+  What is in the last run?  fake  2 turns  d3194cdc
+  What is in the last run?  fake  2 turns  1a66c779
+  What is in the last run?  fake  2 turns  33820ce2
+  What is in the last run?  fake  2 turns  5fb400a1
+  What is in the last run?  fake  1 turn  026ad247
+│ > |
+│ Enter sends. Escape cancels a running turn. Ctrl+C clears or quits.
+Cerberus 0.1.0-dev Acheron (alpha)
+status: idle | model: Fake model (scripted, no cost) | eval_status: - | - of - tokens (estimate) | model calls 0 of 12 |
+model cost: none (fake model)
+error: none
