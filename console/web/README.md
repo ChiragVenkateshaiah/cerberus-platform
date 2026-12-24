@@ -119,7 +119,7 @@ here, with the reason. The web has no DOM test library, so component tests are P
 - Opening a stored session that a tab already holds selects that tab. Any other stored session opens in a new tab, so a turn that runs in another tab is not refused.
 - The view of the shown tab is made again on each switch. The text in the composer is not kept when the tab changes.
 - The tab set is made in `src/chat-state.ts` after Connect, because the API client exists only after Connect. `src/main.tsx` is unchanged.
-- The bundle is 80.82 KB gzip against the 81.0 KB budget. The budget is not raised.
+- The bundle is 89.80 KB gzip against the 90 KB budget (owner decision, 2026-12-23; the budget is in `scripts/check-bundle-size.mjs`).
 
 ## Command palette: Ctrl+K (21.20b)
 
@@ -172,7 +172,7 @@ here, with the reason. The web has no DOM test library, so component tests are P
 ## Findings and reviews (21.20r, web slice)
 
 - `/findings` in the composer, or from the palette. The dialog opens at once with the loading text. The reply fills it.
-- The list is read only. Each row shows the status AS RECORDED (`status: finding`, `status: reviewed`, and so on). No text says "approved" for a finding, and no action changes a finding's status. A title that says "approved" is text.
+- The list is read only. Each row shows the status AS RECORDED (`status: finding`, `status: reviewed`, and so on). No recorded status says "approved", and no action changes a finding's recorded status. A title that says "approved" is text. An owner mark is a separate line (see below).
 - Owner marks (ADR 0045, slice S4). When the server runs with `--decisions`, the detail has a `Mark...` button, and the key `m` on a row opens the mark dialog. The dialog is a Kobalte AlertDialog with a note field (200 characters at most) and the buttons No (focused first), Mark approved, Mark rejected and Withdraw mark (only when a mark stands). Escape, the overlay and No send nothing. The dialog holds one save at a time, so a double Enter sends one `POST /api/inv/decisions`. A saved mark changes only its row, with no reread. The detail shows the mark line, for example `Owner mark: approved (record only)`. A mark that the server says is `changed` reads the list again.
 - The mark text is in client-core `mark-text.ts`; the web client has no mark string of its own. The scope line (`scope: cerberus`) shows in the header when the decision log is on. `Marks ignored: ...` shows when the log is not usable, and then no mark button and no `m` key. With the decision log off, nothing of the marks shows.
 - The findings dialog stops trapping the focus while the mark dialog is open (`modal` follows the mark dialog). Two focus traps moved the focus back and forth in Kobalte 0.13.15 (the Playwright run hit a call stack overflow).
@@ -182,7 +182,7 @@ here, with the reason. The web has no DOM test library, so component tests are P
 - A reply that comes after the dialog closed is dropped (`findings-logic.ts`). A failed read shows the fixed text only. No server text is shown.
 - Notices: "N files skipped" when files were skipped, and "Showing N of M findings." when the server cut the list. Each row is cut to 200 characters.
 - The Playwright cases are in `e2e/findings.spec.ts` (mocked route, with axe), `e2e/marks.spec.ts` (the mark dialog: mocked list and POST, one case on the real server, axe) and the hostile case in `e2e/hostile.spec.ts`. The e2e server runs with `--investigator --decisions` (`e2e/serve.py`), and its decision folder is cleared on each run.
-- Idea source: ADR 0025 drafts and reviews (our own design). The owner decided on 2026-12-22 that no approve or reject action exists for a finding yet. The owner marks (ADR 0045) are a local record only.
+- Idea source: ADR 0025 drafts and reviews (our own design). The owner decided on 2026-12-22 that a finding has no approve or reject action of its own. The owner marks (ADR 0045) are a separate local record only.
 
 ## Compare view (21.20j, web slice D)
 

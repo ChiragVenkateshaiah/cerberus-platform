@@ -1,0 +1,40 @@
+FAKE MODEL - synthetic text only
+> 1 What is in the l
+│ 897  859.1    $0.5176  yes                                                │ CONTEXT
+│ rehearsal-1m-20261108T060517Z   SUCCEEDED  2026-11-08 06:21 UTC  999,846  │ tokens: 2114 of 12000 tokens (estimate) [
+│ 394.3    $0.2562  yes                                                     │ ##--------] 18%
+│ rehearsal-20261107T081206Z      SUCCEEDED  2026-11-07 08:31 UTC  9,999,   │ model calls: 3 of 12
+│ 709    450.6    $0.2669  yes                                              │ model cost: none (fake model)
+│ exercise-20261015T145812Z       SUCCEEDED  2026-10-15 15:15 UTC  1,005,   │ session id:
+│ 920    581.2    $0.2945  yes                                              │ 9e56fb433aa7963e1790b16a25299559
+│ exercise-20261013T055859Z       SUCCEEDED  2026-10-13 06:35 UTC  100,008, │
+│ 511  742.0    $0.3657  yes                                                │
+│ exercise-20261012T133620Z       SUCCEEDED  2026-10-12 13:54 UTC  9,005,  █│
+│ 730    517.4    $0.1382  yes                                             █│
+│ exercise-20261012T111304Z       SUCCEEDED  2026-10-12 11:33 UTC  9,006,  █│
+│ 333    503.5    $0.1301  yes...                                          █│
+                                                                           █│
+estimate: 1969 of 12000 input tokens                                       █│
+                                                                           █│
+│ tool review ok, seen in 1 ms                                             █│
+│ arguments: id=latest                                                     █│
+│ result: {                                                                █│
+│   "evidence": [],                                                        █│
+│   "execution": "demo-100m-20261108T135119Z",                             █│
+│   "findings": [],                                                        █│
+│   "scale_class": "100m"                                                  █│
+│ }                                                                        █│
+│                                                                          █│
+                                                                           █│
+estimate: 2114 of 12000 input tokens                                       █│
+                                                                           █│
+This is a scripted reply from the fake model. No model was called and      █│
+nothing was analysed. The tool results above come from the recorded run    █│
+data.                                                                      █│
+                                                                           █│
+│ > |
+│ Enter sends. Escape cancels a running turn. Ctrl+C clears or quits.
+Cerberus 0.1.0-dev Acheron (alpha)
+status: done | model: Fake model (scripted, no cost) | eval_status: not-a-model | 2114 of 12000 tokens (estimate) [##---
+-----] 18% | model calls 3 of 12 | model cost: none (fake model)
+error: The theme is set in the settings file. Restart the client to change it.

@@ -1,0 +1,40 @@
+FAKE MODEL - synthetic text only
+> 1 New
+                                                                            │ CONTEXT
+                                                                            │ tokens: - of - tokens (estimate)
+                                                                            │ model calls: 0 of 12
+                                                                            │ model cost: none (fake model)
+                                                                            │ session id: none
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+                                                                            │
+┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ Help                                                                                                                 │
+│ Enter sends. Escape cancels a running turn. Ctrl+C clears the draft or quits.                                        │
+│ Type / and press Enter to open the command menu.                                                                     │
+│ /model <name>  choose the model for the next turn                                                                    │
+│ /sessions  open a stored session                                                                                     │
+│ /new  start a new session                                                                                            │
+│ /delete  delete this session                                                                                         │
+│ /cancel  cancel the running turn                                                                                     │
+│ /help  show the keys and the commands                                                                                │
+│ /quit  quit the terminal client                                                                                      │
+│ /status  live AWS status, asks first                                                                                 │
+│ /runs  recorded AWS runs                                                                                             │
+│ /cost  recorded AWS cost                                                                                             │
+│ /tools  open or fold every tool block                                                                                │
+│ /export  save this ...                                                                                               │
+│ Tab moves. Enter presses. Escape closes.                                                                             │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+│ > |
+│ Enter sends. Escape cancels a running turn. Ctrl+C clears or quits.
+Cerberus 0.1.0-dev Acheron (alpha)
+status: idle | model: Fake model (scripted, no cost) | eval_status: - | - of - tokens (estimate) | model calls 0 of 12 |
+model cost: none (fake model)
+error: The theme is set in the settings file. Restart the client to change it.
