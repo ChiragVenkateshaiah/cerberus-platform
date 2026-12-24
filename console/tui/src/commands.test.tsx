@@ -11,6 +11,7 @@ import {
   LIVE_CONFIRM_TEXT,
   NO_RETRY_TEXT,
   NO_SESSION_EXPORT_TEXT,
+  NOT_READ_SOURCE_TEXT,
   SENT_STORED_TEXT,
   TOO_LONG_TO_RETRY,
   type Api,
@@ -1131,6 +1132,22 @@ describe("status confirm", () => {
     }
   });
 
+  test("live off: the view says the source was not read, and never live", async () => {
+    const { setup, calls } = await withReader((c) => reply(c, "live", "Live status is off.", false));
+    try {
+      await command(setup, "/status");
+      setup.mockInput.pressTab();
+      setup.mockInput.pressEnter();
+      await settle(setup);
+      const frame = await frameOf(setup);
+      expect(calls.length).toBe(1);
+      expect(frame).toContain(`source: ${NOT_READ_SOURCE_TEXT}`);
+      expect(frame).not.toContain("source: live");
+    } finally {
+      await setup.dispose();
+    }
+  });
+
   test("every /status asks again: after the view closes, /status shows the confirm once more", async () => {
     const { setup, calls } = await withReader((c) => reply(c, "live", "Live line"));
     try {
@@ -1735,6 +1752,23 @@ describe("export", () => {
       expect(written[0]?.text).toContain("assistant: an answer\n");
       expect(written[0]?.text.endsWith("end of export\n")).toBe(true);
       expect(await frameOf(setup)).toContain("Exported");
+    } finally {
+      await setup.dispose();
+    }
+  });
+
+  test("an export note has no error label, and a refused command still shows error:", async () => {
+    const { setup, store } = await mount({ getHistory: async () => HISTORY_ONE }, false, undefined, async (name) => name);
+    try {
+      openWithMessage(store, null);
+      await command(setup, "/export");
+      await settle(setup);
+      const note = await frameOf(setup);
+      expect(note).toContain("Exported cerberus-export-");
+      expect(note).not.toContain("error:");
+      await command(setup, "/nope");
+      await settle(setup);
+      expect(await frameOf(setup)).toContain(`error: ${UNKNOWN_TEXT}`);
     } finally {
       await setup.dispose();
     }

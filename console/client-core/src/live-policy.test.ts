@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { AWS_COMMANDS, createApi, type FetchLike } from "./api";
 import type { AwsView } from "./api-schema.gen";
 import { InputError } from "./errors";
-import { LIVE_CONFIRM_TEXT, LIVE_NEEDS_CONFIRM_TEXT, LIVE_READ_POLICY, LIVE_TITLE, liveReadPolicy, type AwsCommand } from "./live-policy";
+import { LIVE_CONFIRM_TEXT, LIVE_NEEDS_CONFIRM_TEXT, LIVE_READ_POLICY, LIVE_TITLE, liveReadPolicy, NOT_READ_SOURCE_TEXT, shownSource, type AwsCommand } from "./live-policy";
 
 const TOKEN = "0123456789abcdef".repeat(4); // 64 hex characters, as the server writes it
 const BASE = "http://127.0.0.1:8765";
@@ -85,4 +85,11 @@ test("api.aws runs and cost take no confirm and make one call each", async () =>
   await api.aws("runs");
   await expect(api.aws("cost", true)).rejects.toBeInstanceOf(InputError);
   expect(calls.map((c) => c.url)).toEqual([`${BASE}/api/inv/aws/runs`]);
+});
+
+test("shownSource: a live view with no data says not read, a live view with data says live, recorded stays recorded", () => {
+  expect(shownSource({ source: "live", available: false })).toBe(NOT_READ_SOURCE_TEXT);
+  expect(shownSource({ source: "live", available: true })).toBe("live");
+  expect(shownSource({ source: "recorded", available: true })).toBe("recorded");
+  expect(NOT_READ_SOURCE_TEXT).not.toContain("Source: live");
 });

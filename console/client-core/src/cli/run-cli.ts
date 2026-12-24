@@ -552,7 +552,7 @@ async function execute(argv: readonly string[], io: CliIo, run: RunRecord, contr
     }
     if (timedOut) {
       await cancelTurn(run.state, io);
-      throw new Stop(5, `The turn did not finish within ${args.timeoutS} seconds.`, "timeout");
+      throw new Stop(5, timeoutText(args.timeoutS), "timeout");
     }
     throw error;
   } finally {
@@ -565,6 +565,11 @@ function capAnswer(text: string): { text: string; truncated: boolean } {
   return text.length > ANSWER_CAP_BYTES
     ? { text: text.slice(0, ANSWER_CAP_BYTES), truncated: true }
     : { text, truncated: false };
+}
+
+/** The timeout message. The unit is singular only for exactly 1 second. */
+export function timeoutText(seconds: number): string {
+  return `The turn did not finish within ${seconds} ${seconds === 1 ? "second" : "seconds"}.`;
 }
 
 /** One JSON object, one line. Every string goes through clean(). The key order is the contract. */

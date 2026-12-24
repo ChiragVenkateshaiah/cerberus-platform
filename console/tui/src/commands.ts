@@ -202,9 +202,14 @@ export type MarkOutcome = { ok: true; mark: OwnerMark } | { ok: false; text: str
 export function createCommands(deps: CommandDeps) {
   const { api, store, session } = deps;
 
-  /** Show a fixed text in the footer. */
+  /** Show a fixed text in the footer as an error: a refusal or a notice of a failed command. */
   function notice(text: string): void {
     store().dispatch({ type: "api/error", code: "command", text });
+  }
+
+  /** Show a fixed text in the footer that is not an error (a success or a plain note). It has no "error:" label. */
+  function note(text: string): void {
+    store().dispatch({ type: "api/error", code: "note", text });
   }
 
   function failed(error: unknown): void {
@@ -405,7 +410,7 @@ export function createCommands(deps: CommandDeps) {
       const model = current.state.session.models.find((m) => m.id === read.model)?.label ?? read.model;
       const built = exportText({ sessionId, model, turns: current.state.session.turn, now }, read.items, read.total);
       const saved = await write(exportName(sessionId, now), built.text);
-      notice(`Exported ${saved}`);
+      note(`Exported ${saved}`);
       return saved;
     } catch (error) {
       notice(error instanceof ExportFolderError ? error.notice : EXPORT_FAILED_TEXT);
@@ -475,12 +480,13 @@ export function createCommands(deps: CommandDeps) {
       return;
     }
     // The stored text is the server's masked copy, so the user is told (the timeline text is the exact one).
-    if (fromHistory) notice(SENT_STORED_TEXT);
+    if (fromHistory) note(SENT_STORED_TEXT);
     await run.send(text);
   }
 
   return {
     notice,
+    note,
     loadSessions,
     loadRun,
     loadFindings,

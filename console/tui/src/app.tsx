@@ -3,7 +3,7 @@
 import { createEffect, createMemo, createSignal, Match, on, onCleanup, Show, Switch, type Accessor } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, expandTemplate, findTemplate, LEADER_IDLE, LEADER_TIMEOUT_MS, leaderStep, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, refAtCaret, refRows, slashArgument, templateRows, toolHeader, toolPairs, type Api, type Chord, type CompareResult, type ImportView, type KeyAction, type Keymap, type LeaderState, type RunView, type SessionSummary, type TabSet, type TimelineEntry } from "console-client-core";
+import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, expandTemplate, findTemplate, LEADER_IDLE, LEADER_TIMEOUT_MS, leaderStep, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, refAtCaret, refRows, shownSource, slashArgument, templateRows, toolHeader, toolPairs, type Api, type Chord, type CompareResult, type ImportView, type KeyAction, type Keymap, type LeaderState, type RunView, type SessionSummary, type TabSet, type TimelineEntry } from "console-client-core";
 import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { RefMenu } from "./ref-menu";
@@ -162,7 +162,7 @@ export function App(props: AppProps) {
       if (id !== awsRequest) return;
       // A failed read shows its text in the footer, and no panel stays open. An "ask" sends nothing and opens no panel.
       if (view === null || view === "ask") closeAws();
-      else setAws({ title: AWS_TITLE[command], source: view.source, pending: false, text: view.text });
+      else setAws({ title: AWS_TITLE[command], source: shownSource(view), pending: false, text: view.text });
     });
   }
 
@@ -461,7 +461,7 @@ export function App(props: AppProps) {
         return;
       case "theme":
         // The theme is fixed at start-up from the settings file, so this client only says how to change it.
-        commands.notice(THEME_RESTART_TEXT);
+        commands.note(THEME_RESTART_TEXT);
         return;
       default:
         commands.notice(UNKNOWN_TEXT);

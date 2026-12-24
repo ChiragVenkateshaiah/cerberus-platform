@@ -42,13 +42,17 @@ export function Footer(props: { state: ConsoleState }) {
     ].join(" | ");
   };
   const lastError = () => props.state.errors.at(-1)?.text ?? "";
+  // A note (code "note") is not an error, so it shows its text with no "error:" label.
+  const lastIsNote = () => props.state.errors.at(-1)?.code === "note";
+  const errorLine = () => (lastIsNote() ? lastError() : `error: ${lastError() === "" ? "none" : lastError()}`);
+  const errorColor = () => (lastError() === "" || lastIsNote() ? DIM : ERROR);
   return (
     <box flexDirection="column" flexShrink={0}>
       <Show when={showVersion()}>
         <SafeText value={FOOTER_VERSION} fg={DIM} />
       </Show>
       <SafeText value={line()} fg={DIM} />
-      <SafeText value={`error: ${lastError() === "" ? "none" : lastError()}`} fg={lastError() === "" ? DIM : ERROR} />
+      <SafeText value={errorLine()} fg={errorColor()} />
     </box>
   );
 }
