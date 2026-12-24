@@ -328,7 +328,24 @@ test.describe("live status confirm", () => {
     await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog", { name: "Status" })).toBeVisible();
-    await expect(page.getByRole("dialog", { name: "Status" })).toContainText("live");
+    await expect(page.getByRole("dialog", { name: "Status" })).toContainText("Source: live.");
+    expect(calls).toEqual(["/api/inv/aws/status?confirm=1"]);
+  });
+
+  test("live off: Yes shows the not-read source and never Source: live", async ({ page }) => {
+    const calls: string[] = [];
+    await page.route(/\/api\/inv\/aws\//, async (route) => {
+      const url = new URL(route.request().url());
+      calls.push(url.pathname + url.search);
+      const body = { ok: true, command: "status", source: "live", available: false, text: "Live status is off. Start the app with --live to read it." };
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    });
+    await page.getByRole("button", { name: "Status", exact: true }).click();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    const view = page.getByRole("dialog", { name: "Status" });
+    await expect(view).toContainText("Source: not read (no live data returned).");
+    await expect(view).not.toContainText("Source: live");
     expect(calls).toEqual(["/api/inv/aws/status?confirm=1"]);
   });
 

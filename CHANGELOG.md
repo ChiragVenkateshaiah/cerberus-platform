@@ -82,6 +82,9 @@ Nothing yet.
 **Guides**
 
 - Run-from-zero guide: a fresh-checkout walk-through with its run log and screenshots (#462).
+- Demo script (10 minutes, with a 5-minute cut) and the recording plan, for the Milestone 1 demo (#463).
+- Milestone 1 verification run: the features marked not verified were driven for real, with screenshots and terminal captures (#466).
+- README wording check: stale claims fixed, and the one local record (the owner decision marks) stated (#465).
 
 ### Changed
 
@@ -114,6 +117,12 @@ Nothing yet.
 - Read option highlights are checked live in the keyboard tests (#413).
 - Home and End are pressed until the model list takes the key (#427).
 - A duplicate RunView import is removed. It broke the typecheck on main (#421).
+
+**Console messages found by the verification run**
+
+- The command-line timeout message says "1 second", not "1 seconds" (#467).
+- Terminal notices that are not errors (an export done, a theme change) no longer show under "error:" (#467).
+- `/status` without a live read says "not read (no live data returned)" in the terminal and the web client, not "Source: live" (#467).
 
 **Other**
 

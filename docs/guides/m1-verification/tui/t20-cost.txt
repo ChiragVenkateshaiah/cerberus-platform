@@ -1,0 +1,40 @@
+FAKE MODEL - synthetic text only
+> 1 What is in the l
+│ tool review ok, seen in 1 ms                                              │ CONTEXT
+│ arguments: id=latest                                                      │ tokens: 2114 of 12000 tokens (estimate) [
+│ result: {                                                                 │ ##--------] 18%
+│   "evidence": [],                                                         │ model calls: 3 of 12
+│   "execution": "demo-100m-20261108T135119Z",                              │ model cost: none (fake model)
+│   "findings": [],                                                         │ session id:
+│   "scale_class": "100m"                                                   │ 9e56fb433aa7963e1790b16a25299559
+│ }                                                                         │
+│                                                                           │
+                                                                            │
+estimate: 2114 of 12000 input tokens                                       ▄│
+                                                                           █│
+This is a scripted reply from the fake model. No model was called and      █│
+nothing was analysed. The tool results above come from the recorded run    █│
+data.                                                                      █│
+                                                                           █│
+┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ Cost                                                                                                                 │
+│ source: recorded                                                                                                     │
+│ execution                       events       run usd  usd per M events                                               │
+│   day usd  flags                                                                                                     │
+│ demo-100m-20261108T135119Z      100,001,897  $0.5176  $0.0052                                                        │
+│   $3.3518  estimated complete                                                                                        │
+│ rehearsal-1m-20261108T060517Z   999,846      $0.2562  $0.2563                                                        │
+│   $3.3518  estimated complete                                                                                        │
+│ rehearsal-20261107T081206Z      9,999,709    $0.2669  $0.0267                                                        │
+│   $1.1952  estimated complete                                                                                        │
+│ exercise-20261015T145812Z       1,005,920    $0.2945  $0.2928                                                        │
+│   $1.8543  estimated complete                                                                                        │
+│ rows 1-10 of 38. Up and Down scroll. Escape closes.                                                                  │
+│ > Close                                                                                                              │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+│ > |
+│ Enter sends. Escape cancels a running turn. Ctrl+C clears or quits.
+Cerberus 0.1.0-dev Acheron (alpha)
+status: done | model: Fake model (scripted, no cost) | eval_status: not-a-model | 2114 of 12000 tokens (estimate) [##---
+-----] 18% | model calls 3 of 12 | model cost: none (fake model)
+error: Exported cerberus-export-9e56fb43-20261223T190449Z.txt in ~/.cerberus/exports

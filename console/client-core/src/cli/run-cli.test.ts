@@ -16,6 +16,7 @@ import {
   runCli,
   SESSION_TEXT,
   TOKEN_REFUSED_TEXT,
+  timeoutText,
   USAGE_TEXT,
 } from "./run-cli";
 
@@ -428,7 +429,7 @@ test("a stream over 4 MiB exits 1 with the too-much line", async () => {
 test("a turn that runs past --timeout is cancelled once and exits 5", async () => {
   const fake = startFake({ events: [started()], hold: true });
   const result = await run(["--timeout", "1", "--", "q"], fake.url);
-  expect(result).toEqual({ code: 5, out: "", err: "The turn did not finish within 1 seconds.\n" });
+  expect(result).toEqual({ code: 5, out: "", err: "The turn did not finish within 1 second.\n" });
   expect(fake.hits.filter((h) => h.path.endsWith("/cancel"))).toHaveLength(1);
 });
 
@@ -503,7 +504,7 @@ test("a 200 KB SSE line is one frame: a bad one is counted and the turn still en
 test("a stream that keeps sending tool lines and never ends: the timeout wins, exit 5, cancel once", async () => {
   const fake = startFake({ events: [started(), tool("search", true, 2), tool("fetch", true, 3)], hold: true });
   const result = await run(["--timeout", "1", "--", "q"], fake.url);
-  expect(result).toEqual({ code: 5, out: "", err: "The turn did not finish within 1 seconds.\n" });
+  expect(result).toEqual({ code: 5, out: "", err: "The turn did not finish within 1 second.\n" });
   expect(cancelPosts(fake)).toHaveLength(1);
 });
 
@@ -562,8 +563,14 @@ test("a stdin read that never ends is cut by --timeout: exit 5, no request", asy
   const code = await runCli(["--timeout", "1", "-"], hangingStdinIo(fake.url, err, exits));
   expect(code).toBe(5);
   expect(exits).toEqual([5]);
-  expect(err.join("")).toBe("The turn did not finish within 1 seconds.\n");
+  expect(err.join("")).toBe("The turn did not finish within 1 second.\n");
   expect(fake.hits).toHaveLength(0);
+});
+
+test("the timeout text uses the singular only for 1 second", () => {
+  expect(timeoutText(1)).toBe("The turn did not finish within 1 second.");
+  expect(timeoutText(2)).toBe("The turn did not finish within 2 seconds.");
+  expect(timeoutText(600)).toBe("The turn did not finish within 600 seconds.");
 });
 
 test("a stdin read that never ends is stopped by a press: exit 1 with Cancelled.", async () => {

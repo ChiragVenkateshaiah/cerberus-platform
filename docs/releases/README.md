@@ -37,7 +37,8 @@ stability come from that row. A patch or a pre-release uses the row of its minor
 
 ## Stability labels
 
-- **alpha**: the fake model only. Local only, no hosted service. The interface may
+- **alpha**: the fake model only. The investigator console runs only on your laptop, with no
+  hosted service (the public edge page is separate and read-only). The interface may
   break between minors.
 - **beta**: the real model on the E1 path, with the ADR 0039 D8 gates met.
 - **stable**: version 1.0 and later. The interface is kept within a major version.
