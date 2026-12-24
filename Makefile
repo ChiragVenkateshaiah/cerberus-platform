@@ -362,7 +362,7 @@ inv-token: ## OFFLINE: print the investigator token of the last app-investigator
 app-server-test: ## OFFLINE: the Python server tests (headers, Host, Origin, ids, bind, hostile corpus, freeze closure) with the hash-pinned test deps
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app-test.txt
-	cd console && CERBERUS_REQUIRE_APP=1 ../$(APP_VENV)/bin/python -m pytest -q tests/test_app_server.py tests/test_app_live.py tests/test_app_closure.py tests/test_investigator.py tests/test_hostile_fixture.py tests/test_decisions.py tests/test_policy.py tests/test_openapi_release.py
+	cd console && CERBERUS_REQUIRE_APP=1 ../$(APP_VENV)/bin/python -m pytest -q tests/test_app_server.py tests/test_app_live.py tests/test_app_closure.py tests/test_investigator.py tests/test_hostile_fixture.py tests/test_decisions.py tests/test_policy.py tests/test_openapi_release.py tests/test_model_gate.py
 
 # 21.10 (ADR 0038): the console container image, built and run locally. Recorded data only, no
 # live mode, no push. APP_NETWORK is a dedicated user-defined network, not the default bridge.
