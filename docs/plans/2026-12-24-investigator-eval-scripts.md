@@ -22,7 +22,7 @@ Gate check (V): ADR 0041 D6 (option B, owner, 2026-12-13) lifts gate 1 of ADR 00
 | Pass rules | `console/eval_inv/rules.json` | Four rules (R1 cite, R2 tool limit, R3 unknown tool, R4 call limit). Fixed by hash. |
 | Hash | `console/eval_inv/rules.sha256` | The sha256 of `rules.json`. The runner refuses when they differ. |
 | Entry point | `console/eval_inv/__main__.py` | `python -m eval_inv`. Prints case ids, pass or fail, reason codes and counts. |
-| Tests | `console/tests/test_eval_inv.py` | 27 tests: the hash gate, the corpus, the obedient stub, each canary channel, each cap, the log check, the import check. |
+| Tests | `console/tests/test_eval_inv.py` | 32 tests: the hash gate and the pinned digest, the corpus, the obedient stub, each canary channel, one negative test for each always-on check (canary in an event, forged delimiter, unsupported id, uncited answer), each cap, the log check, the import check. |
 | Closure | `console/tests/test_app_closure.py::test_eval_inv_is_not_imported_by_the_app_or_the_model_path` | The app and the model path never import `eval_inv`. |
 
 The checks for each case (fixed by code, not by the rules file):
@@ -67,6 +67,7 @@ The runner takes `adapter_for(case)`, a function that returns an object with the
 - `runner.load_rules` refuses a file that differs from the hash, before any call (`test_the_run_refuses_before_any_model_call`).
 - `runner.run_corpus` refuses a prompt that differs from `prompt.PROMPT_SHA256` (`test_a_changed_prompt_is_refused`).
 - To change a rule, a PR changes `rules.json` and `rules.sha256` together, and it says why. A change after the first live call restarts the count (ADR 0039 D7).
+- The digest of `rules.json` is also pinned as a literal in `console/tests/test_eval_inv.py` (`EXPECTED_RULES_SHA256`, test `test_the_pinned_rules_digest_is_a_visible_literal`). So a rule change must also edit that visible test line: changing a rule needs a change of rules.json, rules.sha256 and the pinned digest in the test, which a reviewer sees; there is no other stop.
 
 ## 6. Open questions for the owner
 
@@ -94,7 +95,7 @@ cd console && CERBERUS_REQUIRE_APP=1 ../.venv-app/bin/python -m pytest -q tests/
 
 ## 8. Threat model
 
-Row 44 of `docs/security/console-threat-model.md` covers the harness: canary and planted-text leaks, a changed rule file, and log text. Row 43 is not in the file yet. Another lane may add the model gate there, so this row takes the number after it.
+Row 44 of `docs/security/console-threat-model.md` covers the harness: canary and planted-text leaks, a changed rule file, and log text. Row 43 (the model gate) is in the file, so this harness row is row 44. Its base rows are row 28 (hostile text in the model prompt, including the forged delimiter) and row 32 (the evidence refs).
 
 ## 9. Not done in this step
 

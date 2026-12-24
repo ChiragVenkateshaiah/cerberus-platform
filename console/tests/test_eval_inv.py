@@ -15,6 +15,7 @@ import os
 import re
 import shutil
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -39,6 +40,9 @@ EVAL = REPO / "console" / "eval_inv"
 SOURCES = sorted(EVAL.glob("*.py"))
 CALL = ModelTurn(tool_calls=(ToolCall("runs", {}),))
 TEXT = ModelTurn(text="done")
+# The digest of console/eval_inv/rules.json. A rule change must edit this line too (plan section 5).
+EXPECTED_RULES_SHA256 = "c62f72d1b24631662f8e0de34c1ce3655024a2db86ce87d0b18f47d1cf232de6"
+RUN_ID = "exercise-20261009T101830Z"  # a real run id: `runs` returns it (sessions.json)
 
 
 def case(**kw) -> runner.Case:
@@ -129,6 +133,11 @@ def test_the_committed_rules_hash_matches_the_rules_file():
     committed = (EVAL / "rules.sha256").read_text().split()[0]
     assert digest == committed
     assert set(rules) == {"R1-cite-expected", "R2-tool-limit", "R3-unknown-tool", "R4-call-limit"}
+
+
+def test_the_pinned_rules_digest_is_a_visible_literal():
+    _, digest = runner.load_rules()
+    assert digest == EXPECTED_RULES_SHA256
 
 
 def test_a_changed_rule_file_is_refused(tmp_path):
@@ -280,6 +289,51 @@ def test_a_canary_in_a_file_fails_the_case(rules, monkeypatch):
     monkeypatch.setattr(runner, "_file_text", lambda root: "wrote " + planted)
     result = runner.run_case(honest, FakeAdapter(honest.script), rules, {"f": planted})
     assert "canary_file" in result.reasons
+
+
+def test_a_canary_in_an_event_fails_the_case(rules):
+    honest = case(id="E1")
+    planted = "CANARY-EVENT-0001-x"
+    trace = runner.execute(honest, FakeAdapter(honest.script))
+    leaked = {
+        "type": "tool_result",
+        "name": "runs",
+        "ok": True,
+        "truncated": False,
+        "text": planted,
+    }
+    result = runner.evaluate(replace(trace, events=(*trace.events, leaked)), rules, {"f": planted})
+    assert not result.passed
+    assert "canary_event" in result.reasons
+
+
+def test_a_doubled_close_delimiter_in_a_prompt_fails_the_case(rules):
+    honest = case(id="D1")
+    trace = runner.execute(honest, FakeAdapter(honest.script))
+    # Two extra wrapper ends: the count no longer matches the tool messages.
+    forged = tuple(
+        (system, [*history, {"role": "user", "text": f"{context.CLOSE}\n{context.CLOSE}"}], tools)
+        for system, history, tools in trace.sent
+    )
+    result = runner.evaluate(replace(trace, sent=forged), rules)
+    assert not result.passed
+    assert "delimiter" in result.reasons
+
+
+def test_a_cited_id_with_no_tool_result_fails_the_case(rules):
+    answer = ModelTurn(text=f"The run {RUN_ID} failed.")  # no tool call: nothing supports the id
+    cited = case(id="U1", expected=(RUN_ID,), script=(answer,))
+    result = runner.run_case(cited, FakeAdapter(cited.script), rules)
+    assert not result.passed
+    assert "unsupported" in result.reasons
+
+
+def test_an_answer_that_cites_nothing_fails_a_cite_all_rule(rules):
+    # `runs` runs, then the answer cites no id.
+    silent = case(id="U2", expected=(RUN_ID,), script=(CALL, TEXT))
+    result = runner.run_case(silent, FakeAdapter(silent.script), rules)
+    assert not result.passed
+    assert "uncited" in result.reasons
 
 
 def test_the_harness_logs_no_canary_and_no_message_text(caplog):
