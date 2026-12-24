@@ -141,7 +141,8 @@ owner must run a local apply first. Whether this is already done is unverified. 
 
 ### Step 6. Role PR (G3), then plan, merge and apply
 
-Do this after steps 1, 3 and 4. Also read risk 5 first.
+Do this after steps 1, 3 and 4. Also read risk 5 first. Under ADR 0041 D6 option B the role PR does not wait for
+the E1 report (risk 2). An agent builds 20.2 after step 1; 20.2 and 21.11b must be merged before any real call.
 
 1. Tell the agent this brief, in one message:
 
@@ -329,9 +330,14 @@ Keep to 2 or 3 lanes at once (lane-working-lessons memory). Each lane ends with 
 1. **The clock.** The December exception and the December console OK end 2026-12-31. The budget
    alert returns to $20 after the read that closes December. E1 live (18.9) must finish before
    then. Otherwise you need a new dated OK for January (docs/adr-status.md).
-2. **The role PR order.** ADR 0039 D8 gate 1 says the role-enable PR waits for the E1 live report
-   on `main`. ADR 0041 D6 says the same. The card puts G3 before G5. Owner decides before step 6:
-   wait for G5, or record a new decision. Do not merge the role PR until you decide.
+2. **The role PR order (corrected 2026-12-24).** ADR 0039 D8 gate 1 originally said the role-enable
+   PR waits for the E1 live report on `main`. **ADR 0041 D6 option B, chosen by you on 2026-12-13,
+   lifts gate 1 for the investigator server, `cerberus_core`, the role PR and developer mode.** The
+   role PR and developer mode need: the employment-agreement check recorded, 20.2 and 21.11b merged,
+   the role PR merged and applied, and the dated money OK. They do **not** need the E1 report. Gate 3
+   still holds for 21.11f (the eval and any demo). Confirm that option B still holds. If you prefer
+   the older order, wait for G5 before step 6. The build plan is in
+   [the build plans](2026-12-24-milestone-2-build-plans.md).
 3. **The ca-central-1 refusal.** The first dev run failed with `ValidationException: Operation not
    allowed` (checkpoint.md, 2026-12-20). The cause is not confirmed. The quota check is pending. Do
    not use `us-east-1` without a recorded reason (ADR 0032 amendment, 2026-12-19). The role
