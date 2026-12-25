@@ -8,7 +8,7 @@ Full report: https://publications.gc.ca/collections/collection_2024/crtc/BC92-13
 
 **State:** Not built, not scored. This is a candidate note, not a card.
 
-Date of note: 2026-12-08. Employment-agreement check: pending, to be recorded by the owner.
+Date of note: 2026-12-08. Employment-agreement check: done 2026-12-25 (recorded in README.md).
 
 ## 1. Sources
 
