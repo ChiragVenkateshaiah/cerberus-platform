@@ -23,17 +23,22 @@ export function StatusBar(props: { state: ConsoleState }) {
   const label = () => modelOf(s())?.label ?? s().session.model ?? "none";
   const evalStatus = () => modelOf(s())?.eval_status ?? "-";
   const lastError = () => s().errors.at(-1)?.text ?? "none";
+  // A note (code "note") is not an error, so it has the "note:" label, not "error:" (B2). The terminal does the same.
+  const lastIsNote = () => s().errors.at(-1)?.code === "note";
+  // Before the first turn no token count exists, so the meter says so instead of "- of - tokens" (B9).
+  const tokenText = () =>
+    s().session.turn === 0 ? "context: no turn yet" : tokenMeterText(s().context.lastInputTokens, s().context.limitTokens);
   return (
     <div class="flex flex-col gap-1 text-sm">
       <div class="flex flex-wrap gap-x-4 gap-y-1">
         <SafeText value={`status: ${s().session.status}`} />
         <SafeText value={`model: ${label()}`} />
         <SafeText value={`eval_status: ${evalStatus()}`} />
-        <SafeText value={tokenMeterText(s().context.lastInputTokens, s().context.limitTokens)} />
+        <SafeText value={tokenText()} />
         <SafeText value={callMeterText(s().context.modelCalls, MAX_MODEL_CALLS)} />
         <SafeText value={costMeterText(modelOf(s())?.cost)} />
       </div>
-      <SafeText value={`error: ${lastError()}`} />
+      <SafeText value={lastIsNote() ? `note: ${lastError()}` : `error: ${lastError()}`} />
     </div>
   );
 }

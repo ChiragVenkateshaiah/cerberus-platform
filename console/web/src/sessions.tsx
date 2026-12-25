@@ -49,6 +49,12 @@ export function SessionsPanel(props: SessionsPanelProps) {
     }
   }
 
+  // Enter and a click both open the row at this index of the shown rows (the id is read at the time of the call).
+  function openIndex(index: number): void {
+    const chosen = shown()[index];
+    if (chosen !== undefined) props.onOpen(chosen.session_id);
+  }
+
   function focusFirstRow(): void {
     filter?.closest('[role="dialog"]')?.querySelector<HTMLElement>('[role="option"]')?.focus();
   }
@@ -117,10 +123,9 @@ export function SessionsPanel(props: SessionsPanelProps) {
                   <List
                     rows={shown().map((s) => sessionLine(s))}
                     labelledBy="sessions-title"
-                    onSelect={(index) => {
-                      const chosen = shown()[index];
-                      if (chosen !== undefined) props.onOpen(chosen.session_id);
-                    }}
+                    onSelect={openIndex}
+                    // A click opens the row too (B6): a click alone only marks it.
+                    onActivate={openIndex}
                     onClose={escapeInList}
                   />
                 )}

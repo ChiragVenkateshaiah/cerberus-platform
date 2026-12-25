@@ -11,7 +11,6 @@ import {
   type DecisionRequest,
   type FindingsList,
   fetchAllHistory,
-  IMPORT_TERMINAL_ONLY_TEXT,
   markFailureText,
   type OwnerMark,
   type PolicyView,
@@ -146,9 +145,14 @@ export function createCommands(deps: CommandDeps) {
   /** The AWS read in progress, or null. Only one runs at a time. */
   let pendingAws: AbortController | null = null;
 
-  /** Show a fixed text in the footer. */
+  /** Show a fixed text in the footer as an error: a refusal or a notice of a failed command. */
   function notice(text: string): void {
     store().dispatch({ type: "api/error", code: "command", text });
+  }
+
+  /** Show a fixed text in the footer that is not an error (a success or a plain note). It has no "error:" label (B2). */
+  function note(text: string): void {
+    store().dispatch({ type: "api/error", code: "note", text });
   }
 
   function failed(error: unknown): void {
@@ -485,12 +489,13 @@ export function createCommands(deps: CommandDeps) {
       return;
     }
     // The stored text is the server's masked copy, so the user is told (the timeline text is the exact one).
-    if (fromHistory) notice(SENT_STORED_TEXT);
+    if (fromHistory) note(SENT_STORED_TEXT);
     await session().send(text);
   }
 
   return {
     notice,
+    note,
     idleOrNotice,
     exportSession,
     retryLast,
@@ -571,6 +576,10 @@ export interface SlashDeps {
   openFindings(): void;
   /** Open the read-only tool policy (card 21.20s, PR 2). */
   openPolicy(): void;
+  /** Open the read-only import screen: a file the user picks, read in the browser (card 21.20r, web side). */
+  openImport(): void;
+  /** Show a fixed text in the footer that is not an error (help, quit, a success). */
+  note(text: string): void;
   /** Show a built-in theme on this page only (card 21.20e). */
   setTheme(name: ThemeName): void;
   /** The /tab command: new, close or a tab number, as the argument after the name (card 21.20k). */
@@ -648,10 +657,10 @@ export function runSlash(name: string, arg: string, deps: SlashDeps): void {
       deps.cancel();
       return;
     case "help":
-      deps.notice(HELP_WEB_TEXT);
+      deps.note(HELP_WEB_TEXT);
       return;
     case "quit":
-      deps.notice(QUIT_WEB_TEXT);
+      deps.note(QUIT_WEB_TEXT);
       return;
     case "status":
     case "runs":
@@ -697,7 +706,7 @@ export function runSlash(name: string, arg: string, deps: SlashDeps): void {
       return;
     }
     case "import":
-      deps.notice(IMPORT_TERMINAL_ONLY_TEXT);
+      deps.openImport();
       return;
     default:
       deps.notice(UNKNOWN_WEB_TEXT);

@@ -96,8 +96,8 @@ test("the status line shows the cost, call and token meters, and they move after
 
   const draft = page.getByLabel("Message", { exact: true });
   await expect(page.getByText(BANNER)).toBeVisible();
-  // Before a turn: no estimate yet, so the token meter shows dashes, and the cost is the server's text.
-  await expect(page.getByText("- of - tokens (estimate)")).toBeVisible();
+  // Before a turn: no estimate yet, so the token meter says there is no turn yet (B9), and the cost is the server's text.
+  await expect(page.getByText("context: no turn yet")).toBeVisible();
   await expect(page.getByText("model calls 0 of 12")).toBeVisible();
   await expect(page.getByText("model cost: none (fake model)")).toBeVisible();
 
