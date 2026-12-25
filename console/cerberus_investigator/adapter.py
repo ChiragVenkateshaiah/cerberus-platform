@@ -48,6 +48,16 @@ DEFAULT_SCRIPT = (
     ModelTurn(tool_calls=(ToolCall("review", {"id": "latest"}),)),
     ModelTurn(text=FAKE_ANSWER),
 )
+# The demo of a failed tool block (B5 in docs/guides/m1-verification.md). The question must be
+# exactly this text, after the cleaning of `loop.bounded`. Any other question, including one that
+# only contains it, gets the default script. The run id is malformed, so the real tool refuses it
+# with its fixed text.
+DEMO_FAILED_TRIGGER = "demo: failed tool"
+FAILED_ANSWER = "The tool could not read that record, so I cannot say."
+DEMO_FAILED_SCRIPT = (
+    ModelTurn(tool_calls=(ToolCall("run", {"id": "-bad-run"}),)),
+    ModelTurn(text=FAILED_ANSWER),
+)
 
 
 class FakeAdapter:
@@ -61,10 +71,21 @@ class FakeAdapter:
         self.script = tuple(script)
 
     def complete(self, system, history, tools, max_output_tokens) -> ModelTurn:
+        script = self.script
+        if script == DEFAULT_SCRIPT and _last_user_text(history) == DEMO_FAILED_TRIGGER:
+            script = DEMO_FAILED_SCRIPT
         step = 0
         for message in reversed(history):
             if message["role"] == "user":
                 break
             if message["role"] == "assistant":
                 step += 1
-        return self.script[step] if step < len(self.script) else ModelTurn(text=FAKE_ANSWER)
+        return script[step] if step < len(script) else ModelTurn(text=FAKE_ANSWER)
+
+
+def _last_user_text(history) -> str:
+    """The text of the last user message, as the model input has it (masked and cleaned)."""
+    for message in reversed(history):
+        if message["role"] == "user":
+            return message.get("text", "")
+    return ""

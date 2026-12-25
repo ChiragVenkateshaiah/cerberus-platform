@@ -41,7 +41,16 @@ from cerberus_app import server
 from cerberus_console import config
 from cerberus_investigator import app as inv_app
 from cerberus_investigator import findings, loop, prompt, refs, schema, store
-from cerberus_investigator.adapter import FAKE_ANSWER, FakeAdapter, ModelTurn, ToolCall
+from cerberus_investigator.adapter import (
+    DEFAULT_SCRIPT,
+    DEMO_FAILED_SCRIPT,
+    DEMO_FAILED_TRIGGER,
+    FAILED_ANSWER,
+    FAKE_ANSWER,
+    FakeAdapter,
+    ModelTurn,
+    ToolCall,
+)
 
 PORT = 8765
 BASE = f"http://127.0.0.1:{PORT}"
@@ -502,6 +511,91 @@ def test_the_call_cap_inside_a_turn(data, tmp_path):
         last = turn(client, sid)[-1]
     assert last["type"] == "turn_done"
     assert send(client, sid).status_code == 409
+
+
+# ---- the demo of a failed tool block (B5) -----------------------------------------------
+
+DEMO = "demo: failed tool"
+REFUSED_TEXT = "Not an allowed command. Type help for the list."
+
+
+def test_the_demo_question_makes_the_real_tool_fail(data, tmp_path):
+    inv, client = make(data, tmp_path)
+    sid = new_session(client)
+    events = turn(client, sid, message=DEMO)
+    assert [e["type"] for e in events] == [
+        "turn_started",
+        "context",
+        "tool_call",
+        "tool_result",
+        "context",
+        "turn_done",
+    ]
+    call = next(e for e in events if e["type"] == "tool_call")
+    assert call["name"] == "run" and call["arguments"] == {"id": "-bad-run"}
+    result = next(e for e in events if e["type"] == "tool_result")
+    assert result["ok"] is False and result["truncated"] is False
+    assert result["text"] == REFUSED_TEXT
+    assert "Traceback" not in json.dumps(events) and "-bad-run" not in result["text"]
+    assert events[-1]["text"] == FAILED_ANSWER and events[-1]["model_calls"] == 2
+    records = inv.store.records(sid)
+    assert [r["ok"] for r in records if r.get("t") == "tool_result"] == [False]
+    page = history(client, sid)
+    assert [i["ok"] for i in page["items"] if i["kind"] == "tool_result"] == [False]
+    assert "Traceback" not in json.dumps(page)
+
+
+def test_an_ordinary_question_keeps_the_default_script(data, tmp_path):
+    _, client = make(data, tmp_path)
+    events = turn(client, new_session(client))
+    assert [e["name"] for e in events if e["type"] == "tool_call"] == ["runs", "review"]
+    assert all(e["ok"] for e in events if e["type"] == "tool_result")
+    assert events[-1]["text"] == FAKE_ANSWER and events[-1]["model_calls"] == 3
+
+
+def test_the_default_script_and_the_trigger_are_fixed():
+    assert FakeAdapter().script == DEFAULT_SCRIPT
+    assert DEMO_FAILED_TRIGGER == DEMO
+    plain = [{"role": "user", "text": "why was the last run slow?"}]
+    assert FakeAdapter().complete("", plain, [], 1024) == DEFAULT_SCRIPT[0]
+    trigger = [{"role": "user", "text": DEMO}]
+    assert FakeAdapter().complete("", trigger, [], 1024) == DEMO_FAILED_SCRIPT[0]
+    assert FakeAdapter(DEFAULT_SCRIPT).complete("", trigger, [], 1024) == DEMO_FAILED_SCRIPT[0]
+    assert FakeAdapter(DEMO_FAILED_SCRIPT).complete("", trigger, [], 1024) == DEMO_FAILED_SCRIPT[0]
+    assert FakeAdapter(DEFAULT_SCRIPT).script == DEFAULT_SCRIPT
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "please demo: failed tool",  # the phrase inside a question
+        "demo: failed tool now",
+        "DEMO: FAILED TOOL",  # case
+        "demo:  failed tool",  # two spaces
+        " demo: failed tool",
+        "demo: failed tool ",
+        "demo: faıled tool",  # a dotless i, a lookalike
+        "demo:​failed tool",  # a zero-width space
+    ],
+)
+def test_a_near_match_is_an_ordinary_question(data, tmp_path, message):
+    _, client = make(data, tmp_path)
+    events = turn(client, new_session(client), message=message)
+    assert [e["name"] for e in events if e["type"] == "tool_call"] == ["runs", "review"]
+    assert all(e["ok"] for e in events if e["type"] == "tool_result")
+    assert events[-1]["text"] == FAKE_ANSWER
+
+
+def test_the_demo_turn_counts_toward_the_caps_like_any_turn(data, tmp_path):
+    inv, client = make(data, tmp_path)
+    sid = new_session(client)
+    for _ in range(6):  # two model calls each: twelve in all
+        events = turn(client, sid, message=DEMO)
+        assert events[-1]["type"] == "turn_done"
+        assert sum(e["type"] == "tool_call" for e in events) == 1
+    assert loop.model_calls(inv.store.records(sid)) == loop.MAX_MODEL_CALLS
+    resp = send(client, sid, message=DEMO)
+    assert resp.status_code == 409 and resp.json()["error"] == "session_ended"
 
 
 class Failing(FakeAdapter):
