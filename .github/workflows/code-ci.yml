@@ -247,6 +247,11 @@ jobs:
       - name: pytest agents
         run: pip install --quiet sqlglot==30.35.0 && PYTHONPATH=agents:console:transform/rtr pytest agents/tests
 
+      # 20.2a (plan 2026-12-24): cerberus_core by file name, so the step fails if a test file is
+      # missing. No boto3, no AWS, no model.
+      - name: pytest core (cerberus_core)
+        run: PYTHONPATH=agents:console pytest agents/tests/test_core_killswitch.py agents/tests/test_core_ledger.py agents/tests/test_core_masking.py agents/tests/test_core_validate.py agents/tests/test_core_freeze.py agents/tests/test_core_gate.py agents/tests/test_core_closure.py agents/tests/test_core_parity.py
+
       # 14.3c (ADR 0025): score the replay set offline. Fails when the bar fails or
       # cited validity is below 100%; sweep drift only warns. No AWS, no boto3.
       - name: agent eval (replay score, offline)

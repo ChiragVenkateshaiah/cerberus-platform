@@ -47,7 +47,7 @@ PORT = 8765
 BASE = f"http://127.0.0.1:{PORT}"
 APP = REPO / "console" / "cerberus_app"
 CONSOLE_PKG = REPO / "console" / "cerberus_console"
-CORE = REPO / "agents" / "cerberus_core"  # not built yet (step 20.2); scanned only if it exists
+CORE = REPO / "agents" / "cerberus_core"  # built in step 20.2a; scanned for model clients
 APP_SERVER = APP / "server.py"
 # The server packages whose non-test files are the entry points of the static scans.
 SERVER_PACKAGES = (INVESTIGATOR, APP, CONSOLE_PKG)
@@ -336,23 +336,26 @@ def test_a_non_fake_adapter_cannot_be_built_without_the_gates(tmp_path):
 
 
 def test_kill_switch_state():
-    """The kill switch (ADR 0039 D6) is ABSENT today. Step 20.2 (cerberus_core) owns it.
+    """The kill switch (ADR 0039 D6) lives in agents/cerberus_core, not in the server (20.2a).
 
-    The scan reads the identifiers and string constants (not docstrings or comments) of the
-    non-test files of cerberus_investigator, cerberus_app, cerberus_console and cerberus_core
-    (if it exists). It fails on any case-insensitive spelling: ai_off, ai-off, kill_switch,
-    killswitch or "kill switch". The author of 20.2 must replace this test with real kill-switch
-    tests: the env var and the file are checked before every model call. This is a placeholder
-    that fails on purpose when the switch appears, so it cannot pass as a skip.
+    Step 20.2a added the switch in agents/cerberus_core/killswitch.py. Step 20.2b wires it into the
+    call path and must REPLACE this test with real tests: the env var and the file block a call,
+    a file created between two calls blocks the second, the fake adapter is exempt. Until then
+    the scan reads the identifiers and string constants (not docstrings or comments) of the
+    non-test files of cerberus_investigator, cerberus_app and cerberus_console and fails on any
+    case-insensitive spelling: ai_off, ai-off, kill_switch, killswitch or "kill switch". The server
+    must not hold its own copy of the switch: it must call the core one (20.2b).
     """
-    for path in [*_server_files(), *_non_test(CORE)]:
+    core = CORE / "killswitch.py"
+    assert core.is_file(), "agents/cerberus_core/killswitch.py is the one kill switch (20.2a)"
+    for path in _server_files():
         for line, text in _names_and_strings(path):
             low = text.lower()
             for spelling in KILL_SPELLINGS:
                 assert spelling not in low, (
-                    f"{_rel(path)}:{line} names the kill switch {spelling!r}. The kill switch "
-                    "belongs to step 20.2: replace this test with the real kill-switch tests "
-                    "(ADR 0039 D6)."
+                    f"{_rel(path)}:{line} names the kill switch {spelling!r}. The switch lives in "
+                    "agents/cerberus_core/killswitch.py: call it (step 20.2b) and replace this "
+                    "test with the real kill-switch tests (ADR 0039 D6)."
                 )
 
 
