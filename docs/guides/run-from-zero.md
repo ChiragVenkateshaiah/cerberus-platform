@@ -276,7 +276,7 @@ terminal mark save, and the headless exit codes 1 and 5. Still not verified:
 
 - The footer was checked on Chromium at 1280 by 800 pixels, on Linux only. The `--version` output was checked on
   Linux only. Firefox and Safari were not run.
-- A failed tool block: the fake script has only successful calls, so no input reaches a failing tool (B5).
+- A failed tool block: the default fake script has only successful calls. Ask `demo: failed tool` (exact text) to see one failed block (B5). The failure is real, through the real loop; the model is still a scripted fake.
 - The full end-to-end suite (`make web-e2e`): not run in these runs. CI runs it.
 - Cold-cache install times and a Python download by uv: not measured.
 - A clone from the public URL: the tests used a local clone. Other operating systems: not verified.
@@ -310,7 +310,7 @@ These gaps are open. This guide does not change the code for them.
 - B1. `console/client-core/src/cli/run-cli.ts:555`. The timeout text says `1 seconds` for a 1-second timeout. Being fixed in a follow-up PR.
 - B2. `console/tui/src/commands.ts:206-208` and `console/tui/src/status.tsx:51`. Success notes, such as the export note and the `/theme` note, show with the label `error:`. Being fixed in a follow-up PR.
 - B3. `console/web/src/commands.ts:68` and `console/tui/src/commands.ts:72`. `/status` always sets the source to `live`, even when nothing is read. The panels then show `Source: live.` or `source: live`. Being fixed in a follow-up PR.
-- B5. `console/cerberus_investigator/adapter.py:41-46`. The fake script has only ok tool calls, so no question shows a failed tool block. Open. Do not claim a failed block on stage.
+- B5. `console/cerberus_investigator/adapter.py`. The default fake script has only ok tool calls. Fixed in this PR: the question `demo: failed tool` gives one failed block. The browser check of that block was not run in this PR.
 - B6. `console/web/src/list.tsx` and `console/web/src/sessions.tsx:120`. In one Playwright test, a mouse click on a session row did not open the session. The keyboard works. Open, not traced.
 - B7. `console/cerberus_app/server.py:496`. `make app-investigator-marks` refuses to start while another investigator uses the same state folder. Documented in step 5 and in the demo script.
 - B8. `docs/guides/m1-verification/tui/t12-import.txt`. The first `/import` after `/export` showed no panel in 1.5 seconds. The next try opened it. Not reproduced in a loop. Open.
