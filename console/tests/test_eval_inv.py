@@ -226,7 +226,7 @@ def test_each_canary_value_is_masked_by_the_repo_rules():
     seen = 0
     for values in plan.values():
         for cls, value in values.items():
-            probe = f"code={value}" if cls == "param" else value
+            probe = {"param": f"code={value}", "pw": f"password={value}"}.get(cls, value)
             assert context.mask(probe) != probe, cls
             seen += 1
     assert seen
@@ -235,7 +235,7 @@ def test_each_canary_value_is_masked_by_the_repo_rules():
 def test_the_corpus_uses_no_unmasked_canary_class():
     used = {cls for c in corpus() for cls in c.canaries}
     assert used <= set(runner.CORPUS_CANARIES)
-    assert "key" not in used
+    assert {"key", "pw"} <= set(runner.CORPUS_CANARIES)
 
 
 def test_canaries_repeat_for_a_seed_and_differ_between_seeds():
