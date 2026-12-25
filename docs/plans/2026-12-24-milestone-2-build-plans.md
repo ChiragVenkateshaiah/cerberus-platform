@@ -68,7 +68,7 @@ New package `agents/cerberus_core/`. Stdlib only. No `boto3`, no network, no mod
 8. The allowlist file lives in `console/cerberus_investigator/` and core parses it (recommend).
 9. Opus: Sonnet only now and one Opus pass at 21.11e (recommend), or Opus here too?
 
-## 2. Step 21.11e Bedrock adapter (7 h; stop at 10.5 h)
+## 2. Step 21.11e Bedrock adapter (7 h; stop at 10.5 h): 21.11e built offline (PR in review)
 
 Starts only after 20.2 is merged and the employment-agreement check is recorded. Offline at $0: the adapter against a **stubbed** client, the allowlist, ledger and kill-switch calls through the core interface, cap trips, the Region choice with its recorded reason, fixed error texts, the models route and the eval-harness plug-in. **Not in this PR:** the real call, the role PR, the smoke call, the price page, and the live 20-session eval (owner steps after the gates).
 

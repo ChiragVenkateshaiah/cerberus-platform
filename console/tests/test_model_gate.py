@@ -32,18 +32,22 @@ else:
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "agents"))
-# ruff: noqa: E402  (the imports below need the agents path)
+sys.path.insert(0, str(REPO / "console"))
+# ruff: noqa: E402  (the imports below need the agents and console paths)
 
 from cerberus_core.errors import CallRefused, GateRefused
 from cerberus_core.gate import gate, load_allowlist
+from fake_bedrock import StubRegions, StubRuntime, full_gates
 from starlette.testclient import TestClient
 from test_app_closure import INVESTIGATOR, closure
 
 from cerberus_app import data as recorded
 from cerberus_app import server
 from cerberus_investigator import app as inv_app
-from cerberus_investigator import schema, store
+from cerberus_investigator import bedrock_adapter, schema, store
 from cerberus_investigator.adapter import FakeAdapter, ModelTurn
+from cerberus_investigator.prompt import PROMPT_SHA256
+from eval_inv import runner
 
 PORT = 8765
 BASE = f"http://127.0.0.1:{PORT}"
@@ -83,7 +87,10 @@ MODEL_CALL_MARKERS = ("bedrock-runtime", "invoke_model", "converse(", "converse_
 DYNAMIC_IMPORTS = ("__import__", "import_module")  # importlib.import_module and the bare builtin
 # Files allowed to name Bedrock in code or in a string. Empty: no scanned file names it in code.
 # adapter.py names it only in its module docstring, which the scan skips.
-BEDROCK_ALLOWED: set[str] = set()
+BEDROCK_ALLOWED = {"console/cerberus_investigator/bedrock_adapter.py"}  # step 21.11e: the one file
+# The one file that names the provider call (converse(, bedrock-runtime) is also exempt from the
+# model-call markers. It imports no AWS SDK in this step (the closure test bans it in the package).
+MARKERS_ALLOWED = BEDROCK_ALLOWED
 ALLOWLIST = INVESTIGATOR / "allowlist.json"
 # The env name, the file name and the switch words. `ai_off` is not here: it is the fixed refusal
 # reason, which the server and the OpenAPI enum must name (step 20.2b).
@@ -237,8 +244,12 @@ def _rel(path: Path) -> str:
     return path.relative_to(REPO).as_posix()
 
 
-def test_only_the_fake_adapter_is_offered(data, tmp_path):
-    """The offered list and the adapter in use hold the fake model and nothing else."""
+def test_fake_only_unless_every_gate_passes(data, tmp_path):
+    """The offered list holds the fake model alone unless every gate of ADR 0039 D8 passes.
+
+    With no owner file, no passing row and no runtime, the list is the fake. A temp fixture with
+    every gate passing (values made up in the test) offers the stub model, and the route lists it.
+    """
     inv = inv_app.build(tmp_path / "state")
     token = (tmp_path / "state" / store.TOKEN_FILE).read_text()
     client = _client(data, tmp_path, inv)
@@ -246,6 +257,38 @@ def test_only_the_fake_adapter_is_offered(data, tmp_path):
     assert resp.status_code == 200
     assert [m["id"] for m in resp.json()["models"]] == ["fake"], "a second model id: read this gate"
     assert type(inv.adapter) is FakeAdapter, "build() must start the FakeAdapter only"
+    paths = full_gates(
+        tmp_path / "gates",
+        key="stub-model",
+        prompt_sha=PROMPT_SHA256,
+        rules_sha=runner.load_rules()[1],
+    )
+    live = bedrock_adapter.offered_factories(
+        StubRegions({"us-east-1": StubRuntime()}),
+        ai_home=paths["ai_home"],
+        committed_path=paths["committed"],
+        rows_path=paths["rows"],
+        prompt_sha=PROMPT_SHA256,
+        rules_sha=runner.load_rules()[1],
+    )
+    assert list(live) == ["stub-model"], "every gate passes, so the stub model is offered"
+    other_token = "b2" * 32
+    inv2 = inv_app.Investigator(other_token, store.Store(tmp_path / "state2"), live_models=live)
+    client2 = _client(data, tmp_path, inv2)
+    resp2 = client2.get("/api/inv/models", headers={schema.TOKEN_HEADER: other_token})
+    assert [m["id"] for m in resp2.json()["models"]] == ["fake", "stub-model"]
+    assert inv2._model("stub-model") == "stub-model"
+    with pytest.raises(inv_app.Refuse):
+        inv2._model("another-model")
+
+
+def test_bedrock_adapter_imports_no_agent_eval_or_triage():
+    """The adapter is closed under the core and the investigator: no eval code, no frozen code."""
+    path = INVESTIGATOR / "bedrock_adapter.py"
+    reached = closure([path])
+    assert not [p for p in reached if "agent_eval" in p.parts or "triage" in p.parts]
+    names = _top_names(path)
+    assert not names & {"agent_eval", "triage", "boto3", "botocore"}
 
 
 def test_no_model_client_module_in_the_investigator_package():
@@ -272,7 +315,7 @@ def test_no_model_client_module_in_the_investigator_package():
         if names & AWS_SDK:
             aws_files.add(rel)
         text = path.read_text().lower()
-        hits = [m for m in MODEL_CALL_MARKERS if m in text]
+        hits = [m for m in MODEL_CALL_MARKERS if m in text] if rel not in MARKERS_ALLOWED else []
         assert not hits, f"{rel} names a model call ({hits}): step 21.11e only, behind the gates"
         dynamic = _dynamic_import_lines(path)
         assert not dynamic, f"{rel} loads a module by name at lines {dynamic}: not allowed"

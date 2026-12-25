@@ -111,6 +111,7 @@ class _Gone(Exception):
 
 class _Session:
     def __init__(self):
+        self.adapters: dict = {}  # model key -> the gated adapter of this session (live models)
         self.events: list[dict] = []  # the latest turn only
         self.busy = False
         self.streaming = False
@@ -399,6 +400,7 @@ class Investigator:
         scope: str = investigator_scope.DEFAULT,
         clock=time.monotonic,
         wall=lambda: datetime.now(UTC),
+        live_models=None,
     ):
         if len(token) < 32:
             raise ValueError("token too short")
@@ -408,6 +410,8 @@ class Investigator:
         self.adapter = gate(
             adapter or FakeAdapter(), load_allowlist(ALLOWLIST_PATH), fake_type=FakeAdapter
         )
+        # The live models offered now, by key: one factory each (bedrock_adapter); none by default.
+        self.live_models = dict(live_models or {})
         self.registry_factory = registry_factory
         self.stream_idle = stream_idle
         self.body_seconds = body_seconds
@@ -510,9 +514,21 @@ class Investigator:
     # ---- the routes ----------------------------------------------------------------
 
     def _model(self, asked: str | None) -> str:
-        if asked is not None and asked != self.adapter.id:
-            raise Refuse("refused")  # only an offered model
-        return self.adapter.id
+        if asked is None or asked == self.adapter.id:
+            return self.adapter.id
+        if asked in self.live_models:
+            return asked  # a live model is offered only when every gate passed (bedrock_adapter)
+        raise Refuse("refused")  # only an offered model
+
+    def _adapter_for(self, model: str, state: _Session, session_id: str):
+        """The adapter of this turn: the fake, or the session's gated adapter of a live model."""
+        if model == self.adapter.id:
+            return self.adapter
+        adapter = state.adapters.get(model)
+        if adapter is None:
+            adapter = self.live_models[model].for_session(session_id)
+            state.adapters[model] = adapter
+        return adapter
 
     def _purge(self) -> None:
         """Delete expired files and forget their event buffers. Call with the lock held."""
@@ -535,6 +551,10 @@ class Investigator:
     async def _models(self, scope, receive, send):
         a = self.adapter
         models = [{"id": a.id, "label": a.label, "eval_status": a.eval_status, "cost": a.cost}]
+        for key, live in self.live_models.items():
+            models.append(
+                {"id": key, "label": live.label, "eval_status": live.eval_status, "cost": live.cost}
+            )
         await _send_json(send, 200, {"ok": True, "models": models})
 
     async def _create(self, scope, receive, send):
@@ -581,9 +601,10 @@ class Investigator:
                 raise Refuse("busy")
             if max(loop.model_calls(records), loop.turns(records)) >= loop.MAX_MODEL_CALLS:
                 raise Refuse("session_ended")
+            adapter = self._adapter_for(model, state, session_id)
             # S4: a serial adapter (a real model) runs one turn at a time on the server. A missing
             # flag counts as serial, so an unknown adapter fails closed.
-            serial = getattr(self.adapter, "serial", True) is True
+            serial = getattr(adapter, "serial", True) is True
             if serial and not self._slot.acquire(blocking=False):
                 raise Refuse("busy")
             turn = loop.turns(records) + 1
@@ -602,7 +623,10 @@ class Investigator:
             state.events = []
             self._emit(state, turn, {"type": "turn_started", "model": model})
         worker = threading.Thread(
-            target=self._work, args=(session_id, state, turn, serial), name="inv-turn", daemon=True
+            target=self._work,
+            args=(session_id, state, turn, serial, adapter),
+            name="inv-turn",
+            daemon=True,
         )
         try:
             worker.start()
@@ -625,7 +649,7 @@ class Investigator:
         seq = turn * 100 + len(state.events) + 1
         state.events.append({**event, "seq": seq, "turn": turn})
 
-    def _work(self, session_id: str, state: _Session, turn: int, serial: bool) -> None:
+    def _work(self, session_id: str, state: _Session, turn: int, serial: bool, adapter) -> None:
         def emit(event: dict):
             with self._lock:
                 self._emit(state, turn, event)
@@ -635,7 +659,7 @@ class Investigator:
                 self.store,
                 session_id,
                 turn,
-                self.adapter,
+                adapter,
                 emit,
                 self.registry_factory,
                 cancelled=state.cancel.is_set,

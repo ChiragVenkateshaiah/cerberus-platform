@@ -345,6 +345,18 @@ The eval-lock check takes a non-blocking lock on `ai-spend.jsonl` for an instant
 
 A settle that the ledger refuses does not stop the turn. The model's answer is returned, and the log gets one line: `settle refused: ledger_error`. The next call refuses with `ledger_error`. The refusal lasts until the server restarts, so repair or rename the ledger first. A new ledger starts with a header; the old file is the audit trail, so keep it.
 
+## Bedrock adapter (21.11e, offline)
+
+`console/cerberus_investigator/bedrock_adapter.py` is the only file that names Bedrock. It calls the model through a runtime object that the caller gives it, and every call passes the gate of `agents/cerberus_core`. It is off. This step builds no runtime and imports no AWS SDK, so no model is offered and no call can be made. The tests use a stub runtime (`console/tests/fake_bedrock.py`) and make no network call.
+
+The owner config is `console-models.json` in the AI home (`CERBERUS_AI_HOME`, or `~/.cerberus`). It must be a regular file of your user, mode 0600, at most 16 KiB. It is never committed. Each model key holds these fields: `profile_id` (a `us.` inference profile, with no ARN and no account number), `source_region`, `region_reason`, `price_in` and `price_out` (USD per million tokens), `premium`, `max_usd` (the most one call may reserve) and `canada_confirmed`. Any other value, key or mode refuses the file, and a refused file offers no model.
+
+A model is offered only when all of these hold: the committed row in `console/cerberus_investigator/model_catalog.json` is `offered` (the rows are not, today), the owner config has the key, a row in `console/cerberus_investigator/model_eval_rows.json` shows 20 of 20 sessions and the injection suite passed on the current prompt and rules hashes, the prices are set, and the core gate passes. The eval row is written by the owner. The rows are `claude-haiku-4-5` and `amazon-ergo-1`. Ergo has no `ca-central-1` source, so it is `us-east-1` only.
+
+The Region rule is ADR 0032 (amendment of 2026-12-19). Calls go to `us-east-1` until `canada_confirmed` is set. A refusal from `ca-central-1` fails that turn, and the next call uses `us-east-1`.
+
+Next owner steps, in order: read the profile id and the Regions in the Bedrock console and check the quota; apply the role PR (plan section 3 of `docs/plans/2026-12-24-milestone-2-build-plans.md`); record a dated money OK for `CERBERUS_MONEY_OK` (`python -m eval_inv --model <key> --live` refuses until one is recorded); run the 20-session eval and add its row. Each step needs its own review.
+
 ## Headless run (21.20q)
 
 `cerberus run` asks one question of the local console server and prints the answer.

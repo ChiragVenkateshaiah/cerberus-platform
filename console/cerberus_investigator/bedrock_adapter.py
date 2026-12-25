@@ -1,0 +1,361 @@
+"""The Bedrock adapter (ADR 0039 D5 to D8; ADR 0032 amendment 2026-12-19; plan 21.11e). Stdlib only.
+
+This is the only module that names Bedrock, `converse(` or `bedrock-runtime`. It talks to a
+runtime: any object with `converse(**kwargs)`, one per Region, made by the caller (`runtime_for`).
+No AWS SDK is imported here in this step: the runtime is injected, and tests pass a stub.
+
+A call runs only through `cerberus_core.gate` (`BedrockAdapterFactory.for_session`). The gate
+does the kill switch, the eval lock, the worst-case reserve and the settle from the usage. This
+module adds its own checks: a gated adapter only, a price, 12 calls a session, an input limit.
+
+Errors are fixed codes (`AdapterError.code`). No provider text, ARN, exception message or request
+id is stored, returned or logged. A failed call keeps its reserve booked (the core does that).
+There is no retry inside a turn: a retry is a second bill.
+"""
+
+import logging
+import re
+import time
+
+from cerberus_core.errors import GateRefused
+from cerberus_core.gate import gate
+
+from cerberus_investigator import context, model_catalog
+from cerberus_investigator.adapter import FakeAdapter, ModelTurn, ToolCall
+from cerberus_investigator.loop import MAX_MODEL_CALLS, MAX_OUTPUT_TOKENS, MAX_TOOL_CALLS
+
+log = logging.getLogger(__name__)
+
+HOME_REGION = "us-east-1"  # the Region of every call until Canada is confirmed (ADR 0032)
+CANADA_REGION = "ca-central-1"
+CODES = frozenset(
+    {
+        "not_gated",  # complete() was called without the gate
+        "price_unset",  # a price or the premium is not set: no call
+        "call_limit",  # more calls than a session allows: no call
+        "input_limit",  # the input is over the token budget: no call
+        "bad_history",  # a message cannot be sent
+        "no_runtime",  # no runtime for the Region
+        "throttling",
+        "access_denied",
+        "validation",
+        "timeout",
+        "connection",
+        "model_region_unavailable",  # ca-central-1 refused the call: the next call is us-east-1
+        "bad_reply",  # the reply is not one this adapter accepts
+        "unknown",
+    }
+)
+_TOOL_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+_TIMEOUTS = frozenset({"ReadTimeoutError", "ConnectTimeoutError", "ReadTimeout", "ConnectTimeout"})
+_CONNECTIONS = frozenset({"EndpointConnectionError", "ConnectionClosedError"})
+_THROTTLES = frozenset({"ThrottlingException", "TooManyRequestsException"})
+_DENIED = "AccessDeniedException"
+_INVALID = "ValidationException"
+_EMPTY_TOOL_TEXT = "(no output)"  # a Converse text block may not be blank
+
+
+class AdapterError(Exception):
+    """One failed model call. `code` is one of CODES and is the only text of the error."""
+
+    def __init__(self, code: str):
+        if code not in CODES:
+            raise ValueError("unknown adapter code")
+        super().__init__(code)
+        self.code = code
+
+
+def _error_code(exc) -> str:
+    """The provider error code of a botocore-shaped exception, or "" (read here, never stored)."""
+    response = getattr(exc, "response", None)
+    error = response.get("Error") if isinstance(response, dict) else None
+    code = error.get("Code") if isinstance(error, dict) else None
+    return code if isinstance(code, str) else ""
+
+
+def classify(exc, region: str) -> str:
+    """The fixed code of a failed runtime call. Only a ca-central-1 refusal flips the Region."""
+    name = type(exc).__name__
+    code = _error_code(exc)
+    if code in _THROTTLES:
+        return "throttling"
+    if name in _TIMEOUTS or isinstance(exc, TimeoutError):
+        return "timeout"
+    if name in _CONNECTIONS or isinstance(exc, ConnectionError):
+        return "connection"
+    refused = "operation not allowed" in str(exc).lower() or code == _DENIED
+    if region == CANADA_REGION and refused and code in {_DENIED, _INVALID, ""}:
+        return "model_region_unavailable"
+    if code == _DENIED:
+        return "access_denied"
+    if code == _INVALID:
+        return "validation"
+    return "unknown"
+
+
+def _tool_spec(tool: dict) -> dict:
+    return {
+        "toolSpec": {
+            "name": tool["name"],
+            "description": tool["description"],
+            "inputSchema": {"json": tool["inputSchema"]},
+        }
+    }
+
+
+def _messages(history: list) -> list:
+    """The internal history as Converse messages. Results of one turn form one user message.
+
+    Consecutive messages of one role are merged, because Converse needs the roles to alternate.
+    The text of a tool result is already wrapped by context.wrap, so it is not wrapped again.
+    """
+    out = []
+    for message in history:
+        role = message.get("role")
+        if role == "user":
+            text = message.get("text")
+            blocks = [{"text": text}] if isinstance(text, str) and text else []
+            msg_role = "user"
+        elif role == "assistant":
+            text = message.get("text")
+            blocks = [{"text": text}] if isinstance(text, str) and text else []
+            for call in message.get("tool_calls") or []:
+                if not isinstance(call.get("id"), str) or not isinstance(call.get("name"), str):
+                    raise AdapterError("bad_history")
+                blocks.append(
+                    {
+                        "toolUse": {
+                            "toolUseId": call["id"],
+                            "name": call["name"],
+                            "input": call.get("arguments") or {},
+                        }
+                    }
+                )
+            msg_role = "assistant"
+        elif role == "tool":
+            text = message.get("text")
+            if not isinstance(message.get("id"), str):
+                raise AdapterError("bad_history")
+            text = text if isinstance(text, str) and text else _EMPTY_TOOL_TEXT
+            blocks = [{"toolResult": {"toolUseId": message["id"], "content": [{"text": text}]}}]
+            msg_role = "user"
+        else:
+            raise AdapterError("bad_history")
+        if not blocks:
+            continue
+        if out and out[-1]["role"] == msg_role:
+            out[-1]["content"].extend(blocks)
+        else:
+            out.append({"role": msg_role, "content": blocks})
+    return out
+
+
+def build_request(profile_id: str, system: str, history, tools, max_output_tokens) -> dict:
+    """The Converse request. Temperature 0; at most MAX_OUTPUT_TOKENS output tokens."""
+    request = {
+        "modelId": profile_id,
+        "system": [{"text": system}],
+        "messages": _messages(history),
+        "inferenceConfig": {
+            "maxTokens": min(max_output_tokens, MAX_OUTPUT_TOKENS),
+            "temperature": 0,
+        },
+    }
+    if tools:
+        request["toolConfig"] = {"tools": [_tool_spec(t) for t in tools]}
+    return request
+
+
+def _usage(reply) -> tuple | None:
+    """(input, output) tokens of the reply, or None when they are missing or not whole numbers."""
+    usage = reply.get("usage")
+    if not isinstance(usage, dict):
+        return None
+    tokens_in, tokens_out = usage.get("inputTokens"), usage.get("outputTokens")
+    ok = [type(v) is int and v >= 0 for v in (tokens_in, tokens_out)]
+    return (tokens_in, tokens_out) if all(ok) else None
+
+
+def parse_reply(reply, tool_names: set) -> ModelTurn:
+    """The model turn of a Converse reply. A block or a stop reason this adapter does not accept
+    raises bad_reply. A cut answer (max_tokens with text only) is kept: the loop bounds it."""
+    if not isinstance(reply, dict):
+        raise AdapterError("bad_reply")
+    output = reply.get("output")
+    message = output.get("message") if isinstance(output, dict) else None
+    content = message.get("content") if isinstance(message, dict) else None
+    if not isinstance(content, list) or message.get("role") != "assistant":
+        raise AdapterError("bad_reply")
+    texts, calls = [], []
+    for block in content:
+        if not isinstance(block, dict) or len(block) != 1:
+            raise AdapterError("bad_reply")
+        if "text" in block:
+            if not isinstance(block["text"], str):
+                raise AdapterError("bad_reply")
+            texts.append(block["text"])
+        elif "toolUse" in block:
+            use = block["toolUse"]
+            ok = (
+                isinstance(use, dict)
+                and isinstance(use.get("toolUseId"), str)
+                and _TOOL_ID.fullmatch(use["toolUseId"]) is not None
+                and use.get("name") in tool_names
+                and isinstance(use.get("input"), dict)
+            )
+            if not ok:
+                raise AdapterError("bad_reply")
+            calls.append(ToolCall(use["name"], use["input"]))
+        else:
+            raise AdapterError("bad_reply")
+    stop = reply.get("stopReason")
+    if (stop == "tool_use" and not calls) or (stop in ("end_turn", "max_tokens") and calls):
+        raise AdapterError("bad_reply")
+    if stop not in ("tool_use", "end_turn", "max_tokens") or len(calls) > MAX_TOOL_CALLS:
+        raise AdapterError("bad_reply")  # a guardrail or filter stop, or too many tool blocks
+    return ModelTurn(text="".join(texts), tool_calls=tuple(calls), usage=_usage(reply))
+
+
+class BedrockAdapter:
+    """One model call per `complete`. Use it only through `BedrockAdapterFactory.for_session`."""
+
+    serial = True  # one turn at a time on the server (S4): a real model is never run in parallel
+
+    def __init__(self, route: dict, runtime_for):
+        self._route = (
+            route  # shared with the core gate: a Region change is seen at the next reserve
+        )
+        self._runtime_for = runtime_for
+        self._gated = False  # set by the factory, after gate() has wrapped this adapter
+        self._calls = 0  # the calls of this adapter (one adapter serves one session)
+
+    @property
+    def id(self) -> str:
+        return self._route["id"]
+
+    @property
+    def label(self) -> str:
+        return self._route["label"]
+
+    @property
+    def eval_status(self) -> str:
+        return self._route["eval_label"]
+
+    @property
+    def cost(self) -> str:
+        return "metered: the spend caps of ADR 0035 D3 apply"
+
+    def complete(self, system, history, tools, max_output_tokens) -> ModelTurn:
+        if not self._gated:
+            raise AdapterError("not_gated")
+        route = self._route
+        if any(route[k] is None for k in ("price_in", "price_out", "premium")):
+            raise AdapterError("price_unset")
+        self._calls += 1
+        number = self._calls
+        if number > MAX_MODEL_CALLS:
+            raise AdapterError("call_limit")
+        if context.size(system, history, tools) > context.INPUT_TOKENS:
+            raise AdapterError("input_limit")
+        region = route["source_region"]
+        try:
+            runtime = self._runtime_for(region)
+        except Exception:
+            runtime = None
+        if runtime is None:
+            raise AdapterError("no_runtime")
+        request = build_request(route["profile_id"], system, history, tools, max_output_tokens)
+        tool_names = {t["name"] for t in tools}
+        code, type_name = None, ""
+        try:
+            reply = runtime.converse(**request)
+        except Exception as exc:
+            # Only the type name and the code are kept. The exception is not stored or chained.
+            code, type_name = classify(exc, region), type(exc).__name__
+        if code is not None:
+            if code == "model_region_unavailable":
+                route["source_region"] = HOME_REGION  # the next call (any session) uses us-east-1
+                route["region_reason"] = "canada_refused"
+            log.warning(
+                "bedrock call %d failed: model=%s region=%s code=%s type=%s",
+                number,
+                route["id"],
+                region,
+                code,
+                type_name,
+            )
+            raise AdapterError(code)  # raised outside the except block: no chained exception
+        turn = parse_reply(reply, tool_names)
+        log.info(
+            "bedrock call %d: model=%s region=%s reason=%s stop=%s tokens=%s",
+            number,
+            route["id"],
+            region,
+            route["region_reason"],
+            reply.get("stopReason"),
+            turn.usage,
+        )
+        return turn
+
+
+class BedrockAdapterFactory:
+    """Builds the gated adapter of one offered model for one session (the cap needs the session)."""
+
+    def __init__(self, route: dict, runtime_for, *, ai_home=None, clock=time.time):
+        self._route = route
+        self._runtime_for = runtime_for
+        self._ai_home = ai_home
+        self._clock = clock
+        self.id = route["id"]
+        self.label = route["label"]
+        self.eval_status = route["eval_label"]
+        self.cost = BedrockAdapter(route, runtime_for).cost
+
+    def for_session(self, session_id: str):
+        """The GatedAdapter that serves `session_id`. Raises GateRefused when the core refuses."""
+        inner = BedrockAdapter(self._route, self._runtime_for)
+        wrapped = gate(
+            inner,
+            {self.id: self._route},
+            fake_type=FakeAdapter,
+            ai_home=self._ai_home,
+            clock=self._clock,
+        )
+        inner._gated = True  # only the factory sets this, and only after the gate wrapped it
+        return wrapped
+
+
+def offered_factories(
+    runtime_for, *, ai_home, committed_path, rows_path, prompt_sha, rules_sha
+) -> dict:
+    """The live models offered now (ADR 0039 D8). Empty without a runtime or on a refused file.
+
+    Every model needs: an offered row, an owner entry, a row that passed 20 of 20 sessions and the
+    injection suite on the current prompt and rules hashes, the prices, and the core gate. A refused
+    file gives nothing and writes one fixed line. The file contents are never logged.
+    """
+    if runtime_for is None:
+        return {}
+    try:
+        owner = model_catalog.read_owner_config(ai_home / model_catalog.OWNER_FILE)
+        committed = model_catalog.read_committed(committed_path)
+        rows = model_catalog.read_rows(rows_path)
+        routes = model_catalog.offered_routes(
+            committed, rows, owner, prompt_sha=prompt_sha, rules_sha=rules_sha, rows_path=rows_path
+        )
+    except model_catalog.ConfigRefused as exc:
+        log.warning("live models not offered: %s", exc)
+        return {}
+    offered = {}
+    for key, route in routes.items():
+        try:
+            gate(
+                BedrockAdapter(route, runtime_for),
+                {key: route},
+                fake_type=FakeAdapter,
+                ai_home=ai_home,
+            )
+        except GateRefused:
+            continue
+        offered[key] = BedrockAdapterFactory(route, runtime_for, ai_home=ai_home)
+    return offered
