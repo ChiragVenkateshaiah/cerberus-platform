@@ -55,6 +55,12 @@ def data():
     return recorded.load()
 
 
+@pytest.fixture(autouse=True)
+def _stub_adapters_skip_the_gate(monkeypatch):
+    """The stub adapter of one test has no allowlist row. test_model_gate.py tests the gate."""
+    monkeypatch.setattr(inv_app, "gate", lambda adapter, *args, **kwargs: adapter)
+
+
 def make(data, tmp_path, adapter=None, **options):
     inv = inv_app.Investigator(
         TOKEN, session_files.Store(tmp_path / "state"), adapter or FakeAdapter(), **options

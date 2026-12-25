@@ -22,6 +22,8 @@ class ModelTurn:
 
     text: str = ""
     tool_calls: tuple = ()
+    # (input, output) tokens as the provider reports them; None when the adapter reports none.
+    usage: tuple[int, int] | None = None
 
 
 class ModelAdapter(Protocol):

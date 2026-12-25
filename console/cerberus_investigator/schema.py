@@ -198,6 +198,13 @@ class RunStep(_Shape):
         "call_limit",
         "context_limit",
         "cancelled",
+        "ai_off",
+        "eval_running",
+        "cap_session",
+        "cap_turn",
+        "cap_day",
+        "cap_month",
+        "ledger_error",
         "internal",
         "none",
     ] = Field(description="How a model call ended. `none` for a tool call.")
@@ -426,7 +433,19 @@ class TurnDone(_Event):
 class TurnFailed(_Event):
     type: Literal["turn_failed"]
     reason: Literal[
-        "model_unavailable", "tool_limit", "call_limit", "context_limit", "cancelled", "internal"
+        "model_unavailable",
+        "tool_limit",
+        "call_limit",
+        "context_limit",
+        "cancelled",
+        "internal",
+        "ai_off",
+        "eval_running",
+        "cap_session",
+        "cap_turn",
+        "cap_day",
+        "cap_month",
+        "ledger_error",
     ]
     text: str
 

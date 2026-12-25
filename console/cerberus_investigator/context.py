@@ -1,8 +1,8 @@
 """Context limits, compaction and masking for the model input (ADR 0039 D4, step 21.11b).
 
 Every text that enters a session or a model call passes through here or through
-`loop.bounded`, which calls `mask`. Masking reuses the repo's live-check redaction rules
-(`cerberus_live_check.redact`); no pattern is added here.
+`loop.bounded`, which calls `mask`. Masking is `cerberus_core.masking.mask` (step 20.2): the
+live-check redaction rules plus the step 20.2 classes (AWS keys, secrets, ARNs, emails).
 
 The input of one model call (system prompt, tool schemas and messages) is at most INPUT_TOKENS
 by estimate. Compaction drops only older tool outputs (a finished turn), and keeps each dropped
@@ -16,9 +16,10 @@ Token counts are estimates. CHARS_PER_TOKEN is an assumption (ADR 0039, U), not 
 import json
 import math
 
+from cerberus_core import masking
+
 from cerberus_console import sanitize
 from cerberus_investigator import refs
-from cerberus_live_check.redact import redact
 
 CHARS_PER_TOKEN = 2.5  # assumed (ADR 0039 U); a returned usage count replaces it in step 21.11f
 INPUT_TOKENS = 12_000  # the input of one model call, by estimate (ADR 0039 D4)
@@ -38,8 +39,8 @@ def tokens(text: str) -> int:
 
 
 def mask(text: str) -> str:
-    """The repo's redaction rules: account ids, tokens, UUIDs, pool ids and OAuth parameters."""
-    return redact(text)
+    """The masking of cerberus_core: the redaction rules and the step 20.2 secret classes."""
+    return masking.mask(text)
 
 
 def escape(text: str) -> str:

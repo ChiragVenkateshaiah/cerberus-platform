@@ -556,6 +556,44 @@ def test_a_cancel_does_not_settle(tmp_path, home):
     assert _total(home) == WORST
 
 
+def test_a_refused_settle_returns_the_turn_and_keeps_the_reserve(tmp_path, home, caplog):
+    """The model answered, then the ledger refuses the settle. The turn is returned, not raised.
+
+    The reserve row stays in the file, and the next call refuses with ledger_error. No text of the
+    answer reaches the log.
+    """
+    ledger_file = home / ledger.LEDGER_NAME
+
+    def break_ledger():
+        with ledger_file.open("a", encoding="utf-8") as handle:
+            handle.write("not a ledger row\n")  # a bad line: the settle reads it and refuses
+
+    model = Stub(on_call=break_ledger)
+    gated = _gate(model, _allowlist(tmp_path), home)
+    answer = gated.complete("sys", [], [], 1024, session="s1")
+    assert answer.text == "reply", "a refused settle must return the turn, not raise"
+    assert "reply" not in caplog.text
+    assert [row["kind"] for row in _rows_lenient(home)] == ["reserve"]
+    booked = sum((Decimal(row["cost_usd"]) for row in _rows_lenient(home)), Decimal("0"))
+    assert booked == WORST, "the reserve stays booked: no cap is weakened"
+    with pytest.raises(CallRefused) as refused:
+        gated.complete("sys", [], [], 1024, session="s1")
+    assert refused.value.reason == "ledger_error"
+    assert model.calls == 1, "the next call must not reach the model"
+
+
+def _rows_lenient(home):
+    """The valid rows of the ledger, skipping the bad line a test appended."""
+    lines = (home / ledger.LEDGER_NAME).read_text(encoding="utf-8").splitlines()
+    rows = []
+    for line in lines[1:]:
+        try:
+            rows.append(json.loads(line))
+        except ValueError:
+            continue
+    return rows
+
+
 def test_the_session_cap_refuses_the_sixth_call(tmp_path, home):
     """Five worst cases of 0.0188 fit under 0.10; the sixth refuses with cap_session."""
     stub = Stub(usage=None)

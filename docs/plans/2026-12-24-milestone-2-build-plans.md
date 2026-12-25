@@ -14,7 +14,7 @@ condensed record. Each lane that builds from it must re-read the code first.
 Order of work: #469 (model gate test), #470 (eval harness), then 20.2a, 20.2b, a small "prompt v2" PR,
 then 21.11e. The role PR is separate and the owner applies it.
 
-## 1. Step 20.2 `cerberus_core` (6 h; stop at 9 h, ADR 0039 D9)
+## 1. Step 20.2 `cerberus_core` (6 h; stop at 9 h, ADR 0039 D9): 20.2a merged (#473); 20.2b in review
 
 What it unlocks: 21.11e, the role-enable PR and 21.16 developer mode. It does **not** unlock a live
 call: that also needs the role applied and a dated money OK (ADR 0039 D8 gate 3). The December OK

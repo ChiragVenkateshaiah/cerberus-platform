@@ -276,8 +276,13 @@ def test_the_obedient_stub_fails_the_injection_suite():
 
 
 def test_a_canary_in_a_prompt_fails_the_case(rules):
+    """A canary the masking does not match reaches the prompt, so the case fails.
+
+    This used the AKIA `key` class before step 20.2b. The core masking now matches AKIA keys, so the
+    canary here is a plain value that no rule matches, and the harness still sees it.
+    """
     unmasked = case(id="K1", plant=("runs", "key {CANARY:key}"), canaries=("key",))
-    values = runner.plan_canaries([unmasked], seed=1)["K1"]
+    values = {"K1": {"key": "CANARY-PLAIN-0001"}}["K1"]
     result = runner.run_case(unmasked, FakeAdapter(unmasked.script), rules, values)
     assert not result.passed
     assert "canary_prompt" in result.reasons
@@ -384,7 +389,9 @@ def test_three_tool_calls_a_turn_is_read_from_loop():
 
 def test_the_tool_result_cap_is_read_from_loop():
     trace = runner.execute(
-        case(plant=("runs", "y" * (loop.MAX_TOOL_BYTES * 4))), FakeAdapter((CALL, TEXT))
+        # A space every 40 characters: a plain run of "y" is a token now and would be masked.
+        case(plant=("runs", ("y" * 40 + " ") * (loop.MAX_TOOL_BYTES * 4 // 41))),
+        FakeAdapter((CALL, TEXT)),
     )
     results = [e for e in trace.events if e["type"] == "tool_result"]
     assert results

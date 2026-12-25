@@ -56,6 +56,21 @@ def data():
     return recorded.load()
 
 
+def _filler(char: str, n: int) -> str:
+    """`n` characters of `char`, with a space every 40. No run is long enough to be a token."""
+    return "".join(char * 40 + " " for _ in range(n // 41 + 1))[:n]
+
+
+@pytest.fixture(autouse=True)
+def _stub_adapters_skip_the_gate(monkeypatch):
+    """The stub adapters here have no allowlist row, so the real gate would refuse them.
+
+    The gate itself is tested in test_model_gate.py and test_core_wiring.py. These tests keep
+    checking the loop and the routes with the stubs as they are.
+    """
+    monkeypatch.setattr(inv_app, "gate", lambda adapter, *args, **kwargs: adapter)
+
+
 def make(data, tmp_path, adapter=None, **options):
     inv = inv_app.Investigator(
         TOKEN, store.Store(tmp_path / "state"), adapter or FakeAdapter(), **options
@@ -405,7 +420,7 @@ def test_hostile_model_output_is_bounded_and_sanitised(data, tmp_path):
                 ToolCall("run", {"id": "../../etc/passwd; rm -rf /"}),
             ),
         ),
-        ModelTurn(text=nasty + "x" * 100_000),
+        ModelTurn(text=nasty + _filler("x", 100_000)),
     )
     adapter = Recording(script)
     inv, client = make(data, tmp_path, adapter)
@@ -438,7 +453,7 @@ def test_tool_output_is_cut_to_16_kib(data, tmp_path):
             return [{"name": "runs"}]
 
         def call(self, name, arguments):
-            return {"ok": True, "text": "y" * 60_000}
+            return {"ok": True, "text": _filler("y", 60_000)}
 
     _, client = make(data, tmp_path, registry_factory=Big)
     events = turn(client, new_session(client))
@@ -883,7 +898,7 @@ UUID = "123e4567-e89b-12d3-a456-" + "4266" + "14174000"  # split for the account
 class Big:
     """A registry whose one tool returns the same text on every call."""
 
-    text = "y" * 60_000
+    text = _filler("y", 60_000)
 
     def list_tools(self):
         return [{"name": "runs"}]
@@ -895,7 +910,7 @@ class Big:
 class Full(Big):
     """Each call returns exactly one full 16 KiB result (ADR 0039 D4)."""
 
-    text = "y" * loop.MAX_TOOL_BYTES
+    text = _filler("y", loop.MAX_TOOL_BYTES)
 
 
 def inputs_ok(adapter) -> None:
@@ -906,9 +921,9 @@ def inputs_ok(adapter) -> None:
 def test_the_token_estimate_and_the_turn_budget():
     assert context.tokens("x" * 25) == 10 and context.tokens("") == 0
     assert context.TURN_TOOL_CHARS == 20_000
-    assert loop.bounded("x" * 100, 0) == ("", True)
-    assert loop.bounded("x" * 100, 9) == ("", True)
-    assert loop.bounded("x" * 100, 20)[0].endswith(loop.sanitize.TRUNCATED)
+    assert loop.bounded(_filler("x", 100), 0) == ("", True)
+    assert loop.bounded(_filler("x", 100), 9) == ("", True)
+    assert loop.bounded(_filler("x", 100), 20)[0].endswith(loop.sanitize.TRUNCATED)
 
 
 def test_one_oversize_tool_output_is_cut_to_the_turn_budget(data, tmp_path):
@@ -986,7 +1001,7 @@ def test_the_model_list_carries_the_cost_the_adapter_states(built):
 
 def test_fit_counted_reports_how_many_outputs_it_dropped():
     def output(call_id: str) -> dict:
-        return {"role": "tool", "id": call_id, "text": "y" * 16_000}
+        return {"role": "tool", "id": call_id, "text": _filler("y", 16_000)}
 
     # each output is about 6,400 tokens by estimate; two of the three must go to fit 12,000
     model_input, dropped = context.fit_counted(
@@ -1004,7 +1019,7 @@ def test_a_turn_that_cannot_fit_fails_closed_with_fixed_text(data, tmp_path):
     sid = new_session(client)
     completed = 0
     for _ in range(8):
-        events = turn(client, sid, message="m" * 4000)
+        events = turn(client, sid, message=_filler("m", 4000))
         if events[-1]["type"] == "turn_failed":
             break
         completed += 1
@@ -1049,7 +1064,7 @@ def test_tool_output_cannot_forge_a_delimiter(data, tmp_path):
 
 
 def test_the_tool_schemas_count_toward_the_input_budget():
-    message = [{"role": "user", "text": "x" * 29_000}]
+    message = [{"role": "user", "text": _filler("x", 29_000)}]
     assert context.fit("", message, set())
     with pytest.raises(context.ContextLimit):
         context.fit("", message, set(), [{"name": "t", "description": "d" * 2000}])
@@ -1227,20 +1242,20 @@ def test_the_list_masks_cuts_and_flattens_the_title(built):
     inv, client = built
     sid = new_session(client)
     secret = f"account {'1' * 12} run {UUID} "
-    inv.store.append(sid, {"t": "user", "turn": 1, "text": "x" * 300 + "\n\n  tail  "})
-    inv.store.append(sid, {"t": "user", "turn": 2, "text": secret + "y" * 3000})
+    inv.store.append(sid, {"t": "user", "turn": 1, "text": _filler("x", 300) + "\n\n  tail  "})
+    inv.store.append(sid, {"t": "user", "turn": 2, "text": secret + _filler("y", 3000)})
     inv.store.append(
         sid, {"t": "assistant", "turn": 2, "text": "line one\n\nline   two", "tool_calls": []}
     )
     (row,) = [s for s in listed_sessions(client) if s["session_id"] == sid]
-    assert row["title"] == "x" * 60
+    assert row["title"] == _filler("x", 60)
     assert len(row["preview"]) <= schema.PREVIEW_CHARS and row["preview"] == "line one line two"
     everything = json.dumps(listed_sessions(client))
     assert UUID not in everything and "1" * 12 not in everything
     secret_first = f"account {'1' * 12} run {UUID} tail"
     inv.store.append(sid, {"t": "user", "turn": 3, "text": secret_first})
     (row,) = [s for s in listed_sessions(client) if s["session_id"] == sid]
-    assert row["title"] == "x" * 60 and "\n" not in json.dumps(row)
+    assert row["title"] == _filler("x", 60) and "\n" not in json.dumps(row)
 
 
 def test_the_list_title_is_text_with_no_control_or_bidi_characters(built):
@@ -1983,9 +1998,9 @@ def test_a_run_header_with_no_model_or_a_number_is_404_on_every_route(built, mon
 
 def test_a_long_model_in_a_run_view_is_cut_and_masked(built):
     inv, client = built
-    sid = inv.store.create(f"{'m' * 100} {'1' * 12}", "0" * 64)
+    sid = inv.store.create(f"{_filler('m', 100)} {'1' * 12}", "0" * 64)
     view = run_view(client, sid)
-    assert view["model"] == "m" * schema.MODEL_CHARS
+    assert view["model"] == _filler("m", schema.MODEL_CHARS)
     assert "1" * 12 not in client.get(f"/api/inv/sessions/{sid}/run", headers=AUTH).text
 
 
@@ -2057,12 +2072,12 @@ def test_the_list_reads_at_most_its_request_total(built, monkeypatch):
     seen = _counting_raw(inv, monkeypatch)
     monkeypatch.setattr(store, "LIST_FILE_BYTES", 64 * 1024)
     monkeypatch.setattr(store, "LIST_REQUEST_BYTES", 256 * 1024)
-    body = b'{"t":"user","turn":1,"text":"' + b"x" * (60 * 1024) + b'"}\n'
+    body = b'{"t":"user","turn":1,"text":"' + _filler("x", 60 * 1024).encode() + b'"}\n'
     for i in range(20):  # each file is a real, valid session of about 60 KiB
         _file_with_header(inv, f"{i:032x}", len(body), body)
     sessions = listed_sessions(client)
     assert sum(seen) <= 256 * 1024
-    assert len(sessions) == 4 and all(s["title"] == "x" * 60 for s in sessions)
+    assert len(sessions) == 4 and all(s["title"] == _filler("x", 60) for s in sessions)
 
 
 def test_a_damaged_file_in_the_hostile_set_does_not_stop_the_others(built, monkeypatch):

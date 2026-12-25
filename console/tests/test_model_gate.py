@@ -4,9 +4,9 @@ A real model must not be reachable before the gates hold. Today the investigator
 `FakeAdapter`, imports no model client, refuses any other model id, and is built only by `build()`.
 These tests fail when one of those facts changes, so the author has to read this gate first.
 
-Two guards stand in for steps that are not built. The kill switch (ADR 0039 D6, step 20.2) and the
-allowlist with a passing eval row (ADR 0039 D5 and D7, step 21.11e) are asserted absent. Their
-tests are meant to be replaced by the real checks, not skipped.
+The kill switch (ADR 0039 D6, step 20.2b) and the allowlist with a passing eval row (ADR 0039 D5
+and D7) are real checks now: the gate runs in `Investigator.__init__`, and the allowlist file is
+empty. A new model needs its allowlist row and its eval row, or these tests fail.
 
 The import and name scans are STATIC: they read the source with `ast` and text search, and never
 run it. They cannot see a name built at run time (for example `getattr(mod, "bo" + "to3")`), so
@@ -34,6 +34,8 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "agents"))
 # ruff: noqa: E402  (the imports below need the agents path)
 
+from cerberus_core.errors import CallRefused, GateRefused
+from cerberus_core.gate import gate, load_allowlist
 from starlette.testclient import TestClient
 from test_app_closure import INVESTIGATOR, closure
 
@@ -82,7 +84,10 @@ DYNAMIC_IMPORTS = ("__import__", "import_module")  # importlib.import_module and
 # Files allowed to name Bedrock in code or in a string. Empty: no scanned file names it in code.
 # adapter.py names it only in its module docstring, which the scan skips.
 BEDROCK_ALLOWED: set[str] = set()
-KILL_SPELLINGS = ("ai_off", "ai-off", "kill_switch", "killswitch", "kill switch")
+ALLOWLIST = INVESTIGATOR / "allowlist.json"
+# The env name, the file name and the switch words. `ai_off` is not here: it is the fixed refusal
+# reason, which the server and the OpenAPI enum must name (step 20.2b).
+KILL_SPELLINGS = ("cerberus_ai_off", "ai-off", "kill_switch", "killswitch", "kill switch")
 GATE_NAMES = ("employment-agreement", "cerberus_core", "role pr", "money ok")
 REFUSED = "That request is not allowed."
 
@@ -92,16 +97,21 @@ def data():
     return recorded.load()
 
 
-class Counting(FakeAdapter):
-    """The fake adapter with a call counter: a refused id must leave it at zero."""
+def _counting_fake() -> FakeAdapter:
+    """The fake adapter (the exact type, so unwrapped) with a call counter on the instance.
 
-    def __init__(self):
-        super().__init__()
-        self.calls = 0
+    A subclass would be refused by the gate, so the counter wraps the instance's method instead.
+    """
+    adapter = FakeAdapter()
+    adapter.calls = 0
+    inner = adapter.complete
 
-    def complete(self, system, history, tools, max_output_tokens) -> ModelTurn:
-        self.calls += 1
-        return super().complete(system, history, tools, max_output_tokens)
+    def complete(system, history, tools, max_output_tokens):
+        adapter.calls += 1
+        return inner(system, history, tools, max_output_tokens)
+
+    adapter.complete = complete
+    return adapter
 
 
 class OtherModel:
@@ -291,7 +301,7 @@ def test_adapter_is_assigned_only_in_investigator_init():
 
 def test_unknown_model_id_is_refused_with_fixed_text(data, tmp_path):
     """A model id that is not offered gets the fixed 400 text, and no adapter call is made."""
-    adapter = Counting()
+    adapter = _counting_fake()
     inv = inv_app.Investigator("a1" * 32, store.Store(tmp_path / "state"), adapter)
     client = _client(data, tmp_path, inv)
     headers = {schema.TOKEN_HEADER: "a1" * 32, "content-type": "application/json"}
@@ -311,14 +321,16 @@ def test_a_non_fake_adapter_cannot_be_built_without_the_gates(tmp_path):
     """The server chooses the adapter in code, never from a request or a flag (CURRENT state).
 
     build() takes no adapter argument, and only build() constructs the Investigator in the
-    server packages. The Investigator constructor itself accepts any adapter object and has no
-    gate; that is a finding for the owner. Step 20.2 and step 21.11e must add the gate.
+    server packages. The Investigator constructor applies the gate (step 20.2b): an adapter that
+    is not the fake type and has no passing allowlist row raises GateRefused.
     """
     assert "adapter" not in inspect.signature(inv_app.build).parameters, (
         "build() gained an adapter argument: the model gate (ADR 0039 D8) must be read first"
     )
     with pytest.raises(TypeError):
         inv_app.build(tmp_path / "state", adapter=OtherModel())
+    with pytest.raises(GateRefused):
+        inv_app.Investigator("a1" * 32, store.Store(tmp_path / "state"), OtherModel())
     assert "adapter" not in APP_SERVER.read_text().lower(), "the server must not name an adapter"
     sites = []
     for path in sorted((REPO / "console" / "cerberus_app").rglob("*.py")) + _package_files():
@@ -335,46 +347,208 @@ def test_a_non_fake_adapter_cannot_be_built_without_the_gates(tmp_path):
     assert sites == [("app.py", "build")], f"only build() may construct the Investigator: {sites}"
 
 
-def test_kill_switch_state():
-    """The kill switch (ADR 0039 D6) lives in agents/cerberus_core, not in the server (20.2a).
+def _stub_row(tmp_path) -> Path:
+    """A passing eval row file for the stub model (the content is not read by the gate)."""
+    row = tmp_path / "stub-row.json"
+    row.write_text("{}\n")
+    return row
 
-    Step 20.2a added the switch in agents/cerberus_core/killswitch.py. Step 20.2b wires it into the
-    call path and must REPLACE this test with real tests: the env var and the file block a call,
-    a file created between two calls blocks the second, the fake adapter is exempt. Until then
-    the scan reads the identifiers and string constants (not docstrings or comments) of the
-    non-test files of cerberus_investigator, cerberus_app and cerberus_console and fails on any
-    case-insensitive spelling: ai_off, ai-off, kill_switch, killswitch or "kill switch". The server
-    must not hold its own copy of the switch: it must call the core one (20.2b).
+
+def _entry(row: Path) -> dict:
+    """An allowlist entry in the form gate() reads (load_allowlist makes it from the file)."""
+    return {
+        "id": "stub-model",
+        "profile_id": None,
+        "price_in": 1.0,
+        "price_out": 1.0,
+        "premium": 0.0,
+        "eval_status": "pass",
+        "eval_row": row,
+        "source_region": "us-east-1",
+        "region_reason": "canada_not_confirmed",
+    }
+
+
+class GatedStub:
+    """An allowlisted stub model: counts its calls and returns a usage."""
+
+    id = "stub-model"
+    label = "stub"
+    eval_status = "pass"
+    cost = ""
+    serial = True
+
+    def __init__(self):
+        self.calls = 0
+
+    def complete(self, system, history, tools, max_output_tokens, **_) -> ModelTurn:
+        self.calls += 1
+        return ModelTurn(text="stub answer", usage=(10, 10))
+
+
+def test_the_env_kill_switch_blocks_a_gated_call(tmp_path, monkeypatch):
+    """CERBERUS_AI_OFF set: the gate refuses before the call, and no cost row is written."""
+    home = tmp_path / "ai"
+    monkeypatch.setenv("CERBERUS_AI_OFF", "1")
+    stub = GatedStub()
+    adapter = gate(
+        stub, {"stub-model": _entry(_stub_row(tmp_path))}, fake_type=FakeAdapter, ai_home=home
+    )
+    with pytest.raises(CallRefused) as refused:
+        adapter.complete("sys", [], [], 1024, session="s", turn=1)
+    assert refused.value.reason == "ai_off"
+    assert stub.calls == 0, "the switch must stop the call itself"
+    assert not (home / "console-spend.jsonl").exists(), "no reserve row for a refused call"
+
+
+def test_a_kill_file_blocks_a_gated_call(tmp_path, monkeypatch):
+    """The file `<ai_home>/.ai-off` blocks a call the same way the environment does."""
+    home = tmp_path / "ai"
+    home.mkdir()
+    monkeypatch.delenv("CERBERUS_AI_OFF", raising=False)
+    (home / ".ai-off").write_text("")
+    stub = GatedStub()
+    adapter = gate(
+        stub, {"stub-model": _entry(_stub_row(tmp_path))}, fake_type=FakeAdapter, ai_home=home
+    )
+    with pytest.raises(CallRefused) as refused:
+        adapter.complete("sys", [], [], 1024, session="s", turn=1)
+    assert refused.value.reason == "ai_off"
+    assert stub.calls == 0
+
+
+def test_a_kill_file_created_between_two_calls_blocks_the_second(tmp_path, monkeypatch):
+    """The switch is read on every call and never cached: the second call is refused."""
+    home = tmp_path / "ai"  # made by the first reserve, in mode 0700
+    monkeypatch.delenv("CERBERUS_AI_OFF", raising=False)
+    stub = GatedStub()
+    adapter = gate(
+        stub, {"stub-model": _entry(_stub_row(tmp_path))}, fake_type=FakeAdapter, ai_home=home
+    )
+    assert adapter.complete("sys", [], [], 1024, session="s", turn=1).text == "stub answer"
+    (home / ".ai-off").write_text("")
+    with pytest.raises(CallRefused) as refused:
+        adapter.complete("sys", [], [], 1024, session="s", turn=2)
+    assert refused.value.reason == "ai_off"
+    assert stub.calls == 1, "the second call must not reach the model"
+
+
+def test_an_unreadable_kill_path_fails_closed(tmp_path, monkeypatch):
+    """A home that is a file, not a folder, cannot be read: the switch counts as on."""
+    not_a_folder = tmp_path / "ai-is-a-file"
+    not_a_folder.write_text("")
+    monkeypatch.delenv("CERBERUS_AI_OFF", raising=False)
+    stub = GatedStub()
+    adapter = gate(
+        stub,
+        {"stub-model": _entry(_stub_row(tmp_path))},
+        fake_type=FakeAdapter,
+        ai_home=not_a_folder,
+    )
+    with pytest.raises(CallRefused) as refused:
+        adapter.complete("sys", [], [], 1024, session="s", turn=1)
+    assert refused.value.reason == "ai_off"
+    assert stub.calls == 0
+
+
+def test_the_fake_is_not_wrapped_and_not_blocked_by_the_switch(tmp_path, monkeypatch):
+    """The fake costs $0, so it passes unwrapped with the switch on (owner decision 2026-12-25)."""
+    monkeypatch.setenv("CERBERUS_AI_OFF", "1")
+    fake = FakeAdapter()
+    assert gate(fake, {}, fake_type=FakeAdapter, ai_home=tmp_path) is fake
+    assert isinstance(fake.complete("sys", [], [], 1024), ModelTurn)
+    assert not (tmp_path / "console-spend.jsonl").exists()
+
+
+def test_the_kill_switch_is_named_only_in_core():
+    """The kill switch lives in agents/cerberus_core; the server only calls it (ADR 0039 D6).
+
+    The scan reads identifiers and string constants (not docstrings or comments) of the non-test
+    files of cerberus_investigator, cerberus_app and cerberus_console. It fails on the env name,
+    the file name and the switch words. The fixed refusal reason `ai_off` is allowed: the refusal
+    texts and the OpenAPI enum need it (step 20.2b).
     """
-    core = CORE / "killswitch.py"
-    assert core.is_file(), "agents/cerberus_core/killswitch.py is the one kill switch (20.2a)"
+    assert (CORE / "killswitch.py").is_file(), "agents/cerberus_core/killswitch.py is the switch"
     for path in _server_files():
         for line, text in _names_and_strings(path):
             low = text.lower()
             for spelling in KILL_SPELLINGS:
                 assert spelling not in low, (
                     f"{_rel(path)}:{line} names the kill switch {spelling!r}. The switch lives in "
-                    "agents/cerberus_core/killswitch.py: call it (step 20.2b) and replace this "
-                    "test with the real kill-switch tests (ADR 0039 D6)."
+                    "agents/cerberus_core/killswitch.py: call it, do not copy it (ADR 0039 D6)."
                 )
 
 
-def test_allowlist_needs_a_passing_eval_row():
-    """No allowlist or eval-status file exists in the package today (ADR 0039 D5 and D7).
+def test_the_allowlist_file_has_no_entries_today():
+    """The allowlist is empty: no model may be called yet (ADR 0039 D5; 21.11e adds the rows)."""
+    data = json.loads(ALLOWLIST.read_text(encoding="utf-8"))
+    assert data == {"models": []}
+    assert load_allowlist(ALLOWLIST) == {}
 
-    Step 21.11e must add the allowlist and replace this test with the real check: an offered
-    model needs a passing eval row next to it, and CI fails without one. Until then, an allowlist
-    file is a failure here, so it cannot land without that check.
+
+def test_every_allowlist_entry_has_a_passing_row_next_to_it():
+    """Each entry: eval_status pass and an eval row file next to allowlist.json (ADR 0039 D5, D7).
+
+    Read from the real file, so CI fails when an entry lands without its row. Today there are none.
     """
+    raw = json.loads(ALLOWLIST.read_text(encoding="utf-8"))["models"]
+    for entry in raw:
+        assert entry.get("eval_status") == "pass", f"{entry.get('id')}: no passing eval row"
+        row = ALLOWLIST.parent / str(entry.get("eval_row"))
+        assert row.is_file(), f"{entry.get('id')}: the eval row file is missing"
+    assert len(load_allowlist(ALLOWLIST)) == len(raw), "an entry was dropped as invalid"
+
+
+def test_an_entry_without_a_row_raises_gate_refused(tmp_path):
+    """A temporary allowlist entry whose row is missing is dropped, so the gate refuses it."""
+    allow = tmp_path / "allowlist.json"
+    entry = {
+        "id": "stub-model",
+        "price_in": 1.0,
+        "price_out": 1.0,
+        "premium": 0.0,
+        "eval_status": "pass",
+        "eval_row": "no-such-row.json",
+    }
+    allow.write_text(json.dumps({"models": [entry]}))
+    assert load_allowlist(allow) == {}
+    with pytest.raises(GateRefused):
+        gate(GatedStub(), load_allowlist(allow), fake_type=FakeAdapter, ai_home=tmp_path)
+
+
+def test_an_adapter_claiming_the_fake_id_but_not_the_fake_type_raises(tmp_path):
+    """The id `fake` is not a passport: only the exact fake type passes unwrapped."""
+
+    class Impostor:
+        id = "fake"
+        label = "impostor"
+        eval_status = "pass"
+        cost = ""
+        serial = True
+
+        def complete(self, system, history, tools, max_output_tokens):
+            raise AssertionError("no model call in a gate test")
+
+    with pytest.raises(GateRefused):
+        gate(Impostor(), {}, fake_type=FakeAdapter, ai_home=tmp_path)
+
+
+def test_a_subclass_of_the_fake_raises(tmp_path):
+    """A subclass of FakeAdapter is not the fake type: exact type only (ADR 0039 D8)."""
+
+    class SubFake(FakeAdapter):
+        pass
+
+    with pytest.raises(GateRefused):
+        gate(SubFake(), {}, fake_type=FakeAdapter, ai_home=tmp_path)
+
+
+def test_allowlist_json_is_the_only_allow_file_in_the_package():
+    """The file name `allowlist.json` is the one allowed file with `allow` in its name."""
     names = sorted(
-        p.name
-        for p in INVESTIGATOR.rglob("*")
-        if p.is_file() and ("allow" in p.name.lower() or "eval" in p.name.lower())
+        p.name for p in INVESTIGATOR.rglob("*") if p.is_file() and "allow" in p.name.lower()
     )
-    assert not names, (
-        f"found {names}. Step 21.11e must replace this test with the real check: a passing eval "
-        "row must exist next to each allowlist entry (ADR 0039 D5 and D7)."
-    )
+    assert names == ["allowlist.json"], f"an allow file other than the allowlist: {names}"
 
 
 def _cells(row: str) -> list[str]:

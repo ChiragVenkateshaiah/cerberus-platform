@@ -3,12 +3,14 @@
 import fcntl
 import json
 import math
+import multiprocessing
 import os
 import stat
 import threading
 import time
 from datetime import UTC, datetime
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -181,6 +183,44 @@ def test_eight_parallel_reserves_never_pass_the_day_cap(tmp_path, monkeypatch):
         assert results.count("ok") == 6, results
         assert results.count("cap_day") == 2, results
         assert _total_usd(home_path) == Decimal("0.300000")
+
+
+def _reserve_in_child(home_path, n, barrier, results):
+    """One process: wait at the barrier, then reserve once on the shared ledger."""
+    barrier.wait()
+    try:
+        _reserve(0.05, session=f"p{n}", home_path=Path(home_path))
+        outcome = "ok"
+    except CallRefused as exc:
+        outcome = exc.reason
+    results.put(outcome)
+
+
+def test_eight_processes_reserve_in_parallel_and_never_pass_the_day_cap(tmp_path):
+    """ADR 0036 D4: parallel appends on one ledger file, from processes (not threads).
+
+    Eight processes reserve 0.05 each on one day against one console-spend.jsonl. Exactly six
+    fit under the 0.30 day cap, the other two refuse with cap_day, and every row parses. The
+    ledger file is the console's own; the eval sweep's lock is checked in the eval tests above.
+    """
+    ctx = multiprocessing.get_context("spawn")
+    home_path = tmp_path / "ai"
+    barrier = ctx.Barrier(8)
+    results = ctx.Queue()
+    procs = [
+        ctx.Process(target=_reserve_in_child, args=(str(home_path), n, barrier, results))
+        for n in range(8)
+    ]
+    for proc in procs:
+        proc.start()
+    outcomes = [results.get(timeout=120) for _ in range(8)]
+    for proc in procs:
+        proc.join(timeout=120)
+    assert all(proc.exitcode == 0 for proc in procs)
+    assert outcomes.count("ok") == 6, outcomes
+    assert outcomes.count("cap_day") == 2, outcomes
+    assert _total_usd(home_path) == Decimal("0.300000")
+    assert len(_rows(home_path)) == 6
 
 
 def test_a_settle_never_creates_a_missing_ledger(home):
