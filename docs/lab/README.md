@@ -8,11 +8,12 @@ This folder holds the planning cards for the Incident Replay Lab described in
 source pass. It is documentation only. There is no code, no cluster, no model call and
 no result in this folder.
 
-Employment-agreement check: pending, to be recorded by the owner.
+Employment-agreement check: done 2026-12-25.
 
 Order note: ADR 0036 and ADR 0031 D3 place the employment-agreement check before step 20.1
-starts. The cards in this folder were drafted before the check was recorded. Nothing is
-built on them until the owner records the check. The owner records only "done <date>" here.
+starts. The cards in this folder were drafted before the check was recorded. The owner recorded it
+on 2026-12-25 (his own statement). The owner records only "done <date>" here: no detail of the
+agreement belongs in this public repo.
 
 ## What is in the folder
 
@@ -77,7 +78,7 @@ this pass. Its source was not read. It stays (U) and has no card.
 
 ## Open items for the owner
 
-- Record the employment-agreement check (ADR 0031 D3). ADR 0036 and ADR 0031 D3 place it before step 20.1 starts. It is still pending.
+- The employment-agreement check (ADR 0031 D3) is recorded as done on 2026-12-25 (line 11).
 - Decide the Rogers candidate (see the candidate note).
 - Confirm that the CRTC page date for the executive summary can be left as (U), or read
   the CRTC page by hand in a browser.
