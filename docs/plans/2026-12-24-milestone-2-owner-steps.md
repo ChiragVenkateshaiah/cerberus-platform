@@ -34,6 +34,9 @@ Do the steps in this order. Stop at any step that does not match what this pack 
 
 ### Step 1. Record G1 (employment-agreement check)
 
+**Done 2026-12-25.** The owner stated "Employment-agreement check: done 2026-12-25" and an agent recorded it (PR #472). The text below is kept for the record.
+
+
 1. Open `docs/lab/README.md`.
 2. Go to line 11. The current text is:
 

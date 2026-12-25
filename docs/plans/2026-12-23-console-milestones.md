@@ -68,9 +68,9 @@ Canadian-only inference.
 
 | Gate | Status | Next owner step |
 |---|---|---|
-| The employment-agreement check is recorded (before 20.2) | not done (owner) | Step 1 of [the owner pack](2026-12-24-milestone-2-owner-steps.md): edit line 11 of `docs/lab/README.md` to "done <date>" in a one-line PR |
-| `cerberus_core` 20.2 merged (Opus security pass) | not started | After the employment check is on `main`, the agent builds; the owner reads the Sonnet security review (Opus only if the owner chooses). No owner step before that |
-| The role PR is applied (by the owner; agents run plan only) | not started | Steps 3, 4 and 6 of the owner pack: read the profile id and Regions, clear the CI apply, then plan, merge and apply. Hold: the gate order is open (owner pack, risk 2) |
+| The employment-agreement check is recorded (before 20.2) | done 2026-12-25 (owner statement; `docs/lab/README.md`) | None. Done. 20.2 may start (build plans: [the build plans](2026-12-24-milestone-2-build-plans.md)) |
+| `cerberus_core` 20.2 merged (Opus security pass) | not started | The employment check is on `main`: the agent builds 20.2a and 20.2b; the owner reads the Sonnet security review (Opus only if the owner chooses). No owner step before that |
+| The role PR is applied (by the owner; agents run plan only) | not started | Steps 3, 4 and 6 of the owner pack: read the profile id and Regions, clear the CI apply, then plan, merge and apply. ADR 0041 D6 option B lifts gate 1 for the role PR: confirm it still holds (owner pack, risk 2) |
 | A dated money OK from the owner (budget: $20 a month and $0 idle, ADR 0037) | not given | Step 5 of the owner pack: write the dated money OK in `docs/adr-status.md` under the December exception |
 | E1 live run and a merged E1 report (18.9 and 18.10) | not started: 18.5 to 18.8 are open | Step 2 (freeze option A or B), then steps 7 to 9 of the owner pack: smoke call, dev run, freeze, sealed run, live run, teardown |
 | The ADR 0039 D7 eval for the model (21.11f; includes the E1 report) | waiting | Step 10 of the owner pack, after the gates above; the command is not in the Makefile yet |
@@ -104,3 +104,4 @@ Canadian-only inference.
 | 2026-12-23 | Demo script (`docs/guides/demo-script.md`) and recording plan (`docs/guides/demo-recording-plan.md`) written. Not rehearsed or recorded yet, so their rows stay unticked until the owner rehearses and records. |
 | 2026-12-24 | M1 verification run: web 15 pass 1 not possible, terminal 22 of 22 pass; demo script corrected; bugs B1 to B9 listed in `docs/guides/m1-verification.md` (B1, B2 in the terminal, and B3 fixed in #467). |
 | 2026-12-24 | Milestone 2 owner pack written (docs/plans/2026-12-24-milestone-2-owner-steps.md); preparation only: Milestone 2 starts after the owner accepts Milestone 1. |
+| 2026-12-25 | The owner recorded the employment-agreement check as done (gate 2). 20.2 `cerberus_core` may start; build plans are in `docs/plans/2026-12-24-milestone-2-build-plans.md`. |
