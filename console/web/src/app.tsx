@@ -84,8 +84,8 @@ export function ChatView(props: { chat: ChatState }) {
   // True while any layer is open. The composer is then read-only, so typing and paste do not reach it.
   const layerOpen = () => confirm() !== null || props.chat.closing() !== null || sessionsOpen() || view() !== null || run() !== null || compare() !== null || findings() !== null || policy() !== null || importOpen() || paletteOpen();
   const modelId = () => chosen() ?? modelOf(state)?.id ?? null;
-  // The footer shows the last refusal or the last note. A note (code "note") is shown without an error label (B2).
-  const notice = () => state.errors.filter((e) => e.code === "command" || e.code === "note").at(-1)?.text ?? "";
+  // The footer shows the last refusal or the last note. A note (code "ui-note") is shown without an error label (B2).
+  const notice = () => state.errors.filter((e) => e.code === "command" || e.code === "ui-note").at(-1)?.text ?? "";
   const confirmHeading = () => {
     const c = confirm();
     return c?.kind === "live" ? liveReadPolicy(c.command).title : c?.kind === "delete" ? DELETE_TITLE : "";

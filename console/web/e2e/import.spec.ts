@@ -35,11 +35,13 @@ async function pick(page: Page, text: string): Promise<void> {
   await picker(page).setInputFiles({ name: FILE_NAME, mimeType: "text/plain", buffer: Buffer.from(text, "utf8") });
 }
 
-/** Counts the /api/ requests the page makes while a file is picked and shown. The file must stay in the page. */
+/** Counts EVERY request the page makes while a file is picked and shown (data: and blob: URLs are not network). */
 function apiRequests(page: Page): string[] {
   const seen: string[] = [];
   page.on("request", (request) => {
-    if (new URL(request.url()).pathname.startsWith("/api/")) seen.push(request.url());
+    const url = request.url();
+    if (url.startsWith("data:") || url.startsWith("blob:")) return;
+    seen.push(url);
   });
   return seen;
 }

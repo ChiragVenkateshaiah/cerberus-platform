@@ -152,7 +152,7 @@ export function createCommands(deps: CommandDeps) {
 
   /** Show a fixed text in the footer that is not an error (a success or a plain note). It has no "error:" label (B2). */
   function note(text: string): void {
-    store().dispatch({ type: "api/error", code: "note", text });
+    store().dispatch({ type: "api/error", code: "ui-note", text });
   }
 
   function failed(error: unknown): void {

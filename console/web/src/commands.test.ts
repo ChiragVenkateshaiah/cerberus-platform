@@ -726,7 +726,7 @@ test("retry from the history tail shows the stored-text notice before it sends",
 test("a success note has the note code and a refusal keeps the command code", () => {
   const { store, commands } = setup(fakeApi({}));
   commands.note("Export started: a.txt");
-  expect(store.state.errors.at(-1)).toMatchObject({ code: "note", text: "Export started: a.txt" });
+  expect(store.state.errors.at(-1)).toMatchObject({ code: "ui-note", text: "Export started: a.txt" });
   commands.notice("No such model.");
   expect(store.state.errors.at(-1)).toMatchObject({ code: "command", text: "No such model." });
 });
@@ -734,7 +734,7 @@ test("a success note has the note code and a refusal keeps the command code", ()
 test("the stored-text notice of a retry is a note, not an error", async () => {
   const chat = openChat([{ kind: "user", turn: 1, text: "short" }]);
   await chat.commands.retryLast();
-  expect(chat.store.state.errors.find((e) => e.text === SENT_STORED_TEXT)?.code).toBe("note");
+  expect(chat.store.state.errors.find((e) => e.text === SENT_STORED_TEXT)?.code).toBe("ui-note");
 });
 
 test("retry reads the history tail of an opened session, and never sends a cut text", async () => {

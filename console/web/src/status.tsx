@@ -23,8 +23,8 @@ export function StatusBar(props: { state: ConsoleState }) {
   const label = () => modelOf(s())?.label ?? s().session.model ?? "none";
   const evalStatus = () => modelOf(s())?.eval_status ?? "-";
   const lastError = () => s().errors.at(-1)?.text ?? "none";
-  // A note (code "note") is not an error, so it has the "note:" label, not "error:" (B2). The terminal does the same.
-  const lastIsNote = () => s().errors.at(-1)?.code === "note";
+  // A note (code "ui-note") is not an error, so it has the "note:" label, not "error:" (B2). The terminal does the same.
+  const lastIsNote = () => s().errors.at(-1)?.code === "ui-note";
   // Before the first turn no token count exists, so the meter says so instead of "- of - tokens" (B9).
   const tokenText = () =>
     s().session.turn === 0 ? "context: no turn yet" : tokenMeterText(s().context.lastInputTokens, s().context.limitTokens);
