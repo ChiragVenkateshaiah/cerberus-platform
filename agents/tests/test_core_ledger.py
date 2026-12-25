@@ -203,11 +203,12 @@ def test_a_header_only_file_is_an_empty_valid_ledger(home):
     assert _total_usd(home) == Decimal("0.010000")
 
 
-def _ledger_file(home, text, mode=0o600):
+def _ledger_file(home, text, mode="600"):
+    """Write a ledger file with an octal mode given as text (a wrong mode on purpose)."""
     home.mkdir(mode=0o700, exist_ok=True)
     path = home / ledger.LEDGER_NAME
     path.write_text(text, encoding="utf-8")
-    os.chmod(path, mode)
+    os.chmod(path, int(mode, 8))
     return path
 
 
@@ -232,7 +233,7 @@ def test_a_bad_ledger_file_refuses_the_call(home, text):
 
 def test_a_file_with_the_wrong_mode_refuses(home):
     """A ledger that is not mode 0600 refuses the call."""
-    _ledger_file(home, json.dumps(ledger.HEADER) + "\n", mode=0o644)
+    _ledger_file(home, json.dumps(ledger.HEADER) + "\n", mode="644")
     with pytest.raises(CallRefused) as caught:
         _reserve(0.01, home_path=home)
     assert caught.value.reason == "ledger_error"
