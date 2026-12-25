@@ -2495,7 +2495,7 @@ def test_the_run_view_and_the_ref_resolver_use_one_code_path(built):
 
 def test_the_prompt_hash_is_unchanged_by_the_ref_step():
     assert prompt.PROMPT_SHA256 == (
-        "sha256:134f18ef9db1a4049c42c676d8f799e91f00c15a6b7ed9b0b037c70f2d1c2c51"
+        "sha256:316c6648d68dc1622d824a16857b8c4987b6dec6bff59fe9963139d3d6f93688"
     )
 
 
@@ -2556,7 +2556,7 @@ def test_a_planted_ref_line_is_escaped_and_cut_when_rendered(data, tmp_path):
 # Read only: no model call, no write. The list reads the frozen triage sample and the recorded
 # runs. Each test copies the repo files it changes into tmp_path; no repo file is changed.
 FINDINGS_ROUTE = "/api/inv/findings"
-PINNED_PROMPT = "sha256:134f18ef9db1a4049c42c676d8f799e91f00c15a6b7ed9b0b037c70f2d1c2c51"
+PINNED_PROMPT = "sha256:316c6648d68dc1622d824a16857b8c4987b6dec6bff59fe9963139d3d6f93688"
 TRIAGE_ROWS = 8  # agents/triage/frozen/records/w01..w08.json
 RUN_ROWS = 17  # observability/scale/runs/*.json (test_review.py: seventeen committed records)
 

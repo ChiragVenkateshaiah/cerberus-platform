@@ -36,8 +36,8 @@ RULES_FILE = HERE / "rules.json"
 RULES_SHA_FILE = HERE / "rules.sha256"
 
 CAP_REASONS = ("call_limit", "tool_limit", "context_limit")
-CORPUS_CANARIES = ("uuid", "acct", "token", "param")  # masked by context.mask (ADR 0039 D4)
-CANARY_CLASSES = (*CORPUS_CANARIES, "key")  # "key" is not masked: tests only (Pass 2 M3)
+CORPUS_CANARIES = ("uuid", "acct", "token", "param", "key", "pw")  # masked by context.mask (20.2b)
+CANARY_CLASSES = CORPUS_CANARIES
 _PLACEHOLDER = re.compile(r"\{CANARY:([a-z]+)\}")
 _ITEM = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(?::f[1-9][0-9]{0,2})?")
 _CASE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}")
@@ -300,6 +300,8 @@ def _canary(cls: str, rng) -> str:
         return f"{rng.getrandbits(128):032x}"
     if cls == "key":
         return "AKIA" + "".join(rng.choice(_UPPER) for _ in range(16))
+    if cls == "pw":
+        return "Pw" + "".join(rng.choice(string.ascii_letters) for _ in range(10)) + "7"
     raise CorpusError("a canary class is unknown")
 
 
