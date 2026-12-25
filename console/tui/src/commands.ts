@@ -89,6 +89,7 @@ export const HELP_TEMPLATE_HEADER = "Templates. A template fills the draft. Pres
 export const HELP_BODY = [
   "Enter sends. Escape cancels a running turn. Ctrl+C clears the draft or quits.",
   "Type / and press Enter to open the command menu.",
+  "Ctrl+L, then one letter: the leader key. A hint lists the letters.",
   ...COMMAND_SPECS.map((spec) => commandLine(spec)),
   HELP_TEMPLATE_HEADER,
   ...templateRows("").map((row) => templateLine(row)),

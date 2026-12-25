@@ -570,6 +570,7 @@ test("a stdin read that never ends is cut by --timeout: exit 5, no request", asy
 test("the timeout text uses the singular only for 1 second", () => {
   expect(timeoutText(1)).toBe("The turn did not finish within 1 second.");
   expect(timeoutText(2)).toBe("The turn did not finish within 2 seconds.");
+  expect(timeoutText(30)).toBe("The turn did not finish within 30 seconds.");
   expect(timeoutText(600)).toBe("The turn did not finish within 600 seconds.");
 });
 
