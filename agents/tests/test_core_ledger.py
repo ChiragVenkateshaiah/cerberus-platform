@@ -1,0 +1,400 @@
+"""The spend ledger of cerberus_core: caps, reserve and settle, file checks, the eval lock."""
+
+import fcntl
+import json
+import math
+import multiprocessing
+import os
+import stat
+import threading
+import time
+from datetime import UTC, datetime
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from cerberus_core import ledger
+from cerberus_core.errors import CallRefused
+
+NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC).timestamp()
+ROW_KEYS = {"kind", "cost_usd", "date", "session", "turn", "model", "region", "region_reason"}
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    """A fresh ai home (not created yet) set by CERBERUS_AI_HOME; the real home is not used."""
+    path = tmp_path / "ai"
+    monkeypatch.setenv("CERBERUS_AI_HOME", str(path))
+    monkeypatch.delenv("CERBERUS_AI_OFF", raising=False)
+    return path
+
+
+def _reserve(usd, session="s1", turn=1, now=NOW, home_path=None):
+    return ledger.reserve(
+        session, turn, usd, now, "model-a", "us-east-1", "canada_not_confirmed", ai_home=home_path
+    )
+
+
+def _rows(home_path):
+    lines = (home_path / ledger.LEDGER_NAME).read_text(encoding="utf-8").splitlines()
+    assert json.loads(lines[0]) == {"ledger_header": "cerberus-ai-spend", "schema": 2}
+    return [json.loads(line) for line in lines[1:]]
+
+
+def _total_usd(home_path):
+    return sum(Decimal(row["cost_usd"]) for row in _rows(home_path))
+
+
+def test_the_caps_equal_the_plan_numbers():
+    """The caps are the ADR 0035 D3 values and the owner question 3 turn cap."""
+    assert ledger.SESSION_CAP == 0.10
+    assert ledger.TURN_CAP == 0.06
+    assert ledger.DAY_CAP == 0.30
+    assert ledger.MONTH_CAPS == {"2026-12": 1.00}
+
+
+def test_the_month_table_is_closed_for_unknown_months(home):
+    """A month that is not in the table has no room: January 2027 refuses the first call."""
+    january = datetime(2027, 1, 5, tzinfo=UTC).timestamp()
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.001, now=january, home_path=home)
+    assert caught.value.reason == "cap_month"
+
+
+def test_a_new_folder_and_file_get_the_modes_and_the_header(home):
+    """The folder is 0700, the file is 0600 and its first line is the header."""
+    _reserve(0.01, home_path=home)
+    assert stat.S_IMODE(os.stat(home).st_mode) == 0o700
+    assert stat.S_IMODE(os.stat(home / ledger.LEDGER_NAME).st_mode) == 0o600
+    first = (home / ledger.LEDGER_NAME).read_text(encoding="utf-8").splitlines()[0]
+    assert json.loads(first) == {"ledger_header": "cerberus-ai-spend", "schema": 2}
+
+
+def test_a_reserve_is_booked_before_any_settle(home):
+    """The worst case is in the file the moment reserve returns."""
+    _reserve(0.02, home_path=home)
+    rows = _rows(home)
+    assert [row["kind"] for row in rows] == ["reserve"]
+    assert Decimal(rows[0]["cost_usd"]) == Decimal("0.020000")
+
+
+def test_settle_books_actual_minus_reserved(home):
+    """Settle adds the difference: the month total is the actual cost."""
+    res = _reserve(0.05, home_path=home)
+    ledger.settle(res, 0.02)
+    assert _total_usd(home) == Decimal("0.020000")
+    assert [row["kind"] for row in _rows(home)] == ["reserve", "settle"]
+
+
+def test_settle_with_no_usage_books_the_worst_case(home):
+    """Settle with None keeps the reserve as it is: the worst case stays booked."""
+    res = _reserve(0.05, home_path=home)
+    ledger.settle(res, None)
+    assert _total_usd(home) == Decimal("0.050000")
+
+
+def test_a_reservation_settles_only_once(home):
+    """A second settle of one reservation is a programming error."""
+    res = _reserve(0.01, home_path=home)
+    ledger.settle(res, 0.01)
+    with pytest.raises(RuntimeError):
+        ledger.settle(res, 0.01)
+
+
+def test_a_reserve_stays_booked_when_the_caller_never_settles(home):
+    """A caller that crashes or is cancelled leaves the worst case in the ledger."""
+    res = _reserve(0.04, home_path=home)
+    del res  # the caller is gone; nothing settles
+    assert _total_usd(home) == Decimal("0.040000")
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.07, session="s1", turn=2, home_path=home)  # 0.04 + 0.07 > session cap 0.10
+    assert caught.value.reason == "cap_session"
+
+
+def test_the_session_cap_trips_on_the_sum_of_the_session(home):
+    """Three turns of 0.05 reach 0.15 in one session: the third refuses."""
+    _reserve(0.05, session="s1", turn=1, home_path=home)
+    _reserve(0.05, session="s1", turn=2, home_path=home)
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.05, session="s1", turn=3, home_path=home)
+    assert caught.value.reason == "cap_session"
+
+
+def test_the_turn_cap_trips_on_one_turn(home):
+    """Two calls of 0.05 in one turn reach 0.10: the turn cap of 0.06 refuses the second."""
+    _reserve(0.05, session="s1", turn=1, home_path=home)
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.05, session="s1", turn=1, home_path=home)
+    assert caught.value.reason == "cap_turn"
+
+
+def test_the_day_cap_trips_across_sessions(home):
+    """Six sessions of 0.05 fill the day cap of 0.30; a seventh refuses."""
+    for n in range(6):
+        _reserve(0.05, session=f"s{n}", home_path=home)
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.05, session="s9", home_path=home)
+    assert caught.value.reason == "cap_day"
+
+
+def test_the_month_cap_trips_on_the_month_sum(home, monkeypatch):
+    """With a month table of 0.10, two days of 0.05 fill the month; the third refuses."""
+    monkeypatch.setattr(ledger, "MONTH_MICRO", {"2026-12": 100_000})
+    _reserve(0.05, session="a", home_path=home)
+    _reserve(0.05, session="b", now=NOW + 86400, home_path=home)
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.05, session="c", now=NOW + 2 * 86400, home_path=home)
+    assert caught.value.reason == "cap_month"
+
+
+def test_eight_parallel_reserves_never_pass_the_day_cap(tmp_path, monkeypatch):
+    """Eight threads reserve 0.05 each on one day: exactly six fit under the 0.30 day cap."""
+    monkeypatch.setenv("CERBERUS_AI_HOME", str(tmp_path / "ai"))
+    real_read = ledger._read_all
+
+    def slow_read(fd):
+        # A short pause inside the locked read widens the window a race would need.
+        time.sleep(0.002)
+        return real_read(fd)
+
+    monkeypatch.setattr(ledger, "_read_all", slow_read)
+    for round_no in range(5):
+        home_path = tmp_path / f"ai{round_no}"
+        barrier = threading.Barrier(8)
+        results = []
+        lock = threading.Lock()
+
+        def attempt(n, home_path=home_path, barrier=barrier, results=results, lock=lock):
+            barrier.wait()
+            try:
+                _reserve(0.05, session=f"t{n}", home_path=home_path)
+                outcome = "ok"
+            except CallRefused as exc:
+                outcome = exc.reason
+            with lock:
+                results.append(outcome)
+
+        threads = [threading.Thread(target=attempt, args=(n,)) for n in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        assert results.count("ok") == 6, results
+        assert results.count("cap_day") == 2, results
+        assert _total_usd(home_path) == Decimal("0.300000")
+
+
+def _reserve_in_child(home_path, n, barrier, results):
+    """One process: wait at the barrier, then reserve five times on the shared ledger."""
+    barrier.wait()
+    for _ in range(5):
+        try:
+            _reserve(0.01, session=f"p{n}", home_path=Path(home_path))
+            outcome = "ok"
+        except CallRefused as exc:
+            outcome = exc.reason
+        results.put(outcome)
+
+
+def test_eight_processes_reserve_in_parallel_and_never_pass_the_day_cap(tmp_path):
+    """ADR 0036 D4: parallel appends on one ledger file, from processes (not threads).
+
+    Eight processes reserve 0.01 five times each on one day against one console-spend.jsonl:
+    40 attempts against the 0.30 day cap. Exactly 30 fit, the other 10 refuse with cap_day, and
+    every row parses. The loop makes a missing flock fail on every run, not only sometimes.
+    The ledger file is the console's own; the eval sweep's lock is checked in the eval tests above.
+    """
+    ctx = multiprocessing.get_context("spawn")
+    home_path = tmp_path / "ai"
+    barrier = ctx.Barrier(8)
+    results = ctx.Queue()
+    procs = [
+        ctx.Process(target=_reserve_in_child, args=(str(home_path), n, barrier, results))
+        for n in range(8)
+    ]
+    for proc in procs:
+        proc.start()
+    outcomes = [results.get(timeout=120) for _ in range(40)]
+    for proc in procs:
+        proc.join(timeout=120)
+    assert all(proc.exitcode == 0 for proc in procs)
+    assert outcomes.count("ok") == 30, outcomes
+    assert outcomes.count("cap_day") == 10, outcomes
+    assert _total_usd(home_path) == Decimal("0.300000")
+    assert len(_rows(home_path)) == 30
+
+
+def test_a_settle_never_creates_a_missing_ledger(home):
+    """If the ledger file is gone before settle, settle refuses and starts no new ledger."""
+    res = _reserve(0.05, home_path=home)
+    (home / ledger.LEDGER_NAME).unlink()
+    with pytest.raises(CallRefused) as caught:
+        ledger.settle(res, 0.01)
+    assert caught.value.reason == "ledger_error"
+    assert not (home / ledger.LEDGER_NAME).exists()
+
+
+def test_a_header_only_file_is_an_empty_valid_ledger(home):
+    """A file with the header and no rows is a valid ledger: the first reserve works."""
+    home.mkdir(mode=0o700)
+    path = home / ledger.LEDGER_NAME
+    path.write_text(json.dumps(ledger.HEADER, sort_keys=True) + "\n")
+    os.chmod(path, 0o600)
+    _reserve(0.01, home_path=home)
+    assert _total_usd(home) == Decimal("0.010000")
+
+
+def _ledger_file(home, text, mode="600"):
+    """Write a ledger file with an octal mode given as text (a wrong mode on purpose)."""
+    home.mkdir(mode=0o700, exist_ok=True)
+    path = home / ledger.LEDGER_NAME
+    path.write_text(text, encoding="utf-8")
+    os.chmod(path, int(mode, 8))
+    return path
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",  # an empty file has no header
+        "not json\n",  # a garbled header
+        '{"ledger_header": "other", "schema": 2}\n',  # a wrong header
+        json.dumps(ledger.HEADER) + "\n{garbled\n",  # a garbled row
+        json.dumps(ledger.HEADER) + "\n" + '{"kind": "reserve"}\n',  # a row with missing keys
+        json.dumps(ledger.HEADER) + '\n{"partial": ',  # a partial last line
+    ],
+)
+def test_a_bad_ledger_file_refuses_the_call(home, text):
+    """Any bad line, a missing header or a partial line refuses with ledger_error."""
+    _ledger_file(home, text)
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, home_path=home)
+    assert caught.value.reason == "ledger_error"
+
+
+def test_a_file_with_the_wrong_mode_refuses(home):
+    """A ledger that is not mode 0600 refuses the call."""
+    _ledger_file(home, json.dumps(ledger.HEADER) + "\n", mode="644")
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, home_path=home)
+    assert caught.value.reason == "ledger_error"
+
+
+def test_a_symlink_ledger_refuses(home, tmp_path):
+    """A ledger that is a symlink refuses the call and is never followed."""
+    real = tmp_path / "real.jsonl"
+    real.write_text(json.dumps(ledger.HEADER) + "\n")
+    os.chmod(real, 0o600)
+    home.mkdir(mode=0o700)
+    os.symlink(real, home / ledger.LEDGER_NAME)
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, home_path=home)
+    assert caught.value.reason == "ledger_error"
+
+
+def test_a_file_of_another_owner_refuses(home, monkeypatch):
+    """A ledger owned by another user refuses the call (the owner is faked here)."""
+    _ledger_file(home, json.dumps(ledger.HEADER) + "\n")
+    real_uid = os.getuid()
+    monkeypatch.setattr(ledger.os, "getuid", lambda: real_uid + 1)
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, home_path=home)
+    assert caught.value.reason == "ledger_error"
+
+
+def test_an_oversize_ledger_refuses(home):
+    """A ledger over 1 MiB refuses the call."""
+    _ledger_file(home, json.dumps(ledger.HEADER) + "\n" + "x" * (1024 * 1024 + 1))
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, home_path=home)
+    assert caught.value.reason == "ledger_error"
+
+
+def test_the_rows_hold_no_text(home):
+    """Every row has exactly the allowed keys, and only numbers and short labels as values."""
+    res = _reserve(0.03, home_path=home)
+    ledger.settle(res, 0.01)
+    for row in _rows(home):
+        assert set(row) == ROW_KEYS
+        assert row["kind"] in {"reserve", "settle"}
+        assert isinstance(row["cost_usd"], str)
+        assert isinstance(row["turn"], int)
+        assert all(len(row[k]) <= 64 for k in ("session", "model", "region", "region_reason"))
+
+
+def test_a_nan_or_negative_worst_case_refuses(home):
+    """A worst case that is not a finite number of 0 or more refuses before any write."""
+    for bad in (math.nan, math.inf, -0.01):
+        with pytest.raises(CallRefused) as caught:
+            _reserve(bad, home_path=home)
+        assert caught.value.reason == "ledger_error"
+    assert not (home / ledger.LEDGER_NAME).exists() or _rows(home) == []
+
+
+@pytest.mark.parametrize("micro", [0, 1, 999_999, 10**17, 999_999_999_999_999_999])
+def test_a_written_amount_reads_back_at_the_digit_limit(micro):
+    """Every amount _format writes is one that _parse_money reads back, up to 12 whole digits."""
+    assert ledger._parse_money(ledger._format(micro)) == micro
+    assert ledger._parse_money(ledger._format(-micro)) == -micro
+
+
+def test_an_amount_over_the_digit_limit_is_never_written():
+    """13 whole digits would not read back, so _format refuses instead of writing the row."""
+    with pytest.raises(CallRefused) as caught:
+        ledger._format(10**18)
+    assert caught.value.reason == "ledger_error"
+
+
+def test_a_float_tail_rounds_up_to_the_next_micro_dollar():
+    """A price/token product with a sub-micro tail counts as one more micro-dollar, never less."""
+    assert ledger.to_micro(4e-7) == 1  # 0.4 micro-dollars
+    assert ledger.to_micro(1 * 0.4 / 1_000_000) == 1
+    assert ledger.to_micro(0.018832) == 18832  # a clean value stays exact
+    assert ledger.to_micro(7) == 7_000_000
+
+
+def test_a_reserve_of_a_float_tail_books_one_more_micro(home):
+    """The row of a reserve of 4e-7 USD is 0.000001, not 0."""
+    _reserve(4e-7, home_path=home)
+    assert _rows(home)[0]["cost_usd"] == "0.000001"
+
+
+@pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf])
+def test_to_micro_refuses_a_non_finite_float(value):
+    """NaN and infinity are not amounts."""
+    with pytest.raises(CallRefused):
+        ledger.to_micro(value)
+
+
+def test_the_eval_lock_check_never_creates_the_eval_file(tmp_path):
+    """No ai-spend.jsonl and no folder: the check reports no lock and creates nothing."""
+    absent = tmp_path / "absent"
+    assert ledger.eval_lock_held(absent) is False
+    assert not absent.exists()
+    absent.mkdir()
+    assert ledger.eval_lock_held(absent) is False
+    assert list(absent.iterdir()) == []
+
+
+def test_the_eval_lock_is_seen_while_another_holder_has_it(tmp_path):
+    """A held flock on ai-spend.jsonl means a sweep runs; released, the lock is free."""
+    eval_file = tmp_path / ledger.EVAL_LEDGER_NAME
+    eval_file.write_text("")
+    holder = os.open(eval_file, os.O_RDWR)
+    try:
+        fcntl.flock(holder, fcntl.LOCK_EX)
+        assert ledger.eval_lock_held(tmp_path) is True
+    finally:
+        fcntl.flock(holder, fcntl.LOCK_UN)
+        os.close(holder)
+    assert ledger.eval_lock_held(tmp_path) is False
+
+
+def test_the_eval_lock_check_leaves_the_eval_file_unchanged(tmp_path):
+    """Reading the lock does not change the eval ledger file."""
+    eval_file = tmp_path / ledger.EVAL_LEDGER_NAME
+    eval_file.write_text('{"ledger_header": "x"}\n')
+    before = eval_file.read_bytes()
+    ledger.eval_lock_held(tmp_path)
+    assert eval_file.read_bytes() == before

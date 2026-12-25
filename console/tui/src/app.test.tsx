@@ -70,6 +70,17 @@ test("Enter sends the typed text and clears the draft", async () => {
   }
 });
 
+test("before the first turn the context line says no turn yet, not the empty meter (B9)", async () => {
+  const { setup } = await mount(200, 40);
+  try {
+    const frame = await frameOf(setup);
+    expect(frame).toContain("context: no turn yet");
+    expect(frame).not.toContain("- of - tokens (estimate)");
+  } finally {
+    await setup.dispose();
+  }
+});
+
 test("the status line shows the token, call and cost meters, and a compaction line", async () => {
   const { setup, store } = await mount(200, 40);
   const sid = "b".repeat(32);

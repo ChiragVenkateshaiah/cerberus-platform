@@ -24,6 +24,7 @@ import {
 } from "./commands";
 import { CommandPalette } from "./palette";
 import { FindingsPanel } from "./findings-panel";
+import { ImportPanel } from "./import-panel";
 import { PolicyPanel } from "./policy-panel";
 import { createPolicyRead, type PolicyShown } from "./policy-logic";
 import { applyMark, createFindingsRead, type FindingsShown } from "./findings-logic";
@@ -74,14 +75,17 @@ export function ChatView(props: { chat: ChatState }) {
   // The id of the sessions load in progress. Only the newest load may open the panel.
   let sessionsRequest = 0;
   const [paletteOpen, setPaletteOpen] = createSignal(false);
+  // The import dialog (card 21.20r, web side): a file the user picks, read in this page. Nothing is sent.
+  const [importOpen, setImportOpen] = createSignal(false);
   // The control that had the focus when the palette opened. Focus goes back there when no other layer opens.
   let paletteOpener: HTMLElement | null = null;
   let composer: ComposerHandle | undefined;
 
   // True while any layer is open. The composer is then read-only, so typing and paste do not reach it.
-  const layerOpen = () => confirm() !== null || props.chat.closing() !== null || sessionsOpen() || view() !== null || run() !== null || compare() !== null || findings() !== null || policy() !== null || paletteOpen();
+  const layerOpen = () => confirm() !== null || props.chat.closing() !== null || sessionsOpen() || view() !== null || run() !== null || compare() !== null || findings() !== null || policy() !== null || importOpen() || paletteOpen();
   const modelId = () => chosen() ?? modelOf(state)?.id ?? null;
-  const notice = () => state.errors.filter((e) => e.code === "command").at(-1)?.text ?? "";
+  // The footer shows the last refusal or the last note. A note (code "ui-note") is shown without an error label (B2).
+  const notice = () => state.errors.filter((e) => e.code === "command" || e.code === "ui-note").at(-1)?.text ?? "";
   const confirmHeading = () => {
     const c = confirm();
     return c?.kind === "live" ? liveReadPolicy(c.command).title : c?.kind === "delete" ? DELETE_TITLE : "";
@@ -103,7 +107,7 @@ export function ChatView(props: { chat: ChatState }) {
   // Export builds the text, then starts one download of it. The notice names the file, never the content.
   async function exportSession(): Promise<void> {
     const out = await commands.exportSession();
-    if (out !== null && download(out.name, out.text)) commands.notice(`Export started: ${out.name}`);
+    if (out !== null && download(out.name, out.text)) commands.note(`Export started: ${out.name}`);
   }
 
   function onConfirm(): void {
@@ -164,6 +168,11 @@ export function ChatView(props: { chat: ChatState }) {
   // /policy (card 21.20s, PR 2): the dialog opens at once, loading. It opens only when no other layer is open.
   function showPolicy(): void {
     if (!layerOpen()) policyRead.open();
+  }
+
+  // /import (card 21.20r, web side): the dialog opens with nothing picked. It opens only when no other layer is open.
+  function showImport(): void {
+    if (!layerOpen()) setImportOpen(true);
   }
 
   // A session that is open in a tab selects that tab and is not loaded again (card 21.20k).
@@ -246,6 +255,8 @@ export function ChatView(props: { chat: ChatState }) {
       openCompare: (arg) => void openCompare(arg),
       openFindings: () => showFindings(),
       openPolicy: () => showPolicy(),
+      openImport: () => showImport(),
+      note: (text) => commands.note(text),
       setTheme: (name) => setTheme(name),
       tab: (arg) => runTabCommand(props.chat, arg),
       openTabs: () => focusShownTab(),
@@ -408,6 +419,7 @@ export function ChatView(props: { chat: ChatState }) {
         onReread={() => findingsRead.open()}
       />
       <PolicyPanel shown={policy()} onClose={() => policyRead.close()} />
+      <ImportPanel open={importOpen()} onClose={() => setImportOpen(false)} />
       <CommandPalette open={paletteOpen()} onRun={onPaletteRun} onClose={closePalette} />
     </div>
   );

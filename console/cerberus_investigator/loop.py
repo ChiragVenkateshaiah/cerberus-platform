@@ -13,10 +13,12 @@ import logging
 import string
 
 from cerberus_agents.tools import build_registry
+from cerberus_core.errors import CallRefused
+from cerberus_core.gate import GatedAdapter
 
 from cerberus_console import sanitize
 from cerberus_investigator import context
-from cerberus_investigator.adapter import ModelTurn
+from cerberus_investigator.adapter import FakeAdapter, ModelTurn
 from cerberus_investigator.prompt import PROMPT
 
 log = logging.getLogger(__name__)
@@ -38,6 +40,14 @@ FAILURES = {
     "context_limit": "The context is too large for one model call. Start a new session.",
     "cancelled": "The turn was cancelled.",
     "internal": "The turn failed.",
+    # The refusals of the spend gate (cerberus_core, step 20.2b). Fixed texts; no cost or prompt.
+    "ai_off": "AI calls are switched off.",
+    "eval_running": "An evaluation is running. Try again later.",
+    "cap_session": "The session spend limit is reached.",
+    "cap_turn": "The turn spend limit is reached.",
+    "cap_day": "The daily spend limit is reached.",
+    "cap_month": "The monthly spend limit is reached.",
+    "ledger_error": "The spend ledger cannot be used. AI calls are stopped.",
 }
 
 
@@ -114,6 +124,11 @@ def _failed(reason: str) -> dict:
 
 
 def _run(store, session_id, turn, adapter, registry, emit, cancelled) -> dict:
+    # Only the gated adapter (the core gate) and the exact fake may run. Any other object gets no
+    # call: the turn fails with the fixed text before anything is written for it (ADR 0039 D8).
+    if type(adapter) is not GatedAdapter and type(adapter) is not FakeAdapter:
+        log.warning("model call refused: the adapter is not gated")
+        return _failed("model_unavailable")
     tools = registry.list_tools()
     names = {t["name"] for t in tools}
     used = calls_this_turn = 0  # every pass but the last uses a tool call, so the loop ends
@@ -162,10 +177,18 @@ def _run(store, session_id, turn, adapter, registry, emit, cancelled) -> dict:
             }
         )
         try:
-            answer = adapter.complete(PROMPT, model_input, tools, MAX_OUTPUT_TOKENS)
+            if type(adapter) is GatedAdapter:  # the fake takes no session or turn keywords
+                answer = adapter.complete(
+                    PROMPT, model_input, tools, MAX_OUTPUT_TOKENS, session=session_id, turn=turn
+                )
+            else:
+                answer = adapter.complete(PROMPT, model_input, tools, MAX_OUTPUT_TOKENS)
             if not isinstance(answer, ModelTurn):
                 raise TypeError
             requested = list(answer.tool_calls)
+        except CallRefused as exc:
+            log.warning("model call refused: %s", exc.reason)
+            return _failed(exc.reason)
         except Exception as exc:
             log.warning("model call failed: %s", type(exc).__name__)
             return _failed("model_unavailable")

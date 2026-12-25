@@ -377,7 +377,12 @@ test("hostile text in an import file reaches the import panel as printable ASCII
     await setup.mockInput.typeText(`/import ${name}`);
     setup.mockInput.pressEnter();
     await setup.renderOnce();
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // The panel opens when the file read resolves. The wait renders on each pass and stops when the text shows. A fixed
+    // 20 ms sleep was too short under load (B8). The pass limit keeps a missing panel a failure, not a hang.
+    for (let pass = 0; pass < 100 && !setup.captureCharFrame().includes("turn 1 failed: approved"); pass += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await setup.renderOnce();
+    }
     await setup.renderOnce();
 
     const texts = textNodes(setup.renderer.root).map(textOf);

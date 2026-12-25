@@ -1025,6 +1025,13 @@
               "call_limit",
               "context_limit",
               "cancelled",
+              "ai_off",
+              "eval_running",
+              "cap_session",
+              "cap_turn",
+              "cap_day",
+              "cap_month",
+              "ledger_error",
               "internal",
               "none"
             ],
@@ -1440,7 +1447,14 @@
               "call_limit",
               "context_limit",
               "cancelled",
-              "internal"
+              "internal",
+              "ai_off",
+              "eval_running",
+              "cap_session",
+              "cap_turn",
+              "cap_day",
+              "cap_month",
+              "ledger_error"
             ],
             "title": "Reason",
             "type": "string"

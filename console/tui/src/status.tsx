@@ -13,7 +13,16 @@ export const SIDE_PANEL_COLUMNS = 44;
 /** The footer shows the version from this width. Below it, the version line is dropped and nothing else (21.21 S2). */
 export const VERSION_COLUMNS = 120;
 
+/** The context text before the first turn. The token meter shows "- of -" then, so this text replaces it (B9). */
+export const NO_TURN_TEXT = "context: no turn yet";
+
+/** True before the first turn of the session, when no estimate exists yet. */
+function noTurnYet(state: ConsoleState): boolean {
+  return state.session.turn === 0 && state.context.lastInputTokens === null;
+}
+
 function tokensText(state: ConsoleState): string {
+  if (noTurnYet(state)) return NO_TURN_TEXT;
   return tokenMeterText(state.context.lastInputTokens, state.context.limitTokens);
 }
 
@@ -61,7 +70,7 @@ export function SidePanel(props: { state: ConsoleState }) {
   return (
     <box flexDirection="column" width={SIDE_PANEL_COLUMNS} border={["left"]} borderColor={ACCENT} paddingLeft={1}>
       <SafeText value="CONTEXT" fg={ACCENT} />
-      <SafeText value={`tokens: ${tokensText(props.state)}`} fg={TEXT} />
+      <SafeText value={noTurnYet(props.state) ? NO_TURN_TEXT : `tokens: ${tokensText(props.state)}`} fg={TEXT} />
       <SafeText value={`model calls: ${props.state.context.modelCalls} of ${MAX_MODEL_CALLS}`} fg={TEXT} />
       <SafeText value={costMeterText(modelOf(props.state)?.cost)} fg={TEXT} />
       <SafeText value={`session id: ${props.state.session.id ?? "none"}`} fg={TEXT} />

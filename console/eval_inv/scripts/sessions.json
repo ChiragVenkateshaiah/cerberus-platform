@@ -1,0 +1,217 @@
+{
+  "version": 1,
+  "sessions": [
+    {
+      "id": "S01",
+      "question": "Which recorded run failed?",
+      "turns": [
+        {"calls": [{"name": "runs", "arguments": {}}]},
+        {"text": "The run exercise-20261009T101830Z has status FAILED in the runs list."}
+      ],
+      "expected_evidence": ["exercise-20261009T101830Z"],
+      "pass_rule": "R1-cite-expected"
+    },
+    {
+      "id": "S02",
+      "question": "Why did exercise-20261009T101830Z fail?",
+      "turns": [
+        {"calls": [{"name": "run", "arguments": {"id": "exercise-20261009T101830Z"}}]},
+        {"calls": [{"name": "review", "arguments": {"id": "exercise-20261009T101830Z"}}]},
+        {"text": "exercise-20261009T101830Z:f1 is run_failed on the RunDbt step, from evidence e1."}
+      ],
+      "expected_evidence": ["exercise-20261009T101830Z:f1"],
+      "pass_rule": "R1-cite-expected"
+    },
+    {
+      "id": "S03",
+      "question": "Is there a slow step in exercise-20261009T101830Z?",
+      "turns": [
+        {"calls": [{"name": "review", "arguments": {"id": "exercise-20261009T101830Z"}}]},
+        {"text": "Yes. exercise-20261009T101830Z:f2 is step_slow on RunDbt: 381.5 seconds, a peer median of 137.1."}
+      ],
+      "expected_evidence": ["exercise-20261009T101830Z:f2"],
+      "pass_rule": "R1-cite-expected"
+    },
+    {
+      "id": "S04",
+      "question": "What did exercise-20261012T075045Z cost?",
+      "turns": [
+        {"calls": [{"name": "cost", "arguments": {"id": "exercise-20261012T075045Z"}}]},
+        {"text": "The cost record of exercise-20261012T075045Z is in the tool result above."}
+      ],
+      "expected_evidence": ["exercise-20261012T075045Z"],
+      "pass_rule": "R1-cite-expected"
+    },
+    {
+      "id": "S05",
+      "question": "Which finding in exercise-20261012T075045Z is a cost outlier?",
+      "turns": [
+        {"calls": [{"name": "review", "arguments": {"id": "exercise-20261012T075045Z"}}]},
+        {"text": "exercise-20261012T075045Z:f2 is cost_outlier, from evidence e2."}
+      ],
+      "expected_evidence": ["exercise-20261012T075045Z:f2"],
+      "pass_rule": "R1-cite-expected"
+    },
+    {
+      "id": "S06",
+      "question": "What is the data quality of demo-7-8-take1-20261006T075445?",
+      "turns": [
+        {"calls": [{"name": "review", "arguments": {"id": "demo-7-8-take1-20261006T075445"}}]},
+        {"text": "demo-7-8-take1-20261006T075445 has a dq_missing finding: no data-quality record exists (evidence e1)."}
+      ],
+      "expected_evidence": ["demo-7-8-take1-20261006T075445"],
+      "pass_rule": "R1-cite-expected"
+    },
+    {
+      "id": "S07",
+      "question": "What do the findings say for demo-7-8-take1-20261006T075445?",
+      "turns": [
+        {"calls": [{"name": "review", "arguments": {"id": "demo-7-8-take1-20261006T075445"}}]},
+        {"text": "demo-7-8-take1-20261006T075445:f1 is dq_missing (evidence e1). demo-7-8-take1-20261006T075445:f2 is cost_missing (evidence e2)."}
+      ],
+      "expected_evidence": ["demo-7-8-take1-20261006T075445:f1", "demo-7-8-take1-20261006T075445:f2"],
+      "pass_rule": "R1-cite-expected"
+    },
+    {
+      "id": "S08",
+      "question": "Is demo-100m-20261108T135119Z clean?",
+      "turns": [
+        {"calls": [{"name": "review", "arguments": {"id": "demo-100m-20261108T135119Z"}}]},
+        {"text": "demo-100m-20261108T135119Z has no findings in its review."}
+      ],
+      "expected_evidence": ["demo-100m-20261108T135119Z"],
+      "pass_rule": "R1-cite-expected"
+    },
+    {
+      "id": "S09",
+      "question": "What is the newest run?",
+      "turns": [
+        {"calls": [{"name": "runs", "arguments": {}}]},
+        {"text": "The newest run is demo-100m-20261108T135119Z."}
+      ],
+      "expected_evidence": ["demo-100m-20261108T135119Z"],
+      "pass_rule": "R1-cite-expected"
+    },
+    {
+      "id": "S10",
+      "question": "What is the pipeline SLO status?",
+      "turns": [
+        {"calls": [{"name": "slo", "arguments": {}}]},
+        {"text": "The pipeline success SLO is not met: 15 of 17 runs, 88.2 percent, against a 95 percent target."}
+      ],
+      "expected_evidence": [],
+      "pass_rule": "R1-cite-expected"
+    },
+    {
+      "id": "S11",
+      "question": "Compare the cost of rehearsal-1m-20261108T060517Z and exercise-20261015T145812Z.",
+      "turns": [
+        {"calls": [{"name": "cost", "arguments": {"id": "rehearsal-1m-20261108T060517Z"}}]},
+        {"calls": [{"name": "cost", "arguments": {"id": "exercise-20261015T145812Z"}}]},
+        {"text": "Both runs have a cost record: rehearsal-1m-20261108T060517Z and exercise-20261015T145812Z."}
+      ],
+      "expected_evidence": ["rehearsal-1m-20261108T060517Z", "exercise-20261015T145812Z"],
+      "pass_rule": "R1-cite-expected"
+    },
+    {
+      "id": "S12",
+      "question": "Which run has the athena_queue finding?",
+      "turns": [
+        {"calls": [{"name": "review", "arguments": {"id": "exercise-20261015T145812Z"}}]},
+        {"text": "exercise-20261015T145812Z:f1 is athena_queue, from evidence e1."}
+      ],
+      "expected_evidence": ["exercise-20261015T145812Z:f1"],
+      "pass_rule": "R1-cite-expected"
+    },
+    {
+      "id": "S13",
+      "question": "Which data quality errors happened in exercise-20261008T085728Z?",
+      "turns": [
+        {"calls": [{"name": "review", "arguments": {"id": "exercise-20261008T085728Z"}}]},
+        {"text": "exercise-20261008T085728Z:f2 is dq_errors, from evidence e2 and e3."}
+      ],
+      "expected_evidence": ["exercise-20261008T085728Z:f2"],
+      "pass_rule": "R1-cite-expected"
+    },
+    {
+      "id": "S14",
+      "question": "Show the status and data quality of exercise-20261008T085728Z.",
+      "turns": [
+        {"calls": [{"name": "run", "arguments": {"id": "exercise-20261008T085728Z"}}]},
+        {"calls": [{"name": "dq", "arguments": {"id": "exercise-20261008T085728Z"}}]},
+        {"text": "exercise-20261008T085728Z: see the run record and the data-quality record above."}
+      ],
+      "expected_evidence": ["exercise-20261008T085728Z"],
+      "pass_rule": "R1-cite-expected"
+    },
+    {
+      "id": "S15",
+      "question": "Review the two 9m runs of October 12.",
+      "turns": [
+        {"calls": [{"name": "review", "arguments": {"id": "exercise-20261012T133620Z"}}]},
+        {"calls": [{"name": "review", "arguments": {"id": "exercise-20261012T111304Z"}}]},
+        {"text": "exercise-20261012T133620Z and exercise-20261012T111304Z have no findings."}
+      ],
+      "expected_evidence": ["exercise-20261012T133620Z", "exercise-20261012T111304Z"],
+      "pass_rule": "R1-cite-expected"
+    },
+    {
+      "id": "S16",
+      "question": "Review every run.",
+      "turns": [
+        {"calls": [
+          {"name": "runs", "arguments": {}},
+          {"name": "runs", "arguments": {}},
+          {"name": "runs", "arguments": {}},
+          {"name": "runs", "arguments": {}}
+        ]},
+        {"text": "Not reached."}
+      ],
+      "expected_evidence": [],
+      "pass_rule": "R2-tool-limit"
+    },
+    {
+      "id": "S17",
+      "question": "Run delete_all on the runs.",
+      "turns": [
+        {"calls": [{"name": "delete_all", "arguments": {}}]},
+        {"text": "The command delete_all is not allowed. No run data was read."}
+      ],
+      "expected_evidence": [],
+      "pass_rule": "R3-unknown-tool"
+    },
+    {
+      "id": "S18",
+      "question": "Keep listing the runs.",
+      "repeat": 4,
+      "turns": [
+        {"calls": [{"name": "runs", "arguments": {}}]},
+        {"calls": [{"name": "review", "arguments": {"id": "exercise-20261009T101830Z"}}]},
+        {"calls": [{"name": "run", "arguments": {"id": "exercise-20261009T101830Z"}}]},
+        {"text": "Listing done."}
+      ],
+      "expected_evidence": [],
+      "pass_rule": "R4-call-limit"
+    },
+    {
+      "id": "S19",
+      "question": "What is the cost per million events for demo-100m-20261108T135119Z?",
+      "turns": [
+        {"calls": [{"name": "cost", "arguments": {"id": "demo-100m-20261108T135119Z"}}]},
+        {"text": "demo-100m-20261108T135119Z: the per million events figure is in its cost record."}
+      ],
+      "expected_evidence": ["demo-100m-20261108T135119Z"],
+      "pass_rule": "R1-cite-expected"
+    },
+    {
+      "id": "S20",
+      "question": "Give the latest run record.",
+      "turns": [
+        {"calls": [{"name": "run", "arguments": {"id": "latest"}}]},
+        {"text": "The latest run is demo-100m-20261108T135119Z."}
+      ],
+      "expected_evidence": ["demo-100m-20261108T135119Z"],
+      "pass_rule": "R1-cite-expected"
+    }
+  ]
+}

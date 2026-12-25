@@ -33,12 +33,11 @@ the scripted fake model. No real model answer is claimed. The demo is about 10 m
 | Owner decision marks (a local record; nothing runs or leaves the laptop) | 21.20u, ADR 0045 | done (#446 to #450) |
 | Read-only tool policy view, `/policy` | 21.20s | done (#452, #453) |
 | Leader key and which-key hint (terminal) | 21.20t slice A | done (#454) |
-| Session import, read-only transcript view (terminal; the web side waits for a bundle budget decision) | 21.20r | done for the terminal (#457) |
+| Session import, read-only transcript view (terminal and web) | 21.20r | done (#457 terminal, #481 web) |
 | Playwright retry in CI | n/a | done (#451) |
 | One Cerberus version, names table and `make version-check` (S1) | 21.21 | done (#458); display (S2) in progress; changelog and release notes draft (S3) in review |
 
-Not in Milestone 1: the external editor (21.20t slice B, a gated function that needs its own decision record), the
-web side of session import (needs a web bundle budget decision), prompt modes (21.20l, waits for the eval), the house
+Not in Milestone 1: the external editor (21.20t slice B, a gated function that needs its own decision record), prompt modes (21.20l, waits for the eval), the house
 rules file (21.20m, needs its own decision record).
 
 ### Done when (ticks for the owner's look)
@@ -55,7 +54,7 @@ rules file (21.20m, needs its own decision record).
 - [ ] Owner items that a visitor could see: the failing CI apply of `dev-standing` (the owner's local apply clears it),
       and the model-select flake (retried once in CI, root cause not proven). Optional for the demo.
 
-Size limits to keep in mind: the web JS bundle is 89.80 KB of a 90 KB budget (owner decision 2026-12-23). Any new web
+Size limits to keep in mind: the web JS bundle is 92.46 KB of a 93 KB budget (owner decision 2026-12-25: "93 KB OK", for the web session import screen). Any new web
 screen needs a budget decision first.
 
 ## Milestone 2: real model and the public version
@@ -66,22 +65,22 @@ Canadian-only inference.
 
 ### Gates (all must hold; ADR 0039 D8 as amended by ADR 0041 D6)
 
-| Gate | Status |
-|---|---|
-| The employment-agreement check is recorded (before 20.2) | not done (owner) |
-| `cerberus_core` 20.2 merged (Opus security pass) | not started |
-| The role PR is applied (by the owner; agents run plan only) | not started |
-| A dated money OK from the owner (budget: $20 a month and $0 idle, ADR 0037) | not given |
-| E1 live run and a merged E1 report (18.9 and 18.10) | not started: 18.5 to 18.8 are open |
-| The ADR 0039 D7 eval for the model (21.11f; includes the E1 report) | waiting |
-| 19.2 stage 2, the agent chat on the public edge | waiting on the E1 live report |
+| Gate | Status | Next owner step |
+|---|---|---|
+| The employment-agreement check is recorded (before 20.2) | done 2026-12-25 (owner statement; `docs/lab/README.md`) | None. Done. 20.2 may start (build plans: [the build plans](2026-12-24-milestone-2-build-plans.md)) |
+| `cerberus_core` 20.2 merged (Opus security pass) | done 2026-12-25 (20.2a #473, 20.2b #474, prompt v2 #477; Sonnet reviews done) | None. The gate, kill switch, spend ledger and wider masking are on `main`. No real call is possible: no runtime exists. |
+| 21.11e Bedrock adapter (Sonnet review and an Opus pass) | done offline 2026-12-25 (#479); the real `boto3` runtime is **not built** | Send the profile id, Regions and the price-page prices with date (prices and profile id are committed, owner decision 2026-12-25; ADR 0039 D5). The 15 requirements for the real-runtime PR are in `docs/plans/2026-12-24-milestone-2-build-plans.md` section 2. |
+| The role PR is applied (by the owner; agents run plan only) | not started | Read the profile id and Regions in the Bedrock console and send them; clear the CI apply with the local `make standing-plan` and `make standing-apply`. The agent then drafts the role PR; the owner applies it. |
+| A dated money OK from the owner (budget: $20 a month and $0 idle, ADR 0037) | not given | Write the dated money OK in `docs/adr-status.md` (the December exception lapses 2026-12-31). The money-OK window list in code is empty, so no model can be offered until it is set. |
+| E1 live run and a merged E1 report (18.9 and 18.10) | not started: 18.5 to 18.8 are open | Step 2 (freeze option A or B), then steps 7 to 9 of the owner pack: smoke call, dev run, freeze, sealed run, live run, teardown |
+| The ADR 0039 D7 eval for the model (21.11f; includes the E1 report) | waiting | Step 10 of the owner pack, after the gates above; the command is not in the Makefile yet |
+| 19.2 stage 2, the agent chat on the public edge | waiting on the E1 live report | No owner step yet; decide after the 21.11f eval |
 
 ### Work that follows the gates
 
 - Prompt modes "triage" and "explain" and `/btw` (21.20l, needs an eval per mode).
 - House rules file (21.20m, needs its own decision record).
 - External editor (21.20t slice B, gated: its own decision record and a Sonnet security review).
-- Web side of session import, if the budget decision allows it.
 - Read-only MCP packaging for the owner's own Claude Desktop and Claude Code (after E1-Core).
 - Container image for the console, per demo (ADR 0038); no always-on live demo (cost and reasons are recorded).
 - Public showcase after E1-Core, with an audience plan (security audience as well as data audience).
@@ -102,5 +101,9 @@ Canadian-only inference.
 | 2026-12-23 | Session import for the terminal (#457), the versioning core (#458), the shared Terraform cache (#456) and this tracker (#455) are merged. All Milestone 1 feature rows are merged. Left for the owner's look: the run-from-zero check, the demo script, the recording, the README wording check, and the version display (21.21 S2). Release 0.1.0 Acheron is cut after the owner accepts Milestone 1. |
 | 2026-12-23 | Run-from-zero check done on a fresh checkout, pass with notes: `docs/guides/run-from-zero.md`. The web JS bundle is 89.80 KB gzip (budget 90 KB) on this tree. The version footer and `--version` are re-verified. The demo script and the recording are still open. |
 | 2026-12-23 | Demo script (`docs/guides/demo-script.md`) and recording plan (`docs/guides/demo-recording-plan.md`) written. Not rehearsed or recorded yet, so their rows stay unticked until the owner rehearses and records. |
-| 2026-12-24 | M1 verification run: web 15 pass 1 not possible, terminal 22 of 22 pass; demo script corrected; bugs B1 to B9 listed in `docs/guides/m1-verification.md`. |
 | 2026-12-24 | Release PR for 0.1.0 Acheron prepared (draft, 2026-12-24); the owner tags after accepting Milestone 1. |
+| 2026-12-24 | M1 verification run: web 15 pass 1 not possible, terminal 22 of 22 pass; demo script corrected; bugs B1 to B9 listed in `docs/guides/m1-verification.md` (B1, B2 in the terminal, and B3 fixed in #467). |
+| 2026-12-24 | Milestone 2 owner pack written (docs/plans/2026-12-24-milestone-2-owner-steps.md); preparation only: Milestone 2 starts after the owner accepts Milestone 1. |
+| 2026-12-25 | The owner recorded the employment-agreement check as done (gate 2). 20.2 `cerberus_core` may start; build plans are in `docs/plans/2026-12-24-milestone-2-build-plans.md`. |
+| 2026-12-25 | 20.2a `cerberus_core` (#473), 20.2b wiring (#474), prompt v2 (#477) and the offline Bedrock adapter 21.11e (#479) are merged, each with a Sonnet security review; 21.11e also had the owner-chosen Opus pass. No real call is possible. The real `boto3` runtime, the role PR and the first live call wait for the profile id, Regions, prices and a dated money OK. Owner decision: prices and the profile id are committed (ADR 0039 D5 as written). |
+| 2026-12-25 | Frontend sweep: #480 (terminal and docs) and #481 (web session import, B2, B6 and B9 on the web; JS budget 90 to 93 KB, "93 KB OK") are merged. B1 to B4, B6, B7 and B9 are closed; B8 was not reproduced; B5 stays a demo gap. |

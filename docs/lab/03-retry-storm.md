@@ -6,7 +6,7 @@
 
 **Pack:** Platform Ops (role 6). **Mechanism class (planned):** retry amplification.
 
-Date of card: 2026-12-08. Employment-agreement check: pending, to be recorded by the owner.
+Date of card: 2026-12-08. Employment-agreement check: done 2026-12-25 (recorded in README.md).
 
 ## 1. Sources
 

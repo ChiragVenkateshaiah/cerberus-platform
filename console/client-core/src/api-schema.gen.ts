@@ -177,7 +177,7 @@ export type RunStep = {
   kind: "model_call" | "tool_call";
   name: string;
   status: "ok" | "failed" | "not_run";
-  stop_reason: "tool_use" | "end_turn" | "model_unavailable" | "tool_limit" | "call_limit" | "context_limit" | "cancelled" | "internal" | "none";
+  stop_reason: "tool_use" | "end_turn" | "model_unavailable" | "tool_limit" | "call_limit" | "context_limit" | "cancelled" | "ai_off" | "eval_running" | "cap_session" | "cap_turn" | "cap_day" | "cap_month" | "ledger_error" | "internal" | "none";
   timed: boolean;
   tokens_in: number;
   tokens_out: number;
@@ -252,7 +252,7 @@ export type TurnDone = {
   type: "turn_done";
 };
 export type TurnFailed = {
-  reason: "model_unavailable" | "tool_limit" | "call_limit" | "context_limit" | "cancelled" | "internal";
+  reason: "model_unavailable" | "tool_limit" | "call_limit" | "context_limit" | "cancelled" | "internal" | "ai_off" | "eval_running" | "cap_session" | "cap_turn" | "cap_day" | "cap_month" | "ledger_error";
   seq: number;
   text: string;
   turn: number;
@@ -314,7 +314,7 @@ export const SCHEMAS: Readonly<Record<string, Node>> = {
   "PolicyLimits": { t: "object", props: { arguments: { t: "integer" }, calls_per_session: { t: "integer" }, calls_per_turn: { t: "integer" }, message_bytes: { t: "integer" }, result_bytes: { t: "integer" }, turn_result_tokens: { t: "integer" } }, required: ["calls_per_turn","result_bytes","turn_result_tokens","calls_per_session","arguments","message_bytes"], closed: true },
   "PolicyRow": { t: "object", props: { allowed: { t: "boolean" }, kind: { t: "enum", values: ["tool","gated","mark"] }, name: { t: "string", pattern: "^[a-z_ -]{1,40}$" }, reads: { t: "string", pattern: "^[ -~]*$", maxLength: 160 }, reason: { t: "string", pattern: "^[ -~]*$", maxLength: 120 } }, required: ["kind","name","reads","allowed","reason"], closed: true },
   "PolicyView": { t: "object", props: { decisions: { t: "boolean" }, limits: { t: "ref", name: "PolicyLimits" }, live: { t: "boolean" }, ok: { t: "const", v: true }, rows: { t: "array", items: { t: "ref", name: "PolicyRow" } }, scope: { t: "enum", values: ["cerberus","generic"] } }, required: ["ok","scope","live","decisions","limits","rows"], closed: true },
-  "RunStep": { t: "object", props: { duration_ms: { t: "integer" }, kind: { t: "enum", values: ["model_call","tool_call"] }, name: { t: "string", maxLength: 40 }, status: { t: "enum", values: ["ok","failed","not_run"] }, stop_reason: { t: "enum", values: ["tool_use","end_turn","model_unavailable","tool_limit","call_limit","context_limit","cancelled","internal","none"] }, timed: { t: "boolean" }, tokens_in: { t: "integer" }, tokens_out: { t: "integer" }, turn: { t: "integer" } }, required: ["kind","turn","name","status","stop_reason","tokens_in","tokens_out","timed","duration_ms"], closed: true },
+  "RunStep": { t: "object", props: { duration_ms: { t: "integer" }, kind: { t: "enum", values: ["model_call","tool_call"] }, name: { t: "string", maxLength: 40 }, status: { t: "enum", values: ["ok","failed","not_run"] }, stop_reason: { t: "enum", values: ["tool_use","end_turn","model_unavailable","tool_limit","call_limit","context_limit","cancelled","ai_off","eval_running","cap_session","cap_turn","cap_day","cap_month","ledger_error","internal","none"] }, timed: { t: "boolean" }, tokens_in: { t: "integer" }, tokens_out: { t: "integer" }, turn: { t: "integer" } }, required: ["kind","turn","name","status","stop_reason","tokens_in","tokens_out","timed","duration_ms"], closed: true },
   "RunView": { t: "object", props: { busy: { t: "boolean" }, cost: { t: "const", v: "none" }, created: { t: "integer" }, model: { t: "string", maxLength: 64 }, ok: { t: "const", v: true }, session_id: { t: "string", pattern: "^[0-9a-f]{32}$" }, steps: { t: "array", items: { t: "ref", name: "RunStep" } }, total: { t: "integer" }, truncated: { t: "boolean" }, turns: { t: "integer" } }, required: ["ok","session_id","model","created","busy","turns","total","truncated","cost","steps"], closed: true },
   "SessionCreated": { t: "object", props: { model: { t: "string" }, ok: { t: "const", v: true }, session_id: { t: "string", pattern: "^[0-9a-f]{32}$" } }, required: ["ok","session_id","model"], closed: true },
   "SessionList": { t: "object", props: { ok: { t: "const", v: true }, sessions: { t: "array", items: { t: "ref", name: "SessionSummary" } } }, required: ["ok","sessions"], closed: true },
@@ -325,7 +325,7 @@ export const SCHEMAS: Readonly<Record<string, Node>> = {
   "ToolResultEvent": { t: "object", props: { call_id: { t: "string" }, name: { t: "string" }, ok: { t: "boolean" }, seq: { t: "integer" }, text: { t: "string" }, truncated: { t: "boolean" }, turn: { t: "integer" }, type: { t: "const", v: "tool_result" } }, required: ["seq","turn","type","call_id","name","ok","text","truncated"], closed: true },
   "TurnAccepted": { t: "object", props: { ok: { t: "const", v: true }, refs: { t: "array", items: { t: "ref", name: "EvidenceRef" } }, turn: { t: "integer" } }, required: ["ok","turn"], closed: true },
   "TurnDone": { t: "object", props: { model_calls: { t: "integer" }, seq: { t: "integer" }, text: { t: "string" }, turn: { t: "integer" }, type: { t: "const", v: "turn_done" } }, required: ["seq","turn","type","text","model_calls"], closed: true },
-  "TurnFailed": { t: "object", props: { reason: { t: "enum", values: ["model_unavailable","tool_limit","call_limit","context_limit","cancelled","internal"] }, seq: { t: "integer" }, text: { t: "string" }, turn: { t: "integer" }, type: { t: "const", v: "turn_failed" } }, required: ["seq","turn","type","reason","text"], closed: true },
+  "TurnFailed": { t: "object", props: { reason: { t: "enum", values: ["model_unavailable","tool_limit","call_limit","context_limit","cancelled","internal","ai_off","eval_running","cap_session","cap_turn","cap_day","cap_month","ledger_error"] }, seq: { t: "integer" }, text: { t: "string" }, turn: { t: "integer" }, type: { t: "const", v: "turn_failed" } }, required: ["seq","turn","type","reason","text"], closed: true },
   "TurnRequest": { t: "object", props: { message: { t: "string", minLength: 1, maxLength: 4096 }, model: { t: "string", maxLength: 64 } }, required: ["message"], closed: true },
   "TurnStarted": { t: "object", props: { model: { t: "string" }, seq: { t: "integer" }, turn: { t: "integer" }, type: { t: "const", v: "turn_started" } }, required: ["seq","turn","type","model"], closed: true },
   "StreamEvent": { t: "union", members: [{ t: "ref", name: "TurnStarted" }, { t: "ref", name: "ContextEvent" }, { t: "ref", name: "CompactionEvent" }, { t: "ref", name: "ToolCallEvent" }, { t: "ref", name: "ToolResultEvent" }, { t: "ref", name: "TurnDone" }, { t: "ref", name: "TurnFailed" }] },

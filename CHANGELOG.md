@@ -60,7 +60,7 @@ Nothing yet.
 
 **Session import**
 
-- `/import` in the terminal: read a masked export file back as a read-only session (#457).
+- `/import` in the terminal and the web client: read a masked export file back as a read-only session. The web client reads the file in the browser and sends nothing (#457, #481).
 
 **Live reads**
 
@@ -72,6 +72,12 @@ Nothing yet.
 - Config file `~/.cerberus/console.json` with two themes (#398).
 - Keymap setting for the terminal and web clients (#404).
 - Cost and context meters in the status line (#423).
+
+**Model gate groundwork (off: no real model call is possible)**
+
+- `cerberus_core`: a kill switch, a local spend ledger with caps, wider masking of secrets, and a gate that lets only the fake model run until every check passes (#473, #474).
+- The system prompt names the tool-output markers, and the eval corpus plants key and password canaries (#477).
+- Bedrock adapter, built offline against a stub, with an owner config outside the repo, an eval-row gate and a money-OK check. No runtime exists and no model is offered (#479).
 
 **Releases**
 
@@ -90,7 +96,7 @@ Nothing yet.
 
 **Web client**
 
-- Web bundle size budget raised from 81 KB to 84 KB, by owner decision (#425). Later raises to 85, 88 and 90 KB were also owner decisions, recorded in ADR 0040 and the budget script (#440, #450).
+- Web bundle size budget raised from 81 KB to 84 KB, by owner decision (#425). Later raises to 85, 88, 90 and 93 KB were also owner decisions, recorded in ADR 0040 and the budget script (#440, #450).
 - The old React app is retired. The container builds the Solid client (a web UI library) by default (#351, #352, #357).
 - Container image may be above 200 MB, by owner decision under ADR 0038 (#356).
 - Bun (a JavaScript runtime) pins moved together to 1.4.5 and 1.5.0, and TypeScript to 7.0.2 (#361, #370, #371).
@@ -109,6 +115,10 @@ Nothing yet.
 - ADR 0044 proposed: our own agent loop now, a Bedrock-native framework (AWS model service) later (#391).
 
 ### Fixed
+
+**Frontend**
+
+- A click on a row in the web Sessions list opens the session. Success notes show as `note:` and not `error:` on the web. The context line says `context: no turn yet` before the first turn on both clients (#480, #481).
 
 **Web end-to-end test races**
 

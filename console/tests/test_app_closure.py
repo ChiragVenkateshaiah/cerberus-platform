@@ -198,3 +198,23 @@ def test_policy_module_not_imported_by_model_path():
         if "cerberus_investigator.policy" in _imports(path, "cerberus_investigator"):
             importers.add(path.relative_to(REPO).as_posix())
     assert importers == {"console/cerberus_investigator/app.py"}
+
+
+def test_eval_inv_is_not_imported_by_the_app_or_the_model_path():
+    """Step 21.11e prework (ADR 0039 D7): the offline eval harness is not part of the server."""
+    harness = (REPO / "console" / "eval_inv").resolve()
+    model_path = [
+        INVESTIGATOR / "context.py",
+        INVESTIGATOR / "loop.py",
+        INVESTIGATOR / "refs.py",
+        INVESTIGATOR / "adapter.py",
+        INVESTIGATOR / "prompt.py",
+        REPO / "agents" / "cerberus_agents" / "tools.py",
+    ]
+    assert not [p for p in closure(model_path) if p.is_relative_to(harness)]
+    assert not [p for p in closure(sorted(APP.rglob("*.py"))) if p.is_relative_to(harness)]
+    importers = set()
+    for path in [*APP.rglob("*.py"), *INVESTIGATOR.rglob("*.py")]:
+        if any(name.split(".")[0] == "eval_inv" for name in _imports(path, "cerberus_app")):
+            importers.add(path.relative_to(REPO).as_posix())
+    assert importers == set()

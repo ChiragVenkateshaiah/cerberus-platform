@@ -885,6 +885,7 @@ describe("help dialog", () => {
       expect(frame).toContain(HELP_MARK);
       expect(frame).toContain("/model <name>  choose the model for the next turn");
       expect(frame).toContain("/quit  quit the terminal client");
+      expect(frame).toContain("Ctrl+L, then one letter: the leader key. A hint lists the letters.");
     } finally {
       await setup.dispose();
     }
@@ -1626,6 +1627,7 @@ describe("registry", () => {
     expect(HELP_BODY.split("\n")).toEqual([
       "Enter sends. Escape cancels a running turn. Ctrl+C clears the draft or quits.",
       "Type / and press Enter to open the command menu.",
+      "Ctrl+L, then one letter: the leader key. A hint lists the letters.",
       "/model <name>  choose the model for the next turn",
       "/sessions  open a stored session",
       "/new  start a new session",
@@ -1657,7 +1659,8 @@ describe("registry", () => {
       "/slo-dq  check the SLO and data-quality status",
       "/cost-recent  recorded cost by day, totals only",
     ]);
-    expect(HELP_BODY.split("\n").slice(2, 2 + COMMAND_SPECS.length)).toEqual(COMMAND_SPECS.map((spec) => commandLine(spec)));
+    // Three key lines come first (the keys, the menu, the leader key), then one line per command.
+    expect(HELP_BODY.split("\n").slice(3, 3 + COMMAND_SPECS.length)).toEqual(COMMAND_SPECS.map((spec) => commandLine(spec)));
   });
 });
 
