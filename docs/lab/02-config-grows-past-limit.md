@@ -9,7 +9,7 @@ https://blog.cloudflare.com/18-november-2025-outage/
 **Pack:** Platform Ops (role 6). **Mechanism class (planned):** generated input grows past a
 fixed limit in its consumer.
 
-Date of card: 2026-12-08. Employment-agreement check: pending, to be recorded by the owner.
+Date of card: 2026-12-08. Employment-agreement check: done 2026-12-25 (recorded in README.md).
 
 ## 1. Sources
 

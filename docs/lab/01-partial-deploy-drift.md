@@ -8,7 +8,7 @@ https://www.sec.gov/litigation/admin/2013/34-70694.pdf
 
 **Pack:** Platform Ops (role 6). **Mechanism class (planned):** partial deploy drift.
 
-Date of card: 2026-12-08. Employment-agreement check: pending, to be recorded by the owner.
+Date of card: 2026-12-08. Employment-agreement check: done 2026-12-25 (recorded in README.md).
 
 ## 1. Sources
 

@@ -68,7 +68,7 @@ Canadian-only inference.
 
 | Gate | Status |
 |---|---|
-| The employment-agreement check is recorded (before 20.2) | not done (owner) |
+| The employment-agreement check is recorded (before 20.2) | done 2026-12-25 (owner statement; `docs/lab/README.md`) |
 | `cerberus_core` 20.2 merged (Opus security pass) | not started |
 | The role PR is applied (by the owner; agents run plan only) | not started |
 | A dated money OK from the owner (budget: $20 a month and $0 idle, ADR 0037) | not given |
@@ -103,3 +103,4 @@ Canadian-only inference.
 | 2026-12-23 | Run-from-zero check done on a fresh checkout, pass with notes: `docs/guides/run-from-zero.md`. The web JS bundle is 89.80 KB gzip (budget 90 KB) on this tree. The version footer and `--version` are re-verified. The demo script and the recording are still open. |
 | 2026-12-23 | Demo script (`docs/guides/demo-script.md`) and recording plan (`docs/guides/demo-recording-plan.md`) written. Not rehearsed or recorded yet, so their rows stay unticked until the owner rehearses and records. |
 | 2026-12-24 | M1 verification run: web 15 pass 1 not possible, terminal 22 of 22 pass; demo script corrected; bugs B1 to B9 listed in `docs/guides/m1-verification.md`. |
+| 2026-12-25 | The owner recorded the employment-agreement check as done (gate 2). 20.2 `cerberus_core` may start; build plans are in `docs/plans/2026-12-24-milestone-2-build-plans.md`. |
