@@ -31,7 +31,7 @@ import {
   COMPARE_MISSING_TEXT,
   POLICY_ARGUMENT_TEXT,
 } from "./commands";
-import { IMPORT_TERMINAL_ONLY_TEXT, NO_RETRY_TEXT, NO_SESSION_EXPORT_TEXT, QUIT_WEB_TEXT, SENT_STORED_TEXT, TOO_LONG_TO_RETRY, exportName } from "console-client-core";
+import { NO_RETRY_TEXT, NO_SESSION_EXPORT_TEXT, QUIT_WEB_TEXT, SENT_STORED_TEXT, TOO_LONG_TO_RETRY, exportName } from "console-client-core";
 import { EXPORT_NAME } from "./download";
 import type { ConsoleSession } from "./session";
 
@@ -495,6 +495,8 @@ type SlashCall = string;
 function slashFake(over: { running?: boolean; session?: boolean; models?: Model[] } = {}) {
   const calls: SlashCall[] = [];
   const notes: string[] = [];
+  // The texts shown as notes (not errors). A note is also in notes, so the other cases read one list.
+  const noted: string[] = [];
   const models = over.models ?? [
     { id: "m-a", label: "Model A", eval_status: "fixture ok" },
     { id: "m-b", label: "Model B", eval_status: "fixture held" },
@@ -519,12 +521,17 @@ function slashFake(over: { running?: boolean; session?: boolean; models?: Model[
     openCompare: (arg) => calls.push(`compare ${arg}`),
     openFindings: () => calls.push("findings"),
     openPolicy: () => calls.push("policy"),
+    openImport: () => calls.push("import"),
+    note: (text) => {
+      noted.push(text);
+      notes.push(text);
+    },
     setTheme: (name) => calls.push(`theme ${name}`),
     tab: (arg) => calls.push(`tab ${arg}`),
     openTabs: () => calls.push("tabs"),
     fillDraft: (text) => calls.push(`fill ${text}`),
   };
-  return { deps, calls, notes };
+  return { deps, calls, notes, noted };
 }
 
 test("/policy with extra text is refused with its notice, and opens nothing", () => {
@@ -591,6 +598,7 @@ test("help and quit show their fixed notices and call nothing", () => {
   runSlash("quit", "", fake.deps);
   expect(fake.calls).toEqual([]);
   expect(fake.notes).toEqual([HELP_WEB_TEXT, QUIT_WEB_TEXT]);
+  expect(fake.noted).toEqual([HELP_WEB_TEXT, QUIT_WEB_TEXT]);
 });
 
 test("export and retry run their actions, and say no session when none is open", () => {
@@ -634,11 +642,12 @@ test("delete with no session open shows the notice and asks nothing", () => {
   expect(fake.notes).toEqual([NO_SESSION_TEXT]);
 });
 
-test("/import is terminal only: the web notice is shown and nothing is sent", () => {
+test("/import opens the import screen, with or without a typed argument, and sends nothing", () => {
   const fake = slashFake();
+  runSlash("import", "", fake.deps);
   runSlash("import", "cerberus-export-01234567-20261220T143005Z.txt", fake.deps);
-  expect(fake.calls).toEqual([]);
-  expect(fake.notes).toEqual([IMPORT_TERMINAL_ONLY_TEXT]);
+  expect(fake.calls).toEqual(["import", "import"]);
+  expect(fake.notes).toEqual([]);
 });
 
 test("an unknown name shows the web notice and sends nothing", () => {
@@ -711,6 +720,21 @@ test("retry from the history tail shows the stored-text notice before it sends",
   await chat.commands.retryLast();
   expect(chat.sent).toEqual(["short"]);
   expect(chat.store.state.errors.some((e) => e.text === SENT_STORED_TEXT)).toBe(true);
+});
+
+// B2 (web): a success note is a note entry, so the status bar labels it "note:", and a refusal stays "command" (error).
+test("a success note has the note code and a refusal keeps the command code", () => {
+  const { store, commands } = setup(fakeApi({}));
+  commands.note("Export started: a.txt");
+  expect(store.state.errors.at(-1)).toMatchObject({ code: "ui-note", text: "Export started: a.txt" });
+  commands.notice("No such model.");
+  expect(store.state.errors.at(-1)).toMatchObject({ code: "command", text: "No such model." });
+});
+
+test("the stored-text notice of a retry is a note, not an error", async () => {
+  const chat = openChat([{ kind: "user", turn: 1, text: "short" }]);
+  await chat.commands.retryLast();
+  expect(chat.store.state.errors.find((e) => e.text === SENT_STORED_TEXT)?.code).toBe("ui-note");
 });
 
 test("retry reads the history tail of an opened session, and never sends a cut text", async () => {

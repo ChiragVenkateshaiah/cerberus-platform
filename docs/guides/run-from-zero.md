@@ -74,7 +74,7 @@ Time: bun 0.6 seconds and the venv 0.3 seconds, with a warm cache. A cold cache 
 make web-build
 ```
 
-Expected: the Vite build ends, and the last lines are `JS gzip 89.80 KB, budget 90.0 KB` and `bundle budget: ok`.
+Expected: the Vite build ends, and the last lines are `JS gzip 92.46 KB, budget 93.0 KB` and `bundle budget: ok`.
 The build shows a warning about `node:fs`. It is harmless (see the troubleshooting table).
 Time: about 2 seconds. An older tree printed 89.77 KB on the same day.
 
