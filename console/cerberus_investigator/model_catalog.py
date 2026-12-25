@@ -20,6 +20,7 @@ import math
 import os
 import re
 import stat
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from cerberus_core.gate import INPUT_TOKENS, worst_case_usd
@@ -46,7 +47,9 @@ FIELDS = frozenset(
     }
 )
 REGIONS = frozenset({"us-east-1", "ca-central-1"})
-REASONS = frozenset({"canada_not_confirmed", "canada_confirmed", "no_canada_source"})
+REASONS = frozenset(
+    {"canada_not_confirmed", "canada_source_confirmed", "canada_source_refused", "no_canada_source"}
+)
 MODEL_KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")  # no ':' and no '/': no ARN fits
 PROFILE = re.compile(r"us\.[A-Za-z0-9._:-]{1,120}")  # the cross-Region `us.` profiles only
 ACCOUNT_NUMBER = re.compile(r"[0-9]{12}")
@@ -56,6 +59,9 @@ ACCOUNT_NUMBER = re.compile(r"[0-9]{12}")
 DIGIT_CHAIN = re.compile(r"[0-9]+(?:[^0-9A-Za-z][0-9]+)*")
 ACCOUNT_DIGITS = 12
 DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+# The dated money OKs (ADR 0039 D8 gate 3): inclusive (first, last) days. Empty until the owner
+# records one. A test ties this list to docs/adr-status.md (console/tests/test_bedrock_adapter.py).
+MONEY_OK_WINDOWS: tuple = ()
 COMMITTED_KEYS = frozenset(
     {
         "id",
@@ -81,6 +87,40 @@ ROW_KEYS = frozenset(
         "rules_sha256",
     }
 )
+
+
+def utc_today() -> str:
+    """The real UTC date as YYYY-MM-DD. The default clock of the money check."""
+    return datetime.now(UTC).date().isoformat()
+
+
+def _day(value) -> bool:
+    """True when `value` is a real calendar date written as YYYY-MM-DD."""
+    if not isinstance(value, str) or DATE.fullmatch(value) is None:
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def money_ok_today(windows, today) -> bool:
+    """True when `today` (YYYY-MM-DD, UTC) lies in a dated OK window. Fail closed on any doubt.
+
+    The window is checked against `today`, never against a date the owner typed. A malformed
+    day, a window that ends before it starts, or a malformed window gives False. An empty list
+    gives False (no OK is recorded).
+    """
+    if not _day(today):
+        return False
+    for window in windows:
+        if not isinstance(window, tuple | list) or len(window) != 2:
+            return False
+        first, last = window
+        if not (_day(first) and _day(last)) or last < first:
+            return False
+    return any(first <= today <= last for first, last in windows)
 
 
 class ConfigRefused(Exception):
@@ -153,9 +193,9 @@ def _entry(raw: dict) -> dict:
         _refuse("owner config: canada_confirmed must be true or false")
     if region not in REGIONS or not isinstance(reason, str) or reason not in REASONS:
         _refuse("owner config: the Region or the Region reason is not allowed")
-    if region == "ca-central-1" and not (confirmed and reason == "canada_confirmed"):
+    if region == "ca-central-1" and not (confirmed and reason == "canada_source_confirmed"):
         _refuse("owner config: ca-central-1 needs canada_confirmed and its reason")
-    if region == "us-east-1" and (confirmed or reason == "canada_confirmed"):
+    if region == "us-east-1" and (confirmed or reason == "canada_source_confirmed"):
         _refuse("owner config: us-east-1 is the default until Canada is confirmed")
     return {
         "profile_id": check_profile(raw["profile_id"]),
@@ -292,6 +332,7 @@ def offered_routes(committed: dict, rows: list, owner: dict, *, prompt_sha, rule
 
     A route is the entry that cerberus_core.gate reads: `eval_status` is "pass" only here. The
     Region fields are the owner's and may change at run time (a refused Region, see the adapter).
+    The money OK is checked by the caller (offered_factories), before this function runs.
     """
     routes = {}
     for key, raw in committed.items():

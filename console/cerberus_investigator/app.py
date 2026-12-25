@@ -19,7 +19,7 @@ from collections import deque
 from datetime import UTC, datetime
 from pathlib import Path
 
-from cerberus_core.gate import gate, load_allowlist
+from cerberus_core.gate import GatedAdapter, gate, load_allowlist
 from pydantic import ValidationError
 
 from cerberus_app import live as live_mode
@@ -30,6 +30,7 @@ from cerberus_investigator import context, decisions, findings, loop, policy, re
 from cerberus_investigator import scope as investigator_scope
 from cerberus_investigator import store as session_files
 from cerberus_investigator.adapter import FakeAdapter
+from cerberus_investigator.bedrock_adapter import BedrockAdapterFactory
 from cerberus_investigator.prompt import PROMPT_SHA256
 from cerberus_investigator.store import (
     SESSION_ID,
@@ -412,6 +413,10 @@ class Investigator:
         )
         # The live models offered now, by key: one factory each (bedrock_adapter); none by default.
         self.live_models = dict(live_models or {})
+        # Only a factory of bedrock_adapter (its for_session runs the core gate). Any other value
+        # would hand an ungated adapter to the loop, so it refuses here, at construction.
+        if any(type(f) is not BedrockAdapterFactory for f in self.live_models.values()):
+            raise ValueError("live models: each one must be a BedrockAdapterFactory")
         self.registry_factory = registry_factory
         self.stream_idle = stream_idle
         self.body_seconds = body_seconds
@@ -527,6 +532,8 @@ class Investigator:
         adapter = state.adapters.get(model)
         if adapter is None:
             adapter = self.live_models[model].for_session(session_id)
+            if type(adapter) is not GatedAdapter:
+                raise Refuse("refused")  # never an ungated adapter (ADR 0039 D8)
             state.adapters[model] = adapter
         return adapter
 

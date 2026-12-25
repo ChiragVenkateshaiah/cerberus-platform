@@ -135,7 +135,7 @@ def full_gates(
     entry = owner or {
         "profile_id": "us.stub.model-v1:0",
         "source_region": "ca-central-1" if canada else "us-east-1",
-        "region_reason": "canada_confirmed" if canada else "canada_not_confirmed",
+        "region_reason": "canada_source_confirmed" if canada else "canada_not_confirmed",
         "price_in": prices[0],
         "price_out": prices[1],
         "premium": premium,

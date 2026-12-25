@@ -355,9 +355,9 @@ A model is offered only when all of these hold: the committed row in `console/ce
 
 A turn must name the model of its session. A turn of another model, or with no model on a live session, gets the fixed 400 text and writes nothing.
 
-The Region rule is ADR 0032 (amendment of 2026-12-19). Calls go to `us-east-1` until `canada_confirmed` is set. A refusal from `ca-central-1` fails that turn, and the next call uses `us-east-1`.
+The Region rule is ADR 0032 (amendment of 2026-12-19). Calls go to `us-east-1` until `canada_confirmed` is set. A refusal from `ca-central-1` fails that turn, and the next call uses `us-east-1` with the reason `canada_source_refused`. The log and the ledger row name the source Region of each call. Inference may run in any Region AWS routes the `us.` profile to. Never claim Canadian-only inference: the source Region is the only Region claim this step makes.
 
-Next owner steps, in order: read the profile id and the Regions in the Bedrock console and check the quota; apply the role PR (plan section 3 of `docs/plans/2026-12-24-milestone-2-build-plans.md`); record a dated money OK for `CERBERUS_MONEY_OK` (`python -m eval_inv --model <key> --live` refuses until one is recorded); run the 20-session eval and add its row. Each step needs its own review.
+Next owner steps, in order: read the profile id and the Regions in the Bedrock console and check the quota; apply the role PR (plan section 3 of `docs/plans/2026-12-24-milestone-2-build-plans.md`); record a dated money OK in `MONEY_OK_WINDOWS` of `console/cerberus_investigator/model_catalog.py` (a reviewed change). No model is offered, and `python -m eval_inv --model <key> --live` refuses, unless a window covers today (UTC) and `CERBERUS_MONEY_OK` holds today's date; run the 20-session eval and add its row. Each step needs its own review.
 
 ## Headless run (21.20q)
 

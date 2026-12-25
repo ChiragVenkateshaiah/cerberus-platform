@@ -8,10 +8,12 @@ import ast
 import json
 import logging
 import os
+import re
 import stat
 import sys
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -44,6 +46,18 @@ INVESTIGATOR = Path(__file__).resolve().parents[1] / "cerberus_investigator"
 ADAPTER_FILE = INVESTIGATOR / "bedrock_adapter.py"
 KEY = "stub-model"
 HISTORY = [{"role": "user", "text": "Which runs failed?"}]
+
+
+COMMITTED_WINDOWS = model_catalog.MONEY_OK_WINDOWS  # read before any test patches it
+WINDOW = (("2026-12-01", "2026-12-31"),)
+TODAY = "2026-12-25"
+
+
+@pytest.fixture(autouse=True)
+def money_ok_for_today(monkeypatch):
+    """A dated money OK that covers the test day. Tests that need none patch the list again."""
+    monkeypatch.setattr(model_catalog, "MONEY_OK_WINDOWS", WINDOW)
+    monkeypatch.setattr(model_catalog, "utc_today", lambda: TODAY)
 
 
 @pytest.fixture
@@ -180,7 +194,10 @@ def test_a_confirmed_canada_uses_ca_central_1(tmp_path, rules_sha):
     )
     _call(factory.for_session("s"))
     reserve = [r for r in _rows(ai_home) if r["kind"] == "reserve"][0]
-    assert (reserve["region"], reserve["region_reason"]) == ("ca-central-1", "canada_confirmed")
+    assert (reserve["region"], reserve["region_reason"]) == (
+        "ca-central-1",
+        "canada_source_confirmed",
+    )
     assert len(ca.requests) == 1
 
 
@@ -199,7 +216,7 @@ def test_a_ca_central_refusal_fails_the_turn_and_the_next_call_uses_us_east_1(tm
     assert _call(gated).text == "second turn"
     assert len(us.requests) == 1
     last = [r for r in _rows(ai_home) if r["kind"] == "reserve"][-1]
-    assert (last["region"], last["region_reason"]) == ("us-east-1", "canada_refused")
+    assert (last["region"], last["region_reason"]) == ("us-east-1", "canada_source_refused")
 
 
 def test_operation_not_allowed_from_ca_central_1_is_a_region_refusal(tmp_path, rules_sha):
@@ -951,7 +968,7 @@ def test_the_live_eval_refuses_without_the_money_ok(capsys, monkeypatch):
 
 
 def test_the_live_eval_refuses_a_date_outside_a_recorded_ok(capsys, monkeypatch):
-    monkeypatch.setattr(eval_main, "MONEY_OK_WINDOWS", (("2026-12-01", "2026-12-31"),))
+    monkeypatch.setattr(model_catalog, "MONEY_OK_WINDOWS", WINDOW)
     monkeypatch.setattr(eval_main.runner, "run_corpus", _no_run)
     env = {"CERBERUS_MONEY_OK": "2027-01-02"}
     assert eval_main.main(["--model", "claude-haiku-4-5", "--live"], env=env) == 2
@@ -959,22 +976,147 @@ def test_the_live_eval_refuses_a_date_outside_a_recorded_ok(capsys, monkeypatch)
 
 
 def test_a_money_ok_alone_does_not_offer_a_model(capsys, monkeypatch, tmp_path):
-    monkeypatch.setattr(eval_main, "MONEY_OK_WINDOWS", (("2026-12-01", "2026-12-31"),))
+    monkeypatch.setattr(model_catalog, "MONEY_OK_WINDOWS", WINDOW)
     monkeypatch.setattr(eval_main.runner, "run_corpus", _no_run)
     env = {"CERBERUS_MONEY_OK": "2026-12-25", "CERBERUS_AI_HOME": str(tmp_path)}
     assert eval_main.main(["--model", "claude-haiku-4-5", "--live"], env=env) == 2
     assert "not offered" in capsys.readouterr().err
 
 
-def test_the_committed_state_refuses_the_live_eval(capsys):
+def test_the_committed_state_refuses_the_live_eval(capsys, monkeypatch):
+    monkeypatch.setattr(model_catalog, "MONEY_OK_WINDOWS", COMMITTED_WINDOWS)
+    env = {"CERBERUS_MONEY_OK": TODAY}
+    assert eval_main.main(["--model", "claude-haiku-4-5", "--live"], env=env) == 2
+    assert "dated money OK" in capsys.readouterr().err
+
+
+def test_an_old_december_ok_does_not_pass_in_january(capsys, monkeypatch):
+    monkeypatch.setattr(model_catalog, "utc_today", lambda: "2027-01-02")
+    monkeypatch.setattr(eval_main.runner, "run_corpus", _no_run)
     env = {"CERBERUS_MONEY_OK": "2026-12-25"}
     assert eval_main.main(["--model", "claude-haiku-4-5", "--live"], env=env) == 2
+    assert "dated money OK" in capsys.readouterr().err
 
 
-def test_money_ok_takes_only_a_dated_day_in_a_window(monkeypatch):
-    monkeypatch.setattr(eval_main, "MONEY_OK_WINDOWS", (("2026-12-01", "2026-12-31"),))
-    assert eval_main.money_ok("2026-12-01") and eval_main.money_ok("2026-12-31")
-    for bad in (None, "", "2026-12-32", "2027-01-01", "2026-12-25x", "2026/12/25", 20261225):
-        assert not eval_main.money_ok(bad)
-    monkeypatch.setattr(eval_main, "MONEY_OK_WINDOWS", ())
-    assert not eval_main.money_ok("2026-12-25")
+def test_a_window_holds_today_inclusively():
+    assert model_catalog.money_ok_today(WINDOW, "2026-12-01")
+    assert model_catalog.money_ok_today(WINDOW, "2026-12-31")
+
+
+def test_a_day_outside_the_window_is_refused():
+    assert not model_catalog.money_ok_today(WINDOW, "2026-11-30")
+    assert not model_catalog.money_ok_today(WINDOW, "2027-01-01")
+
+
+@pytest.mark.parametrize(
+    "today",
+    [None, "", "2026-12-32", "2026-02-30", "2026-12-25x", "2026/12/25", 20261225, "2026-12-1"],
+)
+def test_a_malformed_today_is_refused(today):
+    assert not model_catalog.money_ok_today(WINDOW, today)
+
+
+def test_an_empty_window_list_offers_nothing():
+    assert not model_catalog.money_ok_today((), TODAY)
+
+
+def test_a_window_that_ends_before_it_starts_is_refused():
+    assert not model_catalog.money_ok_today((("2026-12-31", "2026-12-01"),), "2026-12-15")
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [("2026-12-01", "2026-13-01"), ("2026/12/01", "2026-12-31"), ("2026-12-01",), "2026-12-01"],
+)
+def test_a_malformed_window_is_refused(bad):
+    assert not model_catalog.money_ok_today((bad,), "2026-12-15")
+
+
+def _offered_on(tmp_path, rules_sha, day):
+    paths = full_gates(tmp_path, prompt_sha=prompt.PROMPT_SHA256, rules_sha=rules_sha)
+    return adapter_mod.offered_factories(
+        StubRegions({"us-east-1": StubRuntime()}),
+        ai_home=paths["ai_home"],
+        committed_path=paths["committed"],
+        rows_path=paths["rows"],
+        prompt_sha=prompt.PROMPT_SHA256,
+        rules_sha=rules_sha,
+        clock=lambda: day,
+    )
+
+
+def test_the_offer_holds_inside_the_window_and_not_one_day_after(tmp_path, rules_sha):
+    assert KEY in _offered_on(tmp_path, rules_sha, "2026-12-31")
+    assert _offered_on(tmp_path, rules_sha, "2027-01-01") == {}
+
+
+def test_no_money_ok_offers_no_model_even_with_every_other_gate(tmp_path, rules_sha, monkeypatch):
+    monkeypatch.setattr(model_catalog, "MONEY_OK_WINDOWS", ())
+    assert _offered_on(tmp_path, rules_sha, TODAY) == {}
+
+
+def test_a_reversed_window_offers_no_model(tmp_path, rules_sha, monkeypatch):
+    monkeypatch.setattr(model_catalog, "MONEY_OK_WINDOWS", (("2026-12-31", "2026-12-01"),))
+    assert _offered_on(tmp_path, rules_sha, "2026-12-15") == {}
+
+
+def test_the_money_windows_are_tied_to_the_adr_status_record():
+    """docs/adr-status.md has no machine-readable dated OK, so the list must stay empty. A window
+    needs a recorded line there and an edit to this test; a line that claims an open window fails.
+    """
+    assert COMMITTED_WINDOWS == ()
+    status = (REPO / "docs" / "adr-status.md").read_text(encoding="utf-8")
+    open_claim = re.compile(r"money OK window|money OK is open|open money OK", re.IGNORECASE)
+    assert [line for line in status.splitlines() if open_claim.search(line)] == []
+
+
+def test_each_run_has_its_own_session_keys():
+    first, second = eval_main.new_run_id(), eval_main.new_run_id()
+    assert first != second
+    assert eval_main.session_key(first, "case-1") == f"{first}-case-1"
+    assert eval_main.session_key(first, "case-1") != eval_main.session_key(second, "case-1")
+
+
+def test_a_live_rerun_does_not_reuse_a_session_key(monkeypatch, tmp_path):
+    """The cap is per session. Two runs of one case must name two sessions (not the case id)."""
+    keys = []
+
+    class Factory:
+        def for_session(self, session_id):
+            keys.append(session_id)
+            return None
+
+    def one_case(make):
+        make(SimpleNamespace(id="case-1"))
+        raise eval_main.runner.CorpusError("stop after one case")
+
+    monkeypatch.setattr(
+        eval_main.bedrock_adapter, "offered_factories", lambda *a, **k: {KEY: Factory()}
+    )
+    monkeypatch.setattr(eval_main.runner, "run_corpus", one_case)
+    env = {"CERBERUS_MONEY_OK": TODAY, "CERBERUS_AI_HOME": str(tmp_path)}
+    for _ in range(2):
+        assert eval_main.main(["--model", KEY, "--live"], env=env) == 2
+    assert len(keys) == 2 and keys[0] != keys[1]
+    assert keys[0].endswith("-case-1") and keys[1].endswith("-case-1")
+
+
+CANADIAN_ONLY = re.compile(r"canad[a-z]*[- ]only", re.IGNORECASE)
+
+
+def test_no_text_claims_canadian_only_inference():
+    """The adapter, the loader, the eval entry point and the README never claim Canadian-only
+    inference. A line that forbids the claim says "never claim" and is the only exception.
+    """
+    files = [
+        ADAPTER_FILE,
+        INVESTIGATOR / "model_catalog.py",
+        REPO / "console" / "eval_inv" / "__main__.py",
+        REPO / "console" / "README.md",
+    ]
+    hits = []
+    for path in files:
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if CANADIAN_ONLY.search(line) and "never claim" not in line.lower():
+                hits.append(f"{path.name}:{number}")
+    assert hits == []

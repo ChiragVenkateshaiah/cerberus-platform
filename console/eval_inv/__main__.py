@@ -11,7 +11,9 @@ inside a recorded dated OK. No dated OK is recorded yet, so it always refuses to
 """
 
 import os
+import secrets
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 from cerberus_core.killswitch import default_home
@@ -22,20 +24,27 @@ from cerberus_investigator.prompt import PROMPT_SHA256
 from . import runner
 
 MONEY_ENV = "CERBERUS_MONEY_OK"
-# The owner's dated money OKs, as inclusive (first, last) days in YYYY-MM-DD. None recorded yet
-# (ADR 0039 D8 gate 3): the live run refuses until the owner adds one here.
-MONEY_OK_WINDOWS: tuple = ()
+# The dated money OKs are model_catalog.MONEY_OK_WINDOWS (ADR 0039 D8 gate 3). None is recorded
+# yet, so the live run refuses until the owner adds one.
 # No runtime is built in this step: the AWS SDK stays out of the investigator package. With no
 # runtime no model is offered, so the live run refuses (the next PR adds the runtime).
 RUNTIME_FOR = None
 INVESTIGATOR = Path(__file__).resolve().parents[1] / "cerberus_investigator"
 
 
-def money_ok(value) -> bool:
-    """True when `value` is a date inside a recorded dated OK. Anything else is not an OK."""
-    if not isinstance(value, str) or model_catalog.DATE.fullmatch(value) is None:
-        return False
-    return any(first <= value <= last for first, last in MONEY_OK_WINDOWS)
+def money_ok(value, today) -> bool:
+    """True when `value` is today's UTC date and a recorded dated OK covers today. Else False."""
+    return value == today and model_catalog.money_ok_today(model_catalog.MONEY_OK_WINDOWS, today)
+
+
+def new_run_id() -> str:
+    """A run id: the UTC date and 8 random hex digits, fresh for each run."""
+    return f"{datetime.now(UTC).strftime('%Y%m%d')}-{secrets.token_hex(4)}"
+
+
+def session_key(run_id: str, case_id: str) -> str:
+    """The session id of one case of one run. The cap is per session, so each run has its own."""
+    return f"{run_id}-{case_id}"
 
 
 def _report(summary) -> int:
@@ -60,7 +69,7 @@ def _fake() -> int:
 
 def _live(model: str, env) -> int:
     """The gates, then the money OK, then the run. Each refusal prints one fixed line."""
-    if not money_ok(env.get(MONEY_ENV)):
+    if not money_ok(env.get(MONEY_ENV), model_catalog.utc_today()):
         print("eval-inv: refused: the live run needs the owner's dated money OK", file=sys.stderr)
         return 2
     try:
@@ -80,8 +89,9 @@ def _live(model: str, env) -> int:
     if factory is None:
         print("eval-inv: refused: the model is not offered", file=sys.stderr)
         return 2
+    run_id = new_run_id()
     try:
-        summary = runner.run_corpus(lambda case: factory.for_session(case.id))
+        summary = runner.run_corpus(lambda case: factory.for_session(session_key(run_id, case.id)))
     except (runner.RulesRefused, runner.CorpusError) as exc:
         print(f"eval-inv: refused: {exc}", file=sys.stderr)
         return 2

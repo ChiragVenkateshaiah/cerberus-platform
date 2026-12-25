@@ -18,7 +18,7 @@ from cerberus_core.gate import GatedAdapter
 
 from cerberus_console import sanitize
 from cerberus_investigator import context
-from cerberus_investigator.adapter import ModelTurn
+from cerberus_investigator.adapter import FakeAdapter, ModelTurn
 from cerberus_investigator.prompt import PROMPT
 
 log = logging.getLogger(__name__)
@@ -124,6 +124,11 @@ def _failed(reason: str) -> dict:
 
 
 def _run(store, session_id, turn, adapter, registry, emit, cancelled) -> dict:
+    # Only the gated adapter (the core gate) and the exact fake may run. Any other object gets no
+    # call: the turn fails with the fixed text before anything is written for it (ADR 0039 D8).
+    if type(adapter) is not GatedAdapter and type(adapter) is not FakeAdapter:
+        log.warning("model call refused: the adapter is not gated")
+        return _failed("model_unavailable")
     tools = registry.list_tools()
     names = {t["name"] for t in tools}
     used = calls_this_turn = 0  # every pass but the last uses a tool call, so the loop ends
@@ -172,7 +177,7 @@ def _run(store, session_id, turn, adapter, registry, emit, cancelled) -> dict:
             }
         )
         try:
-            if isinstance(adapter, GatedAdapter):  # the fake takes no session or turn keywords
+            if type(adapter) is GatedAdapter:  # the fake takes no session or turn keywords
                 answer = adapter.complete(
                     PROMPT, model_input, tools, MAX_OUTPUT_TOKENS, session=session_id, turn=turn
                 )

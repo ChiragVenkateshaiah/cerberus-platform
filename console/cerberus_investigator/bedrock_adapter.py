@@ -276,9 +276,9 @@ class BedrockAdapter:
         if code is not None:
             if code == "model_region_unavailable":
                 route["source_region"] = HOME_REGION  # the next call (any session) uses us-east-1
-                route["region_reason"] = "canada_refused"
+                route["region_reason"] = "canada_source_refused"
             log.warning(
-                "bedrock call %d failed: model=%s region=%s code=%s type=%s",
+                "bedrock call %d failed: model=%s source_region=%s code=%s type=%s",
                 number,
                 route["id"],
                 region,
@@ -288,7 +288,7 @@ class BedrockAdapter:
             raise AdapterError(code)  # raised outside the except block: no chained exception
         turn = parse_reply(reply, tool_names)
         log.info(
-            "bedrock call %d: model=%s region=%s reason=%s stop=%s tokens=%s",
+            "bedrock call %d: model=%s source_region=%s region_reason=%s stop=%s tokens=%s",
             number,
             route["id"],
             region,
@@ -327,15 +327,27 @@ class BedrockAdapterFactory:
 
 
 def offered_factories(
-    runtime_for, *, ai_home, committed_path, rows_path, prompt_sha, rules_sha
+    runtime_for,
+    *,
+    ai_home,
+    committed_path,
+    rows_path,
+    prompt_sha,
+    rules_sha,
+    clock=None,
 ) -> dict:
     """The live models offered now (ADR 0039 D8). Empty without a runtime or on a refused file.
 
-    Every model needs: an offered row, an owner entry, a row that passed 20 of 20 sessions and the
-    injection suite on the current prompt and rules hashes, the prices, and the core gate. A refused
-    file gives nothing and writes one fixed line. The file contents are never logged.
+    Every model needs: a dated money OK window that contains today (UTC, from `clock`), an offered
+    row, an owner entry, a row that passed 20 of 20 sessions and the injection suite on the current
+    prompt and rules hashes, the prices, and the core gate. A refused file gives nothing and writes
+    one fixed line. The file contents are never logged.
     """
     if runtime_for is None:
+        return {}
+    today = (clock or model_catalog.utc_today)()  # the real UTC date unless a test injects one
+    if not model_catalog.money_ok_today(model_catalog.MONEY_OK_WINDOWS, today):
+        log.warning("live models not offered: no dated money OK covers today")
         return {}
     try:
         owner = model_catalog.read_owner_config(ai_home / model_catalog.OWNER_FILE)

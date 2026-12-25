@@ -246,6 +246,30 @@ def test_the_fake_runs_the_turn_with_no_gate_keywords(tmp_path, home):
     assert not (home / ledger.LEDGER_NAME).exists(), "the fake books no spend"
 
 
+class _SubFake(FakeAdapter):
+    """A subclass of the fake is not the exact fake type, so the loop must not call it."""
+
+    calls = 0
+
+    def complete(self, *args, **kwargs):
+        self.calls += 1
+        raise AssertionError("an ungated subclass of the fake was called")
+
+
+def test_an_ungated_adapter_is_never_called_by_the_loop(tmp_path):
+    """Only a GatedAdapter or the exact FakeAdapter runs. Anything else fails the turn, no call."""
+    for index, stub in enumerate((Inner(), _SubFake())):
+        files, sid = _session(tmp_path / str(index))
+        outcome, _ = _run(files, sid, stub)
+        assert outcome == {
+            "type": "turn_failed",
+            "reason": "model_unavailable",
+            "text": loop.FAILURES["model_unavailable"],
+        }
+        assert stub.calls == 0, f"the loop called {type(stub).__name__}"
+        assert [r["t"] for r in files.records(sid)] == ["session", "user", "turn_failed"]
+
+
 def test_the_context_mask_is_the_core_masking():
     """The investigator masks with cerberus_core: an AWS key, a labelled password and an ARN go.
 
