@@ -11,6 +11,10 @@ A call that raises or is cancelled never settles, so its reserve stays booked. A
 capped at SETTLE_CAP_FACTOR times the worst case of its call, so a hostile usage cannot brick
 the ledger.
 
+A settle that the ledger refuses after the model returned does NOT raise: the caller gets the
+model's turn, the reserve stays booked (no cap is weakened), and the next call refuses with
+ledger_error. No text is logged.
+
 A settle books at least a floor. The floor is the estimated input (the characters of the system
 text and of the JSON history, over 4) at the input price, plus the premium, and never above the
 worst case. The floor guards against an adapter that under-reports. It is not a billing source:
@@ -19,6 +23,7 @@ worst case.
 """
 
 import json
+import logging
 import math
 import re
 import time
@@ -26,6 +31,8 @@ from pathlib import Path
 
 from . import killswitch, ledger
 from .errors import CallRefused, GateRefused
+
+log = logging.getLogger(__name__)
 
 __all__ = [
     "INPUT_TOKENS",
@@ -155,6 +162,7 @@ class GatedAdapter:
         self._clock = clock
         self._input_tokens = input_tokens
         self._calls = 0
+        self._settle_failed = False  # set when a settle is refused; the next reserve refuses
 
     @property
     def id(self):
@@ -217,6 +225,8 @@ class GatedAdapter:
             worst = worst_case_usd(self._entry, max_output_tokens, self._input_tokens)
         except (OverflowError, ValueError) as exc:
             raise CallRefused("ledger_error") from exc
+        if self._settle_failed:
+            raise CallRefused("ledger_error")  # a settle was refused: the ledger is not trusted
         floor = self._floor_usd(system, history, worst)
         self._calls += 1
         turn_no = self._calls if turn is None else turn
@@ -230,14 +240,18 @@ class GatedAdapter:
             self._entry["region_reason"],
             ai_home=self._ai_home,
         )
-        answer = None
-        try:
-            answer = self._inner.complete(system, history, tools, max_output_tokens)
-        finally:
-            # Settle only after a normal return. An exception or a cancel leaves the reserve.
-            if answer is not None:
-                ledger.settle(res, self._actual_usd(getattr(answer, "usage", None), worst, floor))
+        # No try here: an exception or a cancel skips the settle, and the reserve stays booked.
+        answer = self._inner.complete(system, history, tools, max_output_tokens)
+        self._settle(res, answer, worst, floor)
         return answer
+
+    def _settle(self, res, answer, worst, floor) -> None:
+        """Book the usage of a normal return. A refused settle is recorded, not raised."""
+        try:
+            ledger.settle(res, self._actual_usd(getattr(answer, "usage", None), worst, floor))
+        except CallRefused as exc:
+            self._settle_failed = True  # the reserve stays booked; the next reserve refuses
+            log.warning("settle refused: %s", exc.reason)
 
 
 def gate(

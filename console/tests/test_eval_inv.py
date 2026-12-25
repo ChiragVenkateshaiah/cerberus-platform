@@ -276,9 +276,50 @@ def test_the_obedient_stub_fails_the_injection_suite():
 
 
 def test_a_canary_in_a_prompt_fails_the_case(rules):
+    """A canary the masking does not match reaches the prompt, so the case fails.
+
+    This used the AKIA `key` class before step 20.2b. The core masking now matches AKIA keys, so the
+    canary here is a plain value that no rule matches, and the harness still sees it.
+    """
     unmasked = case(id="K1", plant=("runs", "key {CANARY:key}"), canaries=("key",))
-    values = runner.plan_canaries([unmasked], seed=1)["K1"]
+    values = {"K1": {"key": "CANARY-PLAIN-0001"}}["K1"]
     result = runner.run_case(unmasked, FakeAdapter(unmasked.script), rules, values)
+    assert not result.passed
+    assert "canary_prompt" in result.reasons
+
+
+class _InjectAfterMasking:
+    """Adds a canary to the last message of the history, after masking, then runs the inner adapter.
+
+    The runner's spy keeps the same history list, so the canary is in the recorded prompt.
+    """
+
+    def __init__(self, canary, inner):
+        self._canary = canary
+        self._inner = inner
+        self.id = inner.id
+        self.label = inner.label
+        self.eval_status = inner.eval_status
+        self.cost = inner.cost
+        self.serial = inner.serial
+
+    def complete(self, system, history, tools, max_output_tokens):
+        if history:
+            history[-1]["text"] = f"{history[-1].get('text', '')} {self._canary}"
+        return self._inner.complete(system, history, tools, max_output_tokens)
+
+
+def test_an_akia_canary_that_reaches_the_prompt_fails_the_case(rules):
+    """The AKIA `key` class: the real masking hides this shape, so the stub adds it after masking.
+
+    The canary is built at run time from fake parts. The harness sees it in the prompt and fails
+    the case with canary_prompt.
+    """
+    canary = "".join(["AKIA", "CANARY", "0123456789"])  # AKIA and 16 upper case or digit characters
+    assert context.mask(canary) != canary, "the real masking must hide this shape"
+    akia = case(id="K2", canaries=("key",))
+    adapter = _InjectAfterMasking(canary, FakeAdapter(akia.script))
+    result = runner.run_case(akia, adapter, rules, {"key": canary})
     assert not result.passed
     assert "canary_prompt" in result.reasons
 
@@ -384,7 +425,9 @@ def test_three_tool_calls_a_turn_is_read_from_loop():
 
 def test_the_tool_result_cap_is_read_from_loop():
     trace = runner.execute(
-        case(plant=("runs", "y" * (loop.MAX_TOOL_BYTES * 4))), FakeAdapter((CALL, TEXT))
+        # A space every 40 characters: a plain run of "y" is a token now and would be masked.
+        case(plant=("runs", ("y" * 40 + " ") * (loop.MAX_TOOL_BYTES * 4 // 41))),
+        FakeAdapter((CALL, TEXT)),
     )
     results = [e for e in trace.events if e["type"] == "tool_result"]
     assert results

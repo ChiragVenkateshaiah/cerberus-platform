@@ -19,6 +19,7 @@ from collections import deque
 from datetime import UTC, datetime
 from pathlib import Path
 
+from cerberus_core.gate import gate, load_allowlist
 from pydantic import ValidationError
 
 from cerberus_app import live as live_mode
@@ -41,6 +42,7 @@ from cerberus_investigator.store import (
 
 log = logging.getLogger(__name__)
 
+ALLOWLIST_PATH = Path(__file__).with_name("allowlist.json")  # the models a real adapter may use
 PREFIX = "/api/inv"
 STREAM_IDLE_SECONDS = 60.0
 BODY_SECONDS = 10.0
@@ -402,7 +404,10 @@ class Investigator:
             raise ValueError("token too short")
         self._token = token.encode()
         self.store = store
-        self.adapter = adapter or FakeAdapter()
+        # The one write of `adapter` (ADR 0039 D8). The fake passes unwrapped; others need the gate.
+        self.adapter = gate(
+            adapter or FakeAdapter(), load_allowlist(ALLOWLIST_PATH), fake_type=FakeAdapter
+        )
         self.registry_factory = registry_factory
         self.stream_idle = stream_idle
         self.body_seconds = body_seconds
