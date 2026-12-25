@@ -11,6 +11,8 @@ import { useFocus } from "./ui/focus";
 import { DEFAULT_ROWS, fitRow } from "./ui/list";
 
 export const IMPORT_EMPTY_TEXT = "The file has no items.";
+/** The text shown while the file is read and parsed. The screen shows it only during the read. */
+export const IMPORT_READING_TEXT = "Reading the file...";
 const SCROLL_HINT = "Up and Down scroll. Escape closes.";
 const CONTINUATION = "  ";
 

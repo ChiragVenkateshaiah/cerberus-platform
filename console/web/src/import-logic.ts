@@ -19,6 +19,8 @@ export const IMPORT_READ_FAILED_TEXT = "The file could not be read. Nothing was 
 export const IMPORT_PICK_TEXT = "Choose an export file. Nothing is sent.";
 /** The text of an imported file with no items. */
 export const IMPORT_EMPTY_TEXT = "The file has no items.";
+/** The text shown while the picked file is read and parsed. It goes when the file is shown or refused. */
+export const IMPORT_READING_TEXT = "Reading the file...";
 
 /** What the import dialog shows: nothing picked, a refused file with its fixed notice, or a parsed view. */
 export type ImportShown = { state: "empty" } | { state: "refused"; notice: string } | { state: "ready"; view: ImportView };
