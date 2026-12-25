@@ -243,12 +243,44 @@ def test_the_placeholders_are_fixed_points():
         ("Authorization: Token xyz123", "Authorization: Token <redacted>"),
         ("authorization: negotiate YWJj", "authorization: negotiate <redacted>"),
         ("Authorization: dXNlcjpwYXNz", "Authorization: <redacted>"),  # no scheme word
+        # A Digest header has a response hash after the username: the whole line is masked.
+        (
+            "Authorization: Digest username=bob, response=zzz",
+            "Authorization: Digest <redacted>",
+        ),
+        (
+            'Authorization: Digest username="bob", response="zzz"',
+            "Authorization: Digest <redacted>",
+        ),
+        (
+            'Authorization: "Digest username=bob, response=zzz"',
+            'Authorization: "Digest <redacted>',  # the closing quote is part of the line
+        ),
+        (
+            "Proxy-Authorization: Digest username=bob, response=zzz",
+            "Proxy-Authorization: Digest <redacted>",
+        ),
+        ("Proxy-Authorization: Basic dXNlcjpwYXNz", "Proxy-Authorization: Basic <redacted>"),
     ],
 )
 def test_an_auth_scheme_is_kept_and_the_credential_is_masked(header, expected):
     """The scheme word stays, the credential after it is masked, and a second pass is a no-op."""
     assert mask(header) == expected
     assert mask(expected) == expected
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        "Authorization: Digest username=bob, response=zzz",
+        'Authorization: Digest username="bob", response="zzz"',
+        "Proxy-Authorization: Digest username=bob, response=zzz",
+    ],
+)
+def test_a_digest_response_hash_is_not_left_in_the_text(header):
+    """The response hash of a Digest header is a secret: no part of it stays after masking."""
+    assert "zzz" not in mask(header)
+    assert "bob" not in mask(header)
 
 
 def test_an_adversarial_auth_scheme_run_is_fast():
@@ -259,6 +291,15 @@ def test_an_adversarial_auth_scheme_run_is_fast():
     result = mask(text)
     assert time.perf_counter() - started < 5
     assert "Authorization: Basic <redacted>" in result
+
+
+def test_an_adversarial_digest_run_is_fast():
+    """50000 repeats of 'Authorization: Digest ' (about 1.1 MB) are masked in under 5 seconds."""
+    text = "Authorization: Digest " * 50_000
+    started = time.perf_counter()
+    result = mask(text)
+    assert time.perf_counter() - started < 5
+    assert result == "Authorization: Digest <redacted>"
 
 
 def test_mask_of_an_empty_text_is_empty():

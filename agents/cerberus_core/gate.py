@@ -10,6 +10,12 @@ the kill switch, the eval lock, the reserve of the worst case, the call, then th
 A call that raises or is cancelled never settles, so its reserve stays booked. A settle is
 capped at SETTLE_CAP_FACTOR times the worst case of its call, so a hostile usage cannot brick
 the ledger.
+
+A settle books at least a floor. The floor is the estimated input (the characters of the system
+text and of the JSON history, over 4) at the input price, plus the premium, and never above the
+worst case. The floor guards against an adapter that under-reports. It is not a billing source:
+the real adapter must report the provider usage. A usage that is missing or unusable books the
+worst case.
 """
 
 import json
@@ -34,7 +40,8 @@ __all__ = [
 INPUT_TOKENS = 12_000  # the input of one model call, by estimate (ADR 0039 D4)
 PRICE_MAX = 1000.0  # USD per million tokens; a higher price is taken as a typo, so no entry
 PREMIUM_MAX = 1.0  # the extra on the cost: 0 to 100 percent
-SETTLE_CAP_FACTOR = 10  # a settle books at most this many times the worst case of its call
+SETTLE_CAP_FACTOR = 2  # a settle books at most this many times the worst case of its call
+MAX_OUTPUT_TOKENS_LIMIT = 10**6  # the largest max_output_tokens one call may ask for; more refuses
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,63}")
 
 
@@ -169,8 +176,20 @@ class GatedAdapter:
     def serial(self):
         return self._inner.serial
 
-    def _actual_usd(self, usage, worst):
-        """The settle amount from the returned usage, at most SETTLE_CAP_FACTOR times `worst`.
+    def _floor_usd(self, system, history, worst) -> float:
+        """The cost of the estimated input at the input price, never above `worst`.
+
+        The estimate is the characters of the system text and of the JSON history, over 4. A
+        history that cannot be read as JSON gives the worst case as the floor.
+        """
+        try:
+            chars = len(system) + len(json.dumps(history, default=str))
+        except (TypeError, ValueError, RecursionError):
+            return worst
+        return min(_cost_usd(self._entry, math.ceil(chars / 4), 0), worst)
+
+    def _actual_usd(self, usage, worst, floor):
+        """The settle amount: the usage cost, at least `floor`, at most the cap times `worst`.
 
         Anything not usable, or too big to price, returns None: the settle books the worst case.
         """
@@ -184,7 +203,7 @@ class GatedAdapter:
             cost = _cost_usd(self._entry, tokens_in, tokens_out)
         except (OverflowError, ValueError):
             return None
-        return min(cost, worst * SETTLE_CAP_FACTOR)
+        return min(max(cost, floor), worst * SETTLE_CAP_FACTOR)
 
     def complete(self, system, history, tools, max_output_tokens, *, session="default", turn=None):
         """One gated model call. Raises CallRefused before any call when a check fails."""
@@ -192,9 +211,13 @@ class GatedAdapter:
             raise CallRefused("ai_off")
         if ledger.eval_lock_held(self._ai_home):
             raise CallRefused("eval_running")
-        if not _whole(max_output_tokens):
+        if not _whole(max_output_tokens) or max_output_tokens > MAX_OUTPUT_TOKENS_LIMIT:
             raise CallRefused("ledger_error")
-        worst = worst_case_usd(self._entry, max_output_tokens, self._input_tokens)
+        try:
+            worst = worst_case_usd(self._entry, max_output_tokens, self._input_tokens)
+        except (OverflowError, ValueError) as exc:
+            raise CallRefused("ledger_error") from exc
+        floor = self._floor_usd(system, history, worst)
         self._calls += 1
         turn_no = self._calls if turn is None else turn
         res = ledger.reserve(
@@ -213,7 +236,7 @@ class GatedAdapter:
         finally:
             # Settle only after a normal return. An exception or a cancel leaves the reserve.
             if answer is not None:
-                ledger.settle(res, self._actual_usd(getattr(answer, "usage", None), worst))
+                ledger.settle(res, self._actual_usd(getattr(answer, "usage", None), worst, floor))
         return answer
 
 

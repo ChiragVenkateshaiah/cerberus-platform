@@ -2,6 +2,7 @@
 
 `off()` is read on every call and never cached. It is on when the environment variable
 CERBERUS_AI_OFF is set to a non-empty value, or when the file `<ai_home>/.ai-off` exists.
+The value "0" (or any other non-empty value) also means ON.
 The file check uses lstat: a symlink of any kind (a dangling one or a loop too), a folder, or
 anything else that exists counts as on. Only a true "not found" is off. Any other error also
 turns it on (fail closed).

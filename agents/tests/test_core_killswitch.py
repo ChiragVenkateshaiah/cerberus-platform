@@ -11,6 +11,11 @@ def test_the_env_variable_blocks_the_call(tmp_path):
     assert killswitch.off(env={"CERBERUS_AI_OFF": "1"}, ai_home=tmp_path) is True
 
 
+def test_the_value_zero_also_turns_it_on(tmp_path):
+    """A CERBERUS_AI_OFF of '0' is non-empty, so it is ON: only an empty value is off."""
+    assert killswitch.off(env={"CERBERUS_AI_OFF": "0"}, ai_home=tmp_path) is True
+
+
 def test_an_empty_env_value_does_not_block(tmp_path):
     """An empty CERBERUS_AI_OFF is not set, so it does not turn the kill switch on."""
     assert killswitch.off(env={"CERBERUS_AI_OFF": ""}, ai_home=tmp_path) is False

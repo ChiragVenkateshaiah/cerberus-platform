@@ -425,25 +425,117 @@ def test_a_hostile_usage_is_capped_and_the_ledger_stays_usable(tmp_path, home):
 
 
 def test_a_usage_over_the_settle_cap_books_exactly_the_cap(tmp_path, home):
-    """A usage that costs more than SETTLE_CAP_FACTOR times the worst case books that cap."""
+    """A usage that costs more than twice the worst case books twice the worst case."""
     path = _allowlist(tmp_path, {"premium": 0.0})
     entry = load_allowlist(path)["model-a"]
     worst = gate_mod.worst_case_usd(entry, 1024)
-    cap_micro = ledger.to_micro(worst * gate_mod.SETTLE_CAP_FACTOR)
+    cap_micro = ledger.to_micro(worst * 2)
     gated = _gate(Stub(usage=(10**9, 10**9)), path, home)
     gated.complete("sys", [], [], 1024, session="s1")
     assert _total(home) == Decimal(ledger._format(cap_micro))
 
 
 def test_a_usage_under_the_settle_cap_books_the_actual_cost(tmp_path, home):
-    """Usage of 50000 in and 10000 out costs 0.10 USD at 1.0 and 5.0 with no premium: booked."""
+    """Usage of 5000 in and 1000 out costs 0.01 USD at 1.0 and 5.0 with no premium: booked."""
     path = _allowlist(tmp_path, {"premium": 0.0})
     entry = load_allowlist(path)["model-a"]
     worst = gate_mod.worst_case_usd(entry, 1024)
-    assert 0.10 < worst * gate_mod.SETTLE_CAP_FACTOR  # the cap is above the actual cost
-    gated = _gate(Stub(usage=(50_000, 10_000)), path, home)
+    assert 0.010 < worst * 2  # the cap (about 0.034) is above the actual cost
+    gated = _gate(Stub(usage=(5_000, 1_000)), path, home)
     gated.complete("sys", [], [], 1024, session="s1")
-    assert _total(home) == Decimal("0.100000")
+    assert _total(home) == Decimal("0.010000")
+
+
+def test_a_usage_of_zero_books_the_floor_not_zero(tmp_path, home):
+    """(0, 0) reports no cost, so the settle books the floor: the estimated input at 1.0 + 10%.
+
+    The system text is 3 characters and the history is "[]", 5 in all, so 2 tokens: 2.2e-6
+    USD, rounded up to 3 micro-dollars.
+    """
+    gated = _gate(Stub(usage=(0, 0)), _allowlist(tmp_path), home)
+    gated.complete("sys", [], [], 1024, session="s1")
+    assert _total(home) == Decimal("0.000003")
+
+
+def test_a_low_usage_books_at_least_the_floor(tmp_path, home):
+    """(1, 1) costs far less than the floor of a 4000-character history, so the floor is booked."""
+    history = ["x" * 4000]  # about 1002 tokens: a floor of 0.001103 USD at 1.0 + 10%
+    gated = _gate(Stub(usage=(1, 1)), _allowlist(tmp_path), home)
+    gated.complete("sys", history, [], 1024, session="s1")
+    assert _total(home) == Decimal("0.001103")
+
+
+def test_a_usage_above_the_floor_books_the_actual_cost(tmp_path, home):
+    """A usage of 5000 in and 1000 out (0.01 USD, 0.011 with 10%) is above the floor and is booked.
+
+    0.01 * 1.1 is 0.011000000000000001 as a float, so the settle rounds up to 11001 micro-dollars.
+    """
+    history = ["x" * 4000]
+    gated = _gate(Stub(usage=(5_000, 1_000)), _allowlist(tmp_path), home)
+    gated.complete("sys", history, [], 1024, session="s1")
+    assert _total(home) == Decimal("0.011001")
+
+
+def test_the_floor_never_exceeds_the_worst_case(tmp_path, home):
+    """A history far larger than the input estimate is floored at the worst case, not above it."""
+    history = ["x" * 400_000]  # about 100000 tokens: its raw floor is above the worst case
+    gated = _gate(Stub(usage=(0, 0)), _allowlist(tmp_path), home)
+    gated.complete("sys", history, [], 1024, session="s1")
+    assert _total(home) == WORST
+
+
+def test_an_empty_history_gives_a_small_floor(tmp_path, home):
+    """With no history and no system text the floor is a few micro-dollars, not the worst case."""
+    gated = _gate(Stub(usage=(0, 0)), _allowlist(tmp_path), home)
+    gated.complete("", [], [], 1024, session="s1")
+    assert 0 < _total(home) < Decimal("0.0001")
+
+
+@pytest.mark.parametrize(
+    ("max_output_tokens", "reason"),
+    [
+        (10**400, "ledger_error"),  # too big to price
+        (10**30, "ledger_error"),  # over the limit
+        (10**6 + 1, "ledger_error"),  # one over the limit
+        (-1, "ledger_error"),  # negative
+        (True, "ledger_error"),  # a bool is not a count
+        (1.5, "ledger_error"),  # not a whole number
+    ],
+)
+def test_a_bad_output_limit_refuses_before_any_call(tmp_path, home, max_output_tokens, reason):
+    """A max_output_tokens that is not a whole number from 0 to 10**6 refuses before the call."""
+    stub = Stub()
+    gated = _gate(stub, _allowlist(tmp_path), home)
+    with pytest.raises(CallRefused) as caught:
+        gated.complete("sys", [], [], max_output_tokens, session="s1")
+    assert caught.value.reason == reason
+    assert stub.calls == 0
+    assert _rows(home) == []
+
+
+def test_the_largest_output_limit_passes_the_input_check(tmp_path, home):
+    """10**6 is the limit itself: not a ledger error, but its worst case is over the session cap."""
+    stub = Stub()
+    gated = _gate(stub, _allowlist(tmp_path), home)
+    with pytest.raises(CallRefused) as caught:
+        gated.complete("sys", [], [], 10**6, session="s1")
+    assert caught.value.reason == "cap_session"
+    assert stub.calls == 0
+
+
+def test_an_overflow_in_the_worst_case_refuses_with_ledger_error(tmp_path, home, monkeypatch):
+    """If the worst-case price raises OverflowError, the call is refused, not raised raw."""
+
+    def overflow(entry, max_output_tokens, input_tokens=gate_mod.INPUT_TOKENS):
+        raise OverflowError("too big")
+
+    monkeypatch.setattr(gate_mod, "worst_case_usd", overflow)
+    stub = Stub()
+    gated = _gate(stub, _allowlist(tmp_path), home)
+    with pytest.raises(CallRefused) as caught:
+        gated.complete("sys", [], [], 1024, session="s1")
+    assert caught.value.reason == "ledger_error"
+    assert stub.calls == 0
 
 
 def test_an_exception_does_not_settle(tmp_path, home):

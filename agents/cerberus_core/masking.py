@@ -84,10 +84,19 @@ _BEARER = re.compile(r"(\bBearer\s+)[A-Za-z0-9._~+/=-]+", re.IGNORECASE)
 _SCHEME = r"(?:(?:Basic|Digest|Token|Negotiate)\s+)?"
 _LABELLED = re.compile(
     r"(password|passwd|pwd|secret_key|secret-key|secret|token|api_key|api-key|apikey"
-    r"|access_key|access-key|authorization)"
+    r"|access_key|access-key|proxy-authorization|authorization)"
     r"([\"']?\s*[=:]\s*[\"']?" + _SCHEME + r")"
     r"(?!" + _SCHEME + r"<[A-Za-z_]+>)"
     r"(?:(?<=\")[^\"\n]+|(?<=')[^'\n]+|[^\s\"',;&]+)",
+    re.IGNORECASE,
+)
+# An Authorization or Proxy-Authorization header with a Digest, Negotiate, Token or Basic scheme.
+# Its parameters (Digest has commas and a response hash) are one line, so the whole line after
+# the scheme is the credential and is masked. The scheme word stays.
+_AUTH_LINE = re.compile(
+    r"((?:proxy-authorization|authorization)[\"']?[ \t]*[=:][ \t]*[\"']?"
+    r"(?:Basic|Digest|Token|Negotiate)[ \t]+)"
+    r"(?!<[A-Za-z_]+>)[^\n]+",
     re.IGNORECASE,
 )
 _URL_CREDS = re.compile(r"(?<![A-Za-z0-9+.\-])([A-Za-z][A-Za-z0-9+.\-]*://)[^\s/@:]+:[^\s/@]+@")
@@ -123,6 +132,7 @@ def _step_two(text: str) -> str:
     out = _SECRET_LABEL.sub(r"\1<SECRET>", out)
     out = _BARE_40.sub(_bare_secret, out)
     out = _BEARER.sub(r"\1<TOKEN>", out)
+    out = _AUTH_LINE.sub(r"\1<redacted>", out)
     out = _LABELLED.sub(r"\1\2<redacted>", out)
     out = _URL_CREDS.sub(r"\1<redacted>@", out)
     out = _DASHED_ID.sub("<ACCOUNT_ID>", out)
