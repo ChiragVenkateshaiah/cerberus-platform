@@ -7,6 +7,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, s
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { IMPORT_MAX_BYTES } from "console-client-core";
+import { writeExport } from "./export-file";
 import { IMPORT_MISSING_TEXT, IMPORT_NAME_TEXT, IMPORT_REFUSED_TEXT, readExportFile, type ReadAt } from "./import-file";
 
 const NAME = "cerberus-export-01234567-20261220T143005Z.txt";
@@ -219,6 +220,22 @@ describe("the source of the reader", () => {
     const source = readFileSync(join(import.meta.dir, "import-file.ts"), "utf8");
     for (const word of ["writeFile", "appendFile", "mkdir", "rename", "unlink", "readdir"]) {
       expect(source).not.toContain(word);
+    }
+  });
+});
+
+// B8 (the first /import after /export showed no panel once). The export write closes its file before it resolves,
+// so a read right after the write must see every byte. 50 runs of write-then-read, each with its own name.
+describe("an export read right after its write (B8)", () => {
+  test("50 of 50 runs read the whole export file", async () => {
+    const text = "Cerberus console export\nyou: question\nend of export\n";
+    for (let run = 0; run < 50; run += 1) {
+      const name = `cerberus-export-01234567-20261220T1500${String(run).padStart(2, "0")}Z.txt`;
+      expect(await writeExport(name, text, folder)).toBe(`${name} in ~/.cerberus/exports`);
+      expect(statSync(join(folder, name)).size).toBe(Buffer.byteLength(text));
+      const read = await readExportFile(name, folder);
+      expect(read.ok).toBe(true);
+      if (read.ok) expect(new TextDecoder().decode(read.bytes)).toBe(text);
     }
   });
 });

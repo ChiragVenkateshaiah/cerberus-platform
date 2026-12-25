@@ -104,7 +104,7 @@ curl -s "http://127.0.0.1:$PORT/api/health"
 Expected: `{"ok":true,"mode":"recorded","frontend":"dist","investigator":true}`.
 Time: the server answers about 4 seconds after start.
 
-`--decisions` turns on the owner marks (ADR 0045). `make app-investigator-marks` starts the same server with the marks on, on port 8765. `make app-investigator` starts the server with the marks off, which is the default (ADR 0045). Use it only when you do not need the marks. Both targets use the real home unless you set HOME. `make app-investigator` answered its health check after 5 seconds, including the web build.
+`--decisions` turns on the owner marks (ADR 0045). `make app-investigator-marks` starts the same server with the marks on, on port 8765. `make app-investigator` starts the server with the marks off, which is the default (ADR 0045). Use it only when you do not need the marks. Both targets use the real home unless you set HOME. `make app-investigator-marks` refuses to start while another investigator uses the same state folder (the same HOME). It then prints `Cannot start: another investigator is running on this state folder.` Stop that server first, or use another HOME. `make app-investigator` answered its health check after 5 seconds, including the web build.
 
 ### 6. Open the web client
 
@@ -312,6 +312,6 @@ These gaps are open. This guide does not change the code for them.
 - B3. `console/web/src/commands.ts:68` and `console/tui/src/commands.ts:72`. `/status` always sets the source to `live`, even when nothing is read. The panels then show `Source: live.` or `source: live`. Being fixed in a follow-up PR.
 - B5. `console/cerberus_investigator/adapter.py:41-46`. The fake script has only ok tool calls, so no question shows a failed tool block. Open. Do not claim a failed block on stage.
 - B6. `console/web/src/list.tsx` and `console/web/src/sessions.tsx:120`. In one Playwright test, a mouse click on a session row did not open the session. The keyboard works. Open, not traced.
-- B7. `console/cerberus_app/server.py:496`. `make app-investigator-marks` refuses to start while another investigator uses the same state folder. Open. The demo script says so.
+- B7. `console/cerberus_app/server.py:496`. `make app-investigator-marks` refuses to start while another investigator uses the same state folder. Documented in step 5 and in the demo script.
 - B8. `docs/guides/m1-verification/tui/t12-import.txt`. The first `/import` after `/export` showed no panel in 1.5 seconds. The next try opened it. Not reproduced in a loop. Open.
 - B9. The status line shows `- of - tokens (estimate)` before the first turn, in the web and the terminal. Cosmetic. Open. The verification doc gives no file or line.
