@@ -215,3 +215,26 @@ class ExplodingAmp:
 
     def query_many(self, names):
         raise Boom("boom")
+
+
+def passed_gate(adapter):
+    """A real GatedAdapter that calls `adapter` at no spend, so the loop's type check passes.
+
+    For loop and route tests with a stub only. The spend path is tested with the real gate in
+    test_core_wiring.py and test_model_gate.py. The entry holds zero prices and books nothing.
+    """
+    from cerberus_core.gate import GatedAdapter  # lazy: the agents path is set by the wiring tests
+
+    entry = {
+        "eval_status": getattr(adapter, "eval_status", "pass"),  # the stub's own status, as before
+        "price_in": 0.0,
+        "price_out": 0.0,
+        "premium": 0.0,
+    }
+    wrapped = GatedAdapter(adapter, entry)
+
+    def complete(system, history, tools, max_output_tokens, **_keywords):
+        return adapter.complete(system, history, tools, max_output_tokens)
+
+    wrapped.complete = complete  # an instance attribute: the class method is not reached
+    return wrapped

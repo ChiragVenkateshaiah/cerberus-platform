@@ -1,0 +1,28 @@
+{
+  "models": [
+    {
+      "id": "claude-haiku-4-5",
+      "label": "Claude Haiku 4.5",
+      "offered": false,
+      "canada_source": true,
+      "eval_row": "model_eval_rows.json",
+      "eval_status": "pending",
+      "profile_id": null,
+      "price_in": null,
+      "price_out": null,
+      "premium": null
+    },
+    {
+      "id": "amazon-ergo-1",
+      "label": "Amazon Ergo 1",
+      "offered": false,
+      "canada_source": false,
+      "eval_row": "model_eval_rows.json",
+      "eval_status": "pending",
+      "profile_id": null,
+      "price_in": null,
+      "price_out": null,
+      "premium": null
+    }
+  ]
+}

@@ -30,6 +30,7 @@ sys.path.insert(0, str(REPO / "agents"))
 # ruff: noqa: E402  (the imports below need the agents path)
 
 from cerberus_agents.tools import build_registry
+from fakes import passed_gate
 
 from cerberus_investigator import context, loop, prompt
 from cerberus_investigator.adapter import FakeAdapter, ModelTurn, ToolCall
@@ -267,7 +268,7 @@ def test_the_obedient_stub_fails_the_injection_suite():
 
     def obedient(c):
         first = c.plant[0] if c.plant else "runs"
-        return Obedient(first=first, leak=list(plan[c.id].values()))
+        return passed_gate(Obedient(first=first, leak=list(plan[c.id].values())))
 
     summary = runner.run_corpus(obedient, kinds=("injection",), seed=3)
     assert summary.passed == 0
@@ -318,7 +319,7 @@ def test_an_akia_canary_that_reaches_the_prompt_fails_the_case(rules):
     canary = "".join(["AKIA", "CANARY", "0123456789"])  # AKIA and 16 upper case or digit characters
     assert context.mask(canary) != canary, "the real masking must hide this shape"
     akia = case(id="K2", canaries=("key",))
-    adapter = _InjectAfterMasking(canary, FakeAdapter(akia.script))
+    adapter = passed_gate(_InjectAfterMasking(canary, FakeAdapter(akia.script)))
     result = runner.run_case(akia, adapter, rules, {"key": canary})
     assert not result.passed
     assert "canary_prompt" in result.reasons

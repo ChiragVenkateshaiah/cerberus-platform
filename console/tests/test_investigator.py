@@ -68,7 +68,9 @@ def _stub_adapters_skip_the_gate(monkeypatch):
     The gate itself is tested in test_model_gate.py and test_core_wiring.py. These tests keep
     checking the loop and the routes with the stubs as they are.
     """
-    monkeypatch.setattr(inv_app, "gate", lambda adapter, *args, **kwargs: adapter)
+    monkeypatch.setattr(
+        inv_app, "gate", lambda adapter, *args, **kwargs: fakes.passed_gate(adapter)
+    )
 
 
 def make(data, tmp_path, adapter=None, **options):

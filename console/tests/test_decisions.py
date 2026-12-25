@@ -18,6 +18,7 @@ import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
+import fakes
 import pytest
 
 if os.environ.get("CERBERUS_REQUIRE_APP"):
@@ -58,7 +59,9 @@ def data():
 @pytest.fixture(autouse=True)
 def _stub_adapters_skip_the_gate(monkeypatch):
     """The stub adapter of one test has no allowlist row. test_model_gate.py tests the gate."""
-    monkeypatch.setattr(inv_app, "gate", lambda adapter, *args, **kwargs: adapter)
+    monkeypatch.setattr(
+        inv_app, "gate", lambda adapter, *args, **kwargs: fakes.passed_gate(adapter)
+    )
 
 
 def make(data, tmp_path, adapter=None, **options):

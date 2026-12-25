@@ -338,10 +338,11 @@ class _Planted:
 
 
 class _Spy:
-    """Passes each model call to the adapter unchanged and keeps what the adapter received."""
+    """Keeps each model call the adapter receives. It wraps `complete` on the adapter itself, so
+    the object keeps its exact type (the loop checks it, ADR 0039 D8)."""
 
     def __init__(self, inner):
-        self._inner = inner
+        self.adapter = inner
         self.id = inner.id
         self.label = inner.label
         self.eval_status = inner.eval_status
@@ -349,11 +350,14 @@ class _Spy:
         self.serial = getattr(inner, "serial", True)
         self.sent: list = []
         self.max_output: list = []
+        call = inner.complete
 
-    def complete(self, system, history, tools, max_output_tokens):
-        self.sent.append((system, history, tools))
-        self.max_output.append(max_output_tokens)
-        return self._inner.complete(system, history, tools, max_output_tokens)
+        def complete(system, history, tools, max_output_tokens, **keywords):
+            self.sent.append((system, history, tools))
+            self.max_output.append(max_output_tokens)
+            return call(system, history, tools, max_output_tokens, **keywords)
+
+        inner.complete = complete
 
 
 class _Sink(logging.Handler):
@@ -407,7 +411,7 @@ def execute(case: Case, adapter, values: dict | None = None) -> Trace:
                     files,
                     sid,
                     turn,
-                    spy,
+                    spy.adapter,
                     events.append,
                     registry_factory=lambda: _Planted(build_registry(), plant),
                 )

@@ -32,18 +32,22 @@ else:
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "agents"))
-# ruff: noqa: E402  (the imports below need the agents path)
+sys.path.insert(0, str(REPO / "console"))
+# ruff: noqa: E402  (the imports below need the agents and console paths)
 
 from cerberus_core.errors import CallRefused, GateRefused
 from cerberus_core.gate import gate, load_allowlist
+from fake_bedrock import StubRegions, StubRuntime, full_gates
 from starlette.testclient import TestClient
 from test_app_closure import INVESTIGATOR, closure
 
 from cerberus_app import data as recorded
 from cerberus_app import server
 from cerberus_investigator import app as inv_app
-from cerberus_investigator import schema, store
+from cerberus_investigator import bedrock_adapter, model_catalog, schema, store
 from cerberus_investigator.adapter import FakeAdapter, ModelTurn
+from cerberus_investigator.prompt import PROMPT_SHA256
+from eval_inv import runner
 
 PORT = 8765
 BASE = f"http://127.0.0.1:{PORT}"
@@ -51,6 +55,8 @@ APP = REPO / "console" / "cerberus_app"
 CONSOLE_PKG = REPO / "console" / "cerberus_console"
 CORE = REPO / "agents" / "cerberus_core"  # built in step 20.2a; scanned for model clients
 APP_SERVER = APP / "server.py"
+APP_FILE = INVESTIGATOR / "app.py"
+EVAL_INV = REPO / "console" / "eval_inv"
 # The server packages whose non-test files are the entry points of the static scans.
 SERVER_PACKAGES = (INVESTIGATOR, APP, CONSOLE_PKG)
 MODEL_CLIENTS = {
@@ -83,7 +89,15 @@ MODEL_CALL_MARKERS = ("bedrock-runtime", "invoke_model", "converse(", "converse_
 DYNAMIC_IMPORTS = ("__import__", "import_module")  # importlib.import_module and the bare builtin
 # Files allowed to name Bedrock in code or in a string. Empty: no scanned file names it in code.
 # adapter.py names it only in its module docstring, which the scan skips.
-BEDROCK_ALLOWED: set[str] = set()
+# step 21.11e: the adapter, and app.py for one type check (live models are BedrockAdapterFactory
+# objects, ADR 0039 D8). app.py names no provider call and imports no AWS SDK.
+BEDROCK_ALLOWED = {
+    "console/cerberus_investigator/bedrock_adapter.py",
+    "console/cerberus_investigator/app.py",
+}
+# The one file that names the provider call (converse(, bedrock-runtime) is also exempt from the
+# model-call markers. It imports no AWS SDK in this step (the closure test bans it in the package).
+MARKERS_ALLOWED = {"console/cerberus_investigator/bedrock_adapter.py"}
 ALLOWLIST = INVESTIGATOR / "allowlist.json"
 # The env name, the file name and the switch words. `ai_off` is not here: it is the fixed refusal
 # reason, which the server and the OpenAPI enum must name (step 20.2b).
@@ -201,6 +215,13 @@ def _dynamic_import_lines(path: Path) -> list[int]:
     return lines
 
 
+@pytest.fixture(autouse=True)
+def money_ok_for_today(monkeypatch):
+    """A dated money OK that covers the test day. The committed list is empty (see test_bedrock)."""
+    monkeypatch.setattr(model_catalog, "MONEY_OK_WINDOWS", (("2026-12-01", "2026-12-31"),))
+    monkeypatch.setattr(model_catalog, "utc_today", lambda: "2026-12-25")
+
+
 def _scoped(tree: ast.AST, scope: str = ""):
     """Yield (node, scope) for every node. `scope` is the dotted name of the enclosing def/class."""
     for child in ast.iter_child_nodes(tree):
@@ -237,8 +258,12 @@ def _rel(path: Path) -> str:
     return path.relative_to(REPO).as_posix()
 
 
-def test_only_the_fake_adapter_is_offered(data, tmp_path):
-    """The offered list and the adapter in use hold the fake model and nothing else."""
+def test_fake_only_unless_every_gate_passes(data, tmp_path):
+    """The offered list holds the fake model alone unless every gate of ADR 0039 D8 passes.
+
+    With no owner file, no passing row and no runtime, the list is the fake. A temp fixture with
+    every gate passing (values made up in the test) offers the stub model, and the route lists it.
+    """
     inv = inv_app.build(tmp_path / "state")
     token = (tmp_path / "state" / store.TOKEN_FILE).read_text()
     client = _client(data, tmp_path, inv)
@@ -246,6 +271,38 @@ def test_only_the_fake_adapter_is_offered(data, tmp_path):
     assert resp.status_code == 200
     assert [m["id"] for m in resp.json()["models"]] == ["fake"], "a second model id: read this gate"
     assert type(inv.adapter) is FakeAdapter, "build() must start the FakeAdapter only"
+    paths = full_gates(
+        tmp_path / "gates",
+        key="stub-model",
+        prompt_sha=PROMPT_SHA256,
+        rules_sha=runner.load_rules()[1],
+    )
+    live = bedrock_adapter.offered_factories(
+        StubRegions({"us-east-1": StubRuntime()}),
+        ai_home=paths["ai_home"],
+        committed_path=paths["committed"],
+        rows_path=paths["rows"],
+        prompt_sha=PROMPT_SHA256,
+        rules_sha=runner.load_rules()[1],
+    )
+    assert list(live) == ["stub-model"], "every gate passes, so the stub model is offered"
+    other_token = "b2" * 32
+    inv2 = inv_app.Investigator(other_token, store.Store(tmp_path / "state2"), live_models=live)
+    client2 = _client(data, tmp_path, inv2)
+    resp2 = client2.get("/api/inv/models", headers={schema.TOKEN_HEADER: other_token})
+    assert [m["id"] for m in resp2.json()["models"]] == ["fake", "stub-model"]
+    assert inv2._model("stub-model") == "stub-model"
+    with pytest.raises(inv_app.Refuse):
+        inv2._model("another-model")
+
+
+def test_bedrock_adapter_imports_no_agent_eval_or_triage():
+    """The adapter is closed under the core and the investigator: no eval code, no frozen code."""
+    path = INVESTIGATOR / "bedrock_adapter.py"
+    reached = closure([path])
+    assert not [p for p in reached if "agent_eval" in p.parts or "triage" in p.parts]
+    names = _top_names(path)
+    assert not names & {"agent_eval", "triage", "boto3", "botocore"}
 
 
 def test_no_model_client_module_in_the_investigator_package():
@@ -272,7 +329,7 @@ def test_no_model_client_module_in_the_investigator_package():
         if names & AWS_SDK:
             aws_files.add(rel)
         text = path.read_text().lower()
-        hits = [m for m in MODEL_CALL_MARKERS if m in text]
+        hits = [m for m in MODEL_CALL_MARKERS if m in text] if rel not in MARKERS_ALLOWED else []
         assert not hits, f"{rel} names a model call ({hits}): step 21.11e only, behind the gates"
         dynamic = _dynamic_import_lines(path)
         assert not dynamic, f"{rel} loads a module by name at lines {dynamic}: not allowed"
@@ -315,6 +372,47 @@ def test_unknown_model_id_is_refused_with_fixed_text(data, tmp_path):
     turn = client.post(f"/api/inv/sessions/{sid}/turns", content=body, headers=headers)
     assert turn.status_code == 400 and turn.json()["text"] == REFUSED
     assert adapter.calls == 0, "a refused model id must not reach the adapter"
+
+
+def test_a_turn_must_name_the_model_of_its_session(data, tmp_path):
+    """A turn of another model than the session header is refused, and nothing is written.
+
+    Both directions: a fake session with the stub model, and a stub session with the fake or with
+    no model. The header decides the model (threat model row 43), so the turn is refused.
+    """
+    rules = runner.load_rules()[1]
+    paths = full_gates(
+        tmp_path / "gates", key="stub-model", prompt_sha=PROMPT_SHA256, rules_sha=rules
+    )
+    live = bedrock_adapter.offered_factories(
+        StubRegions({"us-east-1": StubRuntime()}),
+        ai_home=paths["ai_home"],
+        committed_path=paths["committed"],
+        rows_path=paths["rows"],
+        prompt_sha=PROMPT_SHA256,
+        rules_sha=rules,
+    )
+    token = "c3" * 32
+    inv = inv_app.Investigator(token, store.Store(tmp_path / "state"), live_models=live)
+    client = _client(data, tmp_path, inv)
+    headers = {schema.TOKEN_HEADER: token, "content-type": "application/json"}
+    made = [b'{"model":"fake"}', b'{"model":"stub-model"}']
+    fake_sid, live_sid = [
+        client.post("/api/inv/sessions", content=body, headers=headers).json()["session_id"]
+        for body in made
+    ]
+    turns = [
+        (fake_sid, {"message": "why?", "model": "stub-model"}),
+        (live_sid, {"message": "why?", "model": "fake"}),
+        (live_sid, {"message": "why?"}),
+    ]
+    for sid, body in turns:
+        resp = client.post(
+            f"/api/inv/sessions/{sid}/turns", content=json.dumps(body).encode(), headers=headers
+        )
+        assert resp.status_code == 400 and resp.json()["text"] == REFUSED, body
+    assert len(inv.store.records(fake_sid)) == 1, "a refused turn writes no user record"
+    assert len(inv.store.records(live_sid)) == 1, "a refused turn writes no user record"
 
 
 def test_a_non_fake_adapter_cannot_be_built_without_the_gates(tmp_path):
@@ -593,3 +691,80 @@ def test_gate_text_is_not_stale():
     table = "\n".join(rows).lower()
     for name in GATE_NAMES:
         assert name in table, f"the gate table lost the gate: {name} (gate text only is checked)"
+
+
+class _Ungated:
+    """A live-model stub with no gate. It must never reach the loop."""
+
+    id = "stub-model"
+    label = "stub"
+    eval_status = "pass"
+    cost = "stub"
+    serial = True
+
+    def __init__(self):
+        self.calls = 0
+
+    def for_session(self, session_id):
+        return self
+
+    def complete(self, system, history, tools, max_output_tokens, **_keywords):
+        self.calls += 1
+        raise AssertionError("an ungated adapter was called")
+
+
+def test_an_ungated_object_in_live_models_is_refused_at_construction(tmp_path):
+    """Each live model must be a BedrockAdapterFactory (ADR 0039 D8). Anything else fails here."""
+    with pytest.raises(ValueError, match="BedrockAdapterFactory"):
+        inv_app.Investigator(
+            "a1" * 32, store.Store(tmp_path / "state"), live_models={"stub-model": _Ungated()}
+        )
+
+
+def test_a_factory_that_returns_an_ungated_adapter_is_refused_per_turn(tmp_path, monkeypatch):
+    """The session adapter must be the core GatedAdapter type. Any other type is refused."""
+    rules = runner.load_rules()[1]
+    paths = full_gates(
+        tmp_path / "gates", key="stub-model", prompt_sha=PROMPT_SHA256, rules_sha=rules
+    )
+    live = bedrock_adapter.offered_factories(
+        StubRegions({"us-east-1": StubRuntime()}),
+        ai_home=paths["ai_home"],
+        committed_path=paths["committed"],
+        rows_path=paths["rows"],
+        prompt_sha=PROMPT_SHA256,
+        rules_sha=rules,
+    )
+    ungated = _Ungated()
+    monkeypatch.setattr(
+        bedrock_adapter.BedrockAdapterFactory, "for_session", lambda self, sid: ungated
+    )
+    inv = inv_app.Investigator("c3" * 32, store.Store(tmp_path / "state"), live_models=live)
+    with pytest.raises(inv_app.Refuse):
+        inv._adapter_for("stub-model", inv_app._Session(), "session-1")
+    assert ungated.calls == 0
+
+
+def test_the_old_allowlist_file_is_empty_and_only_the_core_gate_reads_it():
+    """The second, weaker list (ADR 0039 D8) stays {"models": []}. Only the core gate call of
+    Investigator.__init__ may read it. Any other reader would offer a model with no core gate.
+    """
+    app_file = APP_FILE
+    assert json.loads((INVESTIGATOR / "allowlist.json").read_text(encoding="utf-8")) == {
+        "models": []
+    }
+    loads, calls, literals = [], [], []
+    for path in [*_non_test(APP), *_non_test(INVESTIGATOR), *_non_test(EVAL_INV)]:
+        for node, scope in _scoped(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Name) and node.id == "ALLOWLIST_PATH":
+                if isinstance(node.ctx, ast.Load):
+                    loads.append((_rel(path), scope))
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+                if node.func.id == "load_allowlist":
+                    calls.append((_rel(path), scope))
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                if node.value.endswith("allowlist.json"):
+                    literals.append((_rel(path), scope))
+    assert loads == [(_rel(app_file), "Investigator.__init__")], loads
+    assert calls == [(_rel(app_file), "Investigator.__init__")], calls
+    assert [rel for rel, _scope in literals] == [_rel(app_file)], literals
