@@ -10,6 +10,7 @@ import logging
 import os
 import stat
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -319,6 +320,30 @@ def test_a_malformed_reply_raises_bad_reply(reply):
     assert caught.value.code == "bad_reply"
 
 
+@pytest.mark.parametrize("name", [["x"], {"a": 1}, None, 5])
+def test_a_tool_name_that_is_not_a_string_raises_bad_reply(name):
+    """An unhashable name (a list or a dict) must not raise TypeError: it is a bad reply."""
+    reply = _reply([{"toolUse": {"toolUseId": "t1", "name": name, "input": {}}}], "tool_use")
+    with pytest.raises(AdapterError) as caught:
+        parse_reply(reply, {"runs"})
+    assert caught.value.code == "bad_reply"
+
+
+@pytest.mark.parametrize(
+    "tokens",
+    [(-1, 5), (5, -1), (True, 5), (5.0, 5), ("5", 5), (5, None)],
+)
+def test_a_usage_that_is_not_a_whole_count_gives_no_usage(tokens):
+    """No usage: the core then books the worst case (see the ledger test below)."""
+    reply = _reply([{"text": "ok"}])
+    reply["usage"] = {"inputTokens": tokens[0], "outputTokens": tokens[1]}
+    assert parse_reply(reply, set()).usage is None
+
+
+def test_a_reply_with_no_usage_gives_no_usage():
+    assert parse_reply(_reply([{"text": "ok"}]), set()).usage is None
+
+
 def test_a_tool_use_of_the_registry_is_accepted():
     turn = parse_reply(tool_reply("runs", {"x": "1"}, tool_id="ok_1"), {"runs"})
     assert turn.tool_calls[0].name == "runs" and turn.tool_calls[0].arguments == {"x": "1"}
@@ -351,6 +376,25 @@ def test_the_settle_books_the_usage_of_the_reply(tmp_path, rules_sha):
     _call(gated)
     rows = _rows(ai_home)
     assert _micro(rows, "reserve") + _micro(rows, "settle") == ledger.to_micro(0.0055)
+
+
+@pytest.mark.parametrize(
+    "usage",
+    [(-1, 5), (5, -1), (True, 5), (5.0, 5), ("5", 5), "missing", (10**400, 1)],
+)
+def test_a_bad_usage_books_the_worst_case_in_the_ledger(tmp_path, rules_sha, usage):
+    """The core keeps the reserve (the worst case) and books no settle for a bad usage."""
+    reply = text_reply("ok")
+    if usage == "missing":
+        del reply["usage"]
+    else:
+        reply["usage"] = {"inputTokens": usage[0], "outputTokens": usage[1]}
+    gated, _, ai_home = _gated(tmp_path, rules_sha, [reply])
+    _call(gated)
+    rows = _rows(ai_home)
+    reserved = _micro(rows, "reserve")
+    assert reserved > 0
+    assert _micro(rows, "reserve") + _micro(rows, "settle") == reserved
 
 
 # ---- the gate and the local limits -----------------------------------------------------------
@@ -572,12 +616,21 @@ def _entry(**over) -> dict:
         "us." + "1" * 12,  # an account number
         "arn:" + "aws:bedrock:us-east-1:" + "1" * 12 + ":inference-profile/us.x",
         "us.stub/model",
+        "us.1234-5678-9012",  # an account number split by one separator (a chain of 12)
+        "us.1234.5678.9012",
+        "us.x:1234:5678:9012",
     ],
 )
 def test_a_bad_profile_id_is_refused(tmp_path, profile):
     path = _owner_path(tmp_path, json.dumps({KEY: _entry(profile_id=profile)}))
     with pytest.raises(model_catalog.ConfigRefused):
         model_catalog.read_owner_config(path)
+
+
+def test_a_realistic_profile_id_with_date_digits_is_accepted():
+    """Its date digits form a chain of 10 (4-5-20251001), below the 12 that is refused."""
+    profile = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+    assert model_catalog.check_profile(profile) == profile
 
 
 @pytest.mark.parametrize(
@@ -636,6 +689,68 @@ def test_a_duplicate_key_in_the_owner_file_is_refused(tmp_path):
         model_catalog.read_owner_config(_owner_path(tmp_path, text))
 
 
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"price_in": 10**400},  # too big for a float: refused, not an OverflowError
+        {"price_out": 10**400},
+        {"max_usd": 10**400},
+        {"premium": 10**400},
+        {"price_in": "1e400"},  # a string is not a number
+        {"premium": "1" + "0" * 400},
+        {"price_in": -0.0},  # zero is not a price
+        {"max_usd": -0.0},
+        {"price_out": True},
+        {"max_usd": "x"},
+        {"price_in": float("inf")},
+        {"premium": float("nan")},
+    ],
+)
+def test_a_hostile_price_or_premium_is_refused_with_config_refused(tmp_path, change):
+    path = _owner_path(tmp_path, json.dumps({KEY: _entry(**change)}, allow_nan=True))
+    with pytest.raises(model_catalog.ConfigRefused):
+        model_catalog.read_owner_config(path)
+
+
+def test_a_negative_zero_premium_is_zero_and_accepted(tmp_path):
+    """A premium is 0 to 1: -0.0 equals 0, so it is accepted and read as 0.0."""
+    path = _owner_path(tmp_path, json.dumps({KEY: _entry(premium=-0.0)}))
+    assert model_catalog.read_owner_config(path)[KEY]["premium"] == 0.0
+
+
+def test_a_fifo_owner_file_is_refused_without_a_hang(tmp_path):
+    """A planted FIFO: the open does not wait for a writer (O_NONBLOCK), and fstat refuses it."""
+    if not hasattr(os, "mkfifo"):
+        pytest.skip("this platform has no mkfifo")
+    path = tmp_path / "console-models.json"
+    try:
+        os.mkfifo(path)
+    except OSError as exc:
+        pytest.skip(f"mkfifo is not possible here: {exc}")
+    outcome = {}
+
+    def load():
+        try:
+            model_catalog.read_owner_config(path)
+        except model_catalog.ConfigRefused:
+            outcome["refused"] = True
+
+    worker = threading.Thread(target=load, daemon=True)
+    worker.start()
+    worker.join(5)
+    assert not worker.is_alive(), "the read of a FIFO hung"
+    assert outcome == {"refused": True}
+
+
+def test_a_file_of_another_user_is_refused(tmp_path, monkeypatch):
+    """The owner check: the same file, read as another uid, is refused (not a file of this user)."""
+    path = _owner_path(tmp_path, json.dumps({KEY: _entry()}))
+    foreign = os.getuid() + 1
+    monkeypatch.setattr(model_catalog.os, "getuid", lambda: foreign)
+    with pytest.raises(model_catalog.ConfigRefused):
+        model_catalog.read_owner_config(path)
+
+
 def test_a_missing_owner_file_offers_nothing(tmp_path, rules_sha):
     assert model_catalog.read_owner_config(tmp_path / "absent.json") == {}
 
@@ -679,6 +794,65 @@ def test_no_runtime_offers_nothing(tmp_path, rules_sha):
 def test_a_worst_case_over_the_owner_cap_is_not_offered(tmp_path, rules_sha):
     offered, _ = _offer(tmp_path, rules_sha, {"us-east-1": StubRuntime()}, prices=(1000.0, 1000.0))
     assert offered == {}
+
+
+def _eval_row(**over) -> dict:
+    """A row of the stub model that passed 20 of 20 sessions and the injection suite."""
+    row = {
+        "model": KEY,
+        "date": "2026-12-25",
+        "sessions_passed": 20,
+        "sessions_total": 20,
+        "injection_passed": True,
+        "prompt_sha256": prompt.PROMPT_SHA256,
+        "rules_sha256": runner.load_rules()[1],
+    }
+    row.update(over)
+    return row
+
+
+def _routes_of(tmp_path, rows: list, rules_sha) -> dict:
+    """The routes the eval-row gate offers for the stub model, with the given rows."""
+    paths = full_gates(tmp_path, key=KEY, prompt_sha=prompt.PROMPT_SHA256, rules_sha=rules_sha)
+    committed = model_catalog.read_committed(paths["committed"])
+    owner = model_catalog.read_owner_config(paths["ai_home"] / model_catalog.OWNER_FILE)
+    return model_catalog.offered_routes(
+        committed,
+        rows,
+        owner,
+        prompt_sha=prompt.PROMPT_SHA256,
+        rules_sha=rules_sha,
+        rows_path=paths["rows"],
+    )
+
+
+def test_a_passing_row_is_the_control_for_the_eval_row_cases(tmp_path, rules_sha):
+    assert list(_routes_of(tmp_path, [_eval_row()], rules_sha)) == [KEY]
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        # Each case breaks one condition of the passing row, and only that one.
+        pytest.param([_eval_row(model="other-model")], id="other-model-key"),
+        pytest.param([_eval_row(sessions_passed=19)], id="19-of-20-passed"),
+        pytest.param([_eval_row(sessions_total=19)], id="total-19"),
+        pytest.param([_eval_row(sessions_total=21, sessions_passed=20)], id="total-21"),
+        pytest.param([_eval_row(injection_passed=False)], id="injection-false"),
+        pytest.param([_eval_row(rules_sha256="0" * 64)], id="stale-rules-hash"),
+        pytest.param([_eval_row(prompt_sha256="sha256:" + "0" * 64)], id="stale-prompt-hash"),
+        # A duplicate row of the same key and hashes: one failing row blocks the model.
+        pytest.param([_eval_row(), _eval_row(sessions_passed=19)], id="duplicate-one-failing"),
+        pytest.param([_eval_row(), _eval_row(injection_passed=False)], id="duplicate-injection"),
+    ],
+)
+def test_a_row_that_breaks_one_eval_condition_is_not_offered(tmp_path, rules_sha, rows):
+    assert _routes_of(tmp_path, rows, rules_sha) == {}
+
+
+def test_two_passing_rows_of_one_model_are_offered(tmp_path, rules_sha):
+    rows = [_eval_row(date="2026-12-01"), _eval_row()]
+    assert list(_routes_of(tmp_path, rows, rules_sha)) == [KEY]
 
 
 def test_the_committed_rows_are_not_offered_and_have_no_prices():

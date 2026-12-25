@@ -200,7 +200,8 @@ def parse_reply(reply, tool_names: set) -> ModelTurn:
                 isinstance(use, dict)
                 and isinstance(use.get("toolUseId"), str)
                 and _TOOL_ID.fullmatch(use["toolUseId"]) is not None
-                and use.get("name") in tool_names
+                and isinstance(use.get("name"), str)
+                and use["name"] in tool_names
                 and isinstance(use.get("input"), dict)
             )
             if not ok:

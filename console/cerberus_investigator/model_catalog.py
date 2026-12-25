@@ -50,6 +50,11 @@ REASONS = frozenset({"canada_not_confirmed", "canada_confirmed", "no_canada_sour
 MODEL_KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")  # no ':' and no '/': no ARN fits
 PROFILE = re.compile(r"us\.[A-Za-z0-9._:-]{1,120}")  # the cross-Region `us.` profiles only
 ACCOUNT_NUMBER = re.compile(r"[0-9]{12}")
+# Digit runs joined by one separator (any character that is not a letter or a digit). An account
+# number split by `.`, `-`, `:` or `_` forms one chain. The Haiku 4.5 profile id in the tests stays
+# below ACCOUNT_DIGITS in one chain (see test_a_realistic_profile_id_with_date_digits_is_accepted).
+DIGIT_CHAIN = re.compile(r"[0-9]+(?:[^0-9A-Za-z][0-9]+)*")
+ACCOUNT_DIGITS = 12
 DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 COMMITTED_KEYS = frozenset(
     {
@@ -95,10 +100,18 @@ def _no_duplicates(pairs):
     return out
 
 
+def _finite(value) -> bool:
+    """True when `value` is a finite number. A whole number too big for a float refuses (False)."""
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def _money(value, high: float) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float):
         _refuse("owner config: a price or premium is not a number")
-    if not math.isfinite(value) or not 0 < value <= high:
+    if not _finite(value) or not 0 < value <= high:
         _refuse("owner config: a price or the cap is out of range")
     return float(value)
 
@@ -106,18 +119,29 @@ def _money(value, high: float) -> float:
 def _premium(value) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float):
         _refuse("owner config: the premium is not a number")
-    if not math.isfinite(value) or not 0 <= value <= 1:
+    if not _finite(value) or not 0 <= value <= 1:
         _refuse("owner config: the premium is out of range")
     return float(value)
 
 
+def _chain_digits(profile: str) -> int:
+    """The most digits in one chain of digit runs. Called after PROFILE, so the text is ASCII."""
+    return max((sum(c.isdigit() for c in run) for run in DIGIT_CHAIN.findall(profile)), default=0)
+
+
 def check_profile(profile) -> str:
-    """A `us.` profile id with no ARN and no account number. Any other value refuses."""
+    """A `us.` profile id with no ARN and no account number. Any other value refuses.
+
+    A 12-digit number is refused when it is contiguous or when its digits form one chain of 12 or
+    more (split by one separator). The test profile id of Haiku 4.5 has a chain of 10.
+    """
     if not isinstance(profile, str) or PROFILE.fullmatch(profile) is None:
         _refuse(
             "owner config: the profile id must start with us. and use letters, digits or . _ : -"
         )
     if "arn:" in profile.lower() or ACCOUNT_NUMBER.search(profile):
+        _refuse("owner config: the profile id holds a 12-digit number")
+    if _chain_digits(profile) >= ACCOUNT_DIGITS:
         _refuse("owner config: the profile id holds a 12-digit number")
     return profile
 
@@ -163,9 +187,10 @@ def read_owner_config(path) -> dict:
     """The owner entries of `path`. A missing file gives {}. Any other fault refuses (fail closed).
 
     The file must be a regular file of this user, mode 0600, no symlink, and at most 16 KiB.
+    O_NONBLOCK: a planted FIFO cannot hang the open; the fstat check below then refuses it.
     """
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except FileNotFoundError:
         return {}
     except OSError:
@@ -237,18 +262,29 @@ def read_rows(path) -> list:
 
 
 def _passing(rows, key: str, prompt_sha: str, rules_sha: str):
-    """A row that passed 20 of 20 sessions and the injection suite, on the current hashes."""
-    for row in rows:
-        if (
-            row["model"] == key
-            and row["sessions_total"] == SESSIONS
-            and row["sessions_passed"] == SESSIONS
-            and row["injection_passed"] is True
-            and row["prompt_sha256"] == prompt_sha
-            and row["rules_sha256"] == rules_sha
-        ):
-            return row
-    return None
+    """The newest row of `key` on the current hashes, when every such row passed.
+
+    A row passed when it has 20 of 20 sessions and the injection suite passed. Every row of `key`
+    on the current hashes must pass: one failing row blocks the model (fail closed). Rows on an
+    old hash are history and do not count. None when no row of `key` is on the current hashes.
+    """
+    current = [
+        row
+        for row in rows
+        if row["model"] == key
+        and row["prompt_sha256"] == prompt_sha
+        and row["rules_sha256"] == rules_sha
+    ]
+    passed = [
+        row
+        for row in current
+        if row["sessions_total"] == SESSIONS
+        and row["sessions_passed"] == SESSIONS
+        and row["injection_passed"] is True
+    ]
+    if not current or len(passed) != len(current):
+        return None
+    return max(current, key=lambda row: row["date"])
 
 
 def offered_routes(committed: dict, rows: list, owner: dict, *, prompt_sha, rules_sha, rows_path):

@@ -360,6 +360,47 @@ def test_unknown_model_id_is_refused_with_fixed_text(data, tmp_path):
     assert adapter.calls == 0, "a refused model id must not reach the adapter"
 
 
+def test_a_turn_must_name_the_model_of_its_session(data, tmp_path):
+    """A turn of another model than the session header is refused, and nothing is written.
+
+    Both directions: a fake session with the stub model, and a stub session with the fake or with
+    no model. The header decides the model (threat model row 43), so the turn is refused.
+    """
+    rules = runner.load_rules()[1]
+    paths = full_gates(
+        tmp_path / "gates", key="stub-model", prompt_sha=PROMPT_SHA256, rules_sha=rules
+    )
+    live = bedrock_adapter.offered_factories(
+        StubRegions({"us-east-1": StubRuntime()}),
+        ai_home=paths["ai_home"],
+        committed_path=paths["committed"],
+        rows_path=paths["rows"],
+        prompt_sha=PROMPT_SHA256,
+        rules_sha=rules,
+    )
+    token = "c3" * 32
+    inv = inv_app.Investigator(token, store.Store(tmp_path / "state"), live_models=live)
+    client = _client(data, tmp_path, inv)
+    headers = {schema.TOKEN_HEADER: token, "content-type": "application/json"}
+    made = [b'{"model":"fake"}', b'{"model":"stub-model"}']
+    fake_sid, live_sid = [
+        client.post("/api/inv/sessions", content=body, headers=headers).json()["session_id"]
+        for body in made
+    ]
+    turns = [
+        (fake_sid, {"message": "why?", "model": "stub-model"}),
+        (live_sid, {"message": "why?", "model": "fake"}),
+        (live_sid, {"message": "why?"}),
+    ]
+    for sid, body in turns:
+        resp = client.post(
+            f"/api/inv/sessions/{sid}/turns", content=json.dumps(body).encode(), headers=headers
+        )
+        assert resp.status_code == 400 and resp.json()["text"] == REFUSED, body
+    assert len(inv.store.records(fake_sid)) == 1, "a refused turn writes no user record"
+    assert len(inv.store.records(live_sid)) == 1, "a refused turn writes no user record"
+
+
 def test_a_non_fake_adapter_cannot_be_built_without_the_gates(tmp_path):
     """The server chooses the adapter in code, never from a request or a flag (CURRENT state).
 

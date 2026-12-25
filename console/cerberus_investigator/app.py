@@ -597,6 +597,10 @@ class Investigator:
         evidence = self._evidence(body.message)
         with self._lock:
             state, records = self._state(session_id)
+            # The model of a turn must be the model of the session header (created with it). A
+            # turn of another model, or with no model on a live session, is refused (fail closed).
+            if model != records[0]["model"]:
+                raise Refuse("refused")
             if state.busy:
                 raise Refuse("busy")
             if max(loop.model_calls(records), loop.turns(records)) >= loop.MAX_MODEL_CALLS:
