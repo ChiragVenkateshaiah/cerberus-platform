@@ -57,6 +57,13 @@ check "verify_scan tests" uv run --no-project --python 3.12 \
 # parsed with sqlglot. `make triage-tools-test` runs the PR B subset of these tests.
 check "agents tests" env PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 \
   --with pytest==9.2.0 --with sqlglot==30.35.0 python -m pytest -q agents/tests
+# 20.2a: cerberus_core (kill switch, ledger, masking, validate, freeze, gate, closure, parity). Named
+# here so a missing file fails this step; the agents tests above also collect them. No AWS, no model.
+check "core tests" env PYTHONPATH=agents:console uv run --no-project --python 3.12 \
+  --with pytest==9.2.0 python -m pytest -q agents/tests/test_core_killswitch.py \
+  agents/tests/test_core_ledger.py agents/tests/test_core_masking.py agents/tests/test_core_validate.py \
+  agents/tests/test_core_freeze.py agents/tests/test_core_gate.py agents/tests/test_core_closure.py \
+  agents/tests/test_core_parity.py
 # 14.3c (ADR 0025): the replay score. Fails when the bar fails or cited validity is
 # below 100%; sweep drift only warns (exit 0). Offline: no AWS, no boto3.
 if [ -d agents/agent_eval ]; then

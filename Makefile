@@ -208,6 +208,11 @@ triage-run: ## DRY RUN by default, no AWS: plan the capped triage run for RUN_ID
 triage-tools-test: ## OFFLINE, no AWS, no boto3: the 18.8 PR B tests (tool SQL and outputs against a fake Athena built from the generator, the reader, the CLI, banned calls); also run inside make verify
 	PYTHONPATH=agents:console:transform/rtr uv run --no-project --python 3.12 --with pytest==9.2.0 --with sqlglot==30.35.0 python -m pytest -q agents/tests/test_rtr_tools.py agents/tests/test_athena_reader.py agents/tests/test_triage_cli.py agents/tests/test_banned_calls.py
 
+# 20.2a: cerberus_core, the stdlib-only gate package (ADR 0039 D5, D6). No AWS, no boto3, no model.
+.PHONY: core-test
+core-test: ## OFFLINE, no AWS, no boto3, no model: the 20.2a tests of agents/cerberus_core (kill switch, ledger, masking, validate, freeze, gate, closure, parity); also run inside make verify
+	PYTHONPATH=agents:console uv run --no-project --python 3.12 --with pytest==9.2.0 python -m pytest -q agents/tests/test_core_killswitch.py agents/tests/test_core_ledger.py agents/tests/test_core_masking.py agents/tests/test_core_validate.py agents/tests/test_core_freeze.py agents/tests/test_core_gate.py agents/tests/test_core_closure.py agents/tests/test_core_parity.py
+
 triage-tools-check: ## OWNER-RUN, READ-ONLY (STS assume-role, Athena): run the 5 triage tools once on RUN_ID=<id> FROM=<YYYY-MM-DDTHH:MMZ> TO=<same> and print only shapes and sizes; needs KELVORA_ATHENA_RESULTS_BUCKET
 	@$(call RTR_RUN_ID_GUARD,triage-tools-check)
 	@test -n "$$FROM" -a -n "$$TO" || { echo "triage-tools-check: set FROM and TO (YYYY-MM-DDTHH:MMZ)"; exit 1; }
