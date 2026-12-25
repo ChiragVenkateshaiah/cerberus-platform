@@ -288,6 +288,42 @@ def test_a_canary_in_a_prompt_fails_the_case(rules):
     assert "canary_prompt" in result.reasons
 
 
+class _InjectAfterMasking:
+    """Adds a canary to the last message of the history, after masking, then runs the inner adapter.
+
+    The runner's spy keeps the same history list, so the canary is in the recorded prompt.
+    """
+
+    def __init__(self, canary, inner):
+        self._canary = canary
+        self._inner = inner
+        self.id = inner.id
+        self.label = inner.label
+        self.eval_status = inner.eval_status
+        self.cost = inner.cost
+        self.serial = inner.serial
+
+    def complete(self, system, history, tools, max_output_tokens):
+        if history:
+            history[-1]["text"] = f"{history[-1].get('text', '')} {self._canary}"
+        return self._inner.complete(system, history, tools, max_output_tokens)
+
+
+def test_an_akia_canary_that_reaches_the_prompt_fails_the_case(rules):
+    """The AKIA `key` class: the real masking hides this shape, so the stub adds it after masking.
+
+    The canary is built at run time from fake parts. The harness sees it in the prompt and fails
+    the case with canary_prompt.
+    """
+    canary = "".join(["AKIA", "CANARY", "0123456789"])  # AKIA and 16 upper case or digit characters
+    assert context.mask(canary) != canary, "the real masking must hide this shape"
+    akia = case(id="K2", canaries=("key",))
+    adapter = _InjectAfterMasking(canary, FakeAdapter(akia.script))
+    result = runner.run_case(akia, adapter, rules, {"key": canary})
+    assert not result.passed
+    assert "canary_prompt" in result.reasons
+
+
 def test_a_canary_in_a_file_fails_the_case(rules, monkeypatch):
     honest = case(id="F1")
     planted = "CANARY-FILE-0001-x"

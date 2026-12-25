@@ -341,6 +341,10 @@ The Solid web client in `console/web`, served by `make app-web` on 127.0.0.1; se
 
 Every model call of the investigator passes the gate in `agents/cerberus_core` (ADR 0039 D5 and D6). The fake model is exempt and costs nothing. Any other model needs an allowlist row with a passing eval row; `console/cerberus_investigator/allowlist.json` is empty, so no real model is offered. To stop all AI spend, set `CERBERUS_AI_OFF=1` in the server's environment, or create the file `.ai-off` in the AI home (`~/.cerberus` by default). The switch is read on every call. The spend ledger is `console-spend.jsonl` in the AI home, mode 0600: one reserve row before each call and one settle row after it, with no text. Each call is capped per turn, per session, per day and per month; a month that is not in the table has no room. A refused call ends the turn with a fixed text. The caps and the month table are in `agents/cerberus_core/ledger.py`.
 
+The eval-lock check takes a non-blocking lock on `ai-spend.jsonl` for an instant. A sweep that starts at exactly that instant stops safely and must be started again.
+
+A settle that the ledger refuses does not stop the turn. The model's answer is returned, and the log gets one line: `settle refused: ledger_error`. The next call refuses with `ledger_error`. The refusal lasts until the server restarts, so repair or rename the ledger first. A new ledger starts with a header; the old file is the audit trail, so keep it.
+
 ## Headless run (21.20q)
 
 `cerberus run` asks one question of the local console server and prints the answer.

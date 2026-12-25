@@ -23,6 +23,7 @@ worst case.
 """
 
 import json
+import logging
 import math
 import re
 import time
@@ -30,6 +31,8 @@ from pathlib import Path
 
 from . import killswitch, ledger
 from .errors import CallRefused, GateRefused
+
+log = logging.getLogger(__name__)
 
 __all__ = [
     "INPUT_TOKENS",
@@ -246,8 +249,9 @@ class GatedAdapter:
         """Book the usage of a normal return. A refused settle is recorded, not raised."""
         try:
             ledger.settle(res, self._actual_usd(getattr(answer, "usage", None), worst, floor))
-        except CallRefused:
+        except CallRefused as exc:
             self._settle_failed = True  # the reserve stays booked; the next reserve refuses
+            log.warning("settle refused: %s", exc.reason)
 
 
 def gate(

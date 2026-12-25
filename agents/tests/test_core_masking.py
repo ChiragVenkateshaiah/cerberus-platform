@@ -362,3 +362,23 @@ def test_near_miss_strings_finish_fast_without_an_exception():
         text = " ".join(rng.choice(ALL_SAMPLES) for _ in range(rng.randint(1, 5)))
         mask(text)
     assert time.perf_counter() - started < 5
+
+
+def test_a_long_run_is_masked_by_design():
+    """A hash, path or identifier of 100 or more characters with no space is masked (fail closed).
+
+    The model cannot cite such a value. These forms must stay masked; a change to
+    LONG_TOKEN_MIN must show here, not in a report.
+    """
+    sha512_hex = "0123456789abcdef" * 8  # 128 characters
+    path = ("lakehouse/bronze/" * 9)[:134] + ".parquet"  # 134 letters and slashes, then a dot
+    assert mask(f"sha512 {sha512_hex}") == "sha512 <TOKEN>"
+    assert mask(f"file {path}") == "file <TOKEN>.parquet"
+
+
+def test_a_sha256_and_a_typical_run_id_are_kept():
+    """A 64-character sha256 and a run id under 100 characters are evidence: they stay."""
+    run_id = "investigation-run-2026-12-25-" + "0123456789abcdef" * 2  # 61 characters
+    assert len(run_id) < 100
+    assert mask(f"digest {SHA_64}") == f"digest {SHA_64}"
+    assert mask(f"run {run_id}") == f"run {run_id}"

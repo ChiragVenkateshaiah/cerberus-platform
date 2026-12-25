@@ -16,6 +16,9 @@ Not masked:
 - base64 or percent-encoded secrets (only the plain forms above are seen);
 - IP addresses and phone numbers (deferred to step 20.3);
 - free-text passwords with no label (no "password", "secret" or similar word before the value).
+
+Masked by design (a false positive, fail closed): a hash, path or identifier of 100 or more
+characters with no space is masked, so the model cannot cite it. `LONG_TOKEN_MIN` sets the length.
 """
 
 import re
