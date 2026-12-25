@@ -8,7 +8,7 @@ https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/
 It is not part of the first three scenarios. It waits for the E1 live results and for
 the Data Ops pack.
 
-Date of note: 2026-12-08. Employment-agreement check: pending, to be recorded by the owner.
+Date of note: 2026-12-08. Employment-agreement check: done 2026-12-25 (recorded in README.md).
 
 ## 1. Sources
 

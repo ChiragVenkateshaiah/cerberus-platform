@@ -328,7 +328,7 @@ status: ## READ-ONLY, owner-run: pipeline status from AMP + Step Functions + Ath
 # requirements files, so verify and the other CI jobs never need them.
 APP_VENV := .venv-app
 
-.PHONY: app app-live app-server-test app-investigator app-investigator-marks app-investigator-live app-web inv-token
+.PHONY: app app-live app-server-test app-investigator app-investigator-marks app-investigator-live app-web inv-token eval-inv
 app: web-build ## OFFLINE, local only: serve the local app on http://127.0.0.1:8765/ with recorded data, read only, the web build in console/web/dist (PORT=8765; builds it first; installs hash-pinned deps into .venv-app)
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt
@@ -362,7 +362,13 @@ inv-token: ## OFFLINE: print the investigator token of the last app-investigator
 app-server-test: ## OFFLINE: the Python server tests (headers, Host, Origin, ids, bind, hostile corpus, freeze closure) with the hash-pinned test deps
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app-test.txt
-	cd console && CERBERUS_REQUIRE_APP=1 ../$(APP_VENV)/bin/python -m pytest -q tests/test_app_server.py tests/test_app_live.py tests/test_app_closure.py tests/test_investigator.py tests/test_hostile_fixture.py tests/test_decisions.py tests/test_policy.py tests/test_openapi_release.py
+	cd console && CERBERUS_REQUIRE_APP=1 ../$(APP_VENV)/bin/python -m pytest -q tests/test_app_server.py tests/test_app_live.py tests/test_app_closure.py tests/test_investigator.py tests/test_hostile_fixture.py tests/test_decisions.py tests/test_policy.py tests/test_openapi_release.py tests/test_model_gate.py tests/test_eval_inv.py
+
+# 21.11e prework (ADR 0039 D7): the offline eval and injection harness on the fake model, $0. It is not part of the server.
+eval-inv: ## OFFLINE, fake model, $0: run the 20 scripted sessions and the injection suite on FakeAdapter (console/eval_inv); refuses when the pass rules differ from rules.sha256
+	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
+	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app-test.txt
+	cd console && PYTHONPATH=../agents ../$(APP_VENV)/bin/python -m eval_inv
 
 # 21.10 (ADR 0038): the console container image, built and run locally. Recorded data only, no
 # live mode, no push. APP_NETWORK is a dedicated user-defined network, not the default bridge.
