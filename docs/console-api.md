@@ -21,6 +21,7 @@ The token is read from a file on the owner's machine (ADR 0039 D3). A client doe
 | GET | `/api/inv/findings` | `listFindings` | The findings and reviews list: triage answers of the frozen sample and the run reviews of the recorded runs. Read only; no model call; no query. | 200, 400, 401, 403 |
 | GET | `/api/inv/models` | `listModels` | The offered models. | 200, 400, 401, 403 |
 | GET | `/api/inv/policy` | `getPolicy` | The read-only tool policy: each model tool, the gated functions that are off, the mark, and the limits of a turn. Fixed text; no model call; no file or run text. | 200, 400, 401, 403 |
+| GET | `/api/inv/rules` | `getRules` | The house rules file as read now, and the hash of the session asked about (ADR 0046 D7). Read only; no model call. Served only with --house-rules; otherwise the route is not found. | 200, 400, 401, 403, 404 |
 | GET | `/api/inv/sessions` | `listSessions` | Stored sessions, newest first. A bounded page; text is not included. | 200, 400, 401, 403 |
 | POST | `/api/inv/sessions` | `createSession` | Start a session. | 201, 400, 401, 403, 409, 413, 415, 503 |
 | POST | `/api/inv/sessions/{session_id}/cancel` | `cancelTurn` | Stop the running turn. It ends with turn_failed (cancelled). The session stays usable. | 202, 400, 401, 403, 404, 409, 413, 415, 503 |
@@ -98,6 +99,22 @@ Responses:
 - 400: Refused.
 - 401: No valid token.
 - 403: Foreign Origin.
+
+## `getRules`
+
+`GET /api/inv/rules`
+
+| Name | In | Required | Type | Description |
+| --- | --- | --- | --- | --- |
+| `session` | query | no | string, matches `^[0-9a-f]{32}$` | A session id. Other query names are refused. |
+
+Responses:
+
+- 200: The file, its hash, and the session's hash and label.
+- 400: Refused.
+- 401: No valid token.
+- 403: Foreign Origin.
+- 404: No such session, or the route is off (no --house-rules).
 
 ## `listSessions`
 
@@ -544,6 +561,28 @@ The read-only tool policy (card 21.20s). `live` and `decisions` follow the serve
 | `ok` | `true` | yes |  |
 | `rows` | array of `PolicyRow` | yes | The model tools, then the gated rows, then the mark. |
 | `scope` | `"cerberus"` or `"generic"` | yes |  |
+
+### `RulesSession`
+
+The hash and label of the session asked about (ADR 0046 D7). A key is absent when it is not known: no session asked, no house rules record, or no turn yet for the label.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `label` | `"absent"` or `"present, sent"` or `"present, not sent (no eval row)"` | no | The label of the session's last turn. Absent when not known. |
+| `sha256` | string, matches `^(absent\|sha256:[0-9a-f]{64})$` | no | The session's recorded hash. Absent when not known. |
+
+### `RulesView`
+
+The house rules file as read now (ADR 0046 D7). Read only; the text is masked, ASCII, and present only when `state` is `present`. A refusal gives `absent` and a fixed `reason`.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `ok` | `true` | yes |  |
+| `reason` | `"link"` or `"owner"` or `"mode"` or `"size"` or `"header"` or `"chars"` or `"lines"` or `"line_len"` or `"masked"` or `"unreadable"` | no | The refusal code. Absent when no file is refused. |
+| `session` | `RulesSession` | yes | The session asked about. Empty when none is asked. |
+| `sha256` | string, matches `^(absent\|sha256:[0-9a-f]{64})$` | yes | The hash of the text, or absent. |
+| `state` | `"absent"` or `"present"` | yes |  |
+| `text` | string, at most 2048 characters, matches `^[\\n -~]*$` | yes | The masked text when present; empty when absent. |
 
 ### `RunStep`
 

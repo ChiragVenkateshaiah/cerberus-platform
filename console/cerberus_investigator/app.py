@@ -85,6 +85,7 @@ _ROUTES = (
     (re.compile(r"/api/inv/findings"), "GET", "_findings"),
     (re.compile(r"/api/inv/decisions"), "POST", "_decide"),
     (re.compile(r"/api/inv/policy"), "GET", "_policy"),
+    (re.compile(r"/api/inv/rules"), "GET", "_rules"),
 )
 
 _TEXT = "That request is not allowed."
@@ -476,6 +477,8 @@ class Investigator:
                 if match is None:
                     continue
                 if name == "_decide" and self.decisions_dir is None:  # off: no such route
+                    continue
+                if name == "_rules" and self.house_rules_dir is None:  # off: no such route
                     continue
                 if scope["method"] == method:
                     await getattr(self, name)(scope, receive, tracked, *match.groups())
@@ -891,6 +894,34 @@ class Investigator:
         )
         await _send_json(send, 200, {"ok": True, **result})
 
+    async def _rules(self, scope, receive, send):
+        """ADR 0046 D7: the house rules file as read now, and the session's recorded hash and label.
+
+        Read only; no model call. The file is read at each request, never cached. Fixed texts only.
+        """
+        session_id = _rules_session(scope)
+        loaded = await asyncio.to_thread(house_rules.load, self.house_rules_dir)
+        session: dict = {}
+        if session_id is not None:
+            with self._lock:
+                state, records = self._state(session_id)
+                record = loop.house_record(records)
+                if record is not None:
+                    session["sha256"] = record["sha256"]
+                    label = _rules_label(record, state)
+                    if label is not None:
+                        session["label"] = label
+        body = {
+            "ok": True,
+            "state": loaded.state,
+            "sha256": loaded.sha256,
+            "text": loaded.text,
+            "session": session,
+        }
+        if loaded.reason is not None:
+            body["reason"] = loaded.reason
+        await _send_json(send, 200, body)
+
     async def _decide(self, scope, receive, send):
         """ADR 0045: one owner mark. One line in the decisions log, or none when unchanged."""
         body = await self._body(
@@ -993,6 +1024,26 @@ class Investigator:
             text = sanitize.clean_text("\n".join(_lines(result["data"])))
             view = _aws_view(command, "live", True, text)
         await _send_json(send, 200, view)
+
+
+def _rules_session(scope) -> str | None:
+    """The one optional query name, `session`, with a session id checked as a path id. Any other
+    query is refused (400)."""
+    query = scope.get("query_string", b"").decode("latin-1")
+    if query == "":
+        return None
+    name, sep, value = query.partition("=")
+    if name != "session" or not sep or not SESSION_ID.fullmatch(value):
+        raise Refuse("refused")
+    return value
+
+
+def _rules_label(record: dict, state: _Session) -> str | None:
+    """The label of a session's house rules for the route: `absent` from the record, else the label
+    of the last turn (None before the first turn). Same words as `_house_label`."""
+    if record.get("sha256") == house_rules.ABSENT:
+        return "absent"
+    return state.house_label
 
 
 def _house_label(records: list[dict], send: str | None) -> str | None:

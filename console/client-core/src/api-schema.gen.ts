@@ -172,6 +172,18 @@ export type PolicyView = {
   rows: (PolicyRow)[];
   scope: "cerberus" | "generic";
 };
+export type RulesSession = {
+  label?: "absent" | "present, sent" | "present, not sent (no eval row)";
+  sha256?: string;
+};
+export type RulesView = {
+  ok: true;
+  reason?: "link" | "owner" | "mode" | "size" | "header" | "chars" | "lines" | "line_len" | "masked" | "unreadable";
+  session: RulesSession;
+  sha256: string;
+  state: "absent" | "present";
+  text: string;
+};
 export type RunStep = {
   duration_ms: number;
   kind: "model_call" | "tool_call";
@@ -276,6 +288,7 @@ export const OPERATIONS = {
   listFindings: { method: "GET", path: "/api/inv/findings" },
   listModels: { method: "GET", path: "/api/inv/models" },
   getPolicy: { method: "GET", path: "/api/inv/policy" },
+  getRules: { method: "GET", path: "/api/inv/rules" },
   listSessions: { method: "GET", path: "/api/inv/sessions" },
   createSession: { method: "POST", path: "/api/inv/sessions" },
   cancelTurn: { method: "POST", path: "/api/inv/sessions/{session_id}/cancel" },
@@ -314,6 +327,8 @@ export const SCHEMAS: Readonly<Record<string, Node>> = {
   "PolicyLimits": { t: "object", props: { arguments: { t: "integer" }, calls_per_session: { t: "integer" }, calls_per_turn: { t: "integer" }, message_bytes: { t: "integer" }, result_bytes: { t: "integer" }, turn_result_tokens: { t: "integer" } }, required: ["calls_per_turn","result_bytes","turn_result_tokens","calls_per_session","arguments","message_bytes"], closed: true },
   "PolicyRow": { t: "object", props: { allowed: { t: "boolean" }, kind: { t: "enum", values: ["tool","gated","mark"] }, name: { t: "string", pattern: "^[a-z_ -]{1,40}$" }, reads: { t: "string", pattern: "^[ -~]*$", maxLength: 160 }, reason: { t: "string", pattern: "^[ -~]*$", maxLength: 120 } }, required: ["kind","name","reads","allowed","reason"], closed: true },
   "PolicyView": { t: "object", props: { decisions: { t: "boolean" }, limits: { t: "ref", name: "PolicyLimits" }, live: { t: "boolean" }, ok: { t: "const", v: true }, rows: { t: "array", items: { t: "ref", name: "PolicyRow" } }, scope: { t: "enum", values: ["cerberus","generic"] } }, required: ["ok","scope","live","decisions","limits","rows"], closed: true },
+  "RulesSession": { t: "object", props: { label: { t: "enum", values: ["absent","present, sent","present, not sent (no eval row)"] }, sha256: { t: "string", pattern: "^(absent|sha256:[0-9a-f]{64})$" } }, required: [], closed: true },
+  "RulesView": { t: "object", props: { ok: { t: "const", v: true }, reason: { t: "enum", values: ["link","owner","mode","size","header","chars","lines","line_len","masked","unreadable"] }, session: { t: "ref", name: "RulesSession" }, sha256: { t: "string", pattern: "^(absent|sha256:[0-9a-f]{64})$" }, state: { t: "enum", values: ["absent","present"] }, text: { t: "string", pattern: "^[\\n -~]*$", maxLength: 2048 } }, required: ["ok","state","sha256","text","session"], closed: true },
   "RunStep": { t: "object", props: { duration_ms: { t: "integer" }, kind: { t: "enum", values: ["model_call","tool_call"] }, name: { t: "string", maxLength: 40 }, status: { t: "enum", values: ["ok","failed","not_run"] }, stop_reason: { t: "enum", values: ["tool_use","end_turn","model_unavailable","tool_limit","call_limit","context_limit","cancelled","ai_off","eval_running","cap_session","cap_turn","cap_day","cap_month","ledger_error","internal","none"] }, timed: { t: "boolean" }, tokens_in: { t: "integer" }, tokens_out: { t: "integer" }, turn: { t: "integer" } }, required: ["kind","turn","name","status","stop_reason","tokens_in","tokens_out","timed","duration_ms"], closed: true },
   "RunView": { t: "object", props: { busy: { t: "boolean" }, cost: { t: "const", v: "none" }, created: { t: "integer" }, model: { t: "string", maxLength: 64 }, ok: { t: "const", v: true }, session_id: { t: "string", pattern: "^[0-9a-f]{32}$" }, steps: { t: "array", items: { t: "ref", name: "RunStep" } }, total: { t: "integer" }, truncated: { t: "boolean" }, turns: { t: "integer" } }, required: ["ok","session_id","model","created","busy","turns","total","truncated","cost","steps"], closed: true },
   "SessionCreated": { t: "object", props: { model: { t: "string" }, ok: { t: "const", v: true }, session_id: { t: "string", pattern: "^[0-9a-f]{32}$" } }, required: ["ok","session_id","model"], closed: true },
