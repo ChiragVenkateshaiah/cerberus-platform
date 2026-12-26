@@ -594,7 +594,7 @@ One model call or one tool call of a session, in stored order. No tool output is
 | `kind` | `"model_call"` or `"tool_call"` | yes |  |
 | `name` | string, at most 40 characters | yes | The tool name, masked and cut. Empty for a model call. |
 | `status` | `"ok"` or `"failed"` or `"not_run"` | yes |  |
-| `stop_reason` | `"tool_use"` or `"end_turn"` or `"model_unavailable"` or `"tool_limit"` or `"call_limit"` or `"context_limit"` or `"cancelled"` or `"ai_off"` or `"eval_running"` or `"cap_session"` or `"cap_turn"` or `"cap_day"` or `"cap_month"` or `"ledger_error"` or `"internal"` or `"none"` | yes | How a model call ended. `none` for a tool call. |
+| `stop_reason` | `"tool_use"` or `"end_turn"` or `"model_unavailable"` or `"tool_limit"` or `"call_limit"` or `"context_limit"` or `"cancelled"` or `"ai_off"` or `"eval_running"` or `"cap_session"` or `"cap_turn"` or `"cap_day"` or `"cap_month"` or `"ledger_error"` or `"ledger_missing"` or `"internal"` or `"none"` | yes | How a model call ended. `none` for a tool call. |
 | `timed` | boolean | yes | True when `duration_ms` was recorded. Not in this build. |
 | `tokens_in` | integer | yes | The input estimate of a model call (ADR 0039 D4). 0 for a tool call. |
 | `tokens_out` | integer | yes | Always 0 in this build: no output count is stored. |
@@ -704,7 +704,7 @@ The timeline of one stored session (step 21.20n). Aggregates only; no tool text.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `reason` | `"model_unavailable"` or `"tool_limit"` or `"call_limit"` or `"context_limit"` or `"cancelled"` or `"internal"` or `"ai_off"` or `"eval_running"` or `"cap_session"` or `"cap_turn"` or `"cap_day"` or `"cap_month"` or `"ledger_error"` | yes |  |
+| `reason` | `"model_unavailable"` or `"tool_limit"` or `"call_limit"` or `"context_limit"` or `"cancelled"` or `"internal"` or `"ai_off"` or `"eval_running"` or `"cap_session"` or `"cap_turn"` or `"cap_day"` or `"cap_month"` or `"ledger_error"` or `"ledger_missing"` | yes |  |
 | `seq` | integer | yes |  |
 | `text` | string | yes |  |
 | `turn` | integer | yes |  |

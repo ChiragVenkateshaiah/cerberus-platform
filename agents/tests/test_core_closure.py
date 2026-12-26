@@ -128,3 +128,11 @@ def test_the_package_folder_holds_only_python_files():
     """The package has an empty __init__ and no other file in its folder."""
     assert (CORE / "__init__.py").read_text(encoding="utf-8") == ""
     assert all(p.suffix == ".py" for p in CORE.iterdir() if p.is_file())
+
+
+def test_no_console_server_file_names_the_reset():
+    """The owner-run reset is not reachable from the server: no console/cerberus_* file names it."""
+    files = sorted(REPO.glob("console/cerberus_*/**/*.py"))
+    assert len(files) >= 5
+    for path in files:
+        assert "ledger_reset" not in path.read_text(encoding="utf-8"), path.name
