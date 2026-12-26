@@ -143,7 +143,13 @@ def test_the_edited_test_file_passes_on_the_edited_terraform_text(tmp_path):
     """The new tests pass on a copy of the tree with the edit applied (no AWS, no terraform)."""
     root = tmp_path / "root"
     (root / "console" / "tests").mkdir(parents=True)
-    shutil.copytree(ROOT / "terraform", root / "terraform")
+    shutil.copytree(
+        ROOT / "terraform",
+        root / "terraform",
+        ignore=shutil.ignore_patterns(
+            ".terraform", "*.tfstate", "*.tfstate.*", "*.tfplan", "*.zip"
+        ),
+    )
     (root / "docs" / "lab").mkdir(parents=True)
     shutil.copy(ROOT / "docs" / "lab" / "README.md", root / "docs" / "lab" / "README.md")
     for name in ("test_edge_config.py", "test_ops_agent_role.py"):
