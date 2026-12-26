@@ -7,14 +7,13 @@ import os
 import threading
 import time
 from dataclasses import dataclass
-from decimal import Decimal
 
 import pytest
-from test_hunt_support import NOW, block_net, home, oracle, oracle_total  # noqa: F401
+from test_hunt_support import NOW, block_net, oracle, oracle_total  # noqa: F401
 
 from cerberus_core import ledger
 from cerberus_core.errors import CALL_REASONS, CallRefused
-from cerberus_core.gate import GatedAdapter, gate, load_allowlist
+from cerberus_core.gate import gate, load_allowlist
 
 WORST = 18832  # micro, (12000 * 1.0 + 1024 * 5.0) / 1e6 * 1.1 rounded up
 
@@ -51,11 +50,19 @@ def _gated(tmp_path, home, stub, caps=ledger.CONSOLE_CAPS, clock=lambda: NOW):
     base = tmp_path / "list"
     base.mkdir(exist_ok=True)
     (base / "row.json").write_text("{}")
-    entry = {"id": "model-a", "profile_id": None, "price_in": 1.0, "price_out": 5.0,
-             "premium": 0.1, "eval_status": "pass", "eval_row": "row.json"}
+    entry = {
+        "id": "model-a",
+        "profile_id": None,
+        "price_in": 1.0,
+        "price_out": 5.0,
+        "premium": 0.1,
+        "eval_status": "pass",
+        "eval_row": "row.json",
+    }
     (base / "a.json").write_text(json.dumps({"models": [entry]}))
-    return gate(stub, load_allowlist(base / "a.json"), fake_type=Fake, ai_home=home, clock=clock,
-                caps=caps)
+    return gate(
+        stub, load_allowlist(base / "a.json"), fake_type=Fake, ai_home=home, clock=clock, caps=caps
+    )
 
 
 def call(g, session="s", turn=None, tokens=1024, history=None):
@@ -68,9 +75,20 @@ class Boom(Exception):
 
 @pytest.mark.parametrize(
     "exc",
-    [KeyboardInterrupt(), SystemExit(3), GeneratorExit(), asyncio.CancelledError(), MemoryError(),
-     RecursionError(), Boom("boom"), BaseException("b"), ValueError("v"), OSError(28, "x"),
-     StopIteration(), TimeoutError()],
+    [
+        KeyboardInterrupt(),
+        SystemExit(3),
+        GeneratorExit(),
+        asyncio.CancelledError(),
+        MemoryError(),
+        RecursionError(),
+        Boom("boom"),
+        BaseException("b"),
+        ValueError("v"),
+        OSError(28, "x"),
+        StopIteration(),
+        TimeoutError(),
+    ],
     ids=lambda e: type(e).__name__,
 )
 def test_any_exception_from_the_model_leaves_the_reserve_booked_and_propagates_unchanged(
@@ -92,11 +110,36 @@ def test_any_exception_from_the_model_leaves_the_reserve_booked_and_propagates_u
 
 @pytest.mark.parametrize(
     "usage",
-    [None, (), (1,), (1, 2, 3), [1000, 200], (1000.0, 200.0), (-1, 5), (5, -1), (True, True),
-     ("1", "2"), (None, None), {"a": 1, "b": 2}, {"in": 1, "out": 2, "extra": 3}, "ab", b"ab",
-     (10**30, 10**30), (10**400, 1), (1, 10**400), (float("nan"), 1), (float("inf"), 1),
-     (0, 0), (1, 1), object(), 42, (x for x in (1000, 200)), iter([1000, 200]), range(2),
-     (1000, 200, None)],
+    [
+        None,
+        (),
+        (1,),
+        (1, 2, 3),
+        [1000, 200],
+        (1000.0, 200.0),
+        (-1, 5),
+        (5, -1),
+        (True, True),
+        ("1", "2"),
+        (None, None),
+        {"a": 1, "b": 2},
+        {"in": 1, "out": 2, "extra": 3},
+        "ab",
+        b"ab",
+        (10**30, 10**30),
+        (10**400, 1),
+        (1, 10**400),
+        (float("nan"), 1),
+        (float("inf"), 1),
+        (0, 0),
+        (1, 1),
+        object(),
+        42,
+        (x for x in (1000, 200)),
+        iter([1000, 200]),
+        range(2),
+        (1000, 200, None),
+    ],
     ids=repr,
 )
 def test_hostile_usage_books_between_the_floor_and_two_times_the_worst_case(tmp_path, home, usage):
@@ -135,12 +178,6 @@ class BadIter:
         self.usage = It()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-5: an answer whose usage raises a non-Attribute/Type/Value error escapes "
-    "GatedAdapter._settle (gate.py _settle catches CallRefused only); the turn is lost as a raw "
-    "RuntimeError, not a CallRefused. The reserve stays booked, so no money is lost",
-)
 @pytest.mark.parametrize("answer", [BadUsage(), BadIter()], ids=["property", "iter"])
 def test_a_usage_that_raises_never_leaks_a_raw_exception(tmp_path, home, answer):
     g = _gated(tmp_path, home, Stub(answer=answer))
@@ -150,11 +187,24 @@ def test_a_usage_that_raises_never_leaks_a_raw_exception(tmp_path, home, answer)
         pass  # a fixed reason is acceptable; a raw RuntimeError is the bug
 
 
-def test_a_usage_that_raises_keeps_the_reserve_booked(tmp_path, home):
-    g = _gated(tmp_path, home, Stub(answer=BadUsage()))
-    with pytest.raises(RuntimeError):
+class RecursiveUsage:
+    @property
+    def usage(self):
+        raise RecursionError("too deep")
+
+
+def test_a_recursion_error_from_the_usage_still_propagates(tmp_path, home):
+    g = _gated(tmp_path, home, Stub(answer=RecursiveUsage()))
+    with pytest.raises(RecursionError):
         call(g)
+
+
+def test_a_usage_that_raises_keeps_the_reserve_booked(tmp_path, home):
+    """BUG-5 fix: the turn returns, and the settle books the worst case (no raw exception)."""
+    g = _gated(tmp_path, home, Stub(answer=BadUsage()))
+    call(g)
     assert oracle_total(home) == WORST
+    assert not g._settle_failed
 
 
 def test_settle_after_the_ledger_was_deleted_never_raises_and_blocks_the_next_call(tmp_path, home):

@@ -49,7 +49,9 @@ def home(tmp_path, monkeypatch):
 
 
 def reserve(home, usd=0.001, session="s", turn=1, now=NOW, caps=BIG):
-    return ledger.reserve(session, turn, usd, now, "m", "ca-central-1", "r", ai_home=home, caps=caps)
+    return ledger.reserve(
+        session, turn, usd, now, "m", "ca-central-1", "r", ai_home=home, caps=caps
+    )
 
 
 # ---- an independent oracle: it does not use the ledger module ------------------------------------
@@ -75,7 +77,7 @@ def oracle_total(home) -> int:
     return oracle(home)[1]
 
 
-# ---- a fault injector ------------------------------------------------------------------------------
+# ---- a fault injector ---------------------------------------------------------------------------
 
 _TARGETS = [
     (os, "write"),
@@ -137,7 +139,7 @@ def count_calls(name):
         setattr(mod, attr, real)
 
 
-# ---- child process workers (spawn) -----------------------------------------------------------------
+# ---- child process workers (spawn) --------------------------------------------------------------
 
 
 def worker_reserve_loop(home, side, tag, n, usd, settle_every):
@@ -163,7 +165,7 @@ def worker_mixed(home, tag, seconds, seed, use_eval, out_path):
     import time
 
     block_sockets()
-    rnd = random.Random(seed)
+    rnd = random.Random(seed)  # noqa: S311 (seeded test data, not a secret)
     caps = ledger.EVAL_CAPS if use_eval else ledger.CONSOLE_CAPS
     end = time.monotonic() + seconds
     booked, other, refused = 0, [], {}

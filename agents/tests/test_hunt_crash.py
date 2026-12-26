@@ -15,8 +15,6 @@ from pathlib import Path
 
 import pytest
 from test_hunt_support import (
-    BIG,
-    NOW,
     TARGET_NAMES,
     block_net,  # noqa: F401
     count_calls,
@@ -77,7 +75,7 @@ def test_a_fault_at_every_call_never_uncounts_or_bricks(tmp_path, scenario, name
             home = tmp_path / f"{scenario}-{nth}-{err}"
             op, prior, _ = _prepare(home, scenario)
             ok = False
-            with fault(name, nth, err=err) as st:
+            with fault(name, nth, err=err):
                 try:
                     op()
                     ok = True
@@ -103,16 +101,14 @@ def test_a_fault_at_every_call_never_uncounts_or_bricks(tmp_path, scenario, name
     assert runs >= 3
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-3: ENOSPC after a partial append leaves a half line; every later call refuses",
-)
 def test_a_partial_append_does_not_brick_the_ledger(tmp_path):
     home = tmp_path / "short2"
     reserve(home, 0.002, session="a", turn=1)
+    before = (home / ledger.LEDGER_NAME).read_bytes()
     with fault("os.write", 1, short=True):
         with pytest.raises(CallRefused):
             reserve(home, 0.005, session="b", turn=1)
+    assert (home / ledger.LEDGER_NAME).read_bytes() == before, "the half line was not cut back"
     res = reserve(home, 0.006, session="c", turn=1)  # the disk has room again
     assert res.micro == 6000
 
@@ -123,7 +119,9 @@ def test_sigkill_during_a_tight_reserve_loop_never_uncounts(tmp_path, seed):
     home = tmp_path / f"kill{seed}"
     side = tmp_path / f"side{seed}"
     ctx = mp.get_context("spawn")
-    p = ctx.Process(target=worker_reserve_loop, args=(home, str(side), f"k{seed}", 100000, 0.001, 3))
+    p = ctx.Process(
+        target=worker_reserve_loop, args=(home, str(side), f"k{seed}", 100000, 0.001, 3)
+    )
     p.start()
     # wait until it has started booking, then kill at a seeded random delay
     t0 = time.monotonic()
@@ -140,7 +138,10 @@ def test_sigkill_during_a_tight_reserve_loop_never_uncounts(tmp_path, seed):
     # a kill in mid-append may leave a partial line: only a clean ledger is parsed by the oracle
     raw = (home / ledger.LEDGER_NAME).read_bytes()
     if not raw.endswith(b"\n"):
-        pytest.xfail("BUG-3: SIGKILL mid-append left a partial line (no recovery path)")
+        # a kill in mid-append: the next call cuts the torn line, since the seal proves the rows
+        reserve(home, 0.0005, session="heal", turn=1)
+        raw = (home / ledger.LEDGER_NAME).read_bytes()
+        assert raw.endswith(b"\n"), "the torn line was not cut"
     reserves = sum(
         int(float(r["cost_usd"]) * 1e6 + 0.5)
         for r in map(json.loads, raw.decode().split("\n")[1:-1])

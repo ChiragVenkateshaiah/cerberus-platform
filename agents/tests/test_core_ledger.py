@@ -725,7 +725,7 @@ def test_the_eval_caps_are_the_owner_numbers_and_the_console_caps_stay(home):
     """
     assert ledger.EVAL_CAPS.session == ledger.CONSOLE_CAPS.session == ledger.to_micro(0.10)
     assert ledger.EVAL_CAPS.turn == ledger.CONSOLE_CAPS.turn == ledger.to_micro(0.06)
-    assert ledger.EVAL_CAPS.day == ledger.to_micro(0.60)
+    assert ledger.EVAL_CAPS.day == ledger.to_micro(2.00)
     assert ledger.CONSOLE_CAPS.day == ledger.to_micro(0.30)
     assert dict(ledger.EVAL_CAPS.month) == {"2026-12": ledger.to_micro(2.00)}
     assert dict(ledger.CONSOLE_CAPS.month) == {"2026-12": ledger.to_micro(1.00)}
@@ -750,31 +750,32 @@ def test_the_console_month_table_is_a_copy_and_both_sets_are_read_only(monkeypat
 
 
 def _eval_reserve_in_child(home_path, n, barrier, results):
-    """One process: wait at the barrier, then reserve five times with the eval caps.
+    """One process: wait at the barrier, then reserve with the eval caps in 25 sessions.
 
-    Each attempt is 0.02 in its own turn, so the session line (0.10) and the turn line hold, and
-    only the eval day line (0.60) decides.
+    Each session takes five attempts of 0.02 in five turns: the session line (0.10) and the turn
+    line (0.06) hold, so only the eval day line (2.00) decides.
     """
     barrier.wait()
-    for turn in range(5):
-        try:
-            _reserve(
-                0.02,
-                session=f"p{n}",
-                turn=turn,
-                home_path=Path(home_path),
-                caps=ledger.EVAL_CAPS,
-            )
-            outcome = "ok"
-        except CallRefused as exc:
-            outcome = exc.reason
-        results.put(outcome)
+    for session_no in range(25):
+        for turn in range(5):
+            try:
+                _reserve(
+                    0.02,
+                    session=f"p{n}-{session_no}",
+                    turn=turn,
+                    home_path=Path(home_path),
+                    caps=ledger.EVAL_CAPS,
+                )
+                outcome = "ok"
+            except CallRefused as exc:
+                outcome = exc.reason
+            results.put(outcome)
 
 
 def test_eight_processes_against_the_eval_caps_never_pass_the_day_line(tmp_path):
-    """Forty attempts of 0.02 on one day against the eval day line of 0.60: exactly 30 fit.
+    """1000 attempts of 0.02 on one day against the eval day line of 2.00: exactly 100 fit.
 
-    The ten others refuse with cap_day, and the ledger totals 0.600000. It runs from processes,
+    The 900 others refuse with cap_day, and the ledger totals 2.000000. It runs from processes,
     so the flock is what keeps the count right.
     """
     ctx = multiprocessing.get_context("spawn")
@@ -787,13 +788,13 @@ def test_eight_processes_against_the_eval_caps_never_pass_the_day_line(tmp_path)
     ]
     for proc in procs:
         proc.start()
-    outcomes = [results.get(timeout=120) for _ in range(40)]
+    outcomes = [results.get(timeout=120) for _ in range(1000)]
     for proc in procs:
         proc.join(timeout=120)
     assert all(proc.exitcode == 0 for proc in procs)
-    assert outcomes.count("ok") == 30, outcomes
-    assert outcomes.count("cap_day") == 10, outcomes
-    assert _total_usd(home_path) == Decimal("0.600000")
+    assert outcomes.count("ok") == 100, outcomes.count("ok")
+    assert outcomes.count("cap_day") == 900, outcomes.count("cap_day")
+    assert _total_usd(home_path) == Decimal("2.000000")
 
 
 def test_a_fifo_eval_ledger_is_held_without_blocking(tmp_path):
@@ -823,4 +824,61 @@ def test_a_ledger_row_with_a_duplicate_key_refuses(home):
     (home / ledger.SEAL_NAME).unlink()
     with pytest.raises(CallRefused) as caught:
         _reserve(0.01, session="s2", home_path=home)
+    assert caught.value.reason == "ledger_error"
+
+
+def test_a_torn_last_line_after_sealed_rows_is_cut_by_the_next_reserve(home):
+    """A SIGKILL mid-append leaves bytes with no newline. The seal proves the rows before them."""
+    _reserve(0.01, session="a", home_path=home)
+    path = home / ledger.LEDGER_NAME
+    with open(path, "ab") as handle:
+        handle.write(b'{"kind": "reserve", "cost_')
+    _reserve(0.02, session="b", home_path=home)
+    assert path.read_bytes().endswith(b"\n")
+    assert len(_rows(home)) == 2
+    assert _total_usd(home) == Decimal("0.030000")
+
+
+def test_a_torn_last_line_is_cut_by_a_settle_too(home):
+    res = _reserve(0.01, session="a", home_path=home)
+    with open(home / ledger.LEDGER_NAME, "ab") as handle:
+        handle.write(b'{"kind": "sett')
+    ledger.settle(res, 0.004)
+    assert (home / ledger.LEDGER_NAME).read_bytes().endswith(b"\n")
+    assert _total_usd(home) == Decimal("0.004000")
+
+
+def test_a_torn_last_line_without_a_seal_refuses(home):
+    """No seal means no proof of the rows before the torn line, so the file is refused."""
+    _reserve(0.01, session="a", home_path=home)
+    os.unlink(home / ledger.SEAL_NAME)
+    with open(home / ledger.LEDGER_NAME, "ab") as handle:
+        handle.write(b'{"kind": "reserve"')
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, session="b", home_path=home)
+    assert caught.value.reason == "ledger_error"
+
+
+def test_a_torn_last_line_whose_rows_do_not_match_the_seal_refuses(home):
+    """The last complete row is gone, so the rows left are one behind the seal: refuse."""
+    _reserve(0.01, session="a", home_path=home)
+    _reserve(0.01, session="b", home_path=home)
+    path = home / ledger.LEDGER_NAME
+    lines = path.read_bytes().split(b"\n")
+    path.write_bytes(b"\n".join(lines[:-3]) + b'\n{"kind": "rese')
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, session="c", home_path=home)
+    assert caught.value.reason == "ledger_error"
+
+
+def test_a_huge_float_row_refuses_with_a_call_refused_not_overflow(home):
+    """BUG-1: a float of 1e308 in a stored row refuses as ledger_error, never OverflowError."""
+    _reserve(0.01, session="a", home_path=home)
+    path = home / ledger.LEDGER_NAME
+    row = json.loads(path.read_text().split("\n")[1])
+    row["cost_usd"] = 1e308
+    path.write_text(path.read_text().split("\n")[0] + "\n" + json.dumps(row) + "\n")
+    os.chmod(path, 0o600)
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, session="b", home_path=home)
     assert caught.value.reason == "ledger_error"

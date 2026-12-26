@@ -20,7 +20,9 @@ flock, and writes the seal after its append. A missing seal is rebuilt from a le
 A seal with no ledger refuses with CallRefused("ledger_missing"), and nothing is created. A ledger
 with fewer rows than the seal, or with another last line, refuses with ledger_error (a rollback, a
 cut or an edit). A ledger one row ahead of the seal is a crash between the two writes: it is
-accepted, and the seal is rewritten.
+accepted, and the seal is rewritten. A failed append is cut back to its size before the refusal.
+A torn last line (bytes after the last newline, left by a SIGKILL in the middle of an append) is
+cut under the flock only when the seal matches the complete rows before it; otherwise it refuses.
 
 Runbook (owner): never delete or rename the ledger. If you must, run
 `make console-ledger-reset MONTH=<YYYY-MM> REASON=<code> FROM=<old file>` (or `CARRY_USD=<USD>`).
@@ -168,7 +170,9 @@ CONSOLE_CAPS = Caps(SESSION_MICRO, TURN_MICRO, DAY_MICRO, MappingProxyType(dict(
 # (`eval_inv --live`) passes this set. The session and turn caps stay the same. The day cap and
 # the 2026-12 month cap are raised for the first 20-session live eval. No other month has room.
 # The owner file never sets these values, and no console server file names EVAL_CAPS.
-EVAL_DAY_CAP = 0.60
+# Owner answer 2026-12-26 ("One-day eval: day cap $2.00"): the day cap equals the month cap, so
+# one run finishes in one UTC day with one record. The day cap was $0.60 before this answer.
+EVAL_DAY_CAP = 2.00
 EVAL_MONTH_CAPS = {"2026-12": 2.00}
 EVAL_CAPS = Caps(
     SESSION_MICRO,
@@ -612,7 +616,7 @@ def reserve(
     day = _day(now)
     home = _home(ai_home)
     with _locked(home) as fd:
-        data = _read_all(fd)
+        data = _heal_torn_tail(fd, home, _read_all(fd))
         rows = _parse(data)
         _check_seal(home, data, day)
         _check_caps(rows, session, turn, micro, day, day[:7], caps)
@@ -631,7 +635,7 @@ def settle(res: Reservation, usage_usd=None) -> None:
         raise _refuse()
     delta = actual - res.micro
     with _locked(res.home, create=False) as fd:
-        data = _read_all(fd)
+        data = _heal_torn_tail(fd, res.home, _read_all(fd))
         rows = _parse(data)  # a bad ledger books nothing
         _check_seal(res.home, data, res.date)
         line = _row_line(

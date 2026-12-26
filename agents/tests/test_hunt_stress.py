@@ -31,7 +31,7 @@ def _run(tmp_path, n_console, n_eval, seconds=2.0, kills=0, seed=0):
         procs.append(p)
     for p in procs:
         p.start()
-    rnd = random.Random(seed)
+    rnd = random.Random(seed)  # noqa: S311 (seeded test data, not a secret)
     killed = set()
     for _ in range(kills):
         time.sleep(rnd.random() * seconds * 0.4)
@@ -77,12 +77,13 @@ def test_console_and_eval_routes_mixed_with_kills(tmp_path):
     assert all(not s["other"] for s in summaries), [s["other"] for s in summaries]
     rows, by_day, sessions, seal = _day_totals(home)
     day = by_day["2026-12-10"]
-    # the eval set may reach 0.60; nothing may pass it by more than the in-flight overshoots
+    # the eval set may reach 2.00; nothing may pass it by more than the in-flight overshoots
     assert day <= ledger.to_micro(ledger.EVAL_DAY_CAP) + 12 * int(MAX_STEP * 1e6), day
     # I5: console-only rows never push the day past the console cap on their own
     console_total = sum(
-        int(Decimal(r["cost_usd"]) * 1_000_000) for r in rows if r["session"].split("-")[0] in
-        {f"p{i}" for i in range(6)}
+        int(Decimal(r["cost_usd"]) * 1_000_000)
+        for r in rows
+        if r["session"].split("-")[0] in {f"p{i}" for i in range(6)}
     )
     assert console_total <= ledger.DAY_MICRO + 6 * int(MAX_STEP * 1e6), console_total
     lines = (home / ledger.LEDGER_NAME).read_bytes().split(b"\n")
@@ -101,7 +102,14 @@ def test_the_month_cap_holds_across_days_under_eval_caps(tmp_path):
         for i in range(30):
             try:
                 res = ledger.reserve(
-                    f"m{day}", i, 0.06, now, "m", "ca-central-1", "r", ai_home=home,
+                    f"m{day}",
+                    i,
+                    0.06,
+                    now,
+                    "m",
+                    "ca-central-1",
+                    "r",
+                    ai_home=home,
                     caps=ledger.EVAL_CAPS,
                 )
                 ledger.settle(res, 0.12)  # the gate lets a settle reach 2 x worst

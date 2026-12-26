@@ -1,18 +1,15 @@
 """Attacks (c) boundaries and (d) file state on the spend ledger. Invariants I3, I6, no hang."""
 
-import errno
 import json
-import math
 import os
 import random
-import stat
 import time
 from datetime import UTC, datetime
 from decimal import Decimal
 from fractions import Fraction
 
 import pytest
-from test_hunt_support import BIG, NOW, block_net, home, oracle_total, reserve  # noqa: F401
+from test_hunt_support import BIG, NOW, block_net, oracle_total, reserve  # noqa: F401
 
 from cerberus_core import ledger
 from cerberus_core.errors import CallRefused
@@ -25,7 +22,9 @@ def ts(*a):
 
 
 def real(home, usd, session, turn, now, caps=ledger.CONSOLE_CAPS):
-    return ledger.reserve(session, turn, usd, now, "m", "ca-central-1", "r", ai_home=home, caps=caps)
+    return ledger.reserve(
+        session, turn, usd, now, "m", "ca-central-1", "r", ai_home=home, caps=caps
+    )
 
 
 def refused(fn):
@@ -72,8 +71,26 @@ def test_month_cap_exact_then_one_micro_over(home):
 
 @pytest.mark.parametrize(
     "bad",
-    [0.0, -0.0, -1, -0.000001, float("nan"), float("inf"), -float("inf"), True, False, None, "0.01",
-     Decimal("0.01"), 10**30, 1e308, 5e-324, [], {}, b"1"],
+    [
+        0.0,
+        -0.0,
+        -1,
+        -0.000001,
+        float("nan"),
+        float("inf"),
+        -float("inf"),
+        True,
+        False,
+        None,
+        "0.01",
+        Decimal("0.01"),
+        10**30,
+        1e308,
+        5e-324,
+        [],
+        {},
+        b"1",
+    ],
 )
 def test_a_hostile_amount_gives_only_a_call_refused_or_a_clean_booking(home, bad):
     try:
@@ -88,9 +105,9 @@ def test_a_hostile_amount_gives_only_a_call_refused_or_a_clean_booking(home, bad
 
 @pytest.mark.parametrize("seed", range(5))
 def test_rounding_never_rounds_down(seed):
-    rnd = random.Random(seed)
+    rnd = random.Random(seed)  # noqa: S311 (seeded test data, not a secret)
     for _ in range(400):
-        x = rnd.choice([rnd.random() * 0.2, rnd.randint(0, 10**9) / 10**rnd.randint(1, 12)])
+        x = rnd.choice([rnd.random() * 0.2, rnd.randint(0, 10**9) / 10 ** rnd.randint(1, 12)])
         micro = ledger.to_micro(x)
         assert Fraction(micro, 10**6) >= Fraction(Decimal(repr(x))), x
         assert Fraction(micro - 1, 10**6) < Fraction(Decimal(repr(x))) or micro == 0, x
@@ -100,8 +117,21 @@ def test_rounding_never_rounds_down(seed):
 
 @pytest.mark.parametrize(
     "now",
-    [None, "1", True, float("nan"), float("inf"), -float("inf"), 2**70, 1e30, -1e30, 253402300800,
-     -62135596801, Decimal("1"), [1]],
+    [
+        None,
+        "1",
+        True,
+        float("nan"),
+        float("inf"),
+        -float("inf"),
+        2**70,
+        1e30,
+        -1e30,
+        253402300800,
+        -62135596801,
+        Decimal("1"),
+        [1],
+    ],
 )
 def test_a_hostile_clock_refuses_cleanly(home, now):
     assert refused(lambda: real(home, 0.01, "s", 1, now)) == "ledger_error"
@@ -126,7 +156,7 @@ def test_the_day_rolls_at_midnight_utc_and_the_month_rolls_closed(home):
 
 @pytest.mark.parametrize("seed", range(4))
 def test_a_clock_that_jumps_back_and_forth_never_passes_the_month_cap(home, seed):
-    rnd = random.Random(seed)
+    rnd = random.Random(seed)  # noqa: S311 (seeded test data, not a secret)
     for i in range(200):
         now = ts(2026, 12, rnd.randint(1, 31), rnd.randint(0, 23)) + rnd.choice([0, 0.5, -1e5])
         try:
@@ -139,10 +169,24 @@ def test_a_clock_that_jumps_back_and_forth_never_passes_the_month_cap(home, seed
 @pytest.mark.parametrize(
     "session,turn,model",
     [
-        ("", 1, "m"), ("s" * 65, 1, "m"), ("s" * 64, 1, "m"), ("s", -1, "m"), ("s", True, "m"),
-        ("s", 1.0, "m"), ("s", 10**30, "m"), ("s", None, "m"), (None, 1, "m"), (b"s", 1, "m"),
-        ("a\x00b", 1, "m"), ("a\nb", 1, "m"), ("\ud800", 1, "m"), ("‮", 1, "m"),
-        ("s\r\n", 1, "m"), ("s", 1, "m" * 65), ("s", 1, ""), ("s", 1, "\ud800"),
+        ("", 1, "m"),
+        ("s" * 65, 1, "m"),
+        ("s" * 64, 1, "m"),
+        ("s", -1, "m"),
+        ("s", True, "m"),
+        ("s", 1.0, "m"),
+        ("s", 10**30, "m"),
+        ("s", None, "m"),
+        (None, 1, "m"),
+        (b"s", 1, "m"),
+        ("a\x00b", 1, "m"),
+        ("a\nb", 1, "m"),
+        ("\ud800", 1, "m"),
+        ("‮", 1, "m"),
+        ("s\r\n", 1, "m"),
+        ("s", 1, "m" * 65),
+        ("s", 1, ""),
+        ("s", 1, "\ud800"),
     ],
 )
 def test_odd_ids_never_break_the_ledger(home, session, turn, model):
@@ -191,8 +235,23 @@ def _attack_and_expect_refusal(home, attack):
 
 
 @pytest.mark.parametrize("which", ["ledger", "seal"])
-@pytest.mark.parametrize("kind", ["dir", "fifo", "dangling", "symlink", "sparse", "nul", "bom",
-                                  "crlf", "bigline", "empty", "mode", "dirmode"])
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "dir",
+        "fifo",
+        "dangling",
+        "symlink",
+        "sparse",
+        "nul",
+        "bom",
+        "crlf",
+        "bigline",
+        "empty",
+        "mode",
+        "dirmode",
+    ],
+)
 def test_a_hostile_file_state_refuses_fast_and_changes_nothing(home, which, kind):
     lp, sp = _base(home)
     target = lp if which == "ledger" else sp
@@ -238,7 +297,7 @@ def test_a_hostile_file_state_refuses_fast_and_changes_nothing(home, which, kind
     elif kind == "dirmode":
         target.write_bytes(good)
         os.chmod(target, 0o600)
-        os.chmod(home, 0o777)
+        os.chmod(home, 0o777)  # noqa: S103 (a wrong mode on purpose)
     before = _snapshot(home)
     start = time.monotonic()
     reason = refused(lambda: real(home, 0.01, "s", 2, NOW))
@@ -294,7 +353,9 @@ def test_the_home_is_a_file_or_missing_parent_refuses(tmp_path):
     f = tmp_path / "afile"
     f.write_text("x")
     assert refused(lambda: real(f, 0.01, "s", 1, NOW)) == "ledger_error"
-    assert refused(lambda: real(tmp_path / "no" / "such" / "dir", 0.01, "s", 1, NOW)) == "ledger_error"
+    assert (
+        refused(lambda: real(tmp_path / "no" / "such" / "dir", 0.01, "s", 1, NOW)) == "ledger_error"
+    )
 
 
 def test_a_home_symlink_refuses(home, tmp_path):
@@ -338,11 +399,6 @@ def _edit_last_row_cost(home, new_cost):
     os.chmod(lp, 0o600)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-1: a float cost_usd of 1e308 in a row raises OverflowError out of reserve "
-    "(ledger.py _parse_money: round(value * MICRO) is inf; _parse catches ValueError, not Overflow)",
-)
 @pytest.mark.parametrize("value", [1e308, -1e308])
 def test_a_row_with_a_huge_float_cost_refuses_with_a_call_refused(home, value):
     _base(home)
@@ -386,8 +442,14 @@ def test_a_forged_negative_settle_row_at_the_tail_is_refused(home):
         real(home, 0.06, f"s{i}", 1, NOW)
     lp = home / ledger.LEDGER_NAME
     forged = {
-        "kind": "settle", "cost_usd": "-0.180000", "date": "2026-12-10", "session": "s0",
-        "turn": 1, "model": "m", "source_region": "r", "region_reason": "x",
+        "kind": "settle",
+        "cost_usd": "-0.180000",
+        "date": "2026-12-10",
+        "session": "s0",
+        "turn": 1,
+        "model": "m",
+        "source_region": "r",
+        "region_reason": "x",
     }
     with open(lp, "ab") as f:
         f.write((json.dumps(forged, sort_keys=True) + "\n").encode())

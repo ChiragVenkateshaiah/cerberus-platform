@@ -4,7 +4,6 @@ import errno
 import json
 import multiprocessing as mp
 import os
-import random
 import time
 
 import pytest
@@ -15,7 +14,7 @@ from test_hunt_support import (
     block_net,  # noqa: F401
     count_calls,
     fault,
-    home,  # noqa: F401
+    # noqa: F401
     oracle,
     reserve,
 )
@@ -24,7 +23,7 @@ from cerberus_core import ledger, ledger_reset
 from cerberus_core.errors import CallRefused
 
 TODAY = "2026-12-26"
-SECRET_PATH_BIT = "hunt-old-file-name"
+SECRET_PATH_BIT = "hunt-old-file-name"  # noqa: S105 (a file name in a test, not a secret)
 
 
 def _lose(home):
@@ -42,8 +41,16 @@ def _old(tmp_path, data, mode=0o600, name=SECRET_PATH_BIT):
 
 
 def _row(cost, date="2026-12-10", **extra):
-    row = {"kind": "reserve", "cost_usd": cost, "date": date, "session": "s", "turn": 1,
-           "model": "m", "source_region": "r", "region_reason": "x"}
+    row = {
+        "kind": "reserve",
+        "cost_usd": cost,
+        "date": date,
+        "session": "s",
+        "turn": 1,
+        "model": "m",
+        "source_region": "r",
+        "region_reason": "x",
+    }
     row.update(extra)
     return json.dumps(row, sort_keys=True)
 
@@ -68,8 +75,9 @@ HOSTILE_FILES = {
     "nul": (HEAD + "\n" + _row("0.010000") + "\n").encode().replace(b"0.01", b"0\x0001"),
     "deep-json": ("[" * 100000 + "]" * 100000 + "\n").encode(),
     "deep-obj": ('{"a":' * 100000 + "1" + "}" * 100000 + "\n").encode(),
-    "dup-key": (HEAD + "\n" + _row("0.010000").replace('"kind"', '"cost_usd": "9", "kind"', 1)
-                + "\n").encode(),
+    "dup-key": (
+        HEAD + "\n" + _row("0.010000").replace('"kind"', '"cost_usd": "9", "kind"', 1) + "\n"
+    ).encode(),
     "nan": (HEAD + "\n" + _row("0.01").replace('"0.01"', "NaN") + "\n").encode(),
     "inf": (HEAD + "\n" + _row("0.01").replace('"0.01"', "1e999") + "\n").encode(),
     "negative-only": (HEAD + "\n" + _row("-5.000000") + "\n").encode(),
@@ -107,8 +115,20 @@ def test_a_crlf_old_file_is_read_as_the_json_it_is(home, tmp_path, capsys):
     assert oracle(home)[1] == 10000
 
 
-@pytest.mark.parametrize("name", ["huge", "binary", "deep-json", "dup-key", "nan", "empty",
-                                  "bad-header", "negative-only", "huge-cost"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "huge",
+        "binary",
+        "deep-json",
+        "dup-key",
+        "nan",
+        "empty",
+        "bad-header",
+        "negative-only",
+        "huge-cost",
+    ],
+)
 def test_with_a_carry_a_hostile_old_file_gives_at_least_the_carry(home, tmp_path, capsys, name):
     _lose(home)
     old = _old(tmp_path, HOSTILE_FILES[name])
@@ -127,9 +147,33 @@ def test_with_a_carry_a_hostile_old_file_gives_at_least_the_carry(home, tmp_path
 
 @pytest.mark.parametrize(
     "bad",
-    ["nan", "NaN", "inf", "-1", "-0", "+1", "1e5", "1_0", " 1", "1 ", "", "0x10", "1e999", "9" * 41,
-     "1." , ".5", "١٢٣", "１２", "1,5", "1\n", "0.1.2", "00000000000000000000000000000000000000001",
-     "1" * 13, "999999999999", "1000000000000"],
+    [
+        "nan",
+        "NaN",
+        "inf",
+        "-1",
+        "-0",
+        "+1",
+        "1e5",
+        "1_0",
+        " 1",
+        "1 ",
+        "",
+        "0x10",
+        "1e999",
+        "9" * 41,
+        "1.",
+        ".5",
+        "١٢٣",
+        "１２",
+        "1,5",
+        "1\n",
+        "0.1.2",
+        "00000000000000000000000000000000000000001",
+        "1" * 13,
+        "999999999999",
+        "1000000000000",
+    ],
 )
 def test_a_hostile_carry_amount_is_refused_with_text_or_booked_clean(home, capsys, bad):
     _lose(home)
@@ -142,12 +186,26 @@ def test_a_hostile_carry_amount_is_refused_with_text_or_booked_clean(home, capsy
         assert "Traceback" not in err
 
 
-@pytest.mark.parametrize("month", ["2026-13", "2026-00", "2026-1", "２０２６-12", "2026-12\n", "",
-                                   "2026-12 ", "9999-99", "-2026-12", "2026-12-01"])
+@pytest.mark.parametrize(
+    "month",
+    [
+        "2026-13",
+        "2026-00",
+        "2026-1",
+        "２０２６-12",
+        "2026-12\n",
+        "",
+        "2026-12 ",
+        "9999-99",
+        "-2026-12",
+        "2026-12-01",
+    ],
+)
 def test_a_hostile_month_is_refused(home, capsys, month):
     _lose(home)
-    code = ledger_reset.run([f"--month={month}", "--reason", "hunt", "--carry-usd", "0.01"],
-                            today=TODAY)
+    code = ledger_reset.run(
+        [f"--month={month}", "--reason", "hunt", "--carry-usd", "0.01"], today=TODAY
+    )
     assert code == 1
     _only_the_seal_remains(home)
 
@@ -155,17 +213,20 @@ def test_a_hostile_month_is_refused(home, capsys, month):
 @pytest.mark.parametrize("reason", ["A", "a b", "a\nb", "", "x" * 65, "é", "a/b", "../x"])
 def test_a_hostile_reason_is_refused(home, capsys, reason):
     _lose(home)
-    code = ledger_reset.run(["--month", "2026-12", "--reason", reason, "--carry-usd", "0.01"],
-                            today=TODAY)
+    code = ledger_reset.run(
+        ["--month", "2026-12", "--reason", reason, "--carry-usd", "0.01"], today=TODAY
+    )
     assert code == 1
     _only_the_seal_remains(home)
 
 
-def test_the_carry_is_the_larger_of_the_file_and_the_typed_amount_and_dated_the_first(home, tmp_path,
-                                                                                    capsys):
+def test_the_carry_is_the_larger_of_the_file_and_the_typed_amount_and_dated_the_first(
+    home, tmp_path, capsys
+):
     _lose(home)
-    old = _old(tmp_path, HEAD + "\n" + _row("0.050000") + "\n" + _row("0.020000", "2026-11-30")
-               + "\n")
+    old = _old(
+        tmp_path, HEAD + "\n" + _row("0.050000") + "\n" + _row("0.020000", "2026-11-30") + "\n"
+    )
     code, out, err = run(["--from", str(old), "--carry-usd", "0.01"], capsys)
     assert code == 0
     rows, total, seal = oracle(home)
@@ -185,10 +246,12 @@ def test_a_reset_never_opens_a_cap_for_the_carried_month(home, tmp_path, capsys)
     assert e.value.reason == "cap_month"
 
 
-@pytest.mark.parametrize("seal_state", ["mode", "symlink", "fifo", "dir", "garbage", "missing",
-                                        "wrong-owner"])
-def test_a_bad_seal_refuses_the_reset_and_creates_nothing(home, tmp_path, capsys, seal_state,
-                                                          monkeypatch):
+@pytest.mark.parametrize(
+    "seal_state", ["mode", "symlink", "fifo", "dir", "garbage", "missing", "wrong-owner"]
+)
+def test_a_bad_seal_refuses_the_reset_and_creates_nothing(
+    home, tmp_path, capsys, seal_state, monkeypatch
+):
     _lose(home)
     sp = home / ledger.SEAL_NAME
     good = sp.read_bytes()
@@ -220,7 +283,7 @@ def test_a_bad_seal_refuses_the_reset_and_creates_nothing(home, tmp_path, capsys
 
 def test_a_home_with_the_wrong_mode_refuses_the_reset(home, capsys):
     _lose(home)
-    os.chmod(home, 0o755)
+    os.chmod(home, 0o755)  # noqa: S103 (a wrong mode on purpose)
     try:
         assert run(["--carry-usd", "0.01"], capsys)[0] == 1
     finally:
@@ -240,8 +303,12 @@ def test_a_fault_at_every_call_of_a_reset_leaves_a_state_the_runbook_can_recover
     shutil.copytree(home, probe)
     os.environ["CERBERUS_AI_HOME"] = str(probe)
     with count_calls(name) as st:
-        assert ledger_reset.run(["--month", "2026-12", "--reason", "x", "--carry-usd", "0.05"],
-                                today=TODAY) == 0
+        assert (
+            ledger_reset.run(
+                ["--month", "2026-12", "--reason", "x", "--carry-usd", "0.05"], today=TODAY
+            )
+            == 0
+        )
     capsys.readouterr()
     k = st["n"]
     os.environ["CERBERUS_AI_HOME"] = str(home)
@@ -334,8 +401,10 @@ def test_a_reset_racing_a_reserve_loop_keeps_the_carry_first_and_the_seal_true(
 def test_two_resets_race_and_exactly_one_wins(home, tmp_path):
     _lose(home)
     ctx = mp.get_context("spawn")
-    ps = [ctx.Process(target=_reset_child, args=(str(home), str(tmp_path / f"c{i}"))) for i in
-          range(4)]
+    ps = [
+        ctx.Process(target=_reset_child, args=(str(home), str(tmp_path / f"c{i}")))
+        for i in range(4)
+    ]
     for p in ps:
         p.start()
     for p in ps:
@@ -351,8 +420,9 @@ def _reset_child(home, out):
 
     block_sockets()
     os.environ["CERBERUS_AI_HOME"] = home
-    code = ledger_reset.run(["--month", "2026-12", "--reason", "x", "--carry-usd", "0.05"],
-                            today=TODAY)
+    code = ledger_reset.run(
+        ["--month", "2026-12", "--reason", "x", "--carry-usd", "0.05"], today=TODAY
+    )
     open(out, "w").write(str(code))
 
 
