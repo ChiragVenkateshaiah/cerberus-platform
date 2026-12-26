@@ -137,11 +137,10 @@ def test_a_wall_clock_jump_never_gives_expired_keys_to_a_call_when_the_jump_is_f
 
 @pytest.mark.xfail(
     strict=True,
-    reason="BUG-14: renewal compares the STS expiry with a WALL clock (time.time). "
-    "After a backward "
-    "step of the wall clock (NTP, VM resume) keys that have expired in real time are still handed "
-    "to calls until the wall clock catches up (up to the size of the step); a monotonic base "
-    "would renew them",
+    reason="BUG-14 is fixed in RoleSession (a monotonic check, also on the lifetime left). This "
+    "test cannot show it: it steps only the injected wall clock, and RoleSession's default "
+    "monotonic source is real time, which does not advance here. The test needs a fake "
+    "monotonic= clock that moves with real time (tests/test_hunt_runtime_session.py)",
 )
 def test_keys_that_expired_in_real_time_are_renewed_after_the_wall_clock_stepped_back():
     real = {"t": NOW}
