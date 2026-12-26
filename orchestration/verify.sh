@@ -49,6 +49,14 @@ check_strict "app server tests" bash -c 'test -x .venv-app/bin/python || uv venv
   uv pip install -q --python .venv-app/bin/python --require-hashes -r console/requirements-app-test.txt
   cd console && CERBERUS_REQUIRE_APP=1 ../.venv-app/bin/python -m pytest -q tests/test_app_server.py \
     tests/test_app_live.py tests/test_app_closure.py tests/test_investigator.py tests/test_hostile_fixture.py tests/test_decisions.py tests/test_policy.py tests/test_openapi_release.py tests/test_model_gate.py tests/test_core_wiring.py tests/test_bedrock_adapter.py tests/test_live_path.py tests/test_eval_inv.py'
+# 21.11e milestone 2 item 4 (ADR 0039 D6): the real Bedrock runtime package, tested in its own venv
+# with the hash-pinned boto3 (make console-bedrock-runtime-test). The default tests above skip it.
+# When the venv is absent the step is skipped with its reason, and CI job console-bedrock-runtime runs it.
+if [ -x .venv-bedrock-runtime/bin/python ]; then
+  check "bedrock runtime tests" make console-bedrock-runtime-test
+else
+  skip_ci "bedrock runtime tests" "venv absent: make console-bedrock-runtime-test (CI job console-bedrock-runtime runs it)"
+fi
 check "verify lib tests" uv run --no-project --python 3.12 \
   --with pytest==9.2.0 python -m pytest -q orchestration/test_verify_lib.py
 check "verify_scan tests" uv run --no-project --python 3.12 \

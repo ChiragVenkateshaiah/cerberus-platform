@@ -1154,6 +1154,7 @@ def test_the_live_eval_refuses_a_date_outside_a_recorded_ok(capsys, monkeypatch)
 def test_a_money_ok_alone_does_not_offer_a_model(capsys, monkeypatch, tmp_path):
     monkeypatch.setattr(model_catalog, "MONEY_OK_WINDOWS", WINDOW)
     monkeypatch.setattr(eval_main.runner, "run_corpus", _no_run)
+    monkeypatch.setattr(eval_main, "RUNTIME_FOR", StubRegions({}))  # no real package here
     env = {"CERBERUS_MONEY_OK": "2026-12-25", "CERBERUS_AI_HOME": str(tmp_path)}
     assert eval_main.main(["--model", "claude-haiku-4-5", "--live"], env=env) == 2
     assert "not offered" in capsys.readouterr().err
@@ -1268,6 +1269,7 @@ def test_a_live_rerun_does_not_reuse_a_session_key(monkeypatch, tmp_path):
 
     monkeypatch.setattr(eval_main.bedrock_adapter, "eval_routes", lambda *a, **k: {KEY: Factory()})
     monkeypatch.setattr(eval_main.runner, "run_corpus", one_case)
+    monkeypatch.setattr(eval_main, "RUNTIME_FOR", StubRegions({}))  # no real package here
     env = {"CERBERUS_MONEY_OK": TODAY, "CERBERUS_AI_HOME": str(tmp_path)}
     for _ in range(2):
         assert eval_main.main(["--model", KEY, "--live"], env=env) == 2
