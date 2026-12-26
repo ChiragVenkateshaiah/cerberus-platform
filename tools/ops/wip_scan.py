@@ -127,8 +127,13 @@ def content_findings(branch: str, base: str) -> list[str]:
         text = raw[1:]
         for kind, pattern in CONTENT_RULES:
             m = pattern.search(text)
-            if m:
-                found.append(f"{path}:{line_no} {kind} {mask(m.group(0))}")
+            if not m:
+                continue
+            if kind == "arn-with-account":
+                account = re.search(r"\d{12}", m.group(0))
+                if account and account.group(0) in FAKE_TWELVE:
+                    continue  # the documentation fake account, used as masking test input
+            found.append(f"{path}:{line_no} {kind} {mask(m.group(0))}")
         if not TEST_PATH.search(path):
             for m in TWELVE_DIGITS.finditer(text):
                 if m.group(0) not in FAKE_TWELVE:

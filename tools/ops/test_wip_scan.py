@@ -93,6 +93,14 @@ def test_fake_twelve_digit_numbers_are_allowed_in_tests_and_by_value(repo):
 @pytest.mark.parametrize(
     "name", ["demo/out/video.mp4", "v/voice.onnx", "id_rsa", ".env", "a/state.tfstate"]
 )
+def test_an_arn_with_the_documentation_fake_account_is_allowed_but_another_is_not(repo):
+    _commit(repo, {"tests/fake.py": "a = 'arn:aws:iam::" + "123456789012:role/r'\n"})
+    assert _scan(repo)[0] == 0
+    _commit(repo, {"tests/real.py": "a = 'arn:aws:iam::" + "555566667777:role/r'\n"})
+    code, out = _scan(repo)
+    assert code == 1 and "arn-with-account" in out and "tests/real.py" in out
+
+
 def test_files_that_are_not_source_are_blocked(repo, name):
     _commit(repo, {name: "data\n"})
     code, out = _scan(repo)
