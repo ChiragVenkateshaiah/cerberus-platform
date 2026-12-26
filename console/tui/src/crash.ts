@@ -56,3 +56,29 @@ export function makeCrashHandler(deps: CrashDeps): () => void {
 export function installCrashHandlers(proc: Emitter, handler: () => void): void {
   for (const event of CRASH_EVENTS) proc.on(event, () => handler());
 }
+
+/**
+ * The exit code of each signal that ends the client. SIGINT keeps status 0, the same as the Ctrl+C quit.
+ * The others use 128 plus the signal number, the usual shell status.
+ */
+export const SIGNAL_EXIT_CODES: Readonly<Record<string, number>> = { SIGINT: 0, SIGHUP: 129, SIGQUIT: 131, SIGTERM: 143 };
+
+/**
+ * Register the handler for the signals in SIGNAL_EXIT_CODES. It does not wait for the render loop: it restores the
+ * terminal at once, then exits with the code of the signal. It writes no line: a signal is not an error.
+ */
+export function installSignalHandlers(proc: Emitter, deps: Omit<CrashDeps, "stderr">): void {
+  let done = false;
+  for (const [signal, code] of Object.entries(SIGNAL_EXIT_CODES)) {
+    proc.on(signal, () => {
+      if (done) return;
+      done = true;
+      try {
+        deps.destroy?.();
+      } catch {
+        // The terminal may already be gone. The exit still follows.
+      }
+      deps.exit(code);
+    });
+  }
+}

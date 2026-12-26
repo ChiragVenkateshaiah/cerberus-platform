@@ -135,6 +135,7 @@ The commands come from the shared registry in `console/client-core/src/commands.
 - Up and Down move the marker in a menu. Home and End go to the first and the last row.
 - PageUp and PageDown scroll the timeline. In the AWS view they move one page of rows.
 - Tab moves between the buttons of a dialog.
+- Shift+Enter and Ctrl+Enter send the draft like Enter. They do not add a line break; use Alt+Enter (ADR 0047). This is kept on purpose, because Shift+Enter is not reliable in terminals. The test `BUG-9 documents: Shift+Enter and Ctrl+Enter send the draft like Enter (ADR 0047)` records it.
 
 While a menu or dialog is open, typed text and paste do not reach the draft.
 
@@ -146,7 +147,23 @@ While a menu or dialog is open, typed text and paste do not reach the draft.
 - The title of a session is one line. Each line break in it becomes a space, in the list and in the tabs.
 - The export and import files hold each line break of a message as an indented line, so a message cannot forge a line of the file. A message with about 3000 line breaks is cut from an export, as a whole item. The writer keeps every export readable by the import reader: a tool name keeps only letters, digits, dot, underscore and hyphen (64 characters at most), so a colon or a comma never reaches a line. A reason or a model name is one line. A line over 8000 characters is cut at export time and marked `[cut]`. An export holds at most 500 items, the import cap, and the rest is cut with the cut footer.
 - The cut footer says `size limit` for a cut by the line limit too. The word covers the byte, line and item limits. The importer accepts the footer.
-- A terminal that does not support bracketed paste, or a paste that contains its own end marker, can send the draft half-typed. Use a terminal with bracketed paste.
+- A raw paste that does not use bracketed paste (for example `x` CR `y`) cannot be told from typing, so its CR sends the draft. Use a terminal with bracketed paste.
+- A paste that contains its own end marker (`ESC [ 201 ~`) ends the paste at that marker in the terminal parser. The text after the marker reaches the client as typed keys, so it can send the draft (BUG-8, open). The client does not strip the marker: the parser in OpenTUI ends the paste first. Use a terminal that strips it.
+- A paste start with no end marker (BUG-12, open) keeps the parser in paste mode until an end marker arrives. The parser belongs to OpenTUI, and this client has no hook for a paste timeout. Close the terminal if a paste never ends.
+
+## Stream batching
+
+- The first stream event after a quiet time is applied at once. Events that come in the next 30 ms wait in a queue (`src/event-batch.ts`).
+- A timer applies the queue every 30 ms, in one store write. The batch doubles while a write takes under 5 ms, and halves when a write takes over 10 ms. It never holds more than 200 events. Any other action applies the queue first, so the order holds.
+- One event is never split. An event that costs more than the budget still runs in one tick.
+- The queue has no cap. A flood of large events can grow it.
+- A send that ends flushes its queue before it returns.
+
+## Signals and exit codes
+
+- The client restores the terminal when a signal ends it, and it does not wait for the render loop (`installSignalHandlers` in `src/crash.ts`).
+- SIGINT exits with 0, the same status as the Ctrl+C quit. SIGHUP exits with 129, SIGQUIT with 131 and SIGTERM with 143.
+- A signal writes no line. A crash still writes one fixed line and exits 1.
 
 ## Long drafts (ADR 0047)
 

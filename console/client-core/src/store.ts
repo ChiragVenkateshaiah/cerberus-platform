@@ -13,5 +13,14 @@ export function createConsoleStore() {
     if (next === current) return;
     setState(reconcile(next, { key: "key", merge: true }));
   }
-  return { state, dispatch };
+  // Many actions in one write: each runs the reducer in order, then the store writes once. The terminal client
+  // uses it to apply a batch of stream events per frame. The result is the same as dispatching them one by one.
+  function dispatchAll(actions: readonly Action[]): void {
+    const current = unwrap(state);
+    let next = current;
+    for (const action of actions) next = reduce(next, action);
+    if (next === current) return;
+    setState(reconcile(next, { key: "key", merge: true }));
+  }
+  return { state, dispatch, dispatchAll };
 }
