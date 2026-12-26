@@ -2836,3 +2836,14 @@ def test_no_file_is_written_and_the_prompt_hash_holds(tmp_path, data, monkeypatc
         assert client.get(FINDINGS_ROUTE, headers=AUTH).status_code == 200
     assert tree_hashes(*roots) == before
     assert prompt.PROMPT_SHA256 == PINNED_PROMPT
+
+
+def test_a_multi_line_first_message_is_one_title_line_and_kept_in_history(built):
+    """ADR 0047 D2 and row 28: the title is one line, and the history keeps the line breaks."""
+    _, client = built
+    sid = new_session(client)
+    message = "why was\nthe run\n\nslow?"
+    turn(client, sid, message=message)
+    (row,) = [s for s in listed_sessions(client) if s["session_id"] == sid]
+    assert row["title"] == "why was the run slow?" and "\n" not in json.dumps(row)
+    assert history(client, sid)["items"][0]["text"] == message
