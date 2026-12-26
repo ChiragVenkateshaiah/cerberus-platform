@@ -224,9 +224,9 @@ def test_the_guard_drops_below_warning_and_redacts_warning_and_above(all_logs):
     log.info("info %s", SECRET)
     log.warning(
         "warn %s aws_secret_access_key=%s",
-        rand_key_id(random.Random(1)),
+        rand_key_id(random.Random(1)),  # noqa: S311
         SECRET,
-        exc_info=False,  # noqa: S311
+        exc_info=False,
     )
     log.error("err session_token=%s", TOKEN)
     text = "\n".join(all_logs)
