@@ -105,21 +105,27 @@ function Block(props: { entry: TimelineEntry; result?: () => TimelineEntry | und
 export function Timeline(props: TimelineProps) {
   // The pairs follow the entries. A result that has a call before it is shown inside the call's block.
   const pairs = createMemo(() => toolPairs(props.entries));
+  // Per entry memos: a new pairs object makes each memo run again, but a memo that gives the same value stops there.
+  // Without them, one new event re-ran every tool block, and each re-cleaned its text (P11).
   const shown = (entry: TimelineEntry) => entry.kind !== "tool_result" || pairs().isStandalone(entry);
   return (
     <scrollbox ref={props.scrollRef} stickyScroll={true} stickyStart="bottom" flexGrow={1}>
       <For each={props.entries}>
-        {(entry) => (
-          <Show when={shown(entry)}>
+        {(entry) => {
+          const visible = createMemo(() => shown(entry));
+          const result = createMemo(() => pairs().resultFor(entry));
+          return (
+          <Show when={visible()}>
             <box flexDirection="column" marginBottom={1}>
               <Block
                 entry={entry}
-                result={() => pairs().resultFor(entry)}
+                result={result}
                 toolsOpen={() => props.toolsOpen}
               />
             </box>
           </Show>
-        )}
+          );
+        }}
       </For>
     </scrollbox>
   );

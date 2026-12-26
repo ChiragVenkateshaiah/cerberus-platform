@@ -4,7 +4,7 @@ import { testRender } from "@opentui/solid";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createConsoleStore, MAX_TIMELINE, type Api } from "console-client-core";
+import { clean, createConsoleStore, MAX_TIMELINE, type Api } from "console-client-core";
 import { App } from "./app";
 import { createEventBatcher } from "./event-batch";
 import { byteLength, windowAroundCaret } from "./composer";
@@ -157,3 +157,66 @@ test("hunt (f)/C1: /import of a 3,000-line, 500-item file with hostile text rend
     await setup.dispose();
   }
 }, 20_000);
+
+// BUG-11 (HIGH, perf, fixed by lane P11): a stream of 70 KB tool results made each store write cost a rising time (0.5 ms per
+// timeline entry: about 290 ms at 550 entries), because one new event re-ran every tool block and each block cleaned its whole text
+// again. Now a block cleans only when its own text changes, and boundText cleans only the head it keeps.
+test("BUG-11 a stream of 70 KB tool results: the write cost stays flat as the timeline grows", async () => {
+  const BAD = "\x1b]52;c;QUJD\x07\x1b[2J\x1b]8;;http://x.invalid\x07link\x1b]8;;\x07‮​\ud800 123456789012 ";
+  const text = BAD.repeat(1000);
+  const store = createConsoleStore();
+  const s = session();
+  store.dispatch({ type: "session/created", id: "0".repeat(32), model: "fake" });
+  const setup = await testRender(() => <App session={s as unknown as ConsoleSession} store={store} api={{} as Api} onQuit={() => {}} />, { width: 120, height: 40, exitOnCtrlC: false });
+  try {
+    const batch = createEventBatcher(store);
+    const costs: number[] = [];
+    for (let seq = 2; seq < 602; seq++) {
+      const kind = seq % 3;
+      const event =
+        kind === 0
+          ? { type: "tool_call", turn: 1, seq, call_id: `c${seq}`, name: "run", arguments: { a: "b" } }
+          : kind === 1
+            ? { type: "tool_result", turn: 1, seq, call_id: `c${seq - 1}`, name: "run", ok: seq % 2 === 0, text, truncated: false }
+            : { type: "context", turn: 1, seq, input_tokens: 5, limit_tokens: 0, basis: "estimate" };
+      const t0 = performance.now();
+      batch.dispatch({ type: "stream/event", event } as never);
+      batch.flush();
+      costs.push(performance.now() - t0);
+    }
+    await setup.renderOnce();
+    expect(store.state.timeline.length).toBeGreaterThan(500);
+    const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    // Before the fix: the last 100 writes cost about 150 times the first 100. After: a small factor. The limit is generous for a loaded machine.
+    expect(mean(costs.slice(-100))).toBeLessThan(60);
+    expect(mean(costs.slice(-100))).toBeLessThan(Math.max(10 * mean(costs.slice(0, 100)), 15));
+  } finally {
+    await setup.dispose();
+  }
+}, 60_000);
+
+test("BUG-11 boundText of a huge value equals the clean-then-cut result and costs like a bounded one", () => {
+  const reference = (v: string, lines: number, chars: number) => {
+    let t = clean(v);
+    let cut = false;
+    if (t.length > chars) { t = t.slice(0, chars); cut = true; }
+    let l = t.split("\n");
+    if (l.length > lines) { l = l.slice(0, lines); cut = true; }
+    return l.join("\n") + (cut ? "..." : "");
+  };
+  const rand = rng(11);
+  const alphabet = ["a", "b", " ", "\n", "\t", "\x1b", "‮", "😀", "\ud800", "7", "arn:aws:iam::123456789012:role/x ", "123456789012"];
+  for (let i = 0; i < 300; i++) {
+    const n = Math.floor(rand() * 400);
+    let v = "";
+    for (let k = 0; k < n; k++) v += alphabet[Math.floor(rand() * alphabet.length)];
+    const chars = [1, 5, 12, 40, 100][i % 5];
+    const lines = [1, 3, 8][i % 3];
+    expect(boundText(v, lines, chars)).toBe(reference(v, lines, chars));
+  }
+  const huge = "\x1b]52;c;QUJD\x07‮".repeat(2_000_000);
+  const t0 = performance.now();
+  for (let i = 0; i < 20; i++) boundText(huge, 8, 512);
+  expect(performance.now() - t0).toBeLessThan(500);
+  expect(boundText(huge, 8, 512)).toBe(reference(huge, 8, 512));
+});
