@@ -184,7 +184,7 @@ check "version tests" uv run --no-project --python 3.12 \
   --with pytest==9.2.0 python -m pytest -q tools/version
 check "version check" make version-check
 
-# Work-in-progress branch tooling (tools/ops): the secret scan that guards a wip push. Offline.
+# Operator tooling (tools/ops): the wip push scan and the owner intake scripts. Offline, temp copies only.
 check "ops tests" uv run --no-project --python 3.12 \
   --with pytest==9.2.0 python -m pytest -q tools/ops
 

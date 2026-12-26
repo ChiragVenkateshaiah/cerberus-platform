@@ -6,6 +6,7 @@ The owner runs every step at his workstation. Agents never run a step marked PAI
 
 Use the owner pack for the wider plan: [milestone 2 owner steps](../plans/2026-12-24-milestone-2-owner-steps.md).
 The build plan is [milestone 2 build plans](../plans/2026-12-24-milestone-2-build-plans.md).
+The owner checklist with the deadlines (2026-12-30 and 2026-12-31) is [owner P0 checklist](owner-p0.md).
 
 Labels used in this guide:
 
