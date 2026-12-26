@@ -1,8 +1,9 @@
 """Hunt (S5): masking is applied once at the write, and again where a text is shown. A text that
 one pass leaves partly unmasked is stored in the clear in the session file.
 
-The known shapes were strict xfail tests (BUG-7), fixed by the mask fixed point in F-CORE. The same masking runs in tool output, the user
-message and the decision note, so a single pass has to be enough.
+The known shapes were strict xfail tests (BUG-7), fixed by the mask fixed point in F-CORE.
+The same masking runs in tool output, the user message and the decision note, so a single pass
+has to be enough.
 """
 
 # The `data` fixture is a test parameter, which ruff reads as a redefinition (F811).
