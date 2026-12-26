@@ -522,10 +522,6 @@ def test_a_note_either_refuses_or_leaves_a_log_that_reads_back(note, tmp_path, d
     assert again.status_code == 200, again.text
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="fixed by F-CORE (mask fixed point): remove this marker when that PR is merged",
-)
 @pytest.mark.parametrize("note", ["a@b.co-c@d.co", "Zm9v" * 10 + "arn:aws:s3:::b"])
 def test_one_accepted_note_does_not_make_the_whole_decision_log_unusable(note, tmp_path, data):
     inv, client, state = make(data, tmp_path, decisions_dir=tmp_path / "state")

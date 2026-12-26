@@ -1,7 +1,7 @@
 """Hunt (S5): masking is applied once at the write, and again where a text is shown. A text that
 one pass leaves partly unmasked is stored in the clear in the session file.
 
-The known shapes are strict xfail tests (BUG-7). The same masking runs in tool output, the user
+The known shapes were strict xfail tests (BUG-7), fixed by the mask fixed point in F-CORE. The same masking runs in tool output, the user
 message and the decision note, so a single pass has to be enough.
 """
 
@@ -39,20 +39,12 @@ def test_one_pass_masks_each_plain_shape(tmp_path):
         assert hidden not in masking.mask(text)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="fixed by F-CORE (mask fixed point): remove this marker when that PR is merged",
-)
 @pytest.mark.parametrize("text", [GLUED_EMAILS, ACCOUNT_THEN_POOL, BASE64_THEN_ARN])
 def test_masking_twice_changes_nothing(text):
     once = masking.mask(text)
     assert masking.mask(once) == once
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="fixed by F-CORE (mask fixed point): remove this marker when that PR is merged",
-)
 def test_a_stored_user_message_holds_no_address_in_the_clear(tmp_path, data):
     inv, client, state = make(data, tmp_path)
     sid = new_session(client)
