@@ -257,9 +257,21 @@ class GatedAdapter:
         return answer
 
     def _settle(self, res, answer, worst, floor) -> None:
-        """Book the usage of a normal return. A refused settle is recorded, not raised."""
+        """Book the usage of a normal return. A refused settle is recorded, not raised.
+
+        A usage that raises (a property or an iterator that fails) books the worst case, and no
+        raw exception leaves the gate. MemoryError and RecursionError still propagate.
+        """
         try:
-            ledger.settle(res, self._actual_usd(getattr(answer, "usage", None), worst, floor))
+            amount = self._actual_usd(getattr(answer, "usage", None), worst, floor)
+        except (MemoryError, RecursionError):
+            raise
+        except Exception as exc:
+            # the type only, never the message
+            log.warning("usage unusable: %s", type(exc).__name__)
+            amount = None  # the worst case stays booked
+        try:
+            ledger.settle(res, amount)
         except CallRefused as exc:
             self._settle_failed = True  # the reserve stays booked; the next reserve refuses
             log.warning("settle refused: %s", exc.reason)
