@@ -162,6 +162,7 @@ While a menu or dialog is open, typed text and paste do not reach the draft.
 - The queue has no cap. A flood of large events can grow it.
 - A send that ends flushes its queue before it returns.
 - Large events (lane P11, BUG-11): a stream of 70 KB tool results cost a rising time per write, about 0.5 ms per timeline entry. One new event re-ran every tool block, and each block cleaned its whole text again. Now each block cleans only when its own text changes (`src/timeline.tsx`, `src/safe.tsx`), and `boundText` cleans only the head it keeps. Stored and exported text is not changed. The test is in `src/hunt-render.test.tsx`.
+- Still open with 70 KB events: the client stays responsive (F1 opens Help within 4 s, measured with `hunt/hostile.sh huge` on 2026-12-26), but a quit during the stream can end with exit 1 and the line `NativeSession graceful close ran late` from the OpenTUI shutdown, about 5.6 s after Ctrl+C. The terminal is restored. The cause is in the library's close path, not in this client.
 
 ## Signals and exit codes
 
