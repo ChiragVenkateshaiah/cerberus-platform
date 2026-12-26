@@ -88,6 +88,7 @@ export const HELP_TEMPLATE_HEADER = "Templates. A template fills the draft. Pres
 /** The help text: the keys, one line per command from the registry, then the templates. */
 export const HELP_BODY = [
   "Enter sends. Escape cancels a running turn. Ctrl+C clears the draft or quits.",
+  "Alt+Enter adds a line break to the draft. A paste keeps its line breaks.",
   "Type / and press Enter to open the command menu.",
   "Ctrl+L, then one letter: the leader key. A hint lists the letters.",
   ...COMMAND_SPECS.map((spec) => commandLine(spec)),

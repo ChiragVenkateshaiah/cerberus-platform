@@ -5,7 +5,7 @@ export type { Api, ClientOptions, FetchLike, StreamHandlers } from "./api";
 export { ApiError, ConfigError, ERROR_CODES, InputError, NetworkError, ProtocolError } from "./errors";
 export type { ErrorCode } from "./errors";
 export { decodeFrame, EVENT_TYPES } from "./events";
-export { clean } from "./sanitize";
+export { clean, pasteText } from "./sanitize";
 export { MAX_TOKEN_BYTES, readTokenFile, TokenFileError } from "./token-file";
 export { COMMAND_SPECS, commandLine, commandSpec, filterCommands, isBlockedWhileRunning, isKnownCommand, MAX_COMMAND_QUERY, normaliseCommandQuery, QUIT_WEB_TEXT, slashArgument, slashName } from "./commands";
 export type { CommandSpec } from "./commands";

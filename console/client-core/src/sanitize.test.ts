@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { clean } from "./sanitize";
+import { clean, pasteText } from "./sanitize";
 
 // The same cases run in console/tests/test_sanitize.py against the Python sanitiser.
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -23,4 +23,14 @@ for (const c of CASES) {
 test("clean keeps printable ASCII and newline unchanged", () => {
   const printable = Array.from({ length: 0x7e - 0x20 + 1 }, (_, i) => String.fromCharCode(0x20 + i)).join("");
   expect(clean(printable + "\n")).toBe(printable + "\n");
+});
+
+test("pasteText keeps each line break as one LF: CRLF and a lone CR become LF", () => {
+  expect(pasteText("a\r\nb\rc\nd")).toBe("a\nb\nc\nd");
+  expect(pasteText("\r\n\r\n")).toBe("\n\n");
+});
+
+test("pasteText cleans every other character as clean does", () => {
+  expect(pasteText("a\u001bb\tc\u0000d‮e\ne")).toBe(clean("a\u001bb\tc\u0000d‮e\ne"));
+  expect(pasteText("x\u001b]52;c;SGVsbG8=\u0007\n12345678901234")).toBe("x?]52;c;SGVsbG8=?\n12345678901234");
 });

@@ -9,6 +9,11 @@ import { clean } from "./sanitize";
 
 /** The text of one export, in bytes. A longer export is cut at an item boundary, and the footer says so. */
 export const EXPORT_MAX_BYTES = 128 * 1024;
+/**
+ * The most lines one export may hold. It equals the import reader's line limit (IMPORT_MAX_LINES in import.ts),
+ * so a file this module writes is always read back. import.test.ts checks that the two are equal.
+ */
+export const EXPORT_MAX_LINES = 3000;
 /** Pages of history one export reads: 10 pages of 50 items. An endless history stops here. */
 export const EXPORT_MAX_PAGES = 10;
 /** The page size the export reads (the server allows 1 to 50). */
@@ -110,17 +115,21 @@ export function exportText(meta: ExportMeta, items: readonly HistoryItem[], tota
   const encoder = new TextEncoder();
   let text = `${header.join("\n")}\n`;
   let bytes = encoder.encode(text).byteLength;
+  // The header is six lines. One more line is kept for the end line or the cut footer.
+  let lines = header.length;
   let shown = 0;
   for (const item of items) {
     // One item is added whole, or not at all: a cut never leaves half a message in the file.
     const block = exportLines(item).map((line) => `${line}\n`).join("");
     const size = encoder.encode(block).byteLength;
+    const blockLines = block.split("\n").length - 1;
     const footer = encoder.encode(cutFooter(total - shown, "size limit")).byteLength;
-    if (bytes + size + footer > EXPORT_MAX_BYTES) {
+    if (bytes + size + footer > EXPORT_MAX_BYTES || lines + blockLines + 1 > EXPORT_MAX_LINES) {
       return { text: `${text}${cutFooter(total - shown, "size limit")}`, total, shown };
     }
     text += block;
     bytes += size;
+    lines += blockLines;
     shown += 1;
   }
   // The page cap (EXPORT_MAX_PAGES) can leave items the server has: then the footer says so, never "end of export".

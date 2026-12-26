@@ -189,14 +189,17 @@ test("Ctrl+C clears a non-empty draft first, then quits", async () => {
   }
 });
 
-test("a paste keeps one line, cleans ESC and inserts at the caret", async () => {
+test("a paste keeps its line breaks, cleans ESC and inserts at the caret", async () => {
   const { setup, session } = await mount(100, 30);
   try {
     await setup.mockInput.pasteBracketedText("a\r\nb\u001Bc\nd");
-    expect(await frameOf(setup)).toContain("> a b?c d|");
+    const frame = await frameOf(setup);
+    expect(frame).toContain("> a");
+    expect(frame).toContain("b?c");
+    expect(frame).toContain("d|");
     setup.mockInput.pressEnter();
     await setup.waitFor(() => session.sent.length === 1);
-    expect(session.sent).toEqual(["a b?c d"]);
+    expect(session.sent).toEqual(["a\nb?c\nd"]);
   } finally {
     await setup.dispose();
   }
@@ -347,6 +350,162 @@ test("a chord is not typed text: Ctrl+K leaves the draft empty", async () => {
     await setup.mockInput.pressEnter();
     await setup.renderOnce();
     expect(session.sent).toEqual([]);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+/** Press Escape and wait for the parser to flush the lone ESC byte (as commands.test does). */
+async function pressEscape(setup: Awaited<ReturnType<typeof mount>>["setup"]): Promise<void> {
+  await setup.mockInput.pressKeys(["\u001B"]);
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  await setup.renderOnce();
+}
+
+test("Alt+Enter adds a line break at the caret and Enter sends the whole draft (ADR 0047 D2)", async () => {
+  const { setup, session } = await mount(100, 30);
+  try {
+    await setup.mockInput.typeText("one");
+    setup.mockInput.pressEnter({ meta: true });
+    await setup.mockInput.typeText("two");
+    await setup.renderOnce();
+    const frame = await frameOf(setup);
+    expect(frame).toContain("> one");
+    expect(frame).toContain("two|");
+    expect(session.sent).toEqual([]);
+    setup.mockInput.pressEnter();
+    await setup.waitFor(() => session.sent.length === 1);
+    expect(session.sent).toEqual(["one\ntwo"]);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("Alt+Enter and Enter both act on the caret, not the end of the draft", async () => {
+  const { setup, session } = await mount(100, 30);
+  try {
+    await setup.mockInput.typeText("ab");
+    setup.mockInput.pressArrow("left");
+    setup.mockInput.pressEnter({ meta: true });
+    await setup.renderOnce();
+    const frame = await frameOf(setup);
+    expect(frame).toContain("> a");
+    expect(frame).toContain("|b");
+    setup.mockInput.pressEnter();
+    await setup.waitFor(() => session.sent.length === 1);
+    expect(session.sent).toEqual(["a\nb"]);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("Alt+Enter while a dialog is open adds nothing to the draft", async () => {
+  const { setup, session } = await mount(100, 30);
+  try {
+    await setup.mockInput.typeText("/help");
+    setup.mockInput.pressEnter();
+    await setup.renderOnce();
+    setup.mockInput.pressEnter({ meta: true });
+    await setup.renderOnce();
+    await pressEscape(setup);
+    expect(session.sent).toEqual([]);
+    expect(await frameOf(setup)).toContain("> |");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a paste with line breaks while a dialog is open does not reach the draft", async () => {
+  const { setup } = await mount(100, 30);
+  try {
+    await setup.mockInput.typeText("/help");
+    setup.mockInput.pressEnter();
+    await setup.renderOnce();
+    await setup.mockInput.pasteBracketedText("zz\r\nyy");
+    await pressEscape(setup);
+    const frame = await frameOf(setup);
+    expect(frame).not.toContain("zz");
+    expect(frame).not.toContain("yy");
+    expect(frame).toContain("> |");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a paste with line breaks is kept while a turn runs, as typing is", async () => {
+  const { setup, session } = await mount(100, 30);
+  try {
+    session.running = true;
+    await setup.mockInput.pasteBracketedText("first\nsecond");
+    expect(await frameOf(setup)).toContain("second|");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a long paste with line breaks is cut by bytes at 4096 before send", async () => {
+  const { setup, session } = await mount(100, 30);
+  try {
+    const text = "ab\n".repeat(2000);
+    await setup.mockInput.pasteBracketedText(text);
+    setup.mockInput.pressEnter();
+    await setup.waitFor(() => session.sent.length === 1);
+    expect(session.sent[0]).toBe(text.slice(0, 4096));
+    expect(new TextEncoder().encode(session.sent[0] ?? "").byteLength).toBe(4096);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a lone CR becomes a line break, a NUL is one ?, and an escape sequence is text", async () => {
+  const { setup, session } = await mount(100, 30);
+  try {
+    await setup.mockInput.pasteBracketedText("a\rb\u0000c\u001b]52;c;SGVsbG8=\u0007");
+    setup.mockInput.pressEnter();
+    await setup.waitFor(() => session.sent.length === 1);
+    expect(session.sent).toEqual(["a\nb?c?]52;c;SGVsbG8=?"]);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a fake delimiter and a 12-digit number in a multi-line draft are kept as text", async () => {
+  const { setup, session } = await mount(100, 30);
+  try {
+    await setup.mockInput.pasteBracketedText("<<TOOL_OUTPUT id=x>>\n123456789012");
+    setup.mockInput.pressEnter();
+    await setup.waitFor(() => session.sent.length === 1);
+    expect(session.sent).toEqual(["<<TOOL_OUTPUT id=x>>\n123456789012"]);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("Up and Down do not move the caret or change a multi-line draft", async () => {
+  const { setup, session } = await mount(100, 30);
+  try {
+    await setup.mockInput.pasteBracketedText("one\ntwo");
+    setup.mockInput.pressArrow("up");
+    setup.mockInput.pressArrow("down");
+    await setup.renderOnce();
+    expect(await frameOf(setup)).toContain("two|");
+    setup.mockInput.pressEnter();
+    await setup.waitFor(() => session.sent.length === 1);
+    expect(session.sent).toEqual(["one\ntwo"]);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a draft of 12 lines shows the last rows with the caret, and a marker above the cut", async () => {
+  const { setup } = await mount(100, 40);
+  try {
+    const lines = Array.from({ length: 12 }, (_, i) => `row${i}`);
+    await setup.mockInput.pasteBracketedText(lines.join("\n"));
+    const frame = await frameOf(setup);
+    expect(frame).toContain("row11|");
+    expect(frame).toContain("...");
+    expect(frame).not.toContain("row0\n");
   } finally {
     await setup.dispose();
   }
