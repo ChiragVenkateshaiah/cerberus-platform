@@ -29,7 +29,10 @@ function argumentsText(entry: TimelineEntry): string {
     .join(" ");
 }
 
-/** One tool block: a call, its result, or a result that stands alone. Every text goes through SafeText. */
+/**
+ * One tool block: a call, its result, or a result that stands alone. Every text goes through SafeText. A call with
+ * no kept arguments (an imported call: the export file has none) shows no arguments line.
+ */
 function ToolBlock(props: {
   call?: TimelineEntry;
   result: () => TimelineEntry | undefined;
@@ -53,7 +56,7 @@ function ToolBlock(props: {
         <SafeText value={line()} maxLines={1} />
       </button>
       <div id={props.id} hidden={!open()} class="space-y-1 pt-1 text-sm">
-        <Show when={props.call}>
+        <Show when={props.call?.arguments !== undefined && props.call}>
           {/* scan-ok: the child is a function of the call; its text goes through SafeText */}
           {(call) => (
             <SafeText value={`arguments: ${argumentsText(call())}`} maxChars={MAX_TOOL_CHARS} maxLines={TOOL_LINES} />

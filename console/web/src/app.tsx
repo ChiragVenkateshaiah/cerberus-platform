@@ -3,7 +3,7 @@
 // view panel. While a layer is open the composer is read-only, and Escape discards a pending AWS read.
 // Each dialog and list is tested with the keyboard in e2e/keyboard.spec.ts (ADR 0040 D2).
 import { createEffect, createSignal, on, onCleanup, onMount, Show } from "solid-js";
-import { type AwsView, commandSpec, type CompareResult, DEFAULT_KEYMAP, findTemplate, isKnownCommand, type KeyAction, liveReadPolicy, matchAction, type RunView, slashArgument, slashName } from "console-client-core";
+import { type AwsView, commandSpec, type CompareResult, DEFAULT_KEYMAP, DEFAULT_LEADER, findTemplate, isKnownCommand, type KeyAction, LEADER_IDLE, leaderStep, type LeaderState, liveReadPolicy, LEADER_TIMEOUT_MS, matchAction, type RunView, slashArgument, slashName } from "console-client-core";
 import { AwsPanel } from "./aws-view";
 import type { ChatState } from "./chat-state";
 import { ConfirmDialog } from "./dialog";
@@ -38,8 +38,12 @@ import { Banner, StatusBar } from "./status";
 import { createToolView } from "./tool-view";
 import { Timeline } from "./timeline";
 import { focusShownTab, jumpNumber, jumpTo, runTabChord, runTabCommand } from "./tabs-logic";
+import { LeaderHint } from "./leader";
+import { leaderHintRows, webCanRun } from "./leader-logic";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
+// The hint rows of the leader key: the actions the web can run, from the shared tables (leader-logic.ts).
+const LEADER_ROWS = leaderHintRows();
 // The actions the web answers to a chord (card 21.20i, review F1). The other actions have no web chord.
 const WEB_ACTIONS: readonly KeyAction[] = ["palette", "help", "tabNew", "tabClose", "tabNext", "tabPrev"];
 const BUTTON = `rounded border px-3 py-1 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
@@ -291,6 +295,60 @@ export function ChatView(props: { chat: ChatState }) {
     else if (action !== null) runSlash(action, "", slashDeps());
   }
 
+  // The leader key (card 21.20t, web side). Ctrl+L (Meta counts as Ctrl) arms it, and a hint lists the keys and takes
+  // the focus. The next key runs its action or ends the leader. The focus goes back to the opener when the leader
+  // ends, unless the user moved the focus out of the hint. A timer ends an armed leader after LEADER_TIMEOUT_MS.
+  const [leader, setLeader] = createSignal<LeaderState>(LEADER_IDLE);
+  let leaderTimer: ReturnType<typeof setTimeout> | undefined;
+  let leaderOpener: HTMLElement | null = null;
+  let hint: HTMLElement | undefined;
+
+  function setLeaderState(next: LeaderState): void {
+    clearTimeout(leaderTimer);
+    leaderTimer = undefined;
+    setLeader(next);
+    if (next.armedAt !== null) leaderTimer = setTimeout(endLeader, LEADER_TIMEOUT_MS);
+  }
+
+  // The focus is read before the hint closes, because the hint holds the focus while it is shown.
+  function endLeader(): void {
+    const focusInHint = hint !== undefined && hint.contains(document.activeElement);
+    setLeaderState(LEADER_IDLE);
+    if (focusInHint) leaderOpener?.focus();
+    leaderOpener = null;
+  }
+
+  // The action of the second key, run as its chord would run it. The focus is back on the opener first.
+  function runLeaderAction(action: KeyAction): void {
+    if (action === "palette") openPalette();
+    else if (action.startsWith("tab")) runTabChord(props.chat, action);
+    else runSlash(action, "", slashDeps());
+  }
+
+  // The first listener of the keys (capture), so an armed key does not reach the composer: Enter does not send,
+  // Escape does not cancel a turn and a letter is not typed. Nothing runs while a layer is open (as Ctrl+K).
+  function onLeaderKey(event: KeyboardEvent): void {
+    if (event.isComposing || event.keyCode === 229) return;
+    const before = leader();
+    if (layerOpen()) {
+      // A layer that opens while the leader is armed ends the leader. The key goes to that layer.
+      if (before.armedAt !== null) setLeaderState(LEADER_IDLE);
+      return;
+    }
+    const step = leaderStep(before, { key: event.key, ctrl: event.ctrlKey || event.metaKey, alt: event.altKey, shift: event.shiftKey }, Date.now(), DEFAULT_LEADER);
+    if (!step.swallowed) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (step.state.armedAt !== null) {
+      // The focus before the arming is the one that comes back when the leader ends.
+      leaderOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setLeaderState(step.state);
+      return;
+    }
+    endLeader();
+    if (step.action !== null && webCanRun(step.action)) runLeaderAction(step.action);
+  }
+
   function discardRead(): void {
     viewRequest += 1;
     commands.discardAws();
@@ -305,10 +363,13 @@ export function ChatView(props: { chat: ChatState }) {
   }
 
   onMount(() => {
+    window.addEventListener("keydown", onLeaderKey, true);
     window.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("keydown", onChord);
   });
   onCleanup(() => {
+    clearTimeout(leaderTimer);
+    window.removeEventListener("keydown", onLeaderKey, true);
     window.removeEventListener("keydown", onKeyDown, true);
     window.removeEventListener("keydown", onChord);
   });
@@ -385,6 +446,9 @@ export function ChatView(props: { chat: ChatState }) {
         </section>
       </Show>
       <Timeline state={state} tools={tools} />
+      <Show when={leader().armedAt !== null}>
+        <LeaderHint rows={LEADER_ROWS} expose={(el) => (hint = el)} />
+      </Show>
       <Composer
         session={props.chat.session}
         locked={layerOpen()}

@@ -24,7 +24,7 @@ Evidence folder: `docs/guides/m1-verification/`. PNG files are 1280 by 800 and w
 | W3 | Runs screen | Runs nav, click `Launch Day` | PASS. Groups `Scale runs (17)`, `Launch Day (5)`, `E1 windows (8)` | `web-runs.png` |
 | W4 | Security screen | Security nav | PASS. Fixed text `Security checks`, snapshot line and counts | `web-security.png` |
 | W5 | Tool block folds and opens | Question `What is in the last run?`. Read `aria-expanded` of `Tool runs ok` and `Tool review ok`. Click the runs header, then again | PASS. Both start `false` (folded). After one click `true`, after two `false`. The result text shows when open | `web-tool-blocks.png` |
-| W6 | Failed tool block opens by default | Looked for a question that makes a tool fail | NOT POSSIBLE. The fake script always calls `runs` and `review` with id `latest`, and both return ok (`console/cerberus_investigator/adapter.py` lines 41 to 46). See "Not possible" | none |
+| W6 | Failed tool block opens by default | Question `demo: failed tool`. Read `aria-expanded` of the failed block. The first run (2026-12-24) found no such question | FIXED in this PR (B5). The question gives one failed block. The browser click check was not run in this PR. The open default is tested in `console/web/src/tool-view.test.ts` and, with mocked answers, in `console/web/e2e/tools.spec.ts` | none |
 | W7 | `/tools` | Send `/tools`, read headers, send again | PASS. Opens all blocks, then folds all | (text) |
 | W8 | `/cost` and the meters | Send `/cost`. Read the request and the panel. Read the status line | PASS. One `GET /api/inv/aws/cost`, no confirm. Meters `2114 of 12000 tokens (estimate) [##--------] 18%` and `model calls 3 of 12` | `web-cost.png` |
 | W9 | `/status` ask first | Send `/status`. Read dialog text and focus. Escape. Then `/status` and Enter | PASS. Text `Live read, costs cents. Run?`. Focus on `No`. Escape and Enter sent no `/api/inv/aws` request | `web-status-confirm.png` |
@@ -115,7 +115,7 @@ The demo script is on branch `docs-demo-script` (`docs/guides/demo-script.md`). 
 - B2. `console/tui/src/commands.ts` lines 206 to 208: `notice()` sends every notice as `api/error`. `console/tui/src/status.tsx` line 51 shows that value with the label `error:`. So a success note such as `Exported cerberus-export-...` and the `/theme` note show as `error: ...`. Fix: a separate notice slot, or another label. **Status: terminal fixed in d2461f7 (on main); terminal test added in this PR. Web still open: `console/web/src/status.tsx` line 36 shows `error:` for every notice (web lane F-B).**
 - B3. `console/web/src/commands.ts` line 68 and `console/tui/src/commands.ts` line 72 set the source of `/status` to `live` always. The panel then says `Source: live.` (web, `console/web/src/aws-view.tsx` line 99) and `source: live` (terminal, `console/tui/src/ui/aws.tsx` line 90) even when the server reads nothing. Fix: take the source from the server answer, or word the label as "requested". **Status: fixed in d2461f7 (on main), both panels. The server answer already says it: `available` is false when nothing was read. No field was added.**
 - B4. Gap in the docs: `docs/guides/run-from-zero.md` line 131 and demo scene 4 give the example `tokens_in 1153 -> 1155`. That row did not appear for the pairs tested. Fix the example (see Differences 1). **Status: fixed. The example is gone from `run-from-zero.md` and the demo script; checked in this PR.**
-- B5. Gap in the demo: no question shows a failed tool block (see W6). Do not claim the failed block on stage.
+- B5. Gap in the demo: no question shows a failed tool block (see W6). **Status: fixed in this PR. Ask `demo: failed tool` (exact text). The scripted fake model calls `run` with a malformed id, and the real tool refuses it with its fixed text. The failure is real, through the real loop. The model is still a scripted fake. The demo script has the step in scene 3.**
 - B6. Observation, not traced: a mouse click on a row in the web Sessions list did not open the session in one Playwright test. The keyboard did. The list is `console/web/src/list.tsx`, and the row handler is `console/web/src/sessions.tsx` line 120. Not confirmed as a bug.
 - B7. Gap in the docs: `make app-investigator-marks` refuses to start while another investigator uses the same state folder. The check is `console/cerberus_app/server.py` line 496. Fix: say so in the guide and the script (see Differences 9). **Status: fixed in this PR in `run-from-zero.md` (step 5). The demo script scene 1 already says it.**
 - B8. Observation: the first `/import` after `/export` showed no panel in 1.5 s (`tui/t12-import.txt`). The next try opened it (`tui/t12b-import.txt`). Not reproduced in a loop. Watch for it in the rehearsal. **Status: not reproduced in the export and import file path (50 runs of write, then read, in this PR). The suite failed once on a fixed 20 ms wait in `hostile.test.tsx`; that wait is now a poll. The import panel has no loading mark; open.**
@@ -123,7 +123,7 @@ The demo script is on branch `docs-demo-script` (`docs/guides/demo-script.md`). 
 
 ## Not possible
 
-- W6 and the failed tool block: the fake script (`console/cerberus_investigator/adapter.py` lines 41 to 46) has only ok calls. No input from the web or the terminal reaches a failing tool. The block could be shown only with a changed script, which this check did not do (no code change).
+- W6 and the failed tool block: the 2026-12-24 run found no question that fails a tool. This PR adds the question `demo: failed tool` (B5, fixed in this PR). The browser check of W6 is still to run.
 - Headless exit 4 (unknown session or invalid ref): not run in this check. The guide reports it as checked on 2026-12-23.
 - Exit 5 and exit 1 were triggered with a pause of our own server and a SIGINT. These are test methods, not a path a user takes.
 - Mouse click on a session row (B6): one test only. Not traced.
@@ -132,7 +132,7 @@ The demo script is on branch `docs-demo-script` (`docs/guides/demo-script.md`). 
 
 ## Counts
 
-- Web list items (16 items: W1, W3 to W17; W2 is an extra check): PASS 15. NOT POSSIBLE 1 (W6). FAIL 0.
+- Web list items (16 items: W1, W3 to W17; W2 is an extra check): PASS 15. NOT POSSIBLE 1 (W6, fixed in this PR, see B5; not re-run in a browser). FAIL 0.
 - Terminal list items: 22 checked. PASS 22. FAIL 0.
 - Extra checks (W18 to W25, T21 to T29, headless 0, JSON, 2, 3, `--version`): all PASS.
 - Observations that are not failures: B3, B6, B8.

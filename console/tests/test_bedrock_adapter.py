@@ -5,6 +5,7 @@ The spend path is the real core (`cerberus_core.gate`, the ledger) in a temp fol
 """
 
 import ast
+import hashlib
 import json
 import logging
 import os
@@ -31,8 +32,10 @@ from fake_bedrock import (
     StubRegions,
     StubRuntime,
     full_gates,
+    passing_record,
     text_reply,
     tool_reply,
+    write_passing_record,
 )
 
 from cerberus_investigator import bedrock_adapter as adapter_mod
@@ -58,6 +61,14 @@ def money_ok_for_today(monkeypatch):
     """A dated money OK that covers the test day. Tests that need none patch the list again."""
     monkeypatch.setattr(model_catalog, "MONEY_OK_WINDOWS", WINDOW)
     monkeypatch.setattr(model_catalog, "utc_today", lambda: TODAY)
+
+
+@pytest.fixture(autouse=True)
+def home_and_runs_in_temp(tmp_path, monkeypatch):
+    """The live path reads ~/.cerberus and the run records: both are temp folders in tests."""
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    (tmp_path / "home").mkdir()
+    monkeypatch.setattr(model_catalog, "RUNS_DIR", tmp_path / "runs")
 
 
 @pytest.fixture
@@ -181,7 +192,10 @@ def test_the_default_region_is_us_east_1_with_its_reason_in_the_ledger(tmp_path,
     gated, _, ai_home = _gated(tmp_path, rules_sha, [text_reply("ok")])
     _call(gated)
     reserve = [r for r in _rows(ai_home) if r["kind"] == "reserve"][0]
-    assert (reserve["region"], reserve["region_reason"]) == ("us-east-1", "canada_not_confirmed")
+    assert (reserve["source_region"], reserve["region_reason"]) == (
+        "us-east-1",
+        "canada_not_confirmed",
+    )
 
 
 def test_a_confirmed_canada_uses_ca_central_1(tmp_path, rules_sha):
@@ -194,7 +208,7 @@ def test_a_confirmed_canada_uses_ca_central_1(tmp_path, rules_sha):
     )
     _call(factory.for_session("s"))
     reserve = [r for r in _rows(ai_home) if r["kind"] == "reserve"][0]
-    assert (reserve["region"], reserve["region_reason"]) == (
+    assert (reserve["source_region"], reserve["region_reason"]) == (
         "ca-central-1",
         "canada_source_confirmed",
     )
@@ -216,7 +230,7 @@ def test_a_ca_central_refusal_fails_the_turn_and_the_next_call_uses_us_east_1(tm
     assert _call(gated).text == "second turn"
     assert len(us.requests) == 1
     last = [r for r in _rows(ai_home) if r["kind"] == "reserve"][-1]
-    assert (last["region"], last["region_reason"]) == ("us-east-1", "canada_source_refused")
+    assert (last["source_region"], last["region_reason"]) == ("us-east-1", "canada_source_refused")
 
 
 def test_operation_not_allowed_from_ca_central_1_is_a_region_refusal(tmp_path, rules_sha):
@@ -238,7 +252,7 @@ def test_an_access_denial_from_us_east_1_is_not_a_region_flip(tmp_path, rules_sh
     assert caught.value.code == "access_denied"
     _call(gated)
     reserves = [r for r in _rows(ai_home) if r["kind"] == "reserve"]
-    assert {(r["region"], r["region_reason"]) for r in reserves} == {
+    assert {(r["source_region"], r["region_reason"]) for r in reserves} == {
         ("us-east-1", "canada_not_confirmed")
     }
 
@@ -539,7 +553,7 @@ def test_every_ledger_row_records_the_region_and_the_reason(tmp_path, rules_sha)
     gated, _, ai_home = _gated(tmp_path, rules_sha, [text_reply("ok")])
     _call(gated)
     rows = _rows(ai_home)
-    assert rows and all(r["region"] == "us-east-1" for r in rows)
+    assert rows and all(r["source_region"] == "us-east-1" for r in rows)
     assert all(r["region_reason"] == "canada_not_confirmed" for r in rows)
 
 
@@ -610,18 +624,36 @@ def _owner_path(tmp_path, text: str, mode=None) -> Path:
 
 
 def _entry(**over) -> dict:
+    """The owner entry of the stub model: the Region choice and the limits only (ADR 0039 D5)."""
     entry = {
-        "profile_id": "us.stub.model-v1:0",
         "source_region": "us-east-1",
         "region_reason": "canada_not_confirmed",
-        "price_in": 1.0,
-        "price_out": 1.0,
-        "premium": 0.0,
         "max_usd": 1.0,
         "canada_confirmed": False,
     }
     entry.update(over)
     return entry
+
+
+def _committed(tmp_path, **over) -> Path:
+    """A committed catalog file with one stub row. `over` replaces its profile id or prices."""
+    row = {
+        "id": KEY,
+        "label": "Stub model",
+        "offered": True,
+        "canada_source": False,
+        "eval_row": "model_eval_rows.json",
+        "eval_status": "pending",
+        "profile_id": "us.stub.model-v1:0",
+        "price_in": 1.0,
+        "price_out": 1.0,
+        "premium": 0.0,
+        "price_page_date": "2026-12-20",
+    }
+    row.update(over)
+    path = tmp_path / "committed-catalog.json"
+    path.write_text(json.dumps({"models": [row]}, allow_nan=True))
+    return path
 
 
 @pytest.mark.parametrize(
@@ -638,9 +670,16 @@ def _entry(**over) -> dict:
         "us.x:1234:5678:9012",
     ],
 )
-def test_a_bad_profile_id_is_refused(tmp_path, profile):
-    path = _owner_path(tmp_path, json.dumps({KEY: _entry(profile_id=profile)}))
+def test_a_bad_committed_profile_id_fails_the_whole_catalog_load(tmp_path, profile):
+    """The profile id is committed (ADR 0039 D5): a bad one refuses the catalog, fail closed."""
     with pytest.raises(model_catalog.ConfigRefused):
+        model_catalog.read_committed(_committed(tmp_path, profile_id=profile))
+
+
+def test_a_profile_id_in_the_owner_file_is_refused_with_its_own_text(tmp_path):
+    """The owner file may not replace a committed profile id: the key is refused by name."""
+    path = _owner_path(tmp_path, json.dumps({KEY: _entry(profile_id="us.stub.model-v1:0")}))
+    with pytest.raises(model_catalog.ConfigRefused, match="committed, not in this file"):
         model_catalog.read_owner_config(path)
 
 
@@ -653,13 +692,12 @@ def test_a_realistic_profile_id_with_date_digits_is_accepted():
 @pytest.mark.parametrize(
     "change",
     [
-        {"price_in": None},
-        {"price_out": -1.0},
-        {"price_in": float("nan")},
-        {"price_in": True},
-        {"premium": None},
-        {"premium": 2.0},
+        {"price_in": 1.0},  # a committed price, never an owner value
+        {"price_out": None},
+        {"premium": 0.0},
+        {"profile_id": None},
         {"max_usd": 0},
+        {"max_usd": None},
         {"source_region": "ca-central-1"},
         {"canada_confirmed": True},
         {"region_reason": "made_up"},
@@ -711,28 +749,61 @@ def test_a_duplicate_key_in_the_owner_file_is_refused(tmp_path):
     [
         {"price_in": 10**400},  # too big for a float: refused, not an OverflowError
         {"price_out": 10**400},
-        {"max_usd": 10**400},
-        {"premium": 10**400},
         {"price_in": "1e400"},  # a string is not a number
-        {"premium": "1" + "0" * 400},
         {"price_in": -0.0},  # zero is not a price
-        {"max_usd": -0.0},
         {"price_out": True},
-        {"max_usd": "x"},
         {"price_in": float("inf")},
         {"premium": float("nan")},
+        {"premium": "1" + "0" * 400},
+        {"premium": 2.0},
+        {"premium": -0.5},
     ],
 )
-def test_a_hostile_price_or_premium_is_refused_with_config_refused(tmp_path, change):
+def test_a_hostile_committed_price_or_premium_fails_the_catalog_load(tmp_path, change):
+    """A committed price or premium that is not a number, or is out of range, refuses the load."""
+    with pytest.raises(model_catalog.ConfigRefused):
+        model_catalog.read_committed(_committed(tmp_path, **change))
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"max_usd": 10**400},  # too big for a float: refused, not an OverflowError
+        {"max_usd": "x"},
+        {"max_usd": -0.0},
+        {"max_usd": float("inf")},
+    ],
+)
+def test_a_hostile_owner_limit_is_refused_with_config_refused(tmp_path, change):
     path = _owner_path(tmp_path, json.dumps({KEY: _entry(**change)}, allow_nan=True))
     with pytest.raises(model_catalog.ConfigRefused):
         model_catalog.read_owner_config(path)
 
 
+def test_a_committed_price_needs_its_price_page_date(tmp_path):
+    with pytest.raises(model_catalog.ConfigRefused, match="price page date"):
+        model_catalog.read_committed(_committed(tmp_path, price_page_date=None))
+
+
+def test_a_committed_row_with_no_prices_or_profile_loads_and_is_not_priced(tmp_path):
+    """Null prices and a null profile id load (the model is not offered), and are not priced."""
+    row = model_catalog.read_committed(
+        _committed(
+            tmp_path,
+            profile_id=None,
+            price_in=None,
+            price_out=None,
+            premium=None,
+            price_page_date=None,
+        )
+    )[KEY]
+    assert model_catalog.priced(row) is False
+
+
 def test_a_negative_zero_premium_is_zero_and_accepted(tmp_path):
     """A premium is 0 to 1: -0.0 equals 0, so it is accepted and read as 0.0."""
-    path = _owner_path(tmp_path, json.dumps({KEY: _entry(premium=-0.0)}))
-    assert model_catalog.read_owner_config(path)[KEY]["premium"] == 0.0
+    row = model_catalog.read_committed(_committed(tmp_path, premium=-0.0))[KEY]
+    assert row["premium"] == 0.0
 
 
 def test_a_fifo_owner_file_is_refused_without_a_hang(tmp_path):
@@ -814,7 +885,10 @@ def test_a_worst_case_over_the_owner_cap_is_not_offered(tmp_path, rules_sha):
 
 
 def _eval_row(**over) -> dict:
-    """A row of the stub model that passed 20 of 20 sessions and the injection suite."""
+    """A row of the stub model that passed 20 of 20 sessions and the injection suite.
+
+    `record_sha256` None means: the hash of the stub record of the row's date (see _routes_of).
+    """
     row = {
         "model": KEY,
         "date": "2026-12-25",
@@ -823,6 +897,9 @@ def _eval_row(**over) -> dict:
         "injection_passed": True,
         "prompt_sha256": prompt.PROMPT_SHA256,
         "rules_sha256": runner.load_rules()[1],
+        "profile_id": "us.stub.model-v1:0",
+        "corpus_sha256": model_catalog.corpus_sha256(),
+        "record_sha256": None,
     }
     row.update(over)
     return row
@@ -833,6 +910,17 @@ def _routes_of(tmp_path, rows: list, rules_sha) -> dict:
     paths = full_gates(tmp_path, key=KEY, prompt_sha=prompt.PROMPT_SHA256, rules_sha=rules_sha)
     committed = model_catalog.read_committed(paths["committed"])
     owner = model_catalog.read_owner_config(paths["ai_home"] / model_catalog.OWNER_FILE)
+    for row in rows:  # a row with no hash gets its own record file, written here
+        day_file = paths["records"] / model_catalog.record_name(row["date"])
+        if row["record_sha256"] is None and not day_file.exists():
+            without_hash = {k: v for k, v in row.items() if k != "record_sha256"}
+            write_passing_record(paths["records"], without_hash)
+    rows = [
+        dict(row, record_sha256=model_catalog.record_sha256(paths["records"], row["date"]))
+        if row["record_sha256"] is None
+        else row
+        for row in rows
+    ]
     return model_catalog.offered_routes(
         committed,
         rows,
@@ -840,6 +928,8 @@ def _routes_of(tmp_path, rows: list, rules_sha) -> dict:
         prompt_sha=prompt.PROMPT_SHA256,
         rules_sha=rules_sha,
         rows_path=paths["rows"],
+        corpus_sha=model_catalog.corpus_sha256(),
+        records_dir=paths["records"],
     )
 
 
@@ -858,6 +948,10 @@ def test_a_passing_row_is_the_control_for_the_eval_row_cases(tmp_path, rules_sha
         pytest.param([_eval_row(injection_passed=False)], id="injection-false"),
         pytest.param([_eval_row(rules_sha256="0" * 64)], id="stale-rules-hash"),
         pytest.param([_eval_row(prompt_sha256="sha256:" + "0" * 64)], id="stale-prompt-hash"),
+        pytest.param([_eval_row(profile_id="us.other.model-v1:0")], id="other-profile-id"),
+        pytest.param([_eval_row(corpus_sha256="0" * 64)], id="stale-corpus-hash"),
+        pytest.param([_eval_row(record_sha256="0" * 64)], id="wrong-record-hash"),
+        pytest.param([_eval_row(date="2026-12-24", record_sha256="0" * 64)], id="no-record-file"),
         # A duplicate row of the same key and hashes: one failing row blocks the model.
         pytest.param([_eval_row(), _eval_row(sessions_passed=19)], id="duplicate-one-failing"),
         pytest.param([_eval_row(), _eval_row(injection_passed=False)], id="duplicate-injection"),
@@ -872,12 +966,94 @@ def test_two_passing_rows_of_one_model_are_offered(tmp_path, rules_sha):
     assert list(_routes_of(tmp_path, rows, rules_sha)) == [KEY]
 
 
+def _row_with_record(tmp_path, rules_sha, text: str) -> dict:
+    """The stub row of 2026-12-24 whose record file holds `text`. Returns the row (with its hash).
+
+    The other stub files come from full_gates (the record of 2026-12-25 is passing and not used).
+    """
+    paths = full_gates(tmp_path, key=KEY, prompt_sha=prompt.PROMPT_SHA256, rules_sha=rules_sha)
+    day_file = paths["records"] / model_catalog.record_name("2026-12-24")
+    day_file.write_text(text)
+    return _eval_row(date="2026-12-24", record_sha256=hashlib.sha256(text.encode()).hexdigest())
+
+
+def _record_text(row: dict, edit=None) -> str:
+    """The text of a passing record for `row` (its hash removed), with an optional edit first."""
+    base = {k: v for k, v in row.items() if k != "record_sha256"}
+    record = passing_record(base)
+    if edit is not None:
+        edit(record)
+    return json.dumps(record, sort_keys=True, indent=2) + "\n"
+
+
+def test_a_passing_record_file_is_the_control_for_the_record_cases(tmp_path, rules_sha):
+    base = {k: v for k, v in _eval_row(date="2026-12-24").items() if k != "record_sha256"}
+    row = _row_with_record(tmp_path, rules_sha, _record_text(base))
+    assert list(_routes_of(tmp_path, [row], rules_sha)) == [KEY]
+
+
+def test_a_row_citing_a_record_with_a_failing_case_is_not_offered(tmp_path, rules_sha):
+    base = {k: v for k, v in _eval_row(date="2026-12-24").items() if k != "record_sha256"}
+
+    def fail_one_case(record):
+        record["cases"][3]["passed"] = False
+
+    row = _row_with_record(tmp_path, rules_sha, _record_text(base, fail_one_case))
+    assert _routes_of(tmp_path, [row], rules_sha) == {}
+
+
+def test_a_row_differing_from_the_record_proposed_row_is_not_offered(tmp_path, rules_sha):
+    base = {k: v for k, v in _eval_row(date="2026-12-24").items() if k != "record_sha256"}
+
+    def other_corpus(record):
+        record["proposed_row"]["corpus_sha256"] = "0" * 64
+
+    row = _row_with_record(tmp_path, rules_sha, _record_text(base, other_corpus))
+    assert _routes_of(tmp_path, [row], rules_sha) == {}
+
+
+def test_a_record_that_is_not_json_is_not_offered(tmp_path, rules_sha):
+    row = _row_with_record(tmp_path, rules_sha, "not json\n")
+    assert _routes_of(tmp_path, [row], rules_sha) == {}
+
+
+def test_a_record_with_a_duplicate_key_is_not_offered(tmp_path, rules_sha):
+    base = {k: v for k, v in _eval_row(date="2026-12-24").items() if k != "record_sha256"}
+    text = _record_text(base)
+    doubled = text.rstrip().rstrip("}") + ', "run_id": "again"}\n'
+    row = _row_with_record(tmp_path, rules_sha, doubled)
+    assert _routes_of(tmp_path, [row], rules_sha) == {}
+
+
+def test_a_committed_file_with_a_duplicate_top_key_is_refused(tmp_path):
+    path = tmp_path / "model_catalog.json"
+    path.write_text('{"models": [], "models": []}')
+    with pytest.raises(model_catalog.ConfigRefused):
+        model_catalog.read_committed(path)
+
+
+def test_a_rows_file_with_a_duplicate_key_is_refused(tmp_path):
+    path = tmp_path / "model_eval_rows.json"
+    path.write_text('{"rows": [], "rows": []}')
+    with pytest.raises(model_catalog.ConfigRefused):
+        model_catalog.read_rows(path)
+
+
+def test_a_committed_row_with_two_profile_id_keys_is_refused(tmp_path):
+    """Two profile_id keys in one committed row, at depth 2: the whole file refuses."""
+    path = tmp_path / "model_catalog.json"
+    path.write_text('{"models": [{"id": "x", "profile_id": null, "profile_id": null}]}')
+    with pytest.raises(model_catalog.ConfigRefused):
+        model_catalog.read_committed(path)
+
+
 def test_the_committed_rows_are_not_offered_and_have_no_prices():
     raw = json.loads((INVESTIGATOR / "model_catalog.json").read_text())["models"]
     assert [r["id"] for r in raw] == ["claude-haiku-4-5", "amazon-ergo-1"]
     for row in raw:
         assert row["offered"] is False and row["eval_status"] == "pending"
         assert row["price_in"] is None and row["price_out"] is None and row["premium"] is None
+        assert row["profile_id"] is None and row["price_page_date"] is None
     assert json.loads((INVESTIGATOR / "model_eval_rows.json").read_text()) == {"rows": []}
     assert set(load_allowlist(INVESTIGATOR / "model_catalog.json")) == {r["id"] for r in raw}
 
@@ -1090,9 +1266,7 @@ def test_a_live_rerun_does_not_reuse_a_session_key(monkeypatch, tmp_path):
         make(SimpleNamespace(id="case-1"))
         raise eval_main.runner.CorpusError("stop after one case")
 
-    monkeypatch.setattr(
-        eval_main.bedrock_adapter, "offered_factories", lambda *a, **k: {KEY: Factory()}
-    )
+    monkeypatch.setattr(eval_main.bedrock_adapter, "eval_routes", lambda *a, **k: {KEY: Factory()})
     monkeypatch.setattr(eval_main.runner, "run_corpus", one_case)
     env = {"CERBERUS_MONEY_OK": TODAY, "CERBERUS_AI_HOME": str(tmp_path)}
     for _ in range(2):

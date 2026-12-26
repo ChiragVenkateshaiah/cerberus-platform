@@ -132,6 +132,34 @@ test.describe("import dialog", () => {
     await expect(dialog(page).getByText(BANNER)).toHaveCount(0);
     await expect(dialog(page).getByText("Choose an export file. Nothing is sent.")).toBeVisible();
   });
+
+  test("the loading text shows while the file is read, and clears when the file is shown", async ({ page }) => {
+    await openImport(page);
+    // The read waits until the test releases it, so the loading text can be seen.
+    await page.evaluate(() => {
+      const holder = window as unknown as { __releaseRead?: () => void };
+      const original = Blob.prototype.arrayBuffer;
+      Blob.prototype.arrayBuffer = function (this: Blob) {
+        return new Promise((resolve) => {
+          holder.__releaseRead = () => resolve(original.call(this));
+        });
+      };
+    });
+    await pick(page, GOOD);
+    await expect(dialog(page).getByRole("status").filter({ hasText: "Reading the file..." })).toBeVisible();
+    await page.evaluate(() => (window as unknown as { __releaseRead?: () => void }).__releaseRead?.());
+    await expect(dialog(page).getByText(BANNER)).toBeVisible();
+    await expect(dialog(page).getByText("Reading the file...")).toHaveCount(0);
+  });
+
+  test("an imported tool block shows its result and no arguments line", async ({ page }) => {
+    await openImport(page);
+    await pick(page, `${HEAD}you: find the runs\ntool call: search_runs\ntool search_runs: ok, 42 chars\nend of export\n`);
+    const log = dialog(page).getByRole("log", { name: "Timeline" });
+    await log.getByRole("button", { name: /Tool search_runs/ }).click();
+    await expect(log).toContainText("result: 42 chars");
+    await expect(log).not.toContainText("arguments:");
+  });
 });
 
 // B2 and B9 (docs/guides/m1-verification.md): the status line labels a note as a note, and a refusal as an error.
