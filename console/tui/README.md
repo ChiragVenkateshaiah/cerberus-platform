@@ -144,8 +144,8 @@ While a menu or dialog is open, typed text and paste do not reach the draft.
 - The draft shows up to 10 rows. A longer draft shows the rows around the caret, with `...` on a cut side.
 - Up and Down do not move the caret between lines. In the draft they do nothing, as before; they move only the `@` menu and the lists.
 - The title of a session is one line. Each line break in it becomes a space, in the list and in the tabs.
-- The export and import files hold each line break of a message as an indented line, so a message cannot forge a line of the file. A message with about 3000 line breaks is cut from an export, as a whole item.
-- The cut footer says `size limit` for a cut by the line limit too. The word covers both limits. The importer accepts the footer.
+- The export and import files hold each line break of a message as an indented line, so a message cannot forge a line of the file. A message with about 3000 line breaks is cut from an export, as a whole item. The writer keeps every export readable by the import reader: a tool name keeps only letters, digits, dot, underscore and hyphen (64 characters at most), so a colon or a comma never reaches a line. A reason or a model name is one line. A line over 8000 characters is cut at export time and marked `[cut]`. An export holds at most 500 items, the import cap, and the rest is cut with the cut footer.
+- The cut footer says `size limit` for a cut by the line limit too. The word covers the byte, line and item limits. The importer accepts the footer.
 - A terminal that does not support bracketed paste, or a paste that contains its own end marker, can send the draft half-typed. Use a terminal with bracketed paste.
 
 ## Long drafts (ADR 0047)

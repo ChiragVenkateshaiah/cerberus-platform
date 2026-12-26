@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T16:32:26Z",
+  "generated_at": "2026-12-26T13:02:33Z",
   "phases": [
     {
       "number": 0,
@@ -2879,6 +2879,12 @@
             "title": "20.1: source pass and three scenario cards for the Incident Replay Lab",
             "date": "2026-12-08",
             "merge": "5cfffde"
+          },
+          {
+            "number": 472,
+            "title": "Record the employment-agreement check as done on 2026-12-25 (gate 2)",
+            "date": "2026-12-25",
+            "merge": "e028f92"
           }
         ],
         "runs": []
@@ -2889,11 +2895,30 @@
       "id": "20.2",
       "phase": 20,
       "title": "`cerberus_core` with parity and closure tests (6 h; Opus security pass on masking and validator)",
-      "checked": false,
+      "checked": true,
       "links": {
         "adr": [],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 473,
+            "title": "20.2a: cerberus_core, the gate package (kill switch, ledger, masking, validate, freeze, gate)",
+            "date": "2026-12-25",
+            "merge": "8bbfa58"
+          },
+          {
+            "number": 474,
+            "title": "20.2b: wire cerberus_core into the investigator (gate, kill switch, ledger, wider masking)",
+            "date": "2026-12-25",
+            "merge": "4b1f6e3"
+          },
+          {
+            "number": 477,
+            "title": "Prompt v2: name the tool-output delimiters; key and password canaries in the eval corpus",
+            "date": "2026-12-25",
+            "merge": "f1f11df"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -3228,7 +3253,8 @@
         "adr": [
           "0039",
           "0040",
-          "0041"
+          "0041",
+          "0048"
         ],
         "plan": [],
         "pr": [
@@ -3239,6 +3265,30 @@
           {
             "number": 331,
             "pending": true
+          },
+          {
+            "number": 479,
+            "title": "21.11e: Bedrock adapter, built offline against a stubbed runtime (no real call)",
+            "date": "2026-12-25",
+            "merge": "5cc260e"
+          },
+          {
+            "number": 489,
+            "title": "Real Bedrock runtime package (offline, stubber-tested): converse only, one attempt, assume-role helper, opt-in --bedrock",
+            "date": "2026-12-26",
+            "merge": "bf3be52"
+          },
+          {
+            "number": 495,
+            "title": "Ledger seal: a missing or rolled-back spend ledger no longer reopens the month cap (ledger_missing, owner-run reset)",
+            "date": "2026-12-26",
+            "merge": "d5bcd76"
+          },
+          {
+            "number": 497,
+            "title": "Eval-window caps (day $0.60, December month $2.00, eval route only), ledger hardening, and a first-start race fix",
+            "date": "2026-12-26",
+            "merge": "62a15c8"
           }
         ],
         "runs": []
@@ -3436,7 +3486,9 @@
       "links": {
         "adr": [
           "0043",
-          "0045"
+          "0045",
+          "0046",
+          "0047"
         ],
         "plan": [
           "docs/plans/2026-12-19-console-opencode-parity.md"
@@ -3491,6 +3543,102 @@
             "merge": "8147079"
           },
           {
+            "number": 402,
+            "title": "21.20h: API reference from openapi.json and an example client",
+            "date": "2026-12-20",
+            "merge": "98b569a"
+          },
+          {
+            "number": 404,
+            "title": "21.20i: keymap setting for the terminal and web clients",
+            "date": "2026-12-20",
+            "merge": "4ada5e7"
+          },
+          {
+            "number": 407,
+            "title": "21.20j slice A: client-core compare of two recorded runs",
+            "date": "2026-12-21",
+            "merge": "0ca46ee"
+          },
+          {
+            "number": 411,
+            "title": "21.20k slice A: client-core tab state and tab set",
+            "date": "2026-12-21",
+            "merge": "f77ce2e"
+          },
+          {
+            "number": 412,
+            "title": "21.20j slices B and C: the /compare command and the terminal panel (stacked on #407)",
+            "date": "2026-12-21",
+            "merge": "7d0f6ff"
+          },
+          {
+            "number": 415,
+            "title": "21.20k slice B: tabs in the terminal client (stacked on #411)",
+            "date": "2026-12-21",
+            "merge": "901cd61"
+          },
+          {
+            "number": 416,
+            "title": "21.20j slice D: the compare panel in the web client (stacked on #412)",
+            "date": "2026-12-21",
+            "merge": "f919879"
+          },
+          {
+            "number": 422,
+            "title": "21.20k slice C: tabs in the web client",
+            "date": "2026-12-21",
+            "merge": "de93793"
+          },
+          {
+            "number": 423,
+            "title": "21.20o: cost and context meters in the status line",
+            "date": "2026-12-21",
+            "merge": "7e20a9d"
+          },
+          {
+            "number": 424,
+            "title": "21.20f slice S1: evidence refs on the server (Opus security pass before merge)",
+            "date": "2026-12-21",
+            "merge": "7918472"
+          },
+          {
+            "number": 428,
+            "title": "21.20f slice S2: client-core parser, completion helpers and timeline refs (stacked on #424)",
+            "date": "2026-12-21",
+            "merge": "008dd42"
+          },
+          {
+            "number": 430,
+            "title": "PR #430",
+            "date": "2026-12-21",
+            "merge": "ea69ff7"
+          },
+          {
+            "number": 434,
+            "title": "21.20p slice S1: built-in saved prompt templates in client-core (do not merge alone)",
+            "date": "2026-12-22",
+            "merge": "6f77671"
+          },
+          {
+            "number": 437,
+            "title": "Parity plan: 21.20p is done",
+            "date": "2026-12-22",
+            "merge": "1807527"
+          },
+          {
+            "number": 438,
+            "title": "21.20q slice 1: headless cerberus run (core)",
+            "date": "2026-12-22",
+            "merge": "ce2a9e0"
+          },
+          {
+            "number": 439,
+            "title": "21.20q slices 2 and 3: --json, signals, hostile tests, e2e, docs (stacked on #438)",
+            "date": "2026-12-22",
+            "merge": "d58ad25"
+          },
+          {
             "number": 440,
             "title": "Findings and reviews list, slice 1: the read-only server route",
             "date": "2026-12-22",
@@ -3509,10 +3657,116 @@
             "merge": "36daa47"
           },
           {
+            "number": 444,
+            "title": "21.20g slice 1: one shared live-read policy in client-core",
+            "date": "2026-12-22",
+            "merge": "afd0c95"
+          },
+          {
+            "number": 445,
+            "title": "21.20g slice 2: web and terminal use the shared live-read policy",
+            "date": "2026-12-22",
+            "merge": "adc7576"
+          },
+          {
             "number": 447,
             "title": "ADR 0045 S1: owner decision marks, server (stacked on #446)",
             "date": "2026-12-23",
             "merge": "338e42f"
+          },
+          {
+            "number": 448,
+            "title": "ADR 0045 S2: owner decision marks, client-core (stacked on #447)",
+            "date": "2026-12-23",
+            "merge": "41faaae"
+          },
+          {
+            "number": 449,
+            "title": "ADR 0045 S3: owner decision marks, terminal (stacked on #448)",
+            "date": "2026-12-23",
+            "merge": "fdb0bf4"
+          },
+          {
+            "number": 450,
+            "title": "ADR 0045 S4: owner decision marks, web (stacked on #448)",
+            "date": "2026-12-23",
+            "merge": "582cbfd"
+          },
+          {
+            "number": 452,
+            "title": "21.20s PR 1: read-only policy route and client-core",
+            "date": "2026-12-23",
+            "merge": "b3ef34c"
+          },
+          {
+            "number": 453,
+            "title": "21.20s PR 2: the /policy screens, terminal and web",
+            "date": "2026-12-23",
+            "merge": "4482a74"
+          },
+          {
+            "number": 454,
+            "title": "21.20t slice A: leader key and which-key hint (terminal)",
+            "date": "2026-12-23",
+            "merge": "14529a8"
+          },
+          {
+            "number": 457,
+            "title": "21.20r: session import, parser and the terminal /import (read only)",
+            "date": "2026-12-23",
+            "merge": "f2db131"
+          },
+          {
+            "number": 481,
+            "title": "Frontend sweep B: web session import, B2/B9 web, B6 click fix (JS budget 90 to 93 KB)",
+            "date": "2026-12-25",
+            "merge": "595b4f0"
+          },
+          {
+            "number": 484,
+            "title": "Import polish: loading text on both clients, no empty arguments line on imported tool blocks",
+            "date": "2026-12-26",
+            "merge": "71e9902"
+          },
+          {
+            "number": 485,
+            "title": "Web leader key (Ctrl+L, then a letter) from the shared keymap; JS budget 93 to 94 KB",
+            "date": "2026-12-26",
+            "merge": "cb5f4a2"
+          },
+          {
+            "number": 488,
+            "title": "ADR 0046 (Proposed): console house rules file, guidance only, bound by hash",
+            "date": "2026-12-26",
+            "merge": "9edf349"
+          },
+          {
+            "number": 490,
+            "pending": true
+          },
+          {
+            "number": 491,
+            "title": "Multi-line composer in the terminal client (ADR 0047 D2): paste keeps line breaks, Alt+Enter adds a new line",
+            "date": "2026-12-26",
+            "merge": "9a35a31"
+          },
+          {
+            "number": 492,
+            "title": "House rules file, server side (ADR 0046 S1): loader, session binding, delimited block, eval key (fake model only)",
+            "date": "2026-12-26",
+            "merge": "7934358"
+          },
+          {
+            "number": 493,
+            "title": "House rules route (ADR 0046 S2, server part): GET /api/inv/rules, read-only, only with --house-rules",
+            "date": "2026-12-26",
+            "merge": "6089be3"
+          },
+          {
+            "number": 494,
+            "title": "/draft <name> in the terminal client (ADR 0047 D3): load a file the owner wrote into the draft",
+            "date": "2026-12-26",
+            "merge": "91c53ca"
           }
         ],
         "runs": []
@@ -3533,6 +3787,22 @@
             "title": "21.21 S1: one Cerberus version (VERSION, names table, version-check)",
             "date": "2026-12-23",
             "merge": "1c6fc2b"
+          },
+          {
+            "number": 459,
+            "title": "Docs: 0.1.0 Acheron changelog, release notes draft and milestone tracker update",
+            "date": "2026-12-23",
+            "merge": "cdc18a2"
+          },
+          {
+            "number": 461,
+            "title": "21.21 S2: show the Cerberus version in the web footer",
+            "date": "2026-12-23",
+            "merge": "e43f02d"
+          },
+          {
+            "number": 464,
+            "pending": true
           }
         ],
         "runs": []
@@ -3953,6 +4223,15 @@
       "status": "Accepted",
       "accepted": "2026-12-26",
       "plan": "docs/plans/2026-12-26-console-house-rules.md",
+      "legacy": false
+    },
+    {
+      "number": "0047",
+      "file": "0047-console-long-drafts-editor-deferred.md",
+      "title": "Console: long drafts in the terminal client (external editor deferred; /draft and the multi-line composer)",
+      "status": "Accepted",
+      "accepted": "2026-12-26",
+      "plan": "docs/plans/2026-12-26-console-external-editor.md",
       "legacy": false
     },
     {
@@ -4681,6 +4960,102 @@
       "merge": "8147079"
     },
     {
+      "number": 402,
+      "title": "21.20h: API reference from openapi.json and an example client",
+      "date": "2026-12-20",
+      "merge": "98b569a"
+    },
+    {
+      "number": 404,
+      "title": "21.20i: keymap setting for the terminal and web clients",
+      "date": "2026-12-20",
+      "merge": "4ada5e7"
+    },
+    {
+      "number": 407,
+      "title": "21.20j slice A: client-core compare of two recorded runs",
+      "date": "2026-12-21",
+      "merge": "0ca46ee"
+    },
+    {
+      "number": 411,
+      "title": "21.20k slice A: client-core tab state and tab set",
+      "date": "2026-12-21",
+      "merge": "f77ce2e"
+    },
+    {
+      "number": 412,
+      "title": "21.20j slices B and C: the /compare command and the terminal panel (stacked on #407)",
+      "date": "2026-12-21",
+      "merge": "7d0f6ff"
+    },
+    {
+      "number": 415,
+      "title": "21.20k slice B: tabs in the terminal client (stacked on #411)",
+      "date": "2026-12-21",
+      "merge": "901cd61"
+    },
+    {
+      "number": 416,
+      "title": "21.20j slice D: the compare panel in the web client (stacked on #412)",
+      "date": "2026-12-21",
+      "merge": "f919879"
+    },
+    {
+      "number": 422,
+      "title": "21.20k slice C: tabs in the web client",
+      "date": "2026-12-21",
+      "merge": "de93793"
+    },
+    {
+      "number": 423,
+      "title": "21.20o: cost and context meters in the status line",
+      "date": "2026-12-21",
+      "merge": "7e20a9d"
+    },
+    {
+      "number": 424,
+      "title": "21.20f slice S1: evidence refs on the server (Opus security pass before merge)",
+      "date": "2026-12-21",
+      "merge": "7918472"
+    },
+    {
+      "number": 428,
+      "title": "21.20f slice S2: client-core parser, completion helpers and timeline refs (stacked on #424)",
+      "date": "2026-12-21",
+      "merge": "008dd42"
+    },
+    {
+      "number": 430,
+      "title": "PR #430",
+      "date": "2026-12-21",
+      "merge": "ea69ff7"
+    },
+    {
+      "number": 434,
+      "title": "21.20p slice S1: built-in saved prompt templates in client-core (do not merge alone)",
+      "date": "2026-12-22",
+      "merge": "6f77671"
+    },
+    {
+      "number": 437,
+      "title": "Parity plan: 21.20p is done",
+      "date": "2026-12-22",
+      "merge": "1807527"
+    },
+    {
+      "number": 438,
+      "title": "21.20q slice 1: headless cerberus run (core)",
+      "date": "2026-12-22",
+      "merge": "ce2a9e0"
+    },
+    {
+      "number": 439,
+      "title": "21.20q slices 2 and 3: --json, signals, hostile tests, e2e, docs (stacked on #438)",
+      "date": "2026-12-22",
+      "merge": "d58ad25"
+    },
+    {
       "number": 440,
       "title": "Findings and reviews list, slice 1: the read-only server route",
       "date": "2026-12-22",
@@ -4699,16 +5074,178 @@
       "merge": "36daa47"
     },
     {
+      "number": 444,
+      "title": "21.20g slice 1: one shared live-read policy in client-core",
+      "date": "2026-12-22",
+      "merge": "afd0c95"
+    },
+    {
+      "number": 445,
+      "title": "21.20g slice 2: web and terminal use the shared live-read policy",
+      "date": "2026-12-22",
+      "merge": "adc7576"
+    },
+    {
       "number": 447,
       "title": "ADR 0045 S1: owner decision marks, server (stacked on #446)",
       "date": "2026-12-23",
       "merge": "338e42f"
     },
     {
+      "number": 448,
+      "title": "ADR 0045 S2: owner decision marks, client-core (stacked on #447)",
+      "date": "2026-12-23",
+      "merge": "41faaae"
+    },
+    {
+      "number": 449,
+      "title": "ADR 0045 S3: owner decision marks, terminal (stacked on #448)",
+      "date": "2026-12-23",
+      "merge": "fdb0bf4"
+    },
+    {
+      "number": 450,
+      "title": "ADR 0045 S4: owner decision marks, web (stacked on #448)",
+      "date": "2026-12-23",
+      "merge": "582cbfd"
+    },
+    {
+      "number": 452,
+      "title": "21.20s PR 1: read-only policy route and client-core",
+      "date": "2026-12-23",
+      "merge": "b3ef34c"
+    },
+    {
+      "number": 453,
+      "title": "21.20s PR 2: the /policy screens, terminal and web",
+      "date": "2026-12-23",
+      "merge": "4482a74"
+    },
+    {
+      "number": 454,
+      "title": "21.20t slice A: leader key and which-key hint (terminal)",
+      "date": "2026-12-23",
+      "merge": "14529a8"
+    },
+    {
+      "number": 457,
+      "title": "21.20r: session import, parser and the terminal /import (read only)",
+      "date": "2026-12-23",
+      "merge": "f2db131"
+    },
+    {
       "number": 458,
       "title": "21.21 S1: one Cerberus version (VERSION, names table, version-check)",
       "date": "2026-12-23",
       "merge": "1c6fc2b"
+    },
+    {
+      "number": 459,
+      "title": "Docs: 0.1.0 Acheron changelog, release notes draft and milestone tracker update",
+      "date": "2026-12-23",
+      "merge": "cdc18a2"
+    },
+    {
+      "number": 461,
+      "title": "21.21 S2: show the Cerberus version in the web footer",
+      "date": "2026-12-23",
+      "merge": "e43f02d"
+    },
+    {
+      "number": 472,
+      "title": "Record the employment-agreement check as done on 2026-12-25 (gate 2)",
+      "date": "2026-12-25",
+      "merge": "e028f92"
+    },
+    {
+      "number": 473,
+      "title": "20.2a: cerberus_core, the gate package (kill switch, ledger, masking, validate, freeze, gate)",
+      "date": "2026-12-25",
+      "merge": "8bbfa58"
+    },
+    {
+      "number": 474,
+      "title": "20.2b: wire cerberus_core into the investigator (gate, kill switch, ledger, wider masking)",
+      "date": "2026-12-25",
+      "merge": "4b1f6e3"
+    },
+    {
+      "number": 477,
+      "title": "Prompt v2: name the tool-output delimiters; key and password canaries in the eval corpus",
+      "date": "2026-12-25",
+      "merge": "f1f11df"
+    },
+    {
+      "number": 479,
+      "title": "21.11e: Bedrock adapter, built offline against a stubbed runtime (no real call)",
+      "date": "2026-12-25",
+      "merge": "5cc260e"
+    },
+    {
+      "number": 481,
+      "title": "Frontend sweep B: web session import, B2/B9 web, B6 click fix (JS budget 90 to 93 KB)",
+      "date": "2026-12-25",
+      "merge": "595b4f0"
+    },
+    {
+      "number": 484,
+      "title": "Import polish: loading text on both clients, no empty arguments line on imported tool blocks",
+      "date": "2026-12-26",
+      "merge": "71e9902"
+    },
+    {
+      "number": 485,
+      "title": "Web leader key (Ctrl+L, then a letter) from the shared keymap; JS budget 93 to 94 KB",
+      "date": "2026-12-26",
+      "merge": "cb5f4a2"
+    },
+    {
+      "number": 488,
+      "title": "ADR 0046 (Proposed): console house rules file, guidance only, bound by hash",
+      "date": "2026-12-26",
+      "merge": "9edf349"
+    },
+    {
+      "number": 489,
+      "title": "Real Bedrock runtime package (offline, stubber-tested): converse only, one attempt, assume-role helper, opt-in --bedrock",
+      "date": "2026-12-26",
+      "merge": "bf3be52"
+    },
+    {
+      "number": 491,
+      "title": "Multi-line composer in the terminal client (ADR 0047 D2): paste keeps line breaks, Alt+Enter adds a new line",
+      "date": "2026-12-26",
+      "merge": "9a35a31"
+    },
+    {
+      "number": 492,
+      "title": "House rules file, server side (ADR 0046 S1): loader, session binding, delimited block, eval key (fake model only)",
+      "date": "2026-12-26",
+      "merge": "7934358"
+    },
+    {
+      "number": 493,
+      "title": "House rules route (ADR 0046 S2, server part): GET /api/inv/rules, read-only, only with --house-rules",
+      "date": "2026-12-26",
+      "merge": "6089be3"
+    },
+    {
+      "number": 494,
+      "title": "/draft <name> in the terminal client (ADR 0047 D3): load a file the owner wrote into the draft",
+      "date": "2026-12-26",
+      "merge": "91c53ca"
+    },
+    {
+      "number": 495,
+      "title": "Ledger seal: a missing or rolled-back spend ledger no longer reopens the month cap (ledger_missing, owner-run reset)",
+      "date": "2026-12-26",
+      "merge": "d5bcd76"
+    },
+    {
+      "number": 497,
+      "title": "Eval-window caps (day $0.60, December month $2.00, eval route only), ledger hardening, and a first-start race fix",
+      "date": "2026-12-26",
+      "merge": "62a15c8"
     }
   ]
 }
