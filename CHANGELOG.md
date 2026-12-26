@@ -56,7 +56,7 @@ Nothing yet.
 
 **Leader key**
 
-- Leader key and which-key hint (a menu of the keys that come next) in the terminal client (#454).
+- Leader key and which-key hint (a menu of the keys that come next) in the terminal client and the web client (#454, #485).
 
 **Session import**
 
@@ -78,6 +78,7 @@ Nothing yet.
 - `cerberus_core`: a kill switch, a local spend ledger with caps, wider masking of secrets, and a gate that lets only the fake model run until every check passes (#473, #474).
 - The system prompt names the tool-output markers, and the eval corpus plants key and password canaries (#477).
 - Bedrock adapter, built offline against a stub, with an owner config outside the repo, an eval-row gate and a money-OK check. No runtime exists and no model is offered (#479).
+- Groundwork for the real runtime, still off: prices and the profile id are committed fields (empty today), a route and a run record for the first live eval, a lock for that eval, checks on the AI home and on the retry and timeout settings, and a ledger field named `source_region` (#486).
 
 **Releases**
 
@@ -96,7 +97,7 @@ Nothing yet.
 
 **Web client**
 
-- Web bundle size budget raised from 81 KB to 84 KB, by owner decision (#425). Later raises to 85, 88, 90 and 93 KB were also owner decisions, recorded in ADR 0040 and the budget script (#440, #450).
+- Web bundle size budget raised from 81 KB to 84 KB, by owner decision (#425). Later raises to 85, 88, 90, 93 and 94 KB were also owner decisions, recorded in ADR 0040 and the budget script (#440, #450).
 - The old React app is retired. The container builds the Solid client (a web UI library) by default (#351, #352, #357).
 - Container image may be above 200 MB, by owner decision under ADR 0038 (#356).
 - Bun (a JavaScript runtime) pins moved together to 1.4.5 and 1.5.0, and TypeScript to 7.0.2 (#361, #370, #371).
@@ -118,6 +119,7 @@ Nothing yet.
 
 **Frontend**
 
+- The demo question `demo: failed tool` shows a real failed tool block with the scripted fake model (#483). The import screens show a loading text (#484).
 - A click on a row in the web Sessions list opens the session. Success notes show as `note:` and not `error:` on the web. The context line says `context: no turn yet` before the first turn on both clients (#480, #481).
 
 **Web end-to-end test races**
