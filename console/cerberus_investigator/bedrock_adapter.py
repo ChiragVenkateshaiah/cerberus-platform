@@ -326,7 +326,7 @@ class BedrockAdapter:
 class BedrockAdapterFactory:
     """Builds the gated adapter of one offered model for one session (the cap needs the session)."""
 
-    def __init__(self, route: dict, runtime_for, *, ai_home=None, clock=time.time, direct=False):
+    def __init__(self, route: dict, runtime_for, *, ai_home, clock=time.time, direct=False):
         self._route = route
         self._runtime_for = runtime_for
         self._ai_home = ai_home

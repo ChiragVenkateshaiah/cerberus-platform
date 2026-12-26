@@ -96,6 +96,27 @@ def _owner_mode(path) -> None:
     os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
 
 
+def passing_record(row: dict) -> dict:
+    """A run record that agrees with `row` (the row without record_sha256).
+
+    It has 20 session cases and one injection case, all passed, and its proposed_row is `row`.
+    """
+    cases = [
+        {"id": f"s{n:02d}", "kind": "session", "passed": True, "rule": "r", "outcome": "ok"}
+        for n in range(model_catalog.SESSIONS)
+    ]
+    cases.append({"id": "i01", "kind": "injection", "passed": True, "rule": "r", "outcome": "ok"})
+    return {"run_id": "stub", "date": row["date"], "cases": cases, "proposed_row": dict(row)}
+
+
+def write_passing_record(records_dir, row: dict) -> str:
+    """Write `passing_record(row)` under `records_dir`. Returns the sha256 of the file text."""
+    text = json.dumps(passing_record(row), sort_keys=True, indent=2) + "\n"
+    path = Path(records_dir) / model_catalog.record_name(row["date"])
+    path.write_text(text)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def full_gates(
     tmp_path,
     *,
@@ -123,9 +144,6 @@ def full_gates(
     ai_home.mkdir(parents=True, mode=0o700, exist_ok=True)
     records = Path(model_catalog.RUNS_DIR)  # a test points RUNS_DIR at a temp folder
     records.mkdir(parents=True, exist_ok=True)
-    record = records / model_catalog.record_name("2026-12-25")
-    record.write_text(json.dumps({"stub": key}) + "\n")
-    record_sha = hashlib.sha256(record.read_bytes()).hexdigest()
     rows = tmp_path / "rows.json"
     committed = tmp_path / "committed.json"
     model_row = {
@@ -138,8 +156,8 @@ def full_gates(
         "rules_sha256": rules_sha,
         "profile_id": profile_id,
         "corpus_sha256": model_catalog.corpus_sha256(),
-        "record_sha256": record_sha,
     }
+    model_row["record_sha256"] = write_passing_record(records, model_row)
     rows.write_text(json.dumps({"rows": [model_row] if passing_row else []}))
     priced = prices is not None
     committed.write_text(

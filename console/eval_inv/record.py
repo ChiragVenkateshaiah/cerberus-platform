@@ -8,9 +8,11 @@ proposed row to `model_eval_rows.json` by PR, with the `record_sha256` of this f
 edits that file.
 """
 
+import contextlib
 import hashlib
 import json
 import os
+import tempfile
 from decimal import Decimal
 from pathlib import Path
 
@@ -84,14 +86,25 @@ def record_exists(records_dir, day: str) -> bool:
 
 
 def write_run_record(records_dir, record: dict) -> tuple:
-    """Write the record once, with an exclusive create. Returns (path, sha256 of the file text).
+    """Write the record once. Returns (path, sha256 of the file text).
 
-    A second write for the same day raises FileExistsError: one live eval record per day.
+    The text goes to a temp file in the same folder (exclusive create), is fsynced, and is then
+    published with os.link, which fails when the final file exists. A crash mid-write leaves no
+    partial final file. A second write for the same day raises FileExistsError: one live eval
+    record per day. The temp file is always removed.
     """
     directory = Path(records_dir)
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / model_catalog.record_name(record["date"])
     text = json.dumps(record, sort_keys=True, indent=2, allow_nan=False) + "\n"
-    with open(path, "x", encoding="utf-8") as handle:
-        handle.write(text)
+    fd, tmp = tempfile.mkstemp(dir=directory, prefix=".inv-eval-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.link(tmp, path)  # fails with FileExistsError when the final record exists
+    finally:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
     return path, hashlib.sha256(text.encode("utf-8")).hexdigest()

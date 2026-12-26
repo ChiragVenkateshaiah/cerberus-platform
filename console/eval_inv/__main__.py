@@ -100,6 +100,11 @@ def _live(model: str, env, records_dir) -> int:
     run_id = new_run_id()
     try:
         with live_guard.eval_lock(ai_home):
+            # Checked again under the lock: a record written by another run after the first check
+            # must stop this run before its first model call.
+            if record.record_exists(records_dir, today):
+                print("eval-inv: refused: a run record for today already exists", file=sys.stderr)
+                return 2
             before = record.ledger_total_micro(ai_home)
             summary = runner.run_corpus(
                 lambda case: factory.for_session(session_key(run_id, case.id))

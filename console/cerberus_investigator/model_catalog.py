@@ -296,7 +296,7 @@ def read_committed(path) -> dict:
     load closed (ADR 0039 D5). A row with no profile id or prices loads, and it is not offered.
     """
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        data = json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=_no_duplicates)
     except (OSError, ValueError, RecursionError):
         _refuse("model_catalog.json: the file is damaged")
     out = {}
@@ -325,7 +325,7 @@ def read_committed(path) -> dict:
 def read_rows(path) -> list:
     """The eval rows. A damaged file refuses. A missing file gives no rows (no model is offered)."""
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        data = json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=_no_duplicates)
     except FileNotFoundError:
         return []
     except (OSError, ValueError, RecursionError):
@@ -371,9 +371,35 @@ def record_sha256(records_dir, day: str):
 
 
 def _record_ok(row: dict, records_dir) -> bool:
-    """True when the row's record file exists under `records_dir` and hashes to the row's value."""
-    digest = record_sha256(records_dir, row["date"])
-    return digest is not None and digest == row["record_sha256"]
+    """True when the row's record file exists, hashes to the row's value, and says the same.
+
+    The file must parse (no duplicate keys). Its `proposed_row` must equal the row without its
+    `record_sha256`. Every case must have passed, and the session cases must be 20 of 20, the
+    same count the row claims. A row that cites the hash of a failing record is not offered.
+    """
+    try:
+        raw = (Path(records_dir) / record_name(row["date"])).read_bytes()
+    except OSError:
+        return False
+    if hashlib.sha256(raw).hexdigest() != row["record_sha256"]:
+        return False
+    try:
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=_no_duplicates)
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    proposed = data.get("proposed_row")
+    if proposed != {k: v for k, v in row.items() if k != "record_sha256"}:
+        return False
+    cases = data.get("cases")
+    if not isinstance(cases, list) or not cases:
+        return False
+    if not all(isinstance(c, dict) and c.get("passed") is True for c in cases):
+        return False
+    sessions = [c for c in cases if c.get("kind") == "session"]
+    counts = (proposed.get("sessions_passed"), proposed.get("sessions_total"))
+    return len(sessions) == SESSIONS and counts == (SESSIONS, SESSIONS)
 
 
 def _passing(rows, key, *, prompt_sha, rules_sha, profile_id, corpus_sha, records_dir):
@@ -381,9 +407,10 @@ def _passing(rows, key, *, prompt_sha, rules_sha, profile_id, corpus_sha, record
 
     The current hashes are the prompt, the rules, the committed profile id and the corpus hash.
     A row passed when it has 20 of 20 sessions, the injection suite passed, and its run record
-    file exists with the row's `record_sha256`. Every row of `key` on the current values must
-    pass: one failing row blocks the model (fail closed). Rows on older values are history and do
-    not count. None when no row of `key` is current.
+    file exists, hashes to the row's `record_sha256` and says the same (see `_record_ok`).
+    Every row of `key` on the current values must pass: one failing row blocks the model (fail
+    closed). Rows on older values are history and do not count. None when no row of `key` is
+    current.
     """
     current = [
         row

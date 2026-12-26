@@ -413,7 +413,8 @@ def test_the_eval_lock_check_leaves_the_eval_file_unchanged(tmp_path):
 
 def test_a_schema_2_ledger_with_region_rows_is_refused_as_a_whole(home):
     """Schema 3 names the field source_region. A schema 2 file (field region) is refused, so a
-    mixed file never sums. The row is correct in every other field, so only the header differs."""
+    mixed file never sums. The row still has the schema 2 key `region`, so the row check refuses
+    it first. The header check is covered by the two tests after this one."""
     old_header = json.dumps({"ledger_header": "cerberus-ai-spend", "schema": 2}, sort_keys=True)
     old_row = {
         "kind": "reserve",
@@ -426,6 +427,34 @@ def test_a_schema_2_ledger_with_region_rows_is_refused_as_a_whole(home):
         "region_reason": "canada_not_confirmed",
     }
     _ledger_file(home, old_header + "\n" + json.dumps(old_row, sort_keys=True) + "\n")
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, home_path=home)
+    assert caught.value.reason == "ledger_error"
+
+
+def test_a_schema_2_header_with_a_schema_3_row_is_refused(home):
+    """Header check on its own: the row is schema 3 (source_region), so only the header refuses."""
+    old_header = json.dumps({"ledger_header": "cerberus-ai-spend", "schema": 2}, sort_keys=True)
+    row = {
+        "kind": "reserve",
+        "cost_usd": "0.010000",
+        "date": "2026-12-10",
+        "session": "s",
+        "turn": 1,
+        "model": "m",
+        "source_region": "ca-central-1",
+        "region_reason": "confirmed",
+    }
+    _ledger_file(home, old_header + "\n" + json.dumps(row, sort_keys=True) + "\n")
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, home_path=home)
+    assert caught.value.reason == "ledger_error"
+
+
+def test_a_schema_2_header_with_no_rows_is_refused(home):
+    """Header check on its own: a header-only schema 2 file has no row to refuse on."""
+    old_header = json.dumps({"ledger_header": "cerberus-ai-spend", "schema": 2}, sort_keys=True)
+    _ledger_file(home, old_header + "\n")
     with pytest.raises(CallRefused) as caught:
         _reserve(0.01, home_path=home)
     assert caught.value.reason == "ledger_error"

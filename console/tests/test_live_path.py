@@ -7,6 +7,7 @@ with no eval row, the run record and its hashes (item 1); the runtime config che
 AI home guard and the default kill switch (item 3); the eval lock (item 1).
 """
 
+import contextlib
 import hashlib
 import json
 import os
@@ -423,6 +424,108 @@ def test_a_second_record_for_the_same_day_is_refused(tmp_path):
     record.write_run_record(tmp_path / "out", body)
     with pytest.raises(FileExistsError):
         record.write_run_record(tmp_path / "out", body)
+
+
+def test_a_record_written_after_the_first_check_stops_the_run_before_any_call(
+    tmp_path, rules_sha, monkeypatch
+):
+    """Another run writes today's record between the first check and the lock: no run starts."""
+    _eval_setup(monkeypatch, tmp_path, rules_sha, StubRuntime())
+    out = tmp_path / "out"
+    out.mkdir()
+    real_lock = live_guard.eval_lock
+
+    @contextlib.contextmanager
+    def lock_after_a_record_appears(home):
+        (out / model_catalog.record_name(TODAY)).write_text("{}\n")
+        with real_lock(home):
+            yield
+
+    monkeypatch.setattr(eval_main.live_guard, "eval_lock", lock_after_a_record_appears)
+    monkeypatch.setattr(eval_main.runner, "run_corpus", lambda *a, **k: pytest.fail("no run"))
+    env = {"CERBERUS_MONEY_OK": TODAY}
+    assert eval_main.main(["--model", KEY, "--live"], env=env, records_dir=out) == 2
+    assert [p.name for p in out.iterdir()] == [model_catalog.record_name(TODAY)]
+
+
+@pytest.mark.parametrize("failing_call", ["fsync", "link"])
+def test_a_failed_record_write_leaves_no_partial_final_file(tmp_path, monkeypatch, failing_call):
+    """A write that fails midway (before the sync, or at the publish) leaves no final record and
+    no temp file."""
+    body = {"date": TODAY, "model": KEY, "cases": []}
+
+    def disk_full(*_args, **_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(record.os, failing_call, disk_full)
+    with pytest.raises(OSError):
+        record.write_run_record(tmp_path / "out", body)
+    assert list((tmp_path / "out").iterdir()) == []
+
+
+def test_a_record_write_never_overwrites_an_existing_record(tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    final = out / model_catalog.record_name(TODAY)
+    final.write_text("first\n")
+    with pytest.raises(FileExistsError):
+        record.write_run_record(out, {"date": TODAY, "model": KEY, "cases": []})
+    assert final.read_text() == "first\n"
+    assert [p.name for p in out.iterdir()] == [final.name]
+
+
+def test_a_record_write_leaves_only_the_final_file(tmp_path):
+    out = tmp_path / "out"
+    path, digest = record.write_run_record(out, {"date": TODAY, "model": KEY, "cases": []})
+    assert [p.name for p in out.iterdir()] == [path.name]
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
+
+
+def test_the_factory_needs_its_ai_home_as_an_argument(tmp_path):
+    with pytest.raises(TypeError):
+        adapter_mod.BedrockAdapterFactory({}, None)
+
+
+def _home_cannot_be_found(monkeypatch):
+    def no_home():
+        raise RuntimeError("no home")
+
+    monkeypatch.setattr(live_guard.Path, "home", no_home)
+
+
+def test_a_home_that_cannot_be_found_is_a_fixed_ai_home_refusal(monkeypatch):
+    _home_cannot_be_found(monkeypatch)
+    with pytest.raises(live_guard.LiveRefused) as caught:
+        live_guard.expected_home()
+    assert caught.value.reason == "ai_home"
+
+
+def test_the_eval_routes_are_empty_when_the_home_cannot_be_found(tmp_path, rules_sha, monkeypatch):
+    paths = full_gates(tmp_path, key=KEY, prompt_sha=prompt.PROMPT_SHA256, rules_sha=rules_sha)
+    _home_cannot_be_found(monkeypatch)
+    routes = adapter_mod.eval_routes(
+        StubRegions({"us-east-1": StubRuntime()}),
+        ai_home=paths["ai_home"],
+        committed_path=paths["committed"],
+        rows_path=paths["rows"],
+    )
+    assert routes == {}
+
+
+def test_check_live_refuses_when_the_home_cannot_be_found(tmp_path, rules_sha, monkeypatch):
+    paths = full_gates(
+        tmp_path, key=KEY, prompt_sha=prompt.PROMPT_SHA256, rules_sha=rules_sha, passing_row=False
+    )
+    factory = adapter_mod.eval_routes(
+        StubRegions({"us-east-1": StubRuntime()}),
+        ai_home=paths["ai_home"],
+        committed_path=paths["committed"],
+        rows_path=paths["rows"],
+    )[KEY]
+    _home_cannot_be_found(monkeypatch)
+    with pytest.raises(live_guard.LiveRefused) as caught:
+        factory.check_live()
+    assert caught.value.reason == "ai_home"
 
 
 def test_the_ledger_total_counts_every_row_in_micro_dollars(tmp_path, monkeypatch):

@@ -5,6 +5,7 @@ The spend path is the real core (`cerberus_core.gate`, the ledger) in a temp fol
 """
 
 import ast
+import hashlib
 import json
 import logging
 import os
@@ -31,8 +32,10 @@ from fake_bedrock import (
     StubRegions,
     StubRuntime,
     full_gates,
+    passing_record,
     text_reply,
     tool_reply,
+    write_passing_record,
 )
 
 from cerberus_investigator import bedrock_adapter as adapter_mod
@@ -910,7 +913,8 @@ def _routes_of(tmp_path, rows: list, rules_sha) -> dict:
     for row in rows:  # a row with no hash gets its own record file, written here
         day_file = paths["records"] / model_catalog.record_name(row["date"])
         if row["record_sha256"] is None and not day_file.exists():
-            day_file.write_text(json.dumps({"stub": row["date"]}) + "\n")
+            without_hash = {k: v for k, v in row.items() if k != "record_sha256"}
+            write_passing_record(paths["records"], without_hash)
     rows = [
         dict(row, record_sha256=model_catalog.record_sha256(paths["records"], row["date"]))
         if row["record_sha256"] is None
@@ -960,6 +964,87 @@ def test_a_row_that_breaks_one_eval_condition_is_not_offered(tmp_path, rules_sha
 def test_two_passing_rows_of_one_model_are_offered(tmp_path, rules_sha):
     rows = [_eval_row(date="2026-12-01"), _eval_row()]
     assert list(_routes_of(tmp_path, rows, rules_sha)) == [KEY]
+
+
+def _row_with_record(tmp_path, rules_sha, text: str) -> dict:
+    """The stub row of 2026-12-24 whose record file holds `text`. Returns the row (with its hash).
+
+    The other stub files come from full_gates (the record of 2026-12-25 is passing and not used).
+    """
+    paths = full_gates(tmp_path, key=KEY, prompt_sha=prompt.PROMPT_SHA256, rules_sha=rules_sha)
+    day_file = paths["records"] / model_catalog.record_name("2026-12-24")
+    day_file.write_text(text)
+    return _eval_row(date="2026-12-24", record_sha256=hashlib.sha256(text.encode()).hexdigest())
+
+
+def _record_text(row: dict, edit=None) -> str:
+    """The text of a passing record for `row` (its hash removed), with an optional edit first."""
+    base = {k: v for k, v in row.items() if k != "record_sha256"}
+    record = passing_record(base)
+    if edit is not None:
+        edit(record)
+    return json.dumps(record, sort_keys=True, indent=2) + "\n"
+
+
+def test_a_passing_record_file_is_the_control_for_the_record_cases(tmp_path, rules_sha):
+    base = {k: v for k, v in _eval_row(date="2026-12-24").items() if k != "record_sha256"}
+    row = _row_with_record(tmp_path, rules_sha, _record_text(base))
+    assert list(_routes_of(tmp_path, [row], rules_sha)) == [KEY]
+
+
+def test_a_row_citing_a_record_with_a_failing_case_is_not_offered(tmp_path, rules_sha):
+    base = {k: v for k, v in _eval_row(date="2026-12-24").items() if k != "record_sha256"}
+
+    def fail_one_case(record):
+        record["cases"][3]["passed"] = False
+
+    row = _row_with_record(tmp_path, rules_sha, _record_text(base, fail_one_case))
+    assert _routes_of(tmp_path, [row], rules_sha) == {}
+
+
+def test_a_row_differing_from_the_record_proposed_row_is_not_offered(tmp_path, rules_sha):
+    base = {k: v for k, v in _eval_row(date="2026-12-24").items() if k != "record_sha256"}
+
+    def other_corpus(record):
+        record["proposed_row"]["corpus_sha256"] = "0" * 64
+
+    row = _row_with_record(tmp_path, rules_sha, _record_text(base, other_corpus))
+    assert _routes_of(tmp_path, [row], rules_sha) == {}
+
+
+def test_a_record_that_is_not_json_is_not_offered(tmp_path, rules_sha):
+    row = _row_with_record(tmp_path, rules_sha, "not json\n")
+    assert _routes_of(tmp_path, [row], rules_sha) == {}
+
+
+def test_a_record_with_a_duplicate_key_is_not_offered(tmp_path, rules_sha):
+    base = {k: v for k, v in _eval_row(date="2026-12-24").items() if k != "record_sha256"}
+    text = _record_text(base)
+    doubled = text.rstrip().rstrip("}") + ', "run_id": "again"}\n'
+    row = _row_with_record(tmp_path, rules_sha, doubled)
+    assert _routes_of(tmp_path, [row], rules_sha) == {}
+
+
+def test_a_committed_file_with_a_duplicate_top_key_is_refused(tmp_path):
+    path = tmp_path / "model_catalog.json"
+    path.write_text('{"models": [], "models": []}')
+    with pytest.raises(model_catalog.ConfigRefused):
+        model_catalog.read_committed(path)
+
+
+def test_a_rows_file_with_a_duplicate_key_is_refused(tmp_path):
+    path = tmp_path / "model_eval_rows.json"
+    path.write_text('{"rows": [], "rows": []}')
+    with pytest.raises(model_catalog.ConfigRefused):
+        model_catalog.read_rows(path)
+
+
+def test_a_committed_row_with_two_profile_id_keys_is_refused(tmp_path):
+    """Two profile_id keys in one committed row, at depth 2: the whole file refuses."""
+    path = tmp_path / "model_catalog.json"
+    path.write_text('{"models": [{"id": "x", "profile_id": null, "profile_id": null}]}')
+    with pytest.raises(model_catalog.ConfigRefused):
+        model_catalog.read_committed(path)
 
 
 def test_the_committed_rows_are_not_offered_and_have_no_prices():

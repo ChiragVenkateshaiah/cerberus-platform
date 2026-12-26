@@ -33,8 +33,15 @@ class LiveRefused(Exception):
 
 
 def expected_home() -> Path:
-    """The one AI home of the live path: `~/.cerberus`, from the home of this user."""
-    return Path.home() / HOME_NAME
+    """The one AI home of the live path: `~/.cerberus`, from the home of this user.
+
+    When the home of this user cannot be found, Path.home() raises RuntimeError. That is refused
+    as the AI home (fixed reason, no path in the message), so eval_routes and check_live refuse.
+    """
+    try:
+        return Path.home() / HOME_NAME
+    except RuntimeError as exc:
+        raise LiveRefused("ai_home") from exc
 
 
 def check_home(ai_home) -> None:
