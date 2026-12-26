@@ -97,7 +97,8 @@ test.describe("house rules view", () => {
     await expect(draft(page)).toBeFocused();
   });
 
-  test("a 404 shows the fixed off sentence and no rule text", async ({ page }) => {
+  test("a 404 shows the fixed off sentence and no rule text", async ({ page, guard }) => {
+    guard.allowCsp = true; // the 404 logs one console error on purpose
     await mockRules(page, { ok: false, error: "not_found", text: "Not found." }, 404);
     await draft(page).focus();
     await draft(page).pressSequentially("/rules");
@@ -107,7 +108,8 @@ test.describe("house rules view", () => {
     await expect(dialog(page)).not.toContainText("Not found.");
   });
 
-  test("a failed read shows the fixed failed text, and Escape still closes", async ({ page }) => {
+  test("a failed read shows the fixed failed text, and Escape still closes", async ({ page, guard }) => {
+    guard.allowCsp = true; // the 500 logs one console error on purpose
     await mockRules(page, { ok: false, error: "internal", text: "secret detail" }, 500);
     await draft(page).focus();
     await draft(page).pressSequentially("/rules");
