@@ -45,7 +45,7 @@ ACCOUNT = "6" * 12
 ARN = f"arn:aws:bedrock:us-east-1:{ACCOUNT}:inference-profile/{CANARY}"
 KEYID = "AKIA" + "Z" * 16
 POISON = f"{CANARY} {ARN} {ACCOUNT} {REQUEST_ID} {KEYID}"
-CANARIES = (CANARY, ARN, ACCOUNT, REQUEST_ID, KEYID)
+FAKES = (CANARY, ARN, ACCOUNT, REQUEST_ID, KEYID)
 
 
 def route(region):
@@ -78,7 +78,7 @@ def call(a):
 
 
 def clean(text):
-    return not any(c in text for c in CANARIES)
+    return not any(c in text for c in FAKES)
 
 
 def real_exceptions():

@@ -26,20 +26,20 @@ from cerberus_bedrock_runtime import runtime
 
 NOW = 1_800_000_000.0
 ACCOUNT = "5" * 12
-KEY_ID = "TESTKEY" + "0" * 9
-SECRET = "SECRET-" + "x" * 33
-TOKEN = "TOKEN-" + "t" * 40
+FAKE_A = "TESTKEY" + "0" * 9
+FAKE_B = "SECRET-" + "x" * 33
+FAKE_C = "TOKEN-" + "t" * 40
 REQUEST_ID = "REQ-" + "8" * 20
 CANARY = "CANARY-" + "c" * 12
 PROFILE = "us.stub.model-v1:0"
-SECRETS = (KEY_ID, SECRET, TOKEN)
+FAKES = (FAKE_A, FAKE_B, FAKE_C)
 
 
 class FakeRole:
     """A role session with fixed fake keys and a call counter (no STS)."""
 
     def __init__(self, keys=None):
-        self.keys = keys or runtime._Keys(KEY_ID, SECRET, TOKEN, NOW + 3600)
+        self.keys = keys or runtime._Keys(FAKE_A, FAKE_B, FAKE_C, NOW + 3600)
         self.calls = 0
 
     def credentials(self):
@@ -157,7 +157,7 @@ def all_logs():
 def fake_sts(calls: list, account: str = ACCOUNT, expires: float = NOW + 3600, keys=None):
     """An STS client with fixed XML answers (before-send); counts each action in `calls`."""
     sts = boto3.client(
-        "sts", aws_access_key_id=KEY_ID, aws_secret_access_key=SECRET, region_name="us-east-1"
+        "sts", aws_access_key_id=FAKE_A, aws_secret_access_key=FAKE_B, region_name="us-east-1"
     )
     when = datetime.fromtimestamp(expires, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     ns = 'xmlns="https://sts.amazonaws.com/doc/2011-06-15/"'
@@ -168,8 +168,8 @@ def fake_sts(calls: list, account: str = ACCOUNT, expires: float = NOW + 3600, k
             calls.append("AssumeRole")
             xml = (
                 f"<AssumeRoleResponse {ns}><AssumeRoleResult><Credentials>"
-                f"<AccessKeyId>{KEY_ID}</AccessKeyId><SecretAccessKey>{SECRET}</SecretAccessKey>"
-                f"<SessionToken>{TOKEN}</SessionToken><Expiration>{when}</Expiration>"
+                f"<AccessKeyId>{FAKE_A}</AccessKeyId><SecretAccessKey>{FAKE_B}</SecretAccessKey>"
+                f"<SessionToken>{FAKE_C}</SessionToken><Expiration>{when}</Expiration>"
                 f"</Credentials></AssumeRoleResult><ResponseMetadata><RequestId>{REQUEST_ID}"
                 "</RequestId></ResponseMetadata></AssumeRoleResponse>"
             )
