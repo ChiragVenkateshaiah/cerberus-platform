@@ -35,6 +35,7 @@ export const COMMAND_SPECS: readonly CommandSpec[] = [
   { name: "tabs", summary: "list the open tabs and choose one" },
   { name: "findings", summary: "findings and reviews, recorded status, read only" },
   { name: "policy", summary: "tool limits and what is allowed, read only" },
+  { name: "rules", summary: "house rules file, read only" },
   { name: "import", summary: "read an export file, read only", needsSession: false, blockedWhileRunning: false },
   { name: "templates", summary: "list the prompt templates; a template fills the draft" },
   { name: "theme", summary: "choose the colour theme, dark or light", arg: "<name>" },
