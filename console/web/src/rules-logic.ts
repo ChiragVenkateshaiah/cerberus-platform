@@ -6,7 +6,6 @@ import {
   RULES_OFF_TEXT,
   type RulesView,
   rulesLines,
-  rulesRows,
 } from "console-client-core";
 import type { RulesOutcome } from "./commands";
 import type { ReadShown } from "./read-logic";
@@ -24,7 +23,7 @@ export function rulesReadShown(shown: RulesShown | null): ReadShown | null {
   if (shown.state === "loading") return { state: "loading", text: RULES_LOADING_TEXT };
   if (shown.state === "off") return { state: "failed", text: RULES_OFF_TEXT };
   if (shown.state === "failed") return { state: "failed", text: RULES_FAILED_TEXT };
-  return { state: "ready", lines: rulesLines(shown.view, shown.session), rows: rulesRows(shown.view) };
+  return { state: "ready", lines: rulesLines(shown.view), rows: [] };
 }
 
 /**

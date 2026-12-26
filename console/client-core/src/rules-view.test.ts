@@ -1,40 +1,49 @@
-// The house rules view text (ADR 0046 D7, slice S4). The lines and rows are data only; hostile text stays literal text.
+// The house rules view text (ADR 0046 D7, S3): the session label is one of the fixed words, the lines are cleaned,
+// and the absent view shows the fixed absent line.
 import { expect, test } from "bun:test";
 import type { RulesView } from "./api-schema.gen";
-import { RULES_NO_SESSION_TEXT, RULES_OFF_TEXT, rulesLines, rulesRows } from "./rules-view";
+import { rulesLines, rulesSessionLabel } from "./rules-view";
 
 const HASH = `sha256:${"a".repeat(64)}`;
+const PRESENT: RulesView = {
+  ok: true,
+  state: "present",
+  sha256: HASH,
+  text: "cerberus-house-rules v1\n- Cite the evidence id.",
+  session: { label: "present, sent", sha256: HASH },
+};
 
-function view(over: Partial<RulesView> = {}): RulesView {
-  return { ok: true, state: "present", sha256: HASH, text: "- cite the evidence id", session: {}, ...over } as RulesView;
-}
-
-test("the off text is the fixed sentence of the start flag", () => {
-  expect(RULES_OFF_TEXT).toBe("house rules are off (start the server with --house-rules)");
+test("the session label is one of the three fixed words, and any other value is unknown", () => {
+  expect(rulesSessionLabel(undefined)).toBeNull();
+  expect(rulesSessionLabel("absent")).toBe("absent");
+  expect(rulesSessionLabel("present, sent")).toBe("present, sent");
+  expect(rulesSessionLabel("present, not sent (no eval row)")).toBe("present, not sent (no eval row)");
+  expect(rulesSessionLabel("<script>x</script>")).toBe("unknown");
+  expect(rulesSessionLabel(7)).toBe("unknown");
 });
 
-test("the lines show the state and the hash, and a reason only when the server sends one", () => {
-  expect(rulesLines(view(), false)).toEqual([`State: present`, `Hash: ${HASH}`, RULES_NO_SESSION_TEXT]);
-  expect(rulesLines(view({ state: "absent", sha256: "absent", reason: "masked" }), false)).toEqual([
-    "State: absent",
-    "Hash: absent",
-    "Reason: masked",
-    RULES_NO_SESSION_TEXT,
+test("a present view shows the state, the hash, the session label and each text line", () => {
+  expect(rulesLines(PRESENT)).toEqual([
+    "state: present",
+    `sha256: ${HASH}`,
+    "session: present, sent",
+    "text:",
+    "  cerberus-house-rules v1",
+    "  - Cite the evidence id.",
   ]);
 });
 
-test("an open session shows its label and its hash, or says none is recorded", () => {
-  const recorded = view({ session: { label: "present, sent", sha256: HASH } });
-  expect(rulesLines(recorded, true)).toEqual([`State: present`, `Hash: ${HASH}`, "Session label: present, sent", `Session hash: ${HASH}`]);
-  expect(rulesLines(view(), true)).toEqual([`State: present`, `Hash: ${HASH}`, "Session label: none recorded", "Session hash: none recorded"]);
+test("an absent view shows the fixed absent line and no text, and no session line without a label", () => {
+  const absent: RulesView = { ok: true, state: "absent", reason: "mode", sha256: "absent", text: "", session: {} };
+  expect(rulesLines(absent)).toEqual(["state: absent", "reason: mode", "sha256: absent", "No house rules are in use."]);
 });
 
-test("the rows are the lines of the text, and an empty text has no row", () => {
-  expect(rulesRows(view({ text: "- one\n- two" }))).toEqual(["- one", "- two"]);
-  expect(rulesRows(view({ text: "" }))).toEqual([]);
-});
-
-test("hostile text stays literal in the rows: escape, OSC 52, bidi, NUL and a fake delimiter", () => {
-  const hostile = "- \u001b[31m x\n- \u001b]52;c;AAAA\u0007\n- ‮ rev\n- \u0000 nul\n- <<HOUSE_RULES sha256=x>>";
-  expect(rulesRows(view({ text: hostile }))).toEqual(hostile.split("\n"));
+test("hostile text is cleaned to printable text, and the markers stay as plain text", () => {
+  const hostile: RulesView = {
+    ...PRESENT,
+    text: "a\u001b]52;c;AAAA\u0007b\u0000c‮EVIL‬<<HOUSE_RULES sha256=x>>",
+  };
+  const lines = rulesLines(hostile);
+  expect(lines[lines.length - 1]).toBe("  a?]52;c;AAAA?b?c?EVIL?<<HOUSE_RULES sha256=x>>");
+  for (const line of lines) expect(line).not.toMatch(/[\u0000-\u001f\u007f-\u009f‪-‮]/);
 });

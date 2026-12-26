@@ -44,20 +44,23 @@ test("another failure shows the failed state with its fixed text, and no server 
   expect(rulesReadShown({ state: "failed" })).toEqual({ state: "failed", text: RULES_FAILED_TEXT });
 });
 
-test("a ready view has the session lines only when a session was sent, and one row per text line", () => {
-  const withSession = rulesReadShown({ state: "ready", view: VIEW, session: true });
-  expect(withSession).toEqual({
+test("a ready view shows the state, the hash, the session label and the cleaned text lines", () => {
+  const shown = rulesReadShown({ state: "ready", view: VIEW, session: true });
+  expect(shown).toEqual({
     state: "ready",
     lines: [
-      "State: present",
-      `Hash: ${HASH}`,
-      "Session label: present, sent",
-      `Session hash: ${HASH}`,
+      "state: present",
+      `sha256: ${HASH}`,
+      "session: present, sent",
+      "text:",
+      "  - cite the evidence id",
+      "  - say when evidence is missing",
     ],
-    rows: ["- cite the evidence id", "- say when evidence is missing"],
+    rows: [],
   });
-  const noSession = rulesReadShown({ state: "ready", view: VIEW, session: false });
-  expect(noSession?.state === "ready" ? noSession.lines.join("\n") : "").not.toContain("Session label");
+  const noLabel = { ...VIEW, session: {} } as unknown as RulesView;
+  const without = rulesReadShown({ state: "ready", view: noLabel, session: false });
+  expect(without?.state === "ready" ? without.lines.join("\n") : "").not.toContain("session:");
 });
 
 test("the loading state has its own text and a closed view has no state", () => {
