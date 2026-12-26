@@ -188,6 +188,10 @@ check "version check" make version-check
 check "ops tests" uv run --no-project --python 3.12 \
   --with pytest==9.2.0 python -m pytest -q tools/ops
 
+# The demo video tooling's own tests (stdlib unittest scripts, no venv). Offline.
+check "demo tests" bash -c 'python3 demo/test_masking.py && python3 demo/test_scenes.py'
+check "test wiring" python3 tools/ops/check_test_wiring.py
+
 # E1 report drafts (18.10/18.11): every number needs a (src:) or a [[LIVE:]] mark.
 if [ -f orchestration/check_e1_drafts.py ]; then
   check "e1 drafts" make e1-drafts-check
