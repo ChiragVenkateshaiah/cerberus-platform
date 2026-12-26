@@ -211,7 +211,12 @@ triage-tools-test: ## OFFLINE, no AWS, no boto3: the 18.8 PR B tests (tool SQL a
 # 20.2a: cerberus_core, the stdlib-only gate package (ADR 0039 D5, D6). No AWS, no boto3, no model.
 .PHONY: core-test
 core-test: ## OFFLINE, no AWS, no boto3, no model: the 20.2a tests of agents/cerberus_core (kill switch, ledger, masking, validate, freeze, gate, closure, parity); also run inside make verify
-	PYTHONPATH=agents:console uv run --no-project --python 3.12 --with pytest==9.2.0 python -m pytest -q agents/tests/test_core_killswitch.py agents/tests/test_core_ledger.py agents/tests/test_core_masking.py agents/tests/test_core_validate.py agents/tests/test_core_freeze.py agents/tests/test_core_gate.py agents/tests/test_core_closure.py agents/tests/test_core_parity.py
+	PYTHONPATH=agents:console uv run --no-project --python 3.12 --with pytest==9.2.0 python -m pytest -q agents/tests/test_core_killswitch.py agents/tests/test_core_ledger.py agents/tests/test_core_ledger_reset.py agents/tests/test_core_masking.py agents/tests/test_core_validate.py agents/tests/test_core_freeze.py agents/tests/test_core_gate.py agents/tests/test_core_closure.py agents/tests/test_core_parity.py
+
+.PHONY: console-ledger-reset
+console-ledger-reset: ## OWNER-RUN, OFFLINE, no AWS: reset a deleted or renamed spend ledger with MONTH=<YYYY-MM> REASON=<code> and FROM=<old file> and/or CARRY_USD=<USD>; the month total of FROM carries over and the old file is kept; MONTH must be the current month unless ALLOW_OTHER_MONTH=1; refuses when the ledger exists or there is no seal
+	@test -n "$$MONTH" -a -n "$$REASON" || { echo "console-ledger-reset: set MONTH=<YYYY-MM> REASON=<code> and FROM=<old file> or CARRY_USD=<USD> (or both)"; exit 1; }
+	@set -- --month "$$MONTH" --reason "$$REASON"; test -z "$$FROM" || set -- "$$@" --from "$$FROM"; test -z "$$CARRY_USD" || set -- "$$@" --carry-usd "$$CARRY_USD"; test "$$ALLOW_OTHER_MONTH" != 1 || set -- "$$@" --allow-other-month; PYTHONPATH=agents python3 -m cerberus_core.ledger_reset "$$@"
 
 triage-tools-check: ## OWNER-RUN, READ-ONLY (STS assume-role, Athena): run the 5 triage tools once on RUN_ID=<id> FROM=<YYYY-MM-DDTHH:MMZ> TO=<same> and print only shapes and sizes; needs KELVORA_ATHENA_RESULTS_BUCKET
 	@$(call RTR_RUN_ID_GUARD,triage-tools-check)

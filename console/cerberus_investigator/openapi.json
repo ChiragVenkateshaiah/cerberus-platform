@@ -1115,6 +1115,7 @@
               "cap_day",
               "cap_month",
               "ledger_error",
+              "ledger_missing",
               "internal",
               "none"
             ],
@@ -1537,7 +1538,8 @@
               "cap_turn",
               "cap_day",
               "cap_month",
-              "ledger_error"
+              "ledger_error",
+              "ledger_missing"
             ],
             "title": "Reason",
             "type": "string"

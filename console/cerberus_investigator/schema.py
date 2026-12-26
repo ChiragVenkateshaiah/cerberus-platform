@@ -205,6 +205,7 @@ class RunStep(_Shape):
         "cap_day",
         "cap_month",
         "ledger_error",
+        "ledger_missing",
         "internal",
         "none",
     ] = Field(description="How a model call ended. `none` for a tool call.")
@@ -492,6 +493,7 @@ class TurnFailed(_Event):
         "cap_day",
         "cap_month",
         "ledger_error",
+        "ledger_missing",
     ]
     text: str
 

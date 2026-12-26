@@ -1,7 +1,16 @@
 """The two refusals of cerberus_core. gate.py re-exports them; ledger.py raises CallRefused."""
 
 CALL_REASONS = frozenset(
-    {"ai_off", "eval_running", "cap_session", "cap_turn", "cap_day", "cap_month", "ledger_error"}
+    {
+        "ai_off",
+        "eval_running",
+        "cap_session",
+        "cap_turn",
+        "cap_day",
+        "cap_month",
+        "ledger_error",
+        "ledger_missing",
+    }
 )
 
 

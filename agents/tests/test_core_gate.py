@@ -692,7 +692,7 @@ def test_a_month_cap_inside_the_table_refuses_with_cap_month(tmp_path, home, mon
 
 
 def test_the_reason_names_are_the_plan_names():
-    """Every refusal reason is one of the seven fixed names of plan 20.2."""
+    """Every refusal reason is one of the eight fixed names (plan 20.2, and ledger_missing)."""
     assert set(CALL_REASONS) == {
         "ai_off",
         "eval_running",
@@ -701,6 +701,7 @@ def test_the_reason_names_are_the_plan_names():
         "cap_day",
         "cap_month",
         "ledger_error",
+        "ledger_missing",
     }
     with pytest.raises(ValueError):
         CallRefused("made_up_reason")

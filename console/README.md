@@ -343,7 +343,15 @@ Every model call of the investigator passes the gate in `agents/cerberus_core` (
 
 The eval-lock check takes a non-blocking lock on `ai-spend.jsonl` for an instant. A sweep that starts at exactly that instant stops safely and must be started again.
 
-A settle that the ledger refuses does not stop the turn. The model's answer is returned, and the log gets one line: `settle refused: ledger_error`. The next call refuses with `ledger_error`. The refusal lasts until the server restarts, so repair or rename the ledger first. A new ledger starts with a header; the old file is the audit trail, so keep it.
+A settle that the ledger refuses does not stop the turn. The model's answer is returned, and the log gets one line: `settle refused: ledger_error`. The next call refuses with `ledger_error`. The refusal lasts until the server restarts, so repair the ledger first.
+
+The seal `console-spend.seal` (mode 0600) holds the row count and the hash of the last ledger line. A ledger that is missing while the seal exists refuses every call with `ledger_missing`, and nothing is created. A ledger with fewer rows than the seal, or another last line, refuses with `ledger_error` (a rollback, a cut or an edit). Never delete or rename the ledger. If you must, run `make console-ledger-reset MONTH=<YYYY-MM> REASON=<code> FROM=<old file>` (or `CARRY_USD=<USD>`, or both). The month total carries over. The old file is the audit trail. `MONTH` must be the current UTC month; for another month, add `ALLOW_OTHER_MONTH=1`. A reset in the middle of a month does NOT carry today's day total or the session totals, and the day cap sees the carry only on the 1st. Wiping the whole `~/.cerberus` folder is a reset the code cannot see. Keep the AWS Budgets alert on.
+
+Recovery steps:
+
+- If the seal is bad and the ledger is good, delete the seal: it is rebuilt from the ledger on the next call.
+- If the last line of the ledger is torn (a crash), the ledger refuses: trim the partial line by hand, keeping every complete row.
+- A crash during a seal write can leave a `.console-spend-seal-*.tmp` file in the AI home. It is harmless: delete it.
 
 ## Bedrock adapter (21.11e, offline)
 
