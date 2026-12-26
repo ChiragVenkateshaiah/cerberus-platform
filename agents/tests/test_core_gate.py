@@ -739,12 +739,12 @@ def _priced(tmp_path, home, caps, clock):
     )
 
 
-def test_the_eval_day_line_is_0_60_and_the_console_day_line_is_0_30(tmp_path):
-    """On one day, the eval set takes ten 0.06 calls and refuses the eleventh with cap_day.
+def test_the_eval_day_line_is_2_00_and_the_console_day_line_is_0_30(tmp_path):
+    """On one day, the eval set takes 33 calls of 0.06 and refuses the 34th with cap_day.
 
     The console set takes five calls and refuses the sixth with cap_day.
     """
-    for name, caps, fits in (("eval", ledger.EVAL_CAPS, 10), ("console", ledger.CONSOLE_CAPS, 5)):
+    for name, caps, fits in (("eval", ledger.EVAL_CAPS, 33), ("console", ledger.CONSOLE_CAPS, 5)):
         gated = _priced(tmp_path, tmp_path / name, caps, lambda: DEC_10)
         for n in range(fits):
             gated.complete("", [], [], 0, session=f"{name}{n}", turn=1)

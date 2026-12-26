@@ -1,6 +1,6 @@
 // The public surface of console/client-core (ADR 0040 D3). No UI code lives here.
 export * from "./api-schema.gen";
-export { createApi, MAX_MESSAGE_BYTES, MAX_REPLY_BYTES, MAX_SESSIONS, TOKEN_HEADER } from "./api";
+export { createApi, MAX_MESSAGE_BYTES, MAX_REPLY_BYTES, MAX_RULES_TEXT_BYTES, MAX_SESSIONS, TOKEN_HEADER } from "./api";
 export type { Api, ClientOptions, FetchLike, StreamHandlers } from "./api";
 export { ApiError, ConfigError, ERROR_CODES, InputError, NetworkError, ProtocolError } from "./errors";
 export type { ErrorCode } from "./errors";

@@ -8,7 +8,7 @@ pointer._
 
 ## Current phase
 
-**As of 2026-12-20:** Phase 17 is complete. Phase 18 (engagement E1) is in progress. The build is merged, and the customer root is applied in `ca-central-1` (run id `e1-sealed-001`). The 18.6 steps (upload, load, silver, gold, data quality, reconcile) have run live. On 2026-12-19 ADR 0032 gained an amendment (Accepted): Bedrock calls use `ca-central-1` first, and `us-east-1` only with a recorded reason. The first live triage dev run from `ca-central-1` was refused with `ValidationException: Operation not allowed` (0 calls, $0 settled); its cause is not confirmed. The fraud API k6 test (18.7), the triage dev run and live eval (18.8, 18.9) and the teardown are the owner's open steps. The offline drafts of the four E1 reports (18.10) wait for the live numbers. Phase 19: stage 1 is live; 19.3 waits for the owner's install test. Phase 20: ADR 0036 and the source cards are merged; the employment-agreement check is still pending. **Phase 21 is the active build.** The Solid web client (`console/web`) and the terminal client (`make tui`) are merged and run on the fake model only. The React app was retired in 21.19. 21.17 and 21.18 are built but not ticked: a review pack was delivered on 2026-12-20, and the owner's look at `make app-web` is pending. The parity steps 21.20a (session list, search, title, `--last`) and 21.20b (command palette on Ctrl+K) are merged; 21.20c (#393) and 21.20d (#392) are merged today. ADR 0043 (Proposed) sets the feature scope. The threat model has tests for rows 7, 10, 21 and 27 (#375), the console accepts only the literal 127.0.0.1 (#380), and the security snapshot has a bun-audit row (#381). 44 ADRs exist on main; 0034, 0043 and 0044 are Proposed, the rest are Accepted. Three Opus review passes ran on 2026-12-20 (the console ADR chain, the investigator security design before 21.11e and 21.16, and ADR 0032 with the E1 drafts before the freeze); their findings drive the next lanes, a docs lane, a freeze-hardening lane for `agents/triage` and a pre-21.11e hardening lane. See [Phases.md](Phases.md) for the checklist.
+**As of 2026-12-26:** Phase 21 is the active build. Milestone 1 (the local console demo on the fake model) has all its feature steps merged and was accepted by the owner on 2026-12-26. Its tracker is [docs/plans/2026-12-23-console-milestones.md](docs/plans/2026-12-23-console-milestones.md). Milestone 2 is built offline and merged: the `cerberus_core` gate (20.2), the Bedrock adapter tested against a stubbed client (21.11e), an isolated real-runtime package, eval-window caps ([ADR 0048](docs/adr/0048-console-eval-window-caps.md)), a ledger seal, and house rules (off by default, fake model). No real model call is possible yet: the Bedrock profile id, the Haiku 4.5 prices, a dated money OK and the role PR are missing. Phase 18 (E1) waits on owner steps: the first live triage run from `ca-central-1` was refused (cause not confirmed), and the freeze is blocked by an owner decision. Phase 19 stage 1 is live; 19.3 waits for the owner's install test. Phase 20: ADR 0036, the source cards and 20.2 are merged; no scenario is built. Phase 17 is complete. The terminal and web clients run on the fake model only; 21.17 and 21.18 wait for the owner's look at `make app-web`. Four fix lanes for bugs that testers found are in flight and not merged (see Notes / blockers). There are 46 ADR files on main: 0034 and 0044 are Proposed, the rest Accepted. ADRs 0046 and 0047 are draft PRs. See [Phases.md](Phases.md) for the checklist.
 
 **Phases 1–8 are all ✅ complete.** Phases 1–7 close the original roadmap;
 Phase 8 was added 2026-10-06 (see [Phases.md](Phases.md) for the subtask
@@ -243,91 +243,41 @@ million events per step. $20/month, six weeks from 2026-10-06.
 
 ## Next up
 
-**Numbering:** Phase 9 is now the demo console (inserted 2026-10-15); old
-Phases 9–12 are 10–13. History entries before 2026-10-15 keep the old
-numbers.
+### Resume from the repo (for a new local or cloud session)
 
-Run `git fetch && git switch main && git pull` first; check `gh pr list`.
+Use this block when you have only the repo. It does not need the chat history.
 
-1. **Owner steps at the workstation, in this order.** Use tmux for long runs. Send back counts, errors, ids and prices only: no account ids, no ARNs, no transcripts. Mask 12-digit numbers (`sed -u -E 's/[0-9]{12}/<account>/g'`).
-   1. #390, #391, #392 and #393 are merged. Review the Q1 default for the TUI export file (see Notes / blockers).
-   2. Accept ADR 0043 and ADR 0044 (both Proposed, both on main).
-   3. Look at `make app-web`, then tell the agent "tick 21.17 and 21.18", or say what looks wrong.
-   4. In the root console, check the Service Quotas for Haiku 4.5 in `ca-central-1`. This check is pending.
-   5. Bedrock path (ADR 0032 amendment, 2026-12-19): run `make customer-plan` with `TF_VAR_bedrock_source_region=us-east-1`, the routed Regions `us-east-1`, `us-east-2` and `us-west-2`, `TF_VAR_inference_profile_id` and `TF_VAR_alert_email`. Read the plan: only the two Bedrock statements may change. Then run `make customer-apply` and one smoke call.
-   6. Residency re-run and 18.7: `make rtr-residency` from `main`, then the steps in `docs/engagements/e1-rtr/o3-fraud-api-runbook.md` (`make fraud-package`, apply, `make fraud-k6-warm` and `make fraud-k6-cold`, each with `API_URL` and `CONFIRM=yes`). Skip runbook step h.
-   7. 18.8 and 18.9: run the triage dev run with `LIVE=1`, then the report, then the freeze, which must NOT run yet (see Notes / blockers; the sealed data order is an owner decision) (`agents/triage/FROZEN.json` is still a draft; `freeze_hash` `sha256:da471288797c...`), then the live eval on 30 incidents, then `make customer-destroy` and `make customer-check`.
-   8. Housekeeping: `bun upgrade` (the repo pins 1.5.0); `git pull` in the main checkout (keep its `observability/launch/ledger.jsonl` E1 line); check branch protection for the removed check names `console-app` and `console-app-e2e`.
-2. **Agent work, next first:**
-   - After the owner merges the parity PRs: plan 21.20e, a config file `~/.cerberus/console.json` and two themes (TUI and web), with a fix for the "turns" plural.
-   - 21.20n run view: a server route `GET /api/inv/sessions/{id}/run` that returns aggregates only, then the view.
-   - The web e2e follow-up: a free port and a unique home per run. The e2e uses a fixed port 8792 and a `/tmp` home, so two concurrent local runs clash.
-   - Open rows of the threat model (`docs/security/console-threat-model.md`): each is a small PR.
-   - After the E1 numbers return: fill the 37 `[[LIVE: ...]]` placeholders in the four drafts (`make e1-drafts-check` must print ok), write 18.11 (Well-Architected ADR via `/decision`), then tick 18.x as the evidence allows. The 18.10 placeholders follow E1.
-   - ADR 0044 stage 0 (license and supply-chain review, $0) may run before the E1 report, after that week's E1 owner steps. Stage 1 waits for the E1 live report and a dated money OK.
-   - Before any real model call: the employment-agreement check (owner), 20.2 `cerberus_core` (also the wider masking), an adapter timeout (21.11e), and the role PR (owner applies). Developer mode (21.16) does not wait for the E1 report; its cap is $1 for December, already approved.
-   - Web e2e flake (first item for the next session): find the real cause of the Home and End model-select failure under CPU load; see Notes / blockers.
-   - Gated as before: 19.2, 20.2, 21.11e and 21.11f, and ADR 0034. #236, #237 and #239 stay parked.
-3. **Decisions already taken (do not reopen).** Owner, 2026-12-19 and 2026-12-20: US inference fallback only if Canada is unavailable, and keep building (ADR 0032 amendment). OpenCode-class features are our own code, from ideas only, scoped to the incident investigator later (ADR 0043, Proposed; the @opencode/ui allowance of ADR 0040 D2 is withdrawn, reversible at acceptance). The `generic` scope stays local. No gated function gets a decision record before 21.20a to 21.20k are done. Phase B starts under ADR 0041 D6. ADR 0044 defaults: a $0.50 spike cap with its own dated money OK; the investigator going live is not a trigger. Earlier decisions: model split from 2026-12-13: Haiku writes
-   code and runs git, Sonnet tests and reviews, Opus only plans decisions. Keep Haiku
-   tasks small. SkyWatch publishes Friday 2026-12-18 (owner); the Cerberus console post waits for
-   the new console (its draft needs a rewrite; the 12-18 article still cites `console/app` paths); the review story stays on 2026-12-22.
-   Amazon Ergo is a second
-   pre-registered model row, with a $3 AI ceiling for 2026-12 only (ADR 0032
-   amendment 2). ADR 0035 (console v2) is Accepted with its money rule: the chat
-   spends $0 until stage 2 is enabled, and enabling it in a month where the caps
-   sum passes $20 needs a dated owner OK. The MCP packaging for Claude Desktop and
-   Claude Code is read-only, owner-only and comes after E1-Core. A Slack path (SNS
-   alerts, then a read-only bot with its own ADR) comes after that. No always-on
-   live demo server (keep the standing edge; Grafana only per demo). Claude Haiku
-   4.5 is the primary model, through a `us.` inference profile, not `global.`. The
-   Greenlight spike is queued after E1-Core. The name E2 is reserved for the
-   second-account engagement. No more Root console calls except the E1 policy paste.
-4. **Parked (ADR 0031):** 9.6, 9.7, 11.2b onward, 12, 13, 15 (15.3 is replaced by
-   19.1), 16.3 and 16.4. ADR 0034 (Proposed) would return 11.2b to 11.2d and a new
-   11.2f after E1-Core is published; do not start any of it before ADR 0034 is
-   Accepted. Parked PRs still open: #236 (API Gateway), #237 (lineage L1) and #239
-   (lineage L2a, stacked on #237).
-5. **Owner housekeeping, carried over:** run `git fetch && git switch main && git pull` in the main checkout before the context clear and `/start-day`; use tmux for long runs. Point `TMPDIR` and
-   `CLAUDE_CODE_TMPDIR` at disk (the 3.6 GB tmpfs `/tmp` filled on 2026-12-07). Remove
-   the merged lane worktrees (`git worktree list`).
+1. Run `git fetch`. Then run `git switch main` and `git pull`, or add a worktree from `origin/main`.
+2. Run `gh pr list --state open`. Then run `gh pr list --state merged --search "merged:>=2026-12-26"`. Anything under "Mid-flight" below is not on `main` yet.
+3. Read [the console milestone tracker](docs/plans/2026-12-23-console-milestones.md). Then read this file's "Next up" and "Notes / blockers".
+4. Plans and runbooks: [the Milestone 2 build plans](docs/plans/2026-12-24-milestone-2-build-plans.md); [the first live call runbook](docs/guides/first-live-call.md) (PR #498 updates it); [ADR 0048](docs/adr/0048-console-eval-window-caps.md) (on `main`). ADR 0046 (`docs/adr/0046-console-house-rules-file.md`, PR #488) and ADR 0047 (`docs/adr/0047-console-long-drafts-editor-deferred.md`, PR #490) are drafts and not on `main`.
+5. Checks, from the repo root: `make verify < /dev/null` (about 6 minutes alone; keep stdin closed), `make core-test`, `make console-bun-check`, `make threat-model-check`, `make eval-inv`.
+6. Rule: no agent runs an AWS call, `terraform apply`, `make exercise`, a `--send` or a Cognito admin call. The owner runs those steps.
 
-**Open from the 2026-10-15 review (Phase 8 follow-ups)** (listed in 8.10's
-"What was not isolated"): bytes written are not measured; Athena computed
-vs posted ($0.61 vs $0.574, TB vs TiB unverified); ~1,706 s of apply,
-waits and destroy not attributed; EKS cluster-hours read low (17–29%
-below observed up time; 1M day 0.489 h vs 0.69 h up). SLO 4 is closed
-(#105).
+### Next steps, in order
 
-**Later:** 10.2 spikes (OTel remote-write exporter and SigV4,
-console-transport lineage, AMP rule billing, the AMP `topk`/`group_left`
-ruler check and the `query`-template check); Phase 8 follow-ups
-(incremental silver data-quality checks, per-check bytes, the slow
-generator; dynamic allocation sized to the input, since 16 executors
-gave 1M almost no speed-up); the cheaper milestone audit and the value checksum (plan.md,
-Planned later work); `use_lockfile` (needs a `.tflock` grant for the CI
-plan role and `init -reconfigure`); `BatchGetQueryExecution` is not in
-`cerberus-admin`'s policy.
+1. **Fix lanes.** Each lane commits to its own branch; a Sonnet reviewer reads the money and security paths before merge. Run `gh pr list --state open` for the current set: F-CORE (money core and the $2.00 eval day cap), F-GATE (real-model path guards), the `getRules` client call, the Milestone 1 acceptance record. F-EXP is merged. F-SRV (server hunt fixes), F-TUI (terminal flood batching; BUG-8, BUG-11 huge events and BUG-12 stay open) and the owner intake kit (`docs/guides/owner-p0.md`, `tools/ops/`) still need a PR. A fix PR turns the tester's expected-failure tests green; never weaken a test.
+2. **Tester T2 (server fuzz) is done.** Its fixes are in F-SRV. T2 BUG-7 and BUG-8 (masking idempotence) keep their expected-failure markers until F-CORE merges; then remove the markers.
+3. **Eval-window follow-up (owner decision 2026-12-26: one-day eval, day cap $2.00).** The F-CORE PR carries the constant and the ADR 0048 and plan amendments. Still to do after it merges: update [the first live call runbook](docs/guides/first-live-call.md) from the three-day eval to the one-day eval, and its start date (by 2026-12-30). If the first eval stops with `cap_session` (the $0.10 session cap cuts a long case), the owner raises it by a new dated decision.
+4. **Owner decisions of 2026-12-26 (done).** ADR 0046 and ADR 0047 are Accepted (#488, #490 merged). The `api.ts` `getRules` edit is approved and built in its own PR. Milestone 1 is accepted; the tracker records it. #464 (release 0.1.0 "Acheron", draft) stays a draft until the owner sets the real release date and tags; refresh its changelog first. The WIP push tooling (#500), the runbook update (#498) and the demo pipeline source (#499) are merged.
+5. **Owner blockers.** These are the only things between us and the first live call. `docs/guides/owner-p0.md` (owner intake kit) turns each into one validated command:
+   - the Bedrock profile id and the routed Regions;
+   - the Haiku 4.5 prices with the price-page date (committed by a PR);
+   - a dated money OK. The December exception ends 2026-12-31. One eval needs one UTC day, and it must start by 2026-12-30;
+   - the role PR: an agent drafts it when the facts arrive, and the owner applies it (first clear the failing CI apply of `dev-standing`);
+   - the seal hash-chain design decision (BUG-2 from tester T1; two strict expected-failure tests wait for it).
+6. **E1 (Phase 18), owner steps, unchanged.** The residency re-run and 18.7: `make rtr-residency` from `main`, then `docs/engagements/e1-rtr/o3-fraud-api-runbook.md`. The freeze stays blocked until the owner chooses (see Notes). 18.8 and 18.9: the dev run with `LIVE=1`, then the live eval on 30 incidents, then `make customer-destroy` and `make customer-check`. An agent does not run these.
+7. **Console parity left (21.20).** 21.20l prompt modes (gated: an eval per mode). 21.20m S3 and S4 views (the `getRules` client call is built; the views are next). 21.20t slice B, the external editor (deferred; gated by its own decision record and a Sonnet security review). 21.16 developer mode waits for the role PR and a dated money OK. 21.11f waits for the money OK.
+8. **Milestone 1 close-out (owner).** Accepted 2026-12-26. Left in the tracker: the owner's own demo rehearsal and recording, and the release date and tag for 0.1.0.
+9. **Ticks waiting for the owner.** 21.17 and 21.18 (the look at `make app-web`); 21.21 S3 (release PR #464).
+10. **Web e2e model-select flake (Notes).** PR #427 is a workaround; the cause is not proven.
+11. **Owner housekeeping.** Run `bun upgrade` (the repo pins Bun 1.5.0). Run `git pull` in the main checkout, and keep its `observability/launch/ledger.jsonl` E1 line. Check branch protection for the removed check names `console-app` and `console-app-e2e`. Remove merged lane worktrees (`git worktree list`). Point `TMPDIR` and `CLAUDE_CODE_TMPDIR` at disk.
 
-**Owner decision, closed 2026-12-09:** the ingestion Lambda had `RETIRE_ON_OR_AFTER=2026-10-30`
-and had retired itself. The owner chose to bump it. #289 set `retire_on_or_after` to
-2027-01-31 (the date is the agent's default, changeable in a later PR), and CI applied it.
-docs/slo.md and `observability/showcase/slo.json` follow. Bronze freshness moves again
-until that date.
+### Parked and carried over (not blocking)
 
-**Carried-over, not blocking (see Notes / blockers):**
-
-- **`build_and_push` CI landmine:** still deferred. ADR 0019's "ready
-  alternative" step 5 (Spark script as an `aws_s3_object`) would remove
-  the local rebuild for script changes, and can be done on its own.
-- **Faker Lambda-layer hash churn:** still cosmetic, still present (CI
-  applies replace the layer even when a local plan doesn't show it).
-- **Lineage on hand-started exercises:** closed since 2026-10-07 by
-  design (7.5); owned by Phase 10 (plan.md, Phases.md 10.1).
-- **Follow-ups recorded in ADR 0016, not adopted:** private EKS endpoint
-  access (ADR 0019 keeps it possible), and a Pushgateway.
-- **Stale Spark labels on pod-IP reuse** (Grafana driver panels), and
-  `RunServingQuery`'s ~55 s polling floor (SLO 3, worth ~$0.006 a run).
+- **Parked (ADR 0031):** 9.6, 9.7, 11.2b onward, 12, 13, 15 (15.3 is replaced by 19.1), 16.3 and 16.4. ADR 0034 (Proposed) would return 11.2b to 11.2d and a new 11.2f after E1-Core; do not start it before it is Accepted. Parked PRs still open: #236 (API Gateway), #237 (lineage L1) and #239 (lineage L2a, stacked on #237).
+- **Carried over:** the `build_and_push` CI landmine (ADR 0019 step 5 would remove the local rebuild); the Faker Lambda-layer hash churn (cosmetic); lineage on hand-started exercises (closed by design, owned by Phase 10); the ADR 0016 follow-ups (private EKS endpoint access, a Pushgateway); stale Spark labels on pod-IP reuse, and `RunServingQuery`'s ~55 s polling floor; the Phase 10 spikes (OpenTelemetry remote-write, console-transport lineage, AMP rule billing); the Phase 8 follow-ups (per-check bytes, the slow generator, dynamic allocation sized to the input); `use_lockfile` (needs a `.tflock` grant); `BatchGetQueryExecution` is not in `cerberus-admin`'s policy.
+- **Owner decision closed 2026-12-09:** the ingestion Lambda's `RETIRE_ON_OR_AFTER` was bumped to 2027-01-31 by #289, and CI applied it.
 
 ## Session history
 
@@ -3973,7 +3923,25 @@ AWS change was applied: #292 is merged and not applied._
 
 ## Notes / blockers
 
-- **Web e2e flake NOT fixed (2026-12-20).** The test keyboard > model select > Home and End (first and last model) failed again in CI on PR #396 (a Python-only PR), after PR #388 added the optionHasFocus wait. Same symptom as before: the first option is highlighted when the last is expected. The cause named in #388 was only partly proven. First item for the next session: find the real cause with a repeat run under CPU load (repeat-each alone did not reproduce it locally), check whether the list or Kobalte re-focuses the first option after End, and consider a readiness wait on the highlighted option itself. Also pending: PR #396 rerun of the failed job (attempt 2).
+- **Mid-flight, 2026-12-26 (not merged; not in README).** Four fix lanes run after tester lanes T1 to T4 found bugs. Each lane is a worktree, not on `main`:
+  - F-CORE: ledger bugs (float overflow, torn append); masking fixed point; the eval day cap raised from $0.60 to $2.00 (owner decision 2026-12-26, "One-day eval: day cap $2.00"). ADR 0048 and the runbook need the matching update.
+  - F-GATE: per-call money-OK window and eval-lock checks; the `AWS_BEARER_TOKEN_BEDROCK` identity bypass; a FIFO hang on the eval lock; redactor and classifier fixes.
+  - F-TUI: terminal client hang on a stream flood; paste timeout; an embedded paste-end marker.
+  - F-EXP: export and import round-trip bugs.
+  - Tester lane T2 (server API fuzz) is still running. Tester findings are expected-failure tests in the lanes' worktrees, not in the repo.
+  - BUG-2 from tester T1 (the seal hash-chain design) needs an owner decision before its fix.
+- **Working rules (for any new session, 2026-12-26).**
+  - Never merge without the owner's word, except the standing word of 2026-12-26 ("Merge them all and continue the development"). Under that word, merge green PRs in dependency order. Hold the ADR records (#488, #490), #464, the role PR, and anything an auto-mode check blocked.
+  - Never turn git hooks off.
+  - Reviewers read a `git archive` snapshot or a lane worktree, never the shared checkout.
+  - An isolated lane starts from `main`. A stacked lane runs `git checkout --detach origin/<branch>` itself.
+  - A resumed lane (SendMessage) runs in the shared tree.
+  - No real network or AWS call in any lane or review. Block sockets in probes.
+  - Run Python tests with `PYTHONDONTWRITEBYTECODE=1` and clear `__pycache__` before a mutation run (stale bytecode faked a failure on 2026-12-26).
+  - Start `make verify` with stdin closed (`< /dev/null`), or the launch tests wait 150 s each.
+  - Limits are doubled until 2027-01-04: up to about 5 lanes may run at once. After that, 2 to 3.
+
+- **Web e2e flake NOT fixed (2026-12-20).** The test keyboard > model select > Home and End (first and last model) failed again in CI on PR #396 (a Python-only PR), after PR #388 added the optionHasFocus wait. Same symptom as before: the first option is highlighted when the last is expected. The cause named in #388 was only partly proven. PR #427 (2026-12-21) presses Home and End until the list takes the key; the cause is still not proven. First item for the next session: find the real cause with a repeat run under CPU load (repeat-each alone did not reproduce it locally), check whether the list or Kobalte re-focuses the first option after End, and consider a readiness wait on the highlighted option itself. Also pending: PR #396 rerun of the failed job (attempt 2).
 - **E1 freeze blocked (2026-12-20, owner decision pending).** The Opus pass found that the sealed data `e1-sealed-001` was generated before the prompt freeze. That breaks the order of ADR 0032 Decision 3. Owner options: freeze, then regenerate the sealed data; or amend Decision 3 and disclose the order. Do not run the freeze until the owner chooses.
 - **Usage limit (2026-12-20).** The usage limit was hit during the lanes; the lanes were resumed after the reset.
 - **Merged 2026-12-20:** #393 21.20c local masked `/export` and `/retry`; #390 (launch signal tests race fix), #391 (ADR 0044 agent runtime, Proposed: no framework now, Strands Agents SDK first when triggered, a spike after the E1 report) and #392 (21.20d collapsible tool blocks). Older open PRs, not for this step: #367 and #364 (Dependabot group bumps), #239, #237 and #236 (parked lineage and API Gateway work).
@@ -3982,7 +3950,7 @@ AWS change was applied: #292 is merged and not applied._
 - **E1 dev set:** `e1-dev-001` is loaded. Its pipeline passed (dbt PASS=14; data quality 12 checks, 0 failed). The five triage tools passed live on Athena.
 - **Findings (2026-12-20):**
   - The five launch signal tests failed under load: a race in the stub (the trap was set after the marker). #390 fixes it.
-  - The web e2e shares a fixed port (8792) and a `/tmp` home, so two concurrent local runs clash. Follow-up: a free port and a unique home per run.
+  - The web e2e shares a fixed port (8792) and a `/tmp` home, so two concurrent local runs clash. Done in #399 (2026-12-20): a free port and a unique home per run.
   - `test_rtr_tools.py` run together with the `triage_*` tests fails 41 tests on clean `main`. This order dependence is pre-existing.
   - `make verify` takes about 6 minutes when run alone. It holds a lock now (#383).
   - CI has no launch-tests job.
@@ -4473,9 +4441,24 @@ AWS change was applied: #292 is merged and not applied._
   - Console parity (21.20): ADR 0043 (Proposed) sets the scope and the clean-room rule (#382); the parity plan and its gap table (#376), with 21.20n added (#386); the session list, search, title and `--last` (21.20a, #385); the command palette on Ctrl+K and a shared command registry (21.20b, #387).
   - Also merged in the same window: `make customer-env` exports the bucket names and the API URL as export lines (#369), and the 2026-12-19 end-of-day record (#368).
 - **Decisions (owner, 2026-12-19 and 2026-12-20):** see Next up, item 3. The main points are the Canada-first Bedrock rule with a US fallback, our own code for the OpenCode-class features (ideas only), and no decision record for a gated function before 21.20a to 21.20k are done.
-- **Phases.md:** 21.20 is added as an open step with its sub-steps. 21.20a, 21.20b, 21.20c and 21.20d are done (21.20c in #393, 21.20d in #392, both merged today), and 21.20n-b is done (#389); 21.20e to 21.20n are planned. Nothing else changed status. 21.17 and 21.18 stay unticked; their review pack was delivered on 2026-12-20.
+- **Phases.md:** 21.20 is added as an open step with its sub-steps. 21.20a, 21.20b, 21.20c and 21.20d are done (21.20c in #393, 21.20d in #392, both merged on 2026-12-20), and 21.20n-b is done (#389); 21.20e to 21.20n are planned. Nothing else changed status. 21.17 and 21.18 stay unticked; their review pack was delivered on 2026-12-20.
 - **Live run (owner side):** the first triage dev run from `ca-central-1` was refused. The refusal and the open questions are in Notes / blockers.
 - **Left open:** see Next up and Notes / blockers.
+
+### 2026-12-26
+
+- **Milestone 1 feature steps are complete on `main`; the owner's acceptance is pending.** Added the run-from-zero guide (#462), the demo script and recording plan (#463; not rehearsed or recorded), the Milestone 1 verification run and three bug fixes (#466, #467), a README wording check (#465), and the milestone tracker (#455, #482, #487). ADR 0043 was accepted by the owner on 2026-12-23 (#442).
+- **Versioning (21.21):** the core (#458), the version in the terminal and run client and in the OpenAPI file (#460), the web footer (#461), and a 0.1.0 changelog draft (#459). The release PR #464 stays a draft.
+- **Console features since 2026-12-22:** session import in the terminal and the web (#457, #481, polish #484); the `/policy` view (#452, #453); the leader key in the terminal and the web (#454, #485); the B5 failed-tool demo (#483); the frontend sweep (#480, #481). The web JS budget is 94 KB by owner decision (93 KB on 2026-12-25; 94 KB on 2026-12-26).
+- **Milestone 2 offline, merged:** the model gate test (#469), the offline eval and injection harness (#470), the build plans (#471), the employment-agreement check recorded as done on 2026-12-25 (#472), `cerberus_core` (20.2a #473, wiring 20.2b #474), prompt v2 (#477), the Bedrock adapter tested against a stubbed client (21.11e, #479), the real-runtime groundwork with committed prices and profile id as `null` and ledger field `source_region` (#486), and the real Bedrock runtime package with `boto3` kept outside the investigator (#489). No real call is possible.
+- **Safety in the merged code:** the spend-ledger seal (#495): a missing or rolled-back ledger refuses with `ledger_missing` and does not reopen the month cap; the owner runs the reset. The eval route has its own caps (#497, ADR 0048; the day cap is changing, see Next up). The kill switch lives in core, and the masking is wider.
+- **Investigator features, fake model only:** house rules off by default, with the loader and session binding (#492) and the read-only `GET /api/inv/rules` route (#493). The multi-line composer with Alt+Enter (#491). `/draft <name>` (#494). The owner runbook for the first live call (#496; updated by #498, open).
+- **Dependency bumps merged:** #475, #476, #478.
+- **Owner decisions (2026-12-25 and 2026-12-26):** option A for the deleted-ledger month close (the seal); `/draft` and the multi-line composer instead of an external editor (ADR 0047; the editor is deferred); the house rules file built on the fake model with one PROMPT line (ADR 0046); the eval-window caps (ADR 0048): an eval month cap of $2.00 for December only, then a one-day eval with a $2.00 day cap; the JS budget at 94 KB; the prices and the profile id committed in the repo (ADR 0039 D5), with the owner file only lowering limits.
+- **Tester hunts and fixes (2026-12-26):** four tester lanes (core money, server API, real-model path, terminal and client-core) wrote expected-failure tests; fix lanes turn them green. Merged: the export and import fixes (#502). Merged earlier: ADR 0046 (#488) and ADR 0047 (#490) after the owner's acceptance; the WIP push tooling (#500: `tools/ops/wip_push.sh` scans a diff and pushes `wip/<name>`), the runbook update (#498) and the demo pipeline source (#499). Open when written: the money core fixes and the $2.00 one-day eval cap (#501), the real-model path guards (#503), the client `getRules` call (#504, the owner-approved `api.ts` edit) and the Milestone 1 acceptance record (#505).
+- **Cloud pilot (2026-12-26):** a one-time read-only cloud agent ran the repo checks in the default cloud environment: 4 cores, 16 GB, uv, bun, tmux and ffmpeg present, PyPI and npm reachable, `gh` not logged in; `make verify` took about 4 minutes. Its traceability check failed in the cloud clone only; the cause is not found. Recurring cloud jobs wait for the owner's list.
+- **Open:** #464 (release 0.1.0 "Acheron", draft; waits for the owner's date and tag). Lanes F-SRV, F-TUI and the owner intake kit (`docs/guides/owner-p0.md`) are built and wait for their PRs; see Next up.
+- **Left open:** see Next up. The E1 freeze, the first live run and the seal hash-chain design are owner decisions. ADR 0046, ADR 0047 and Milestone 1 were accepted on 2026-12-26.
 
 ---
 

@@ -17,7 +17,7 @@ The first live eval of a model is 20 scripted sessions (ADR 0039 D7). Do the con
 
 ## Options
 
-- **A. An eval window with its own caps (chosen).** The eval route gets a day cap of $0.60 and a December month cap of $2.00. Console use keeps its caps. One ledger.
+- **A. An eval window with its own caps (chosen).** The eval route gets a day cap of $2.00 and a December month cap of $2.00. Console use keeps its caps. One ledger.
 - **B. Daily chunks.** Keep the caps and make the eval tool resume across days. The December month cap still cannot cover the run, so it needs January and a new money OK.
 - **C. Decide later.** No eval can run.
 
@@ -33,8 +33,8 @@ The first live eval of a model is 20 scripted sessions (ADR 0039 D7). Do the con
 
 ## Real numbers
 
-- Day sums count both routes. December cannot pass $2.00 in total, and the settle overshoot makes the real maximum about $2.02 (U on prices).
-- Twenty sessions at $1.40 to $2.00 need at least three UTC days at $0.60 a day. The run must start by 2026-12-29 to finish inside the December exception, or the owner gives a new dated OK.
+- Day sums count both routes. A day and December each cannot pass $2.00 in total. The day cap no longer limits an eval day below the month cap, so the real maximum is the month cap plus about $0.02 of settle overshoot (U on prices).
+- Twenty sessions at $1.40 to $2.00 fit one UTC day at a $2.00 day cap. The eval tool runs in one pass and cannot resume across days, so the run needs one UTC day. It must start by 2026-12-30 to finish inside the December exception, or the owner gives a new dated OK. Owner answer 2026-12-26: "One-day eval: day cap $2.00".
 - At the assumed prices a worst-case call is about $0.0188 and about 14 typical settled calls fit under the $0.10 session cap (U).
 
 ## Not decided here

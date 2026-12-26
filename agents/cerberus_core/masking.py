@@ -146,8 +146,21 @@ def _step_two(text: str) -> str:
     return _VENDOR.sub("<TOKEN>", out)
 
 
+MASK_PASSES = 3  # a placeholder can make a new word boundary: a later pass may match again
+
+
 def mask(text: str) -> str:
-    """The text with secrets, identifiers and personal data replaced by placeholders."""
+    """The text with secrets, identifiers and personal data replaced by placeholders.
+
+    The two steps repeat until the text does not change, at most MASK_PASSES times, so one call
+    returns a fixed point: mask(mask(x)) == mask(x).
+    """
     if not isinstance(text, str):
         text = str(text)
-    return _step_two(_step_one(text))
+    out = text
+    for _ in range(MASK_PASSES):
+        nxt = _step_two(_step_one(out))
+        if nxt == out:
+            break
+        out = nxt
+    return out
