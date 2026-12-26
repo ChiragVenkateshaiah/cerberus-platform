@@ -92,8 +92,51 @@ Nothing yet.
 - Demo script (10 minutes, with a 5-minute cut) and the recording plan, for the Milestone 1 demo (#463).
 - Milestone 1 verification run: the features marked not verified were driven for real, with screenshots and terminal captures (#466).
 - README wording check: stale claims fixed, and the one local record (the owner decision marks) stated (#465).
+- Owner runbook for the first live call, updated for the eval caps, the ledger seal, the house rules, `/draft` and the lazy credential chain (#496, #498). These are docs only.
+- Demo video pipeline: one scenes file drives the narration, subtitles and actions. No video, audio or voice model is in the repo (#499).
+
+**Fake model only (this release)**
+
+- The console still answers with the scripted fake model. No real model answer is shown, and the console makes no AWS call.
+
+**House rules file (ADR 0046, accepted 2026-12-26)**
+
+- Optional house rules file for the console. It is off by default and turned on with `--house-rules` (#492, #493).
+- The file is guidance only. It is bound by hash to the session, and it is used with the fake model only.
+- The read-only route `GET /api/inv/rules` returns the rules. The client core can call it (#504). No house rules view is built yet.
+
+**Long drafts: multi-line composer and `/draft` (ADR 0047, accepted 2026-12-26)**
+
+- Terminal client: a paste keeps its line breaks, and Alt+Enter adds a new line (#491).
+- `/draft <name>` loads a file that the owner wrote into the draft (#494).
+- The external editor stays deferred.
+
+**Spend ledger seal and reset (#495)**
+
+- A missing or rolled-back spend ledger no longer reopens the month cap. The refusal is named `ledger_missing`.
+- The owner runs the reset.
+
+**Eval-window caps (ADR 0048, accepted 2026-12-26)**
+
+- The caps apply to the eval route only. The eval is one day long.
+- The day cap is $2.00. The December month cap is $2.00. The session cap and the turn cap do not change.
+- The ledger is hardened, and a first-start race in the ledger seal is fixed (#497, #501).
+
+**Real model runtime, built offline (#489)**
+
+- A Bedrock runtime package, tested with a stub. It is converse only, with one attempt and an assume-role helper.
+- The runtime is not used yet. No model is called.
+
+**Development tools (#500)**
+
+- Work-in-progress branch push script, with a secret scan (`tools/ops/wip_push.sh`).
+- A development handoff guide, so a new session can resume from the repository (`docs/guides/dev-handoff.md`).
 
 ### Changed
+
+**Dependencies**
+
+- Dependency update groups for bun, pip and GitHub Actions (#475, #476, #478).
 
 **Web client**
 
@@ -116,6 +159,13 @@ Nothing yet.
 - ADR 0044 proposed: our own agent loop now, a Bedrock-native framework (AWS model service) later (#391).
 
 ### Fixed
+
+**Test hunts and their fixes (found before the release)**
+
+- Money core fixes from the first hunt, with the one-day eval cap (#501).
+- Real-model path guards from the third hunt: the per-call money window, the eval lock, the bearer refusal and the hangs (#503).
+- Export and import round-trip fixes from the fourth hunt (#502).
+- Terminal client: stream events are batched per tick, and signal exit codes are fixed (#507).
 
 **Frontend**
 
