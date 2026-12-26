@@ -35,6 +35,7 @@ SERVER_PID=""
 cleanup() {
   tmux kill-session -t "$SESSION" 2>/dev/null
   if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null; wait "$SERVER_PID" 2>/dev/null; fi
+  [ -n "${KEEP_WORK:-}" ] || rm -rf "$WORK"
 }
 trap cleanup EXIT
 

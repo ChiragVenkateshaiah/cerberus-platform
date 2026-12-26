@@ -12,7 +12,7 @@ SESSION="ftui-sig-$SIG-$$"
 mkdir -p "$WORK/home/.cerberus"; chmod 700 "$WORK/home/.cerberus"
 PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')"
 SERVER_PID=""
-cleanup() { tmux kill-session -t "$SESSION" 2>/dev/null; [ -n "$SERVER_PID" ] && { kill "$SERVER_PID" 2>/dev/null; wait "$SERVER_PID" 2>/dev/null; }; }
+cleanup() { tmux kill-session -t "$SESSION" 2>/dev/null; [ -n "$SERVER_PID" ] && { kill "$SERVER_PID" 2>/dev/null; wait "$SERVER_PID" 2>/dev/null; }; [ -n "${KEEP_WORK:-}" ] || rm -rf "$WORK"; }
 trap cleanup EXIT
 ( cd "$REPO/console/web" && HOME="$WORK/home" PYTHONDONTWRITEBYTECODE=1 exec "$APP_PYTHON" e2e/serve.py "$PORT" --investigator ) >"$WORK/server.log" 2>&1 &
 SERVER_PID=$!
