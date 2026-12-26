@@ -211,7 +211,12 @@ triage-tools-test: ## OFFLINE, no AWS, no boto3: the 18.8 PR B tests (tool SQL a
 # 20.2a: cerberus_core, the stdlib-only gate package (ADR 0039 D5, D6). No AWS, no boto3, no model.
 .PHONY: core-test
 core-test: ## OFFLINE, no AWS, no boto3, no model: the 20.2a tests of agents/cerberus_core (kill switch, ledger, masking, validate, freeze, gate, closure, parity); also run inside make verify
-	PYTHONPATH=agents:console uv run --no-project --python 3.12 --with pytest==9.2.0 python -m pytest -q agents/tests/test_core_killswitch.py agents/tests/test_core_ledger.py agents/tests/test_core_masking.py agents/tests/test_core_validate.py agents/tests/test_core_freeze.py agents/tests/test_core_gate.py agents/tests/test_core_closure.py agents/tests/test_core_parity.py
+	PYTHONPATH=agents:console uv run --no-project --python 3.12 --with pytest==9.2.0 python -m pytest -q agents/tests/test_core_killswitch.py agents/tests/test_core_ledger.py agents/tests/test_core_ledger_reset.py agents/tests/test_core_masking.py agents/tests/test_core_validate.py agents/tests/test_core_freeze.py agents/tests/test_core_gate.py agents/tests/test_core_closure.py agents/tests/test_core_parity.py
+
+.PHONY: console-ledger-reset
+console-ledger-reset: ## OWNER-RUN, OFFLINE, no AWS: reset a deleted or renamed spend ledger with MONTH=<YYYY-MM> REASON=<code> and FROM=<old file> and/or CARRY_USD=<USD>; the month total of FROM carries over and the old file is kept; MONTH must be the current month unless ALLOW_OTHER_MONTH=1; refuses when the ledger exists or there is no seal
+	@test -n "$$MONTH" -a -n "$$REASON" || { echo "console-ledger-reset: set MONTH=<YYYY-MM> REASON=<code> and FROM=<old file> or CARRY_USD=<USD> (or both)"; exit 1; }
+	@set -- --month "$$MONTH" --reason "$$REASON"; test -z "$$FROM" || set -- "$$@" --from "$$FROM"; test -z "$$CARRY_USD" || set -- "$$@" --carry-usd "$$CARRY_USD"; test "$$ALLOW_OTHER_MONTH" != 1 || set -- "$$@" --allow-other-month; PYTHONPATH=agents python3 -m cerberus_core.ledger_reset "$$@"
 
 triage-tools-check: ## OWNER-RUN, READ-ONLY (STS assume-role, Athena): run the 5 triage tools once on RUN_ID=<id> FROM=<YYYY-MM-DDTHH:MMZ> TO=<same> and print only shapes and sizes; needs KELVORA_ATHENA_RESULTS_BUCKET
 	@$(call RTR_RUN_ID_GUARD,triage-tools-check)
@@ -367,7 +372,7 @@ inv-token: ## OFFLINE: print the investigator token of the last app-investigator
 app-server-test: ## OFFLINE: the Python server tests (headers, Host, Origin, ids, bind, hostile corpus, freeze closure) with the hash-pinned test deps
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app-test.txt
-	cd console && CERBERUS_REQUIRE_APP=1 ../$(APP_VENV)/bin/python -m pytest -q tests/test_app_server.py tests/test_app_live.py tests/test_app_closure.py tests/test_investigator.py tests/test_hostile_fixture.py tests/test_decisions.py tests/test_policy.py tests/test_openapi_release.py tests/test_model_gate.py tests/test_core_wiring.py tests/test_bedrock_adapter.py tests/test_live_path.py tests/test_eval_inv.py tests/test_house_rules_app.py
+	cd console && CERBERUS_REQUIRE_APP=1 ../$(APP_VENV)/bin/python -m pytest -q tests/test_app_server.py tests/test_app_live.py tests/test_app_closure.py tests/test_investigator.py tests/test_hostile_fixture.py tests/test_decisions.py tests/test_policy.py tests/test_openapi_release.py tests/test_model_gate.py tests/test_core_wiring.py tests/test_bedrock_adapter.py tests/test_live_path.py tests/test_eval_inv.py tests/test_house_rules_app.py tests/test_house_rules_route.py
 
 # 21.11e prework (ADR 0039 D7): the offline eval and injection harness on the fake model, $0. It is not part of the server.
 eval-inv: ## OFFLINE, fake model, $0: run the 20 scripted sessions and the injection suite on FakeAdapter (console/eval_inv); refuses when the pass rules differ from rules.sha256

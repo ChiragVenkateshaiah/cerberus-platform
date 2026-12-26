@@ -205,6 +205,7 @@ class RunStep(_Shape):
         "cap_day",
         "cap_month",
         "ledger_error",
+        "ledger_missing",
         "internal",
         "none",
     ] = Field(description="How a model call ended. `none` for a tool call.")
@@ -373,6 +374,52 @@ class PolicyView(_Shape):
     )
 
 
+RULES_TEXT_CHARS = 2048  # the house rules file: at most 2,048 bytes, printable ASCII (ADR 0046 D2)
+RULES_HASH_PATTERN = r"^(absent|sha256:[0-9a-f]{64})$"
+
+
+class RulesSession(_Shape):
+    """The hash and label of the session asked about (ADR 0046 D7). A key is absent when it is not
+    known: no session asked, no house rules record, or no turn yet for the label."""
+
+    sha256: str | None = Field(
+        default=None, pattern=RULES_HASH_PATTERN, description="The session's recorded hash."
+    )
+    label: Literal["absent", "present, sent", "present, not sent (no eval row)"] | None = Field(
+        default=None, description="The label of the session's last turn. Absent when not known."
+    )
+
+
+class RulesView(_Shape):
+    """The house rules file as read now (ADR 0046 D7). Read only; the text is masked, ASCII, and
+    present only when `state` is `present`. A refusal gives `absent` and a fixed `reason`."""
+
+    ok: Literal[True]
+    state: Literal["absent", "present"]
+    reason: (
+        Literal[
+            "link",
+            "owner",
+            "mode",
+            "size",
+            "header",
+            "chars",
+            "lines",
+            "line_len",
+            "masked",
+            "unreadable",
+        ]
+        | None
+    ) = Field(default=None, description="The refusal code. Absent when no file is refused.")
+    sha256: str = Field(pattern=RULES_HASH_PATTERN, description="The hash of the text, or absent.")
+    text: str = Field(
+        max_length=RULES_TEXT_CHARS,
+        pattern=r"^[\n -~]*$",
+        description="The masked text when present; empty when absent.",
+    )
+    session: RulesSession = Field(description="The session asked about. Empty when none is asked.")
+
+
 class Model(_Shape):
     id: str
     label: str
@@ -446,6 +493,7 @@ class TurnFailed(_Event):
         "cap_day",
         "cap_month",
         "ledger_error",
+        "ledger_missing",
     ]
     text: str
 
@@ -490,6 +538,7 @@ _ANSWERS = (
     FindingsList,
     DecisionAccepted,
     PolicyView,
+    RulesView,
     *HISTORY_ITEMS,
 )
 
@@ -587,6 +636,34 @@ def document() -> dict:
         "type": "string",
         "pattern": "^[0-9a-f]{64}$",
         "description": "The hash of the row, sent back with a mark. Only with --decisions.",
+    }
+    # The house rules reason and the session's hash and label are absent when not known (ADR 0046
+    # D7). The generator reads no nullable type, so these keys are written here, as the marks are.
+    defs["$defs"]["RulesView"]["properties"]["reason"] = {
+        "type": "string",
+        "enum": [
+            "link",
+            "owner",
+            "mode",
+            "size",
+            "header",
+            "chars",
+            "lines",
+            "line_len",
+            "masked",
+            "unreadable",
+        ],
+        "description": "The refusal code. Absent when no file is refused.",
+    }
+    defs["$defs"]["RulesSession"]["properties"]["sha256"] = {
+        "type": "string",
+        "pattern": RULES_HASH_PATTERN,
+        "description": "The session's recorded hash. Absent when not known.",
+    }
+    defs["$defs"]["RulesSession"]["properties"]["label"] = {
+        "type": "string",
+        "enum": ["absent", "present, sent", "present, not sent (no eval row)"],
+        "description": "The label of the session's last turn. Absent when not known.",
     }
     # The same for the mark: absent unless --decisions is on and the log is valid (ADR 0045).
     defs["$defs"]["FindingItem"]["properties"]["owner_mark"] = {
@@ -752,6 +829,27 @@ def document() -> dict:
         _json(PolicyView, "The policy."),
         common,
     )
+    rules = _operation(
+        "getRules",
+        "The house rules file as read now, and the hash of the session asked about (ADR 0046 D7). "
+        "Read only; no model call. Served only with --house-rules; "
+        "otherwise the route is not found.",
+        "200",
+        _json(RulesView, "The file, its hash, and the session's hash and label."),
+        {
+            **common,
+            404: "No such session, or the route is off (no --house-rules).",
+        },
+    )
+    rules["parameters"] = [
+        {
+            "name": "session",
+            "in": "query",
+            "required": False,
+            "description": "A session id. Other query names are refused.",
+            "schema": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+        }
+    ]
     doc = {
         "openapi": "3.1.0",
         "info": {
@@ -773,6 +871,7 @@ def document() -> dict:
             "/api/inv/findings": {"get": findings},
             "/api/inv/decisions": {"post": decision},
             "/api/inv/policy": {"get": policy},
+            "/api/inv/rules": {"get": rules},
         },
         "components": {
             "securitySchemes": {"token": {"type": "apiKey", "in": "header", "name": TOKEN_HEADER}},

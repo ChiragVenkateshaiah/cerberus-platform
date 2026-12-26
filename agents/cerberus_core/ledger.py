@@ -12,17 +12,31 @@ Any bad line, a missing or wrong header, a file over 1 MiB, a file with the wron
 a symlink, or a write error refuses the call with CallRefused("ledger_error").
 
 Schema 3 names the row field `source_region` (it was `region` in schema 2). The header must equal
-HEADER exactly, so a schema 2 file is refused as a whole: a mixed file never sums. The owner
-renames a refused file, as the runbook below says, and the next reserve starts a new ledger.
+HEADER exactly, so a schema 2 file is refused as a whole: a mixed file never sums.
 
-Runbook (owner): a bad ledger refuses every call until the owner acts. This is on purpose (fail
-closed). To clear it, rename the file (for example to console-spend.bad.jsonl). The next reserve
-then starts a new ledger with a header, and its caps count from zero. So check the totals of the
-old file first, and keep the old file: its rows are the audit trail. Never delete it.
+The seal (`<ai_home>/console-spend.seal`, mode 0600, ADR 0039 D6) holds the row count and the
+sha256 of the last line. Every reserve and settle checks the ledger against the seal under the same
+flock, and writes the seal after its append. A missing seal is rebuilt from a ledger that is there.
+A seal with no ledger refuses with CallRefused("ledger_missing"), and nothing is created. A ledger
+with fewer rows than the seal, or with another last line, refuses with ledger_error (a rollback, a
+cut or an edit). A ledger one row ahead of the seal is a crash between the two writes: it is
+accepted, and the seal is rewritten.
+
+Runbook (owner): never delete or rename the ledger. If you must, run
+`make console-ledger-reset MONTH=<YYYY-MM> REASON=<code> FROM=<old file>` (or `CARRY_USD=<USD>`).
+The month total carries over. The carry row is dated `<month>-01`. A reset in the middle of a month
+does NOT carry today's day total or the session totals, and the day cap sees the carry only on the
+1st. The month must be the current month unless `ALLOW_OTHER_MONTH=1` is set. The old file is the
+audit trail. Wiping the whole ~/.cerberus folder is a reset the code cannot see. Keep the AWS
+Budgets alert on.
+
+A crash during a seal write can leave a `.console-spend-seal-*.tmp` file in the AI home. It is
+harmless: delete it.
 """
 
 import contextlib
 import fcntl
+import hashlib
 import json
 import math
 import os
@@ -38,9 +52,12 @@ from .errors import CallRefused
 from .killswitch import default_home
 
 LEDGER_NAME = "console-spend.jsonl"
+SEAL_NAME = "console-spend.seal"
 EVAL_LEDGER_NAME = "ai-spend.jsonl"  # the eval sweep's ledger: only its lock is read here
 HEADER = {"ledger_header": "cerberus-ai-spend", "schema": 3}
 MAX_BYTES = 1024 * 1024
+SEAL_MAX_BYTES = 4096
+SEAL_KEYS = frozenset({"seal", "rows", "tail_sha256", "opened"})
 MICRO = 1_000_000
 
 # ADR 0035 D3 caps (USD). TURN_CAP is the owner question 3 recommendation (U).
@@ -55,6 +72,7 @@ ROW_KEYS = frozenset(
 )
 KINDS = frozenset({"reserve", "settle"})
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+_HEX64 = re.compile(r"[0-9a-f]{64}")
 MAX_WHOLE_DIGITS = 12  # the most whole dollars one stored amount may have: _format and _MONEY
 _MONEY = re.compile(rf"-?[0-9]{{1,{MAX_WHOLE_DIGITS}}}(?:\.[0-9]{{1,6}})?")
 
@@ -205,21 +223,147 @@ def _ensure_file(home: Path, path: Path) -> None:
             os.unlink(tmp)
 
 
+def _seal_path(home: Path) -> Path:
+    return home / SEAL_NAME
+
+
+def _no_duplicate_keys(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise _refuse()
+        obj[key] = value
+    return obj
+
+
+def _no_constants(name):
+    raise _refuse()  # NaN and Infinity are not seal values
+
+
+def _count(value) -> bool:
+    return type(value) is int and value >= 0
+
+
+def _read_seal(home: Path):
+    """The seal as a dict, or None when there is no seal. A seal not exactly ours refuses."""
+    path = _seal_path(home)
+    if not os.path.lexists(path):
+        return None
+    try:
+        # O_NONBLOCK: a FIFO must not block the open here; fstat refuses it below
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError as exc:
+        raise _refuse() from exc  # a symlink, a dangling link or an unreadable entry
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid():
+            raise _refuse()
+        if stat.S_IMODE(st.st_mode) != 0o600 or st.st_size > SEAL_MAX_BYTES:
+            raise _refuse()
+        data = os.read(fd, SEAL_MAX_BYTES + 1)
+    except OSError as exc:
+        raise _refuse() from exc
+    finally:
+        os.close(fd)
+    if len(data) > SEAL_MAX_BYTES:
+        raise _refuse()
+    try:
+        obj = json.loads(
+            data.decode("utf-8"),
+            object_pairs_hook=_no_duplicate_keys,
+            parse_constant=_no_constants,
+        )
+    except (UnicodeDecodeError, ValueError, TypeError, RecursionError) as exc:
+        raise _refuse() from exc
+    if not isinstance(obj, dict) or set(obj) != SEAL_KEYS:
+        raise _refuse()
+    if type(obj["seal"]) is not int or obj["seal"] != 1:
+        raise _refuse()
+    if not _count(obj["rows"]):
+        raise _refuse()
+    tail, opened = obj["tail_sha256"], obj["opened"]
+    if not (isinstance(tail, str) and _HEX64.fullmatch(tail)):
+        raise _refuse()
+    if not (isinstance(opened, str) and _DATE.fullmatch(opened)):
+        raise _refuse()
+    return {"rows": obj["rows"], "tail_sha256": tail, "opened": opened}
+
+
+def _line_hash(raw: bytes) -> str:
+    """The sha256 of one ledger line, without its newline."""
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _write_seal(home: Path, rows: int, tail: str, opened: str) -> None:
+    """Replace the seal: a temp file in the same folder, fsync, rename, then fsync of the folder."""
+    body = json.dumps(
+        {"seal": 1, "rows": rows, "tail_sha256": tail, "opened": opened}, sort_keys=True
+    )
+    try:
+        fd, tmp = tempfile.mkstemp(dir=home, prefix=".console-spend-seal-", suffix=".tmp")
+    except OSError as exc:
+        raise _refuse() from exc
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write((body + "\n").encode("utf-8"))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, _seal_path(home))
+        tmp = None
+        dir_fd = os.open(home, os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+    except OSError as exc:
+        raise _refuse() from exc
+    finally:
+        if tmp is not None:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp)
+
+
+def _check_seal(home: Path, data: bytes, day: str) -> None:
+    """Compare the parsed ledger with its seal, under the flock. Refuses a rollback, cut or edit.
+
+    `data` is a ledger that _parse has read. Line 0 is the header; the seal's tail is line `rows`.
+    """
+    lines = data.decode("utf-8")[:-1].split("\n")
+    count = len(lines) - 1
+    seal = _read_seal(home)
+    if seal is None:
+        _write_seal(home, count, _line_hash(lines[count].encode("utf-8")), day)
+        return
+    rows = seal["rows"]
+    if count < rows or _line_hash(lines[rows].encode("utf-8")) != seal["tail_sha256"]:
+        raise _refuse()
+    if count == rows:
+        return
+    if count == rows + 1:  # a crash between the ledger append and the seal write
+        _write_seal(home, count, _line_hash(lines[count].encode("utf-8")), seal["opened"])
+        return
+    raise _refuse()
+
+
 @contextlib.contextmanager
 def _locked(home: Path, create: bool = True):
     """The ledger file open for read and write, under one exclusive flock.
 
     With create=False (settle) a missing ledger refuses: a settle never starts a new ledger,
-    because that would book only the difference and hide the reserve.
+    because that would book only the difference and hide the reserve. With create=True a missing
+    ledger is created only when there is no seal: a seal with no ledger refuses ledger_missing.
     """
     _ensure_home(home, create)
     path = home / LEDGER_NAME
     if create:
+        if not os.path.lexists(path) and os.path.lexists(_seal_path(home)):
+            raise CallRefused("ledger_missing")
         _ensure_file(home, path)
     elif not os.path.lexists(path):
         raise _refuse()
     try:
-        fd = os.open(path, os.O_RDWR | os.O_NOFOLLOW)
+        # O_NONBLOCK: a FIFO must not block the open here; fstat refuses it below
+        fd = os.open(path, os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK)
     except OSError as exc:
         raise _refuse() from exc
     try:
@@ -347,9 +491,11 @@ def reserve(
     with _locked(home) as fd:
         data = _read_all(fd)
         rows = _parse(data)
+        _check_seal(home, data, day)
         _check_caps(rows, session, turn, micro, day, day[:7])
         line = _row_line("reserve", micro, day, session, turn, model, source_region, region_reason)
         _append(fd, line, len(data))
+        _write_seal(home, len(rows) + 1, _line_hash(line[:-1]), day)
     return Reservation(session, turn, micro, day, model, source_region, region_reason, home)
 
 
@@ -363,7 +509,8 @@ def settle(res: Reservation, usage_usd=None) -> None:
     delta = actual - res.micro
     with _locked(res.home, create=False) as fd:
         data = _read_all(fd)
-        _parse(data)  # a bad ledger books nothing
+        rows = _parse(data)  # a bad ledger books nothing
+        _check_seal(res.home, data, res.date)
         line = _row_line(
             "settle",
             delta,
@@ -375,6 +522,7 @@ def settle(res: Reservation, usage_usd=None) -> None:
             res.region_reason,
         )
         _append(fd, line, len(data))
+        _write_seal(res.home, len(rows) + 1, _line_hash(line[:-1]), res.date)
     res.settled = True
 
 

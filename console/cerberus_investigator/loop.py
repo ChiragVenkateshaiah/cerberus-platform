@@ -48,6 +48,9 @@ FAILURES = {
     "cap_day": "The daily spend limit is reached.",
     "cap_month": "The monthly spend limit is reached.",
     "ledger_error": "The spend ledger cannot be used. AI calls are stopped.",
+    "ledger_missing": (
+        "The spend ledger is missing. AI calls are stopped until the owner resets it."
+    ),
     # A session file whose house rules do not match their hash (ADR 0046 D3). Fixed text.
     "house_rules": "The house rules of this session do not match. Start a new session.",
 }
