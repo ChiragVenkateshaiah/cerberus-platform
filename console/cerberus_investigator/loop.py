@@ -17,7 +17,7 @@ from cerberus_core.errors import CallRefused
 from cerberus_core.gate import GatedAdapter
 
 from cerberus_console import sanitize
-from cerberus_investigator import context
+from cerberus_investigator import context, house_rules
 from cerberus_investigator.adapter import FakeAdapter, ModelTurn
 from cerberus_investigator.prompt import PROMPT
 
@@ -48,6 +48,8 @@ FAILURES = {
     "cap_day": "The daily spend limit is reached.",
     "cap_month": "The monthly spend limit is reached.",
     "ledger_error": "The spend ledger cannot be used. AI calls are stopped.",
+    # A session file whose house rules do not match their hash (ADR 0046 D3). Fixed text.
+    "house_rules": "The house rules of this session do not match. Start a new session.",
 }
 
 
@@ -119,11 +121,31 @@ def history(records: list[dict], current: int) -> list[dict]:
     ]
 
 
+def house_record(records: list[dict]) -> dict | None:
+    """The house rules record of a session (written after the header), or None (absent)."""
+    return next((r for r in records if r.get("t") == "house_rules"), None)
+
+
+def _house(records: list[dict], send) -> str:
+    """The house rules block of one model call, or "" (ADR 0046 D4, D6).
+
+    `send` is the hash the turn was approved with, or None. Nothing is added when the file is
+    absent, or when the turn does not send it (`send` is None on a live model without a passing
+    row for the file's hash). The block is built from the same records as the hash check in `_run`.
+    """
+    record = house_record(records)
+    if record is None or send is None or send == house_rules.ABSENT:
+        return ""
+    if record.get("sha256") != send:
+        return ""
+    return context.house_block(record["sha256"], record.get("text", ""))
+
+
 def _failed(reason: str) -> dict:
     return {"type": "turn_failed", "reason": reason, "text": FAILURES[reason]}
 
 
-def _run(store, session_id, turn, adapter, registry, emit, cancelled) -> dict:
+def _run(store, session_id, turn, adapter, registry, emit, cancelled, house_send=None) -> dict:
     # Only the gated adapter (the core gate) and the exact fake may run. Any other object gets no
     # call: the turn fails with the fixed text before anything is written for it (ADR 0039 D8).
     if type(adapter) is not GatedAdapter and type(adapter) is not FakeAdapter:
@@ -137,6 +159,11 @@ def _run(store, session_id, turn, adapter, registry, emit, cancelled) -> dict:
         records = store.records(session_id)
         if records is None:
             return _failed("internal")
+        house = house_record(records)
+        if house is not None and not house_rules.intact(house.get("sha256"), house.get("text")):
+            return _failed("house_rules")  # the stored text is not the text of its hash
+        if house_send is not None and (house is None or house.get("sha256") != house_send):
+            return _failed("house_rules")  # changed after the turn was approved (ADR 0046 D3)
         if model_calls(records) >= MAX_MODEL_CALLS:
             return _failed("call_limit")
         current = {
@@ -144,7 +171,7 @@ def _run(store, session_id, turn, adapter, registry, emit, cancelled) -> dict:
         }
         try:
             model_input, dropped = context.fit_counted(
-                PROMPT, history(records, turn), current, tools
+                PROMPT, history(records, turn), current, tools, _house(records, house_send)
             )
         except context.ContextLimit:
             return _failed("context_limit")
@@ -255,16 +282,28 @@ def _run(store, session_id, turn, adapter, registry, emit, cancelled) -> dict:
 
 
 def run_turn(
-    store, session_id, turn, adapter, emit, registry_factory=build_registry, cancelled=lambda: False
+    store,
+    session_id,
+    turn,
+    adapter,
+    emit,
+    registry_factory=build_registry,
+    cancelled=lambda: False,
+    house_send=None,
 ) -> dict:
     """Run one turn. Returns the last event (turn_done or turn_failed); never raises.
 
     `cancelled` is checked before each model call, after it, and before each tool call. A
     cancel ends the turn with turn_failed (reason cancelled); the turn is then left out of
     the history, as any failed turn is.
+
+    `house_send` is the house rules hash the turn was approved with, or None (not sent). A file
+    whose hash differs at any model call fails the turn (ADR 0046 D3, D6).
     """
     try:
-        outcome = _run(store, session_id, turn, adapter, registry_factory(), emit, cancelled)
+        outcome = _run(
+            store, session_id, turn, adapter, registry_factory(), emit, cancelled, house_send
+        )
     except Exception as exc:  # fail closed; the type name only
         log.warning("turn failed: %s", type(exc).__name__)
         outcome = _failed("internal")

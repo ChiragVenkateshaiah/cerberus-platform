@@ -31,6 +31,7 @@ from cerberus_investigator import (
     context,
     decisions,
     findings,
+    house_rules,
     loop,
     model_catalog,
     policy,
@@ -130,6 +131,8 @@ class _Session:
         self.streaming = False
         self.turn = 0
         self.cancel = threading.Event()  # set by POST .../cancel; cleared when a turn starts
+        # The house rules label of the session (ADR 0046 D6), or None when the session has no file.
+        self.house_label = None
 
 
 def _ints(scope, spec: dict[str, tuple[int, int, int]]) -> dict[str, int]:
@@ -414,6 +417,7 @@ class Investigator:
         clock=time.monotonic,
         wall=lambda: datetime.now(UTC),
         live_models=None,
+        house_rules_dir: Path | None = None,
     ):
         if len(token) < 32:
             raise ValueError("token too short")
@@ -436,6 +440,8 @@ class Investigator:
         # The state folder of the decision marks, or None when they are off (ADR 0045 D1).
         self.decisions_dir = decisions_dir
         self.scope = investigator_scope.parse(scope)
+        # The folder of the house rules file, or None when the flag is off (ADR 0046 D2, D11).
+        self.house_rules_dir = house_rules_dir
         self._clock = clock  # the rate cap of marks (injected in tests)
         self._wall = wall  # the time of a mark line, UTC (injected in tests)
         self._decision_lock = threading.Lock()  # one mark written at a time; a second is 409
@@ -554,6 +560,21 @@ class Investigator:
             state.adapters[model] = adapter
         return adapter
 
+    def _house_send(self, model: str, records: list[dict]) -> str | None:
+        """The house rules hash this turn is approved with, or None: not sent (ADR 0046 D6).
+
+        The fake model gets it. A live model gets it only with a passing row for its exact hash.
+        The loop checks this hash again at each model call, against the same records it sends.
+        """
+        record = loop.house_record(records)
+        if record is None or record.get("sha256") == house_rules.ABSENT:
+            return None
+        sha = record.get("sha256")
+        if model == self.adapter.id:
+            return sha
+        factory = self.live_models.get(model)
+        return sha if factory is not None and factory.house_rows_pass(sha) else None
+
     def _purge(self) -> None:
         """Delete expired files and forget their event buffers. Call with the lock held."""
         busy = {sid for sid, s in self._sessions.items() if s.busy}
@@ -586,8 +607,12 @@ class Investigator:
         model = self._model(body.model)
         with self._lock:
             self._purge()
+            house = None
+            if self.house_rules_dir is not None:  # read now; an edit applies to new sessions only
+                loaded = house_rules.load(self.house_rules_dir)
+                house = (loaded.sha256, loaded.text)
             try:
-                session_id = self.store.create(model, PROMPT_SHA256)
+                session_id = self.store.create(model, PROMPT_SHA256, house=house)
             except SessionLimit:
                 raise Refuse("session_limit") from None
         await _send_json(send, 201, {"ok": True, "session_id": session_id, "model": model})
@@ -630,6 +655,8 @@ class Investigator:
             if max(loop.model_calls(records), loop.turns(records)) >= loop.MAX_MODEL_CALLS:
                 raise Refuse("session_ended")
             adapter = self._adapter_for(model, state, session_id)
+            house_send = self._house_send(model, records)
+            state.house_label = _house_label(records, house_send)
             # S4: a serial adapter (a real model) runs one turn at a time on the server. A missing
             # flag counts as serial, so an unknown adapter fails closed.
             serial = getattr(adapter, "serial", True) is True
@@ -652,7 +679,7 @@ class Investigator:
             self._emit(state, turn, {"type": "turn_started", "model": model})
         worker = threading.Thread(
             target=self._work,
-            args=(session_id, state, turn, serial, adapter),
+            args=(session_id, state, turn, serial, adapter, house_send),
             name="inv-turn",
             daemon=True,
         )
@@ -677,7 +704,9 @@ class Investigator:
         seq = turn * 100 + len(state.events) + 1
         state.events.append({**event, "seq": seq, "turn": turn})
 
-    def _work(self, session_id: str, state: _Session, turn: int, serial: bool, adapter) -> None:
+    def _work(
+        self, session_id: str, state: _Session, turn: int, serial: bool, adapter, house_send=None
+    ) -> None:
         def emit(event: dict):
             with self._lock:
                 self._emit(state, turn, event)
@@ -691,6 +720,7 @@ class Investigator:
                 emit,
                 self.registry_factory,
                 cancelled=state.cancel.is_set,
+                house_send=house_send,
             )
             with self._lock:  # free the session in the same step as the last event
                 state.busy = False
@@ -965,6 +995,16 @@ class Investigator:
         await _send_json(send, 200, view)
 
 
+def _house_label(records: list[dict], send: str | None) -> str | None:
+    """The house rules label of a turn, for the clients (ADR 0046 D6). None: no file in session."""
+    record = loop.house_record(records)
+    if record is None:
+        return None
+    if record.get("sha256") == house_rules.ABSENT:
+        return "absent"
+    return "present, sent" if send is not None else "present, not sent (no eval row)"
+
+
 def live_models_at_start(runtime_for, *, ai_home) -> dict:
     """The live models offered at start (`--bedrock`), with the prompt and rules hashes read now.
 
@@ -988,6 +1028,7 @@ def build(
     live=None,
     decisions: bool = False,
     scope: str = "cerberus",
+    house_rules: bool = False,
     live_models=None,
 ) -> Investigator:
     """Start-up: the state lock, private folders, expired sessions deleted, a new token.
@@ -997,8 +1038,12 @@ def build(
 
     `live` is the `Live` reader of --live, or None. It serves only the AWS status view.
     `decisions` turns on the owner decision marks in the same folder (ADR 0045); off by default.
+    `house_rules` reads the house rules file of the same folder at each session create (ADR 0046);
+    it runs in the cerberus scope only, and is off by default.
     `live_models` is the dict of BedrockAdapterFactory objects of `--bedrock` (None by default).
     """
+    if house_rules and scope != "cerberus":
+        raise ValueError("house rules need the cerberus scope")
     state_dir = state_dir or Path.home() / ".cerberus"
     lock = hold_lock(state_dir)
     store = Store(state_dir)
@@ -1009,6 +1054,7 @@ def build(
         live=live,
         decisions_dir=state_dir if decisions else None,
         scope=scope,
+        house_rules_dir=state_dir if house_rules else None,
         live_models=live_models,
     )
     inv.state_lock = lock

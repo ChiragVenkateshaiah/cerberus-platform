@@ -371,6 +371,8 @@ def _container_refusal(args: argparse.Namespace, env) -> str | None:
         return "live mode is not allowed in container mode."
     if args.decisions:
         return "decision marks are not allowed in container mode."
+    if getattr(args, "house_rules", False):
+        return "house rules are not allowed in container mode."
     if getattr(args, "scope", "cerberus") == "generic":
         return "the generic scope is not allowed in container mode."
     if args.investigator:
@@ -456,6 +458,12 @@ def main(argv: list[str], environ=None) -> int:
         action="store_true",
         help="add the owner decision marks to the investigator (local only; needs --investigator)",
     )
+    parser.add_argument(
+        "--house-rules",
+        action="store_true",
+        help="read the owner house rules file at each new session (needs --investigator; "
+        "cerberus scope; off by default)",
+    )
     # The names of cerberus_investigator.scope.SCOPES. Literal here, so the package is not
     # imported without --investigator; a test holds the two equal.
     parser.add_argument(
@@ -484,6 +492,12 @@ def main(argv: list[str], environ=None) -> int:
         return 2
     if args.decisions and args.scope == "generic":
         print("Refused: decision marks need the cerberus scope.", file=sys.stderr)
+        return 2
+    if args.house_rules and not args.investigator:
+        print("Refused: --house-rules needs --investigator.", file=sys.stderr)
+        return 2
+    if args.house_rules and args.scope == "generic":
+        print("Refused: house rules need the cerberus scope.", file=sys.stderr)
         return 2
     try:
         port = DEFAULT_PORT if args.port is None else int(args.port)
@@ -543,6 +557,7 @@ def main(argv: list[str], environ=None) -> int:
                     live=reader,
                     decisions=args.decisions,
                     scope=args.scope,
+                    house_rules=args.house_rules,
                     live_models=live_models,
                 )
             except AlreadyRunning:  # S2: the token file of the running server is not replaced
@@ -580,6 +595,8 @@ def main(argv: list[str], environ=None) -> int:
         access = "investigator routes on, fake model, synthetic text only; token: make inv-token"
         if args.decisions:
             access += "; decision marks on"
+        if args.house_rules:
+            access += "; house rules on"
     print(f"http://{HOST}:{port}/  ({mode}, {access}; Ctrl-C to stop)", flush=True)
     options = {
         "log_level": "warning",

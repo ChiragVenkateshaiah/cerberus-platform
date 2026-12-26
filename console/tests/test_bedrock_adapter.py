@@ -897,6 +897,7 @@ def _eval_row(**over) -> dict:
         "injection_passed": True,
         "prompt_sha256": prompt.PROMPT_SHA256,
         "rules_sha256": runner.load_rules()[1],
+        "house_rules_sha256": "absent",
         "profile_id": "us.stub.model-v1:0",
         "corpus_sha256": model_catalog.corpus_sha256(),
         "record_sha256": None,

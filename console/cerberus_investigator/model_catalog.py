@@ -80,6 +80,7 @@ ROW_KEYS = frozenset(
         "injection_passed",
         "prompt_sha256",
         "rules_sha256",
+        "house_rules_sha256",  # "absent" for the eval run (ADR 0046 D5); not the eval rules hash
         "profile_id",
         "corpus_sha256",
         "record_sha256",
@@ -343,7 +344,8 @@ def read_rows(path) -> list:
         if type(row["sessions_passed"]) is not int or type(row["sessions_total"]) is not int:
             _refuse("model_eval_rows.json: a row has a bad session count")
         if not all(
-            isinstance(row[k], str) for k in ("profile_id", "corpus_sha256", "record_sha256")
+            isinstance(row[k], str)
+            for k in ("profile_id", "corpus_sha256", "record_sha256", "house_rules_sha256")
         ):
             _refuse("model_eval_rows.json: a row has a bad profile id or hash")
     return rows
@@ -421,10 +423,13 @@ def _record_ok(row: dict, records_dir) -> bool:
     return len(sessions) == SESSIONS and counts == (SESSIONS, SESSIONS)
 
 
-def _passing(rows, key, *, prompt_sha, rules_sha, profile_id, corpus_sha, records_dir):
+def _passing(
+    rows, key, *, prompt_sha, rules_sha, profile_id, corpus_sha, records_dir, house_sha="absent"
+):
     """The newest row of `key` on the current hashes, when every such row passed.
 
-    The current hashes are the prompt, the rules, the committed profile id and the corpus hash.
+    The current hashes are the prompt, the rules, the committed profile id, the corpus hash and the
+    house rules hash (`house_sha`, "absent" for the eval run; ADR 0046 D5, D6).
     A row passed when it has 20 of 20 sessions, the injection suite passed, and its run record
     file exists, hashes to the row's `record_sha256` and says the same (see `_record_ok`).
     Every row of `key` on the current values must pass: one failing row blocks the model (fail
@@ -439,6 +444,7 @@ def _passing(rows, key, *, prompt_sha, rules_sha, profile_id, corpus_sha, record
         and row["rules_sha256"] == rules_sha
         and row["profile_id"] == profile_id
         and row["corpus_sha256"] == corpus_sha
+        and row["house_rules_sha256"] == house_sha
     ]
     passed = [
         row
@@ -451,6 +457,28 @@ def _passing(rows, key, *, prompt_sha, rules_sha, profile_id, corpus_sha, record
     if not current or len(passed) != len(current):
         return None
     return max(current, key=lambda row: row["date"])
+
+
+def house_row_passes(
+    rows, key, house_sha, *, prompt_sha, rules_sha, profile_id, corpus_sha, records_dir
+) -> bool:
+    """True when a passing row of `key` exists for this exact house rules hash (ADR 0046 D6).
+
+    A session sends a present house rules file to a live model only when this is True.
+    """
+    return (
+        _passing(
+            rows,
+            key,
+            prompt_sha=prompt_sha,
+            rules_sha=rules_sha,
+            profile_id=profile_id,
+            corpus_sha=corpus_sha,
+            records_dir=records_dir,
+            house_sha=house_sha,
+        )
+        is not None
+    )
 
 
 def _canada_ok(raw: dict, cfg: dict) -> bool:
@@ -494,6 +522,7 @@ def offered_routes(
     rows_path,
     corpus_sha,
     records_dir,
+    house_sha="absent",
 ):
     """The routes of the models that pass every check of ADR 0039 D8 (not the core gate).
 
@@ -516,6 +545,7 @@ def offered_routes(
             profile_id=raw["profile_id"],
             corpus_sha=corpus_sha,
             records_dir=records_dir,
+            house_sha=house_sha,
         )
         if row is None:
             continue

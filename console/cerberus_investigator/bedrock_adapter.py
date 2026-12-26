@@ -13,6 +13,7 @@ id is stored, returned or logged. A failed call keeps its reserve booked (the co
 There is no retry inside a turn: a retry is a second bill.
 """
 
+import functools
 import logging
 import re
 import time
@@ -326,11 +327,15 @@ class BedrockAdapter:
 class BedrockAdapterFactory:
     """Builds the gated adapter of one offered model for one session (the cap needs the session)."""
 
-    def __init__(self, route: dict, runtime_for, *, ai_home, clock=time.time, direct=False):
+    def __init__(
+        self, route: dict, runtime_for, *, ai_home, clock=time.time, direct=False, house_row_ok=None
+    ):
         self._route = route
         self._runtime_for = runtime_for
         self._ai_home = ai_home
         self._clock = clock
+        # Whether a passing eval row exists for a house rules hash (ADR 0046 D6). None: no row.
+        self._house_row_ok = house_row_ok
         # `direct` is the eval route (eval_routes): no eval row, so the core gate() is not asked.
         # The price check and the core GatedAdapter (the spend checks) still run.
         self._direct = direct
@@ -343,6 +348,10 @@ class BedrockAdapterFactory:
     def route(self) -> dict:
         """The route of this model (the eval plug-in reads its committed profile id and prices)."""
         return self._route
+
+    def house_rows_pass(self, house_sha: str) -> bool:
+        """True when this model may get the house rules file of `house_sha` (ADR 0046 D6)."""
+        return self._house_row_ok is not None and self._house_row_ok(house_sha) is True
 
     def check_live(self) -> None:
         """Refuse a live turn: the AI home, the default kill switch and the eval lock (ADR 0039 D6).
@@ -416,6 +425,8 @@ def offered_factories(
         owner = model_catalog.read_owner_config(Path(ai_home) / model_catalog.OWNER_FILE)
         committed = model_catalog.read_committed(committed_path)
         rows = model_catalog.read_rows(rows_path)
+        corpus = corpus_sha or model_catalog.corpus_sha256()
+        records = model_catalog.RUNS_DIR if records_dir is None else records_dir
         routes = model_catalog.offered_routes(
             committed,
             rows,
@@ -423,8 +434,8 @@ def offered_factories(
             prompt_sha=prompt_sha,
             rules_sha=rules_sha,
             rows_path=rows_path,
-            corpus_sha=corpus_sha or model_catalog.corpus_sha256(),
-            records_dir=model_catalog.RUNS_DIR if records_dir is None else records_dir,
+            corpus_sha=corpus,
+            records_dir=records,
         )
     except (model_catalog.ConfigRefused, OSError) as exc:
         log.warning("live models not offered: %s", exc)
@@ -440,8 +451,29 @@ def offered_factories(
             )
         except GateRefused:
             continue
-        offered[key] = BedrockAdapterFactory(route, runtime_for, ai_home=ai_home)
+        offered[key] = BedrockAdapterFactory(
+            route,
+            runtime_for,
+            ai_home=ai_home,
+            house_row_ok=functools.partial(
+                _house_row_ok, rows, key, route, prompt_sha, rules_sha, corpus, records
+            ),
+        )
     return offered
+
+
+def _house_row_ok(rows, key, route, prompt_sha, rules_sha, corpus, records, house_sha) -> bool:
+    """The house rules check of one offered model (ADR 0046 D6): a passing row for this hash."""
+    return model_catalog.house_row_passes(
+        rows,
+        key,
+        house_sha,
+        prompt_sha=prompt_sha,
+        rules_sha=rules_sha,
+        profile_id=route["profile_id"],
+        corpus_sha=corpus,
+        records_dir=records,
+    )
 
 
 def eval_routes(runtime_for, *, ai_home, committed_path, rows_path, clock=None) -> dict:

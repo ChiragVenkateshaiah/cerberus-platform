@@ -191,7 +191,12 @@ class Store:
                 with contextlib.suppress(OSError):
                     path.unlink(missing_ok=True)
 
-    def create(self, model: str, prompt_sha: str) -> str:
+    def create(self, model: str, prompt_sha: str, house=None) -> str:
+        """A new session file. `house` is (sha256, text) of the house rules, or None (ADR 0046).
+
+        With `house` set, a `house_rules` record follows the header. It is a record of its own, not
+        a header field, because `_header` reads one 4 KB line and a rules text can be longer.
+        """
         if sum(1 for _ in self.root.glob("*.jsonl")) >= MAX_SESSIONS:
             raise SessionLimit("too many sessions")
         session_id = secrets.token_hex(16)
@@ -202,7 +207,11 @@ class Store:
             "model": model,
             "prompt_sha256": prompt_sha,
         }
-        _write_private(self._path(session_id), _line(header), os.O_CREAT | os.O_EXCL)
+        data = _line(header)
+        if house is not None:
+            sha256, text = house
+            data += _line({"t": "house_rules", "sha256": sha256, "text": text})
+        _write_private(self._path(session_id), data, os.O_CREAT | os.O_EXCL)
         return session_id
 
     def append(self, session_id: str, record: dict) -> None:
