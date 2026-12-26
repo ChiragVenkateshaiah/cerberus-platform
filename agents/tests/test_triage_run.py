@@ -79,9 +79,18 @@ def test_dry_run_imports_no_boto3_and_makes_no_call(home, monkeypatch, capsys):
     monkeypatch.setitem(sys.modules, "boto3", None)
     monkeypatch.setitem(sys.modules, "botocore", None)
     monkeypatch.setitem(sys.modules, "botocore.config", None)
-    for module in (bedrock, live, triage_loop, triage_run, triage_score, frozen):
-        importlib.reload(module)
-    code, client = run_main(home, tools=False)
+    modules = (bedrock, live, triage_loop, triage_run, triage_score, frozen)
+    # reload() rebinds every class in place (a new ToolError), and other modules keep the old
+    # one: restore each module namespace afterwards so later tests in any order see one class.
+    saved = [(m, dict(m.__dict__)) for m in modules]
+    try:
+        for module in modules:
+            importlib.reload(module)
+        code, client = run_main(home, tools=False)
+    finally:
+        for module, namespace in saved:
+            module.__dict__.clear()
+            module.__dict__.update(namespace)
     assert code == 0 and client.calls == []
     assert "DRY RUN" in capsys.readouterr().out
 
