@@ -266,7 +266,9 @@ class GatedAdapter:
             amount = self._actual_usd(getattr(answer, "usage", None), worst, floor)
         except (MemoryError, RecursionError):
             raise
-        except Exception:
+        except Exception as exc:
+            # the type only, never the message
+            log.warning("usage unusable: %s", type(exc).__name__)
             amount = None  # the worst case stays booked
         try:
             ledger.settle(res, amount)

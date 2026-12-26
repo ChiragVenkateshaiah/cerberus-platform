@@ -43,7 +43,7 @@ decision above is the dated OK. The money OK window for the first live call is s
 4. **D4. The ceiling.** The settle can book up to twice the worst case, so each cap can be passed by about one
    call (about $0.02 at the ADR 0039 assumed prices, U). The day cap no longer limits an eval day below the month
    cap: the month cap of $2.00 plus about $0.02 overshoot is the real ceiling. That is inside the $3 AI line and
-   the $4 December total. The bound holds per call in flight only. It relies on the server's one-turn slot
+   the $4 December total. A torn settle row after a SIGKILL is cut by the seal-proved heal; its delta is lost, so one call can be under-booked by at most the same bound. The bound holds per call in flight only. It relies on the server's one-turn slot
    (`console/cerberus_investigator/app.py` S4) and on the eval lock. Two server processes, or a turn in flight
    when an eval starts, add overshoots.
 5. **D5. The gates do not change.** The eval route still needs the dated money OK window, committed prices, a valid

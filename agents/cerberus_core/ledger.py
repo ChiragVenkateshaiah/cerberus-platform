@@ -137,7 +137,7 @@ def _parse_money(value) -> int:
         scaled = value * MICRO
         # A float too big for MAX_WHOLE_DIGITS refuses here: round() of inf or of a huge value
         # would raise OverflowError, which is not a refusal.
-        if not abs(scaled) <= MAX_MICRO_STORED:
+        if not abs(scaled) < MAX_MICRO_STORED:
             raise _refuse()
         try:
             return round(scaled)
@@ -474,7 +474,9 @@ def _heal_torn_tail(fd, home: Path, data: bytes) -> bytes:
     """Cut one torn final line, only when the seal proves the complete rows before it.
 
     A SIGKILL in the middle of an append leaves bytes after the last newline. The seal was not
-    written for them, and their call never got its reserve back, so no money depends on them.
+    written for them, and their call never got its reserve back. If the torn row was a settle,
+    its delta is lost: the worst case stays booked, and a positive delta is under-booked by at
+    most one call, the same bound as a crash before the settle (ADR 0048 D4).
     The cut is taken only when the complete lines are exactly the sealed rows: the row count and
     the tail hash match the seal. Any other file comes back unchanged, and _parse then refuses it.
     Runs under the flock; the caller checks the seal again after this.

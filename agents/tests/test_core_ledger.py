@@ -882,3 +882,9 @@ def test_a_huge_float_row_refuses_with_a_call_refused_not_overflow(home):
     with pytest.raises(CallRefused) as caught:
         _reserve(0.01, session="b", home_path=home)
     assert caught.value.reason == "ledger_error"
+
+
+def test_a_float_at_the_twelve_digit_edge_is_refused_like_the_string_form(home):
+    """1e12 dollars has 13 whole digits: the float path refuses it, as _format would on rewrite."""
+    with pytest.raises(CallRefused):
+        ledger._parse_money(1e12)
