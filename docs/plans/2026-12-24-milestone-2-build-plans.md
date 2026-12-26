@@ -72,6 +72,8 @@ New package `agents/cerberus_core/`. Stdlib only. No `boto3`, no network, no mod
 
 Starts only after 20.2 is merged and the employment-agreement check is recorded. Offline at $0: the adapter against a **stubbed** client, the allowlist, ledger and kill-switch calls through the core interface, cap trips, the Region choice with its recorded reason, fixed error texts, the models route and the eval-harness plug-in. **Not in this PR:** the real call, the role PR, the smoke call, the price page, and the live 20-session eval (owner steps after the gates).
 
+eval-window caps built (owner decision 2026-12-26)
+
 ### Design
 
 - **One new module** `console/cerberus_investigator/bedrock_adapter.py` is the only file that names Bedrock, `converse(` or `bedrock-runtime`, and no file of this step imports `boto3`: the real client goes in a separate package, not in `cerberus_investigator` (item 4 of "Opus pass 2026-12-25" below). A second helper `model_allowlist.py` has no boto3. Data: `model_allowlist.json` (price fields null, `offered: false`) and `model_eval_rows.json` (empty). No profile id in the repo.

@@ -37,6 +37,13 @@ OTHER_PACKAGES = {
     "cerberus_app",
     "cerberus_live_check",
 }
+SERVER_GLOB = "console/cerberus_*/**/*.py"
+MODULE_NAMES = {"ledger", "gate"}
+# The one server file that forwards a `caps` parameter (the factory and eval_routes).
+CAPS_FORWARDER = "console/cerberus_investigator/bedrock_adapter.py"
+CAPS_PACKAGES = ("console/cerberus_investigator/", "console/cerberus_app/")
+# Names that start with EVAL_ but are not caps: the lock name of the eval run (live_guard.py).
+EVAL_NAMES_OK = {("console/cerberus_investigator/live_guard.py", "EVAL_LOCK_NAME")}
 
 
 def _violations(path: Path) -> list[str]:
@@ -136,3 +143,92 @@ def test_no_console_server_file_names_the_reset():
     assert len(files) >= 5
     for path in files:
         assert "ledger_reset" not in path.read_text(encoding="utf-8"), path.name
+
+
+def test_no_console_server_file_names_the_eval_caps():
+    """The eval window caps are not reachable from the server: no console/cerberus_* file names them
+
+    The eval CLI (console/eval_inv) is the only file that passes ledger.EVAL_CAPS (owner decision
+    2026-12-26). The server path always uses the console caps.
+    """
+    files = sorted(REPO.glob("console/cerberus_*/**/*.py"))
+    assert len(files) >= 5
+    for path in files:
+        assert "EVAL_CAPS" not in path.read_text(encoding="utf-8"), path.name
+
+
+def _identifier(node):
+    """The name a Name, an Attribute or an import alias carries, or None."""
+    if isinstance(node, ast.alias):
+        return node.name
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    return None
+
+
+def _forwards_caps(value) -> bool:
+    """True for the forwarding of bedrock_adapter.py: the `caps` parameter or `self._caps`."""
+    if isinstance(value, ast.Name):
+        return value.id == "caps"
+    return (
+        isinstance(value, ast.Attribute)
+        and value.attr == "_caps"
+        and isinstance(value.value, ast.Name)
+        and value.value.id == "self"
+    )
+
+
+def _eval_caps_hits(path: Path) -> list[str]:
+    """The ways one server file reaches the eval caps, by a shallow AST scan (see the test)."""
+    rel = path.relative_to(REPO).as_posix()
+    found = []
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        name = _identifier(node)
+        if name is not None:
+            is_eval = name.startswith("EVAL_") and (rel, name) not in EVAL_NAMES_OK
+            if name == "Caps" or is_eval:
+                found.append(f"{name} (line {node.lineno})")
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if node.value.startswith("EVAL_"):
+                found.append(f"string {node.value!r} (line {node.lineno})")
+        elif isinstance(node, ast.Call):
+            func = node.func.id if isinstance(node.func, ast.Name) else None
+            on_module = bool(node.args) and isinstance(node.args[0], ast.Name)
+            if func in {"getattr", "setattr", "vars"} and on_module:
+                if node.args[0].id in MODULE_NAMES:
+                    literal = len(node.args) > 1 and _is_str(node.args[1])
+                    if func == "vars" or not literal:
+                        found.append(f"{func} on {node.args[0].id} (line {node.lineno})")
+            if rel.startswith(CAPS_PACKAGES):
+                for kw in node.keywords:
+                    if kw.arg == "caps" and not (
+                        rel == CAPS_FORWARDER and _forwards_caps(kw.value)
+                    ):
+                        found.append(f"caps= keyword (line {node.lineno})")
+    return found
+
+
+def _is_str(node) -> bool:
+    """True for a string literal."""
+    return isinstance(node, ast.Constant) and isinstance(node.value, str)
+
+
+def test_no_console_server_file_reaches_the_eval_caps_by_another_route():
+    """A shallow AST scan: no console/cerberus_* file reaches the eval caps by another route.
+
+    It fails on a name or attribute `Caps` or `EVAL_*`, an import of one, a string that starts with
+    `EVAL_`, getattr, setattr or vars on the ledger or gate module with a non-literal name, and a
+    `caps=` keyword in cerberus_investigator or cerberus_app. Only bedrock_adapter.py may forward
+    its own `caps` (by the name `caps` or as `self._caps`). The scan does not follow a value through
+    a variable, an alias of a module, or a call made in another file, so it is a guard against
+    mistakes, not a proof. The substring test above stays with it.
+    """
+    files = sorted(REPO.glob(SERVER_GLOB))
+    assert len(files) >= 5
+    for path in files:
+        if path.name.startswith("test_") or "tests" in path.parts:
+            continue
+        rel = path.relative_to(REPO).as_posix()
+        assert _eval_caps_hits(path) == [], rel

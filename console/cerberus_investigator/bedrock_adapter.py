@@ -21,6 +21,7 @@ from pathlib import Path
 
 from cerberus_core.errors import GateRefused
 from cerberus_core.gate import GatedAdapter, gate
+from cerberus_core.ledger import CONSOLE_CAPS
 
 from cerberus_investigator import context, live_guard, model_catalog
 from cerberus_investigator.adapter import FakeAdapter, ModelTurn, ToolCall
@@ -328,12 +329,23 @@ class BedrockAdapterFactory:
     """Builds the gated adapter of one offered model for one session (the cap needs the session)."""
 
     def __init__(
-        self, route: dict, runtime_for, *, ai_home, clock=time.time, direct=False, house_row_ok=None
+        self,
+        route: dict,
+        runtime_for,
+        *,
+        ai_home,
+        clock=time.time,
+        direct=False,
+        house_row_ok=None,
+        caps=CONSOLE_CAPS,
     ):
         self._route = route
         self._runtime_for = runtime_for
         self._ai_home = ai_home
         self._clock = clock
+        # The spend caps of this model. The server keeps the console set (ADR 0035 D3). Only the
+        # eval CLI passes the eval set, from console/eval_inv.
+        self._caps = caps
         # Whether a passing eval row exists for a house rules hash (ADR 0046 D6). None: no row.
         self._house_row_ok = house_row_ok
         # `direct` is the eval route (eval_routes): no eval row, so the core gate() is not asked.
@@ -370,7 +382,9 @@ class BedrockAdapterFactory:
         if self._direct:
             if not model_catalog.priced(self._route):
                 raise GateRefused("the price of this adapter is unset")
-            wrapped = GatedAdapter(inner, self._route, ai_home=self._ai_home, clock=self._clock)
+            wrapped = GatedAdapter(
+                inner, self._route, ai_home=self._ai_home, clock=self._clock, caps=self._caps
+            )
         else:
             wrapped = gate(
                 inner,
@@ -378,6 +392,7 @@ class BedrockAdapterFactory:
                 fake_type=FakeAdapter,
                 ai_home=self._ai_home,
                 clock=self._clock,
+                caps=self._caps,
             )
         inner._gated = True  # only the factory sets this, and only after the gate wrapped it
         return wrapped
@@ -476,11 +491,15 @@ def _house_row_ok(rows, key, route, prompt_sha, rules_sha, corpus, records, hous
     )
 
 
-def eval_routes(runtime_for, *, ai_home, committed_path, rows_path, clock=None) -> dict:
+def eval_routes(
+    runtime_for, *, ai_home, committed_path, rows_path, clock=None, caps=CONSOLE_CAPS
+) -> dict:
     """The gated routes of `eval_inv --live` (ADR 0039 D7). No eval row is needed for these.
 
     They need the money OK, the AI home guard, a committed profile id and prices, and an owner
     entry. Empty when any check refuses. The eval lock is taken by the caller, not checked here.
+    `caps` is the spend cap set of these routes. The eval CLI passes the eval set; the default is
+    the console set.
     """
     if runtime_for is None or not _money_ok(clock):
         return {}
@@ -493,6 +512,6 @@ def eval_routes(runtime_for, *, ai_home, committed_path, rows_path, clock=None) 
         log.warning("eval routes not offered: %s", getattr(exc, "reason", exc))
         return {}
     return {
-        key: BedrockAdapterFactory(route, runtime_for, ai_home=ai_home, direct=True)
+        key: BedrockAdapterFactory(route, runtime_for, ai_home=ai_home, direct=True, caps=caps)
         for key, route in routes.items()
     }

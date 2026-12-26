@@ -1278,6 +1278,29 @@ def test_a_live_rerun_does_not_reuse_a_session_key(monkeypatch, tmp_path):
     assert keys[0].endswith("-case-1") and keys[1].endswith("-case-1")
 
 
+def test_the_eval_cli_passes_the_eval_caps_and_a_factory_defaults_to_the_console_caps(
+    monkeypatch, tmp_path
+):
+    """Owner decision 2026-12-26: only the eval CLI passes the eval cap set. A factory defaults to
+    the console set, so the server path, which builds its factories without `caps`, keeps it."""
+    seen = {}
+
+    def spy(*args, **kwargs):
+        seen.update(kwargs)
+        return {}
+
+    monkeypatch.setattr(eval_main.bedrock_adapter, "eval_routes", spy)
+    monkeypatch.setattr(eval_main, "RUNTIME_FOR", StubRegions({}))
+    env = {"CERBERUS_MONEY_OK": TODAY, "CERBERUS_AI_HOME": str(tmp_path)}
+    assert eval_main.main(["--model", KEY, "--live"], env=env) == 2
+    assert seen["caps"] is ledger.EVAL_CAPS
+    route = {"id": KEY, "label": "x", "eval_label": "y"}
+    factory = eval_main.bedrock_adapter.BedrockAdapterFactory(
+        route, StubRegions({}), ai_home=tmp_path
+    )
+    assert factory._caps is ledger.CONSOLE_CAPS
+
+
 CANADIAN_ONLY = re.compile(r"canad[a-z]*[- ]only", re.IGNORECASE)
 
 
