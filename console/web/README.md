@@ -106,6 +106,14 @@ here, with the reason. The web has no DOM test library, so component tests are P
 - The other default chords (Ctrl+O, Ctrl+G, Ctrl+X, Ctrl+E, Ctrl+Y) are not bound on the web. The composer keeps its own keys, so Ctrl+X cuts text and Ctrl+Y redoes, and the browser find keys keep working.
 - The tab chords (Alt+T, Alt+W, Alt+N, Alt+P and Alt+1 to Alt+8) are bound. See Tabs below.
 
+## Leader key: Ctrl+L (21.20t, web side)
+
+- Ctrl+L (Ctrl or Meta) arms the leader. A hint lists the keys and takes the focus. Press one letter within 2 seconds: `s` sessions, `n` new, `x` cancel, `e` export, `r` retry, `h` help, `t` new tab, `w` close tab, `j` next tab, `k` previous tab and `p` palette.
+- Escape, or any other key, closes the hint. That key is not typed and runs nothing. Escape does not cancel a running turn. The focus goes back to where it was.
+- The leader does nothing while a dialog, a panel or the palette is open, as Ctrl+K does. It works from the composer and during a turn. A command that a turn blocks shows the busy notice.
+- The second keys and the texts are the shared tables of `console-client-core` (`LEADER_KEYS`, `KEY_ACTION_TEXT`). The hint rows are built from them in `src/leader-logic.ts`. The hint is `src/leader.tsx`; the key handler is in `src/app.tsx`.
+- Tests: `src/leader-logic.test.ts` (unit) and `e2e/leader.spec.ts` (Playwright, Chromium only).
+
 ## Tabs (21.20k, slice C)
 
 - Up to 8 tabs are open (`MAX_TABS`). A ninth open shows "Tab limit reached (8)". Each tab has its own store and session.
@@ -119,7 +127,7 @@ here, with the reason. The web has no DOM test library, so component tests are P
 - Opening a stored session that a tab already holds selects that tab. Any other stored session opens in a new tab, so a turn that runs in another tab is not refused.
 - The view of the shown tab is made again on each switch. The text in the composer is not kept when the tab changes.
 - The tab set is made in `src/chat-state.ts` after Connect, because the API client exists only after Connect. `src/main.tsx` is unchanged.
-- The bundle is 92.50 KB gzip against the 93 KB budget (raised from 90 KB on 2026-12-25 for the session import screen; the budget is in `scripts/check-bundle-size.mjs`).
+- The bundle is 93.23 KB gzip against the 94 KB budget (raised from 93 KB on 2026-12-26 for the web leader key; the budget is in `scripts/check-bundle-size.mjs`).
 
 ## Import a session file: /import (21.20r, web side)
 

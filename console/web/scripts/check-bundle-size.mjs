@@ -21,11 +21,12 @@
 // (measured 88.60 KB); the dialog, the mark line, the scope label and the save path are the feature itself, and nothing was cut.
 // On 2026-12-25 the JS budget was raised from 90 KB to 93 KB (owner instruction "Complete all frontend tasks", 2026-12-25, taken as the
 // budget decision for this screen). The session import screen (card 21.20r, web side) adds about 2.60 KB gzip (measured 92.46 KB).
+// On 2026-12-26 the JS budget was raised from 93 KB to 94 KB (owner decision, "Raise to 94 KB and build it"): the web leader key adds about 0.70 KB gzip, measured 93.16 KB.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 
-export const JS_BUDGET_BYTES = 95232; // 93 KB
+export const JS_BUDGET_BYTES = 96256; // 94 KB
 export const CSS_BUDGET_BYTES = 6656; // 6.5 KB
 
 /** True when a file under dist/ is part of the shipped app (not the policy script, not a probe page). */

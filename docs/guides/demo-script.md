@@ -69,7 +69,7 @@ Add these parts after scene 5. Each part is in the verified guide, or marked (no
 
 1. Threat-model tour (security audience). Open `docs/security/console-threat-model.md`. Show rows 1, 2, 3, 13, 14, 36, 37 and 39. Use the safety points below. Do not call it an audit.
 2. Headless run (engineers). Run `make run Q="What is in the last run?"`, then the same question with `ARGS="--json --timeout 60"` added. The JSON line has `"cost":"none"`. The check of 2026-12-24 ran the direct command `bun --conditions=browser bin/cerberus-run.ts` from `console/client-core` with the same arguments, not `make run`.
-3. Web bundle and Trusted Types. Run `make web-build`. The output shows `JS gzip 92.46 KB, budget 93.0 KB` and `bundle budget: ok`. Show row 14 for Trusted Types. The Trusted Types browser test was not run (not verified).
+3. Web bundle and Trusted Types. Run `make web-build`. The output shows `JS gzip 93.16 KB, budget 94.0 KB` and `bundle budget: ok`. Show row 14 for Trusted Types. The Trusted Types browser test was not run (not verified).
 4. Keymap file. In the temp home only, write `$TMP_HOME/.cerberus/console.json` with `{ "keys": { "sessions": "Alt+S" } }`. Set file mode 600. Start the terminal client and press Alt+S. The check of 2026-12-24 passed in the terminal. The web client does not read this file.
 
 ## What NOT to claim
