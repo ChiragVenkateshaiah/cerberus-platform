@@ -142,6 +142,24 @@ web-e2e: ## LOCAL and CI (job web-e2e in console-bun.yml, not a required check),
 tui: ## LOCAL, no AWS: the terminal client on the local console server (CERBERUS_INV_URL, CERBERUS_INV_TOKEN_FILE; needs Bun; exits 1 with one line when the settings are bad; ARGS=--last opens the newest session)
 	cd console/tui && bun --conditions=browser src/main.tsx $(ARGS)
 
+.PHONY: demo-video
+demo-video: web-build ## LOCAL, no AWS, no model: the narrated, subtitled practice video of the console (demo/; needs ffmpeg, tmux, Bun; the voice model is a one-time download to ~/.cache/cerberus-demo; DEMO_ONLY=s00,t11 makes a slice)
+	@test -x .venv-demo/bin/python || { echo "demo-video: .venv-demo is missing. Create it once from the repo root: uv venv --python 3.12 .venv-demo && uv pip install --python .venv-demo/bin/python --require-hashes -r demo/requirements-demo.txt"; exit 1; }
+	@uv pip install -q --python .venv-demo/bin/python --require-hashes -r demo/requirements-demo.txt
+	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
+	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt
+	python3 demo/test_scenes.py
+	.venv-demo/bin/python demo/tts.py $(if $(DEMO_ONLY),--only $(DEMO_ONLY))
+	.venv-demo/bin/python demo/drive_web.py $(if $(DEMO_ONLY),--only $(DEMO_ONLY))
+	.venv-demo/bin/python demo/drive_terminal.py $(if $(DEMO_ONLY),--only $(DEMO_ONLY))
+	.venv-demo/bin/python demo/assemble.py $(if $(DEMO_ONLY),--only $(DEMO_ONLY))
+	python3 demo/practice_card.py
+	python3 demo/check_outputs.py
+
+.PHONY: demo-video-slice
+demo-video-slice: ## LOCAL, no AWS, no model: a two-minute slice of demo-video (scenes s00, s02, s03 and t11); it overwrites demo/out/subtitles.*
+	$(MAKE) demo-video DEMO_ONLY=s00,s02,s03,t11
+
 .PHONY: run
 run: ## LOCAL, no AWS: headless question (Q="..." SESSION=<id> ARGS="--json --tools --timeout 60" or ARGS="--last"); the answer goes to stdout (one JSON line with --json), exit codes in console/client-core/src/cli/run-cli.ts
 	@if [ -z "$(Q)" ]; then echo 'usage: make run Q="your question" [SESSION=<id>] [ARGS="--json --tools --timeout 60"]'; exit 2; fi
