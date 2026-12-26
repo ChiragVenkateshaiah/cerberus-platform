@@ -8,10 +8,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createConsoleStore, type Api } from "console-client-core";
 import { App } from "./app";
-import { DRAFT_HINT_TEXT, DRAFT_NOT_EMPTY_TEXT, DRAFT_USAGE_TEXT } from "./commands";
-import { DRAFT_EMPTY_TEXT, DRAFT_MISSING_TEXT, DRAFT_NAME_TEXT } from "./draft-file";
+import { DRAFT_DIALOG_TEXT, DRAFT_HINT_TEXT, DRAFT_NOT_EMPTY_TEXT, DRAFT_USAGE_TEXT, type DraftReader } from "./commands";
+import { DRAFT_EMPTY_TEXT, DRAFT_MISSING_TEXT, DRAFT_NAME_TEXT, DRAFT_UNREADABLE_TEXT, type DraftFileRead } from "./draft-file";
 import type { ConsoleSession } from "./session";
 
+const CTRL_K = "\u000b";
 const CTRL_L = "\u000c";
 const ESCAPE = "\u001B";
 const HINT_DRAFT = "d  show how to load a draft file";
@@ -52,11 +53,13 @@ function fakeSession() {
   return fake;
 }
 
-async function mount() {
+async function mount(readDraft?: DraftReader) {
   const session = fakeSession();
   const store = createConsoleStore();
   const setup = await testRender(
-    () => <App session={session as ConsoleSession} store={store} api={{} as Api} onQuit={() => {}} draftDir={folder} />,
+    () => (
+      <App session={session as ConsoleSession} store={store} api={{} as Api} onQuit={() => {}} draftDir={folder} readDraft={readDraft} />
+    ),
     { width: 100, height: 30, exitOnCtrlC: false },
   );
   return { setup, session };
@@ -200,11 +203,12 @@ test("a draft that is not empty is kept, and the notice shows", async () => {
     await setup.renderOnce();
     const frame = await waitFor(setup, DRAFT_NOT_EMPTY_TEXT.slice(0, 22));
     expect(frame).toContain(DRAFT_NOT_EMPTY_TEXT);
-    expect(frame).toContain("zz");
+    // The command line stays in the draft until a read succeeds, so the typed "zz" follows it.
+    expect(frame).toContain("/draft noteszz");
     expect(frame).not.toContain("file text");
     setup.mockInput.pressEnter();
     await setup.renderOnce();
-    expect(session.sent).toEqual(["zz"]);
+    expect(session.sent).toEqual([]);
   } finally {
     await setup.dispose();
   }
@@ -285,6 +289,59 @@ test("/draft runs while a turn runs, as typing does, and does not send", async (
     session.running = true;
     await command(setup, "/draft notes");
     await waitFor(setup, "during a turn");
+    expect(session.sent).toEqual([]);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a refused name keeps the typed command line in the draft, so the owner can edit it", async () => {
+  const { setup, session } = await mount();
+  try {
+    await command(setup, "/draft Bad");
+    const frame = await waitFor(setup, "That is not a draft name.");
+    expect(frame).toContain("That is not a draft name.");
+    expect(frame).toContain("/draft Bad");
+    expect(session.sent).toEqual([]);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("test_draft_refused_when_dialog_opens_during_read: a dialog that opens during a slow read gets no draft text", async () => {
+  let finish: (result: DraftFileRead) => void = () => {};
+  const slow: DraftReader = () =>
+    new Promise<DraftFileRead>((resolve) => {
+      finish = resolve;
+    });
+  const { setup, session } = await mount(slow);
+  try {
+    await command(setup, "/draft notes");
+    await setup.mockInput.pressKeys([CTRL_K]);
+    await setup.renderOnce();
+    finish({ ok: true, text: "first line\nsecond line" });
+    await Bun.sleep(20);
+    expect(await frameOf(setup)).toContain(DRAFT_DIALOG_TEXT.slice(0, 24));
+    await setup.mockInput.pressKeys([ESCAPE]);
+    await Bun.sleep(20);
+    const frame = await frameOf(setup);
+    expect(frame).not.toContain("first line");
+    expect(frame).not.toContain("second line");
+    expect(session.sent).toEqual([]);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a read that fails unexpectedly shows the fixed unreadable notice, and the typed line stays", async () => {
+  const broken: DraftReader = () => Promise.reject(new Error("secret system text"));
+  const { setup, session } = await mount(broken);
+  try {
+    await command(setup, "/draft notes");
+    const frame = await waitFor(setup, DRAFT_UNREADABLE_TEXT.slice(0, 24));
+    expect(frame).toContain(DRAFT_UNREADABLE_TEXT);
+    expect(frame).not.toContain("secret system text");
+    expect(frame).toContain("/draft notes");
     expect(session.sent).toEqual([]);
   } finally {
     await setup.dispose();

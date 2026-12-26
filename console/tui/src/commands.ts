@@ -45,8 +45,11 @@ import {
 } from "console-client-core";
 import { ExportFolderError } from "./export-file";
 import { readExportFile } from "./import-file";
-import { readDraftFile } from "./draft-file";
+import { readDraftFile, type DraftFileRead } from "./draft-file";
 import { failureOf, type ConsoleSession, type ConsoleStore } from "./session";
+
+/** The draft read of /draft. The default is readDraftFile; a test may pass one that is slow or fails. */
+export type DraftReader = (name: string, dir?: string) => Promise<DraftFileRead>;
 
 export const UNKNOWN_TEXT = "Unknown command. Type / and press Enter to see the commands.";
 export const BUSY_TEXT = "A turn is running. Wait for it to end, or press Escape to cancel it.";
@@ -201,6 +204,8 @@ export interface CommandDeps {
   api: Api;
   store: () => ConsoleStore;
   session: () => ConsoleSession;
+  /** The draft read (ADR 0047 D3). Without one, readDraftFile reads the draft folder. */
+  readDraft?: DraftReader;
 }
 
 /** The findings read (card 21.20r slice 2). A failure carries no server text: the panel shows its fixed text. */
@@ -213,7 +218,7 @@ export type PolicyOutcome = { ok: true; view: PolicyView } | { ok: false };
 export type MarkOutcome = { ok: true; mark: OwnerMark } | { ok: false; text: string; changed: boolean };
 
 export function createCommands(deps: CommandDeps) {
-  const { api, store, session } = deps;
+  const { api, store, session, readDraft: readFile = readDraftFile } = deps;
 
   /** Show a fixed text in the footer as an error: a refusal or a notice of a failed command. */
   function notice(text: string): void {
@@ -462,7 +467,7 @@ export function createCommands(deps: CommandDeps) {
       notice(DRAFT_USAGE_TEXT);
       return null;
     }
-    const read = await readDraftFile(name, dir);
+    const read = await readFile(name, dir);
     if (!read.ok) {
       notice(read.notice);
       return null;

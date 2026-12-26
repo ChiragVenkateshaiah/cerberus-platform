@@ -4,7 +4,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, chmodSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import type { FileHandle } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { DRAFT_MAX_BYTES } from "console-client-core";
@@ -140,8 +141,43 @@ describe("reading a draft by its name", () => {
   });
 
   test("a folder with a file that is not a regular file (a pipe) is refused without waiting for a writer", async () => {
-    execFileSync("mkfifo", [join(folder, "pipe.txt")]);
+    // The pipe has a private mode, so only the regular file check can refuse it (the umask would make it group-writable).
+    const pipe = join(folder, "pipe.txt");
+    execFileSync("mkfifo", [pipe]);
+    chmodSync(pipe, 0o600);
     expect(await read("pipe")).toBe(DRAFT_FILE_TEXT);
+  });
+
+  test("a draft name that is a folder is refused with the file notice", async () => {
+    // A folder has a private mode here, so the mode check passes and the refusal comes from the file checks.
+    const entry = join(folder, "dir.txt");
+    mkdirSync(entry, { mode: 0o700 });
+    chmodSync(entry, 0o700);
+    expect(await read("dir")).toBe(DRAFT_FILE_TEXT);
+  });
+
+  test("a hard link to the draft file is refused, and its text is not read", async () => {
+    putDraft("linked", "hello");
+    linkSync(join(folder, "linked.txt"), join(root, "other.txt"));
+    expect(await read("linked")).toBe(DRAFT_FILE_TEXT);
+  });
+
+  test("test_draft_file_owner_refused: a file of another owner is refused when the folder is this user's", async () => {
+    putDraft("notes", "hello");
+    const mine = process.getuid?.() ?? 0;
+    const result = await readDraftFile("notes", folder, undefined, mine, mine + 1);
+    expect(result).toEqual({ ok: false, notice: DRAFT_FILE_TEXT });
+  });
+
+  test("test_draft_close_failure_ignored: a failed close keeps the read text and does not reject", async () => {
+    putDraft("notes", "hello");
+    // The real handle is closed first, so no descriptor leaks; the failure is reported after it.
+    const failingClose = async (handle: FileHandle) => {
+      await handle.close();
+      throw new Error("EIO on close");
+    };
+    const result = await readDraftFile("notes", folder, undefined, undefined, undefined, failingClose);
+    expect(result).toEqual({ ok: true, text: "hello" });
   });
 
   test("test_draft_oversize_refused_not_cut: 4097 bytes are refused; exactly 4096 bytes are accepted", async () => {
@@ -226,33 +262,34 @@ describe("the draft reader is read only (source scan)", () => {
     .filter((line) => !/^\s*(\/\/|\*|\/\*\*)/.test(line))
     .join("\n");
 
-  test("draft-file.ts imports no write, list, process or link-creating API", () => {
-    const banned = [
-      "writeFile",
-      "appendFile",
-      "mkdir",
-      "rename",
-      "unlink",
-      "rm(",
-      "rmdir",
-      "chmod",
-      "utimes",
-      "symlink",
-      "truncate",
-      "copyFile",
-      "readdir",
-      "opendir",
-      "createWriteStream",
-      "O_WRONLY",
-      "O_RDWR",
-      "O_CREAT",
-      "O_TRUNC",
-      "O_APPEND",
-      "O_EXCL",
-      "child_process",
-      "Bun.spawn",
-    ];
-    for (const word of banned) expect(source).not.toContain(word);
+  test("draft-file.ts imports only the allowed names from the allowed modules", () => {
+    // A shallow allow-list: each import line names its module and its names. A new import, a new name, or an alias
+    // (`mkdirSync as zz`) is not on the list, so it fails. It does not prove what the names do.
+    const allowed: Record<string, string[]> = {
+      "node:fs": ["constants"],
+      "node:fs/promises": ["lstat", "open", "FileHandle"],
+      "node:os": ["homedir"],
+      "node:path": ["join"],
+      "console-client-core": ["DRAFT_EXTENSION", "DRAFT_MAX_BYTES", "parseDraftName", "pasteText"],
+    };
+    const importLines = source.split("\n").filter((line) => /^\s*import\b/.test(line));
+    const matches = [...source.matchAll(/^import\s+\{([^}]*)\}\s+from\s+"([^"]+)";$/gm)];
+    // Every import line must be a plain named import: a namespace or a default import is not matched, and fails here.
+    expect(matches.length).toBe(importLines.length);
+    const outside: string[] = [];
+    for (const [, names, module] of matches) {
+      for (const raw of names.split(",")) {
+        const name = raw.trim().replace(/^type\s+/, "");
+        if (name !== "" && !(allowed[module] ?? []).includes(name)) outside.push(`${module} ${name}`);
+      }
+    }
+    expect(outside).toEqual([]);
+  });
+
+  test("draft-file.ts has no dynamic import, no require, and no bracket access with a quoted name", () => {
+    // A crude rule: it stops `import(`, `require(` and `x["name"]` forms that the allow-list cannot see.
+    expect(source).not.toMatch(/\brequire\s*\(|\bimport\s*\(/);
+    expect(source).not.toMatch(/\[\s*["'`]/);
   });
 
   test("the open flags are read only and do not follow a link", () => {

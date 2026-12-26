@@ -43,9 +43,11 @@ import {
   slashRows,
   templateLine,
   type AwsCommand,
+  type DraftReader,
   type ExportWriter,
 } from "./commands";
 import { DIM } from "./colors";
+import { DRAFT_UNREADABLE_TEXT } from "./draft-file";
 import { createFocusStack, FocusContext, type FocusStack } from "./ui/focus";
 import { EMPTY_TEXT, List } from "./ui/list";
 import { Dialog } from "./ui/dialog";
@@ -93,6 +95,8 @@ export interface AppProps {
   importDir?: string;
   /** The folder /draft reads (ADR 0047 D3). Without one, the draft folder of the home folder. */
   draftDir?: string;
+  /** The draft read of /draft. Without one, the draft folder is read. A test passes its own (a slow or failing read). */
+  readDraft?: DraftReader;
 }
 
 /** The one tab of a screen without a tab set. A second tab needs a tab set (card 21.20k). */
@@ -112,7 +116,7 @@ export function App(props: AppProps) {
   // /tools: true opens every tool block, false folds them, null keeps each block at its default (card 21.20d).
   const [toolsOpen, setToolsOpen] = createSignal<boolean | null>(null);
   // The commands read the shown tab's store and session at each use (card 21.20k).
-  const commands = createCommands({ api: props.api, store: () => props.store, session: () => props.session });
+  const commands = createCommands({ api: props.api, store: () => props.store, session: () => props.session, readDraft: props.readDraft });
   if (props.resumeLast) void commands.resumeLast();
   const closePanel = () => setPanel(null);
   const [aws, setAws] = createSignal<AwsShown | null>(null);
@@ -346,24 +350,32 @@ export function App(props: AppProps) {
   }
 
   /**
-   * Fill the draft with a draft file (ADR 0047 D3). Only an empty draft is filled: a draft with text is kept, with a
-   * notice. It never sends, and a dialog or list that is open refuses it. A draft that changed during the read is kept.
+   * Fill the draft with a draft file (ADR 0047 D3). The draft holds the typed command line (typed) until the file is
+   * read: then the command line is replaced by the text. A draft with other text is kept, with a notice. It never
+   * sends. A dialog or list that is open refuses it, before the read and after it. A draft that changed during the
+   * read is kept.
    */
-  async function loadDraft(name: string): Promise<void> {
+  async function loadDraft(name: string, typed: string): Promise<void> {
     if (panel() !== null || focus.isOpen()) {
       commands.notice(DRAFT_DIALOG_TEXT);
       return;
     }
-    if (draft() !== "") {
+    if (draft() !== typed) {
       commands.notice(DRAFT_NOT_EMPTY_TEXT);
       return;
     }
     const text = await commands.readDraft(name, props.draftDir);
     if (text === null) return;
-    if (draft() !== "") {
+    // A dialog or list can open during the read. Then the text is not put in the draft behind it.
+    if (panel() !== null || focus.isOpen()) {
+      commands.notice(DRAFT_DIALOG_TEXT);
+      return;
+    }
+    if (draft() !== typed) {
       commands.notice(DRAFT_NOT_EMPTY_TEXT);
       return;
     }
+    clearDraft();
     setDraft(text);
     setCursor(text.length);
   }
@@ -407,14 +419,15 @@ export function App(props: AppProps) {
   }
 
   /** Run one slash command by its name. "" (a lone "/") opens the command menu. The argument is the text after the name. */
-  function runCommand(name: string, argument = ""): void {
+  function runCommand(name: string, argument = "", typed = ""): void {
     if (name === "") {
       setPanel("slash");
       return;
     }
     // The terminal-only draft command (ADR 0047 D3). It is checked before the templates and the registry.
     if (name === DRAFT_COMMAND) {
-      void loadDraft(argument);
+      // A read that fails unexpectedly shows the fixed notice; the draft keeps the typed command line.
+      loadDraft(argument, typed).catch(() => commands.notice(DRAFT_UNREADABLE_TEXT));
       return;
     }
     // A template fills the draft. It never sends and never runs a command, so its text does not come back here.
@@ -513,9 +526,10 @@ export function App(props: AppProps) {
     // Input that starts with "/" is a command. It is never sent as a message.
     const name = slashName(text);
     if (name !== null) {
-      // A known command clears the draft. An unknown one keeps it, so the text is not lost.
-      if (name === "" || isKnown(name) || name === DRAFT_COMMAND) clearDraft();
-      runCommand(name, slashArgument(text));
+      // A known command clears the draft. An unknown one keeps it, so the text is not lost. The draft command
+      // clears the typed line only when its file is read (loadDraft), so a refused name keeps the text.
+      if (name === "" || isKnown(name)) clearDraft();
+      runCommand(name, slashArgument(text), sent);
       return;
     }
     if (text.trim() === "") return;

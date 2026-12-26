@@ -162,14 +162,14 @@ The rules:
 - The name has 1 to 40 characters: a to z, 0 to 9 and dashes. It starts with a letter or a digit. A dot, a slash, upper case, a space or a non-ASCII letter is refused.
 - The client never makes, lists, writes, renames or deletes anything in `~/.cerberus/drafts`.
 - The folder must be a real folder, not a link, owned by you, with no group or other write bit.
-- The file must be a regular file, not a link or a pipe, owned by you, with no group or other write bit.
+- The file must be a regular file, not a link, a hard link or a pipe, owned by you, with no group or other write bit.
 - The file holds at most 4096 bytes. A larger file is refused, not cut.
 - The file must be UTF-8 text. CRLF becomes LF. Other control characters are cleaned as in a paste.
 - An empty file, or a file with only spaces and line breaks, is refused.
 - The command fills an empty draft only. A draft with text is kept, with the notice `The draft is not empty. Clear it first.`
-- The command runs while a turn runs. It is refused while a dialog or list is open.
+- The command runs while a turn runs. It is refused while a dialog or list is open, and a dialog that opens during the read gets no text.
 - The leader key, Ctrl+L then `d`, shows the hint `Type /draft <name>`. It loads nothing.
-- Every refusal shows a fixed notice. A notice shows no path and no file text.
+- Every refusal shows a fixed notice. A notice shows no path and no file text. On a refusal the typed `/draft <name>` line stays in the draft, so you can edit it.
 
 The name in the command is the file name without `.txt`. A name with `.txt` in it is refused.
 
