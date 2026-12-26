@@ -161,6 +161,7 @@ While a menu or dialog is open, typed text and paste do not reach the draft.
 - One event is never split. An event that costs more than the budget still runs in one tick.
 - The queue has no cap. A flood of large events can grow it.
 - A send that ends flushes its queue before it returns.
+- Large events (lane P11, BUG-11): a stream of 70 KB tool results cost a rising time per write, about 0.5 ms per timeline entry. One new event re-ran every tool block, and each block cleaned its whole text again. Now each block cleans only when its own text changes (`src/timeline.tsx`, `src/safe.tsx`), and `boundText` cleans only the head it keeps. Stored and exported text is not changed. The test is in `src/hunt-render.test.tsx`.
 
 ## Signals and exit codes
 
