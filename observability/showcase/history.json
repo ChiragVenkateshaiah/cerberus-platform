@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-26T13:02:33Z",
+  "generated_at": "2026-12-26T13:07:45Z",
   "phases": [
     {
       "number": 0,
@@ -3742,7 +3742,9 @@
           },
           {
             "number": 490,
-            "pending": true
+            "title": "ADR 0047 (Proposed): console long drafts: multi-line composer and /draft; external editor deferred",
+            "date": "2026-12-26",
+            "merge": "6b87dc7"
           },
           {
             "number": 491,
@@ -5210,6 +5212,12 @@
       "title": "Real Bedrock runtime package (offline, stubber-tested): converse only, one attempt, assume-role helper, opt-in --bedrock",
       "date": "2026-12-26",
       "merge": "bf3be52"
+    },
+    {
+      "number": 490,
+      "title": "ADR 0047 (Proposed): console long drafts: multi-line composer and /draft; external editor deferred",
+      "date": "2026-12-26",
+      "merge": "6b87dc7"
     },
     {
       "number": 491,

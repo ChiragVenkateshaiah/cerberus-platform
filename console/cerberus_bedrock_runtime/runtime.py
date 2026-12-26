@@ -24,6 +24,7 @@ code) or a RuntimeRefused with a fixed text. No agent runs this module against A
 import logging
 import os
 import re
+import threading
 import time
 from dataclasses import dataclass
 
@@ -47,20 +48,56 @@ ENDPOINT_OVERRIDE = "AWS_ENDPOINT_URL"
 # The log guard (review of plan 21.11e): botocore at DEBUG printed the access key id and the session
 # token. The guard drops the records below WARNING of these loggers and redacts the rest.
 GUARDED_LOGGERS = ("botocore", "urllib3")
-KEY_ID_SHAPE = re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")
+KEY_ID_SHAPE = re.compile(r"(?<![A-Za-z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Za-z0-9])")
 TOKEN_SHAPE = re.compile(r"\S{100,}")
-SECRET_LABEL = re.compile(r"(?i)(aws_secret\w*|session_?token|x-amz-security-token)([\"'\s:=]+)\S+")
+# Every quantifier is bounded (the redactor must stay linear on hostile text; BUG-12).
+SECRET_LABEL = re.compile(
+    r"(?i)(aws_secret\w{0,64}|secret_?access_?key|session_?token|x-amz-security-token)"
+    r"([\"'\s:=]+)\S+"
+)
+BARE_40 = re.compile(r"(?<![A-Za-z0-9+])[A-Za-z0-9+/]{40}(?![A-Za-z0-9+/])")
+BEARER = re.compile(r"(?i)(\bBearer\s+)[A-Za-z0-9._~+/=-]+")
+# user:password@ in a URL. The user and the password are bounded so that the match stays short.
+URL_CREDS = re.compile(
+    r"(?<![A-Za-z0-9+.\-])([A-Za-z][A-Za-z0-9+.\-]*://)[^\s/@:]{1,256}:[^\s@]{1,256}@"
+)
+MAX_INSPECT = 65536  # characters: a longer text keeps its first part redacted and loses the rest
+TRUNCATED = "<truncated>"
+# The one variable that makes botocore sign with a Bedrock API key, not with the role keys (BUG-10).
+BEARER_VARIABLE = "AWS_BEARER_TOKEN_BEDROCK"
+NOT_SHOWN = "<below WARNING: not shown>"
+_FACTORY_MARK = "_cerberus_log_guard"
+_GUARD_LOCK = threading.Lock()
 
 
 class RuntimeRefused(Exception):
     """A refusal of this package. The text is fixed: it names the cause, never a value."""
 
 
-def redact_text(text: str) -> str:
-    """The text with each key id shape, each token-like run and each secret label value removed."""
+def _redact_head(text: str) -> str:
+    """The redaction of a text of at most MAX_INSPECT characters. Linear in its length."""
     text = KEY_ID_SHAPE.sub("<redacted>", text)
     text = SECRET_LABEL.sub(lambda m: m.group(1) + m.group(2) + "<redacted>", text)
+    text = URL_CREDS.sub(lambda m: m.group(1) + "<redacted>@", text)
+    text = BEARER.sub(lambda m: m.group(1) + "<redacted>", text)
+    text = BARE_40.sub("<redacted>", text)
     return TOKEN_SHAPE.sub("<redacted>", text)
+
+
+def redact_text(text: str) -> str:
+    """The text with each key id, each token-like run and each secret value removed.
+
+    A text over MAX_INSPECT characters is cut at its last space before the limit: the first part
+    is redacted and the rest is replaced by TRUNCATED. The result is never longer than MAX_INSPECT.
+    """
+    if len(text) <= MAX_INSPECT:
+        return _redact_head(text)
+    budget = MAX_INSPECT - len(TRUNCATED) - 1
+    head = text[:budget]
+    cut = max(head.rfind(" "), head.rfind("\n"), head.rfind("\t"))
+    if cut > 0:
+        head = head[:cut]
+    return _redact_head(head) + " " + TRUNCATED
 
 
 class _LogGuard(logging.Filter):
@@ -69,18 +106,49 @@ class _LogGuard(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         if record.levelno < logging.WARNING:
             return False
+        _scrub(record)
+        return True
+
+
+def _scrub(record: logging.LogRecord) -> None:
+    """Redacts the message of a record in place. A record below WARNING keeps no text."""
+    if record.levelno < logging.WARNING:
+        record.msg = NOT_SHOWN
+    else:
         try:
             text = record.getMessage()
         except Exception:  # a bad argument: the text is not shown
             text = "<unreadable log message>"
         record.msg = redact_text(text)
-        record.args = ()
-        record.exc_info = record.exc_text = record.stack_info = None  # a traceback can hold a value
-        return True
+    record.args = ()
+    record.exc_info = record.exc_text = record.stack_info = None  # a traceback can hold a value
+
+
+def _guard_factory() -> None:
+    """Wraps the log record factory so that every record of a guarded logger is scrubbed.
+
+    A logger filter does not see the records of a child logger, so a child created after the
+    guard is installed would have no guard. The factory sees every record: it runs for the child
+    too. It chains to the factory that was there before, and it is installed once.
+    """
+    with _GUARD_LOCK:
+        previous = logging.getLogRecordFactory()
+        if getattr(previous, _FACTORY_MARK, False):
+            return
+
+        def factory(*args, **kwargs):
+            record = previous(*args, **kwargs)
+            if record.name.split(".")[0] in GUARDED_LOGGERS:
+                _scrub(record)
+            return record
+
+        setattr(factory, _FACTORY_MARK, True)
+        logging.setLogRecordFactory(factory)
 
 
 def _guard_logs() -> None:
-    """Installs _LogGuard on the guarded loggers and on each of their children that exists now.
+    """Installs _LogGuard on the guarded loggers and on each of their children that exists now,
+    and the record factory that covers the children created later.
 
     Idempotent: a logger that has the guard gets no second one. botocore creates its loggers when
     its modules are imported, so the children exist before the first role session is built.
@@ -93,6 +161,7 @@ def _guard_logs() -> None:
         logger = logging.getLogger(name)
         if not any(isinstance(f, _LogGuard) for f in logger.filters):
             logger.addFilter(_LogGuard())
+    _guard_factory()
 
 
 @dataclass(frozen=True)
@@ -107,13 +176,14 @@ class RuntimeConfig:
 class _Keys:
     """The keys of one assumed role session. In memory only: no repr, no str, no pickle."""
 
-    __slots__ = ("access_key", "secret_key", "token", "expires")
+    __slots__ = ("access_key", "secret_key", "token", "expires", "expires_mono")
 
     def __init__(self, access_key: str, secret_key: str, token: str, expires: float):
         self.access_key = access_key
         self.secret_key = secret_key
         self.token = token
         self.expires = expires  # epoch seconds, from the STS reply
+        self.expires_mono = None  # monotonic seconds, set by RoleSession at assume time
 
     def __repr__(self) -> str:
         return "<role session keys: held in memory>"
@@ -121,35 +191,54 @@ class _Keys:
     def __reduce_ex__(self, protocol):
         raise TypeError("role session keys are not pickled")
 
+    def __getstate__(self):
+        raise TypeError("role session keys are not pickled")
+
+    def __reduce__(self):
+        raise TypeError("role session keys are not pickled")
+
 
 class RoleSession:
     """The role `cerberus-ops-agent`, assumed with the owner's login (plan 21.11e, Opus item 5).
 
     `sts` is an STS client of the owner's login. `clock` returns epoch seconds; a test injects one.
-    `credentials()` returns the keys, and assumes again when fewer than RENEW_BELOW seconds remain.
+    `monotonic` returns monotonic seconds; a wall-clock step cannot move it.
+    `credentials()` returns the keys, and assumes again when fewer than RENEW_BELOW seconds remain
+    by EITHER clock. The monotonic check catches keys that expired in real time after the wall
+    clock stepped back. One lock: concurrent callers get one assume, not one each.
     No agent runs this session: the owner's local server does, with the owner's own login.
     """
 
-    def __init__(self, sts, *, clock=time.time):
+    def __init__(self, sts, *, clock=time.time, monotonic=time.monotonic):
         _guard_logs()
         self.__sts = sts
         self.__clock = clock
+        self.__monotonic = monotonic
         self.__keys = None
+        self.__lock = threading.Lock()
 
     def __repr__(self) -> str:
         return "<RoleSession>"
 
     def credentials(self) -> _Keys:
-        keys = self.__keys
-        if keys is None or keys.expires - self.__clock() < RENEW_BELOW:
-            keys = self.__assume()
-            self.__keys = keys
-        return keys
+        with self.__lock:  # the check and the assume happen once, for every caller
+            keys = self.__keys
+            if keys is None or not self.__usable(keys):
+                keys = self.__assume()
+                self.__keys = keys
+            return keys
+
+    def __usable(self, keys: _Keys) -> bool:
+        wall_left = keys.expires - self.__clock()
+        mono_left = keys.expires_mono - self.__monotonic()
+        return wall_left >= RENEW_BELOW and mono_left >= RENEW_BELOW
 
     def __assume(self) -> _Keys:
         keys = None
         try:
             keys = _assume(self.__sts)
+            # the lifetime left at this moment, counted on the monotonic clock from now on
+            keys.expires_mono = self.__monotonic() + (keys.expires - self.__clock())
         except Exception:  # the type is dropped: a botocore message can hold an ARN or a request id
             keys = None
         if keys is None:
@@ -201,8 +290,19 @@ def owner_role_session(clock=time.time) -> RoleSession:
     return RoleSession(_LazySts(), clock=clock)
 
 
+def _refuse_bearer_env() -> None:
+    """Refuses when a Bedrock API key is in the environment, even an empty one (BUG-10).
+
+    botocore then signs with `Authorization: Bearer`, which is another identity than the role.
+    The check runs at the start and before every call, so a key set later is refused too.
+    """
+    if BEARER_VARIABLE in os.environ:
+        raise RuntimeRefused("a Bedrock API key is set in the environment")
+
+
 def _build_client(region: str, keys: _Keys):
     """The bedrock-runtime client of one Region: explicit endpoint, one attempt, timeouts."""
+    _refuse_bearer_env()
     config = Config(
         retries={"total_max_attempts": ATTEMPTS, "mode": "standard"},
         connect_timeout=CONNECT_TIMEOUT,
@@ -249,6 +349,7 @@ def make_runtime(*, region: str, role_session) -> Runtime:
         raise RuntimeRefused("the Region is not one of the two allowed Regions")
     if any(name.startswith(ENDPOINT_OVERRIDE) for name in os.environ):
         raise RuntimeRefused("an endpoint override is set in the environment")
+    _refuse_bearer_env()
     _guard_logs()
     keys = role_session.credentials()
     client, config = _checked_client(region, keys)
@@ -257,6 +358,7 @@ def make_runtime(*, region: str, role_session) -> Runtime:
     def converse(**kwargs):
         if not REQUEST_FIELDS.issuperset(kwargs):
             raise RuntimeRefused("the request holds a field that is not allowed")
+        _refuse_bearer_env()
         current = role_session.credentials()
         if current is not state["keys"]:  # the role was assumed again: a new client, same settings
             state["client"], _ = _checked_client(region, current)

@@ -103,6 +103,9 @@ def _live(model: str, env, records_dir) -> int:
             file=sys.stderr,
         )
         return 2
+    except Exception:  # any other error while the runtime is made: a fixed line, no traceback
+        print("eval-inv: refused: the live runtime could not be made", file=sys.stderr)
+        return 2
     routes = bedrock_adapter.eval_routes(
         runtime_for,
         ai_home=ai_home,

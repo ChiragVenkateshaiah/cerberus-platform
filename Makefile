@@ -390,7 +390,7 @@ inv-token: ## OFFLINE: print the investigator token of the last app-investigator
 app-server-test: ## OFFLINE: the Python server tests (headers, Host, Origin, ids, bind, hostile corpus, freeze closure) with the hash-pinned test deps
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app-test.txt
-	cd console && CERBERUS_REQUIRE_APP=1 ../$(APP_VENV)/bin/python -m pytest -q tests/test_app_server.py tests/test_app_live.py tests/test_app_closure.py tests/test_investigator.py tests/test_hostile_fixture.py tests/test_decisions.py tests/test_policy.py tests/test_openapi_release.py tests/test_model_gate.py tests/test_core_wiring.py tests/test_bedrock_adapter.py tests/test_live_path.py tests/test_eval_inv.py tests/test_house_rules_app.py tests/test_house_rules_route.py
+	cd console && CERBERUS_REQUIRE_APP=1 ../$(APP_VENV)/bin/python -m pytest -q tests/test_app_server.py tests/test_app_live.py tests/test_app_closure.py tests/test_investigator.py tests/test_hostile_fixture.py tests/test_decisions.py tests/test_policy.py tests/test_openapi_release.py tests/test_model_gate.py tests/test_core_wiring.py tests/test_bedrock_adapter.py tests/test_live_path.py tests/test_eval_inv.py tests/test_house_rules_app.py tests/test_house_rules_route.py tests/test_hunt_adapter_errors.py tests/test_hunt_adapter_eval.py tests/test_hunt_adapter_files.py tests/test_hunt_adapter_gates.py tests/test_hunt_adapter_server.py
 
 # 21.11e prework (ADR 0039 D7): the offline eval and injection harness on the fake model, $0. It is not part of the server.
 eval-inv: ## OFFLINE, fake model, $0: run the 20 scripted sessions and the injection suite on FakeAdapter (console/eval_inv); refuses when the pass rules differ from rules.sha256
@@ -406,7 +406,7 @@ BEDROCK_VENV := .venv-bedrock-runtime
 console-bedrock-runtime-test: ## OFFLINE, no AWS: the real Bedrock runtime package and its wiring tests (botocore Stubber, no network) in .venv-bedrock-runtime with the hash-pinned boto3
 	@test -x $(BEDROCK_VENV)/bin/python || uv venv -q --python 3.12 $(BEDROCK_VENV)
 	@uv pip install -q --python $(BEDROCK_VENV)/bin/python --require-hashes -r console/requirements-app-test.txt -r console/requirements-bedrock-runtime.txt
-	cd console && CERBERUS_REQUIRE_APP=1 CERBERUS_REQUIRE_BEDROCK_RUNTIME=1 ../$(BEDROCK_VENV)/bin/python -m pytest -q tests/test_bedrock_runtime.py tests/test_bedrock_runtime_wiring.py
+	cd console && CERBERUS_REQUIRE_APP=1 CERBERUS_REQUIRE_BEDROCK_RUNTIME=1 ../$(BEDROCK_VENV)/bin/python -m pytest -q tests/test_bedrock_runtime.py tests/test_bedrock_runtime_wiring.py tests/test_hunt_runtime_config.py tests/test_hunt_runtime_errors.py tests/test_hunt_runtime_logs.py tests/test_hunt_runtime_session.py
 
 # 21.10 (ADR 0038): the console container image, built and run locally. Recorded data only, no
 # live mode, no push. APP_NETWORK is a dedicated user-defined network, not the default bridge.
