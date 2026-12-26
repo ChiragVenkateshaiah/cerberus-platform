@@ -1,6 +1,6 @@
 // The keymap of the console clients (card 21.20i). Bad, hostile and oversized settings give the defaults per action.
 import { expect, test } from "bun:test";
-import { DEFAULT_KEYMAP, DEFAULT_LEADER, KEY_ACTION_TEXT, KEY_ACTIONS, LEADER_IDLE, LEADER_KEYS, LEADER_TIMEOUT_MS, MAX_CHORD_CHARS, chordId, chordText, keymapLines, keymapSummary, leaderLines, leaderStep, matchAction, parseChord, parseKeymap, parseLeader, type Keymap } from "./keymap";
+import { DEFAULT_KEYMAP, DEFAULT_LEADER, KEY_ACTION_TEXT, KEY_ACTIONS, LEADER_IDLE, LEADER_KEYS, LEADER_ONLY_ACTIONS, LEADER_TIMEOUT_MS, MAX_CHORD_CHARS, chordId, chordText, keymapLines, keymapSummary, leaderLines, leaderStep, matchAction, parseChord, parseKeymap, parseLeader, type Keymap } from "./keymap";
 import { MAX_CONFIG_BYTES, parseConsoleConfig } from "./console-config";
 
 const ctrlK = { key: "k", ctrl: true, alt: false };
@@ -239,20 +239,32 @@ test("the default leader is Ctrl+L and is not an action chord", () => {
 });
 
 test("every action has exactly one unique leader key, a single letter", () => {
-  const keysOf = KEY_ACTIONS.map((action) => LEADER_KEYS[action]);
-  expect(new Set(keysOf).size).toBe(KEY_ACTIONS.length);
+  const all = [...KEY_ACTIONS, ...LEADER_ONLY_ACTIONS];
+  const keysOf = all.map((action) => LEADER_KEYS[action]);
+  expect(new Set(keysOf).size).toBe(all.length);
   for (const key of keysOf) expect(key).toMatch(/^[a-z]$/);
   expect(LEADER_KEYS.sessions).toBe("s");
   expect(LEADER_KEYS.palette).toBe("p");
 });
 
+test("the leader-only draft action has the leader letter d and no chord (ADR 0047 D3)", () => {
+  expect(LEADER_KEYS.draft).toBe("d");
+  expect(LEADER_ONLY_ACTIONS).toEqual(["draft"]);
+  expect(KEY_ACTIONS).not.toContain("draft" as never);
+  expect(leaderStep({ armedAt: 0 }, letter("d"), 1)).toEqual({ state: LEADER_IDLE, action: "draft", swallowed: true });
+  expect(matchAction(DEFAULT_KEYMAP, { key: "d", ctrl: false, alt: false, shift: false })).toBeNull();
+  expect(keymapLines(DEFAULT_KEYMAP).join("\n")).not.toContain("draft");
+  expect(keymapSummary(DEFAULT_KEYMAP)).not.toContain("draft");
+});
+
 test("leaderLines is built from the tables and holds no file text", () => {
   const lines = leaderLines();
-  expect(lines).toHaveLength(KEY_ACTIONS.length);
+  expect(lines).toHaveLength(KEY_ACTIONS.length + LEADER_ONLY_ACTIONS.length);
   expect(lines[0]).toBe("p  open the command menu");
   KEY_ACTIONS.forEach((action, index) => {
     expect(lines[index]).toBe(`${LEADER_KEYS[action]}  ${KEY_ACTION_TEXT[action]}`);
   });
+  expect(lines[KEY_ACTIONS.length]).toBe("d  show how to load a draft file");
   for (const line of lines) expect(/^[a-z]  [\x20-\x7e]+$/.test(line)).toBe(true);
 });
 

@@ -140,3 +140,9 @@ test("a hostile query stays text: escape codes, bidi marks, markup and a long te
   expect(names("<img src=x onerror=alert(1)>")).toEqual([]);
   expect(names("x".repeat(10_000))).toEqual([]);
 });
+
+test("the terminal-only /draft command is not in the shared registry, so the web has no /draft (ADR 0047 D3)", () => {
+  expect(isKnownCommand("draft")).toBe(false);
+  expect(COMMAND_SPECS.map((spec) => spec.name)).not.toContain("draft");
+  expect(filterCommands("draft")).toEqual([]);
+});

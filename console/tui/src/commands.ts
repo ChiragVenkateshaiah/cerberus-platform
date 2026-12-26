@@ -45,13 +45,27 @@ import {
 } from "console-client-core";
 import { ExportFolderError } from "./export-file";
 import { readExportFile } from "./import-file";
+import { readDraftFile, type DraftFileRead } from "./draft-file";
 import { failureOf, type ConsoleSession, type ConsoleStore } from "./session";
+
+/** The draft read of /draft. The default is readDraftFile; a test may pass one that is slow or fails. */
+export type DraftReader = (name: string, dir?: string) => Promise<DraftFileRead>;
 
 export const UNKNOWN_TEXT = "Unknown command. Type / and press Enter to see the commands.";
 export const BUSY_TEXT = "A turn is running. Wait for it to end, or press Escape to cancel it.";
 export const NO_SESSION_TEXT = "There is no session to delete.";
 /** The notice of /import with no file name (card 21.20r, slice B). */
 export const IMPORT_USAGE_TEXT = "Use /import <file name> (a file in ~/.cerberus/exports).";
+/** The name of the terminal-only draft command (ADR 0047 D3). It is not in the shared registry, so the web has no /draft. */
+export const DRAFT_COMMAND = "draft";
+/** The notice of /draft with no name. The folder is shown by its label, never by the home folder. */
+export const DRAFT_USAGE_TEXT = "Use /draft <name> (a file <name>.txt in ~/.cerberus/drafts). Nothing was read.";
+/** The notice of /draft when the draft is not empty. The draft is kept. */
+export const DRAFT_NOT_EMPTY_TEXT = "The draft is not empty. Clear it first.";
+/** The notice of /draft while a dialog or list is open. Nothing is read. */
+export const DRAFT_DIALOG_TEXT = "Close the open dialog first. Nothing was read.";
+/** The hint of the leader key d. It shows how to load a draft; the leader key has no file name to read. */
+export const DRAFT_HINT_TEXT = "Type /draft <name>";
 /** The notice when an export cannot be saved. Nothing is written in that case. */
 export const EXPORT_FAILED_TEXT = "Export failed. Nothing was saved.";
 /** The export writer: it saves the text under the name and resolves to the saved path (card 21.20c). */
@@ -190,6 +204,8 @@ export interface CommandDeps {
   api: Api;
   store: () => ConsoleStore;
   session: () => ConsoleSession;
+  /** The draft read (ADR 0047 D3). Without one, readDraftFile reads the draft folder. */
+  readDraft?: DraftReader;
 }
 
 /** The findings read (card 21.20r slice 2). A failure carries no server text: the panel shows its fixed text. */
@@ -202,7 +218,7 @@ export type PolicyOutcome = { ok: true; view: PolicyView } | { ok: false };
 export type MarkOutcome = { ok: true; mark: OwnerMark } | { ok: false; text: string; changed: boolean };
 
 export function createCommands(deps: CommandDeps) {
-  const { api, store, session } = deps;
+  const { api, store, session, readDraft: readFile = readDraftFile } = deps;
 
   /** Show a fixed text in the footer as an error: a refusal or a notice of a failed command. */
   function notice(text: string): void {
@@ -443,6 +459,23 @@ export function createCommands(deps: CommandDeps) {
   }
 
   /**
+   * Read one draft file by its name (ADR 0047 D3). A refusal shows its notice and gives null. Nothing is written,
+   * made or removed. The result is the cleaned text, which the screen puts in the draft.
+   */
+  async function readDraft(name: string, dir?: string): Promise<string | null> {
+    if (name === "") {
+      notice(DRAFT_USAGE_TEXT);
+      return null;
+    }
+    const read = await readFile(name, dir);
+    if (!read.ok) {
+      notice(read.notice);
+      return null;
+    }
+    return read.text;
+  }
+
+  /**
    * Send the last user message again as a new turn. The text is the timeline's copy of the message, or for an
    * opened session the tail of its stored messages. A cut text is never sent. One send runs at a time (session.send).
    */
@@ -503,6 +536,7 @@ export function createCommands(deps: CommandDeps) {
     discardAws,
     readAws,
     exportSession,
+    readDraft,
     readImport,
     retryLast,
   };

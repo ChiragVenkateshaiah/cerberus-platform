@@ -127,7 +127,7 @@ here, with the reason. The web has no DOM test library, so component tests are P
 - Opening a stored session that a tab already holds selects that tab. Any other stored session opens in a new tab, so a turn that runs in another tab is not refused.
 - The view of the shown tab is made again on each switch. The text in the composer is not kept when the tab changes.
 - The tab set is made in `src/chat-state.ts` after Connect, because the API client exists only after Connect. `src/main.tsx` is unchanged.
-- The bundle is 93.23 KB gzip against the 94 KB budget (raised from 93 KB on 2026-12-26 for the web leader key; the budget is in `scripts/check-bundle-size.mjs`).
+- The bundle is 92.75 KB gzip against the 94 KB budget (measured 2026-12-26 after the shared keymap gained the leader-only `d`; before it was 92.66 KB) (raised from 93 KB on 2026-12-26 for the web leader key; the budget is in `scripts/check-bundle-size.mjs`).
 
 ## Import a session file: /import (21.20r, web side)
 
