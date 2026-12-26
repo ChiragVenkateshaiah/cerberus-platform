@@ -377,9 +377,44 @@ def _container_refusal(args: argparse.Namespace, env) -> str | None:
         return "the generic scope is not allowed in container mode."
     if args.investigator:
         return "the investigator is not allowed in container mode."
+    if getattr(args, "bedrock", False):
+        return "the Bedrock runtime is not allowed in container mode."
     if any(name.startswith(REFUSED_AWS_PREFIX) for name in env):
         return "container mode does not start when an AWS environment variable is set."
     return None
+
+
+class _LiveUnavailable(Exception):
+    """`--bedrock` cannot start: the runtime package or the AI home is not there. Fixed text."""
+
+
+def _bedrock_models(env) -> dict:
+    """The live models of `--bedrock`, offered from the committed files and the owner file.
+
+    The runtime package is imported here and nowhere else in this module (plan milestone 2, item
+    6): without boto3 the import fails and nothing starts. The offer itself is in
+    cerberus_investigator.app.live_models_at_start, which reads the hashes at this start.
+    """
+    from cerberus_investigator import live_guard
+
+    try:
+        from cerberus_bedrock_runtime import runtime as bedrock_runtime
+    except ImportError:
+        raise _LiveUnavailable("needs boto3 (see console/README.md, Bedrock section)") from None
+    try:
+        ai_home = live_guard.expected_home()
+    except live_guard.LiveRefused:
+        raise _LiveUnavailable("needs the default AI home") from None
+    from cerberus_investigator.app import live_models_at_start
+
+    try:
+        role_session = bedrock_runtime.owner_role_session()
+    except Exception:  # e.g. a malformed config: the text is not shown, no traceback either
+        raise _LiveUnavailable(
+            "could not read the owner's login (see console/README.md, Bedrock section)"
+        ) from None
+    runtime_for = bedrock_runtime.runtime_for(role_session=role_session)
+    return live_models_at_start(runtime_for, ai_home=ai_home)
 
 
 def _bind(host: str, port: int) -> socket.socket:
@@ -414,6 +449,11 @@ def main(argv: list[str], environ=None) -> int:
         help="add the token-checked /api/inv routes (fake model only; synthetic text only)",
     )
     parser.add_argument(
+        "--bedrock",
+        action="store_true",
+        help="offer the live models through the Bedrock runtime (needs --investigator)",
+    )
+    parser.add_argument(
         "--decisions",
         action="store_true",
         help="add the owner decision marks to the investigator (local only; needs --investigator)",
@@ -446,6 +486,9 @@ def main(argv: list[str], environ=None) -> int:
             return 2
     if args.decisions and not args.investigator:
         print("Refused: --decisions needs --investigator.", file=sys.stderr)
+        return 2
+    if args.bedrock and not args.investigator:
+        print("Refused: --bedrock needs --investigator.", file=sys.stderr)
         return 2
     if args.decisions and args.scope == "generic":
         print("Refused: decision marks need the cerberus scope.", file=sys.stderr)
@@ -496,6 +539,13 @@ def main(argv: list[str], environ=None) -> int:
             reader = live_mode.Live(sources, store.details, account_id=_account_id(env))
         sock = investigator = None
         if args.investigator:
+            live_models = None
+            if args.bedrock:  # before the bind: a refused start binds nothing
+                try:
+                    live_models = _bedrock_models(env)
+                except _LiveUnavailable as exc:
+                    print(f"Cannot start: --bedrock {exc}.", file=sys.stderr)
+                    return 1
             try:
                 from cerberus_investigator.store import AlreadyRunning
 
@@ -508,6 +558,7 @@ def main(argv: list[str], environ=None) -> int:
                     decisions=args.decisions,
                     scope=args.scope,
                     house_rules=args.house_rules,
+                    live_models=live_models,
                 )
             except AlreadyRunning:  # S2: the token file of the running server is not replaced
                 sock.close()

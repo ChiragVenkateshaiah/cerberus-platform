@@ -76,7 +76,13 @@ MODEL_CLIENTS = {
 }
 # The AWS SDK is reached only through the read-only AWS views (ADR 0041 D3): live.py and aws.py.
 AWS_SDK = {"boto3", "botocore"}
-AWS_SDK_FILES = {"console/cerberus_app/live.py", "console/cerberus_console/aws.py"}
+# The real Bedrock runtime (plan milestone 2, item 4) is the only other file that imports the SDK.
+# server.py and eval_inv import it lazily, inside a function, and the package holds one client.
+AWS_SDK_FILES = {
+    "console/cerberus_app/live.py",
+    "console/cerberus_console/aws.py",
+    "console/cerberus_bedrock_runtime/runtime.py",
+}
 # Allowed per file, each with its reason. urllib: the AMP reader (step 10.5a, test_banned_calls.py).
 # socket: server.py binds the local listening socket in `_bind` (threat model row 25); it opens no
 # outbound connection and holds no model client.
@@ -91,13 +97,20 @@ DYNAMIC_IMPORTS = ("__import__", "import_module")  # importlib.import_module and
 # adapter.py names it only in its module docstring, which the scan skips.
 # step 21.11e: the adapter, and app.py for one type check (live models are BedrockAdapterFactory
 # objects, ADR 0039 D8). app.py names no provider call and imports no AWS SDK.
+# server.py names the `--bedrock` flag and the lazy import of the runtime package; it names no
+# provider call and imports no AWS SDK at module level (test_bedrock_runtime_wiring.py).
 BEDROCK_ALLOWED = {
     "console/cerberus_investigator/bedrock_adapter.py",
     "console/cerberus_investigator/app.py",
+    "console/cerberus_app/server.py",
+    "console/cerberus_bedrock_runtime/runtime.py",
 }
-# The one file that names the provider call (converse(, bedrock-runtime) is also exempt from the
-# model-call markers. It imports no AWS SDK in this step (the closure test bans it in the package).
-MARKERS_ALLOWED = {"console/cerberus_investigator/bedrock_adapter.py"}
+# The files that name the provider call (converse(, bedrock-runtime) are exempt from the model-call
+# markers. Only the runtime package holds the client; the adapter names the call in its docstring.
+MARKERS_ALLOWED = {
+    "console/cerberus_investigator/bedrock_adapter.py",
+    "console/cerberus_bedrock_runtime/runtime.py",
+}
 ALLOWLIST = INVESTIGATOR / "allowlist.json"
 # The env name, the file name and the switch words. `ai_off` is not here: it is the fixed refusal
 # reason, which the server and the OpenAPI enum must name (step 20.2b).

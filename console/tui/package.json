@@ -9,8 +9,8 @@
     "test": "bun --conditions=browser test"
   },
   "dependencies": {
-    "@opentui/core": "0.9.17",
-    "@opentui/solid": "0.9.17",
+    "@opentui/core": "0.9.19",
+    "@opentui/solid": "0.9.19",
     "console-client-core": "workspace:*",
     "solid-js": "1.9.21"
   }
