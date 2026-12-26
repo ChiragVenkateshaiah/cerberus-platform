@@ -27,6 +27,8 @@ import { FindingsPanel } from "./findings-panel";
 import { ImportPanel } from "./import-panel";
 import { PolicyPanel } from "./policy-panel";
 import { createPolicyRead, type PolicyShown } from "./policy-logic";
+import { RulesPanel } from "./rules-panel";
+import { createRulesRead, type RulesShown } from "./rules-logic";
 import { applyMark, createFindingsRead, type FindingsShown } from "./findings-logic";
 import { List } from "./list";
 import { modelOf } from "./model-of";
@@ -71,6 +73,9 @@ export function ChatView(props: { chat: ChatState }) {
   // The tool policy dialog (card 21.20s, PR 2): loading at once, then the reply. A reply after a close is dropped.
   const [policy, setPolicy] = createSignal<PolicyShown | null>(null);
   const policyRead = createPolicyRead(() => commands.loadPolicy(), (shown) => setPolicy(shown));
+  // The house rules view (ADR 0046 D7): loading at once, then the reply. Read only. A reply after a close is dropped.
+  const [rules, setRules] = createSignal<RulesShown | null>(null);
+  const rulesRead = createRulesRead(() => commands.loadRules(), (shown) => setRules(shown));
   // True while an AWS read is pending. Escape then discards it (AWS_BUSY_TEXT says so).
   const [reading, setReading] = createSignal(false);
   const [chosen, setChosen] = createSignal<string | null>(null);
@@ -86,7 +91,7 @@ export function ChatView(props: { chat: ChatState }) {
   let composer: ComposerHandle | undefined;
 
   // True while any layer is open. The composer is then read-only, so typing and paste do not reach it.
-  const layerOpen = () => confirm() !== null || props.chat.closing() !== null || sessionsOpen() || view() !== null || run() !== null || compare() !== null || findings() !== null || policy() !== null || importOpen() || paletteOpen();
+  const layerOpen = () => confirm() !== null || props.chat.closing() !== null || sessionsOpen() || view() !== null || run() !== null || compare() !== null || findings() !== null || policy() !== null || rules() !== null || importOpen() || paletteOpen();
   const modelId = () => chosen() ?? modelOf(state)?.id ?? null;
   // The footer shows the last refusal or the last note. A note (code "ui-note") is shown without an error label (B2).
   const notice = () => state.errors.filter((e) => e.code === "command" || e.code === "ui-note").at(-1)?.text ?? "";
@@ -174,6 +179,11 @@ export function ChatView(props: { chat: ChatState }) {
     if (!layerOpen()) policyRead.open();
   }
 
+  // /rules (ADR 0046 D7): the view opens at once, loading. It opens only when no other layer is open.
+  function showRules(): void {
+    if (!layerOpen()) rulesRead.open();
+  }
+
   // /import (card 21.20r, web side): the dialog opens with nothing picked. It opens only when no other layer is open.
   function showImport(): void {
     if (!layerOpen()) setImportOpen(true);
@@ -259,6 +269,7 @@ export function ChatView(props: { chat: ChatState }) {
       openCompare: (arg) => void openCompare(arg),
       openFindings: () => showFindings(),
       openPolicy: () => showPolicy(),
+      openRules: () => showRules(),
       openImport: () => showImport(),
       note: (text) => commands.note(text),
       setTheme: (name) => setTheme(name),
@@ -483,6 +494,7 @@ export function ChatView(props: { chat: ChatState }) {
         onReread={() => findingsRead.open()}
       />
       <PolicyPanel shown={policy()} onClose={() => policyRead.close()} />
+      <RulesPanel shown={rules()} onClose={() => rulesRead.close()} />
       <ImportPanel open={importOpen()} onClose={() => setImportOpen(false)} />
       <CommandPalette open={paletteOpen()} onRun={onPaletteRun} onClose={closePalette} />
     </div>

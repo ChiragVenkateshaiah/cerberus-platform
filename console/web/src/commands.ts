@@ -38,6 +38,7 @@ import {
   type ConsoleState,
   type HistoryPage,
   type Model,
+  type RulesView,
   type RunView,
   type SessionSummary,
   type ThemeName,
@@ -53,6 +54,10 @@ export type FindingsOutcome = { ok: true; list: FindingsList } | { ok: false };
 export type PolicyOutcome = { ok: true; view: PolicyView } | { ok: false };
 /** The notice of /policy with extra text. The command takes no argument (card 21.20s, PR 2). */
 export const POLICY_ARGUMENT_TEXT = "/policy takes no argument.";
+/** The house rules read (ADR 0046 D7). `session` is true when a session is open and was sent. `off` is true on a 404 (the flag is off). */
+export type RulesOutcome = { ok: true; view: RulesView; session: boolean } | { ok: false; off: boolean };
+/** The notice of /rules with extra text. The command takes no argument (ADR 0046 D7). */
+export const RULES_ARGUMENT_TEXT = "/rules takes no argument.";
 /** One mark save (ADR 0045 D4). A failure carries the fixed text; `changed` is true for item_changed (the list is read again). */
 export type MarkOutcome = { ok: true; mark: OwnerMark } | { ok: false; text: string; changed: boolean };
 
@@ -206,6 +211,16 @@ export function createCommands(deps: CommandDeps) {
       return { ok: true, view: await api.getPolicy() };
     } catch {
       return { ok: false };
+    }
+  }
+
+  /** The house rules, read only (ADR 0046 D7). The open session is sent when there is one. A 404 means the flag is off. */
+  async function loadRules(): Promise<RulesOutcome> {
+    const sessionId = store().state.session.id;
+    try {
+      return { ok: true, view: await api.getRules(sessionId ?? undefined), session: sessionId !== null };
+    } catch (error) {
+      return { ok: false, off: error instanceof ApiError && error.status === 404 };
     }
   }
 
@@ -505,6 +520,7 @@ export function createCommands(deps: CommandDeps) {
     loadRun,
     loadFindings,
     loadPolicy,
+    loadRules,
     saveMark,
     compare,
     openSession,
@@ -576,6 +592,8 @@ export interface SlashDeps {
   openFindings(): void;
   /** Open the read-only tool policy (card 21.20s, PR 2). */
   openPolicy(): void;
+  /** Open the read-only house rules view (ADR 0046 D7). */
+  openRules(): void;
   /** Open the read-only import screen: a file the user picks, read in the browser (card 21.20r, web side). */
   openImport(): void;
   /** Show a fixed text in the footer that is not an error (help, quit, a success). */
@@ -683,6 +701,11 @@ export function runSlash(name: string, arg: string, deps: SlashDeps): void {
       // The policy takes no argument: extra text is refused and nothing opens.
       if (arg !== "") deps.notice(POLICY_ARGUMENT_TEXT);
       else deps.openPolicy();
+      return;
+    case "rules":
+      // The house rules take no argument: extra text is refused and nothing opens.
+      if (arg !== "") deps.notice(RULES_ARGUMENT_TEXT);
+      else deps.openRules();
       return;
     case "export":
       deps.exportSession();
