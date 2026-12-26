@@ -198,7 +198,9 @@ def test_a_file_of_mode_0644_or_owned_by_another_user_is_read_like_any_session(t
     """Row 5 accepts a same-user writer. A mode 0644 file is read; recorded here, not a defect."""
     inv, client, state = make(data, tmp_path)
     sid = plant(
-        state, jl(header(), {"t": "user", "turn": 1, "text": "hello", "refs": []}), mode=0o644
+        state,
+        jl(header(), {"t": "user", "turn": 1, "text": "hello", "refs": []}),
+        mode=int("644", 8),
     )
     assert get(client, f"/api/inv/sessions/{sid}/history").status_code == 200
 
