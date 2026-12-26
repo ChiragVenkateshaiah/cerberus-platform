@@ -154,6 +154,7 @@ def full_gates(
         "injection_passed": True,
         "prompt_sha256": prompt_sha,
         "rules_sha256": rules_sha,
+        "house_rules_sha256": "absent",
         "profile_id": profile_id,
         "corpus_sha256": model_catalog.corpus_sha256(),
     }

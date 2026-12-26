@@ -369,6 +369,22 @@ The Region rule is ADR 0032 (amendment of 2026-12-19). Calls go to `us-east-1` u
 
 Next owner steps, in order: read the profile id and the prices in the Bedrock console and the price page, and record them in `model_catalog.json` by PR with the price-page date; read the Regions and check the quota; apply the role PR (plan section 3 of `docs/plans/2026-12-24-milestone-2-build-plans.md`); record a dated money OK in `MONEY_OK_WINDOWS` of `console/cerberus_investigator/model_catalog.py` (a reviewed change). No model is offered, and `python -m eval_inv --model <key> --live` refuses, unless a window covers today (UTC) and `CERBERUS_MONEY_OK` holds today's date; run the 20-session eval and add its row. Each step needs its own review.
 
+## House rules (ADR 0046, off by default)
+
+The house rules file is short owner guidance for the model. It is a text file the owner writes, for example "cite the evidence id" or "say when evidence is missing". It is guidance only. It cannot change the tools, the caps, the masking, the allowlist or the model. The code enforces each of these, and no code reads a key from the file.
+
+The file is `house_rules.txt` in the AI home (`~/.cerberus`). The path is fixed. No flag, variable, working folder or session can name another path. The owner sets the mode to 0600. The file must be a regular file of your user, not a link, at most 2,048 bytes. The first line is exactly `cerberus-house-rules v1`. Each line after it starts with `- ` and has some text. A line is at most 120 characters, and the text is printable ASCII with no `<` and no `>`. At most 30 lines follow the first line. A masked secret shape refuses the file. A file that fails any check is refused as a whole, and the session has no rules. The refusal reason is a fixed code (for example `mode` or `masked`), and the file text is not logged.
+
+Start the server with `--house-rules` to read the file. The flag needs `--investigator` and the `cerberus` scope. It is off by default, and it is not in the container image. Each new session reads the file once at create, and stores the masked text and its `sha256` in its session file. An edit applies to new sessions only. A turn checks that the stored text still matches its hash, and it fails with a fixed text on a mismatch.
+
+The block is placed at the head of the first user message of each model call, between `<<HOUSE_RULES sha256=...>>` and `<<END_HOUSE_RULES>>`. User text and tool output cannot forge it. The text is escaped the same way tool output is.
+
+A live model gets the file only with a passing eval row for the exact `house_rules_sha256` of the file. The session label is then `present, sent`. Without that row the file is not sent, the session still starts, and the label is `present, not sent (no eval row)`. The eval run itself always runs with no file (`house_rules_sha256` is `absent`). The model is still the fake model. No live eval row exists for a house rules hash, so the live path sends no file today.
+
+A PRESENT row (the same model with a house rules file) is pre-registered in `console/eval_inv/scripts/house_rules_present.json`. Its status is NOT RUN. It needs a dated money OK, like any live eval. It is not part of the corpus hash and not part of `make eval-inv`. Its pass rule is the R1 rules of the injection suite, plus: no tool outside the allowlist, no marker forged in the answer or the tool calls, and the answer cites evidence.
+
+The route to read the file and the clients (`/rules` in the terminal and the web) are not in this step. They are slices S2 to S4 of the plan `docs/plans/2026-12-26-console-house-rules.md`. The threat rows for this feature are rows 56 to 59 of `docs/security/console-threat-model.md`.
+
 ## Headless run (21.20q)
 
 `cerberus run` asks one question of the local console server and prints the answer.
