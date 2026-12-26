@@ -18,3 +18,11 @@ export function clean(s: string): string {
   // Backstop: ARNs are not rendered, but if one slips in, hide the account.
   return out.replace(ARN, (arn) => arn.replace(LONG_DIGITS, "<ACCOUNT_ID>"));
 }
+
+/**
+ * A paste as draft text (ADR 0047 D2). CRLF and a lone CR become LF, so each line break is one "\n". Then clean.
+ * The draft is not the output sanitiser's text, so the line breaks stay; every other rule is clean's.
+ */
+export function pasteText(s: string): string {
+  return clean(s.replace(/\r\n?/g, "\n"));
+}
