@@ -76,3 +76,8 @@ gh release create vX.Y.Z --title "Cerberus X.Y.Z <Codename>" --notes-file docs/r
 
 8. Drop `--prerelease` from the last command when the stability is `stable`.
 9. Open a PR that sets `VERSION` to the next `-dev` version, then run `make version-sync`.
+
+## After the tag
+
+- The follow-up PR sets `VERSION` to the next `-dev` version (for example `0.1.1-dev` or `0.2.0-dev`). Then it runs `make version-sync`.
+- The `## [Unreleased]` heading stays on top of `CHANGELOG.md`.

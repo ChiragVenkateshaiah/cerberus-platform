@@ -2,8 +2,8 @@
   {
     "version": "0.1",
     "codename": "Acheron",
-    "status": "planned",
-    "date": null,
+    "status": "released",
+    "date": "2026-12-24",
     "stability": "alpha",
     "milestone": 1
   },

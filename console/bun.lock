@@ -11,14 +11,14 @@
     },
     "client-core": {
       "name": "console-client-core",
-      "version": "0.1.0-dev",
+      "version": "0.1.0",
       "dependencies": {
         "solid-js": "1.9.21",
       },
     },
     "tui": {
       "name": "console-tui",
-      "version": "0.1.0-dev",
+      "version": "0.1.0",
       "dependencies": {
         "@opentui/core": "0.9.19",
         "@opentui/solid": "0.9.19",
@@ -28,7 +28,7 @@
     },
     "web": {
       "name": "console-web",
-      "version": "0.1.0-dev",
+      "version": "0.1.0",
       "dependencies": {
         "@kobalte/core": "0.13.15",
         "console-client-core": "workspace:*",
