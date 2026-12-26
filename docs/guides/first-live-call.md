@@ -1,6 +1,7 @@
 # First live call of the Cerberus console (owner runbook)
 
-Written on 2026-12-26. Docs only. Nothing in this guide has run yet.
+Written on 2026-12-26. Updated on 2026-12-26 for `main` at 62a15c8 (PR #497 merged).
+Docs only. Nothing in this guide has run yet.
 The owner runs every step at his workstation. Agents never run a step marked PAID.
 
 Use the owner pack for the wider plan: [milestone 2 owner steps](../plans/2026-12-24-milestone-2-owner-steps.md).
@@ -23,10 +24,12 @@ Spend limits in the repo:
 
 | Limit | Value | Source |
 |---|---|---|
-| One session | $0.10 | `agents/cerberus_core/ledger.py:47` (`SESSION_CAP`) |
-| One turn | $0.06 | `agents/cerberus_core/ledger.py:48` (`TURN_CAP`) |
-| One UTC day | $0.30 | `agents/cerberus_core/ledger.py:49` (`DAY_CAP`) |
-| One month | `{"2026-12": 1.00}`. A month not in the table has no room | `agents/cerberus_core/ledger.py:51` (`MONTH_CAPS`) |
+| One session (both routes) | $0.10 | `agents/cerberus_core/ledger.py:71` (`SESSION_CAP`) |
+| One turn (both routes) | $0.06 | `agents/cerberus_core/ledger.py:72` (`TURN_CAP`) |
+| One UTC day, console | $0.30 | `agents/cerberus_core/ledger.py:73` (`DAY_CAP`) |
+| One UTC day, eval | $0.60 | `agents/cerberus_core/ledger.py:162` (`EVAL_DAY_CAP`) |
+| One month, console. A month not in the table has no room | `{"2026-12": 1.00}` | `agents/cerberus_core/ledger.py:75` (`MONTH_CAPS`) |
+| One month, eval | `{"2026-12": 2.00}` | `agents/cerberus_core/ledger.py:163` (`EVAL_MONTH_CAPS`) |
 | Console investigator line | $1 | ADR 0039 D6 |
 | Budget | $20 a month and $0 idle | ADR 0037 |
 | E1 AI ceiling (December) | $3 | `docs/adr-status.md`, "December exception" |
@@ -34,12 +37,17 @@ Spend limits in the repo:
 
 Read this before Step E.
 
-> **STOP before Step E.** The caps do not fit the 20-session eval in one run.
-> A UTC day holds $0.30. A month holds $1.00.
-> At the $0.07 estimate (U), one day fits about four sessions.
-> A capped run ends its turns with fixed refusal text and still writes its record.
-> Only one run record can exist for each UTC day.
-> **Owner decision 2026-12-26:** the caps are raised for one eval window only. The eval route gets a day cap of $0.60 and a December month cap of $2.00. Normal console use keeps $0.30 a day and $1.00 a month. This is built in a separate core PR (the eval-window caps). **Do not start Step E before that PR is merged and the table above shows the eval caps.** Eval rows count against the console month room, so after the eval the console stays closed for December until you decide.
+> **DECIDED and BUILT: the eval caps.** The owner decided on 2026-12-26: "Raise caps for one eval window".
+> ADR 0048 is Accepted (2026-12-26). PR #497 is merged on `main`.
+> Only `eval_inv --live` uses the eval caps (`console/eval_inv/__main__.py`, line 111).
+> The server uses the console caps. Normal console use keeps $0.30 a day and $1.00 a month.
+> Eval rows count against the console month room in `2026-12`. After the eval, the console stays closed for December until the owner decides.
+> The real December maximum is about $2.02 (ADR 0048 D4, U on prices). That is inside the $3 AI line.
+>
+> **OPEN, and it blocks the plan below.** One eval run is one process on one UTC day. It writes one run record. The code has no resume (`console/eval_inv/runner.py`, `run_corpus`).
+> When the day total reaches $0.60, later calls of the same run get `cap_day`.
+> ADR 0048 D6 assumes that one run spans three UTC days. The code does not do that.
+> See section 10, "One run, one UTC day". The owner decides before Step E.
 
 Run order. The section letters below keep the owner pack numbering. The order differs from the letters.
 
@@ -56,32 +64,38 @@ Run order. The section letters below keep the owner pack numbering. The order di
 
 Step C needs the row PR merged first. Before that, the server offers no live model.
 This is the reason the eval comes before the smoke turn.
-The check is `offered_routes` in `console/cerberus_investigator/model_catalog.py`. It needs a passing row.
+The check is `offered_routes` in `console/cerberus_investigator/model_catalog.py` (line 515). It needs a passing row.
 
 ## 1. Before you start: gates
 
 Tick each gate only when you have read the file or the output.
+The status below is the state on `main` at 62a15c8, read on 2026-12-26.
 
-- [ ] **Employment-agreement check recorded.**
+- [x] **Employment-agreement check recorded.**
   Check `docs/lab/README.md`, line 11. It must say `done 2026-12-25`. Status on 2026-12-26: met.
-- [ ] **20.2 `cerberus_core` merged.**
+- [x] **20.2 `cerberus_core` merged.**
   Check `docs/plans/2026-12-23-console-milestones.md`, row for 20.2. Status: met (20.2a #473, 20.2b #474).
-- [ ] **21.11e Bedrock adapter merged.**
+- [x] **21.11e Bedrock adapter merged.**
   Check the merge `5cc260e` (#479) on `main`. Status: met.
-- [ ] **Runtime package merged.**
-  Check `console/cerberus_bedrock_runtime/runtime.py`. It came in with #489. Status: met.
+- [x] **Runtime package merged.**
+  Check `console/cerberus_bedrock_runtime/runtime.py`. It came in with #489. The credential chain is lazy: it runs on the first real turn, not at start. Status: met.
+- [x] **Ledger seal merged.**
+  Check `agents/cerberus_core/ledger.py`, lines 17 to 23 (the seal). It came in with #495 (merge `d5bcd76`). Status: met.
+- [x] **Eval caps merged.**
+  Check `agents/cerberus_core/ledger.py`, lines 162 to 168 (`EVAL_CAPS`). It came in with #497 (merge `62a15c8`). Status: met.
 - [ ] **Role PR applied.**
-  Check `terraform/envs/dev-standing/main.tf`, module `ops_agent_role`, lines 201 to 215. It must show `enabled = true`. Status on 2026-12-26: not met (`enabled = false` on `main`).
+  Check `terraform/envs/dev-standing/main.tf`, module `ops_agent_role`, lines 201 to 215. It must show `enabled = true`. Status on 2026-12-26: not met (`enabled = false` at line 208 on `main`).
 - [ ] **Prices and profile id committed by PR.**
   Check `console/cerberus_investigator/model_catalog.json`. The fields `profile_id`, `price_in`, `price_out`, `premium` and `price_page_date` must be set. Status: not met (all `null`).
 - [ ] **Eval row committed by PR.**
   Check `console/cerberus_investigator/model_eval_rows.json`. It must hold one row for `claude-haiku-4-5`. Status: not met (`{"rows": []}`).
 - [ ] **Dated money OK in the status file.**
-  Check `docs/adr-status.md`, under "December exception". Add one line with the date (Step E). Status: not met (no "Money OK," line).
+  Check `docs/adr-status.md`, under "December exception". Add one line with the date (Step E). Status: not met (no "Money OK," line). The ADR 0041 row holds an older $1 OK. It opens no gate, as that row says.
 - [ ] **Dated money OK in code.**
   Check `console/cerberus_investigator/model_catalog.py`, line 58 (`MONEY_OK_WINDOWS`). It must hold a window that covers today in UTC. Status: not met (`()`).
   The window is a reviewed code change. An agent opens that PR. The owner gives the dates.
-- [ ] **Cap question decided.** See the STOP block in section 0. Status: open.
+- [ ] **One run fits the eval day cap.** See section 10, "One run, one UTC day". Status: open (owner decision). The code does not span days.
+- [x] **Cap question decided.** See the DECIDED block in section 0. ADR 0048 is Accepted. Status: met.
 - [ ] **Owner decisions recorded.** These are in the owner pack and in no file:
   ADR 0041 D6 option B still holds (owner pack risk 2).
   The inference profile id goes in `main.tf` (owner pack step 3, option A) or somewhere else.
@@ -102,7 +116,10 @@ Tick each gate only when you have read the file or the output.
   The `--account-id` flag is required. Source: `aws budgets describe-budgets help` (the CLI help, offline).
 - [ ] **Offline runtime tests pass (FREE).** Run:
   `make console-bedrock-runtime-test`
-  Target: `Makefile`, line 383. It creates `.venv-bedrock-runtime`. It makes no AWS call.
+  Target: `Makefile`, line 388. It creates `.venv-bedrock-runtime`. It makes no AWS call.
+- [ ] **Ledger health (FREE, read only).** Run:
+  `ls -l ~/.cerberus/console-spend.jsonl ~/.cerberus/console-spend.seal`
+  Both files must exist. Both must show mode `-rw-------` (0600). A missing ledger with a seal present refuses every call (section 8).
 
 ## 2. Step A: commit the facts by PR (FREE)
 
@@ -117,7 +134,7 @@ Edit only the row with `"id": "claude-haiku-4-5"` in `console/cerberus_investiga
 
 | Field | What to write | Rule the code checks |
 |---|---|---|
-| `profile_id` | The inference profile id | Starts with `us.`. Letters, digits and `. _ : -` only. No `arn:`. No 12-digit number (`model_catalog.py:48`, `:193`) |
+| `profile_id` | The inference profile id | Starts with `us.`. Letters, digits and `. _ : -` only. No `arn:`. No 12-digit number (`model_catalog.py:48`, `check_profile` at lines 194 to 208) |
 | `price_in` | Base input price, USD per million tokens | A number above 0 and at most 1000 (`PRICE_MAX`, line 38) |
 | `price_out` | Base output price, USD per million tokens | Same as `price_in` |
 | `premium` | A fraction (0.1 is 10%) | A number from 0 to 1 |
@@ -149,7 +166,7 @@ The code refuses the whole catalog if one value is bad. No model is offered in t
 
 Owner file. This file stays on your machine. It is never committed.
 Its path is `~/.cerberus/console-models.json`. The name is `OWNER_FILE` in `model_catalog.py`, line 33.
-It may only lower limits. A profile id or a price in this file is refused by name.
+It may only lower limits. A profile id or a price in this file is refused by name (`parse_owner`, line 242).
 It holds exactly these four keys for each model:
 
 ```
@@ -246,6 +263,7 @@ Preconditions:
 - The row PR is merged on `main`, and `offered` is `true` for `claude-haiku-4-5`.
 - `~/.cerberus/console-models.json` exists with mode 0600.
 - `make console-bedrock-runtime-test` passed. It created `.venv-bedrock-runtime`.
+- Ledger health is OK (section 1).
 
 Build the web client. This is FREE:
 
@@ -253,16 +271,19 @@ Build the web client. This is FREE:
 make web-build
 ```
 
-Start the server. The server reads the flags `--investigator`, `--bedrock` and `--port` (`console/cerberus_app/server.py`, lines 433, 445 and 450).
+Start the server. The server reads the flags `--investigator`, `--bedrock` and `--port` (`console/cerberus_app/server.py`, lines 447, 452 and 435).
 
 ```
 export AWS_PROFILE=<aws-cli-profile>
 cd console && PYTHONPATH=../agents ../.venv-bedrock-runtime/bin/python -m cerberus_app --investigator --bedrock --port 8765
 ```
 
-The server uses the standard boto3 chain for your login. `AWS_PROFILE` is a standard boto3 variable. The repo does not set it. Source: `console/README.md`, Bedrock section.
+Leave the house rules file out for the first live call and the first eval (the eval runs with the file absent). Do not add `--house-rules` to this command. The flag is off by default (`console/README.md`, House rules section).
 
-If the start is refused, it prints `Cannot start: --bedrock ...` and binds no port (`server.py`, line 533). The three reasons are:
+The server uses the standard boto3 chain for your login. `AWS_PROFILE` is a standard boto3 variable. The repo does not set it. Source: `console/README.md`, Bedrock section.
+The chain is lazy. It runs on the first real turn, not at start (`console/cerberus_bedrock_runtime/runtime.py`, `_LazySts`, line 178). With `--bedrock` and no priced model, nothing is called at start.
+
+If the start is refused, it prints `Cannot start: --bedrock ...` and binds no port (`server.py`, line 547). The three reasons are:
 
 - needs boto3
 - needs the default AI home
@@ -281,13 +302,13 @@ Open the client:
 1. Open `http://127.0.0.1:8765/`. Type `127.0.0.1`, not `localhost`.
 2. Type the token in the Connect form. The page keeps the token in memory only. Source: `console/web/README.md`, lines 8 to 12.
 
-The start line still says "fake model" when `--bedrock` is on (`server.py`, line 580). Ignore that line. Check the model picker.
+The start line still says "fake model" when `--bedrock` is on (`server.py`, line 595). Ignore that line. Check the model picker.
 
 What you should see:
 
 - The model picker lists the fake model and `claude-haiku-4-5`.
 - The live entry shows `eval_status` `pass 20/20 <YYYY-MM-DD>`, and a cost.
-  The list comes from `GET /api/inv/models` (`console/cerberus_investigator/app.py`, line 73).
+  The list comes from `GET /api/inv/models` (`console/cerberus_investigator/app.py`, line 74).
   The label text is set in `model_catalog.py` (`offered_routes`). The picker text itself is unverified.
 - If only the fake model is listed, stop. No live model is offered. Check the gates in section 1.
 
@@ -300,26 +321,27 @@ Run the turn:
    `Which recorded run failed?`
 
    This is the first question of the eval script `console/eval_inv/scripts/sessions.json` (case S01). Use it only as the smoke question.
+   Long first questions can use `/draft <name>` in the terminal client (optional). It fills the draft from `~/.cerberus/drafts/<name>.txt` and never sends it (`console/tui/README.md`, "Long drafts").
 4. Read the answer. It must name a recorded run and show the citation. Stop if it does not.
 
 Read the ledger afterwards. It holds no text.
 
-- The file is `~/.cerberus/console-spend.jsonl` (`agents/cerberus_core/ledger.py:40`).
-- Line 1 is the header: `{"ledger_header": "cerberus-ai-spend", "schema": 3}`.
-- Each row has eight fields: `kind`, `cost_usd`, `date`, `session`, `turn`, `model`, `source_region`, `region_reason`.
+- The file is `~/.cerberus/console-spend.jsonl` (`agents/cerberus_core/ledger.py:61`, `LEDGER_NAME`).
+- Line 1 is the header: `{"ledger_header": "cerberus-ai-spend", "schema": 3}` (`ledger.py:64`).
+- Each row has eight fields: `kind`, `cost_usd`, `date`, `session`, `turn`, `model`, `source_region`, `region_reason` (`ledger.py`, `_row_line`).
 - `kind` is `reserve` (the worst case, before the call) or `settle` (the change, after the call). A settle row can be negative.
-- The `session` field is a random hex id (`store.py:197`).
+- The `session` field is a random hex id (`console/cerberus_investigator/store.py:202`).
 - Read the last rows: `tail -n 4 ~/.cerberus/console-spend.jsonl`.
 
 The server writes no run record. Only Step E writes one, under `observability/runs/`. The owner pack does not say this.
 
 Cost per call. Use the committed prices from Step A:
 
-- Actual cost = `(input tokens x price_in + output tokens x price_out) x (1 + premium) / 1000000`.
+- Actual cost = `(input tokens x price_in + output tokens x price_out) x (1 + premium) / 1000000` (`_cost_usd`, `agents/cerberus_core/gate.py:141`).
 - The reserve row holds the worst case. The settle row holds the actual cost minus the reserve.
 - The rows of one call add up to the actual cost.
 
-Confirm the day total. The total is the sum of `cost_usd` for every row with today's UTC date. Run:
+Confirm the day total. The total is the sum of `cost_usd` for every row with today's UTC date. Eval rows are in the same file, so they count too. Run:
 
 ```
 python3 -I -c 'import json,os,sys; from decimal import Decimal as D; rows=[json.loads(l) for l in open(os.path.expanduser("~/.cerberus/console-spend.jsonl"), encoding="utf-8")][1:]; print(sum((D(r["cost_usd"]) for r in rows if r["date"]==sys.argv[1]), D(0)))' "$(date -u +%F)"
@@ -337,7 +359,7 @@ The kill switch is a file, `~/.cerberus/.ai-off`. The core reads it on every cal
 2. Run `touch ~/.cerberus/.ai-off`.
 3. Count the ledger lines: `wc -l ~/.cerberus/console-spend.jsonl`.
 4. Ask one question in the live session.
-5. Expect the fixed text: "AI calls are switched off." The code is `ai_off` (`console/cerberus_investigator/loop.py`, line 44, and `agents/cerberus_core/errors.py`, line 4).
+5. Expect the fixed text: "AI calls are switched off." The code is `ai_off` (`console/cerberus_investigator/loop.py`, line 44, and `agents/cerberus_core/errors.py`, line 5).
 6. Count the ledger lines again. The count must not change. No model call was made.
 7. Remove the file: `rm ~/.cerberus/.ai-off`. Remove only this file.
 
@@ -345,12 +367,19 @@ The environment variable `CERBERUS_AI_OFF` also turns AI off. It is read at star
 
 ## 6. Step E: first live eval (PAID)
 
+> **Timeline.**
+> Today is 2026-12-26. The December exception ends 2026-12-31.
+> Count: gates (1 day), the eval (3 days at $0.60 a day), the row PR (1 day). Start the eval by 2026-12-29.
+> The code runs one eval as one process on one UTC day. See section 10, "One run, one UTC day", before you start.
+
 ### E1. Pre-checks (FREE)
 
 Check each item first:
 
 - Section 1 gates are met. The dated money OK is in `docs/adr-status.md` and in `MONEY_OK_WINDOWS`.
-- The STOP block in section 0 is decided.
+- The DECIDED block in section 0 is read. The eval caps are on `main`.
+- The owner decided how one run fits the $0.60 day cap (section 10).
+- Ledger health is OK (section 1). Both files exist, mode 0600.
 - Step A is merged. The role is applied and the smoke checks passed (Step B).
 - The owner file exists with mode 0600.
 - No `inv-eval.lock` file is held. The eval holds it while it runs.
@@ -361,7 +390,7 @@ Run the free check. It uses the fake model and costs $0:
 make eval-inv
 ```
 
-Target: `Makefile`, line 373. Every case must pass. The last line shows the count (`eval-inv: N of M cases passed`).
+Target: `Makefile`, line 378. Every case must pass. The last line shows the count (`eval-inv: N of M cases passed`).
 
 ### E2. The live run (PAID)
 
@@ -373,13 +402,20 @@ cd console && CERBERUS_MONEY_OK="$(date -u +%F)" PYTHONPATH=../agents ../.venv-b
 
 Rules of the run:
 
-- `CERBERUS_MONEY_OK` must equal today's UTC date. The name is `MONEY_ENV` in `console/eval_inv/__main__.py`, line 29. A window in `MONEY_OK_WINDOWS` must also cover today.
+- `CERBERUS_MONEY_OK` must equal today's UTC date. The name is `MONEY_ENV` in `console/eval_inv/__main__.py`, line 30. A window in `MONEY_OK_WINDOWS` must also cover today.
+- The run uses `EVAL_CAPS` (`console/eval_inv/__main__.py`, line 111). The console caps are not used.
 - The run refuses with exit code 2 and one fixed line when a check fails.
 - The run refuses when a run record for today already exists.
 - The run holds `inv-eval.lock` for its whole length. The server refuses live turns while it is held (`console/cerberus_investigator/live_guard.py`, line 18).
-- The run writes `observability/runs/inv-eval-<YYYY-MM-DD>.json`. The writer is `write_run_record` in `console/eval_inv/record.py`, line 88.
+- The run writes `observability/runs/inv-eval-<YYYY-MM-DD>.json`. The writer is `write_run_record` in `console/eval_inv/record.py`, line 90.
 - The run prints `eval-inv: run record inv-eval-<YYYY-MM-DD>.json sha256 <hex>`. Keep that line.
 - The exit code is 0 when every case passes, 1 when a case fails, and 2 when a check refuses.
+
+What to watch during the run:
+
+- The last lines print `caps hit: ...` (`console/eval_inv/__main__.py`, `_report`). Read them. Any `cap_day` means the run stopped early on the day cap. Any `cap_session` means one session reached its cap.
+- A session with `cap_session` needs the owner to raise the eval session cap by a new dated decision. About 14 typical settled calls fit under $0.10 at the assumed prices (U). ADR 0048 D7.
+- The ledger line count and the day total (section 4) show the spend. Read them after the run.
 
 ### E3. What a pass means
 
@@ -387,7 +423,7 @@ A pass needs all of these:
 
 - 20 of 20 session cases pass.
 - The injection suite passes. The row field `injection_passed` must be `true`.
-- Every case in the record passes (`console/cerberus_investigator/model_catalog.py`, `_record_ok`, lines 392 to 421).
+- Every case in the record passes (`console/cerberus_investigator/model_catalog.py`, `_record_ok`, lines 394 to 422).
 
 If the run misses, do not write a row. ADR 0039 D7 says a miss is published and the model is not offered.
 
@@ -443,12 +479,23 @@ Money OK:
 
 - The money OK cannot be undone in the file. Add a line under it with the date and the word "withdrawn" (owner pack, section 6).
 
-Ledger. Do not delete it, rename it or edit it.
+Ledger. Do not delete it, rename it or edit it. Use the kill switch first.
 
-- Deleting or renaming `~/.cerberus/console-spend.jsonl` starts the count again. That can reopen the month cap.
-- A deleted ledger starts again from zero after a restart (threat model row 45).
-- A renamed ledger keeps its month closed only after the owner writes a dated reset line. That line does not exist yet (owner decision).
-- Use the kill switch instead. Section 5 shows it.
+- The spend ledger is `~/.cerberus/console-spend.jsonl`. The seal is `~/.cerberus/console-spend.seal` (`agents/cerberus_core/ledger.py`, lines 61 and 62).
+- A missing ledger with a seal present refuses every call with `ledger_missing`. Nothing is created (`ledger.py`, lines 416 and 417).
+- Do not delete the ledger to start the count again. The seal keeps the count.
+- If you must reset, use the reset command. It carries the month total and keeps the old file:
+  `make console-ledger-reset MONTH=<YYYY-MM> REASON=<code> FROM=<old file>`
+  Add `CARRY_USD=<USD>` when the old file cannot be read. Add `ALLOW_OTHER_MONTH=1` for a month that is not the current UTC month (Makefile, line 217; `agents/cerberus_core/ledger_reset.py`).
+- Use the reset only when the ledger is gone or was renamed. It refuses when the ledger exists and when there is no seal.
+- Keep the old file. It is the audit trail.
+
+Ledger recovery (owner):
+
+- A bad seal with a good ledger: delete `~/.cerberus/console-spend.seal`. It is rebuilt from the ledger on the next call.
+- A torn last line (a crash): trim the partial line by hand. Keep every complete row.
+- A `.console-spend-seal-*.tmp` file in `~/.cerberus`: harmless. Delete it.
+- A reset that stopped after the new ledger was written: every call refuses with `ledger_error`. Delete the stale seal. Do not run the reset again, because the ledger exists.
 
 Independent limit. The AWS Budgets alert is outside this repo.
 
@@ -466,26 +513,30 @@ The agent continues from what you paste. Never paste keys, tokens, ARNs or accou
 | B. Plan | The resource addresses and the add, change and destroy counts | The plan text in full, any ARN | Checks the plan against the expected two additions |
 | B. Smoke | "Allowed call returned text: yes or no" and the denied call's error name | The three variables, the `assume-role` output | Records nothing unless you ask. Stops if the denied call succeeded |
 | E1. Check | The last line of `make eval-inv` | None | Reports the result |
-| E2. Run | The `run record ... sha256` line and the `N of M cases passed` line | The record text, the profile id | Checks the row against the record rules and drafts the row PR on your word |
+| E2. Run | The `run record ... sha256` line, the `caps hit` line and the `N of M cases passed` line | The record text, the profile id | Checks the row against the record rules and drafts the row PR on your word |
 | C. Turn | The picker entries (id, `eval_status`, cost), and whether the answer cites a recorded run | The token, the full answer | Checks the ledger field names against section 4 |
 | D. Kill switch | The fixed refusal text shown, and the ledger line count before and after | Any path to a secret | Confirms `ai_off` was the refusal |
 | F. Next day | The ledger day total, the Cost Explorer total and the date | Account ids | Writes the comparison only when you ask |
 
 ## 10. Known limits
 
-These limits come from `docs/security/console-threat-model.md`, rows 45 to 54.
+These limits come from `docs/security/console-threat-model.md`, rows 45 to 54, and from ADR 0048.
 
-- **The month close (row 45).** A deleted or renamed ledger resets the cap. No dated reset line exists yet. This is an owner decision. The open item named "C5" is not in the repo. Row 45 describes the same risk.
+- **One run, one UTC day (OPEN; blocks the plan in section 0).** One `eval_inv --live` run executes all 20 sessions in one process (`console/eval_inv/runner.py`, `run_corpus`). It writes one run record for its UTC day (`console/eval_inv/__main__.py`, `_live`). The code has no resume. The day cap counts all rows of the UTC day, eval rows and console rows (`agents/cerberus_core/ledger.py`, `_check_caps`). When the day total reaches $0.60, later calls get `cap_day`. ADR 0048 D6 assumes three UTC days at $0.60 a day, and the plan says the run must start by 2026-12-29. The code does not match that assumption. The owner decides before Step E: a code change for multi-day runs, a new dated decision, or another plan.
+- **The eval rows and the console rows share the caps (ADR 0048 D3).** A day with eval spend has less console room that day. A December with eval spend has less console room in `2026-12`. The owner file can only lower a limit.
+- **Per-session cap (ADR 0048 D7, U).** The eval session cap is $0.10. A worst-case call is about $0.0188 at the ADR 0039 assumed prices ($1 and $5 per million tokens, plus a 10 percent premium). About 14 typical settled calls fit under $0.10. The 15th refuses with `cap_session`. The prices are null today, so this is unverified. If a session stops with `cap_session`, the owner raises the eval session cap by a new dated decision.
+- **The month close (row 45). Done for a deleted or renamed ledger.** The seal `console-spend.seal` refuses `ledger_missing`, and the reset `make console-ledger-reset` carries the month total (`agents/cerberus_core/ledger.py`, lines 17 to 23; PR #495).
+  Residual: a process with your login can delete the ledger and the seal. Wiping `~/.cerberus` looks like a first start to the code. The AWS Budgets alert (ADR 0037) stays the independent check (section 1).
 - **The retry seam (row 54).** One attempt and the 5 second and 30 second timeouts are proven only by stubs (botocore Stubber and fake HTTP answers). The real service values are unverified.
 - **The Region claim (rows 50 and 52).** The Canadian source of Haiku is a plan value, not a check. After a refused call from `ca-central-1`, a restart tries `ca-central-1` again. Never say "Canadian-only inference". The source Region is the only Region claim.
 - **Real error names (row 49).** The codes come from botocore's service model and from fake answers. The real Bedrock error texts are unverified. `model_region_unavailable` is our own fixed code.
 - **The first call is the real test (rows 49 and 54).** Expect a surprise on the first call. Stop at the first error that does not match this guide.
-- **Same-user boundary (row 48).** A process of your own user can read the keys in memory.
-- **The 20-session eval and the caps.** See the STOP block in section 0.
-- **January has no room.** The month table has only `2026-12` (`ledger.py:51`).
-- **The start line.** It says "fake model" when `--bedrock` is on (`server.py`, line 580).
+- **Same-user boundary (row 48).** A process of your own user can read the keys in memory, and can delete the ledger and the seal (section 8).
+- **House rules are optional.** The file `~/.cerberus/house_rules.txt` is not sent to a real model without a matching eval row. Leave it out for the first live call and the first eval (section 4).
+- **January has no room.** The month tables have only `2026-12` (`ledger.py`, `MONTH_CAPS` at line 75 and `EVAL_MONTH_CAPS` at line 163).
+- **The start line.** It says "fake model" when `--bedrock` is on (`server.py`, line 595).
 
 ## Checks and sources
 
-- Every flag, Make target and environment name in this guide was checked against the repo. The list is in the report of the change that added this file.
+- Every flag, Make target and environment name in this guide was checked against the repo on 2026-12-26. The list is in the report of the change that updated this file.
 - Items marked (U) are unverified. They are in the text and the report.
