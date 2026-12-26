@@ -5,7 +5,6 @@
     {
       "id": "s00",
       "client": "web",
-      "banner": true,
       "title": "What you are looking at",
       "steps": [
         {
@@ -38,7 +37,7 @@
           "action": {
             "type": "none"
           },
-          "hold": 6,
+          "hold": 10,
           "practice": true,
           "check": "The orange banner says: FAKE MODEL - synthetic text only."
         }
@@ -89,7 +88,7 @@
           "action": {
             "type": "none"
           },
-          "hold": 6,
+          "hold": 10,
           "practice": true,
           "check": "The page shows the Connect heading and a token field."
         }
@@ -98,7 +97,6 @@
     {
       "id": "s02",
       "client": "web",
-      "banner": true,
       "title": "Ask a question",
       "steps": [
         {
@@ -143,7 +141,7 @@
           "action": {
             "type": "none"
           },
-          "hold": 6,
+          "hold": 10,
           "practice": true,
           "check": "The answer says: This is a scripted reply from the fake model."
         }
@@ -152,7 +150,6 @@
     {
       "id": "s03",
       "client": "web",
-      "banner": true,
       "title": "A failed tool call",
       "steps": [
         {
@@ -197,7 +194,7 @@
           "action": {
             "type": "none"
           },
-          "hold": 6,
+          "hold": 10,
           "practice": true,
           "check": "One failed tool block opens. The answer says the tool could not read that record."
         }
@@ -251,7 +248,7 @@
           "action": {
             "type": "none"
           },
-          "hold": 6,
+          "hold": 10,
           "practice": true,
           "check": "The palette opens, and Escape closes it again."
         }
@@ -260,7 +257,6 @@
     {
       "id": "s05",
       "client": "web",
-      "banner": true,
       "title": "Evidence references",
       "steps": [
         {
@@ -296,7 +292,7 @@
           "action": {
             "type": "none"
           },
-          "hold": 6,
+          "hold": 10,
           "practice": true,
           "check": "A list of sessions opens. Escape closes it and keeps the draft."
         }
@@ -357,7 +353,7 @@
           "action": {
             "type": "none"
           },
-          "hold": 6,
+          "hold": 10,
           "practice": true,
           "check": "Two tabs show, and the second tab is named New."
         }
@@ -369,21 +365,23 @@
       "title": "Compare two runs",
       "steps": [
         {
-          "say": "Compare sets two runs side by side. I type the command with two session ids.",
+          "say": "Compare sets two runs side by side. The box hides the two ids I type.",
           "command": "/compare <id> <id>",
           "action": {
             "type": "type",
             "focus": "Message",
-            "text": "/compare {session:1} {session:2}"
+            "text": "/compare {session:1} {session:2}",
+            "mask": "start"
           },
           "hold": 3
         },
         {
-          "say": "I press Enter. The Compare dialog opens.",
+          "say": "I press Enter. The Compare dialog opens. It shows the steps, not the ids.",
           "command": "Enter",
           "action": {
             "type": "press",
-            "key": "Enter"
+            "key": "Enter",
+            "mask": "end"
           },
           "hold": 3
         },
@@ -411,7 +409,7 @@
           "action": {
             "type": "none"
           },
-          "hold": 6,
+          "hold": 10,
           "practice": true,
           "check": "The Compare dialog shows one row for each step."
         }
@@ -485,7 +483,7 @@
           "action": {
             "type": "none"
           },
-          "hold": 6,
+          "hold": 10,
           "practice": true,
           "check": "The list shows the findings, with the status as recorded."
         }
@@ -567,7 +565,7 @@
           "action": {
             "type": "none"
           },
-          "hold": 6,
+          "hold": 10,
           "practice": true,
           "check": "The confirm asks first. Escape reads nothing."
         }
@@ -611,7 +609,7 @@
           "action": {
             "type": "none"
           },
-          "hold": 6,
+          "hold": 10,
           "practice": true,
           "check": "The model cost line says none for the fake model."
         }
@@ -682,7 +680,7 @@
           "action": {
             "type": "none"
           },
-          "hold": 6,
+          "hold": 10,
           "practice": true,
           "check": "The export notice shows. Then the import panel says read only."
         }
@@ -737,7 +735,7 @@
           "action": {
             "type": "none"
           },
-          "hold": 6,
+          "hold": 10,
           "practice": true,
           "check": "The help screen opens with the keys and the commands."
         }
@@ -746,7 +744,6 @@
     {
       "id": "t13",
       "client": "terminal",
-      "banner": true,
       "title": "Multi-line drafts",
       "steps": [
         {
@@ -788,16 +785,277 @@
           "action": {
             "type": "none"
           },
-          "hold": 6,
+          "hold": 10,
           "practice": true,
           "check": "Both lines show in the draft before you press Enter."
         }
       ]
     },
     {
+      "id": "t14",
+      "client": "terminal",
+      "title": "Templates fill the draft",
+      "steps": [
+        {
+          "say": "Type /templates. It lists the prompt templates that come with the console.",
+          "command": "/templates",
+          "action": {
+            "type": "keys",
+            "text": "/templates",
+            "then": [
+              "Enter"
+            ],
+            "wait_text": "last-run"
+          },
+          "hold": 3
+        },
+        {
+          "say": "The first row is last-run. Press Enter to choose it. The draft shows its name.",
+          "command": "Enter",
+          "action": {
+            "type": "keys",
+            "text": "",
+            "then": [
+              "Enter"
+            ],
+            "wait_text": "/last-run"
+          },
+          "hold": 3
+        },
+        {
+          "say": "Press Enter again. The draft fills with the full prompt. Nothing is sent.",
+          "command": "Enter",
+          "action": {
+            "type": "keys",
+            "text": "",
+            "then": [
+              "Enter"
+            ],
+            "wait_text": "Use the runs tool"
+          },
+          "hold": 4
+        },
+        {
+          "say": "Now you try. Type /templates, then choose why-failed.",
+          "command": "/templates",
+          "action": {
+            "type": "none"
+          },
+          "hold": 10,
+          "practice": true,
+          "check": "The draft fills with the why-failed prompt. Nothing is sent."
+        }
+      ]
+    },
+    {
+      "id": "t15",
+      "client": "terminal",
+      "shell": true,
+      "title": "The headless run",
+      "steps": [
+        {
+          "say": "Type cerberus-run --help. It prints the usage line and the flags.",
+          "command": "cerberus-run --help",
+          "action": {
+            "type": "keys",
+            "text": "cerberus-run --help",
+            "then": [
+              "Enter"
+            ],
+            "wait_text": "Usage: cerberus-run"
+          },
+          "hold": 3
+        },
+        {
+          "say": "Now one real question. The run prints the scripted answer, then it exits.",
+          "command": "cerberus-run -- \"What is new?\"",
+          "action": {
+            "type": "keys",
+            "text": "cerberus-run -- \"What is new?\"",
+            "then": [
+              "Enter"
+            ],
+            "wait_text": "scripted reply"
+          },
+          "hold": 3
+        },
+        {
+          "say": "Now you try. Type cerberus-run --help and read the flags.",
+          "command": "cerberus-run --help",
+          "action": {
+            "type": "none"
+          },
+          "hold": 10,
+          "practice": true,
+          "check": "The usage line shows --session, --last, --tools, --json and --timeout."
+        }
+      ]
+    },
+    {
+      "id": "t16",
+      "client": "terminal",
+      "title": "Context and cost meters",
+      "steps": [
+        {
+          "say": "Ask a question first. The meters fill in after one turn.",
+          "command": "What is in the last run?",
+          "action": {
+            "type": "keys",
+            "text": "What is in the last run?",
+            "then": [
+              "Enter"
+            ]
+          },
+          "hold": 3
+        },
+        {
+          "say": "The footer shows the context tokens. The count is an estimate, not a bill.",
+          "command": null,
+          "action": {
+            "type": "wait_text",
+            "text": "tokens (estimate)"
+          },
+          "hold": 4
+        },
+        {
+          "say": "It shows the model calls, with the limit for this session.",
+          "command": null,
+          "action": {
+            "type": "wait_text",
+            "text": "model calls"
+          },
+          "hold": 4
+        },
+        {
+          "say": "The model cost says none for the fake model. No money is spent.",
+          "command": null,
+          "action": {
+            "type": "wait_text",
+            "text": "model cost: none (fake model)"
+          },
+          "hold": 4
+        },
+        {
+          "say": "Now you try. Ask a question, then read the three meters in the footer.",
+          "command": "What is in the last run?",
+          "action": {
+            "type": "none"
+          },
+          "hold": 10,
+          "practice": true,
+          "check": "The footer shows the tokens (estimate), model calls and model cost: none (fake model)."
+        }
+      ]
+    },
+    {
+      "id": "t17",
+      "client": "terminal",
+      "title": "Paste a block of text",
+      "steps": [
+        {
+          "say": "Paste two lines into the draft. The line break stays in the draft.",
+          "command": null,
+          "action": {
+            "type": "paste",
+            "text": "first line\nsecond line"
+          },
+          "hold": 4
+        },
+        {
+          "say": "Press Alt+Enter to add a third line.",
+          "command": "Alt+Enter",
+          "action": {
+            "type": "keys",
+            "text": "",
+            "then": [
+              "M-Enter"
+            ]
+          },
+          "hold": 3
+        },
+        {
+          "say": "Type the third line. Press Enter to send all three lines as one turn.",
+          "command": "Enter",
+          "action": {
+            "type": "keys",
+            "text": "third line",
+            "then": [
+              "Enter"
+            ],
+            "wait_text": "scripted reply"
+          },
+          "hold": 3
+        },
+        {
+          "say": "Now you try. Paste two lines, press Alt+Enter, then press Enter.",
+          "command": "Alt+Enter",
+          "action": {
+            "type": "none"
+          },
+          "hold": 10,
+          "practice": true,
+          "check": "Every line shows in the draft before you press Enter."
+        }
+      ]
+    },
+    {
+      "id": "t18",
+      "client": "terminal",
+      "title": "Tabs in the terminal",
+      "steps": [
+        {
+          "say": "Type /tab new. It opens a second tab with its own empty session.",
+          "command": "/tab new",
+          "action": {
+            "type": "keys",
+            "text": "/tab new",
+            "then": [
+              "Enter"
+            ]
+          },
+          "hold": 4
+        },
+        {
+          "say": "Type /tabs. It lists the open tabs, and you choose one.",
+          "command": "/tabs",
+          "action": {
+            "type": "keys",
+            "text": "/tabs",
+            "then": [
+              "Enter"
+            ]
+          },
+          "hold": 4
+        },
+        {
+          "say": "Press Escape to close the list. Ctrl+L, then k, shows the previous tab.",
+          "command": "Ctrl+L then k",
+          "action": {
+            "type": "keys",
+            "text": "",
+            "then": [
+              "Escape",
+              "C-l",
+              "k"
+            ]
+          },
+          "hold": 4
+        },
+        {
+          "say": "Now you try. Type /tab new, then press Alt+1.",
+          "command": "/tab new",
+          "action": {
+            "type": "none"
+          },
+          "hold": 10,
+          "practice": true,
+          "check": "A second tab opens. Alt+1 shows the first tab."
+        }
+      ]
+    },
+    {
       "id": "s14",
       "client": "web",
-      "banner": true,
       "title": "Safety recap",
       "steps": [
         {
@@ -838,7 +1096,7 @@
           "action": {
             "type": "none"
           },
-          "hold": 6,
+          "hold": 10,
           "practice": true,
           "check": "The footer shows: Cerberus 0.1.0-dev Acheron (alpha)."
         }

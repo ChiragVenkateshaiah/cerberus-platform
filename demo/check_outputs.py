@@ -14,11 +14,11 @@ import subprocess
 import sys
 
 from common import OUT, ROOT, SUB_LINE_CHARS, SUB_LINES, WORK
+from masking import leaks
 
 MOVIE = OUT / "cerberus-console-demo.mp4"
 SRT = OUT / "subtitles.srt"
 VTT = OUT / "subtitles.vtt"
-TWELVE = re.compile(r"(?<!\d)\d{12}(?!\d)")
 TIME = re.compile(r"(\d{2}):(\d{2}):(\d{2})[,.](\d{3}) --> (\d{2}):(\d{2}):(\d{2})[,.](\d{3})")
 
 
@@ -127,9 +127,9 @@ def main() -> int:
         *sorted(WORK.rglob("pane-text.txt")),
     ]
     for path in scanned:
-        if path.exists() and TWELVE.search(path.read_text(encoding="utf-8", errors="replace")):
-            failures.append(f"12-digit number in {path.name}")
-    print(f"12-digit scan: {len(scanned)} text files, none allowed")
+        if path.exists() and leaks(path.read_text(encoding="utf-8", errors="replace")):
+            failures.append(f"id or 12-digit number in {path.name}")
+    print(f"id and number scan: {len(scanned)} text files, none allowed (masking.py rule)")
 
     for line in failures:
         print(f"FAIL: {line}")

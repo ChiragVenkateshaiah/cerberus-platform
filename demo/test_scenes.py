@@ -105,6 +105,29 @@ class SceneFileTests(unittest.TestCase):
                 for line in wrap_say(step["say"]):
                     self.assertLessEqual(len(line), 42)
 
+    def test_masks_open_and_close(self) -> None:
+        for scene in self.data["scenes"]:
+            open_masks = 0
+            for step in scene["steps"]:
+                mode = step["action"].get("mask")
+                if mode == "start":
+                    open_masks += 1
+                elif mode == "end":
+                    open_masks -= 1
+                self.assertIn(open_masks, (0, 1), f"{scene['id']}: a mask is opened twice")
+            self.assertEqual(open_masks, 0, f"{scene['id']}: a mask is not closed")
+
+    def test_typed_session_ids_are_masked(self) -> None:
+        for scene in self.data["scenes"]:
+            for step in scene["steps"]:
+                text = step["action"].get("text", "")
+                if "{session:" in text:
+                    self.assertEqual(
+                        step["action"].get("mask"),
+                        "start",
+                        f"{scene['id']}: a typed session id must be hidden on the video",
+                    )
+
     def test_bad_scene_is_refused(self) -> None:
         bad = {
             "scenes": [

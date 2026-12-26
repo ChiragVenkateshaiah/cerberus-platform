@@ -30,8 +30,20 @@ from common import (
     selected,
     wrap_say,
 )
+from masking import leaks
 from PIL import Image, ImageDraw, ImageFont
 from term_render import FONT_CANDIDATES, _find
+
+BANNER_TEXT = "SCRIPTED FAKE MODEL"  # on every scene: the model is a fake
+BANNER_FONT_CANDIDATES = ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",)
+BANNER_PX = 20  # the text size (owner brief: 20 px)
+BANNER_RIGHT = 1256  # the text is anchored at the right, at this x (the frame is 1280 wide)
+BANNER_TOP = 590  # in the subtitle bar (576 to 720), at the right: the picture is never covered
+BANNER_H = 34
+BANNER_PAD = 12  # the black box has this much space on each side of the text
+BANNER_YELLOW = "0xFFD000"
+MASK_FILL = "0x1d2735"  # a visible slate area where the composer is hidden (not the page colour)
+PAGE_H = 720  # the web recording is 1280x720 (the page size)
 
 FPS = 30
 W, H = 1280, 720
@@ -116,9 +128,9 @@ ASS_STYLE_DEFAULT = (
     "Style: Default,DejaVu Sans,24,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,"
     "0,0,0,0,100,100,0,0,1,0,0,7,24,24,0,1"
 )
-ASS_STYLE_BANNER = (
-    "Style: Banner,DejaVu Sans,20,&H00101010,&H000000FF,&H0020B0FF,&H00000000,"
-    "1,0,0,0,100,100,0,0,3,6,0,9,0,0,0,1"
+ASS_STYLE_BANNER = (  # yellow text; the box and its border are drawn by banner_filter
+    "Style: Banner,DejaVu Sans,20,&H0000FFFF,&H000000FF,&H00000000,&H00000000,"
+    "1,0,0,0,100,100,0,0,1,0,0,9,0,0,0,1"
 )
 
 
@@ -148,12 +160,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     events = []
     end_of_scene = local_cues[-1]["end"] if local_cues else 0.0
-    if scene.get("banner"):
-        events.append(
-            f"Dialogue: 1,{timestamp(0, '.')[:-1]},{timestamp(end_of_scene, '.')[:-1]},"
-            "Banner,,0,0,0,,"
-            "{\\pos(1268,10)}SCRIPTED FAKE MODEL"
-        )
+    # The banner shows on every scene (the model is a fake in every scene).
+    events.append(
+        f"Dialogue: 1,{timestamp(0, '.')[:-1]},{timestamp(end_of_scene, '.')[:-1]},"
+        "Banner,,0,0,0,,"
+        f"{{\\pos({BANNER_RIGHT},{BANNER_TOP + 4})}}{BANNER_TEXT}"
+    )
     for cue in local_cues:
         colour = "&H89D37B&" if cue["practice"] else "&H66D1FF&"
         command = ass_safe(cue["command"])
@@ -196,6 +208,39 @@ def make_title(path: Path, number: int, title: str) -> None:
 BG_RGB = (11, 15, 20)
 
 
+def banner_filter() -> str:
+    """The black box with a yellow border behind the banner text, at the top right of the picture.
+    The text itself is drawn by libass (ASS_STYLE_BANNER), on top of this box."""
+    font = ImageFont.truetype(_find(BANNER_FONT_CANDIDATES), BANNER_PX)
+    text_w = int(round(font.getlength(BANNER_TEXT)))
+    left = BANNER_RIGHT - text_w - BANNER_PAD
+    box = f"x={left}:y={BANNER_TOP}:w={text_w + 2 * BANNER_PAD}:h={BANNER_H}"
+    return f"drawbox={box}:color=black@1:t=fill,drawbox={box}:color={BANNER_YELLOW}:t=2"
+
+
+def mask_filters(masks: list[dict]) -> str:
+    """drawbox filters that cover the composer while a mask is open (a leading comma each).
+    The web picture is 1024 wide at x 128 and 576 tall, so the page y (of 720) is scaled by 0.8."""
+    parts = []
+    for mask in masks:
+        if mask.get("end") is None:
+            raise SceneError("a mask has no end: the web driver did not close it")
+        top = int(round(mask["top"] * PICTURE_H / PAGE_H))
+        parts.append(
+            f",drawbox=x=128:y={top}:w=1024:h={PICTURE_H - top}:color={MASK_FILL}:t=fill"
+            f":enable='between(t,{mask['start']:.3f},{mask['end']:.3f})'"
+        )
+    return "".join(parts)
+
+
+def scan_dumps() -> None:
+    """Stop the build when a text dump still holds a hex run of 24 or more, or a 12-digit number."""
+    for path in [*WORK.rglob("pane-text.txt"), *WORK.rglob("pagetext-*.txt")]:
+        found = leaks(path.read_text(encoding="utf-8", errors="replace"))
+        if found:
+            raise SceneError(f"{path.name} holds {len(found)} id or number run(s): the build stops")
+
+
 def scene_clip(scene: dict, entry: dict, bar: Path, work: Path) -> Path:
     """Build one scene clip (picture, bar, subtitles), as long as its last step window."""
     end = entry["steps"][-1]["end"]
@@ -205,7 +250,7 @@ def scene_clip(scene: dict, entry: dict, bar: Path, work: Path) -> Path:
         source = ["-ss", f"{entry['clipOffset']:.3f}", "-i", entry["video"]]
         picture = (
             f"[0:v]fps={FPS},scale=1024:{PICTURE_H}:flags=lanczos,"
-            f"pad={W}:{H}:128:0:color={BG}[base]"
+            f"pad={W}:{H}:128:0:color={BG}{mask_filters(entry.get('masks', []))}[base]"
         )
     else:
         concat = work / f"frames-{scene['id']}.txt"
@@ -224,7 +269,7 @@ def scene_clip(scene: dict, entry: dict, bar: Path, work: Path) -> Path:
         "-i",
         str(bar),
         "-filter_complex",
-        f"{picture};[base][1:v]overlay=0:{PICTURE_H}[ov];[ov]subtitles={ass.as_posix()}[v]",
+        f"{picture};[base][1:v]overlay=0:{PICTURE_H}[ov];[ov]{banner_filter()},subtitles={ass.as_posix()}[v]",
         "-map",
         "[v]",
         "-t",
@@ -328,6 +373,7 @@ def main() -> None:
     scenes = [s for s in selected(load_scenes(), args.only) if s["id"] in timelines]
     if not scenes:
         raise SystemExit("no scene has a timeline: run drive_web.py and drive_terminal.py first")
+    scan_dumps()
     build = WORK / "assemble"
     build.mkdir(parents=True, exist_ok=True)
     bar = build / "bar.png"

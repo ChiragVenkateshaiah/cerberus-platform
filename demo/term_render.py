@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from masking import mask_capture_line
 from PIL import Image, ImageDraw, ImageFont
 
 FONT_CANDIDATES = (
@@ -20,9 +21,7 @@ FONT_BOLD_CANDIDATES = (
     "/usr/share/fonts/dejavu/DejaVuSansMono-Bold.ttf",
 )
 FONT_SIZE = 14
-# Full session ids are masked on the video (recording plan rule).
-# No \b here: an SGR code may sit before the id.
-SESSION_ID = re.compile(r"(?<![0-9a-fA-F])[0-9a-f]{32}(?![0-9a-fA-F])")
+# The masking rule (hex runs of 24 or more, 12 digits) is in masking.py, run on every line.
 LINE_H = 17  # pixels per row (32 rows fit in 560 pixels)
 PAD_X = 12
 PAD_Y = 6
@@ -144,12 +143,13 @@ def parse_line(line: str) -> list[tuple[str, dict]]:
 
 def render(capture: str, out: Path, cols: int, rows: int, width: int, height: int) -> None:
     """Draw the capture on a width x height canvas. The text is cols by rows cells, top left.
-    A 32-character hex session id is drawn as x characters, so no full id reaches the video."""
+    Every line is masked first (masking.py): a hex run of 24 or more characters and a 12-digit
+    number are drawn as a token, so no id or account number reaches the video."""
     regular, bold = fonts()
     advance = regular.getlength("M")
     image = Image.new("RGB", (width, height), DEFAULT_BG)
     draw = ImageDraw.Draw(image)
-    lines = SESSION_ID.sub("x" * 32, capture).split("\n")[:rows]
+    lines = [mask_capture_line(line) for line in capture.split("\n")[:rows]]
     for row, line in enumerate(lines):
         x = PAD_X
         y = PAD_Y + row * LINE_H

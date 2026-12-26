@@ -26,9 +26,11 @@ from pathlib import Path
 
 from common import AUDIO, GAP_S, ROOT, WORK, load_scenes, selected
 from drive_web import free_port, start_server, stop_server, wait_health
+from masking import leaks, mask_plain
 from term_render import render
 
 TUI = ROOT / "console" / "tui"
+CLIENT_CORE = ROOT / "console" / "client-core"
 COLS = 120
 ROWS = 32
 AREA_H = 576  # the picture height; the subtitle bar takes the 144 pixels below it
@@ -63,6 +65,11 @@ class Pane:
 
     def send_key(self, key: str) -> None:
         self.tmux("send-keys", "-t", self.session, key)
+
+    def paste(self, text: str) -> None:
+        """Paste a block with bracketed paste (-p): the client gets the line breaks in one paste."""
+        self.tmux("set-buffer", "-b", "demo-paste", "--", text)
+        self.tmux("paste-buffer", "-p", "-d", "-b", "demo-paste", "-t", self.session)
 
     def kill(self) -> None:
         subprocess.run(["tmux", "-L", self.socket, "kill-server"], capture_output=True, text=True)
@@ -138,7 +145,27 @@ def run_action(rec: Recorder, action: dict, home: Path) -> None:
     if kind == "wait_text":
         rec.wait_text(action["text"])
         return
+    if kind == "paste":
+        rec.pane.paste(action["text"])
+        rec.tick(rec.now() + 0.3)
+        return
     raise SystemExit(f"terminal: unknown action {kind!r}")
+
+
+def write_run_wrapper(home: Path) -> Path:
+    """A `cerberus-run` command in the throwaway HOME, for the real headless client."""
+    bun = shutil.which("bun") or str(Path.home() / ".bun" / "bin" / "bun")
+    folder = home / "bin"
+    folder.mkdir(parents=True, exist_ok=True)
+    wrapper = folder / "cerberus-run"
+    client = CLIENT_CORE / "bin" / "cerberus-run.ts"
+    wrapper.write_text(
+        "#!/bin/sh\n"
+        f'exec {shlex.quote(bun)} --conditions=browser {shlex.quote(str(client))} "$@"\n',
+        encoding="utf-8",
+    )
+    wrapper.chmod(0o755)
+    return folder
 
 
 def run_scene(scene: dict, manifest: dict, home: Path, port: int, out: Path) -> dict:
@@ -148,28 +175,38 @@ def run_scene(scene: dict, manifest: dict, home: Path, port: int, out: Path) -> 
     socket = f"cerberus-demo-{os.getpid()}-{scene['id']}"
     pane = Pane(socket, "tui")
     bun = shutil.which("bun") or str(Path.home() / ".bun" / "bin" / "bun")
+    shell = bool(scene.get("shell"))  # a shell scene types the headless command, not the TUI
+    path_parts = [str(write_run_wrapper(home))] if shell else []
+    path_parts += [str(Path(bun).parent), os.environ.get("PATH", "")]
     env = {
         "HOME": str(home),
         "CERBERUS_AI_HOME": str(home / "ai"),
         "CERBERUS_INV_URL": f"http://127.0.0.1:{port}",
         "CERBERUS_INV_TOKEN_FILE": str(token_file),
-        "PATH": f"{Path(bun).parent}:{os.environ.get('PATH', '')}",
+        "PATH": ":".join(path_parts),
         "LANG": "C.UTF-8",
         "TERM": "xterm-256color",
     }
+    if shell:
+        env["PS1"] = "$ "
     assignments = " ".join(f"{k}={shlex.quote(v)}" for k, v in env.items())
-    command = (
-        f"cd {shlex.quote(str(TUI))} && exec env {assignments} "
-        f"{shlex.quote(bun)} --conditions=browser src/main.tsx"
-    )
+    if shell:
+        command = f"cd {shlex.quote(str(CLIENT_CORE))} && exec env {assignments} sh -i"
+        ready = "$"  # tmux trims the trailing space of the prompt in a capture
+    else:
+        command = (
+            f"cd {shlex.quote(str(TUI))} && exec env {assignments} "
+            f"{shlex.quote(bun)} --conditions=browser src/main.tsx"
+        )
+        ready = "FAKE MODEL"
     pane.start(f"sh -c {shlex.quote(command)}")
     try:
         deadline = time.monotonic() + 60
-        while "FAKE MODEL" not in SGR.sub(
+        while ready not in SGR.sub(
             "", pane.capture()
         ):  # off camera: the clip starts with the first step
             if time.monotonic() > deadline:
-                raise SystemExit("the terminal client did not show its banner within 60 s")
+                raise SystemExit(f"the terminal did not show {ready!r} within 60 s")
             time.sleep(0.2)
         time.sleep(1.5)  # the banner shows before the keys are read: keys sent at once were lost
         rec = Recorder(pane, frames_dir)
@@ -182,7 +219,9 @@ def run_scene(scene: dict, manifest: dict, home: Path, port: int, out: Path) -> 
             rec.tick(max(rec.now(), start + minimum))
             steps.append({"start": round(start, 3), "end": round(rec.now(), 3)})
         text = rec.plain()
-        (out / scene["id"] / "pane-text.txt").write_text(text, encoding="utf-8")
+        # The dump is masked like the frames. The count shows how much the rule hid (0 is fine).
+        print(f"scene {scene['id']}: {len(leaks(text))} hex or 12-digit run(s) masked in the dump")
+        (out / scene["id"] / "pane-text.txt").write_text(mask_plain(text), encoding="utf-8")
         token = token_file.read_text(encoding="utf-8").strip()
         if token and token in text:
             raise SystemExit(f"scene {scene['id']}: the token shows on the screen. Stop.")
@@ -195,7 +234,7 @@ def run_scene(scene: dict, manifest: dict, home: Path, port: int, out: Path) -> 
     except BaseException:
         # The screen at the failure, for the cause. It holds no token (never typed on screen).
         (out / scene["id"] / "fail-pane.txt").write_text(
-            SGR.sub("", pane.capture()), encoding="utf-8"
+            mask_plain(SGR.sub("", pane.capture())), encoding="utf-8"
         )
         raise
     finally:

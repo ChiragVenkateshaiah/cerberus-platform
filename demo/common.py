@@ -21,7 +21,7 @@ GAP_S = 0.4  # silence after each narration sentence (owner brief: 0.4 s gaps)
 CLIENTS = ("web", "terminal")
 ACTION_TYPES = {
     "web": ("none", "open", "connect", "type", "press", "click", "wait_text"),
-    "terminal": ("none", "keys", "wait_text"),
+    "terminal": ("none", "keys", "wait_text", "paste"),
 }
 SUB_LINE_CHARS = 42  # max characters per subtitle line (owner brief)
 SUB_LINES = 2  # max lines of explanation text per subtitle

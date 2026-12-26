@@ -10,7 +10,7 @@ scripted fake. Its answers are not real.
 - No AWS call is made. The server runs with the fake model only (never `--bedrock`, never `--live`).
 - The server listens on loopback (127.0.0.1) only, on a free port, with a throwaway HOME. The real `~/.cerberus` is never used.
 - The access token is typed into a password field by the driver. The driver stops if the token shows in the page text or on the terminal screen.
-- Full session ids are masked (drawn as `x`) in the terminal frames. The web frames are not masked: see the known limits.
+- Masking is enforced at render time (`demo/masking.py`). A run of 24 or more hex characters becomes `<session-id>`, and a 12-digit number becomes `<number>`. This applies to the terminal frames, the terminal text dumps and the web page text. The drivers and `assemble.py` and `check_outputs.py` stop the build if a leak is still there. In the web video the composer is covered while a session id is typed (see the known limits).
 - Nothing from this folder is sent anywhere. The only network use is the one-time install of `piper-tts` and the one-time download of the voice model.
 
 ## What it needs
@@ -39,9 +39,16 @@ From the repo root, with Bun on PATH:
 
 ```
 export PATH="$HOME/.bun/bin:$PATH"
-make demo-video          # the full video: 15 scenes, about six minutes (363 s in the 2026-12-26 build)
+uv venv --python 3.12 .venv-demo && uv pip install --python .venv-demo/bin/python --require-hashes -r demo/requirements-demo.txt   # once
+make demo-video          # the full video: 20 scenes, about 9 minutes (see the build note below)
 make demo-video-slice    # a two-minute slice: scenes s00, s02, s03 and t11
 ```
+
+`make demo-video` stops with a message when `.venv-demo` is missing. Create it with the command above.
+
+Build note: the length of the last build is in `demo/out/build-manifest.json` (`total_seconds`). The practice pauses are 10 s each.
+
+Scenes added on 2026-12-26: `t14` (templates), `t15` (the headless run `cerberus-run`, in a shell), `t16` (the context and cost meters), `t17` (paste and Alt+Enter) and `t18` (tabs). Each has a "Now you try" step. The terminal scene `t11` already shows `/export` and `/import` in the terminal. The web scene `s06` shows the web tabs and export.
 
 The output is in `demo/out/`:
 
@@ -82,16 +89,27 @@ The new voice model must have the same sample rate in all files (`tts.py` refuse
 
 ## Licence and publishing (owner decision)
 
-- The voice model card names the Blizzard 2013 Lessac data. The licence page is a research licence that
-  needs a registration. A model trained on that data may carry the same terms. This is not settled.
-  Before you publish the video, decide on the voice. Options: keep the voice for private practice only, or pick another voice whose licence allows publishing.
+The video is for the owner's private practice. It is not published. Do not post it.
+
+The voice model cards are copied from the model card files of `rhasspy/piper-voices`. The lines are quoted as written. The four voices were checked on 2026-12-26. The lessac card is the cached copy. The other three cards were downloaded for this table only. Their `.onnx` files were not downloaded.
+
+| Voice | Card line: dataset (verbatim) | Card line: licence (verbatim) | Commercial use | Publication use |
+|---|---|---|---|---|
+| en_US-lessac-medium (current default, not changed) | `* URL: https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/` | `* License: https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html` | unclear (the card names a licence page, not a licence) | unclear (the card names a licence page, not a licence) |
+| en_US-ryan-medium | `* URL: https://www.kaggle.com/datasets/roholazandie/ryanspeech` | `* License: CC BY-NC-SA 4.0` | no (the licence name says NC, non-commercial) | unclear (the card does not say) |
+| en_US-amy-medium | `* URL: https://github.com/MycroftAI/mimic3-voices` | `* License: See URL` | unclear (the card points to another page) | unclear (the card points to another page) |
+| en_GB-alan-medium | `* URL: https://github.com/MycroftAI/mimic3-voices/blob/master/voices/en_UK/apope_low` | `* License: All rights reserved ("Copyright 2022 Mycroft AI, All Rights Reserved" in the voice's LICENSE file). **Not licensed for commercial use.**` | no (the card says so) | unclear (the card does not say) |
+
+- The default voice is `en_US-lessac-medium`. This change does not change it. The owner decides the voice.
+- The lessac card names the Blizzard 2013 Lessac data. Its licence page needs a registration (see `voice.lock.json`). Do not treat that as settled.
 - `piper-tts` is GPL-3.0-or-later. It is a local tool. The video does not include its code.
 - Do not commit the video, the audio or the voice model. `demo/out/` and `.venv-demo/` are in `.gitignore`.
 
 ## Known limits
 
 - The voice is local neural text to speech. It is natural, but it is not a human voice.
-- The web frames are not masked for session ids. The Compare step types two full ids in the message box for about one second before the Compare dialog opens. The recording plan of the owner says full ids appear only in the Compare dialog. This video does not meet that rule. Cut that part or change the step before you publish.
+- The Compare step (`s07`) must type two full session ids, because `/compare` takes full ids and no short form. The driver hides the message box from the step that types them until the Enter step closes the dialog (`"mask": "start"` and `"mask": "end"` in `scenes.json`). The video shows a grey area there, not the ids. The Compare dialog shows steps, not ids. `test_scenes.py` fails when a typed session id has no mask.
+- The web driver checks the page text after each step and stops on a leak. The check is skipped only while a mask is open, because the composer is then covered on the video.
 - The web video is scaled to 1024x576 inside the 1280x720 frame, so the page text is small.
 - The timing of the web clip is set by the first frame of the page. A check on a few frames is needed after a big change.
 - The practice checks in `scenes.json` describe what the owner expects. The driver does not check them.

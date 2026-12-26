@@ -144,7 +144,7 @@ tui: ## LOCAL, no AWS: the terminal client on the local console server (CERBERUS
 
 .PHONY: demo-video
 demo-video: web-build ## LOCAL, no AWS, no model: the narrated, subtitled practice video of the console (demo/; needs ffmpeg, tmux, Bun; the voice model is a one-time download to ~/.cache/cerberus-demo; DEMO_ONLY=s00,t11 makes a slice)
-	@test -x .venv-demo/bin/python || uv venv -q --python 3.12 .venv-demo
+	@test -x .venv-demo/bin/python || { echo "demo-video: .venv-demo is missing. Create it once from the repo root: uv venv --python 3.12 .venv-demo && uv pip install --python .venv-demo/bin/python --require-hashes -r demo/requirements-demo.txt"; exit 1; }
 	@uv pip install -q --python .venv-demo/bin/python --require-hashes -r demo/requirements-demo.txt
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt
