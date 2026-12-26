@@ -44,19 +44,12 @@ test("another failure shows the failed state with its fixed text, and no server 
   expect(rulesReadShown({ state: "failed" })).toEqual({ state: "failed", text: RULES_FAILED_TEXT });
 });
 
-test("a ready view shows the state, the hash, the session label and the cleaned text lines", () => {
+test("a ready view shows the state, the hash and the session label as lines, and one row per text line", () => {
   const shown = rulesReadShown({ state: "ready", view: VIEW, session: true });
   expect(shown).toEqual({
     state: "ready",
-    lines: [
-      "state: present",
-      `sha256: ${HASH}`,
-      "session: present, sent",
-      "text:",
-      "  - cite the evidence id",
-      "  - say when evidence is missing",
-    ],
-    rows: [],
+    lines: ["state: present", `sha256: ${HASH}`, "session: present, sent"],
+    rows: ["- cite the evidence id", "- say when evidence is missing"],
   });
   const noLabel = { ...VIEW, session: {} } as unknown as RulesView;
   const without = rulesReadShown({ state: "ready", view: noLabel, session: false });

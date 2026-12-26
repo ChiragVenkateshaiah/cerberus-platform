@@ -20,21 +20,34 @@ export function rulesSessionLabel(label: unknown): string | null {
   return typeof label === "string" && SESSION_LABELS.includes(label) ? label : "unknown";
 }
 
-/**
- * The lines of the view, in this order: the state, the reason when there is one, the hash, the session label when
- * there is one, then the text. Each line is cleaned to printable text; a line break in the text starts a new line.
- */
-export function rulesLines(view: RulesView): string[] {
+/** The lines above the text: the state, the reason when there is one, the hash and the session label when there is one. */
+export function rulesHead(view: RulesView): string[] {
   const lines = [`state: ${view.state === "present" ? "present" : "absent"}`];
   if (view.reason !== undefined) lines.push(`reason: ${clean(String(view.reason))}`);
   lines.push(`sha256: ${clean(String(view.sha256))}`);
   const label = rulesSessionLabel(view.session?.label);
   if (label !== null) lines.push(`session: ${label}`);
-  if (view.state !== "present" || view.text === "") {
+  return lines;
+}
+
+/** The rows of the rules text, each cleaned to printable text. A file that is absent, or empty, has no row. */
+export function rulesRows(view: RulesView): string[] {
+  if (view.state !== "present" || view.text === "") return [];
+  return clean(view.text).split("\n");
+}
+
+/**
+ * The lines of the view, in this order: the state, the reason when there is one, the hash, the session label when
+ * there is one, then the text. Each line is cleaned to printable text; a line break in the text starts a new line.
+ */
+export function rulesLines(view: RulesView): string[] {
+  const lines = rulesHead(view);
+  const rows = rulesRows(view);
+  if (rows.length === 0) {
     lines.push(RULES_ABSENT_TEXT);
     return lines;
   }
   lines.push("text:");
-  for (const line of clean(view.text).split("\n")) lines.push(`  ${line}`);
+  for (const line of rows) lines.push(`  ${line}`);
   return lines;
 }

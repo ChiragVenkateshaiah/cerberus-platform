@@ -52,9 +52,8 @@ test.describe("house rules view", () => {
     const url = new URL(urls[0] ?? "");
     expect(url.pathname).toBe("/api/inv/rules");
     expect(url.search).toBe("");
-    await expect(dialog(page)).toContainText("State: present");
-    await expect(dialog(page)).toContainText(`Hash: ${HASH}`);
-    await expect(dialog(page)).toContainText("No session open.");
+    await expect(dialog(page)).toContainText("state: present");
+    await expect(dialog(page)).toContainText(`sha256: ${HASH}`);
     await expect(rows(page)).toHaveCount(25);
     await expect(marked(page)).toContainText("- rule 0");
     await expect(dialog(page).getByRole("button")).toHaveCount(1);
