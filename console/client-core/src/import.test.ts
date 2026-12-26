@@ -3,11 +3,13 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXPORT_MAX_LINES, exportText, type HistoryItem } from "./export";
+import { EXPORT_MAX_ITEMS, EXPORT_MAX_LINES, EXPORT_MODEL_MAX, exportText, type HistoryItem } from "./export";
 import {
   IMPORT_MAX_BYTES,
   IMPORT_MAX_LINES,
+  IMPORT_MAX_ITEMS,
   IMPORT_MAX_LINE,
+  IMPORT_MAX_MODEL,
   IMPORT_NO_END_TEXT,
   IMPORT_TOO_LARGE_TEXT,
   IMPORT_TOO_MANY_ITEMS_TEXT,
@@ -226,4 +228,9 @@ test("a message that forges the end line or a cut footer stays one message in th
 
 test("the export line limit equals the import line limit", () => {
   expect(EXPORT_MAX_LINES).toBe(IMPORT_MAX_LINES);
+});
+
+test("the export item and model limits equal the import item and model limits", () => {
+  expect(EXPORT_MAX_ITEMS).toBe(IMPORT_MAX_ITEMS);
+  expect(EXPORT_MODEL_MAX).toBe(IMPORT_MAX_MODEL);
 });
