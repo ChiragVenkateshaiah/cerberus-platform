@@ -19,7 +19,7 @@ import re
 import time
 from pathlib import Path
 
-from cerberus_core.errors import GateRefused
+from cerberus_core.errors import CallRefused, GateRefused
 from cerberus_core.gate import GatedAdapter, gate
 from cerberus_core.ledger import CONSOLE_CAPS
 
@@ -57,7 +57,9 @@ CODES = frozenset(
 )
 _TOOL_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _TIMEOUTS = frozenset({"ReadTimeoutError", "ConnectTimeoutError", "ReadTimeout", "ConnectTimeout"})
-_CONNECTIONS = frozenset({"EndpointConnectionError", "ConnectionClosedError"})
+_CONNECTIONS = frozenset(
+    {"EndpointConnectionError", "ConnectionClosedError", "SSLError", "ProxyConnectionError"}
+)
 _THROTTLES = frozenset({"ThrottlingException", "TooManyRequestsException"})
 _DENIED = "AccessDeniedException"
 _INVALID = "ValidationException"
@@ -75,15 +77,32 @@ class AdapterError(Exception):
 
 
 def _error_code(exc) -> str:
-    """The provider error code of a botocore-shaped exception, or "" (read here, never stored)."""
-    response = getattr(exc, "response", None)
-    error = response.get("Error") if isinstance(response, dict) else None
-    code = error.get("Code") if isinstance(error, dict) else None
+    """The provider error code of a botocore-shaped exception, or "" (read here, never stored).
+
+    An exception whose `response` property raises gives "" (BUG-4): nothing it says is used.
+    """
+    try:
+        response = getattr(exc, "response", None)
+        error = response.get("Error") if isinstance(response, dict) else None
+        code = error.get("Code") if isinstance(error, dict) else None
+    except Exception:  # a hostile attribute: the code is not read
+        return ""
     return code if isinstance(code, str) else ""
 
 
+def _message(exc) -> str:
+    """The lower-case text of an exception, or "" when its __str__ raises (BUG-4)."""
+    try:
+        return str(exc).lower()
+    except Exception:
+        return ""
+
+
 def classify(exc, region: str) -> str:
-    """The fixed code of a failed runtime call. Only a ca-central-1 refusal flips the Region."""
+    """The fixed code of a failed runtime call. Only a ca-central-1 refusal flips the Region.
+
+    Every read of the exception is guarded: a hostile __str__ or property must not escape.
+    """
     name = type(exc).__name__
     code = _error_code(exc)
     if code in _THROTTLES:
@@ -92,7 +111,7 @@ def classify(exc, region: str) -> str:
         return "timeout"
     if name in _CONNECTIONS or isinstance(exc, ConnectionError):
         return "connection"
-    refused = "operation not allowed" in str(exc).lower() or code == _DENIED
+    refused = "operation not allowed" in _message(exc) or code == _DENIED
     if region == CANADA_REGION and refused and code in {_DENIED, _INVALID, ""}:
         return "model_region_unavailable"
     if code == _DENIED:
@@ -248,11 +267,14 @@ class BedrockAdapter:
 
     serial = True  # one turn at a time on the server (S4): a real model is never run in parallel
 
-    def __init__(self, route: dict, runtime_for):
+    def __init__(self, route: dict, runtime_for, guard=None):
         self._route = (
             route  # shared with the core gate: a Region change is seen at the next reserve
         )
         self._runtime_for = runtime_for
+        # Run before every call: the per-call checks of the factory (BUG-1, BUG-8).
+        # It raises to refuse.
+        self._guard = guard
         self._gated = False  # set by the factory, after gate() has wrapped this adapter
         self._calls = 0  # the calls of this adapter (one adapter serves one session)
 
@@ -275,6 +297,8 @@ class BedrockAdapter:
     def complete(self, system, history, tools, max_output_tokens) -> ModelTurn:
         if not self._gated:
             raise AdapterError("not_gated")
+        if self._guard is not None:
+            self._guard()  # the window, the home, the eval lock and the price, before every call
         route = self._route
         if any(route[k] is None for k in ("price_in", "price_out", "premium")):
             raise AdapterError("price_unset")
@@ -338,11 +362,14 @@ class BedrockAdapterFactory:
         direct=False,
         house_row_ok=None,
         caps=CONSOLE_CAPS,
+        day_clock=None,
     ):
         self._route = route
         self._runtime_for = runtime_for
         self._ai_home = ai_home
         self._clock = clock
+        # The UTC day of the money OK check, per call. None: the real UTC day (a test injects one).
+        self._day_clock = day_clock
         # The spend caps of this model. The server keeps the console set (ADR 0035 D3). Only the
         # eval CLI passes the eval set, from console/eval_inv.
         self._caps = caps
@@ -376,9 +403,27 @@ class BedrockAdapterFactory:
         if live_guard.eval_running(home):
             raise LiveRefused("eval_running")
 
+    def _per_call_check(self) -> None:
+        """The checks before EVERY model call of this model (BUG-1, BUG-8). Raises to refuse.
+
+        The money OK window must contain today (UTC). The AI home must be the live home. No eval
+        run may hold the eval lock, except on the eval route, which holds that lock itself. The
+        prices must still be set. A closed window gives the existing "ai_off" refusal, and a held
+        lock gives the existing "eval_running" refusal. No new reason is added.
+        """
+        today = (self._day_clock or model_catalog.utc_today)()
+        if not model_catalog.money_ok_today(model_catalog.MONEY_OK_WINDOWS, today):
+            raise CallRefused("ai_off")
+        home = self._ai_home if self._ai_home is not None else live_guard.expected_home()
+        live_guard.check_home(home)
+        if not self._direct and live_guard.eval_running(home):
+            raise CallRefused("eval_running")
+        if not model_catalog.priced(self._route):
+            raise AdapterError("price_unset")
+
     def for_session(self, session_id: str):
         """The GatedAdapter that serves `session_id`. Raises GateRefused when the core refuses."""
-        inner = BedrockAdapter(self._route, self._runtime_for)
+        inner = BedrockAdapter(self._route, self._runtime_for, guard=self._per_call_check)
         if self._direct:
             if not model_catalog.priced(self._route):
                 raise GateRefused("the price of this adapter is unset")
@@ -470,6 +515,7 @@ def offered_factories(
             route,
             runtime_for,
             ai_home=ai_home,
+            day_clock=clock,
             house_row_ok=functools.partial(
                 _house_row_ok, rows, key, route, prompt_sha, rules_sha, corpus, records
             ),
@@ -512,6 +558,8 @@ def eval_routes(
         log.warning("eval routes not offered: %s", getattr(exc, "reason", exc))
         return {}
     return {
-        key: BedrockAdapterFactory(route, runtime_for, ai_home=ai_home, direct=True, caps=caps)
+        key: BedrockAdapterFactory(
+            route, runtime_for, ai_home=ai_home, direct=True, caps=caps, day_clock=clock
+        )
         for key, route in routes.items()
     }

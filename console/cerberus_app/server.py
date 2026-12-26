@@ -414,7 +414,10 @@ def _bedrock_models(env) -> dict:
             "could not read the owner's login (see console/README.md, Bedrock section)"
         ) from None
     runtime_for = bedrock_runtime.runtime_for(role_session=role_session)
-    return live_models_at_start(runtime_for, ai_home=ai_home)
+    try:
+        return live_models_at_start(runtime_for, ai_home=ai_home)
+    except Exception:  # any other error while the factories are built: one fixed line (BUG-7)
+        raise _LiveUnavailable("the live models could not be built") from None
 
 
 def _bind(host: str, port: int) -> socket.socket:
