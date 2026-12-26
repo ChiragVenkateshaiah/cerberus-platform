@@ -1,5 +1,5 @@
-// The composer: one draft line with a left accent bar. The draft is shown through SafeText, and
-// the caret is a plain "|" character. The draft is cleaned before it is kept (see app.tsx).
+// The composer: a draft with a left accent bar. A draft may hold line breaks (ADR 0047 D2). The draft is shown
+// through SafeText, and the caret is a plain "|" character. The draft is cleaned before it is kept (see app.tsx).
 import { MAX_MESSAGE_BYTES } from "console-client-core";
 import { SafeText } from "./safe";
 import { ACCENT, DIM, TEXT } from "./colors";
@@ -12,7 +12,7 @@ const PROMPT = "> ";
 const DRAFT_CHARS = MAX_MESSAGE_BYTES + PROMPT.length + CARET.length;
 const DRAFT_LINES = DRAFT_CHARS + 1;
 // The draft shows at most this many rows, so the timeline and the footer stay on screen at 80x24.
-const DRAFT_ROWS = 6;
+const DRAFT_ROWS = 10;
 const MARKER = "...";
 // The left border and the left padding take two columns of the composer.
 const FRAME_COLUMNS = 2;
@@ -38,20 +38,56 @@ export function clampBytes(text: string, maxBytes: number): string {
 }
 
 /**
- * The part of a shown draft that fits in DRAFT_ROWS rows. The caret stays in it. A cut side has a "..."
- * row. The window is a character slice, so a long word can wrap onto more rows than its share.
+ * The part of a shown draft that fits in DRAFT_ROWS rows. A line break starts a row, and a line takes one row per
+ * width characters. Whole lines are kept while they fit, so the caret line and the lines around it stay in the window.
+ * A cut side has a "..." row. A line too long for the window alone is cut by characters around the caret, as before.
  */
 export function windowAroundCaret(shown: string, caret: number, columns: number): string {
   const width = Math.max(1, columns - FRAME_COLUMNS);
-  if (shown.length <= DRAFT_ROWS * width) return shown;
+  const lines = shown.split("\n");
+  const weights = lines.map((line) => Math.max(1, Math.ceil(line.length / width)));
+  if (weights.reduce((sum, rows) => sum + rows, 0) <= DRAFT_ROWS) return shown;
   // Two rows are kept for the markers, one above and one below.
-  const size = (DRAFT_ROWS - 2) * width;
-  const end = Math.min(shown.length, caret + 1 + Math.floor(size / 2));
-  const start = Math.max(0, end - size);
-  const lines = [shown.slice(start, end)];
-  if (start > 0) lines.unshift(MARKER);
-  if (end < shown.length) lines.push(MARKER);
-  return lines.join("\n");
+  const size = DRAFT_ROWS - 2;
+  // The caret line: the line that holds the caret character.
+  let k = 0;
+  let lineStart = 0;
+  while (k < lines.length - 1 && caret > lineStart + (lines[k] ?? "").length) {
+    lineStart += (lines[k] ?? "").length + 1;
+    k += 1;
+  }
+  const weight = weights[k] ?? 1;
+  if (weight > size) {
+    const line = lines[k] ?? "";
+    const span = size * width;
+    const cutEnd = Math.min(line.length, caret - lineStart + 1 + Math.floor(span / 2));
+    const cutStart = Math.max(0, cutEnd - span);
+    const part = [line.slice(cutStart, cutEnd)];
+    if (cutStart > 0 || k > 0) part.unshift(MARKER);
+    if (cutEnd < line.length || k < lines.length - 1) part.push(MARKER);
+    return part.join("\n");
+  }
+  let first = k;
+  let last = k;
+  let used = weight;
+  let grew = true;
+  while (grew) {
+    grew = false;
+    if (last + 1 < lines.length && used + (weights[last + 1] ?? 1) <= size) {
+      last += 1;
+      used += weights[last] ?? 1;
+      grew = true;
+    }
+    if (first > 0 && used + (weights[first - 1] ?? 1) <= size) {
+      first -= 1;
+      used += weights[first] ?? 1;
+      grew = true;
+    }
+  }
+  const part = lines.slice(first, last + 1);
+  if (first > 0) part.unshift(MARKER);
+  if (last < lines.length - 1) part.push(MARKER);
+  return part.join("\n");
 }
 
 export interface ComposerProps {

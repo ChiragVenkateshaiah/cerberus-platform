@@ -3,7 +3,7 @@
 import fcntl
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -91,13 +91,14 @@ def _allowlist(tmp_path, overrides=None, row=True, model_id="model-a"):
     return path
 
 
-def _gate(model, allowlist_path, home, clock=lambda: NOW):
+def _gate(model, allowlist_path, home, clock=lambda: NOW, caps=ledger.CONSOLE_CAPS):
     return gate(
         model,
         load_allowlist(allowlist_path),
         fake_type=FakeModel,
         ai_home=home,
         clock=clock,
+        caps=caps,
     )
 
 
@@ -681,9 +682,9 @@ def test_a_month_outside_the_table_refuses_with_cap_month(tmp_path, home):
 
 def test_a_month_cap_inside_the_table_refuses_with_cap_month(tmp_path, home, monkeypatch):
     """With a small month line, the second call of the month refuses with cap_month."""
-    monkeypatch.setattr(ledger, "MONTH_MICRO", {"2026-12": 30_000})
+    small = replace(ledger.CONSOLE_CAPS, month={"2026-12": 30_000})
     stub = Stub(usage=None)
-    gated = _gate(stub, _allowlist(tmp_path), home)
+    gated = _gate(stub, _allowlist(tmp_path), home, caps=small)
     gated.complete("sys", [], [], 1024, session="a")
     with pytest.raises(CallRefused) as caught:
         gated.complete("sys", [], [], 1024, session="b")
@@ -692,7 +693,7 @@ def test_a_month_cap_inside_the_table_refuses_with_cap_month(tmp_path, home, mon
 
 
 def test_the_reason_names_are_the_plan_names():
-    """Every refusal reason is one of the seven fixed names of plan 20.2."""
+    """Every refusal reason is one of the eight fixed names (plan 20.2, and ledger_missing)."""
     assert set(CALL_REASONS) == {
         "ai_off",
         "eval_running",
@@ -701,6 +702,7 @@ def test_the_reason_names_are_the_plan_names():
         "cap_day",
         "cap_month",
         "ledger_error",
+        "ledger_missing",
     }
     with pytest.raises(ValueError):
         CallRefused("made_up_reason")
@@ -710,3 +712,103 @@ def test_the_gate_module_exports_the_refusals():
     """gate.py holds both refusal names, so callers import them from one place."""
     assert gate_mod.CallRefused is CallRefused
     assert gate_mod.GateRefused is GateRefused
+
+
+DEC_10 = datetime(2026, 12, 10, 12, 0, tzinfo=UTC).timestamp()
+
+
+def _dec(day):
+    """Noon UTC on a day of December 2026, as an epoch time."""
+    return datetime(2026, 12, day, 12, tzinfo=UTC).timestamp()
+
+
+def _priced(tmp_path, home, caps, clock):
+    """A gate whose call books exactly 0.06 USD: 12,000 input tokens at 5.00 per million, no output.
+
+    0.06 is the turn cap, so one call fits a turn and only the day and month lines trip.
+    """
+    path = _allowlist(tmp_path, overrides={"price_in": 5.0, "price_out": 5.0, "premium": 0.0})
+    return gate(
+        Stub(usage=(12_000, 0)),
+        load_allowlist(path),
+        fake_type=FakeModel,
+        ai_home=home,
+        clock=clock,
+        input_tokens=12_000,
+        caps=caps,
+    )
+
+
+def test_the_eval_day_line_is_0_60_and_the_console_day_line_is_0_30(tmp_path):
+    """On one day, the eval set takes ten 0.06 calls and refuses the eleventh with cap_day.
+
+    The console set takes five calls and refuses the sixth with cap_day.
+    """
+    for name, caps, fits in (("eval", ledger.EVAL_CAPS, 10), ("console", ledger.CONSOLE_CAPS, 5)):
+        gated = _priced(tmp_path, tmp_path / name, caps, lambda: DEC_10)
+        for n in range(fits):
+            gated.complete("", [], [], 0, session=f"{name}{n}", turn=1)
+        with pytest.raises(CallRefused) as caught:
+            gated.complete("", [], [], 0, session=f"{name}-over", turn=1)
+        assert caught.value.reason == "cap_day", name
+
+
+def test_the_eval_month_line_is_2_00_and_the_console_month_line_is_1_00(tmp_path):
+    """Two calls a day. The eval set takes 33 calls in 2026-12 and refuses the 34th with cap_month.
+
+    The console set takes 16 and refuses the 17th. January 2027 has no room under either set.
+    """
+    holder = {"now": DEC_10}
+    for name, caps, fits in (("eval", ledger.EVAL_CAPS, 33), ("console", ledger.CONSOLE_CAPS, 16)):
+        gated = _priced(tmp_path, tmp_path / name, caps, lambda: holder["now"])
+        for n in range(fits):
+            holder["now"] = _dec(1 + n // 2)
+            gated.complete("", [], [], 0, session=f"{name}{n}", turn=1)
+        holder["now"] = _dec(1 + fits // 2)
+        with pytest.raises(CallRefused) as caught:
+            gated.complete("", [], [], 0, session=f"{name}-over", turn=1)
+        assert caught.value.reason == "cap_month", name
+    holder["now"] = datetime(2027, 1, 5, 12, tzinfo=UTC).timestamp()
+    january = _priced(tmp_path, tmp_path / "jan", ledger.EVAL_CAPS, lambda: holder["now"])
+    with pytest.raises(CallRefused) as caught:
+        january.complete("", [], [], 0, session="jan", turn=1)
+    assert caught.value.reason == "cap_month"
+
+
+def test_eval_rows_use_the_console_month_room(tmp_path):
+    """Sixteen eval calls book 0.96 in 2026-12. The console set then refuses on the month line."""
+    holder = {"now": DEC_10}
+    home = tmp_path / "shared"
+    eval_gate = _priced(tmp_path, home, ledger.EVAL_CAPS, lambda: holder["now"])
+    for n in range(16):
+        holder["now"] = _dec(1 + n // 2)
+        eval_gate.complete("", [], [], 0, session=f"e{n}", turn=1)
+    holder["now"] = _dec(9)
+    console_gate = _priced(tmp_path, home, ledger.CONSOLE_CAPS, lambda: holder["now"])
+    with pytest.raises(CallRefused) as caught:
+        console_gate.complete("", [], [], 0, session="c", turn=1)
+    assert caught.value.reason == "cap_month"
+
+
+def test_a_bare_gated_adapter_uses_the_console_caps(home):
+    """A GatedAdapter built without `caps` keeps the console set, never the eval set."""
+    adapter = GatedAdapter(Stub(), {"eval_status": "pass"}, ai_home=home)
+    assert adapter._caps is ledger.CONSOLE_CAPS
+
+
+def test_the_default_gate_uses_the_console_caps(tmp_path):
+    """A gate built without `caps` refuses the sixth 0.06 call of one day: the console day line."""
+    path = _allowlist(tmp_path, overrides={"price_in": 5.0, "price_out": 5.0, "premium": 0.0})
+    gated = gate(
+        Stub(usage=(12_000, 0)),
+        load_allowlist(path),
+        fake_type=FakeModel,
+        ai_home=tmp_path / "default",
+        clock=lambda: DEC_10,
+        input_tokens=12_000,
+    )
+    for n in range(5):
+        gated.complete("", [], [], 0, session=f"d{n}", turn=1)
+    with pytest.raises(CallRefused) as caught:
+        gated.complete("", [], [], 0, session="d-over", turn=1)
+    assert caught.value.reason == "cap_day"

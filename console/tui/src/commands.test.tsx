@@ -1626,6 +1626,7 @@ describe("registry", () => {
   test("the help text is pinned line by line: the keys, then one line per registry command", () => {
     expect(HELP_BODY.split("\n")).toEqual([
       "Enter sends. Escape cancels a running turn. Ctrl+C clears the draft or quits.",
+      "Alt+Enter adds a line break to the draft. A paste keeps its line breaks.",
       "Type / and press Enter to open the command menu.",
       "Ctrl+L, then one letter: the leader key. A hint lists the letters.",
       "/model <name>  choose the model for the next turn",
@@ -1659,8 +1660,8 @@ describe("registry", () => {
       "/slo-dq  check the SLO and data-quality status",
       "/cost-recent  recorded cost by day, totals only",
     ]);
-    // Three key lines come first (the keys, the menu, the leader key), then one line per command.
-    expect(HELP_BODY.split("\n").slice(3, 3 + COMMAND_SPECS.length)).toEqual(COMMAND_SPECS.map((spec) => commandLine(spec)));
+    // Four key lines come first (the keys, the line break, the menu, the leader key), then one line per command.
+    expect(HELP_BODY.split("\n").slice(4, 4 + COMMAND_SPECS.length)).toEqual(COMMAND_SPECS.map((spec) => commandLine(spec)));
   });
 });
 

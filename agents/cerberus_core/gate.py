@@ -155,12 +155,22 @@ def _whole(value) -> bool:
 class GatedAdapter:
     """A non-fake adapter behind the spend checks. Attributes are delegated, except eval_status."""
 
-    def __init__(self, inner, entry, *, ai_home=None, clock=time.time, input_tokens=INPUT_TOKENS):
+    def __init__(
+        self,
+        inner,
+        entry,
+        *,
+        ai_home=None,
+        clock=time.time,
+        input_tokens=INPUT_TOKENS,
+        caps=ledger.CONSOLE_CAPS,
+    ):
         self._inner = inner
         self._entry = entry
         self._ai_home = ai_home
         self._clock = clock
         self._input_tokens = input_tokens
+        self._caps = caps  # the console set; only the eval route passes ledger.EVAL_CAPS
         self._calls = 0
         self._settle_failed = False  # set when a settle is refused; the next reserve refuses
 
@@ -239,6 +249,7 @@ class GatedAdapter:
             self._entry["source_region"],
             self._entry["region_reason"],
             ai_home=self._ai_home,
+            caps=self._caps,
         )
         # No try here: an exception or a cancel skips the settle, and the reserve stays booked.
         answer = self._inner.complete(system, history, tools, max_output_tokens)
@@ -262,6 +273,7 @@ def gate(
     ai_home=None,
     clock=time.time,
     input_tokens=INPUT_TOKENS,
+    caps=ledger.CONSOLE_CAPS,
 ):
     """The adapter to use: unchanged for the fake type, else a GatedAdapter. Else GateRefused."""
     if type(adapter) is fake_type:
@@ -276,4 +288,6 @@ def gate(
         raise GateRefused("the price of this adapter is unset")
     if not entry["eval_row"].is_file():
         raise GateRefused("the eval row file of this adapter is missing")
-    return GatedAdapter(adapter, entry, ai_home=ai_home, clock=clock, input_tokens=input_tokens)
+    return GatedAdapter(
+        adapter, entry, ai_home=ai_home, clock=clock, input_tokens=input_tokens, caps=caps
+    )

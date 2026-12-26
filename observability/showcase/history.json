@@ -3954,6 +3954,15 @@
       "accepted": "2026-12-26",
       "plan": "docs/plans/2026-12-26-console-house-rules.md",
       "legacy": false
+    },
+    {
+      "number": "0048",
+      "file": "0048-console-eval-window-caps.md",
+      "title": "Console: eval-window spend caps for the first live eval",
+      "status": "Accepted",
+      "accepted": "2026-12-26",
+      "plan": "docs/plans/2026-12-26-console-eval-window-caps.md",
+      "legacy": false
     }
   ],
   "prs": [

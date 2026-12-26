@@ -28,6 +28,8 @@ TURN_TOOL_CHARS = int(TURN_TOOL_TOKENS * CHARS_PER_TOKEN)
 OPEN = "<<TOOL_OUTPUT id="
 CLOSE = "<<END_TOOL_OUTPUT>>"
 DROPPED = "(output dropped to fit the input budget; its evidence id is kept)"
+HOUSE_OPEN = "<<HOUSE_RULES sha256="  # the owner's house rules block (ADR 0046 D4)
+HOUSE_CLOSE = "<<END_HOUSE_RULES>>"
 
 
 class ContextLimit(Exception):
@@ -63,6 +65,14 @@ def wrap(call_id: str, text: str) -> str:
     return f"{OPEN}{call_id}>>\n{text}\n{CLOSE}"
 
 
+def house_block(sha256: str, text: str) -> str:
+    """The house rules block of one model call (ADR 0046 D4). Only this function builds one.
+
+    The text is escaped as tool output is, so no marker can come from it.
+    """
+    return f"{HOUSE_OPEN}{sha256}>>\n{escape(text)}\n{HOUSE_CLOSE}"
+
+
 def ref_line(line) -> str:
     """A stored ref line, read again at render time: cleaned, masked, escaped and cut (21.20f).
 
@@ -90,6 +100,20 @@ def _with_refs(text: str, turn, evidence) -> str:
         wrap(f"r{turn}-{i}", ref_line(line)) for i, line in enumerate(lines[: refs.MAX_REFS], 1)
     ]
     return "\n".join([text, *blocks]) if blocks else text
+
+
+def _with_house(rendered: list[dict], block: str) -> list[dict]:
+    """The block at the head of the first user message. Nothing is added when there is no block.
+
+    The block is not a tool output, so compaction never drops it. It counts in `size`.
+    """
+    if not block:
+        return rendered
+    for i, m in enumerate(rendered):
+        if m.get("role") == "user":
+            text = block + "\n" + m.get("text", "")
+            return [*rendered[:i], {**m, "text": text}, *rendered[i + 1 :]]
+    return rendered
 
 
 def size(system: str, messages: list[dict], tools: list[dict] = ()) -> int:
@@ -120,14 +144,22 @@ def _render(messages: list[dict]) -> list[dict]:
 
 
 def fit(
-    system: str, messages: list[dict], current_ids: set[str], tools: list[dict] = ()
+    system: str,
+    messages: list[dict],
+    current_ids: set[str],
+    tools: list[dict] = (),
+    house: str = "",
 ) -> list[dict]:
     """The model input: masked, wrapped and compacted to INPUT_TOKENS, or ContextLimit."""
-    return fit_counted(system, messages, current_ids, tools)[0]
+    return fit_counted(system, messages, current_ids, tools, house)[0]
 
 
 def fit_counted(
-    system: str, messages: list[dict], current_ids: set[str], tools: list[dict] = ()
+    system: str,
+    messages: list[dict],
+    current_ids: set[str],
+    tools: list[dict] = (),
+    house: str = "",
 ) -> tuple[list[dict], int]:
     """As `fit`, and the number of outputs dropped to fit (0 when nothing was compacted).
 
@@ -136,7 +168,7 @@ def fit_counted(
     stops as soon as the input fits. The ids stay, so a citation can still be checked.
     """
     msgs = [dict(m) for m in messages]
-    rendered = _render(msgs)
+    rendered = _with_house(_render(msgs), house)
     if size(system, rendered, tools) <= INPUT_TOKENS:
         return rendered, 0
     dropped = 0
@@ -144,7 +176,7 @@ def fit_counted(
         if m.get("role") == "tool" and m.get("id") not in current_ids:
             m["text"] = DROPPED
             dropped += 1
-            rendered = _render(msgs)
+            rendered = _with_house(_render(msgs), house)
             if size(system, rendered, tools) <= INPUT_TOKENS:
                 return rendered, dropped
     raise ContextLimit

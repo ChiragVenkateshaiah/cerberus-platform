@@ -1096,6 +1096,16 @@ def test_container_mode_refuses_the_investigator(started, capsys):
     assert "the investigator is not allowed in container mode" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(
+    "argv",
+    [["--container", "--house-rules"], ["--container", "--investigator", "--house-rules"]],
+)
+def test_container_mode_refuses_house_rules(started, capsys, argv):
+    assert server.main(argv, environ={}) == 2
+    assert not started
+    assert "house rules are not allowed in container mode" in capsys.readouterr().err
+
+
 def test_a_missing_web_build_is_refused_and_does_not_fall_back(
     started, monkeypatch, tmp_path, capsys
 ):

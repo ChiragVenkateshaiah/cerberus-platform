@@ -6,7 +6,12 @@
 
 /** The actions that a chord can run. Each name is a command name, except palette, which opens the command menu. */
 export const KEY_ACTIONS = ["palette", "sessions", "new", "cancel", "export", "retry", "help", "tabNew", "tabClose", "tabNext", "tabPrev"] as const;
-export type KeyAction = (typeof KEY_ACTIONS)[number];
+export type ChordAction = (typeof KEY_ACTIONS)[number];
+/** The actions that only the leader key runs. They have no chord, no help line and no footer text (ADR 0047 D3). */
+export const LEADER_ONLY_ACTIONS = ["draft"] as const;
+export type LeaderOnlyAction = (typeof LEADER_ONLY_ACTIONS)[number];
+/** Every action the leader key can run: the chord actions, then the leader-only actions. */
+export type KeyAction = ChordAction | LeaderOnlyAction;
 
 /** One key chord. key is a lower-case letter, a digit, or a function key name such as "f1". */
 export interface Chord {
@@ -15,7 +20,7 @@ export interface Chord {
   readonly alt: boolean;
 }
 
-export type Keymap = Readonly<Record<KeyAction, Chord>>;
+export type Keymap = Readonly<Record<ChordAction, Chord>>;
 
 /**
  * The chord of each action with no file. Each is a Ctrl chord with a letter, or F1. None is a key that types
@@ -39,7 +44,7 @@ export const DEFAULT_KEYMAP: Keymap = {
 export const MAX_CHORD_CHARS = 16;
 
 /** The text of each action in the help. Plain words only. */
-export const KEY_ACTION_TEXT: Readonly<Record<KeyAction, string>> = {
+export const KEY_ACTION_TEXT: Readonly<Record<ChordAction, string>> = {
   palette: "open the command menu",
   sessions: "open a stored session",
   new: "start a new session",
@@ -106,7 +111,7 @@ export function parseKeymap(value: unknown): Keymap {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return DEFAULT_KEYMAP;
   const source = value as Record<string, unknown>;
   const taken: string[] = [];
-  const result: Record<KeyAction, Chord> = { ...DEFAULT_KEYMAP };
+  const result: Record<ChordAction, Chord> = { ...DEFAULT_KEYMAP };
   for (const action of KEY_ACTIONS) {
     if (!Object.prototype.hasOwnProperty.call(source, action)) continue;
     const chord = parseChord(source[action]);
@@ -146,7 +151,7 @@ export function keymapLines(keys: Keymap, leader: Chord = DEFAULT_LEADER): strin
 }
 
 /** The short name of each action in the footer line. Plain words, never the action id. */
-const KEY_ACTION_NAME: Readonly<Record<KeyAction, string>> = {
+const KEY_ACTION_NAME: Readonly<Record<ChordAction, string>> = {
   palette: "palette",
   sessions: "sessions",
   new: "new",
@@ -172,6 +177,7 @@ export const DEFAULT_LEADER: Chord = { key: "l", ctrl: true, alt: false };
 
 /** The second key of each action: one lower-case letter. Every action has its own letter. */
 export const LEADER_KEYS: Readonly<Record<KeyAction, string>> = {
+  draft: "d",
   palette: "p",
   sessions: "s",
   new: "n",
@@ -184,6 +190,17 @@ export const LEADER_KEYS: Readonly<Record<KeyAction, string>> = {
   tabNext: "j",
   tabPrev: "k",
 };
+
+/** The text of each leader-only action in the hint. Plain words only. */
+export const LEADER_ONLY_TEXT: Readonly<Record<LeaderOnlyAction, string>> = {
+  draft: "show how to load a draft file",
+};
+
+/** The text of every action the leader runs, in the hint. */
+const LEADER_ACTION_TEXT: Readonly<Record<KeyAction, string>> = { ...KEY_ACTION_TEXT, ...LEADER_ONLY_TEXT };
+
+/** The leader actions in hint order: the chord actions, then the leader-only actions. */
+const LEADER_ORDER: readonly KeyAction[] = [...KEY_ACTIONS, ...LEADER_ONLY_ACTIONS];
 
 /** How long an armed leader waits for its second key, in milliseconds. At this time the leader is idle. */
 export const LEADER_TIMEOUT_MS = 2000;
@@ -224,7 +241,7 @@ function isChord(chord: Chord, input: KeyInput): boolean {
 function leaderAction(input: KeyInput): KeyAction | null {
   if (input.shift || input.ctrl || input.alt) return null;
   const key = input.key.toLowerCase();
-  for (const action of KEY_ACTIONS) {
+  for (const action of LEADER_ORDER) {
     if (LEADER_KEYS[action] === key) return action;
   }
   return null;
@@ -247,5 +264,5 @@ export function leaderStep(state: LeaderState, input: KeyInput, now: number, lea
 
 /** The hint rows, one per action: "s  open a stored session". Built only from the fixed tables. */
 export function leaderLines(): string[] {
-  return KEY_ACTIONS.map((action) => `${LEADER_KEYS[action]}  ${KEY_ACTION_TEXT[action]}`);
+  return LEADER_ORDER.map((action) => `${LEADER_KEYS[action]}  ${LEADER_ACTION_TEXT[action]}`);
 }

@@ -27,6 +27,7 @@ __pycache__/
 *.egg-info/
 .venv/
 .venv-app/
+.venv-bedrock-runtime/
 venv/
 .pytest_cache/
 

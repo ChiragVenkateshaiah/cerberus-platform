@@ -134,6 +134,7 @@ def test_each_refusal_reason_has_a_fixed_text_with_no_digit_or_cost():
         "cap_day",
         "cap_month",
         "ledger_error",
+        "ledger_missing",
     ]
     for reason in reasons:
         text = loop.FAILURES[reason]
@@ -205,6 +206,16 @@ def test_a_garbled_ledger_refuses_the_turn(tmp_path, home):
     path.write_text("not a ledger\n", encoding="utf-8")
     os.chmod(path, int("600", 8))
     _refused(tmp_path, home, "ledger_error")
+
+
+def test_a_missing_ledger_ends_the_turn_with_the_fixed_text(tmp_path, home):
+    """A seal with no ledger (deleted or renamed) ends the turn: the fixed text, no model call."""
+    ledger.reserve(
+        "earlier", 1, 0.01, time.time(), MODEL, "us-east-1", "canada_not_confirmed", ai_home=home
+    )
+    (home / ledger.LEDGER_NAME).rename(home / "moved.jsonl")
+    _refused(tmp_path, home, "ledger_missing")
+    assert not (home / ledger.LEDGER_NAME).exists(), "a missing ledger must not be created"
 
 
 def test_a_successful_call_books_a_reserve_then_a_settle_with_no_text(tmp_path, home):
