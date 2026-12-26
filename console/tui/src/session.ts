@@ -1,6 +1,7 @@
 // The session controller of the terminal client. It drives the API client and the client-core
 // store: it creates a session, sends a turn, follows the event stream and cancels the turn.
 // It never shows the server text of an error; each error code has its own fixed text.
+import { createEventBatcher } from "./event-batch";
 import {
   ApiError,
   ConfigError,
@@ -103,6 +104,8 @@ export function failureOf(error: unknown): { code: string; text: string } {
 
 export function createConsoleSession(options: SessionOptions): ConsoleSession {
   const { api, store } = options;
+  // Stream events are applied in batches (event-batch.ts). Other actions keep their order.
+  const batch = createEventBatcher(store);
   const maxRetries = options.maxRetries ?? 3;
   const retryDelayMs = options.retryDelayMs ?? 500;
   const sleep =
@@ -115,14 +118,14 @@ export function createConsoleSession(options: SessionOptions): ConsoleSession {
   let model = options.model;
 
   function report(error: unknown): void {
-    store.dispatch({ type: "api/error", ...failureOf(error) });
+    batch.dispatch({ type: "api/error", ...failureOf(error) });
   }
 
   async function ensureSession(): Promise<string> {
     const current = store.state.session.id;
     if (current !== null) return current;
     const created = await api.createSession(model);
-    store.dispatch({ type: "session/created", id: created.session_id, model: created.model });
+    batch.dispatch({ type: "session/created", id: created.session_id, model: created.model });
     return created.session_id;
   }
 
@@ -144,18 +147,18 @@ export function createConsoleSession(options: SessionOptions): ConsoleSession {
                 lastSeq = event.seq;
                 progressed = true;
               }
-              store.dispatch({ type: "stream/event", event, sessionId });
+              batch.dispatch({ type: "stream/event", event, sessionId });
               if (event.turn === turn && isEnd(event)) ended = true;
             },
             onMalformed(reason) {
-              store.dispatch({ type: "stream/malformed", reason });
+              batch.dispatch({ type: "stream/malformed", reason });
             },
           },
           lastSeq > 0 ? { lastEventId: lastSeq } : {},
         );
       } catch (error) {
         if (error instanceof ApiError && error.status === 409 && error.code === "busy") {
-          store.dispatch({ type: "api/error", code: "busy", text: STREAM_BUSY });
+          batch.dispatch({ type: "api/error", code: "busy", text: STREAM_BUSY });
           return true;
         }
         if (!(error instanceof NetworkError)) {
@@ -166,7 +169,7 @@ export function createConsoleSession(options: SessionOptions): ConsoleSession {
       if (ended) return false;
       if (progressed) retries = 0;
       if (retries >= maxRetries) {
-        store.dispatch({ type: "api/error", code: "stream", text: STREAM_STOPPED });
+        batch.dispatch({ type: "api/error", code: "stream", text: STREAM_STOPPED });
         return true;
       }
       retries += 1;
@@ -176,7 +179,7 @@ export function createConsoleSession(options: SessionOptions): ConsoleSession {
 
   async function send(text: string, onAccept?: () => void): Promise<void> {
     if (running) {
-      store.dispatch({ type: "api/error", code: "busy", text: TURN_BUSY });
+      batch.dispatch({ type: "api/error", code: "busy", text: TURN_BUSY });
       return;
     }
     running = true;
@@ -188,12 +191,14 @@ export function createConsoleSession(options: SessionOptions): ConsoleSession {
       accepted = true;
       activeTurn = { sessionId, turn: turn.turn };
       // The refs are the ones the server accepted with the turn. They show as chips under the user text (card 21.20f).
-      store.dispatch({ type: "turn/submitted", turn: turn.turn, text, sessionId, refs: turn.refs });
+      batch.dispatch({ type: "turn/submitted", turn: turn.turn, text, sessionId, refs: turn.refs });
       onAccept?.();
       mayRun = await follow(sessionId, turn.turn);
     } catch (error) {
       report(error);
     } finally {
+      // The turn is over for the caller: its queued stream events reach the store before the send returns.
+      batch.flush();
       // The turn number stays while the server may still run it, so Escape can cancel it.
       // A refused send does not clear the number of an earlier turn that may still run.
       if (accepted && !mayRun) activeTurn = null;

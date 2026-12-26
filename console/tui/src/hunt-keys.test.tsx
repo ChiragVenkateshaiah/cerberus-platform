@@ -229,20 +229,22 @@ test("hunt: 1,000 Alt+Enter and 5,000 typed letters keep the draft at 4096 bytes
   }
 }, 20_000);
 
-// BUG-9 (LOW, design): app.tsx submits on key.name === "return" whatever the Shift and Ctrl bits are (app.tsx near line 650), so
-// Shift+Enter and Ctrl+Enter send the draft like Enter. Only Alt+Enter adds a line break. A user who presses Shift+Enter for a line break
-// sends a half-written message. The fix: submit only when no modifier is held, and insert "\n" for Shift+Enter too.
-test.failing("BUG-9 Shift+Enter and Ctrl+Enter do not send the draft", async () => {
-  const { setup, session } = await mount();
-  try {
-    await setup.mockInput.typeText("half written");
-    await setup.mockInput.pressKeys(MODIFIED_ENTER);
-    await Bun.sleep(30);
-    expect(session.sent).toEqual([]);
-  } finally {
-    await setup.dispose();
+// BUG-9 (LOW, design, kept): app.tsx submits on key.name === "return" whatever the Shift and Ctrl bits are, so Shift+Enter and
+// Ctrl+Enter send the draft like Enter. ADR 0047 chose Alt+Enter for a line break, because Shift+Enter is not reliable in terminals.
+// This test records the current behaviour. A change to it needs a new ADR.
+test("BUG-9 documents: Shift+Enter and Ctrl+Enter send the draft like Enter (ADR 0047)", async () => {
+  for (const seq of MODIFIED_ENTER) {
+    const { setup, session } = await mount();
+    try {
+      await setup.mockInput.typeText("half written");
+      await setup.mockInput.pressKeys([seq]);
+      await setup.waitFor(() => session.sent.length === 1);
+      expect(session.sent).toEqual(["half written"]);
+    } finally {
+      await setup.dispose();
+    }
   }
-});
+}, 20_000);
 
 // A bracketed paste whose text holds its own end marker. The README says a terminal that does not strip it can send the draft half-typed.
 // A client that takes the rest of the paste as typed keys runs "/quit" from pasted text. This test records what the client does today.

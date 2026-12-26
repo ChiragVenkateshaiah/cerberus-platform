@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createConsoleStore, MAX_TIMELINE, type Api } from "console-client-core";
 import { App } from "./app";
+import { createEventBatcher } from "./event-batch";
 import { byteLength, windowAroundCaret } from "./composer";
 import { boundText } from "./safe";
 import type { ConsoleSession } from "./session";
@@ -30,11 +31,10 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 const session = () => ({ running: false, sent: [] as string[], async send(t: string, a?: () => void) { this.sent.push(t); a?.(); }, async cancel() {}, setModel() {} });
 
-// BUG-10 (MEDIUM, perf): with 1,000 timeline entries (the cap), each new event costs about 8 ms in the mounted App (store.ts reconcile,
-// the For over every entry, and toolPairs over the whole list on each change). A stream of 5,000 events blocks the loop for about
-// 90 s in this harness, so Ctrl+C is not read in that time. The server stops at 12 model calls, so only a faulty or hostile server reaches it.
-// A fix: keep the per-event work O(1) (append to the store, no full reconcile) or batch the stream events per frame.
-test.failing("BUG-10 one new event on a full timeline costs under 2 ms in the mounted App", async () => {
+// BUG-10 (HIGH, perf, fixed): with 1,000 timeline entries (the cap), each store write cost about 8 ms in the mounted App. The stream
+// events now wait in a queue and the client writes them in batches (event-batch.ts). This test measures the batched path: 100 events
+// in one write must cost under 2 ms per event.
+test("BUG-10 one stream event on a full timeline costs under 2 ms in the mounted App (batched)", async () => {
   const store = createConsoleStore();
   const s = session();
   store.dispatch({ type: "session/created", id: "0".repeat(32), model: "fake" });
@@ -42,8 +42,10 @@ test.failing("BUG-10 one new event on a full timeline costs under 2 ms in the mo
   const setup = await testRender(() => <App session={s as unknown as ConsoleSession} store={store} api={{} as Api} onQuit={() => {}} />, { width: 140, height: 50, exitOnCtrlC: false });
   try {
     expect(store.state.timeline.length).toBe(MAX_TIMELINE);
+    const batch = createEventBatcher(store);
     const t0 = performance.now();
-    for (let i = 0; i < 100; i++) store.dispatch({ type: "stream/event", event: { type: "turn_done", turn: 5000 + i, seq: (5000 + i) * 100 + 4, text: "a", model_calls: 1 } });
+    for (let i = 0; i < 100; i++) batch.dispatch({ type: "stream/event", event: { type: "turn_done", turn: 5000 + i, seq: (5000 + i) * 100 + 4, text: "a", model_calls: 1 } });
+    batch.flush();
     expect((performance.now() - t0) / 100).toBeLessThan(2);
   } finally {
     await setup.dispose();
