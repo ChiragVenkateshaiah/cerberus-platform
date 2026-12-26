@@ -10,6 +10,9 @@ import json
 import logging
 import os
 import sys
+import threading
+import time
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -109,10 +112,57 @@ def test_a_symbolic_link_is_refused_as_link(home, tmp_path):
     assert house_rules.REFUSALS["link"] == before + 1
 
 
-def test_a_folder_under_the_file_name_is_refused_as_unreadable(home):
-    (home / house_rules.FILE).mkdir()
+class _NoRead:
+    """Stands in for the file object: any read of a file that is not regular fails the test."""
+
+    def __init__(self, handle):
+        self._handle = handle
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self._handle.close()
+
+    def fileno(self):
+        return self._handle.fileno()
+
+    def read(self, *_):
+        raise AssertionError("a file that is not a regular file was read")
+
+
+def _no_read_before_the_type_check(monkeypatch):
+    real_fdopen = os.fdopen
+    monkeypatch.setattr(house_rules.os, "fdopen", lambda fd, mode: _NoRead(real_fdopen(fd, mode)))
+
+
+def test_a_folder_under_the_file_name_is_refused_as_unreadable(home, monkeypatch):
+    # Mode 0600 and our owner: the open of a directory fails in os.fdopen (EISDIR), before the
+    # regular-file check. The test pins the reason. The FIFO test is the one S_ISREG alone catches.
+    path = home / house_rules.FILE
+    path.mkdir()
+    os.chmod(path, MODE_OWNER_ONLY)
+    _no_read_before_the_type_check(monkeypatch)
+    try:
+        loaded = house_rules.load(home)
+    finally:
+        os.chmod(path, 0o700)
+    assert loaded == house_rules.HouseRules("absent", "unreadable", "", "absent")
+
+
+def test_a_fifo_under_the_file_name_is_refused_as_unreadable(home, monkeypatch):
+    os.mkfifo(home / house_rules.FILE, MODE_OWNER_ONLY)
+    _no_read_before_the_type_check(monkeypatch)
     loaded = house_rules.load(home)
-    assert (loaded.state, loaded.reason) == ("absent", "unreadable")
+    assert loaded == house_rules.HouseRules("absent", "unreadable", "", "absent")
+
+
+def test_a_hard_link_is_refused_as_link(home, tmp_path):
+    path = _write(home, _lines_file(["- Linked under a second name."]))
+    os.link(path, tmp_path / "second-name.txt")
+    before = house_rules.REFUSALS["link"]
+    assert house_rules.load(home) == house_rules.HouseRules("absent", "link", "", "absent")
+    assert house_rules.REFUSALS["link"] == before + 1
 
 
 def test_a_file_of_another_owner_is_refused_as_owner(home, monkeypatch):
@@ -173,6 +223,11 @@ def test_31_lines_is_refused_and_30_lines_loads(home):
     _refused(home, "lines", _lines_file(["- rule"] * 31))
 
 
+def test_a_header_with_no_rule_is_refused_as_lines(home):
+    _refused(home, "lines", HEADER.encode("ascii"))
+    _refused(home, "lines", HEADER.rstrip("\n").encode("ascii"))
+
+
 def test_a_blank_or_unmarked_line_is_refused_as_lines(home):
     _refused(home, "lines", _lines_file(["- rule", ""]))
     _refused(home, "lines", _lines_file(["rule without a dash"]))
@@ -185,6 +240,13 @@ def test_a_120_character_line_loads_and_121_is_refused_as_line_len(home):
     _refused(home, "line_len", _lines_file(["- " + LINE[:119]]))
 
 
+def test_a_long_unbroken_word_is_refused_as_masked(home):
+    """Masking changes a run of 100 or more token characters, so the file is refused."""
+    _write(home, _lines_file(["- " + "a" * 99]))
+    assert house_rules.load(home).state == "present"
+    _refused(home, "masked", _lines_file(["- " + "a" * 100]))
+
+
 def test_a_masked_secret_shape_is_refused_as_masked(home):
     _refused(home, "masked", _lines_file(["- api_key: fakevalue12345"]))
 
@@ -192,6 +254,29 @@ def test_a_masked_secret_shape_is_refused_as_masked(home):
 def test_no_partial_load_when_a_later_line_is_bad(home):
     """The good first line is not kept: the whole file is refused."""
     _refused(home, "lines", _lines_file(["- good rule", "bad line"]))
+
+
+class _YieldingCounter(Counter):
+    """A counter whose read gives up the GIL, so a missing lock would lose updates in the test."""
+
+    def __getitem__(self, key):
+        value = dict.get(self, key, 0)
+        time.sleep(0)  # the other threads run between the read and the write
+        return value
+
+
+def test_the_refusal_count_is_exact_across_threads(monkeypatch):
+    """8 threads x 500 refusals add up exactly, with the lock (a plain += loses updates here)."""
+    monkeypatch.setattr(house_rules, "REFUSALS", _YieldingCounter())
+    threads = [
+        threading.Thread(target=lambda: [house_rules._refuse("size") for _ in range(500)])
+        for _ in range(8)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert house_rules.snapshot()["size"] == 8 * 500
 
 
 def test_a_refusal_writes_no_file_text_to_the_log(home, caplog):

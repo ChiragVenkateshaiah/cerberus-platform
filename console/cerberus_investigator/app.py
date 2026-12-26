@@ -557,18 +557,20 @@ class Investigator:
             state.adapters[model] = adapter
         return adapter
 
-    def _house_send(self, model: str, records: list[dict]) -> bool:
-        """Whether this turn sends the house rules file to the model (ADR 0046 D6).
+    def _house_send(self, model: str, records: list[dict]) -> str | None:
+        """The house rules hash this turn is approved with, or None: not sent (ADR 0046 D6).
 
         The fake model gets it. A live model gets it only with a passing row for its exact hash.
+        The loop checks this hash again at each model call, against the same records it sends.
         """
         record = loop.house_record(records)
         if record is None or record.get("sha256") == house_rules.ABSENT:
-            return False
+            return None
+        sha = record.get("sha256")
         if model == self.adapter.id:
-            return True
+            return sha
         factory = self.live_models.get(model)
-        return factory is not None and factory.house_rows_pass(record.get("sha256"))
+        return sha if factory is not None and factory.house_rows_pass(sha) else None
 
     def _purge(self) -> None:
         """Delete expired files and forget their event buffers. Call with the lock held."""
@@ -700,7 +702,7 @@ class Investigator:
         state.events.append({**event, "seq": seq, "turn": turn})
 
     def _work(
-        self, session_id: str, state: _Session, turn: int, serial: bool, adapter, house_send=False
+        self, session_id: str, state: _Session, turn: int, serial: bool, adapter, house_send=None
     ) -> None:
         def emit(event: dict):
             with self._lock:
@@ -990,14 +992,14 @@ class Investigator:
         await _send_json(send, 200, view)
 
 
-def _house_label(records: list[dict], send: bool) -> str | None:
+def _house_label(records: list[dict], send: str | None) -> str | None:
     """The house rules label of a turn, for the clients (ADR 0046 D6). None: no file in session."""
     record = loop.house_record(records)
     if record is None:
         return None
     if record.get("sha256") == house_rules.ABSENT:
         return "absent"
-    return "present, sent" if send else "present, not sent (no eval row)"
+    return "present, sent" if send is not None else "present, not sent (no eval row)"
 
 
 def build(
