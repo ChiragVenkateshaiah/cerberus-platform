@@ -6,6 +6,8 @@ Date: 2026-12-19
 
 Accepted (2026-12-23), design stage. The owner answer, 2026-12-23: "Accept ADR 0043 and build 21.20g first" (given to a prompt and relayed by the main session). The acceptance covers the record as written; the Decision text is unchanged. Runtime claims are unverified. The scope switch (D3) is not built, and no gated function is built. No real model call exists.
 
+21.20m: see [ADR 0046](0046-console-house-rules-file.md) (Proposed). If accepted, it amends D6 for 21.20m only.
+
 Built under this ADR before acceptance (merged on `origin/main`, PR numbers from the parity plan and `git log`):
 
 - 21.20a #385, 21.20b #387, 21.20c #393, 21.20d #392, 21.20e #398.
