@@ -11,6 +11,7 @@ import {
   type HistoryPage,
   type ModelList,
   type PolicyView,
+  type RulesView,
   type RunView,
   type SessionCreated,
   type SessionList,
@@ -21,6 +22,7 @@ import { ApiError, ConfigError, ERROR_CODES, type ErrorCode, InputError, Network
 import { decodeFrame } from "./events";
 import { LIVE_NEEDS_CONFIRM_TEXT, liveReadPolicy } from "./live-policy";
 import { MARK_INVALID_TEXT } from "./mark-text";
+import { clean } from "./sanitize";
 import { SseParser } from "./sse";
 import { violation } from "./validate";
 
@@ -43,6 +45,8 @@ const SEQ = /^[0-9]{1,9}$/;
 const LOOPBACK_HOST = "127.0.0.1";
 /** A JSON reply is small. A longer body is dropped, not held in memory. */
 export const MAX_REPLY_BYTES = 1024 * 1024;
+/** ADR 0046 D7: the house rules text of a reply holds at most 4096 bytes before it is cleaned. */
+export const MAX_RULES_TEXT_BYTES = 4096;
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
@@ -86,6 +90,8 @@ export interface Api {
   getFindings(signal?: AbortSignal): Promise<FindingsList>;
   /** The read-only tool policy (card 21.20s): the tools, the gated functions and the limits. Fixed text; no call changes it. */
   getPolicy(signal?: AbortSignal): Promise<PolicyView>;
+  /** The house rules file as read now, and the hash and label of the session asked about (ADR 0046 D7). Read only. The text is cleaned. Without --house-rules the server answers not_found. */
+  getRules(sessionId?: string, signal?: AbortSignal): Promise<RulesView>;
   /** One page of a stored session. Its text is masked by the server. */
   getHistory(sessionId: string, options?: HistoryOptions): Promise<HistoryPage>;
   /** Stop the running turn `turn`. The turn then ends on the stream with turn_failed (cancelled). Another turn is refused (409). */
@@ -296,6 +302,26 @@ export function createApi(options: ClientOptions): Api {
 
     async getPolicy(signal) {
       return json<PolicyView>({ method: "GET", route: "getPolicy" }, 200, "PolicyView", signal);
+    },
+
+    async getRules(sessionId, signal) {
+      // The session id is checked before any request. Without one, the query is left out.
+      const query = sessionId === undefined ? "" : `?session=${checkSession(sessionId)}`;
+      const res = await send({ method: "GET", route: "getRules", query }, "application/json", signal);
+      const body = await readJson(res, signal);
+      if (res.status !== 200) {
+        if (!res.ok) throw apiError(res.status, body);
+        throw new ProtocolError("getRules");
+      }
+      if (typeof body !== "object" || body === null || typeof (body as { text?: unknown }).text !== "string") {
+        throw new ProtocolError("getRules");
+      }
+      // The text is not checked by the generated pattern: a hostile control character is cleaned, not refused.
+      // The other keys are checked with the text left empty (closed keys, enums, the sha256 shape).
+      if (violation(SCHEMAS.RulesView, { ...body, text: "" }) !== null) throw new ProtocolError("getRules");
+      // clean never makes a text longer in bytes, so the raw size is the size of the cleaned text.
+      if (new TextEncoder().encode(body.text).byteLength > MAX_RULES_TEXT_BYTES) throw new ProtocolError("getRules");
+      return { ...(body as RulesView), text: clean(body.text) };
     },
 
     async getHistory(sessionId, options = {}) {
