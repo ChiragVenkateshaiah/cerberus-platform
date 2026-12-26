@@ -3956,6 +3956,15 @@
       "legacy": false
     },
     {
+      "number": "0047",
+      "file": "0047-console-long-drafts-editor-deferred.md",
+      "title": "Console: long drafts in the terminal client (external editor deferred; /draft and the multi-line composer)",
+      "status": "Accepted",
+      "accepted": "2026-12-26",
+      "plan": "docs/plans/2026-12-26-console-external-editor.md",
+      "legacy": false
+    },
+    {
       "number": "0048",
       "file": "0048-console-eval-window-caps.md",
       "title": "Console: eval-window spend caps for the first live eval",

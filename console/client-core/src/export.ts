@@ -14,6 +14,17 @@ export const EXPORT_MAX_BYTES = 128 * 1024;
  * so a file this module writes is always read back. import.test.ts checks that the two are equal.
  */
 export const EXPORT_MAX_LINES = 3000;
+/**
+ * The most items one export may hold. It equals IMPORT_MAX_ITEMS in import.ts (import.test.ts checks that the two are equal).
+ * An item is one line of the body, so an assistant item with tool calls holds more than one.
+ */
+export const EXPORT_MAX_ITEMS = 500;
+/** The most characters of one line of a field, before its prefix. The importer refuses a line over 8 KiB (IMPORT_MAX_LINE). */
+export const EXPORT_FIELD_LINE = 8000;
+/** The longest model name in the header, in characters. It equals MAX_MODEL in import.ts (import.test.ts checks it). */
+export const EXPORT_MODEL_MAX = 80;
+/** The longest tool name in the file, in characters. */
+export const EXPORT_NAME_MAX = 64;
 /** Pages of history one export reads: 10 pages of 50 items. An endless history stops here. */
 export const EXPORT_MAX_PAGES = 10;
 /** The page size the export reads (the server allows 1 to 50). */
@@ -56,12 +67,31 @@ export function maskExport(text: string): string {
   return text.replace(ARN, "[ARN]").replace(LONG_DIGITS, "[ACCOUNT_ID]");
 }
 
+/** A line over EXPORT_FIELD_LINE characters is cut and marked "[cut]". Cleaned text is ASCII, so characters are bytes. */
+function fitLine(line: string): string {
+  return line.length > EXPORT_FIELD_LINE ? `${line.slice(0, EXPORT_FIELD_LINE)} [cut]` : line;
+}
+
+/** One value as one line: cleaned, masked, each line break becomes a space, and a long line is cut. */
+function single(value: string): string {
+  return fitLine(maskExport(clean(value)).split("\n").join(" "));
+}
+
 /**
- * One field as text for the file: cleaned, masked, and with each continuation line indented by two spaces,
- * so a line break in a message cannot start a new "you:" or "assistant:" line.
+ * One field as text for the file: cleaned, masked, each line cut at EXPORT_FIELD_LINE, and each continuation line
+ * indented by two spaces, so a line break in a message cannot start a new "you:" or "assistant:" line.
  */
 function field(value: string): string {
-  return maskExport(clean(value)).split("\n").join("\n  ");
+  return maskExport(clean(value)).split("\n").map(fitLine).join("\n  ");
+}
+
+/**
+ * A tool name as the file holds it: only letters, digits, dot, underscore and hyphen, at most EXPORT_NAME_MAX
+ * characters. Any other character, a space, a comma or a colon, becomes "_". The importer reads the name up to
+ * the colon, so a name with a colon or a comma would read back as another kind of line.
+ */
+export function toolName(name: string): string {
+  return maskExport(clean(name)).replace(/[^A-Za-z0-9._-]/g, "_").slice(0, EXPORT_NAME_MAX) || "_";
 }
 
 /** The lines of one history item. Model calls and finished turns are not exported. */
@@ -71,13 +101,13 @@ export function exportLines(item: HistoryItem): string[] {
       return [`you: ${field(item.text)}`];
     case "assistant": {
       const lines = [`assistant: ${field(item.text)}`];
-      for (const call of item.tool_calls) lines.push(`tool call: ${field(call.name)}`);
+      for (const call of item.tool_calls) lines.push(`tool call: ${toolName(call.name)}`);
       return lines;
     }
     case "tool_result":
-      return [`tool ${field(item.name)}: ${item.ok ? "ok" : "failed"}, ${[...item.text].length} chars`];
+      return [`tool ${toolName(item.name)}: ${item.ok ? "ok" : "failed"}, ${[...item.text].length} chars`];
     case "turn_failed":
-      return [`turn ${item.turn} failed: ${field(item.reason)}`];
+      return [`turn ${item.turn} failed: ${single(item.reason)}`];
     case "model_call":
     case "turn_done":
       return [];
@@ -107,7 +137,7 @@ export function exportText(meta: ExportMeta, items: readonly HistoryItem[], tota
   const header = [
     EXPORT_TITLE,
     `Date (UTC): ${meta.now.toISOString().slice(0, 19)}Z`,
-    `Model: ${maskExport(clean(meta.model))}`,
+    `Model: ${single(meta.model).slice(0, EXPORT_MODEL_MAX)}`,
     `Session: ${meta.sessionId.slice(0, 8)}`,
     `Turns: ${meta.turns}`,
     "",
@@ -117,21 +147,29 @@ export function exportText(meta: ExportMeta, items: readonly HistoryItem[], tota
   let bytes = encoder.encode(text).byteLength;
   // The header is six lines. One more line is kept for the end line or the cut footer.
   let lines = header.length;
+  // The body items the file holds. The importer counts one item per body line, so this is the line count of the items.
+  let bodyItems = 0;
   let shown = 0;
   for (const item of items) {
     // One item is added whole, or not at all: a cut never leaves half a message in the file.
-    const block = exportLines(item).map((line) => `${line}\n`).join("");
+    const itemLines = exportLines(item);
+    const block = itemLines.map((line) => `${line}\n`).join("");
     const size = encoder.encode(block).byteLength;
     const blockLines = block.split("\n").length - 1;
     const footer = encoder.encode(cutFooter(total - shown, "size limit")).byteLength;
-    // "size limit" in the footer covers both the byte limit and the line limit (EXPORT_MAX_LINES).
-    // The wording is kept as it is, so the importer still accepts the footer.
-    if (bytes + size + footer > EXPORT_MAX_BYTES || lines + blockLines + 1 > EXPORT_MAX_LINES) {
+    // "size limit" in the footer covers the byte limit, the line limit (EXPORT_MAX_LINES) and the item limit
+    // (EXPORT_MAX_ITEMS). The wording is kept as it is, so the importer still accepts the footer.
+    if (
+      bytes + size + footer > EXPORT_MAX_BYTES ||
+      lines + blockLines + 1 > EXPORT_MAX_LINES ||
+      bodyItems + itemLines.length > EXPORT_MAX_ITEMS
+    ) {
       return { text: `${text}${cutFooter(total - shown, "size limit")}`, total, shown };
     }
     text += block;
     bytes += size;
     lines += blockLines;
+    bodyItems += itemLines.length;
     shown += 1;
   }
   // The page cap (EXPORT_MAX_PAGES) can leave items the server has: then the footer says so, never "end of export".

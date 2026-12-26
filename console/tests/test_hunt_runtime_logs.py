@@ -26,10 +26,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # ruff: noqa: E402
 from hunt_runtime_common import (  # noqa: F401  (the fixtures are autouse or used by name)
     CONVERSE_ARGS,
-    KEY_ID as CANARY_A,
-    SECRET as CANARY_B,
-    SECRETS as CANARIES,
-    TOKEN as CANARY_C,
     FakeRole,
     all_logs,
     clean_aws_environment,
@@ -38,6 +34,10 @@ from hunt_runtime_common import (  # noqa: F401  (the fixtures are autouse or us
     no_network,
     runtime,
 )
+from hunt_runtime_common import KEY_ID as CANARY_A
+from hunt_runtime_common import SECRET as CANARY_B
+from hunt_runtime_common import SECRETS as CANARIES
+from hunt_runtime_common import TOKEN as CANARY_C
 
 N = int(os.environ.get("HUNT_FUZZ_REDACT", "10000"))
 B64 = string.ascii_letters + string.digits + "+/"
