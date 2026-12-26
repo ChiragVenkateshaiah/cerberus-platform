@@ -3950,8 +3950,8 @@
       "number": "0046",
       "file": "0046-console-house-rules-file.md",
       "title": "Console: an owner house rules file, guidance only, bound by hash",
-      "status": "Proposed",
-      "accepted": null,
+      "status": "Accepted",
+      "accepted": "2026-12-26",
       "plan": "docs/plans/2026-12-26-console-house-rules.md",
       "legacy": false
     }

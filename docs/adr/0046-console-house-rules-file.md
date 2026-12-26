@@ -4,13 +4,13 @@ Date: 2026-12-26
 
 ## Status
 
-Proposed (2026-12-26), design stage. Nothing is built.
+Accepted (2026-12-26), design stage. The owner answered "Accept ADR 0046" on 2026-12-26 after a Sonnet review of this record (APPROVE) and answered its six questions with the recommended options. The server slice (#492) and the route (#493) are already merged on the fake model, off by default; the terminal and web views, and every real send, are not built.
 
 This ADR amends [ADR 0039](0039-console-investigator.md) Decisions 4 and 7 by name, for the house rules file only.
 
 This ADR amends [ADR 0043](0043-console-feature-scope-clean-room.md) D6 by name, for 21.20m only: it may be built on the fake model; any real send waits for the gates and a PRESENT row.
 
-The owner answered six questions on 2026-12-26 (see Context and the plan). The owner has not yet accepted this record. The owner decides acceptance.
+The owner answered six questions on 2026-12-26 (see Context and the plan). The owner accepted this record on 2026-12-26.
 
 The plan is [the house rules plan](../plans/2026-12-26-console-house-rules.md). Marks: (V) read in a file on 2026-12-26; (U) not checked.
 
@@ -211,14 +211,14 @@ Remove the `--house-rules` flag, the route, the views, the palette entry and the
 
 ## Acceptance evidence
 
-Status: **Proposed** (2026-12-26), design stage. Nothing is built. The owner decides acceptance.
+Status: **Accepted** (2026-12-26), design stage. Server slice (#492) and route (#493) built on the fake model, off by default; views not built.
 
 | Claim | Evidence | State on 2026-12-26 |
 |---|---|---|
 | Owner answers Q1 to Q6 | the plan, section 8 | done 2026-12-26 |
 | Plan saved for this record | the plan file in `docs/plans/`, from the plan commit on branch `adr-plans-0046-0047` | done 2026-12-26 |
-| Owner acceptance of this record | owner word; the owner decides | pending |
-| Sonnet review of this record | review of the record | pending |
+| Owner acceptance of this record | owner word "Accept ADR 0046" | done 2026-12-26 |
+| Sonnet review of this record | review of the record (APPROVE) | done 2026-12-26 |
 | ADR 0039 Status line (D4 and D7, house rules file only) | `docs/adr/0039-console-investigator.md` | done 2026-12-26 (this PR) |
 | ADR 0043 Status line (21.20m, D6 amended for 21.20m only) | `docs/adr/0043-console-feature-scope-clean-room.md` | done 2026-12-26 (this PR) |
 | Status row | `docs/adr-status.md` | done 2026-12-26 (this PR) |
@@ -235,4 +235,4 @@ Status: **Proposed** (2026-12-26), design stage. Nothing is built. The owner dec
 | `make verify` | run in this docs PR; run in each build slice | pending for the build |
 | Hours | D9 | estimate (U) |
 
-Nothing is built yet. The design is proposed. The owner decides whether it is accepted. The build starts with slice S1, on the fake model, after acceptance.
+The server slice and the route are built on the fake model, off by default. The terminal and web views are not built. The owner accepted the design on 2026-12-26.

@@ -1,6 +1,6 @@
 # Plan: console house rules file (21.20m), ADR 0046
 
-Date: 2026-12-26. Status: plan for ADR 0046 (Proposed). Nothing is built. Planned by Opus (read only), saved by the main
+Date: 2026-12-26. Status: plan for ADR 0046 (Accepted 2026-12-26). Server slice and route merged (#492, #493); terminal and web views not built. Planned by Opus (read only), saved by the main
 session. Marks: (V) read in a file on 2026-12-26; (U) not checked.
 
 ## 1. Question
