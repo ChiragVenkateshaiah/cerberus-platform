@@ -13,6 +13,7 @@ id is stored, returned or logged. A failed call keeps its reserve booked (the co
 There is no retry inside a turn: a retry is a second bill.
 """
 
+import functools
 import logging
 import re
 import time
@@ -20,6 +21,7 @@ from pathlib import Path
 
 from cerberus_core.errors import GateRefused
 from cerberus_core.gate import GatedAdapter, gate
+from cerberus_core.ledger import CONSOLE_CAPS
 
 from cerberus_investigator import context, live_guard, model_catalog
 from cerberus_investigator.adapter import FakeAdapter, ModelTurn, ToolCall
@@ -326,11 +328,26 @@ class BedrockAdapter:
 class BedrockAdapterFactory:
     """Builds the gated adapter of one offered model for one session (the cap needs the session)."""
 
-    def __init__(self, route: dict, runtime_for, *, ai_home, clock=time.time, direct=False):
+    def __init__(
+        self,
+        route: dict,
+        runtime_for,
+        *,
+        ai_home,
+        clock=time.time,
+        direct=False,
+        house_row_ok=None,
+        caps=CONSOLE_CAPS,
+    ):
         self._route = route
         self._runtime_for = runtime_for
         self._ai_home = ai_home
         self._clock = clock
+        # The spend caps of this model. The server keeps the console set (ADR 0035 D3). Only the
+        # eval CLI passes the eval set, from console/eval_inv.
+        self._caps = caps
+        # Whether a passing eval row exists for a house rules hash (ADR 0046 D6). None: no row.
+        self._house_row_ok = house_row_ok
         # `direct` is the eval route (eval_routes): no eval row, so the core gate() is not asked.
         # The price check and the core GatedAdapter (the spend checks) still run.
         self._direct = direct
@@ -343,6 +360,10 @@ class BedrockAdapterFactory:
     def route(self) -> dict:
         """The route of this model (the eval plug-in reads its committed profile id and prices)."""
         return self._route
+
+    def house_rows_pass(self, house_sha: str) -> bool:
+        """True when this model may get the house rules file of `house_sha` (ADR 0046 D6)."""
+        return self._house_row_ok is not None and self._house_row_ok(house_sha) is True
 
     def check_live(self) -> None:
         """Refuse a live turn: the AI home, the default kill switch and the eval lock (ADR 0039 D6).
@@ -361,7 +382,9 @@ class BedrockAdapterFactory:
         if self._direct:
             if not model_catalog.priced(self._route):
                 raise GateRefused("the price of this adapter is unset")
-            wrapped = GatedAdapter(inner, self._route, ai_home=self._ai_home, clock=self._clock)
+            wrapped = GatedAdapter(
+                inner, self._route, ai_home=self._ai_home, clock=self._clock, caps=self._caps
+            )
         else:
             wrapped = gate(
                 inner,
@@ -369,6 +392,7 @@ class BedrockAdapterFactory:
                 fake_type=FakeAdapter,
                 ai_home=self._ai_home,
                 clock=self._clock,
+                caps=self._caps,
             )
         inner._gated = True  # only the factory sets this, and only after the gate wrapped it
         return wrapped
@@ -416,6 +440,8 @@ def offered_factories(
         owner = model_catalog.read_owner_config(Path(ai_home) / model_catalog.OWNER_FILE)
         committed = model_catalog.read_committed(committed_path)
         rows = model_catalog.read_rows(rows_path)
+        corpus = corpus_sha or model_catalog.corpus_sha256()
+        records = model_catalog.RUNS_DIR if records_dir is None else records_dir
         routes = model_catalog.offered_routes(
             committed,
             rows,
@@ -423,8 +449,8 @@ def offered_factories(
             prompt_sha=prompt_sha,
             rules_sha=rules_sha,
             rows_path=rows_path,
-            corpus_sha=corpus_sha or model_catalog.corpus_sha256(),
-            records_dir=model_catalog.RUNS_DIR if records_dir is None else records_dir,
+            corpus_sha=corpus,
+            records_dir=records,
         )
     except (model_catalog.ConfigRefused, OSError) as exc:
         log.warning("live models not offered: %s", exc)
@@ -440,15 +466,40 @@ def offered_factories(
             )
         except GateRefused:
             continue
-        offered[key] = BedrockAdapterFactory(route, runtime_for, ai_home=ai_home)
+        offered[key] = BedrockAdapterFactory(
+            route,
+            runtime_for,
+            ai_home=ai_home,
+            house_row_ok=functools.partial(
+                _house_row_ok, rows, key, route, prompt_sha, rules_sha, corpus, records
+            ),
+        )
     return offered
 
 
-def eval_routes(runtime_for, *, ai_home, committed_path, rows_path, clock=None) -> dict:
+def _house_row_ok(rows, key, route, prompt_sha, rules_sha, corpus, records, house_sha) -> bool:
+    """The house rules check of one offered model (ADR 0046 D6): a passing row for this hash."""
+    return model_catalog.house_row_passes(
+        rows,
+        key,
+        house_sha,
+        prompt_sha=prompt_sha,
+        rules_sha=rules_sha,
+        profile_id=route["profile_id"],
+        corpus_sha=corpus,
+        records_dir=records,
+    )
+
+
+def eval_routes(
+    runtime_for, *, ai_home, committed_path, rows_path, clock=None, caps=CONSOLE_CAPS
+) -> dict:
     """The gated routes of `eval_inv --live` (ADR 0039 D7). No eval row is needed for these.
 
     They need the money OK, the AI home guard, a committed profile id and prices, and an owner
     entry. Empty when any check refuses. The eval lock is taken by the caller, not checked here.
+    `caps` is the spend cap set of these routes. The eval CLI passes the eval set; the default is
+    the console set.
     """
     if runtime_for is None or not _money_ok(clock):
         return {}
@@ -461,6 +512,6 @@ def eval_routes(runtime_for, *, ai_home, committed_path, rows_path, clock=None) 
         log.warning("eval routes not offered: %s", getattr(exc, "reason", exc))
         return {}
     return {
-        key: BedrockAdapterFactory(route, runtime_for, ai_home=ai_home, direct=True)
+        key: BedrockAdapterFactory(route, runtime_for, ai_home=ai_home, direct=True, caps=caps)
         for key, route in routes.items()
     }

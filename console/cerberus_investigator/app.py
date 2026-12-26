@@ -26,7 +26,19 @@ from cerberus_app import live as live_mode
 from cerberus_console import api as console_api
 from cerberus_console import config, sanitize
 from cerberus_console.sources import Sources
-from cerberus_investigator import context, decisions, findings, loop, policy, refs, schema
+from cerberus_investigator import (
+    bedrock_adapter,
+    context,
+    decisions,
+    findings,
+    house_rules,
+    loop,
+    model_catalog,
+    policy,
+    refs,
+    schema,
+)
+from cerberus_investigator import prompt as model_prompt
 from cerberus_investigator import scope as investigator_scope
 from cerberus_investigator import store as session_files
 from cerberus_investigator.adapter import FakeAdapter
@@ -73,6 +85,7 @@ _ROUTES = (
     (re.compile(r"/api/inv/findings"), "GET", "_findings"),
     (re.compile(r"/api/inv/decisions"), "POST", "_decide"),
     (re.compile(r"/api/inv/policy"), "GET", "_policy"),
+    (re.compile(r"/api/inv/rules"), "GET", "_rules"),
 )
 
 _TEXT = "That request is not allowed."
@@ -119,6 +132,8 @@ class _Session:
         self.streaming = False
         self.turn = 0
         self.cancel = threading.Event()  # set by POST .../cancel; cleared when a turn starts
+        # The house rules label of the session (ADR 0046 D6), or None when the session has no file.
+        self.house_label = None
 
 
 def _ints(scope, spec: dict[str, tuple[int, int, int]]) -> dict[str, int]:
@@ -403,6 +418,7 @@ class Investigator:
         clock=time.monotonic,
         wall=lambda: datetime.now(UTC),
         live_models=None,
+        house_rules_dir: Path | None = None,
     ):
         if len(token) < 32:
             raise ValueError("token too short")
@@ -425,6 +441,8 @@ class Investigator:
         # The state folder of the decision marks, or None when they are off (ADR 0045 D1).
         self.decisions_dir = decisions_dir
         self.scope = investigator_scope.parse(scope)
+        # The folder of the house rules file, or None when the flag is off (ADR 0046 D2, D11).
+        self.house_rules_dir = house_rules_dir
         self._clock = clock  # the rate cap of marks (injected in tests)
         self._wall = wall  # the time of a mark line, UTC (injected in tests)
         self._decision_lock = threading.Lock()  # one mark written at a time; a second is 409
@@ -459,6 +477,8 @@ class Investigator:
                 if match is None:
                     continue
                 if name == "_decide" and self.decisions_dir is None:  # off: no such route
+                    continue
+                if name == "_rules" and self.house_rules_dir is None:  # off: no such route
                     continue
                 if scope["method"] == method:
                     await getattr(self, name)(scope, receive, tracked, *match.groups())
@@ -543,6 +563,21 @@ class Investigator:
             state.adapters[model] = adapter
         return adapter
 
+    def _house_send(self, model: str, records: list[dict]) -> str | None:
+        """The house rules hash this turn is approved with, or None: not sent (ADR 0046 D6).
+
+        The fake model gets it. A live model gets it only with a passing row for its exact hash.
+        The loop checks this hash again at each model call, against the same records it sends.
+        """
+        record = loop.house_record(records)
+        if record is None or record.get("sha256") == house_rules.ABSENT:
+            return None
+        sha = record.get("sha256")
+        if model == self.adapter.id:
+            return sha
+        factory = self.live_models.get(model)
+        return sha if factory is not None and factory.house_rows_pass(sha) else None
+
     def _purge(self) -> None:
         """Delete expired files and forget their event buffers. Call with the lock held."""
         busy = {sid for sid, s in self._sessions.items() if s.busy}
@@ -575,8 +610,12 @@ class Investigator:
         model = self._model(body.model)
         with self._lock:
             self._purge()
+            house = None
+            if self.house_rules_dir is not None:  # read now; an edit applies to new sessions only
+                loaded = house_rules.load(self.house_rules_dir)
+                house = (loaded.sha256, loaded.text)
             try:
-                session_id = self.store.create(model, PROMPT_SHA256)
+                session_id = self.store.create(model, PROMPT_SHA256, house=house)
             except SessionLimit:
                 raise Refuse("session_limit") from None
         await _send_json(send, 201, {"ok": True, "session_id": session_id, "model": model})
@@ -619,6 +658,8 @@ class Investigator:
             if max(loop.model_calls(records), loop.turns(records)) >= loop.MAX_MODEL_CALLS:
                 raise Refuse("session_ended")
             adapter = self._adapter_for(model, state, session_id)
+            house_send = self._house_send(model, records)
+            state.house_label = _house_label(records, house_send)
             # S4: a serial adapter (a real model) runs one turn at a time on the server. A missing
             # flag counts as serial, so an unknown adapter fails closed.
             serial = getattr(adapter, "serial", True) is True
@@ -641,7 +682,7 @@ class Investigator:
             self._emit(state, turn, {"type": "turn_started", "model": model})
         worker = threading.Thread(
             target=self._work,
-            args=(session_id, state, turn, serial, adapter),
+            args=(session_id, state, turn, serial, adapter, house_send),
             name="inv-turn",
             daemon=True,
         )
@@ -666,7 +707,9 @@ class Investigator:
         seq = turn * 100 + len(state.events) + 1
         state.events.append({**event, "seq": seq, "turn": turn})
 
-    def _work(self, session_id: str, state: _Session, turn: int, serial: bool, adapter) -> None:
+    def _work(
+        self, session_id: str, state: _Session, turn: int, serial: bool, adapter, house_send=None
+    ) -> None:
         def emit(event: dict):
             with self._lock:
                 self._emit(state, turn, event)
@@ -680,6 +723,7 @@ class Investigator:
                 emit,
                 self.registry_factory,
                 cancelled=state.cancel.is_set,
+                house_send=house_send,
             )
             with self._lock:  # free the session in the same step as the last event
                 state.busy = False
@@ -850,6 +894,34 @@ class Investigator:
         )
         await _send_json(send, 200, {"ok": True, **result})
 
+    async def _rules(self, scope, receive, send):
+        """ADR 0046 D7: the house rules file as read now, and the session's recorded hash and label.
+
+        Read only; no model call. The file is read at each request, never cached. Fixed texts only.
+        """
+        session_id = _rules_session(scope)
+        loaded = await asyncio.to_thread(house_rules.load, self.house_rules_dir)
+        session: dict = {}
+        if session_id is not None:
+            with self._lock:
+                state, records = self._state(session_id)
+                record = loop.house_record(records)
+                if record is not None:
+                    session["sha256"] = record["sha256"]
+                    label = _rules_label(record, state)
+                    if label is not None:
+                        session["label"] = label
+        body = {
+            "ok": True,
+            "state": loaded.state,
+            "sha256": loaded.sha256,
+            "text": loaded.text,
+            "session": session,
+        }
+        if loaded.reason is not None:
+            body["reason"] = loaded.reason
+        await _send_json(send, 200, body)
+
     async def _decide(self, scope, receive, send):
         """ADR 0045: one owner mark. One line in the decisions log, or none when unchanged."""
         body = await self._body(
@@ -954,21 +1026,75 @@ class Investigator:
         await _send_json(send, 200, view)
 
 
+def _rules_session(scope) -> str | None:
+    """The one optional query name, `session`, with a session id checked as a path id. Any other
+    query is refused (400)."""
+    query = scope.get("query_string", b"").decode("latin-1")
+    if query == "":
+        return None
+    name, sep, value = query.partition("=")
+    if name != "session" or not sep or not SESSION_ID.fullmatch(value):
+        raise Refuse("refused")
+    return value
+
+
+def _rules_label(record: dict, state: _Session) -> str | None:
+    """The label of a session's house rules for the route: `absent` from the record, else the label
+    of the last turn (None before the first turn). Same words as `_house_label`."""
+    if record.get("sha256") == house_rules.ABSENT:
+        return "absent"
+    return state.house_label
+
+
+def _house_label(records: list[dict], send: str | None) -> str | None:
+    """The house rules label of a turn, for the clients (ADR 0046 D6). None: no file in session."""
+    record = loop.house_record(records)
+    if record is None:
+        return None
+    if record.get("sha256") == house_rules.ABSENT:
+        return "absent"
+    return "present, sent" if send is not None else "present, not sent (no eval row)"
+
+
+def live_models_at_start(runtime_for, *, ai_home) -> dict:
+    """The live models offered at start (`--bedrock`), with the prompt and rules hashes read now.
+
+    `runtime_for` comes from the runtime package; this module imports no AWS SDK. A changed prompt
+    or a changed rules file offers no model (bedrock_adapter.offered_factories, ADR 0039 D8).
+    """
+    investigator_dir = Path(model_catalog.__file__).resolve().parent
+    return bedrock_adapter.offered_factories(
+        runtime_for,
+        ai_home=ai_home,
+        committed_path=investigator_dir / model_catalog.COMMITTED_FILE,
+        rows_path=investigator_dir / model_catalog.ROWS_FILE,
+        prompt_sha=model_prompt.PROMPT_SHA256,
+        rules_sha=model_catalog.rules_sha256(),
+    )
+
+
 def build(
     state_dir: Path | None = None,
     *,
     live=None,
     decisions: bool = False,
     scope: str = "cerberus",
+    house_rules: bool = False,
+    live_models=None,
 ) -> Investigator:
     """Start-up: the state lock, private folders, expired sessions deleted, a new token.
 
     The lock comes first (S2): a second server on the same folder raises AlreadyRunning before it
-    purges a session or replaces the token. Fake model only.
+    purges a session or replaces the token. Fake model only, unless `live_models` is given.
 
     `live` is the `Live` reader of --live, or None. It serves only the AWS status view.
     `decisions` turns on the owner decision marks in the same folder (ADR 0045); off by default.
+    `house_rules` reads the house rules file of the same folder at each session create (ADR 0046);
+    it runs in the cerberus scope only, and is off by default.
+    `live_models` is the dict of BedrockAdapterFactory objects of `--bedrock` (None by default).
     """
+    if house_rules and scope != "cerberus":
+        raise ValueError("house rules need the cerberus scope")
     state_dir = state_dir or Path.home() / ".cerberus"
     lock = hold_lock(state_dir)
     store = Store(state_dir)
@@ -979,6 +1105,8 @@ def build(
         live=live,
         decisions_dir=state_dir if decisions else None,
         scope=scope,
+        house_rules_dir=state_dir if house_rules else None,
+        live_models=live_models,
     )
     inv.state_lock = lock
     return inv

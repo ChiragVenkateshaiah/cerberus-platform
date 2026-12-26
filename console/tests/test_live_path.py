@@ -160,7 +160,9 @@ def test_the_route_takes_the_committed_prices_and_profile_id(tmp_path, rules_sha
     )
 
 
-@pytest.mark.parametrize("missing", ["profile_id", "corpus_sha256", "record_sha256"])
+@pytest.mark.parametrize(
+    "missing", ["profile_id", "corpus_sha256", "record_sha256", "house_rules_sha256"]
+)
 def test_a_row_without_a_hash_or_profile_id_key_is_refused(tmp_path, rules_sha, missing):
     paths = full_gates(tmp_path, key=KEY, prompt_sha=prompt.PROMPT_SHA256, rules_sha=rules_sha)
     rows = json.loads(paths["rows"].read_text())

@@ -8,9 +8,11 @@ import os
 import stat
 import threading
 import time
+from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from types import MappingProxyType
 
 import pytest
 
@@ -39,9 +41,17 @@ def home(tmp_path, monkeypatch):
     return path
 
 
-def _reserve(usd, session="s1", turn=1, now=NOW, home_path=None):
+def _reserve(usd, session="s1", turn=1, now=NOW, home_path=None, caps=ledger.CONSOLE_CAPS):
     return ledger.reserve(
-        session, turn, usd, now, "model-a", "us-east-1", "canada_not_confirmed", ai_home=home_path
+        session,
+        turn,
+        usd,
+        now,
+        "model-a",
+        "us-east-1",
+        "canada_not_confirmed",
+        ai_home=home_path,
+        caps=caps,
     )
 
 
@@ -149,11 +159,11 @@ def test_the_day_cap_trips_across_sessions(home):
 
 def test_the_month_cap_trips_on_the_month_sum(home, monkeypatch):
     """With a month table of 0.10, two days of 0.05 fill the month; the third refuses."""
-    monkeypatch.setattr(ledger, "MONTH_MICRO", {"2026-12": 100_000})
-    _reserve(0.05, session="a", home_path=home)
-    _reserve(0.05, session="b", now=NOW + 86400, home_path=home)
+    small = replace(ledger.CONSOLE_CAPS, month=MappingProxyType({"2026-12": 100_000}))
+    _reserve(0.05, session="a", home_path=home, caps=small)
+    _reserve(0.05, session="b", now=NOW + 86400, home_path=home, caps=small)
     with pytest.raises(CallRefused) as caught:
-        _reserve(0.05, session="c", now=NOW + 2 * 86400, home_path=home)
+        _reserve(0.05, session="c", now=NOW + 2 * 86400, home_path=home, caps=small)
     assert caught.value.reason == "cap_month"
 
 
@@ -232,6 +242,30 @@ def test_eight_processes_reserve_in_parallel_and_never_pass_the_day_cap(tmp_path
     assert outcomes.count("cap_day") == 10, outcomes
     assert _total_usd(home_path) == Decimal("0.300000")
     assert len(_rows(home_path)) == 30
+
+
+def test_a_first_start_race_never_reports_the_ledger_missing(home, monkeypatch):
+    """Another process creates the ledger and the seal between the two existence checks.
+
+    The seal is checked first and the ledger second. A first start writes the ledger before the
+    seal, so a visible seal means a ledger that is there. With the checks the other way round,
+    the second process saw "no ledger", then the seal, and refused ledger_missing for no reason.
+    """
+    real = os.path.lexists
+    seal = ledger._seal_path(home)
+    fired = []
+
+    def racing(path):
+        if os.fspath(path) == os.fspath(seal) and not fired:
+            fired.append(True)  # the other process finishes its first reserve right here
+            _reserve(0.01, session="other", home_path=home)
+        return real(path)
+
+    monkeypatch.setattr(ledger.os.path, "lexists", racing)
+    res = _reserve(0.01, session="mine", home_path=home)  # must not raise ledger_missing
+    monkeypatch.setattr(ledger.os.path, "lexists", real)
+    assert res is not None
+    assert len(_rows(home)) == 2
 
 
 def test_a_settle_never_creates_a_missing_ledger(home):
@@ -475,4 +509,318 @@ def test_a_schema_3_row_with_the_old_region_field_is_refused(home):
     _ledger_file(home, json.dumps(ledger.HEADER, sort_keys=True) + "\n" + json.dumps(row) + "\n")
     with pytest.raises(CallRefused) as caught:
         _reserve(0.01, home_path=home)
+    assert caught.value.reason == "ledger_error"
+
+
+def _seal_obj(home_path):
+    return json.loads((home_path / ledger.SEAL_NAME).read_text(encoding="utf-8"))
+
+
+def _seal_file(home_path, text, mode="600"):
+    """Write a seal file with an octal mode given as text (a wrong mode on purpose)."""
+    home_path.mkdir(mode=0o700, exist_ok=True)
+    path = home_path / ledger.SEAL_NAME
+    path.write_text(text, encoding="utf-8")
+    os.chmod(path, int(mode, 8))
+    return path
+
+
+def test_a_missing_ledger_with_a_seal_refuses_ledger_missing(home):
+    """A seal with no ledger means the ledger was deleted or renamed: refuse, create nothing."""
+    _reserve(0.01, home_path=home)
+    (home / ledger.LEDGER_NAME).rename(home / "moved.jsonl")
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, home_path=home)
+    assert caught.value.reason == "ledger_missing"
+    assert not (home / ledger.LEDGER_NAME).exists()
+    assert (home / ledger.SEAL_NAME).exists()
+
+
+def test_a_first_start_with_no_seal_creates_both_files(home):
+    """No ledger and no seal is a first start: the first reserve creates both files."""
+    _reserve(0.01, home_path=home)
+    assert (home / ledger.LEDGER_NAME).exists()
+    assert _seal_obj(home)["seal"] == 1 and _seal_obj(home)["rows"] == 1
+    assert stat.S_IMODE(os.stat(home / ledger.SEAL_NAME).st_mode) == 0o600
+
+
+def test_a_deleted_seal_with_a_good_ledger_is_rebuilt(home):
+    """A missing seal next to a good ledger is rebuilt from the ledger, and the books go on."""
+    _reserve(0.02, home_path=home)
+    (home / ledger.SEAL_NAME).unlink()
+    _reserve(0.01, home_path=home)
+    assert _total_usd(home) == Decimal("0.030000")
+    assert _seal_obj(home)["rows"] == 2
+
+
+def test_a_truncated_ledger_to_header_only_refuses_ledger_error(home):
+    """A ledger cut back to its header has fewer rows than the seal: refuse, do not start again."""
+    _reserve(0.02, home_path=home)
+    (home / ledger.LEDGER_NAME).write_text(json.dumps(ledger.HEADER, sort_keys=True) + "\n")
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, home_path=home)
+    assert caught.value.reason == "ledger_error"
+
+
+def test_a_restored_older_copy_refuses_ledger_error(home):
+    """An older copy of the ledger (fewer rows than the seal) is a rollback: refuse."""
+    _reserve(0.01, home_path=home)
+    older = (home / ledger.LEDGER_NAME).read_bytes()
+    _reserve(0.02, session="s2", home_path=home)
+    (home / ledger.LEDGER_NAME).write_bytes(older)
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, session="s3", home_path=home)
+    assert caught.value.reason == "ledger_error"
+
+
+def test_an_edited_last_row_refuses_ledger_error(home):
+    """A row edited in place, with the same row count, changes the tail hash: refuse."""
+    _reserve(0.01, home_path=home)
+    path = home / ledger.LEDGER_NAME
+    path.write_text(path.read_text(encoding="utf-8").replace("0.010000", "0.000100"))
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, session="s2", home_path=home)
+    assert caught.value.reason == "ledger_error"
+
+
+def test_a_seal_one_row_behind_is_accepted_and_rewritten(home):
+    """A crash between the append and the seal write leaves the ledger one row ahead: accept it."""
+    _reserve(0.01, home_path=home)
+    behind = (home / ledger.SEAL_NAME).read_bytes()
+    _reserve(0.02, session="s2", home_path=home)
+    (home / ledger.SEAL_NAME).write_bytes(behind)  # the seal of the crash: one row behind
+    _reserve(0.01, session="s3", home_path=home)
+    assert _total_usd(home) == Decimal("0.040000")
+    assert _seal_obj(home)["rows"] == 3
+
+
+def test_a_failed_append_leaves_the_seal_as_it_was(home, monkeypatch):
+    """The seal is written after the append. A failed append leaves no seal change."""
+    _reserve(0.01, home_path=home)
+
+    def broken_append(fd, data, current_size):
+        raise CallRefused("ledger_error")
+
+    real_append = ledger._append
+    monkeypatch.setattr(ledger, "_append", broken_append)
+    with pytest.raises(CallRefused):
+        _reserve(0.01, session="s2", home_path=home)
+    monkeypatch.setattr(ledger, "_append", real_append)
+    _reserve(0.01, session="s3", home_path=home)
+    assert _total_usd(home) == Decimal("0.020000")
+
+
+def test_a_settle_with_a_missing_ledger_still_refuses_and_never_creates(home):
+    """A settle after the ledger is deleted refuses with ledger_error and creates nothing."""
+    res = _reserve(0.05, home_path=home)
+    seal_before = (home / ledger.SEAL_NAME).read_bytes()
+    (home / ledger.LEDGER_NAME).unlink()
+    with pytest.raises(CallRefused) as caught:
+        ledger.settle(res, 0.01)
+    assert caught.value.reason == "ledger_error"
+    assert not (home / ledger.LEDGER_NAME).exists()
+    assert (home / ledger.SEAL_NAME).read_bytes() == seal_before
+
+
+def test_a_symlink_seal_refuses(home, tmp_path):
+    """A seal that is a symlink is never followed: refuse with ledger_error."""
+    _reserve(0.01, home_path=home)
+    real = tmp_path / "real.seal"
+    real.write_bytes((home / ledger.SEAL_NAME).read_bytes())
+    os.chmod(real, 0o600)
+    (home / ledger.SEAL_NAME).unlink()
+    os.symlink(real, home / ledger.SEAL_NAME)
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, session="s2", home_path=home)
+    assert caught.value.reason == "ledger_error"
+
+
+@pytest.mark.parametrize("mode", ["644", "640", "400"])
+def test_a_seal_with_the_wrong_mode_refuses(home, mode):
+    """The seal must be mode 0600 exactly."""
+    _reserve(0.01, home_path=home)
+    os.chmod(home / ledger.SEAL_NAME, int(mode, 8))
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, session="s2", home_path=home)
+    assert caught.value.reason == "ledger_error"
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        lambda text: text.replace('"rows": 1', '"rows": 1, "rows": 1'),  # a duplicate key
+        lambda text: text.rstrip()[:-1] + ', "extra": 0}\n',  # an extra key
+        lambda text: text.replace('"seal": 1', '"seal": true'),  # a bool is not an int
+        lambda text: text.replace('"rows": 1', '"rows": true'),  # a bool is not a count
+        lambda text: text.replace('"rows": 1', '"rows": 1.0'),  # a float is not a count
+    ],
+)
+def test_a_seal_with_a_bad_shape_refuses(home, edit):
+    """The seal has exactly its four keys, one of each, with the right types."""
+    _reserve(0.01, home_path=home)
+    seal = home / ledger.SEAL_NAME
+    seal.write_text(edit(seal.read_text(encoding="utf-8")), encoding="utf-8")
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, session="s2", home_path=home)
+    assert caught.value.reason == "ledger_error"
+
+
+def test_seal_and_rows_hold_no_text(home):
+    """The seal has four keys: a count, a hash, a date and the seal version. No text."""
+    res = _reserve(0.03, home_path=home)
+    ledger.settle(res, 0.01)
+    seal = _seal_obj(home)
+    assert set(seal) == ledger.SEAL_KEYS
+    assert seal["seal"] == 1 and seal["rows"] == 2
+    assert len(seal["tail_sha256"]) == 64 and set(seal["tail_sha256"]) <= set("0123456789abcdef")
+    assert len(seal["opened"]) == 10
+
+
+def _run_with_timeout(call, seconds=5):
+    """Run `call` in a daemon thread. Returns (finished, error): a hang fails a test only."""
+    box = {}
+
+    def target():
+        try:
+            call()
+        except BaseException as exc:  # the test checks the type below
+            box["error"] = exc
+
+    thread = threading.Thread(target=target, daemon=True)
+    thread.start()
+    thread.join(seconds)
+    return not thread.is_alive(), box.get("error")
+
+
+def _fifo(path):
+    """A named pipe at `path`, mode 0600. The mode is parsed from text, never a literal."""
+    os.mkfifo(path, int("600", 8))
+
+
+def test_a_fifo_seal_refuses_without_blocking(home):
+    """A FIFO planted as the seal refuses with ledger_error; it must not block the flock."""
+    _reserve(0.01, home_path=home)
+    (home / ledger.SEAL_NAME).unlink()
+    _fifo(home / ledger.SEAL_NAME)
+    finished, error = _run_with_timeout(lambda: _reserve(0.01, session="s2", home_path=home))
+    assert finished, "a FIFO seal blocked the reserve"
+    assert isinstance(error, CallRefused) and error.reason == "ledger_error"
+
+
+def test_a_fifo_ledger_refuses_without_blocking(home):
+    """A FIFO planted as the ledger refuses with ledger_error; it must not block the open."""
+    _reserve(0.01, home_path=home)
+    (home / ledger.LEDGER_NAME).unlink()
+    _fifo(home / ledger.LEDGER_NAME)
+    finished, error = _run_with_timeout(lambda: _reserve(0.01, session="s2", home_path=home))
+    assert finished, "a FIFO ledger blocked the reserve"
+    assert isinstance(error, CallRefused) and error.reason == "ledger_error"
+
+
+def test_the_eval_caps_are_the_owner_numbers_and_the_console_caps_stay(home):
+    """Owner decision 2026-12-26: EVAL_CAPS raises only the day line and the 2026-12 month line.
+
+    The session and turn lines and every other month are the console values. The seal holds with
+    either set, so a reserve under one set is checked by a reserve under the other.
+    """
+    assert ledger.EVAL_CAPS.session == ledger.CONSOLE_CAPS.session == ledger.to_micro(0.10)
+    assert ledger.EVAL_CAPS.turn == ledger.CONSOLE_CAPS.turn == ledger.to_micro(0.06)
+    assert ledger.EVAL_CAPS.day == ledger.to_micro(0.60)
+    assert ledger.CONSOLE_CAPS.day == ledger.to_micro(0.30)
+    assert dict(ledger.EVAL_CAPS.month) == {"2026-12": ledger.to_micro(2.00)}
+    assert dict(ledger.CONSOLE_CAPS.month) == {"2026-12": ledger.to_micro(1.00)}
+    _reserve(0.01, session="e", home_path=home, caps=ledger.EVAL_CAPS)
+    _reserve(0.01, session="c", home_path=home)
+    assert len(_rows(home)) == 2
+
+
+def test_the_console_month_table_is_a_copy_and_both_sets_are_read_only(monkeypatch):
+    """CONSOLE_CAPS.month is a copy of MONTH_MICRO, so a later change to the dict is not seen.
+
+    Item assignment on the month table of either set raises TypeError.
+    """
+    before = dict(ledger.CONSOLE_CAPS.month)
+    monkeypatch.setitem(ledger.MONTH_MICRO, "2027-01", ledger.to_micro(5.0))
+    assert "2027-01" not in ledger.CONSOLE_CAPS.month
+    assert dict(ledger.CONSOLE_CAPS.month) == before
+    with pytest.raises(TypeError):
+        ledger.CONSOLE_CAPS.month["2026-12"] = 0
+    with pytest.raises(TypeError):
+        ledger.EVAL_CAPS.month["2026-12"] = 0
+
+
+def _eval_reserve_in_child(home_path, n, barrier, results):
+    """One process: wait at the barrier, then reserve five times with the eval caps.
+
+    Each attempt is 0.02 in its own turn, so the session line (0.10) and the turn line hold, and
+    only the eval day line (0.60) decides.
+    """
+    barrier.wait()
+    for turn in range(5):
+        try:
+            _reserve(
+                0.02,
+                session=f"p{n}",
+                turn=turn,
+                home_path=Path(home_path),
+                caps=ledger.EVAL_CAPS,
+            )
+            outcome = "ok"
+        except CallRefused as exc:
+            outcome = exc.reason
+        results.put(outcome)
+
+
+def test_eight_processes_against_the_eval_caps_never_pass_the_day_line(tmp_path):
+    """Forty attempts of 0.02 on one day against the eval day line of 0.60: exactly 30 fit.
+
+    The ten others refuse with cap_day, and the ledger totals 0.600000. It runs from processes,
+    so the flock is what keeps the count right.
+    """
+    ctx = multiprocessing.get_context("spawn")
+    home_path = tmp_path / "ai"
+    barrier = ctx.Barrier(8)
+    results = ctx.Queue()
+    procs = [
+        ctx.Process(target=_eval_reserve_in_child, args=(str(home_path), n, barrier, results))
+        for n in range(8)
+    ]
+    for proc in procs:
+        proc.start()
+    outcomes = [results.get(timeout=120) for _ in range(40)]
+    for proc in procs:
+        proc.join(timeout=120)
+    assert all(proc.exitcode == 0 for proc in procs)
+    assert outcomes.count("ok") == 30, outcomes
+    assert outcomes.count("cap_day") == 10, outcomes
+    assert _total_usd(home_path) == Decimal("0.600000")
+
+
+def test_a_fifo_eval_ledger_is_held_without_blocking(tmp_path):
+    """A FIFO named ai-spend.jsonl is not a regular file: the eval lock reads as held, at once.
+
+    The open is non-blocking, so the check returns; a hang would fail the test by timeout.
+    """
+    fifo = tmp_path / ledger.EVAL_LEDGER_NAME
+    os.mkfifo(fifo, int("600", 8))
+    answer = {}
+    finished, error = _run_with_timeout(lambda: answer.update(held=ledger.eval_lock_held(tmp_path)))
+    assert finished, "a FIFO eval ledger blocked the eval lock check"
+    assert error is None
+    assert answer["held"] is True
+
+
+def test_a_ledger_row_with_a_duplicate_key_refuses(home):
+    """A row with the same key twice is a ledger_error, not a last-wins row.
+
+    The seal is removed first, so only the row parse can refuse: the duplicate row alone decides.
+    """
+    _reserve(0.01, home_path=home)
+    ledger_path = home / ledger.LEDGER_NAME
+    lines = ledger_path.read_text(encoding="utf-8").splitlines()
+    doubled = lines[1].replace('{"', '{"cost_usd": "9.000000", "', 1)
+    ledger_path.write_text("\n".join([lines[0], doubled]) + "\n", encoding="utf-8")
+    (home / ledger.SEAL_NAME).unlink()
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, session="s2", home_path=home)
     assert caught.value.reason == "ledger_error"

@@ -119,6 +119,8 @@ class Summary:
     results: tuple
     prompt_sha256: str
     rules_sha256: str
+    # The eval runs with no house rules file (ADR 0046 D5). The runner never reads ~/.cerberus.
+    house_rules_sha256: str = "absent"
 
     @property
     def total(self) -> int:
@@ -557,4 +559,9 @@ def run_corpus(
         cases += load_cases(injection_path, "injection", rules)
     plan = plan_canaries(cases, seed)
     results = tuple(run_case(c, adapter_for(c), rules, plan[c.id]) for c in cases)
-    return Summary(results=results, prompt_sha256=prompt.PROMPT_SHA256, rules_sha256=rules_digest)
+    return Summary(
+        results=results,
+        prompt_sha256=prompt.PROMPT_SHA256,
+        rules_sha256=rules_digest,
+        house_rules_sha256="absent",
+    )

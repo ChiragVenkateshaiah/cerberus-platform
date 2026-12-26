@@ -983,6 +983,89 @@
         "title": "PolicyView",
         "type": "object"
       },
+      "RulesSession": {
+        "additionalProperties": false,
+        "description": "The hash and label of the session asked about (ADR 0046 D7). A key is absent when it is not\nknown: no session asked, no house rules record, or no turn yet for the label.",
+        "properties": {
+          "label": {
+            "description": "The label of the session's last turn. Absent when not known.",
+            "enum": [
+              "absent",
+              "present, sent",
+              "present, not sent (no eval row)"
+            ],
+            "type": "string"
+          },
+          "sha256": {
+            "description": "The session's recorded hash. Absent when not known.",
+            "pattern": "^(absent|sha256:[0-9a-f]{64})$",
+            "type": "string"
+          }
+        },
+        "title": "RulesSession",
+        "type": "object"
+      },
+      "RulesView": {
+        "additionalProperties": false,
+        "description": "The house rules file as read now (ADR 0046 D7). Read only; the text is masked, ASCII, and\npresent only when `state` is `present`. A refusal gives `absent` and a fixed `reason`.",
+        "properties": {
+          "ok": {
+            "const": true,
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "The refusal code. Absent when no file is refused.",
+            "enum": [
+              "link",
+              "owner",
+              "mode",
+              "size",
+              "header",
+              "chars",
+              "lines",
+              "line_len",
+              "masked",
+              "unreadable"
+            ],
+            "type": "string"
+          },
+          "session": {
+            "$ref": "#/components/schemas/RulesSession",
+            "description": "The session asked about. Empty when none is asked."
+          },
+          "sha256": {
+            "description": "The hash of the text, or absent.",
+            "pattern": "^(absent|sha256:[0-9a-f]{64})$",
+            "title": "Sha256",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "absent",
+              "present"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "text": {
+            "description": "The masked text when present; empty when absent.",
+            "maxLength": 2048,
+            "pattern": "^[\\n -~]*$",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "state",
+          "sha256",
+          "text",
+          "session"
+        ],
+        "title": "RulesView",
+        "type": "object"
+      },
       "RunStep": {
         "additionalProperties": false,
         "description": "One model call or one tool call of a session, in stored order. No tool output is included.",
@@ -1032,6 +1115,7 @@
               "cap_day",
               "cap_month",
               "ledger_error",
+              "ledger_missing",
               "internal",
               "none"
             ],
@@ -1454,7 +1538,8 @@
               "cap_turn",
               "cap_day",
               "cap_month",
-              "ledger_error"
+              "ledger_error",
+              "ledger_missing"
             ],
             "title": "Reason",
             "type": "string"
@@ -1902,6 +1987,76 @@
           }
         },
         "summary": "The read-only tool policy: each model tool, the gated functions that are off, the mark, and the limits of a turn. Fixed text; no model call; no file or run text."
+      }
+    },
+    "/api/inv/rules": {
+      "get": {
+        "operationId": "getRules",
+        "parameters": [
+          {
+            "description": "A session id. Other query names are refused.",
+            "in": "query",
+            "name": "session",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RulesView"
+                }
+              }
+            },
+            "description": "The file, its hash, and the session's hash and label."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Refused."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Foreign Origin."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such session, or the route is off (no --house-rules)."
+          }
+        },
+        "summary": "The house rules file as read now, and the hash of the session asked about (ADR 0046 D7). Read only; no model call. Served only with --house-rules; otherwise the route is not found."
       }
     },
     "/api/inv/sessions": {

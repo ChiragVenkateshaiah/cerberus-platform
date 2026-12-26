@@ -27,6 +27,7 @@ __pycache__/
 *.egg-info/
 .venv/
 .venv-app/
+.venv-bedrock-runtime/
 venv/
 .pytest_cache/
 
@@ -110,3 +111,7 @@ console/*/node_modules/
 console/web/dist/
 console/web/test-results/
 console/web/playwright-report/
+
+# Demo video (demo/): the venv and the outputs stay local. The voice model is in ~/.cache/cerberus-demo, never here.
+.venv-demo/
+demo/out/

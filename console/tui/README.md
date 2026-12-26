@@ -84,6 +84,7 @@ Type `/` and press Enter to open the command menu.
 | `/findings` | lists the findings and reviews, read only. Each row shows the status as recorded. Enter opens the detail; Escape closes the detail, then the list. With the server flag `--decisions`, the key `m` opens the owner mark dialog for the shown row (see below) |
 | `/policy` | shows the tool policy, read only: each model tool with its limit and whether it is allowed, the AWS views, the gated functions and the session limits. It takes no argument; extra text is refused. Escape closes it. No row can be approved, edited or marked here |
 | `/import <name>` | opens one export file, read only. The name is a bare file name in `~/.cerberus/exports` (card 21.20r, slice B), for example `cerberus-export-<id>-<stamp>.txt`. Escape closes the panel. Nothing is sent, resumed or copied to the draft |
+| `/draft <name>` | fills an empty draft with the text of `~/.cerberus/drafts/<name>.txt`. It never sends. Terminal only, and not in the command menu. See Long drafts below |
 | `/templates` | lists the prompt templates. Enter puts the chosen `/<name> ` in the draft. See Templates below |
 
 `/sessions`, `/new` and `/delete` do not run during a turn. The client shows a fixed text instead.
@@ -128,6 +129,7 @@ The commands come from the shared registry in `console/client-core/src/commands.
 ## Keys
 
 - Enter sends the draft, or presses the focused button.
+- Alt+Enter adds a line break to the draft at the caret. The draft holds up to 4096 bytes, as one message (`MAX_MESSAGE_BYTES`).
 - Escape cancels a running turn. In a menu or dialog, it closes that menu or dialog.
 - Ctrl+C clears the draft. With an empty draft, it quits. In a menu or dialog, it closes that layer.
 - Up and Down move the marker in a menu. Home and End go to the first and the last row.
@@ -135,6 +137,41 @@ The commands come from the shared registry in `console/client-core/src/commands.
 - Tab moves between the buttons of a dialog.
 
 While a menu or dialog is open, typed text and paste do not reach the draft.
+
+## Multi-line draft
+
+- A paste keeps its line breaks. CRLF and a lone CR become one line break. Other control characters are cleaned as before.
+- The draft shows up to 10 rows. A longer draft shows the rows around the caret, with `...` on a cut side.
+- Up and Down do not move the caret between lines. In the draft they do nothing, as before; they move only the `@` menu and the lists.
+- The title of a session is one line. Each line break in it becomes a space, in the list and in the tabs.
+- The export and import files hold each line break of a message as an indented line, so a message cannot forge a line of the file. A message with about 3000 line breaks is cut from an export, as a whole item.
+- The cut footer says `size limit` for a cut by the line limit too. The word covers both limits. The importer accepts the footer.
+- A terminal that does not support bracketed paste, or a paste that contains its own end marker, can send the draft half-typed. Use a terminal with bracketed paste.
+
+## Long drafts (ADR 0047)
+
+The composer holds up to 4096 bytes. For a longer draft, write the text in a file:
+
+1. Make the folder once: `mkdir -m 700 ~/.cerberus/drafts`.
+2. Write the text in your own editor, in `<name>.txt`.
+3. In the client, type `/draft <name>` (without `.txt`) and press Enter.
+4. Read the draft in the composer. Press Enter to send it. The command never sends.
+
+The rules:
+
+- The name has 1 to 40 characters: a to z, 0 to 9 and dashes. It starts with a letter or a digit. A dot, a slash, upper case, a space or a non-ASCII letter is refused.
+- The client never makes, lists, writes, renames or deletes anything in `~/.cerberus/drafts`.
+- The folder must be a real folder, not a link, owned by you, with no group or other write bit.
+- The file must be a regular file, not a link, a hard link or a pipe, owned by you, with no group or other write bit.
+- The file holds at most 4096 bytes. A larger file is refused, not cut.
+- The file must be UTF-8 text. CRLF becomes LF. Other control characters are cleaned as in a paste.
+- An empty file, or a file with only spaces and line breaks, is refused.
+- The command fills an empty draft only. A draft with text is kept, with the notice `The draft is not empty. Clear it first.`
+- The command runs while a turn runs. It is refused while a dialog or list is open, and a dialog that opens during the read gets no text.
+- The leader key, Ctrl+L then `d`, shows the hint `Type /draft <name>`. It loads nothing.
+- Every refusal shows a fixed notice. A notice shows no path and no file text. On a refusal the typed `/draft <name>` line stays in the draft, so you can edit it.
+
+The name in the command is the file name without `.txt`. A name with `.txt` in it is refused.
 
 ## AWS views
 
