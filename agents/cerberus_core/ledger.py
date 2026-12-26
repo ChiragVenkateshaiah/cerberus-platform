@@ -81,6 +81,7 @@ KINDS = frozenset({"reserve", "settle"})
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 MAX_WHOLE_DIGITS = 12  # the most whole dollars one stored amount may have: _format and _MONEY
+MAX_MICRO_STORED = 10 ** (MAX_WHOLE_DIGITS + 6)  # the same bound in micro-dollars
 _MONEY = re.compile(rf"-?[0-9]{{1,{MAX_WHOLE_DIGITS}}}(?:\.[0-9]{{1,6}})?")
 
 
@@ -131,7 +132,15 @@ def _parse_money(value) -> int:
         micro = int(whole) * MICRO + int((frac + "000000")[:6])
         return -micro if value.startswith("-") else micro
     if isinstance(value, float) and math.isfinite(value):
-        return round(value * MICRO)
+        scaled = value * MICRO
+        # A float too big for MAX_WHOLE_DIGITS refuses here: round() of inf or of a huge value
+        # would raise OverflowError, which is not a refusal.
+        if not abs(scaled) <= MAX_MICRO_STORED:
+            raise _refuse()
+        try:
+            return round(scaled)
+        except (OverflowError, ValueError) as exc:
+            raise _refuse() from exc
     raise _refuse()
 
 
@@ -457,6 +466,36 @@ def _read_all(fd) -> bytes:
     return b"".join(chunks)
 
 
+def _heal_torn_tail(fd, home: Path, data: bytes) -> bytes:
+    """Cut one torn final line, only when the seal proves the complete rows before it.
+
+    A SIGKILL in the middle of an append leaves bytes after the last newline. The seal was not
+    written for them, and their call never got its reserve back, so no money depends on them.
+    The cut is taken only when the complete lines are exactly the sealed rows: the row count and
+    the tail hash match the seal. Any other file comes back unchanged, and _parse then refuses it.
+    Runs under the flock; the caller checks the seal again after this.
+    """
+    if not data or data.endswith(b"\n"):
+        return data
+    cut = data.rfind(b"\n") + 1
+    seal = _read_seal(home)
+    if cut == 0 or seal is None:
+        return data
+    try:
+        lines = data[:cut].decode("utf-8")[:-1].split("\n")
+    except UnicodeDecodeError:
+        return data
+    rows = seal["rows"]
+    if len(lines) - 1 != rows or _line_hash(lines[rows].encode("utf-8")) != seal["tail_sha256"]:
+        return data
+    try:
+        os.ftruncate(fd, cut)
+        os.fsync(fd)
+    except OSError as exc:
+        raise _refuse() from exc
+    return data[:cut]
+
+
 def _parse_row(line: str) -> _Row:
     # The seal parser's hook: a duplicate key refuses (no last-wins).
     obj = json.loads(line, object_pairs_hook=_no_duplicate_keys)
@@ -495,6 +534,11 @@ def _parse(data: bytes) -> list[_Row]:
 
 
 def _append(fd, data: bytes, current_size: int) -> None:
+    """Append one row under the flock. On a failure, cut the file back to its size before.
+
+    The seal is written only after a good append, so a cut file matches the seal again. The cut
+    is best effort: a SIGKILL cannot be handled here (see `_heal_torn_tail`).
+    """
     if current_size + len(data) > MAX_BYTES:
         raise _refuse()
     try:
@@ -505,7 +549,15 @@ def _append(fd, data: bytes, current_size: int) -> None:
             view = view[written:]
         os.fsync(fd)
     except OSError as exc:
+        _cut_back(fd, current_size)
         raise _refuse() from exc
+
+
+def _cut_back(fd, size: int) -> None:
+    """Truncate the file to `size` and fsync it. Best effort: an error here is not raised."""
+    with contextlib.suppress(OSError):
+        os.ftruncate(fd, size)
+        os.fsync(fd)
 
 
 def _row_line(kind, micro, day, session, turn, model, source_region, region_reason) -> bytes:
