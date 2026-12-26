@@ -172,7 +172,9 @@ def test_mutation_remove_file_from_verify_ops_step(tmp_path: Path) -> None:
     ci = root / ".github" / "workflows" / "code-ci.yml"
     ci_text = ci.read_text()
     assert "pytest -q tools/ops orchestration demo" in ci_text
-    ci.write_text(ci_text.replace("pytest -q tools/ops orchestration demo", "pytest -q orchestration demo"))
+    ci.write_text(
+        ci_text.replace("pytest -q tools/ops orchestration demo", "pytest -q orchestration demo")
+    )
     problems = ctw.check(root)
     assert any("tools/ops/test_money_ok.py" in p for p in problems)
 
