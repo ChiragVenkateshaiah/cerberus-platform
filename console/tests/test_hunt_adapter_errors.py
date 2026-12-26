@@ -102,10 +102,16 @@ def _named(name, base=Exception):
 
 class _ClientError(Exception):
     def __init__(self, code, message):
-        super().__init__(f"An error occurred ({code}) when calling the Converse operation: {message}")
+        super().__init__(
+            f"An error occurred ({code}) when calling the Converse operation: {message}"
+        )
         self.response = {
             "Error": {"Code": code, "Message": message},
-            "ResponseMetadata": {"RequestId": CANARIES[3], "HostId": CANARIES[5], "HTTPStatusCode": 400},
+            "ResponseMetadata": {
+                "RequestId": CANARIES[3],
+                "HostId": CANARIES[5],
+                "HTTPStatusCode": 400,
+            },
             "message": message,
         }
         self.operation_name = "Converse"
@@ -239,7 +245,9 @@ def test_a_runtime_error_is_one_fixed_adapter_error_and_the_reserve_stays(
     gated = factory.for_session("s1")
     caught = None
     try:
-        gated.complete(prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="s1", turn=1)
+        gated.complete(
+            prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="s1", turn=1
+        )
     except ba.AdapterError as exc:
         caught = exc
     except Exception as exc:  # a MemoryError etc. that is not Exception-derived is not here
@@ -283,7 +291,9 @@ def test_a_keyboard_interrupt_leaves_the_reserve_booked_and_nothing_settles(tmp_
     factory, runtime, paths = _factory(tmp_path, rules_sha, [KeyboardInterrupt()])
     gated = factory.for_session("k")
     with pytest.raises(KeyboardInterrupt):
-        gated.complete(prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="k", turn=1)
+        gated.complete(
+            prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="k", turn=1
+        )
     kinds = [
         json.loads(line)["kind"]
         for line in (paths["ai_home"] / ledger.LEDGER_NAME).read_text().splitlines()[1:]
@@ -297,7 +307,9 @@ def test_system_exit_and_generator_exit_leave_the_reserve_booked(tmp_path, rules
         factory, runtime, paths = _factory(sub, rules_sha, [exc])
         gated = factory.for_session("k")
         with pytest.raises(type(exc)):
-            gated.complete(prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="k", turn=1)
+            gated.complete(
+                prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="k", turn=1
+            )
         text = (paths["ai_home"] / ledger.LEDGER_NAME).read_text()
         kinds = [json.loads(x)["kind"] for x in text.splitlines()[1:]]
         assert kinds == ["reserve"] * booked  # the AI home is shared, so the count adds up
@@ -309,7 +321,9 @@ def test_a_second_call_after_a_failed_one_books_a_second_reserve(tmp_path, rules
     )
     gated = factory.for_session("r")
     with pytest.raises(ba.AdapterError):
-        gated.complete(prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="r", turn=1)
+        gated.complete(
+            prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="r", turn=1
+        )
     gated.complete(prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="r", turn=2)
     kinds = [
         json.loads(line)["kind"]
@@ -327,7 +341,9 @@ def test_the_region_flip_only_comes_from_ca_central_1(tmp_path, rules_sha):
     )
     gated = factory.for_session("a")
     with pytest.raises(ba.AdapterError) as info:
-        gated.complete(prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="a", turn=1)
+        gated.complete(
+            prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="a", turn=1
+        )
     assert info.value.code == "access_denied"
     assert factory.route["source_region"] == "us-east-1"
 
@@ -348,7 +364,9 @@ def test_a_ca_central_refusal_flips_the_next_call_and_records_a_fixed_reason(tmp
     )
     gated = offered[KEY].for_session("f")
     with pytest.raises(ba.AdapterError) as info:
-        gated.complete(prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="f", turn=1)
+        gated.complete(
+            prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="f", turn=1
+        )
     assert info.value.code == "model_region_unavailable"
     assert (len(ca.requests), len(us.requests)) == (1, 0)
     gated.complete(prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="f", turn=2)
@@ -358,7 +376,9 @@ def test_a_ca_central_refusal_flips_the_next_call_and_records_a_fixed_reason(tmp
     assert "canada_source_refused" in text
 
 
-@pytest.mark.parametrize("code", ["ThrottlingException", "InternalServerException", "ValidationException"])
+@pytest.mark.parametrize(
+    "code", ["ThrottlingException", "InternalServerException", "ValidationException"]
+)
 def test_a_provider_message_with_operation_not_allowed_does_not_flip_other_codes(
     tmp_path, rules_sha, code
 ):
@@ -377,7 +397,9 @@ def test_a_provider_message_with_operation_not_allowed_does_not_flip_other_codes
     factory = offered[KEY]
     gated = factory.for_session("g")
     with pytest.raises(ba.AdapterError) as info:
-        gated.complete(prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="g", turn=1)
+        gated.complete(
+            prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="g", turn=1
+        )
     flipped = factory.route["source_region"] == "us-east-1"
     if code == "ValidationException":
         assert info.value.code == "model_region_unavailable" and flipped
@@ -394,7 +416,9 @@ def test_an_exception_whose_str_raises_still_gives_a_fixed_adapter_error(tmp_pat
     factory, runtime, paths = _factory(tmp_path, rules_sha, [_BadStr(POISON)])
     gated = factory.for_session("b")
     with pytest.raises(ba.AdapterError):
-        gated.complete(prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="b", turn=1)
+        gated.complete(
+            prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="b", turn=1
+        )
 
 
 def test_a_bad_str_exception_in_a_turn_is_still_a_fixed_failure(tmp_path, rules_sha, logs):
@@ -427,7 +451,9 @@ def test_a_hostile_response_attribute_does_not_leak_or_crash(tmp_path, rules_sha
     factory, runtime, paths = _factory(tmp_path, rules_sha, [exc])
     gated = factory.for_session("h")
     with pytest.raises(ba.AdapterError) as info:
-        gated.complete(prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="h", turn=1)
+        gated.complete(
+            prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="h", turn=1
+        )
     assert info.value.code == "unknown"
     assert _clean("\n".join(logs) + _tb(info.value))
 
@@ -436,7 +462,9 @@ def test_a_response_property_that_raises_is_a_fixed_error(tmp_path, rules_sha):
     factory, runtime, paths = _factory(tmp_path, rules_sha, [_ResponseGetter(POISON)])
     gated = factory.for_session("h")
     with pytest.raises(ba.AdapterError):
-        gated.complete(prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="h", turn=1)
+        gated.complete(
+            prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="h", turn=1
+        )
 
 
 # ---- a runtime that returns a hostile reply, through the gate ----------------------------------
@@ -463,7 +491,9 @@ def test_a_hostile_reply_is_bad_reply_and_books_the_worst_case(tmp_path, rules_s
     factory, runtime, paths = _factory(tmp_path, rules_sha, [reply])
     gated = factory.for_session("br")
     with pytest.raises(ba.AdapterError) as info:
-        gated.complete(prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="br", turn=1)
+        gated.complete(
+            prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="br", turn=1
+        )
     assert info.value.code == "bad_reply"
     kinds = [
         json.loads(line)["kind"]
@@ -496,7 +526,9 @@ def test_a_hostile_usage_never_crashes_the_settle_and_never_books_above_twice_th
     factory, runtime, paths = _factory(tmp_path, rules_sha, [reply])
     gated = factory.for_session("u")
     try:
-        gated.complete(prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="u", turn=1)
+        gated.complete(
+            prompt.PROMPT, [{"role": "user", "text": "q"}], [], 1024, session="u", turn=1
+        )
     except (ba.AdapterError, CallRefused):
         pass
     rows = [
@@ -563,14 +595,30 @@ def _value(rng, depth=0):
         return _scalar(rng)
     if kind < 0.7:
         return [_value(rng, depth + 1) for _ in range(rng.randint(0, 4))]
-    keys = ["text", "toolUse", "toolUseId", "name", "input", "output", "message", "role", "content",
-            "stopReason", "usage", "inputTokens", "outputTokens", "reasoningContent", "image", "x"]
+    keys = [
+        "text",
+        "toolUse",
+        "toolUseId",
+        "name",
+        "input",
+        "output",
+        "message",
+        "role",
+        "content",
+        "stopReason",
+        "usage",
+        "inputTokens",
+        "outputTokens",
+        "reasoningContent",
+        "image",
+        "x",
+    ]
     return {rng.choice(keys): _value(rng, depth + 1) for _ in range(rng.randint(0, 4))}
 
 
 def _valid(rng):
     content = []
-    for i in range(rng.randint(0, 3)):
+    for i in range(rng.randint(0, 3)):  # noqa: B007
         if rng.random() < 0.5:
             content.append({"text": rng.choice(["a", "", "é", "x" * 100])})
         else:
@@ -639,7 +687,7 @@ def _accepted_ok(turn):
 
 
 def test_parse_reply_fuzz_50000_seeded_structures_only_ever_raise_the_fixed_error():
-    rng = random.Random(20261226)
+    rng = random.Random(20261226)  # noqa: S311
     accepted = refused = 0
     started = time.monotonic()
     slowest = 0.0
@@ -648,8 +696,11 @@ def test_parse_reply_fuzz_50000_seeded_structures_only_ever_raise_the_fixed_erro
         if r < 0.15:
             reply = _value(rng)
         elif r < 0.30:
-            reply = {"output": {"message": {"role": "assistant", "content": _value(rng)}},
-                     "stopReason": _scalar(rng), "usage": _value(rng)}
+            reply = {
+                "output": {"message": {"role": "assistant", "content": _value(rng)}},
+                "stopReason": _scalar(rng),
+                "usage": _value(rng),
+            }
         elif r < 0.45:
             reply = _valid(rng)
         else:
@@ -672,8 +723,11 @@ def test_parse_reply_fuzz_50000_seeded_structures_only_ever_raise_the_fixed_erro
 
 
 def test_parse_reply_with_1000_content_blocks_is_fixed_and_fast():
-    reply = {"output": {"message": {"role": "assistant", "content": [{"text": "a"}] * 1000}},
-             "stopReason": "end_turn", "usage": {"inputTokens": 1, "outputTokens": 1}}
+    reply = {
+        "output": {"message": {"role": "assistant", "content": [{"text": "a"}] * 1000}},
+        "stopReason": "end_turn",
+        "usage": {"inputTokens": 1, "outputTokens": 1},
+    }
     started = time.monotonic()
     turn = ba.parse_reply(reply, TOOLS)
     assert len(turn.text) == 1000 and time.monotonic() - started < 1
@@ -690,9 +744,16 @@ def test_parse_reply_with_a_deeply_nested_tool_input_does_not_recurse():
     for _ in range(200_000):
         node["k"] = {}
         node = node["k"]
-    reply = {"output": {"message": {"role": "assistant", "content": [
-        {"toolUse": {"toolUseId": "i", "name": "runs", "input": deep}}]}},
-        "stopReason": "tool_use", "usage": {"inputTokens": 1, "outputTokens": 1}}
+    reply = {
+        "output": {
+            "message": {
+                "role": "assistant",
+                "content": [{"toolUse": {"toolUseId": "i", "name": "runs", "input": deep}}],
+            }
+        },
+        "stopReason": "tool_use",
+        "usage": {"inputTokens": 1, "outputTokens": 1},
+    }
     turn = ba.parse_reply(reply, TOOLS)
     assert len(turn.tool_calls) == 1
     # break the long chain so the interpreter does not recurse when it frees the structure

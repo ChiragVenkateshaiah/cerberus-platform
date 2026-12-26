@@ -1,3 +1,4 @@
+# ruff: noqa: F811  (the fixtures of hunt_common are imported by name; a test takes them as parameters)
 """T3 hunt, R2 with the REAL botocore exception classes and the real client path.
 
 Each exception carries canary strings (an ARN, a 12-digit account, a request id, a key id) and goes
@@ -50,11 +51,19 @@ CANARIES = (CANARY, ARN, ACCOUNT, REQUEST_ID, KEYID)
 def route(region):
     canada = region == "ca-central-1"
     return {
-        "id": "stub-model", "label": "Stub", "eval_label": "pass 20/20 2026-12-25",
-        "eval_status": "pass", "eval_row": Path("rows.json"), "profile_id": PROFILE,
-        "price_in": 1.0, "price_out": 1.0, "premium": 0.0, "source_region": region,
+        "id": "stub-model",
+        "label": "Stub",
+        "eval_label": "pass 20/20 2026-12-25",
+        "eval_status": "pass",
+        "eval_row": Path("rows.json"),
+        "profile_id": PROFILE,
+        "price_in": 1.0,
+        "price_out": 1.0,
+        "premium": 0.0,
+        "source_region": region,
         "region_reason": "canada_source_confirmed" if canada else "canada_not_confirmed",
-        "max_usd": 1.0, "canada_confirmed": canada,
+        "max_usd": 1.0,
+        "canada_confirmed": canada,
     }
 
 
@@ -80,12 +89,21 @@ def real_exceptions():
         "ReadTimeoutError": (bx.ReadTimeoutError(endpoint_url=url), "timeout"),
         "ConnectTimeoutError": (bx.ConnectTimeoutError(endpoint_url=url), "timeout"),
         "NoCredentialsError": (bx.NoCredentialsError(), "unknown"),
-        "PartialCredentialsError": (bx.PartialCredentialsError(provider=POISON, cred_var=KEYID), "unknown"),
-        "TokenRetrievalError": (bx.TokenRetrievalError(provider=POISON, error_msg=POISON), "unknown"),
+        "PartialCredentialsError": (
+            bx.PartialCredentialsError(provider=POISON, cred_var=KEYID),
+            "unknown",
+        ),
+        "TokenRetrievalError": (
+            bx.TokenRetrievalError(provider=POISON, error_msg=POISON),
+            "unknown",
+        ),
         "ParamValidationError": (bx.ParamValidationError(report=POISON), "unknown"),
         "InvalidRegionError": (bx.InvalidRegionError(region_name=POISON), "unknown"),
         "NoAuthTokenError": (bx.NoAuthTokenError(), "unknown"),
-        "UnknownEndpointError": (bx.UnknownEndpointError(service_name="x", region_name=POISON), "unknown"),
+        "UnknownEndpointError": (
+            bx.UnknownEndpointError(service_name="x", region_name=POISON),
+            "unknown",
+        ),
         "HTTPClientError": (bx.HTTPClientError(error=POISON), "unknown"),
         "BotoCoreError": (bx.BotoCoreError(), "unknown"),
         "plain Exception": (Exception(POISON), "unknown"),
@@ -179,7 +197,10 @@ def test_the_real_client_error_keeps_the_text_but_the_adapter_never_stores_it(ho
 def test_operation_not_allowed_flips_only_from_canada_with_the_real_client(hooks, region):
     attempts: list = []
     hooks.append(
-        ("before-send", http_error("AccessDeniedException", "Operation not allowed " + POISON, 403, attempts))
+        (
+            "before-send",
+            http_error("AccessDeniedException", "Operation not allowed " + POISON, 403, attempts),
+        )
     )
     a = adapter(region)
     with pytest.raises(ba.AdapterError) as info:
@@ -196,7 +217,9 @@ def test_operation_not_allowed_flips_only_from_canada_with_the_real_client(hooks
 
 def test_a_throttle_text_with_operation_not_allowed_never_flips_the_region(hooks):
     attempts: list = []
-    hooks.append(("before-send", http_error("ThrottlingException", "Operation not allowed", 429, attempts)))
+    hooks.append(
+        ("before-send", http_error("ThrottlingException", "Operation not allowed", 429, attempts))
+    )
     a = adapter("ca-central-1")
     with pytest.raises(ba.AdapterError) as info:
         call(a)
@@ -209,23 +232,44 @@ def test_keyboard_interrupt_from_the_transport_is_not_swallowed(hooks):
         call(adapter())
 
 
-def test_a_hostile_reply_body_with_the_wrong_shape_is_a_fixed_code_and_leaks_nothing(hooks, all_logs):
+def test_a_hostile_reply_body_with_the_wrong_shape_is_a_fixed_code_and_leaks_nothing(
+    hooks, all_logs
+):
     import json
 
     from botocore.awsrequest import AWSResponse
     from hunt_runtime_common import Raw
 
     bodies = [
-        {"output": {"message": {"role": "assistant", "content": [{"text": POISON, "extra": 1}]}}, "stopReason": "end_turn"},
-        {"output": {"message": {"role": "assistant", "content": [{"toolUse": {"toolUseId": POISON, "name": "runs", "input": {}}}]}}, "stopReason": "tool_use"},
-        {"output": {"message": {"role": "assistant", "content": [{"text": "x"}]}}, "stopReason": "guardrail_intervened"},
+        {
+            "output": {"message": {"role": "assistant", "content": [{"text": POISON, "extra": 1}]}},
+            "stopReason": "end_turn",
+        },
+        {
+            "output": {
+                "message": {
+                    "role": "assistant",
+                    "content": [{"toolUse": {"toolUseId": POISON, "name": "runs", "input": {}}}],
+                }
+            },
+            "stopReason": "tool_use",
+        },
+        {
+            "output": {"message": {"role": "assistant", "content": [{"text": "x"}]}},
+            "stopReason": "guardrail_intervened",
+        },
     ]
     for body in bodies:
         body.setdefault("usage", {"inputTokens": 1, "outputTokens": 1, "totalTokens": 2})
         body.setdefault("metrics", {"latencyMs": 1})
         raw = json.dumps(body).encode()
         hooks.clear()
-        hooks.append(("before-send", lambda request, raw=raw, **_: AWSResponse(request.url, 200, {}, Raw(raw))))
+        hooks.append(
+            (
+                "before-send",
+                lambda request, raw=raw, **_: AWSResponse(request.url, 200, {}, Raw(raw)),
+            )
+        )
         a = adapter()
         a._runtime_for = runtime.runtime_for(role_session=FakeRole())
         with pytest.raises(ba.AdapterError) as info:

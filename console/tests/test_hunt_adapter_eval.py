@@ -9,7 +9,7 @@ import json
 import os
 import signal
 import stat
-import subprocess
+import subprocess  # noqa: TID251
 import sys
 import textwrap
 import time
@@ -83,13 +83,26 @@ def _setup(monkeypatch, tmp_path, rules_sha, runtime=None, **kw):
 def _summary(rules_sha):
     def result(case_id, kind):
         return runner.Result(
-            case_id=case_id, kind=kind, rule="r", passed=True, outcome="turn_done", reasons=(),
-            cited=0, expected=0, model_calls=1, tool_calls=0, tool_results=0, tool_refused=0,
-            max_input_tokens=0, transcript_sha256="0" * 64,
+            case_id=case_id,
+            kind=kind,
+            rule="r",
+            passed=True,
+            outcome="turn_done",
+            reasons=(),
+            cited=0,
+            expected=0,
+            model_calls=1,
+            tool_calls=0,
+            tool_results=0,
+            tool_refused=0,
+            max_input_tokens=0,
+            transcript_sha256="0" * 64,
         )
 
     results = tuple(result(f"s{i}", "session") for i in range(20)) + (result("i1", "injection"),)
-    return runner.Summary(results=results, prompt_sha256=prompt.PROMPT_SHA256, rules_sha256=rules_sha)
+    return runner.Summary(
+        results=results, prompt_sha256=prompt.PROMPT_SHA256, rules_sha256=rules_sha
+    )
 
 
 def _out(tmp_path):
@@ -249,8 +262,12 @@ def test_a_malformed_rules_file_or_hash_refuses_before_any_call(tmp_path, rules_
         raise runner.RulesRefused("changed")
 
     monkeypatch.setattr(eval_main.runner, "load_rules", refused)
-    assert eval_main.main(["--model", KEY, "--live"], env={"CERBERUS_MONEY_OK": TODAY},
-                          records_dir=_out(tmp_path)) == 2
+    assert (
+        eval_main.main(
+            ["--model", KEY, "--live"], env={"CERBERUS_MONEY_OK": TODAY}, records_dir=_out(tmp_path)
+        )
+        == 2
+    )
     assert runtime.requests == []
 
 
@@ -264,8 +281,12 @@ def test_without_boto3_the_real_runtime_import_failure_is_one_fixed_line(
         raise ImportError("No module named boto3 " + CANARY)
 
     monkeypatch.setattr(eval_main, "_real_runtime_for", no_boto)
-    assert eval_main.main(["--model", KEY, "--live"], env={"CERBERUS_MONEY_OK": TODAY},
-                          records_dir=_out(tmp_path)) == 2
+    assert (
+        eval_main.main(
+            ["--model", KEY, "--live"], env={"CERBERUS_MONEY_OK": TODAY}, records_dir=_out(tmp_path)
+        )
+        == 2
+    )
     seen = capsys.readouterr()
     assert CANARY not in seen.err + seen.out
 
@@ -280,8 +301,9 @@ def test_a_non_import_error_while_making_the_runtime_is_a_fixed_exit_not_a_trace
         raise RuntimeError("config broken " + CANARY)
 
     monkeypatch.setattr(eval_main, "_real_runtime_for", broken)
-    code = eval_main.main(["--model", KEY, "--live"], env={"CERBERUS_MONEY_OK": TODAY},
-                          records_dir=_out(tmp_path))
+    code = eval_main.main(
+        ["--model", KEY, "--live"], env={"CERBERUS_MONEY_OK": TODAY}, records_dir=_out(tmp_path)
+    )
     assert code == 2
 
 
@@ -424,7 +446,9 @@ WRITER = textwrap.dedent(
     while not os.path.exists(go):
         time.sleep(0.0005)
     try:
-        record.write_run_record(folder, {{"date": "2026-12-25", "model": "m", "cases": [], "tag": tag}})
+        record.write_run_record(
+            folder, {{"date": "2026-12-25", "model": "m", "cases": [], "tag": tag}}
+        )
         print("WON " + tag)
     except FileExistsError:
         print("LOST " + tag)
@@ -433,7 +457,7 @@ WRITER = textwrap.dedent(
 
 
 def _spawn(code, *args):
-    return subprocess.Popen(
+    return subprocess.Popen(  # noqa: S603
         [sys.executable, "-I", "-c", code, *map(str, args)],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -506,7 +530,7 @@ def test_the_eval_lock_is_free_after_a_sigkill_of_the_holder(tmp_path):
     code = textwrap.dedent(
         f"""
         import sys, time
-        sys.path[:0] = [{str(REPO / 'agents')!r}, {str(REPO / 'console')!r}]
+        sys.path[:0] = [{str(REPO / "agents")!r}, {str(REPO / "console")!r}]
         from cerberus_investigator import live_guard
         with live_guard.eval_lock(sys.argv[1]):
             print("HELD", flush=True)
@@ -622,7 +646,12 @@ def test_a_live_run_with_a_crashing_record_write_reports_a_fixed_line_and_no_rec
 
     monkeypatch.setattr(eval_main.record, "write_run_record", full)
     out = _out(tmp_path)
-    assert eval_main.main(["--model", KEY, "--live"], env={"CERBERUS_MONEY_OK": TODAY}, records_dir=out) == 2
+    assert (
+        eval_main.main(
+            ["--model", KEY, "--live"], env={"CERBERUS_MONEY_OK": TODAY}, records_dir=out
+        )
+        == 2
+    )
     seen = capsys.readouterr()
     assert CANARY not in seen.err + seen.out
     assert list(out.iterdir()) == []
@@ -638,8 +667,12 @@ def test_a_live_run_where_the_run_raises_a_call_refusal_releases_the_lock(
         raise CallRefused("ai_off")
 
     monkeypatch.setattr(eval_main.runner, "run_corpus", refused)
-    assert eval_main.main(["--model", KEY, "--live"], env={"CERBERUS_MONEY_OK": TODAY},
-                          records_dir=_out(tmp_path)) == 2
+    assert (
+        eval_main.main(
+            ["--model", KEY, "--live"], env={"CERBERUS_MONEY_OK": TODAY}, records_dir=_out(tmp_path)
+        )
+        == 2
+    )
     assert live_guard.eval_running(paths["ai_home"]) is False
 
 
@@ -653,6 +686,7 @@ def test_a_live_run_where_the_run_raises_an_unexpected_error_still_releases_the_
 
     monkeypatch.setattr(eval_main.runner, "run_corpus", broken)
     with pytest.raises(KeyError):
-        eval_main.main(["--model", KEY, "--live"], env={"CERBERUS_MONEY_OK": TODAY},
-                       records_dir=_out(tmp_path))
+        eval_main.main(
+            ["--model", KEY, "--live"], env={"CERBERUS_MONEY_OK": TODAY}, records_dir=_out(tmp_path)
+        )
     assert live_guard.eval_running(paths["ai_home"]) is False

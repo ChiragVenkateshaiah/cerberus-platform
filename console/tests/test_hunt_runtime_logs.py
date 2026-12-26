@@ -1,3 +1,4 @@
+# ruff: noqa: F811  (the fixtures of hunt_common are imported by name; a test takes them as parameters)
 """T3 hunt (S): the log guard and the redactor of the runtime package. Offline, botocore fakes.
 
 Fuzzes `redact_text` with HUNT_FUZZ_REDACT strings (default 10,000) built from key shapes, checks
@@ -40,11 +41,35 @@ from hunt_runtime_common import (  # noqa: F401  (the fixtures are autouse or us
 
 N = int(os.environ.get("HUNT_FUZZ_REDACT", "10000"))
 B64 = string.ascii_letters + string.digits + "+/"
-NOISE = [" ", ":", "=", ",", ";", "(", ")", "[", "]", "{", "}", "<", ">", '"', "'", "/", "?", "&", "\n", "\t", "|"]
+NOISE = [
+    " ",
+    ":",
+    "=",
+    ",",
+    ";",
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    "<",
+    ">",
+    '"',
+    "'",
+    "/",
+    "?",
+    "&",
+    "\n",
+    "\t",
+    "|",
+]
 
 
 def rand_key_id(rng):
-    return rng.choice(["AKIA", "ASIA"]) + "".join(rng.choice(string.ascii_uppercase + string.digits) for _ in range(16))
+    return rng.choice(["AKIA", "ASIA"]) + "".join(
+        rng.choice(string.ascii_uppercase + string.digits) for _ in range(16)
+    )
 
 
 def rand_b64(rng, n):
@@ -63,7 +88,14 @@ def shape(rng):
         return "request used " + around(rng, k) + " done", [k]
     if kind == 1:
         s = rand_b64(rng, rng.choice([40, 41, 60]))
-        label = rng.choice(["aws_secret_access_key", "AWS_SECRET_ACCESS_KEY", "aws_secret_key", "aws_secretaccesskey"])
+        label = rng.choice(
+            [
+                "aws_secret_access_key",
+                "AWS_SECRET_ACCESS_KEY",
+                "aws_secret_key",
+                "aws_secretaccesskey",
+            ]
+        )
         sep = rng.choice(["=", ": ", " = ", '": "', "'='", " "])
         return f"{label}{sep}{s}", [s]
     if kind == 2:
@@ -71,7 +103,16 @@ def shape(rng):
         return "token is " + around(rng, t), [t]
     if kind == 3:
         t = rand_b64(rng, rng.randint(20, 90))
-        label = rng.choice(["session_token", "SessionToken", "AWS_SESSION_TOKEN", "aws_session_token", "x-amz-security-token", "X-Amz-Security-Token"])
+        label = rng.choice(
+            [
+                "session_token",
+                "SessionToken",
+                "AWS_SESSION_TOKEN",
+                "aws_session_token",
+                "x-amz-security-token",
+                "X-Amz-Security-Token",
+            ]
+        )
         sep = rng.choice(["=", ": ", " = ", '": "', "'='", " "])
         return f"{label}{sep}{t}", [t]
     if kind == 4:
@@ -88,7 +129,7 @@ def shape(rng):
 
 
 def test_redact_text_fuzz_10000_strings_from_key_shapes_leaves_no_secret():
-    rng = random.Random(20261226)
+    rng = random.Random(20261226)  # noqa: S311
     survivors = []
     for i in range(N):
         text, secrets = shape(rng)
@@ -100,7 +141,7 @@ def test_redact_text_fuzz_10000_strings_from_key_shapes_leaves_no_secret():
 
 
 def test_redact_text_is_idempotent_and_never_longer_than_needed():
-    rng = random.Random(7)
+    rng = random.Random(7)  # noqa: S311
     for _ in range(2000):
         text, _ = shape(rng)
         once = runtime.redact_text(text)
@@ -109,7 +150,14 @@ def test_redact_text_is_idempotent_and_never_longer_than_needed():
 
 
 def test_redact_text_on_non_secret_text_changes_nothing():
-    for text in ["", "plain words", "model=stub source_region=us-east-1 code=throttling", "a" * 99, "AKIA", "ASIA123"]:
+    for text in [
+        "",
+        "plain words",
+        "model=stub source_region=us-east-1 code=throttling",
+        "a" * 99,
+        "AKIA",
+        "ASIA123",
+    ]:
         assert runtime.redact_text(text) == text
 
 
@@ -139,7 +187,15 @@ def _timed(text):
 
 @pytest.mark.parametrize(
     "text",
-    ["aws_secre" * 3000, "x-amz-security-token" + " " * 30000, "AKIA" * 10000, "a" * 100000, '"' * 100000, "session_token" * 3000, "= " * 50000],
+    [
+        "aws_secre" * 3000,
+        "x-amz-security-token" + " " * 30000,
+        "AKIA" * 10000,
+        "a" * 100000,
+        '"' * 100000,
+        "session_token" * 3000,
+        "= " * 50000,
+    ],
 )
 def test_the_redactor_is_fast_on_hostile_text_that_is_not_the_label_repeat(text):
     assert _timed(text) < 2.0
@@ -166,7 +222,12 @@ def test_the_guard_drops_below_warning_and_redacts_warning_and_above(all_logs):
     runtime._guard_logs()
     log.debug("debug %s", KEY_ID)
     log.info("info %s", SECRET)
-    log.warning("warn %s aws_secret_access_key=%s", rand_key_id(random.Random(1)), SECRET, exc_info=False)
+    log.warning(
+        "warn %s aws_secret_access_key=%s",
+        rand_key_id(random.Random(1)),
+        SECRET,
+        exc_info=False,  # noqa: S311
+    )
     log.error("err session_token=%s", TOKEN)
     text = "\n".join(all_logs)
     for s in SECRETS:
@@ -272,14 +333,16 @@ def test_concurrent_loggers_at_debug_never_leak_and_never_raise(all_logs):
         try:
             log = logging.getLogger(rng_name(i))
             log.setLevel(1)
-            for j in range(300):
+            for j in range(300):  # noqa: B007
                 log.debug("d %s", KEY_ID)
                 log.warning("w aws_secret_access_key=%s session_token=%s", SECRET, TOKEN)
         except Exception as exc:  # pragma: no cover
             errors.append(exc)
 
     def rng_name(i):
-        return ["botocore.credentials", "botocore.endpoint", "urllib3.connectionpool", "botocore"][i % 4]
+        return ["botocore.credentials", "botocore.endpoint", "urllib3.connectionpool", "botocore"][
+            i % 4
+        ]
 
     threads = [threading.Thread(target=go, args=(i,)) for i in range(12)]
     [t.start() for t in threads]
@@ -294,7 +357,9 @@ def test_a_credential_value_in_a_logged_exception_text_does_not_reach_a_handler(
     log = logging.getLogger("botocore.hunt2")
     runtime._guard_logs()
     key = "AKIA" + "Q" * 16
-    err = RuntimeError(f"failed with {key} and aws_secret_access_key={SECRET} and session_token={TOKEN}")
+    err = RuntimeError(
+        f"failed with {key} and aws_secret_access_key={SECRET} and session_token={TOKEN}"
+    )
     log.warning("call failed: %s", err)
     log.warning("call failed", exc_info=(type(err), err, None))
     text = "\n".join(all_logs)

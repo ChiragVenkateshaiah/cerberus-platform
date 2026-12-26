@@ -145,8 +145,10 @@ def mutate_obj(rng, obj) -> bytes:
             del parent[last]
         elif op == 2 and isinstance(parent, dict):
             value = parent.pop(last)
-            new = (last + rng.choice(LOOKALIKE)) if rng.random() < 0.5 else last.replace(
-                last[:1], rng.choice(["а", last[:1].upper(), "е"]), 1
+            new = (
+                (last + rng.choice(LOOKALIKE))
+                if rng.random() < 0.5
+                else last.replace(last[:1], rng.choice(["а", last[:1].upper(), "е"]), 1)
             )
             parent[new] = value
         elif op == 3 and isinstance(parent, dict):
@@ -158,7 +160,7 @@ def mutate_obj(rng, obj) -> bytes:
         keys = re.findall(r'"([a-z_]+)":', text)
         if keys:
             k = rng.choice(keys)
-            text = text.replace(f'"{k}":', f'"{k}": {rng.choice(["1","null","true"])}, "{k}":', 1)
+            text = text.replace(f'"{k}":', f'"{k}": {rng.choice(["1", "null", "true"])}, "{k}":', 1)
     return text.encode("utf-8", "surrogatepass")
 
 
@@ -191,12 +193,16 @@ def oracle_committed(models: dict):
         for name in ("price_in", "price_out"):
             assert row[name] is None or _num(row[name], 0, 1000.0, open_low=True), (name, row[name])
         assert row["premium"] is None or _num(row["premium"], 0, 1)
-        if row["price_in"] is not None or row["price_out"] is not None or row["premium"] is not None:
+        if (
+            row["price_in"] is not None
+            or row["price_out"] is not None
+            or row["premium"] is not None
+        ):
             assert row["price_page_date"] is not None
 
 
 def oracle_owner(entries: dict):
-    for key, e in entries.items():
+    for key, e in entries.items():  # noqa: B007
         assert set(e) == mc.OWNER_FIELDS
         assert e["source_region"] in ("us-east-1", "ca-central-1")
         assert type(e["canada_confirmed"]) is bool
@@ -224,7 +230,7 @@ KNOWN = []  # (seed, case, repr) of the exceptions of BUG-7, counted and not fai
 def _run(load, oracle, path, data_for, n, seed, known=()):
     """Runs n seeded cases. An exception other than ConfigRefused fails the test, except those
     whose text is in `known` (a reported bug with its own xfail test): those are counted."""
-    rng = random.Random(seed)
+    rng = random.Random(seed)  # noqa: S311
     accepted = refused = 0
     KNOWN.clear()
     for i in range(n):
@@ -334,9 +340,7 @@ def test_the_unmutated_files_are_accepted(files):
     assert len(mc.read_rows(files["rows"])) == 1
 
 
-@pytest.mark.parametrize(
-    "size", [mc.MAX_FILE_BYTES + 1, mc.MAX_FILE_BYTES * 8, 10_000_000]
-)
+@pytest.mark.parametrize("size", [mc.MAX_FILE_BYTES + 1, mc.MAX_FILE_BYTES * 8, 10_000_000])
 def test_an_oversize_owner_file_is_refused_not_read_whole(files, size):
     files["owner"].write_bytes(b" " * size)
     with pytest.raises(mc.ConfigRefused):
@@ -481,7 +485,9 @@ def test_an_account_number_hidden_with_two_separators_or_a_letter_is_refused(pro
         mc.check_profile(profile)
 
 
-@pytest.mark.parametrize("profile", ["us.anthropic.claude-haiku-4-5-20251001-v1:0", "us.amazon.ergo-1-v1:0"])
+@pytest.mark.parametrize(
+    "profile", ["us.anthropic.claude-haiku-4-5-20251001-v1:0", "us.amazon.ergo-1-v1:0"]
+)
 def test_a_realistic_profile_id_is_accepted(profile):
     assert mc.check_profile(profile) == profile
 

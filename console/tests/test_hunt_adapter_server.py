@@ -109,7 +109,7 @@ def test_the_start_with_nothing_committed_offers_nothing_and_builds_no_client(mo
         ["--bedrock", "--container"],
         ["--bedrock", "--investigator", "--container"],
         ["--bedrock", "--decisions"],
-        ["--bedrock", "--investigator", "--host", "0.0.0.0"],
+        ["--bedrock", "--investigator", "--host", "0.0.0.0"],  # noqa: S104
         ["--bedrock", "--investigator", "--port", "0"],
         ["--bedrock", "--investigator", "--port", "99999"],
         ["--bedrock", "--investigator", "--scope", "generic", "--decisions"],

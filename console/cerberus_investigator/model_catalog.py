@@ -50,7 +50,9 @@ ACCOUNT_NUMBER = re.compile(r"[0-9]{12}")
 # The release date stamp of a model id, `-YYYYMMDD` before `-v<n>` (for example `-20251001-v1:0`).
 # Its eight digits are the one part of a profile id that is not counted (BUG-5). Only that stamp,
 # and only when it is a valid date, is removed. Every other digit of the id is counted.
-RELEASE_STAMP = re.compile(r"-(?:19|20)[0-9]{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12][0-9]|3[01])(?=-v[0-9])")
+RELEASE_STAMP = re.compile(
+    r"-(?:19|20)[0-9]{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12][0-9]|3[01])(?=-v[0-9])"
+)
 ACCOUNT_DIGITS = 12
 DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 # The dated money OKs (ADR 0039 D8 gate 3): inclusive (first, last) days. Empty until the owner
@@ -218,7 +220,7 @@ def _owner_entry(raw: dict) -> dict:
     region, reason, confirmed = raw["source_region"], raw["region_reason"], raw["canada_confirmed"]
     if type(confirmed) is not bool:
         _refuse("owner config: canada_confirmed must be true or false")
-    # The type is checked first: `in` on a frozenset raises TypeError for a list or an object (BUG-7).
+    # The type is checked first: `in` on a frozenset raises TypeError for a list or an object.
     if not isinstance(region, str) or region not in REGIONS:
         _refuse("owner config: the Region or the Region reason is not allowed")
     if not isinstance(reason, str) or reason not in REASONS:

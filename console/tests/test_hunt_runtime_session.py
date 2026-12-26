@@ -1,12 +1,14 @@
+# ruff: noqa: F811  (the fixtures of hunt_common are imported by name; a test takes them as parameters)
 """T3 hunt (S): the role session (clock, renewal, threads, hostile STS replies) and the exposure of
 every runtime object (repr, str, vars, pickle, copy, deepcopy, json, traceback) with fake keys.
-Offline: STS and Bedrock answer from before-send fakes. Needs boto3 (CERBERUS_REQUIRE_BEDROCK_RUNTIME).
+Offline: STS and Bedrock answer from before-send fakes.
+Needs boto3 (CERBERUS_REQUIRE_BEDROCK_RUNTIME).
 """
 
 import copy
 import json
 import os
-import pickle
+import pickle  # noqa: TID251
 import sys
 import threading
 import time
@@ -41,7 +43,6 @@ from hunt_runtime_common import (  # noqa: F401
     runtime,
 )
 
-
 _UNSET = object()
 
 
@@ -74,12 +75,16 @@ class Sts:
             self.args.append(kwargs)
         if self.fail == "assume":
             raise RuntimeError("assume failed " + TOKEN)
-        creds = {
-            "AccessKeyId": KEY_ID,
-            "SecretAccessKey": SECRET,
-            "SessionToken": TOKEN,
-            "Expiration": datetime.fromtimestamp(self.expires, UTC),
-        } if self.creds is _UNSET else self.creds
+        creds = (
+            {
+                "AccessKeyId": KEY_ID,
+                "SecretAccessKey": SECRET,
+                "SessionToken": TOKEN,
+                "Expiration": datetime.fromtimestamp(self.expires, UTC),
+            }
+            if self.creds is _UNSET
+            else self.creds
+        )
         return {"Credentials": creds}
 
 
@@ -132,7 +137,8 @@ def test_a_wall_clock_jump_never_gives_expired_keys_to_a_call_when_the_jump_is_f
 
 @pytest.mark.xfail(
     strict=True,
-    reason="BUG-14: renewal compares the STS expiry with a WALL clock (time.time). After a backward "
+    reason="BUG-14: renewal compares the STS expiry with a WALL clock (time.time). "
+    "After a backward "
     "step of the wall clock (NTP, VM resume) keys that have expired in real time are still handed "
     "to calls until the wall clock catches up (up to the size of the step); a monotonic base "
     "would renew them",
@@ -176,8 +182,8 @@ def test_eight_threads_asking_together_cause_one_assume_only():
         barrier = threading.Barrier(8)
 
         def ask():
-            barrier.wait()
-            role.credentials()
+            barrier.wait()  # noqa: B023
+            role.credentials()  # noqa: B023
 
         threads = [threading.Thread(target=ask) for _ in range(8)]
         [t.start() for t in threads]
@@ -201,9 +207,23 @@ def test_the_assume_arguments_are_fixed_whatever_the_login_says():
 
 @pytest.mark.parametrize(
     "account",
-    ["12345678901", "1234567890123", "", " 123456789012", "123456789012 ", "123456789012\n",
-     "12345678901٢", "１２３４５６７８９０１２", "arn:aws:iam::123456789012:root", None, 123456789012,
-     ["123456789012"], "123456789012/../x", "1234-5678-9012", "1" * 12 + "\x00"],
+    [
+        "12345678901",
+        "1234567890123",
+        "",
+        " 123456789012",
+        "123456789012 ",
+        "123456789012\n",
+        "12345678901٢",
+        "１２３４５６７８９０１２",
+        "arn:aws:iam::123456789012:root",
+        None,
+        123456789012,
+        ["123456789012"],
+        "123456789012/../x",
+        "1234-5678-9012",
+        "1" * 12 + "\x00",
+    ],
 )
 def test_an_account_that_is_not_twelve_ascii_digits_never_reaches_assume(account):
     sts = Sts(account=account)
@@ -230,9 +250,24 @@ def test_a_failed_login_or_assume_is_one_fixed_refusal_with_no_chain(fail, all_l
         {},
         {"AccessKeyId": KEY_ID},
         {"AccessKeyId": KEY_ID, "SecretAccessKey": SECRET, "SessionToken": TOKEN},
-        {"AccessKeyId": KEY_ID, "SecretAccessKey": SECRET, "SessionToken": TOKEN, "Expiration": "2030-01-01"},
-        {"AccessKeyId": KEY_ID, "SecretAccessKey": SECRET, "SessionToken": TOKEN, "Expiration": None},
-        {"AccessKeyId": KEY_ID, "SecretAccessKey": SECRET, "SessionToken": TOKEN, "Expiration": 1.5},
+        {
+            "AccessKeyId": KEY_ID,
+            "SecretAccessKey": SECRET,
+            "SessionToken": TOKEN,
+            "Expiration": "2030-01-01",
+        },
+        {
+            "AccessKeyId": KEY_ID,
+            "SecretAccessKey": SECRET,
+            "SessionToken": TOKEN,
+            "Expiration": None,
+        },
+        {
+            "AccessKeyId": KEY_ID,
+            "SecretAccessKey": SECRET,
+            "SessionToken": TOKEN,
+            "Expiration": 1.5,
+        },
         None,
         [],
     ],
@@ -246,8 +281,12 @@ def test_a_hostile_sts_reply_is_a_fixed_refusal(creds):
 @pytest.mark.parametrize("bad", [123, None, b"x", ["a"], {"a": 1}, 1.5, True])
 def test_a_key_field_that_is_not_text_does_not_reach_a_client_unrefused_or_leak(bad):
     """A non-text key value from STS must not become a client: refused, or no leak in the error."""
-    creds = {"AccessKeyId": bad, "SecretAccessKey": SECRET, "SessionToken": TOKEN,
-             "Expiration": datetime.fromtimestamp(NOW + 3600, UTC)}
+    creds = {
+        "AccessKeyId": bad,
+        "SecretAccessKey": SECRET,
+        "SessionToken": TOKEN,
+        "Expiration": datetime.fromtimestamp(NOW + 3600, UTC),
+    }
     role = runtime.RoleSession(Sts(creds=creds), clock=Clock())
     try:
         rt = runtime.make_runtime(region="us-east-1", role_session=role)
@@ -300,7 +339,9 @@ def test_a_renewal_that_fails_mid_run_is_a_fixed_refusal_and_sends_nothing(hooks
     assert len(attempts) == 1
 
 
-@pytest.mark.parametrize("bad_clock", [lambda: None, lambda: "now", lambda: float("nan"), lambda: 1 / 0])
+@pytest.mark.parametrize(
+    "bad_clock", [lambda: None, lambda: "now", lambda: float("nan"), lambda: 1 / 0]
+)
 def test_a_clock_that_returns_text_or_nan_or_raises_fails_closed_without_a_leak(bad_clock):
     sts = Sts()
     role = runtime.RoleSession(sts, clock=bad_clock)
@@ -341,7 +382,13 @@ def _scan(text):
 @pytest.mark.parametrize("name", sorted(_objects()))
 def test_no_view_of_a_runtime_object_shows_a_key(name):
     obj = _objects()[name]
-    for view in (repr, str, lambda o: format(o), lambda o: "%r %s" % (o, o), lambda o: f"{o!r:>80}"):
+    for view in (
+        repr,
+        str,
+        lambda o: format(o),
+        lambda o: "%r %s" % (o, o),  # noqa: UP031
+        lambda o: f"{o!r:>80}",
+    ):
         _scan(view(obj))
     for dump in (
         lambda o: repr(vars(o)),

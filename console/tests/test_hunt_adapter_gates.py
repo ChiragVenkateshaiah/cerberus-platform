@@ -1,3 +1,4 @@
+# ruff: noqa: F811  (the fixtures of hunt_common are imported by name; a test takes them as parameters)
 """T3 hunt, R1: break each gate of the live path, one at a time, with the others satisfied.
 
 Offline: a stub runtime, temp HOME, temp AI home, no sockets (hunt_common.no_network), no AWS.
@@ -8,7 +9,7 @@ import json
 import os
 import shutil
 import signal
-import subprocess
+import subprocess  # noqa: TID251
 import sys
 import time
 from datetime import UTC, datetime
@@ -116,7 +117,7 @@ def test_baseline_all_gates_met_offers_and_calls(env):
         ((("2026-12-31", "2026-12-01"),), "2026-12-25", False),  # end before start
         ((("2026-12-31", "2026-12-01"), ("2026-12-01", "2026-12-31")), TODAY, False),  # one bad
         ((("2026-12-01", "2026-12-31"), ("bad", "2026-12-31")), TODAY, False),
-        (((), ), TODAY, False),
+        (((),), TODAY, False),
         ((), TODAY, False),
         ((("2026-12-01", "2026-12-31", "x"),), TODAY, False),
         ((("2026-02-30", "2026-12-31"),), TODAY, False),  # not a calendar day
@@ -175,7 +176,9 @@ def test_a_clock_that_raises_does_not_offer_and_does_not_call(env):
         ((), False),
     ],
 )
-def test_a_window_that_does_not_contain_today_offers_nothing(env, monkeypatch, window, expect_offer):
+def test_a_window_that_does_not_contain_today_offers_nothing(
+    env, monkeypatch, window, expect_offer
+):
     monkeypatch.setattr(model_catalog, "MONEY_OK_WINDOWS", window)
     assert bool(env.offer()) is expect_offer
     env.no_call()
@@ -227,7 +230,9 @@ def test_a_null_committed_value_offers_nothing_and_never_calls(env, what):
 
 
 @pytest.mark.parametrize("what", ["price_in", "price_out"])
-@pytest.mark.parametrize("bad", [0, -1, 1001, float("nan"), float("inf"), True, "1", [], {}, 10**400])
+@pytest.mark.parametrize(
+    "bad", [0, -1, 1001, float("nan"), float("inf"), True, "1", [], {}, 10**400]
+)
 def test_a_bad_committed_price_refuses_the_catalog(env, what, bad):
     committed = json.loads(env.paths["committed"].read_text().replace("1.0", "1.0"))
     committed["models"][0][what] = bad
@@ -251,7 +256,13 @@ def test_a_row_with_one_changed_hash_offers_nothing(env, field):
 
 
 @pytest.mark.parametrize(
-    "arg", [{"prompt_sha": "0" * 64}, {"rules_sha": None}, {"rules_sha": "0" * 64}, {"corpus_sha": "0" * 64}]
+    "arg",
+    [
+        {"prompt_sha": "0" * 64},
+        {"rules_sha": None},
+        {"rules_sha": "0" * 64},
+        {"corpus_sha": "0" * 64},
+    ],
 )
 def test_a_changed_current_hash_offers_nothing(env, arg):
     assert env.offer(**arg) == {}
@@ -443,7 +454,7 @@ HOLDER = (
 
 
 def _hold(path):
-    proc = subprocess.Popen(
+    proc = subprocess.Popen(  # noqa: S603
         [sys.executable, "-I", "-c", HOLDER, str(path)], stdout=subprocess.PIPE, text=True
     )
     assert proc.stdout.readline().strip() == "READY"
@@ -504,11 +515,11 @@ def test_the_ledger_eval_lock_held_refuses_each_call(env):
 def test_a_fifo_at_the_eval_lock_path_does_not_hang_the_check(env):
     os.mkfifo(env.home / live_guard.EVAL_LOCK_NAME, 0o600)
     code = (
-        "import sys;sys.path[:0]=[%r,%r];"
+        "import sys;sys.path[:0]=[%r,%r];"  # noqa: UP031
         "from cerberus_investigator import live_guard as g;"
         "print(g.eval_running(sys.argv[1]))" % (str(REPO / "console"), str(REPO / "agents"))
     )
-    proc = subprocess.Popen(
+    proc = subprocess.Popen(  # noqa: S603
         [sys.executable, "-I", "-c", code, str(env.home)],
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
@@ -574,7 +585,7 @@ def test_max_output_tokens_is_bounded_before_any_call(env, tokens):
     gated = factory.for_session("m")
     try:
         gated.complete(prompt.PROMPT, HISTORY, [], tokens, session="m", turn=1)
-    except Exception:
+    except Exception:  # noqa: S110
         pass
     for req in env.runtime.requests:
         assert req["inferenceConfig"]["maxTokens"] <= 1024

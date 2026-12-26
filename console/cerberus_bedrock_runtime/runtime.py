@@ -58,7 +58,9 @@ SECRET_LABEL = re.compile(
 BARE_40 = re.compile(r"(?<![A-Za-z0-9+])[A-Za-z0-9+/]{40}(?![A-Za-z0-9+/])")
 BEARER = re.compile(r"(?i)(\bBearer\s+)[A-Za-z0-9._~+/=-]+")
 # user:password@ in a URL. The user and the password are bounded so that the match stays short.
-URL_CREDS = re.compile(r"(?<![A-Za-z0-9+.\-])([A-Za-z][A-Za-z0-9+.\-]*://)[^\s/@:]{1,256}:[^\s@]{1,256}@")
+URL_CREDS = re.compile(
+    r"(?<![A-Za-z0-9+.\-])([A-Za-z][A-Za-z0-9+.\-]*://)[^\s/@:]{1,256}:[^\s@]{1,256}@"
+)
 MAX_INSPECT = 65536  # characters: a longer text keeps its first part redacted and loses the rest
 TRUNCATED = "<truncated>"
 # The one variable that makes botocore sign with a Bedrock API key, not with the role keys (BUG-10).

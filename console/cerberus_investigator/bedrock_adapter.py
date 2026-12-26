@@ -272,7 +272,8 @@ class BedrockAdapter:
             route  # shared with the core gate: a Region change is seen at the next reserve
         )
         self._runtime_for = runtime_for
-        # Run before every call: the per-call checks of the factory (BUG-1, BUG-8). It raises to refuse.
+        # Run before every call: the per-call checks of the factory (BUG-1, BUG-8).
+        # It raises to refuse.
         self._guard = guard
         self._gated = False  # set by the factory, after gate() has wrapped this adapter
         self._calls = 0  # the calls of this adapter (one adapter serves one session)

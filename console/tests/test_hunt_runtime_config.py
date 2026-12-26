@@ -1,3 +1,4 @@
+# ruff: noqa: F811  (the fixtures of hunt_common are imported by name; a test takes them as parameters)
 """T3 hunt (S): the endpoint and region rules, the retry and timeout read-back, the auth scheme, and
 the lazy STS (no client, no socket at start, at offer time and at an eval refusal, with the
 metadata check ENABLED). Offline: botocore fakes, sockets blocked. Needs boto3 (env gate
@@ -78,7 +79,14 @@ def test_an_endpoint_override_in_the_environment_refuses_the_start(monkeypatch, 
 
 
 @pytest.mark.parametrize(
-    "name", ["aws_endpoint_url", "Aws_Endpoint_Url", "AWS_ENDPOINT_URL".lower(), "AWSENDPOINTURL", "X_AWS_ENDPOINT_URL"]
+    "name",
+    [
+        "aws_endpoint_url",
+        "Aws_Endpoint_Url",
+        "AWS_ENDPOINT_URL".lower(),
+        "AWSENDPOINTURL",
+        "X_AWS_ENDPOINT_URL",
+    ],
 )
 def test_other_spellings_of_the_override_never_change_the_endpoint(monkeypatch, hooks, name):
     monkeypatch.setenv(name, "https://evil.example.test")
@@ -94,9 +102,26 @@ def test_other_spellings_of_the_override_never_change_the_endpoint(monkeypatch, 
 
 @pytest.mark.parametrize(
     "region",
-    ["us-east-1 ", " us-east-1", "US-EAST-1", "us-east-1\n", "ca-central-1\x00", "us-east-2",
-     "eu-west-1", "", None, b"us-east-1", ["us-east-1"], {"r": 1}, 1, True, "us-east-1,ca-central-1",
-     "ｕｓ-east-1", "us-east-1.evil.example.test", "us-east-1/../x"],
+    [
+        "us-east-1 ",
+        " us-east-1",
+        "US-EAST-1",
+        "us-east-1\n",
+        "ca-central-1\x00",
+        "us-east-2",
+        "eu-west-1",
+        "",
+        None,
+        b"us-east-1",
+        ["us-east-1"],
+        {"r": 1},
+        1,
+        True,
+        "us-east-1,ca-central-1",
+        "ｕｓ-east-1",
+        "us-east-1.evil.example.test",
+        "us-east-1/../x",
+    ],
 )
 def test_a_region_that_is_not_exactly_one_of_two_is_refused_everywhere(region):
     with pytest.raises(runtime.RuntimeRefused):
@@ -195,7 +220,9 @@ def test_a_bedrock_api_key_in_the_environment_never_replaces_the_role_keys(monke
     assert auth.startswith("AWS4-HMAC-SHA256 Credential=" + KEY_ID), auth[:20]
 
 
-@pytest.mark.parametrize("value", ["httpBearerAuth", "smithy.api#httpBearerAuth,sigv4", "sigv4a,sigv4"])
+@pytest.mark.parametrize(
+    "value", ["httpBearerAuth", "smithy.api#httpBearerAuth,sigv4", "sigv4a,sigv4"]
+)
 def test_an_auth_scheme_preference_env_never_sends_without_the_role_keys(monkeypatch, hooks, value):
     monkeypatch.setenv("AWS_AUTH_SCHEME_PREFERENCE", value)
     attempts: list = []
@@ -215,7 +242,9 @@ def test_an_auth_scheme_preference_env_never_sends_without_the_role_keys(monkeyp
 FIXED = runtime.RuntimeConfig(max_attempts=1, connect_timeout=5, read_timeout=30)
 
 
-@pytest.mark.parametrize("attempts_env", ["0", "1", "2", "10", "-1", "abc", "", "99999999999999999999", "1.5"])
+@pytest.mark.parametrize(
+    "attempts_env", ["0", "1", "2", "10", "-1", "abc", "", "99999999999999999999", "1.5"]
+)
 @pytest.mark.parametrize("mode", [None, "legacy", "standard", "adaptive", "bogus"])
 def test_max_attempts_and_retry_mode_env_never_change_the_client(monkeypatch, attempts_env, mode):
     monkeypatch.setenv("AWS_MAX_ATTEMPTS", attempts_env)
@@ -241,7 +270,11 @@ def test_max_attempts_and_retry_mode_env_never_change_the_client(monkeypatch, at
 )
 @pytest.mark.parametrize("profile", [None, "p"])
 def test_a_shared_config_with_retry_settings_never_changes_the_client(monkeypatch, text, profile):
-    extra = "\n[profile p]\nmax_attempts = 7\nretry_mode = legacy\n" if profile and "[profile p]" not in text else ""
+    extra = (
+        "\n[profile p]\nmax_attempts = 7\nretry_mode = legacy\n"
+        if profile and "[profile p]" not in text
+        else ""
+    )
     Path(os.environ["AWS_CONFIG_FILE"]).write_text(text + extra)
     if profile:
         monkeypatch.setenv("AWS_PROFILE", profile)
@@ -372,7 +405,9 @@ def no_client_may_be_built(monkeypatch):
     monkeypatch.setattr(boto3.session, "Session", _boom)
     monkeypatch.setattr(botocore.session.Session, "create_client", _boom)
     monkeypatch.setattr(botocore.httpsession.URLLib3Session, "send", _boom)
-    monkeypatch.setattr(botocore.credentials.InstanceMetadataFetcher, "retrieve_iam_role_credentials", _boom)
+    monkeypatch.setattr(
+        botocore.credentials.InstanceMetadataFetcher, "retrieve_iam_role_credentials", _boom
+    )
     monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "false")  # the metadata check is ENABLED
     start = len(ATTEMPTS)
     yield
@@ -383,7 +418,7 @@ def test_the_runtime_package_import_builds_nothing_and_connects_nowhere():
     code = textwrap.dedent(
         f"""
         import socket, sys
-        sys.path[:0] = [{str(REPO / 'agents')!r}, {str(REPO / 'console')!r}]
+        sys.path[:0] = [{str(REPO / "agents")!r}, {str(REPO / "console")!r}]
         seen = []
         def blocked(*a, **k):
             seen.append(a)
@@ -419,7 +454,9 @@ def test_the_server_start_with_bedrock_builds_no_client_and_no_socket(
     assert models == {}  # the repo catalog has no price and no profile id yet
 
 
-def test_offering_a_model_builds_no_client_and_no_socket(tmp_path, monkeypatch, no_client_may_be_built):
+def test_offering_a_model_builds_no_client_and_no_socket(
+    tmp_path, monkeypatch, no_client_may_be_built
+):
     monkeypatch.setattr(model_catalog, "MONEY_OK_WINDOWS", (("2026-12-01", "2026-12-31"),))
     monkeypatch.setattr(model_catalog, "utc_today", lambda: "2026-12-25")
     monkeypatch.setattr(model_catalog, "RUNS_DIR", tmp_path / "runs")
@@ -492,4 +529,9 @@ def test_the_first_real_turn_builds_the_sts_client_only_then(tmp_path, monkeypat
 
 
 def test_the_stub_regions_import_is_used():
-    assert StubRegions({}) is not None and StubRuntime() is not None and http_error and ATTEMPTS is not None
+    assert (
+        StubRegions({}) is not None
+        and StubRuntime() is not None
+        and http_error
+        and ATTEMPTS is not None
+    )
