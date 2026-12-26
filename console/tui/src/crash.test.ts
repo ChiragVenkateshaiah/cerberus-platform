@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { EventEmitter } from "node:events";
-import { CRASH_LINE, crashListenerSnapshot, installCrashHandlers, makeCrashHandler, removeListenersSince } from "./crash";
+import { CRASH_LINE, crashListenerSnapshot, installCrashHandlers, installSignalHandlers, makeCrashHandler, removeListenersSince, SIGNAL_EXIT_CODES } from "./crash";
 
 // An OSC 52 clipboard write. A crash line must never carry it.
 const PAYLOAD = "\x1b]52;c;AAAA\x07";
@@ -78,4 +78,21 @@ test("removeListenersSince removes only the crash listeners added after the snap
   removeListenersSince(proc, before);
   expect(proc.listeners("uncaughtException")).toEqual([older]);
   expect(proc.listeners("unhandledRejection")).toEqual([]);
+});
+
+test("a signal restores the terminal once and exits with its own code, with no line", () => {
+  const proc = new EventEmitter();
+  const codes: number[] = [];
+  let destroyed = 0;
+  installSignalHandlers(proc, { destroy: () => destroyed++, exit: (code) => codes.push(code) });
+  proc.emit("SIGTERM");
+  proc.emit("SIGTERM");
+  expect(destroyed).toBe(1);
+  expect(codes).toEqual([143]);
+  const hup = new EventEmitter();
+  const hupCodes: number[] = [];
+  installSignalHandlers(hup, { exit: (code) => hupCodes.push(code) });
+  hup.emit("SIGHUP");
+  expect(hupCodes).toEqual([129]);
+  expect(SIGNAL_EXIT_CODES.SIGINT).toBe(0);
 });

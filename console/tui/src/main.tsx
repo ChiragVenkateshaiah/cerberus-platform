@@ -7,7 +7,7 @@ import { App } from "./app";
 import { writeExport } from "./export-file";
 import { loadApi, readConsoleConfig } from "./config";
 import { applyTheme } from "./colors";
-import { crashListenerSnapshot, installCrashHandlers, makeCrashHandler, removeListenersSince } from "./crash";
+import { crashListenerSnapshot, installCrashHandlers, installSignalHandlers, makeCrashHandler, removeListenersSince } from "./crash";
 import { createConsoleSession, REQUEST_FAILED } from "./session";
 
 const CONFIG_LINE = "The terminal client cannot start. Check the server address and the token file.\n";
@@ -72,6 +72,8 @@ async function main(): Promise<void> {
   }
   removeListenersSince(process, before);
   installCrashHandlers(process, crash);
+  // A signal restores the terminal at once and exits with its own code (crash.ts SIGNAL_EXIT_CODES).
+  installSignalHandlers(process, { destroy: () => renderer.destroy(), exit: (code) => process.exit(code) });
   try {
     await render(
       () => (
