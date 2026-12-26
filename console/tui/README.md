@@ -153,8 +153,10 @@ While a menu or dialog is open, typed text and paste do not reach the draft.
 
 ## Stream batching
 
-- The stream events of a turn wait in a queue. A timer applies at most 200 of them every 30 ms, in one store write, so one event does not redraw the timeline. Any other action first applies the queued events, so the order holds (`src/event-batch.ts`).
-- The worst delay of an event is one tick (30 ms) plus the work of one tick: at most 200 reduce steps and one redraw. The queue has no cap; the server stops a turn at 12 model calls.
+- The first stream event after a quiet time is applied at once. Events that come in the next 30 ms wait in a queue (`src/event-batch.ts`).
+- A timer applies the queue every 30 ms, in one store write. The batch doubles while a write takes under 5 ms, and halves when a write takes over 10 ms. It never holds more than 200 events. Any other action applies the queue first, so the order holds.
+- One event is never split. An event that costs more than the budget still runs in one tick.
+- The queue has no cap. A flood of large events can grow it.
 - A send that ends flushes its queue before it returns.
 
 ## Signals and exit codes

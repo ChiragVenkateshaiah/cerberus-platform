@@ -2,7 +2,7 @@
 # Tester lane T4: a real-terminal smoke test of the terminal client in tmux, against the REAL local server with the FAKE model.
 # Usage: smoke.sh RUN_NUMBER [SEED]
 # Needs: tmux, bun, and a python with the app dependencies (APP_PYTHON; .venv-app of any worktree works). No AWS, no network but loopback.
-# It makes its own throwaway HOME, free port and tmux session "t4hunt-<run>-<pid>", and stops only what it started.
+# It makes its own throwaway HOME, free port and tmux session "ftui-hunt-<run>-<pid>", and stops only what it started.
 set -u
 RUN="${1:-1}"
 SEED="${2:-$RUN}"
@@ -11,8 +11,8 @@ REPO="$(cd "$HERE/../../.." && pwd)"
 APP_PYTHON="${APP_PYTHON:-$REPO/.venv-app/bin/python}"
 export PATH="$HOME/.bun/bin:$PATH"
 TMPROOT="${TMPDIR:-/tmp}"
-WORK="$(mktemp -d "$TMPROOT/t4hunt-run${RUN}-XXXXXX")"
-SESSION="t4hunt-${RUN}-$$"
+WORK="$(mktemp -d "$TMPROOT/ftui-hunt-run${RUN}-XXXXXX")"
+SESSION="ftui-hunt-${RUN}-$$"
 OUT="$WORK/out"
 mkdir -p "$OUT" "$WORK/home/.cerberus/drafts" "$WORK/home/.cerberus/exports"
 chmod 700 "$WORK/home/.cerberus" "$WORK/home/.cerberus/drafts" "$WORK/home/.cerberus/exports"
