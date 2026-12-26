@@ -26,7 +26,18 @@ from cerberus_app import live as live_mode
 from cerberus_console import api as console_api
 from cerberus_console import config, sanitize
 from cerberus_console.sources import Sources
-from cerberus_investigator import context, decisions, findings, loop, policy, refs, schema
+from cerberus_investigator import (
+    bedrock_adapter,
+    context,
+    decisions,
+    findings,
+    loop,
+    model_catalog,
+    policy,
+    refs,
+    schema,
+)
+from cerberus_investigator import prompt as model_prompt
 from cerberus_investigator import scope as investigator_scope
 from cerberus_investigator import store as session_files
 from cerberus_investigator.adapter import FakeAdapter
@@ -954,20 +965,39 @@ class Investigator:
         await _send_json(send, 200, view)
 
 
+def live_models_at_start(runtime_for, *, ai_home) -> dict:
+    """The live models offered at start (`--bedrock`), with the prompt and rules hashes read now.
+
+    `runtime_for` comes from the runtime package; this module imports no AWS SDK. A changed prompt
+    or a changed rules file offers no model (bedrock_adapter.offered_factories, ADR 0039 D8).
+    """
+    investigator_dir = Path(model_catalog.__file__).resolve().parent
+    return bedrock_adapter.offered_factories(
+        runtime_for,
+        ai_home=ai_home,
+        committed_path=investigator_dir / model_catalog.COMMITTED_FILE,
+        rows_path=investigator_dir / model_catalog.ROWS_FILE,
+        prompt_sha=model_prompt.PROMPT_SHA256,
+        rules_sha=model_catalog.rules_sha256(),
+    )
+
+
 def build(
     state_dir: Path | None = None,
     *,
     live=None,
     decisions: bool = False,
     scope: str = "cerberus",
+    live_models=None,
 ) -> Investigator:
     """Start-up: the state lock, private folders, expired sessions deleted, a new token.
 
     The lock comes first (S2): a second server on the same folder raises AlreadyRunning before it
-    purges a session or replaces the token. Fake model only.
+    purges a session or replaces the token. Fake model only, unless `live_models` is given.
 
     `live` is the `Live` reader of --live, or None. It serves only the AWS status view.
     `decisions` turns on the owner decision marks in the same folder (ADR 0045); off by default.
+    `live_models` is the dict of BedrockAdapterFactory objects of `--bedrock` (None by default).
     """
     state_dir = state_dir or Path.home() / ".cerberus"
     lock = hold_lock(state_dir)
@@ -979,6 +1009,7 @@ def build(
         live=live,
         decisions_dir=state_dir if decisions else None,
         scope=scope,
+        live_models=live_models,
     )
     inv.state_lock = lock
     return inv
