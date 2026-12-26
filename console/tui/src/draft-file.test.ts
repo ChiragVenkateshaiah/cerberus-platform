@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, chmodSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, closeSync, constants, fstatSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import type { FileHandle } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -57,12 +57,29 @@ async function read(name: string, dir = folder, readAt?: ReadAt): Promise<string
 function treeHash(dir: string): string {
   const hash = createHash("sha256");
   const walk = (path: string) => {
-    for (const entry of readdirSync(path).sort()) {
-      const full = join(path, entry);
-      const info = lstatSync(full);
-      hash.update(`${relative(dir, full)}|${info.mode}|${info.size}|${info.mtimeMs}|${info.ino}|${info.uid}\n`);
-      if (info.isDirectory()) walk(full);
-      else if (info.isFile()) hash.update(readFileSync(full));
+    for (const entry of readdirSync(path, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const full = join(path, entry.name);
+      const label = relative(dir, full);
+      if (entry.isDirectory()) {
+        hash.update(`${label}|dir\n`);
+        walk(full);
+        continue;
+      }
+      // One open, then the metadata and the bytes from the descriptor (no check-then-use on the path).
+      let fd: number;
+      try {
+        fd = openSync(full, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      } catch {
+        hash.update(`${label}|unopenable\n`); // a link or an entry that cannot be opened read-only
+        continue;
+      }
+      try {
+        const info = fstatSync(fd);
+        hash.update(`${label}|${info.mode}|${info.size}|${info.mtimeMs}|${info.ino}|${info.uid}\n`);
+        if (info.isFile()) hash.update(readFileSync(fd));
+      } finally {
+        closeSync(fd);
+      }
     }
   };
   walk(dir);
