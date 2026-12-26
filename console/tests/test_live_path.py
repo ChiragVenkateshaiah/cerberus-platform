@@ -20,6 +20,13 @@ from types import SimpleNamespace
 
 import pytest
 
+# The live path imports the investigator app (pydantic). The plain console step has no app
+# packages, so it skips this file; the strict step sets CERBERUS_REQUIRE_APP.
+if os.environ.get("CERBERUS_REQUIRE_APP"):
+    import fastapi  # noqa: F401
+else:
+    pytest.importorskip("fastapi")
+
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "agents"))
 sys.path.insert(0, str(REPO / "console"))
