@@ -734,6 +734,21 @@ def test_the_eval_caps_are_the_owner_numbers_and_the_console_caps_stay(home):
     assert len(_rows(home)) == 2
 
 
+def test_the_console_month_table_is_a_copy_and_both_sets_are_read_only(monkeypatch):
+    """CONSOLE_CAPS.month is a copy of MONTH_MICRO, so a later change to the dict is not seen.
+
+    Item assignment on the month table of either set raises TypeError.
+    """
+    before = dict(ledger.CONSOLE_CAPS.month)
+    monkeypatch.setitem(ledger.MONTH_MICRO, "2027-01", ledger.to_micro(5.0))
+    assert "2027-01" not in ledger.CONSOLE_CAPS.month
+    assert dict(ledger.CONSOLE_CAPS.month) == before
+    with pytest.raises(TypeError):
+        ledger.CONSOLE_CAPS.month["2026-12"] = 0
+    with pytest.raises(TypeError):
+        ledger.EVAL_CAPS.month["2026-12"] = 0
+
+
 def _eval_reserve_in_child(home_path, n, barrier, results):
     """One process: wait at the barrier, then reserve five times with the eval caps.
 

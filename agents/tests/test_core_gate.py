@@ -790,6 +790,12 @@ def test_eval_rows_use_the_console_month_room(tmp_path):
     assert caught.value.reason == "cap_month"
 
 
+def test_a_bare_gated_adapter_uses_the_console_caps(home):
+    """A GatedAdapter built without `caps` keeps the console set, never the eval set."""
+    adapter = GatedAdapter(Stub(), {"eval_status": "pass"}, ai_home=home)
+    assert adapter._caps is ledger.CONSOLE_CAPS
+
+
 def test_the_default_gate_uses_the_console_caps(tmp_path):
     """A gate built without `caps` refuses the sixth 0.06 call of one day: the console day line."""
     path = _allowlist(tmp_path, overrides={"price_in": 5.0, "price_out": 5.0, "premium": 0.0})

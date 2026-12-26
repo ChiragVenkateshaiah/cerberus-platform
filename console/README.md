@@ -343,6 +343,8 @@ Every model call of the investigator passes the gate in `agents/cerberus_core` (
 
 Two cap sets share one ledger (owner decision 2026-12-26). The console set, `CONSOLE_CAPS`, is used by the server: session $0.10, turn $0.06, day $0.30, and month `2026-12` $1.00. The eval set, `EVAL_CAPS`, is used only by `eval_inv --live` for one eval window: day $0.60 and month `2026-12` $2.00. The session and turn lines are the same in both sets. Only the eval CLI passes `EVAL_CAPS`, and no server file names it. The eval rows are in the same ledger, so they count against the console month room. After the eval the console has less or no room in `2026-12`. That is the safe direction. The owner file can only lower a limit, never raise one.
 
+Per-session cap: a worst-case call is about $0.0188 at the ADR 0039 assumed prices ($1 and $5 per million tokens, plus a 10 percent premium); the session check is the booked total plus the worst case of the new call; a typical settled call of 4,000 input and 300 output tokens is about $0.006, so about 14 calls fit under $0.10 and the 15th refuses `cap_session` (assumed prices, unverified: the committed prices are null); if an eval session stops with `cap_session` the owner raises the eval session cap by a new dated decision (ADR 0048 D7).
+
 The eval-lock check takes a non-blocking lock on `ai-spend.jsonl` for an instant. A sweep that starts at exactly that instant stops safely and must be started again.
 
 A settle that the ledger refuses does not stop the turn. The model's answer is returned, and the log gets one line: `settle refused: ledger_error`. The next call refuses with `ledger_error`. The refusal lasts until the server restarts, so repair the ledger first.
@@ -355,6 +357,7 @@ Recovery steps:
 - If the last line of the ledger is torn (a crash), the ledger refuses: trim the partial line by hand, keeping every complete row.
 - A crash during a seal write can leave a `.console-spend-seal-*.tmp` file in the AI home. It is harmless: delete it.
 - If a reset stopped after the new ledger was written and before its seal, every call refuses with `ledger_error`. Delete the stale `console-spend.seal`: it is rebuilt from the ledger on the next call. The reset is not run again, because the ledger exists.
+- If a reset crashes after the ledger link and before the seal publish, a stale seal from the old ledger remains. With an old seal of rows=0 the carry ledger is accepted as one row ahead and the seal is rebuilt; with an old seal of 1 or more rows the next call refuses `ledger_error`: delete the seal and it is rebuilt from the ledger.
 
 ## Bedrock adapter (21.11e, offline)
 

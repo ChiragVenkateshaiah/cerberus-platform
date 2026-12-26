@@ -33,8 +33,10 @@ Budgets alert on.
 A crash during a seal write can leave a `.console-spend-seal-*.tmp` file in the AI home. It is
 harmless: delete it.
 
-A reset that stopped after the new ledger and before its seal leaves a stale seal: calls refuse
-with ledger_error. Delete the seal: it is rebuilt from the ledger on the next call.
+If a reset crashes after the ledger link and before the seal publish, a stale seal from the old
+ledger remains. With an old seal of rows=0 the carry ledger is accepted as one row ahead and the
+seal is rebuilt; with an old seal of 1 or more rows the next call refuses ledger_error: delete the
+seal and it is rebuilt from the ledger.
 """
 
 import contextlib
@@ -149,8 +151,9 @@ class Caps:
     month: Mapping[str, int]
 
 
-# Normal console use. The caps above, as a set. The server always uses this set.
-CONSOLE_CAPS = Caps(SESSION_MICRO, TURN_MICRO, DAY_MICRO, MappingProxyType(MONTH_MICRO))
+# Normal console use. The caps above, as a set. The server always uses this set. The month table
+# is a copy, so a later change to MONTH_MICRO does not change this set.
+CONSOLE_CAPS = Caps(SESSION_MICRO, TURN_MICRO, DAY_MICRO, MappingProxyType(dict(MONTH_MICRO)))
 
 # Owner decision 2026-12-26 ("Raise caps for one eval window"). Only the eval route
 # (`eval_inv --live`) passes this set. The session and turn caps stay the same. The day cap and
