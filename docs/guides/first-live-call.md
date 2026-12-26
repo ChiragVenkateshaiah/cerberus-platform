@@ -27,7 +27,7 @@ Spend limits in the repo:
 | One session (both routes) | $0.10 | `agents/cerberus_core/ledger.py:71` (`SESSION_CAP`) |
 | One turn (both routes) | $0.06 | `agents/cerberus_core/ledger.py:72` (`TURN_CAP`) |
 | One UTC day, console | $0.30 | `agents/cerberus_core/ledger.py:73` (`DAY_CAP`) |
-| One UTC day, eval | $0.60 | `agents/cerberus_core/ledger.py:162` (`EVAL_DAY_CAP`) |
+| One UTC day, eval | $2.00 | `agents/cerberus_core/ledger.py:175` (`EVAL_DAY_CAP`) |
 | One month, console. A month not in the table has no room | `{"2026-12": 1.00}` | `agents/cerberus_core/ledger.py:75` (`MONTH_CAPS`) |
 | One month, eval | `{"2026-12": 2.00}` | `agents/cerberus_core/ledger.py:163` (`EVAL_MONTH_CAPS`) |
 | Console investigator line | $1 | ADR 0039 D6 |
@@ -44,10 +44,9 @@ Read this before Step E.
 > Eval rows count against the console month room in `2026-12`. After the eval, the console stays closed for December until the owner decides.
 > The real December maximum is about $2.02 (ADR 0048 D4, U on prices). That is inside the $3 AI line.
 >
-> **OPEN, and it blocks the plan below.** One eval run is one process on one UTC day. It writes one run record. The code has no resume (`console/eval_inv/runner.py`, `run_corpus`).
-> When the day total reaches $0.60, later calls of the same run get `cap_day`.
-> ADR 0048 D6 assumes that one run spans three UTC days. The code does not do that.
-> See section 10, "One run, one UTC day". The owner decides before Step E.
+> **DECIDED 2026-12-26: a one-day eval.** One eval run is one process on one UTC day, and it writes one run record. The code has no resume (`console/eval_inv/runner.py`, `run_corpus`).
+> The owner answered "One-day eval: day cap $2.00", so the eval day cap is $2.00 (ADR 0048 D1, D3, D4, D6). The whole run, about $2.02 at the worst case (U on prices), is sized to one UTC day under that cap and the December month cap of $2.00.
+> See section 10, "One run, one UTC day".
 
 Run order. The section letters below keep the owner pack numbering. The order differs from the letters.
 
@@ -94,7 +93,7 @@ The status below is the state on `main` at 62a15c8, read on 2026-12-26.
 - [ ] **Dated money OK in code.**
   Check `console/cerberus_investigator/model_catalog.py`, line 58 (`MONEY_OK_WINDOWS`). It must hold a window that covers today in UTC. Status: not met (`()`).
   The window is a reviewed code change. An agent opens that PR. The owner gives the dates.
-- [ ] **One run fits the eval day cap.** See section 10, "One run, one UTC day". Status: open (owner decision). The code does not span days.
+- [x] **One run fits the eval day cap.** Decided 2026-12-26: a one-day eval with a $2.00 day cap (section 10).
 - [x] **Cap question decided.** See the DECIDED block in section 0. ADR 0048 is Accepted. Status: met.
 - [ ] **Owner decisions recorded.** These are in the owner pack and in no file:
   ADR 0041 D6 option B still holds (owner pack risk 2).
@@ -369,7 +368,7 @@ The environment variable `CERBERUS_AI_OFF` also turns AI off. It is read at star
 
 > **Timeline.**
 > Today is 2026-12-26. The December exception ends 2026-12-31.
-> Count: gates (1 day), the eval (3 days at $0.60 a day), the row PR (1 day). Start the eval by 2026-12-29.
+> Count: gates (1 day), the eval (1 UTC day at a $2.00 day cap), the row PR (1 day). Start the eval by 2026-12-30.
 > The code runs one eval as one process on one UTC day. See section 10, "One run, one UTC day", before you start.
 
 ### E1. Pre-checks (FREE)
@@ -378,7 +377,7 @@ Check each item first:
 
 - Section 1 gates are met. The dated money OK is in `docs/adr-status.md` and in `MONEY_OK_WINDOWS`.
 - The DECIDED block in section 0 is read. The eval caps are on `main`.
-- The owner decided how one run fits the $0.60 day cap (section 10).
+- The one-day eval is decided: the eval day cap is $2.00 (section 10).
 - Ledger health is OK (section 1). Both files exist, mode 0600.
 - Step A is merged. The role is applied and the smoke checks passed (Step B).
 - The owner file exists with mode 0600.
@@ -522,7 +521,7 @@ The agent continues from what you paste. Never paste keys, tokens, ARNs or accou
 
 These limits come from `docs/security/console-threat-model.md`, rows 45 to 54, and from ADR 0048.
 
-- **One run, one UTC day (OPEN; blocks the plan in section 0).** One `eval_inv --live` run executes all 20 sessions in one process (`console/eval_inv/runner.py`, `run_corpus`). It writes one run record for its UTC day (`console/eval_inv/__main__.py`, `_live`). The code has no resume. The day cap counts all rows of the UTC day, eval rows and console rows (`agents/cerberus_core/ledger.py`, `_check_caps`). When the day total reaches $0.60, later calls get `cap_day`. ADR 0048 D6 assumes three UTC days at $0.60 a day, and the plan says the run must start by 2026-12-29. The code does not match that assumption. The owner decides before Step E: a code change for multi-day runs, a new dated decision, or another plan.
+- **One run, one UTC day (DECIDED 2026-12-26: a one-day eval, day cap $2.00).** One `eval_inv --live` run executes all 20 sessions in one process (`console/eval_inv/runner.py`, `run_corpus`). It writes one run record for its UTC day (`console/eval_inv/__main__.py`, `_live`). The code has no resume. The day cap counts all rows of the UTC day, eval rows and console rows (`agents/cerberus_core/ledger.py`, `_check_caps`). When the day total reaches the $2.00 eval day cap, later calls get `cap_day`. The owner chose a one-day eval (2026-12-26), so the run must start by 2026-12-30 and finish within one UTC day. A console turn on the same UTC day shares that $2.00, so leave the console unused that day.
 - **The eval rows and the console rows share the caps (ADR 0048 D3).** A day with eval spend has less console room that day. A December with eval spend has less console room in `2026-12`. The owner file can only lower a limit.
 - **Per-session cap (ADR 0048 D7, U).** The eval session cap is $0.10. A worst-case call is about $0.0188 at the ADR 0039 assumed prices ($1 and $5 per million tokens, plus a 10 percent premium). About 14 typical settled calls fit under $0.10. The 15th refuses with `cap_session`. The prices are null today, so this is unverified. If a session stops with `cap_session`, the owner raises the eval session cap by a new dated decision.
 - **The month close (row 45). Done for a deleted or renamed ledger.** The seal `console-spend.seal` refuses `ledger_missing`, and the reset `make console-ledger-reset` carries the month total (`agents/cerberus_core/ledger.py`, lines 17 to 23; PR #495).
