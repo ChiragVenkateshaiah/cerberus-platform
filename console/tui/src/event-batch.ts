@@ -1,6 +1,7 @@
 // Batches the stream events of the terminal client. A flood of events would otherwise write the store once per
-// event, and each write re-renders the timeline. Stream events wait in a queue. A timer applies at most
-// BATCH_MAX_EVENTS of them per tick, in one store write, so the input loop stays free between ticks.
+// event, and each write re-renders the timeline. The first event after a quiet time is applied at once. Events that
+// come in the next BATCH_TICK_MS wait in a queue; a timer applies at most BATCH_MAX_EVENTS of them per tick, in one
+// store write. So a single event shows at once, and a flood costs one write per tick, and the input loop stays free.
 import type { Action } from "console-client-core";
 
 /** The time between two ticks, in milliseconds. */
@@ -14,7 +15,7 @@ export interface BatchStore {
 }
 
 export interface EventBatcher {
-  /** A stream event waits for the next tick. Any other action is applied now, after the queued events. */
+  /** A stream event is applied at once, or waits for the next tick when its window is open. Any other action is applied now, after the queued events. */
   dispatch(action: Action): void;
   /** Apply every queued event now. */
   flush(): void;
@@ -31,15 +32,13 @@ export function createEventBatcher(
   const queue: Action[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
 
-  function arm(): void {
-    if (timer === null) timer = setTimeout(tick, tickMs);
-  }
-
+  // The window is open while the timer is set. An event in an open window waits in the queue.
   function tick(): void {
     timer = null;
     const batch = queue.splice(0, maxEvents);
     if (batch.length > 0) store.dispatchAll(batch);
-    if (queue.length > 0) arm();
+    // With events still queued, the window stays open. With none left, the next event applies at once.
+    if (queue.length > 0) timer = setTimeout(tick, tickMs);
   }
 
   function flush(): void {
@@ -53,8 +52,12 @@ export function createEventBatcher(
   return {
     dispatch(action) {
       if (action.type === "stream/event") {
-        queue.push(action);
-        arm();
+        if (timer === null) {
+          store.dispatch(action);
+          timer = setTimeout(tick, tickMs);
+        } else {
+          queue.push(action);
+        }
         return;
       }
       flush();
