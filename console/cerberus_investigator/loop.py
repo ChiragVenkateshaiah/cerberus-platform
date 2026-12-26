@@ -59,8 +59,11 @@ FAILURES = {
 def bounded(text: str, cap: int) -> tuple[str, bool]:
     """Printable ASCII, masked, at most `cap` characters; and whether it was cut."""
     text = text if isinstance(text, str) else ""
-    clean = context.mask(sanitize.clean_str(text, cap=len(text) * 2 + 8))
-    if len(clean) <= cap:
+    # Cut before the mask, so a long text costs little time. Eight caps keep the masking of the
+    # first `cap` characters; the final cut below is the bound.
+    head = text[: cap * 8]
+    clean = context.mask(sanitize.clean_str(head, cap=len(head) * 2 + 8))
+    if len(clean) <= cap and len(head) == len(text):
         return clean, False
     if cap <= len(sanitize.TRUNCATED) + 1:
         return "", True
