@@ -168,6 +168,13 @@ def test_mutation_remove_file_from_verify_ops_step(tmp_path: Path) -> None:
     assert "python -m pytest -q tools/ops" in text
     # name a directory that does not contain tools/ops: tools/ops tests then run nowhere
     v.write_text(text.replace("python -m pytest -q tools/ops", "python -m pytest -q tools/version"))
+    # The CI job ops-tests runs tools/ops too, so name another directory there as well.
+    ci = root / ".github" / "workflows" / "code-ci.yml"
+    ci_text = ci.read_text()
+    assert "pytest -q tools/ops orchestration demo" in ci_text
+    ci.write_text(
+        ci_text.replace("pytest -q tools/ops orchestration demo", "pytest -q orchestration demo")
+    )
     problems = ctw.check(root)
     assert any("tools/ops/test_money_ok.py" in p for p in problems)
 

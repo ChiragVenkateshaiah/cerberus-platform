@@ -49,6 +49,10 @@ on:
       - "launch/**"
       - "pyproject.toml"
       - "requirements-dev.txt"
+      - "tools/ops/**"
+      - "orchestration/**"
+      - "demo/**"
+      - "docs/guides/owner-p0.md"
       - "Makefile"
       - ".github/workflows/code-ci.yml"
 
@@ -518,6 +522,33 @@ jobs:
 
       - name: version check
         run: make version-check
+
+  # The ops, orchestration and demo tests. They ran only in make verify (orchestration/verify.sh)
+  # and the Makefile, so no CI job ran them. orchestration/test_bun_audit_collect.py imports
+  # cerberus_landing, so PYTHONPATH includes console. Plain pytest only: no PyYAML import, no
+  # boto3, no AWS, no network beyond pip.
+  ops-tests:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install pytest
+        run: pip install --quiet pytest==9.2.0
+
+      - name: pytest ops, orchestration and demo
+        env:
+          PYTHONPATH: agents:console
+        run: python -m pytest -q tools/ops orchestration demo
+
+      # The checker fails when a test file is run by no step. It reads this workflow too.
+      - name: test wiring
+        run: python3 tools/ops/check_test_wiring.py
 
   dbt-validate:
     runs-on: ubuntu-latest
