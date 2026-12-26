@@ -125,12 +125,6 @@ SURVIVORS = [
 ]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-11: redact_text catches only AKIA/ASIA ids on a word boundary, labelled "
-    "aws_secret*/session_token values and 100+ character runs; bare 40 character secrets, "
-    "SecretAccessKey, URL passwords, '_'-joined key ids and short bearer tokens survive",
-)
 @pytest.mark.parametrize(("name", "text"), SURVIVORS, ids=[n for n, _ in SURVIVORS])
 def test_credential_shaped_values_do_not_survive_redact_text(name, text):
     out = runtime.redact_text(text)
@@ -151,11 +145,6 @@ def test_the_redactor_is_fast_on_hostile_text_that_is_not_the_label_repeat(text)
     assert _timed(text) < 2.0
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-12: SECRET_LABEL `aws_secret\\w*` is quadratic on repeated 'aws_secret' text: 80 KB "
-    "takes about 10 s in the log filter (the thread that logs stalls); input is not bounded",
-)
 def test_the_redactor_is_not_quadratic_on_repeated_aws_secret_text():
     assert _timed("aws_secret" * 3000) < 0.5  # 30 KB takes about 1.4 s
 
@@ -236,12 +225,6 @@ def test_every_botocore_and_urllib3_logger_has_the_guard_after_a_full_flow(hooks
     assert missing == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-13: the guard is put on the loggers that exist when it is installed; a "
-    "botocore/urllib3 child logger created later has no guard (logger filters do not apply to "
-    "records that come from a child), so a DEBUG line with a key id would pass",
-)
 def test_a_child_logger_created_after_the_guard_is_guarded_too(all_logs):
     runtime._guard_logs()
     late = logging.getLogger("botocore.created_after_the_guard")

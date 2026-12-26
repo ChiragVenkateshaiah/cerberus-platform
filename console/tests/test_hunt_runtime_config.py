@@ -181,13 +181,6 @@ def test_a_shared_config_file_cannot_move_the_endpoint_or_the_signing(monkeypatc
     assert attempts[0][0].startswith("https://bedrock-runtime.us-east-1.amazonaws.com/")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-10: AWS_BEARER_TOKEN_BEDROCK in the environment makes botocore sign the Converse "
-    "call as `Authorization: Bearer <token>` instead of with the assumed-role keys, so the call "
-    "runs as another identity (the Bedrock API key), not as cerberus-ops-agent (ADR 0041 D2). "
-    "runtime.py refuses AWS_ENDPOINT_URL* but not this variable",
-)
 def test_a_bedrock_api_key_in_the_environment_never_replaces_the_role_keys(monkeypatch, hooks):
     monkeypatch.setenv("AWS_BEARER_TOKEN_BEDROCK", "BEARERCANARY-" + "b" * 30)
     attempts: list = []

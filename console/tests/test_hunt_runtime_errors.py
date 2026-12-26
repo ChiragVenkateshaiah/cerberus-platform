@@ -110,12 +110,6 @@ def test_a_real_botocore_exception_through_the_real_client_is_one_fixed_code(hoo
     assert info.value.__cause__ is None and info.value.__context__ is None
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-17: classify() maps a botocore SSLError and ProxyConnectionError (both "
-    "botocore ConnectionError subclasses, which are not the builtin ConnectionError) to 'unknown' "
-    "instead of 'connection'; the owner sees the wrong reason",
-)
 @pytest.mark.parametrize(
     "exc",
     [

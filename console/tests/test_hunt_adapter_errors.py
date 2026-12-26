@@ -390,12 +390,6 @@ class _BadStr(Exception):
         raise RuntimeError("str failed: " + POISON)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-4: classify() calls str(exc) inside the except block; an exception whose __str__ "
-    "raises escapes the adapter as a raw error that is chained to the provider exception "
-    "(adapter contract: only AdapterError leaves complete)",
-)
 def test_an_exception_whose_str_raises_still_gives_a_fixed_adapter_error(tmp_path, rules_sha):
     factory, runtime, paths = _factory(tmp_path, rules_sha, [_BadStr(POISON)])
     gated = factory.for_session("b")
@@ -438,11 +432,6 @@ def test_a_hostile_response_attribute_does_not_leak_or_crash(tmp_path, rules_sha
     assert _clean("\n".join(logs) + _tb(info.value))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-4: same cause as above: classify() reads exc.response with getattr(..., None), "
-    "which only swallows AttributeError; a property that raises another error escapes",
-)
 def test_a_response_property_that_raises_is_a_fixed_error(tmp_path, rules_sha):
     factory, runtime, paths = _factory(tmp_path, rules_sha, [_ResponseGetter(POISON)])
     gated = factory.for_session("h")

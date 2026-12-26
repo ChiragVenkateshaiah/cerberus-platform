@@ -168,12 +168,6 @@ def test_threads_8_asking_at_once_all_get_the_same_valid_keys_and_assume_count_i
     assert 1 <= sts.assumed <= 8
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-15: RoleSession.credentials() has no lock: 8 threads that ask together each call "
-    "GetCallerIdentity and AssumeRole (up to 8 assumes for one renewal); the plan says one "
-    "session name and one assume per renewal",
-)
 def test_eight_threads_asking_together_cause_one_assume_only():
     worst = 0
     for _ in range(20):
@@ -393,12 +387,6 @@ def test_a_traceback_through_the_keys_holds_no_key():
             _scan(line)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-16: _Keys blocks __reduce_ex__ (pickle, copy) but Python 3.11+ object.__getstate__ "
-    "and object.__reduce__ still hand out the slot values to any code that calls them "
-    "(a serializer that calls __getstate__, or copyreg)",
-)
 def test_the_keys_object_refuses_getstate_and_reduce():
     keys = _objects()["keys"]
     for call in (lambda: keys.__getstate__(), lambda: keys.__reduce__()):

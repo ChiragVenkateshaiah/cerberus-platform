@@ -57,7 +57,9 @@ CODES = frozenset(
 )
 _TOOL_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _TIMEOUTS = frozenset({"ReadTimeoutError", "ConnectTimeoutError", "ReadTimeout", "ConnectTimeout"})
-_CONNECTIONS = frozenset({"EndpointConnectionError", "ConnectionClosedError"})
+_CONNECTIONS = frozenset(
+    {"EndpointConnectionError", "ConnectionClosedError", "SSLError", "ProxyConnectionError"}
+)
 _THROTTLES = frozenset({"ThrottlingException", "TooManyRequestsException"})
 _DENIED = "AccessDeniedException"
 _INVALID = "ValidationException"
@@ -75,15 +77,32 @@ class AdapterError(Exception):
 
 
 def _error_code(exc) -> str:
-    """The provider error code of a botocore-shaped exception, or "" (read here, never stored)."""
-    response = getattr(exc, "response", None)
-    error = response.get("Error") if isinstance(response, dict) else None
-    code = error.get("Code") if isinstance(error, dict) else None
+    """The provider error code of a botocore-shaped exception, or "" (read here, never stored).
+
+    An exception whose `response` property raises gives "" (BUG-4): nothing it says is used.
+    """
+    try:
+        response = getattr(exc, "response", None)
+        error = response.get("Error") if isinstance(response, dict) else None
+        code = error.get("Code") if isinstance(error, dict) else None
+    except Exception:  # a hostile attribute: the code is not read
+        return ""
     return code if isinstance(code, str) else ""
 
 
+def _message(exc) -> str:
+    """The lower-case text of an exception, or "" when its __str__ raises (BUG-4)."""
+    try:
+        return str(exc).lower()
+    except Exception:
+        return ""
+
+
 def classify(exc, region: str) -> str:
-    """The fixed code of a failed runtime call. Only a ca-central-1 refusal flips the Region."""
+    """The fixed code of a failed runtime call. Only a ca-central-1 refusal flips the Region.
+
+    Every read of the exception is guarded: a hostile __str__ or property must not escape.
+    """
     name = type(exc).__name__
     code = _error_code(exc)
     if code in _THROTTLES:
@@ -92,7 +111,7 @@ def classify(exc, region: str) -> str:
         return "timeout"
     if name in _CONNECTIONS or isinstance(exc, ConnectionError):
         return "connection"
-    refused = "operation not allowed" in str(exc).lower() or code == _DENIED
+    refused = "operation not allowed" in _message(exc) or code == _DENIED
     if region == CANADA_REGION and refused and code in {_DENIED, _INVALID, ""}:
         return "model_region_unavailable"
     if code == _DENIED:
