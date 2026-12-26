@@ -48,7 +48,7 @@ shows the letters: `s` sessions, `n` new, `x` cancel, `e` export, `r` retry, `h`
 `w` close tab, `j` next tab, `k` previous tab and `p` palette. Escape closes the hint and does not cancel
 a running turn. Any other key closes the hint and is not typed. The `keys.leader` value sets another
 chord, for example `{ "keys": { "leader": "Alt+G" } }`. A chord that an action uses, a reserved chord or
-a bad value gives Ctrl+L. The second letters are fixed in code. The web console has no leader key.
+a bad value gives Ctrl+L. The second letters are fixed in code. The web console has the same leader key, from the same tables (see `console/web/README.md`).
 
 `make tui ARGS=--last` opens the newest stored session at start. With no session, the client
 shows "No session to resume." The only option is `--last`; any other argument prints one line and

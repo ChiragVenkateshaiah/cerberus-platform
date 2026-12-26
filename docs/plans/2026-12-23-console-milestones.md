@@ -54,7 +54,7 @@ rules file (21.20m, needs its own decision record).
 - [ ] Owner items that a visitor could see: the failing CI apply of `dev-standing` (the owner's local apply clears it),
       and the model-select flake (retried once in CI, root cause not proven). Optional for the demo.
 
-Size limits to keep in mind: the web JS bundle is 92.46 KB of a 93 KB budget (owner decision 2026-12-25: "93 KB OK", for the web session import screen). Any new web
+Size limits to keep in mind: the web JS bundle is 93.16 KB of a 94 KB budget (owner decision 2026-12-26: "Raise to 94 KB and build it", for the web leader key). Any new web
 screen needs a budget decision first.
 
 ## Milestone 2: real model and the public version
