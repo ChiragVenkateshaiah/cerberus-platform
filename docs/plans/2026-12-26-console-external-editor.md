@@ -1,6 +1,6 @@
 # Plan: console long drafts and the external editor (21.20t slice B), ADR 0047
 
-Date: 2026-12-26. Status: plan for ADR 0047 (Proposed). Nothing is built. Planned by Opus (read only), saved by the main
+Date: 2026-12-26. Status: plan for ADR 0047 (Accepted 2026-12-26). The multi-line composer (#491) and `/draft` (#494) are merged; the external editor is not built. Planned by Opus (read only), saved by the main
 session. Marks: (V) read in a file on 2026-12-26; (U) not checked.
 
 ## 1. Question

@@ -4,7 +4,7 @@ Date: 2026-12-26
 
 ## Status
 
-Proposed (2026-12-26), design stage. Nothing is built. The owner decides acceptance. The owner's answers of 2026-12-26 are recorded below. No code, no Terraform, no model call and no AWS call is part of this record.
+Accepted (2026-12-26), design stage. The owner answered "Accept ADR 0047" on 2026-12-26 after a Sonnet review of this record (CHANGES, applied). The multi-line composer (#491) and /draft (#494) are merged; the external editor stays deferred (D6). The owner's answers of 2026-12-26 are recorded below. No code, no Terraform, no model call and no AWS call is part of this record.
 
 This ADR amends nothing. It does not amend [ADR 0039](0039-console-investigator.md) D1, [ADR 0043](0043-console-feature-scope-clean-room.md) D3 or [ADR 0045](0045-console-owner-decision-marks.md). The option that starts an editor (option A) is deferred, not rejected. A later record must amend ADR 0039 D1 and ADR 0045 D1 by name before it can be built.
 
@@ -146,16 +146,19 @@ This record adds no code, so no code is removed. If the build is stopped, remove
 
 ## Acceptance evidence
 
-Status: **Proposed** (2026-12-26), design stage. Nothing is built. The owner decides acceptance.
+Status: **Accepted** (2026-12-26), design stage. The multi-line composer (#491) and /draft (#494) are merged; the external editor stays deferred (D6).
 
 | Claim | Evidence | State on 2026-12-26 |
 |---|---|---|
 | Owner route and answers (`/draft` plus multi-line; Alt+Enter; owner creates the folder) | plan, section 6 | recorded |
+| Owner acceptance of this record | owner word "Accept ADR 0047" | done 2026-12-26 |
+| Sonnet review of this record | review of the record (CHANGES, applied) | done 2026-12-26 |
+| Build PRs merged (multi-line composer #491, `/draft` #494) | `git log` on `main` | done 2026-12-26 |
 | Facts F1 to F9 | the source files named in Context (F1 to F7 by path; F8 and F9 are ADR text) | (V) read on 2026-12-26. F5 run-time part (U) |
 | F10 (multi-line message and title) | a server and title test in PR 2 | pending (U) |
 | Option A deferred with its design (D6) | this record, D6 | recorded |
 | Idea source (OpenCode's editor key, ideas only) | the build PR records the URL | pending |
-| Threat rows (a) and (b) with numbers | `make threat-model-check` after the rows are written | pending |
+| Threat rows (a) and (b) with numbers | rows 55, 60 and 61, added in the build PRs; `make threat-model-check` | done in the build PRs |
 | Row 41 update (leader letter `d`) | the threat model file, in PR 3 | pending |
 | Tests in D7 (no-write, reader, keyboard, source scan) | the named tests, run in PRs 2 and 3 | pending |
 | Sonnet security review of PR 3 | review of slice 3 (D7) | pending |
@@ -163,4 +166,4 @@ Status: **Proposed** (2026-12-26), design stage. Nothing is built. The owner dec
 | No real model call | none in any step of this record; ADR 0039 D8 as amended by ADR 0041 D6 untouched | none: this record makes no call |
 | Hours | D8 | estimate (U) |
 
-Nothing is built yet. The design is proposed. The owner decides acceptance.
+The owner accepted the design on 2026-12-26. The multi-line composer and `/draft` are built. The external editor is not built (D6).
