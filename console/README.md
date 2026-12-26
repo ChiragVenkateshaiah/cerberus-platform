@@ -365,6 +365,8 @@ Recovery steps:
 
 ## Bedrock adapter (21.11e, offline)
 
+The owner's P0 checklist for the first live call, with its deadlines, is [owner-p0](../docs/guides/owner-p0.md); its intake scripts are in `tools/ops/`.
+
 `console/cerberus_investigator/bedrock_adapter.py` is the only file that names Bedrock. It calls the model through a runtime object that the caller gives it, and every call passes the gate of `agents/cerberus_core`. It is off by default. Without a flag, no runtime is built and no AWS SDK is imported, so no model is offered and no call can be made. The tests use a stub runtime (`console/tests/fake_bedrock.py`) and make no network call. The real runtime is a separate package, described in the next section.
 
 The committed catalog `console/cerberus_investigator/model_catalog.json` holds each model's profile id and prices, with `price_page_date` (ADR 0039 D5). They are `null` today, so no model is priced and none is offered. The owner sets them by a reviewed PR that also records the price-page date. A null price or profile id means the model is not offered: the adapter refuses with `price_unset` and makes no call. A bad committed value fails the whole catalog load.
