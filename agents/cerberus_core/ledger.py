@@ -32,6 +32,9 @@ Budgets alert on.
 
 A crash during a seal write can leave a `.console-spend-seal-*.tmp` file in the AI home. It is
 harmless: delete it.
+
+A reset that stopped after the new ledger and before its seal leaves a stale seal: calls refuse
+with ledger_error. Delete the seal: it is rebuilt from the ledger on the next call.
 """
 
 import contextlib
@@ -43,10 +46,12 @@ import os
 import re
 import stat
 import tempfile
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
+from types import MappingProxyType
 
 from .errors import CallRefused
 from .killswitch import default_home
@@ -132,6 +137,33 @@ SESSION_MICRO = to_micro(SESSION_CAP)
 TURN_MICRO = to_micro(TURN_CAP)
 DAY_MICRO = to_micro(DAY_CAP)
 MONTH_MICRO = {month: to_micro(cap) for month, cap in MONTH_CAPS.items()}
+
+
+@dataclass(frozen=True)
+class Caps:
+    """One cap set, in micro-dollars. `month` maps YYYY-MM to a cap; a month not listed has 0."""
+
+    session: int
+    turn: int
+    day: int
+    month: Mapping[str, int]
+
+
+# Normal console use. The caps above, as a set. The server always uses this set.
+CONSOLE_CAPS = Caps(SESSION_MICRO, TURN_MICRO, DAY_MICRO, MappingProxyType(MONTH_MICRO))
+
+# Owner decision 2026-12-26 ("Raise caps for one eval window"). Only the eval route
+# (`eval_inv --live`) passes this set. The session and turn caps stay the same. The day cap and
+# the 2026-12 month cap are raised for the first 20-session live eval. No other month has room.
+# The owner file never sets these values, and no console server file names EVAL_CAPS.
+EVAL_DAY_CAP = 0.60
+EVAL_MONTH_CAPS = {"2026-12": 2.00}
+EVAL_CAPS = Caps(
+    SESSION_MICRO,
+    TURN_MICRO,
+    to_micro(EVAL_DAY_CAP),
+    MappingProxyType({month: to_micro(cap) for month, cap in EVAL_MONTH_CAPS.items()}),
+)
 
 
 @dataclass(frozen=True)
@@ -294,8 +326,11 @@ def _line_hash(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
-def _write_seal(home: Path, rows: int, tail: str, opened: str) -> None:
-    """Replace the seal: a temp file in the same folder, fsync, rename, then fsync of the folder."""
+def _stage_seal(home: Path, rows: int, tail: str, opened: str) -> str:
+    """Write a seal body to a new fsynced temp file in the AI home. Returns its path.
+
+    The seal itself is not replaced. `_publish_seal` does that. A failure removes the temp file.
+    """
     body = json.dumps(
         {"seal": 1, "rows": rows, "tail_sha256": tail, "opened": opened}, sort_keys=True
     )
@@ -308,8 +343,22 @@ def _write_seal(home: Path, rows: int, tail: str, opened: str) -> None:
             handle.write((body + "\n").encode("utf-8"))
             handle.flush()
             os.fsync(handle.fileno())
+    except OSError as exc:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise _refuse() from exc
+    return tmp
+
+
+def _publish_seal(home: Path, tmp: str) -> None:
+    """Rename a staged seal over the seal, then fsync the folder. A failure removes the temp."""
+    try:
         os.replace(tmp, _seal_path(home))
-        tmp = None
+    except OSError as exc:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise _refuse() from exc
+    try:
         dir_fd = os.open(home, os.O_RDONLY)
         try:
             os.fsync(dir_fd)
@@ -317,10 +366,11 @@ def _write_seal(home: Path, rows: int, tail: str, opened: str) -> None:
             os.close(dir_fd)
     except OSError as exc:
         raise _refuse() from exc
-    finally:
-        if tmp is not None:
-            with contextlib.suppress(OSError):
-                os.unlink(tmp)
+
+
+def _write_seal(home: Path, rows: int, tail: str, opened: str) -> None:
+    """Replace the seal: a temp file in the same folder, fsync, rename, then fsync of the folder."""
+    _publish_seal(home, _stage_seal(home, rows, tail, opened))
 
 
 def _check_seal(home: Path, data: bytes, day: str) -> None:
@@ -356,7 +406,11 @@ def _locked(home: Path, create: bool = True):
     _ensure_home(home, create)
     path = home / LEDGER_NAME
     if create:
-        if not os.path.lexists(path) and os.path.lexists(_seal_path(home)):
+        # Check the SEAL first, then the ledger. A first start writes the ledger before the seal,
+        # so a visible seal means the ledger already exists. The reverse order has a race: a process
+        # sees "no ledger", another process creates the ledger and the seal, and the first one then
+        # sees the seal and refuses a ledger that is there.
+        if os.path.lexists(_seal_path(home)) and not os.path.lexists(path):
             raise CallRefused("ledger_missing")
         _ensure_file(home, path)
     elif not os.path.lexists(path):
@@ -401,7 +455,8 @@ def _read_all(fd) -> bytes:
 
 
 def _parse_row(line: str) -> _Row:
-    obj = json.loads(line)
+    # The seal parser's hook: a duplicate key refuses (no last-wins).
+    obj = json.loads(line, object_pairs_hook=_no_duplicate_keys)
     if not isinstance(obj, dict) or set(obj) != ROW_KEYS:
         raise _refuse()
     kind = obj["kind"]
@@ -429,7 +484,7 @@ def _parse(data: bytes) -> list[_Row]:
         if not text.endswith("\n"):
             raise _refuse()  # a partial last line, or an empty file
         lines = text[:-1].split("\n")
-        if json.loads(lines[0]) != HEADER:
+        if json.loads(lines[0], object_pairs_hook=_no_duplicate_keys) != HEADER:
             raise _refuse()
         return [_parse_row(line) for line in lines[1:]]
     except (UnicodeDecodeError, ValueError, TypeError, IndexError, RecursionError) as exc:
@@ -464,24 +519,37 @@ def _row_line(kind, micro, day, session, turn, model, source_region, region_reas
     return (json.dumps(row, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
 
 
-def _check_caps(rows, session, turn, micro, day, month) -> None:
+def _check_caps(rows, session, turn, micro, day, month, caps) -> None:
     """Refuse when the new worst case would pass a cap. Order: session, turn, day, month."""
-    if sum(r.micro for r in rows if r.session == session) + micro > SESSION_MICRO:
+    if sum(r.micro for r in rows if r.session == session) + micro > caps.session:
         raise CallRefused("cap_session")
-    if sum(r.micro for r in rows if r.session == session and r.turn == turn) + micro > TURN_MICRO:
+    if sum(r.micro for r in rows if r.session == session and r.turn == turn) + micro > caps.turn:
         raise CallRefused("cap_turn")
-    if sum(r.micro for r in rows if r.date == day) + micro > DAY_MICRO:
+    if sum(r.micro for r in rows if r.date == day) + micro > caps.day:
         raise CallRefused("cap_day")
-    if month not in MONTH_MICRO:
+    if month not in caps.month:
         raise CallRefused("cap_month")  # a month not in the table has no room
-    if sum(r.micro for r in rows if r.date[:7] == month) + micro > MONTH_MICRO[month]:
+    if sum(r.micro for r in rows if r.date[:7] == month) + micro > caps.month[month]:
         raise CallRefused("cap_month")
 
 
 def reserve(
-    session, turn, worst_case_usd, now, model, source_region, region_reason, *, ai_home=None
+    session,
+    turn,
+    worst_case_usd,
+    now,
+    model,
+    source_region,
+    region_reason,
+    *,
+    ai_home=None,
+    caps=CONSOLE_CAPS,
 ) -> Reservation:
-    """Check every cap and book the worst case, in one short flock. Raises CallRefused."""
+    """Check every cap of `caps` and book the worst case, in one short flock. Raises CallRefused.
+
+    `caps` is the console set by default. Only the eval route passes EVAL_CAPS. Both sets count
+    the same ledger rows, so an eval row uses the console month room.
+    """
     _check_text(session, turn, model, source_region, region_reason)
     micro = to_micro(worst_case_usd)
     if micro < 0:
@@ -492,7 +560,7 @@ def reserve(
         data = _read_all(fd)
         rows = _parse(data)
         _check_seal(home, data, day)
-        _check_caps(rows, session, turn, micro, day, day[:7])
+        _check_caps(rows, session, turn, micro, day, day[:7], caps)
         line = _row_line("reserve", micro, day, session, turn, model, source_region, region_reason)
         _append(fd, line, len(data))
         _write_seal(home, len(rows) + 1, _line_hash(line[:-1]), day)
@@ -530,17 +598,21 @@ def eval_lock_held(ai_home=None) -> bool:
     """True while an eval sweep holds the lock on `<ai_home>/ai-spend.jsonl`.
 
     The file is opened read-only and never created. A missing file means no lock. Any error
-    other than not-found means held (fail closed).
+    other than not-found means held (fail closed). A file that is not a regular file (a FIFO, a
+    device) means held too, and O_NONBLOCK keeps the open from waiting on a FIFO.
     """
     path = _home(ai_home) / EVAL_LEDGER_NAME
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        # O_NONBLOCK: a FIFO must not block the open here; fstat refuses it below
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except FileNotFoundError:
         return False
     except OSError:
         return True
     try:
         try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                return True
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             return True

@@ -404,3 +404,51 @@ def test_a_ledger_created_after_the_check_is_not_overwritten(home, tmp_path, mon
     )
     assert code == 1
     assert (home / ledger.LEDGER_NAME).read_bytes() == planted
+
+
+def test_a_race_loss_keeps_the_seal_that_matches_the_kept_ledger(home, tmp_path, monkeypatch):
+    """A ledger that appears in the race keeps its seal: the reset refuses, the seal is unchanged.
+
+    The seal is staged before the link and replaces the old seal only after the link succeeds.
+    """
+    _reserve(0.02, home_path=home)
+    old = _lose_ledger(home, tmp_path)
+    seal_before = (home / ledger.SEAL_NAME).read_bytes()
+    planted = (json.dumps(ledger.HEADER, sort_keys=True) + "\n").encode("utf-8")
+    real_write = ledger_reset._write_new_ledger
+
+    def racing_write(home_path, row, today):
+        (home_path / ledger.LEDGER_NAME).write_bytes(planted)  # another writer wins the race
+        real_write(home_path, row, today)
+
+    monkeypatch.setattr(ledger_reset, "_write_new_ledger", racing_write)
+    code = ledger_reset.run(
+        ["--from", str(old), "--month", "2026-12", "--reason", "race", "--carry-usd", "0.1"],
+        today=TODAY,
+    )
+    assert code == 1
+    assert (home / ledger.SEAL_NAME).read_bytes() == seal_before
+
+
+def test_after_a_reset_the_eval_caps_reserve_on_the_new_seal(home, tmp_path):
+    """A reset ledger and seal work with the eval cap set: the reserve passes the seal check."""
+    _reserve(0.02, home_path=home)
+    old = _lose_ledger(home, tmp_path)
+    code = ledger_reset.run(
+        ["--from", str(old), "--month", "2026-12", "--reason", "eval", "--carry-usd", "0.1"],
+        today=TODAY,
+    )
+    assert code == 0
+    res = ledger.reserve(
+        "e",
+        1,
+        0.01,
+        NOW,
+        "model-a",
+        "us-east-1",
+        "canada_not_confirmed",
+        ai_home=home,
+        caps=ledger.EVAL_CAPS,
+    )
+    ledger.settle(res, 0.01)
+    assert len(_rows(home)) == 3  # the carry, the reserve and the settle

@@ -21,6 +21,7 @@ from pathlib import Path
 
 from cerberus_core.errors import CallRefused, GateRefused
 from cerberus_core.killswitch import default_home
+from cerberus_core.ledger import EVAL_CAPS
 
 from cerberus_investigator import bedrock_adapter, live_guard, model_catalog
 
@@ -107,6 +108,7 @@ def _live(model: str, env, records_dir) -> int:
         ai_home=ai_home,
         committed_path=INVESTIGATOR / model_catalog.COMMITTED_FILE,
         rows_path=INVESTIGATOR / model_catalog.ROWS_FILE,
+        caps=EVAL_CAPS,  # the eval window caps (owner decision 2026-12-26); no other caller
     )
     factory = routes.get(model)
     if factory is None:

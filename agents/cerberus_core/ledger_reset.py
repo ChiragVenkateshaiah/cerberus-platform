@@ -138,13 +138,30 @@ def _loads(line: str):
 
 
 def _write_new_ledger(home, row: bytes, today: str) -> None:
-    """The seal first, then the new ledger by an exclusive link.
+    """The new ledger by an exclusive link first, then the seal that matches it.
 
-    A crash after the seal leaves no ledger, which refuses ledger_missing; a second reset then
-    works. The header and the carry row are one file, written in a temp file first.
+    The seal is staged in a temp file before the link, and it replaces the old seal only after the
+    link has succeeded. So a ledger that appeared in the race is never left with a seal that was
+    overwritten, and the reset refuses. A crash after the link and before the replace leaves a
+    ledger with a stale seal: calls refuse with ledger_error until the owner removes the stale
+    seal (the runbook). No call runs and no money is lost.
     """
     seal_tail = ledger._line_hash(row[:-1])
-    ledger._write_seal(home, 1, seal_tail, today)
+    staged = ledger._stage_seal(home, 1, seal_tail, today)
+    try:
+        _link_new_ledger(home, row)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(staged)
+        raise
+    try:
+        ledger._publish_seal(home, staged)
+    except CallRefused as exc:
+        raise ResetError("the new ledger is written but its seal is not: see the runbook") from exc
+
+
+def _link_new_ledger(home, row: bytes) -> None:
+    """The header and the carry row in a temp file, then an exclusive link to the ledger name."""
     header = (json.dumps(ledger.HEADER, sort_keys=True) + "\n").encode("utf-8")
     path = home / ledger.LEDGER_NAME
     try:
@@ -157,6 +174,8 @@ def _write_new_ledger(home, row: bytes, today: str) -> None:
             handle.flush()
             os.fsync(handle.fileno())
         os.link(tmp, path)  # fails when a ledger exists: a reset never overwrites
+    except FileExistsError as exc:
+        raise ResetError("the ledger exists: nothing to reset") from exc
     except OSError as exc:
         raise ResetError("the new ledger could not be written") from exc
     finally:
