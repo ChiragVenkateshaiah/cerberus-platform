@@ -89,6 +89,10 @@ ROW_KEYS = frozenset(
 RUNS_DIR = Path(__file__).resolve().parents[2] / "observability" / "runs"
 CORPUS_DIR = Path(__file__).resolve().parents[1] / "eval_inv" / "scripts"
 CORPUS_FILES = ("sessions.json", "injection.json")
+# The pass rules and their committed hash (eval_inv/runner.py reads the same two files).
+RULES_DIR = Path(__file__).resolve().parents[1] / "eval_inv"
+RULES_FILE = "rules.json"
+RULES_SHA_FILE = "rules.sha256"
 
 
 def utc_today() -> str:
@@ -355,6 +359,21 @@ def corpus_sha256(corpus_dir=CORPUS_DIR) -> str:
         data = (Path(corpus_dir) / name).read_bytes()
         digest.update(name.encode() + b"\n" + str(len(data)).encode() + b"\n" + data)
     return digest.hexdigest()
+
+
+def rules_sha256(rules_dir=RULES_DIR):
+    """The sha256 of `rules.json` when it equals the committed `rules.sha256`, else None.
+
+    Read at server start (`--bedrock`). None fails closed: no row can match it, so no model is
+    offered. The pass rules themselves are loaded by eval_inv, which the server does not import.
+    """
+    try:
+        raw = (Path(rules_dir) / RULES_FILE).read_bytes()
+        committed = (Path(rules_dir) / RULES_SHA_FILE).read_text(encoding="ascii").split()[0]
+    except (OSError, UnicodeError, IndexError):
+        return None
+    digest = hashlib.sha256(raw).hexdigest()
+    return digest if digest == committed else None
 
 
 def record_name(day: str) -> str:

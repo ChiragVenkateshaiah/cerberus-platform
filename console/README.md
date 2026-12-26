@@ -347,7 +347,7 @@ A settle that the ledger refuses does not stop the turn. The model's answer is r
 
 ## Bedrock adapter (21.11e, offline)
 
-`console/cerberus_investigator/bedrock_adapter.py` is the only file that names Bedrock. It calls the model through a runtime object that the caller gives it, and every call passes the gate of `agents/cerberus_core`. It is off. This step builds no runtime and imports no AWS SDK, so no model is offered and no call can be made. The tests use a stub runtime (`console/tests/fake_bedrock.py`) and make no network call.
+`console/cerberus_investigator/bedrock_adapter.py` is the only file that names Bedrock. It calls the model through a runtime object that the caller gives it, and every call passes the gate of `agents/cerberus_core`. It is off by default. Without a flag, no runtime is built and no AWS SDK is imported, so no model is offered and no call can be made. The tests use a stub runtime (`console/tests/fake_bedrock.py`) and make no network call. The real runtime is a separate package, described in the next section.
 
 The committed catalog `console/cerberus_investigator/model_catalog.json` holds each model's profile id and prices, with `price_page_date` (ADR 0039 D5). They are `null` today, so no model is priced and none is offered. The owner sets them by a reviewed PR that also records the price-page date. A null price or profile id means the model is not offered: the adapter refuses with `price_unset` and makes no call. A bad committed value fails the whole catalog load.
 
@@ -366,6 +366,25 @@ The live path runs only with the AI home at `~/.cerberus`. A `CERBERUS_AI_HOME` 
 A turn must name the model of its session. A turn of another model, or with no model on a live session, gets the fixed 400 text and writes nothing.
 
 The Region rule is ADR 0032 (amendment of 2026-12-19). Calls go to `us-east-1` until `canada_confirmed` is set. A refusal from `ca-central-1` fails that turn, and the next call uses `us-east-1` with the reason `canada_source_refused`. The log and the ledger row name the source Region of each call. Inference may run in any Region AWS routes the `us.` profile to. Never claim Canadian-only inference: the source Region is the only Region claim this step makes.
+
+The real runtime (milestone 2, item 4) is the package `console/cerberus_bedrock_runtime/`, with its own pinned requirements, `console/requirements-bedrock-runtime.txt`. `runtime.py` is the only file of `console/` that calls the Bedrock runtime API, apart from the existing read-only AWS views. It imports boto3, botocore and the standard library only. Only `console/cerberus_app/server.py` (flag `--bedrock`) and `console/eval_inv/__main__.py` (`--live`) import it, inside a function. The investigator, the server image (`console/Dockerfile` does not gain boto3) and `make verify` never import it. The CI job `console-bedrock-runtime` runs its tests.
+
+- Regions: only `us-east-1` and `ca-central-1`. The endpoint is `https://bedrock-runtime.<region>.amazonaws.com`, passed in explicitly. An `AWS_ENDPOINT_URL` variable in the environment refuses the start.
+- One HTTP attempt per call. The client uses a 5 second connect timeout and a 30 second read timeout. The adapter reads these values back from the real client (`config`), so the environment (`AWS_MAX_ATTEMPTS`, `AWS_RETRY_MODE`) and `~/.aws/config` cannot change them.
+- Credentials: the package assumes the role `cerberus-ops-agent` with your own login (the standard boto3 chain), session name `cerberus-console`, 3600 seconds. It assumes again when fewer than 300 seconds remain. The keys stay in memory. No repr, str, pickle or error holds them. The role is assumed on the first call, not at start. No agent runs this package against AWS.
+- The runtime has one method, `converse`. It accepts only the request fields `modelId`, `messages`, `system`, `inferenceConfig` and `toolConfig`.
+- Botocore's own DEBUG log prints response headers, which include the request id. The package does not turn it on. Do not turn it on in the server.
+
+Owner commands, in order. They cost money once a model is offered. Today no model is priced, so the start offers nothing and makes no call:
+
+```
+make console-bedrock-runtime-test
+cd console && PYTHONPATH=../agents ../.venv-bedrock-runtime/bin/python -m cerberus_app --investigator --bedrock --port 8765
+```
+
+The first command installs the hash-pinned boto3 into `.venv-bedrock-runtime` and runs the offline tests. The second starts the investigator with the live models, if any are offered. Its start prints a refusal when boto3 is missing and binds no port. A live turn of an offered model is a paid call (ADR 0039 D7). Use `make inv-token` for the token of the server.
+
+Still missing before a real call: the profile id and the prices, committed by PR with the price-page date (`price_page_date`); the dated money OK window in `MONEY_OK_WINDOWS`; the role applied in `dev-standing` (milestone plan section 3); your owner file `console-models.json`; the Canada confirmation (`canada_confirmed`); and the smoke call itself, which is an owner step and is not in this PR.
 
 Next owner steps, in order: read the profile id and the prices in the Bedrock console and the price page, and record them in `model_catalog.json` by PR with the price-page date; read the Regions and check the quota; apply the role PR (plan section 3 of `docs/plans/2026-12-24-milestone-2-build-plans.md`); record a dated money OK in `MONEY_OK_WINDOWS` of `console/cerberus_investigator/model_catalog.py` (a reviewed change). No model is offered, and `python -m eval_inv --model <key> --live` refuses, unless a window covers today (UTC) and `CERBERUS_MONEY_OK` holds today's date; run the 20-session eval and add its row. Each step needs its own review.
 

@@ -333,7 +333,7 @@ status: ## READ-ONLY, owner-run: pipeline status from AMP + Step Functions + Ath
 # requirements files, so verify and the other CI jobs never need them.
 APP_VENV := .venv-app
 
-.PHONY: app app-live app-server-test app-investigator app-investigator-marks app-investigator-live app-web inv-token eval-inv
+.PHONY: app app-live app-server-test app-investigator app-investigator-marks app-investigator-live app-web inv-token eval-inv console-bedrock-runtime-test
 app: web-build ## OFFLINE, local only: serve the local app on http://127.0.0.1:8765/ with recorded data, read only, the web build in console/web/dist (PORT=8765; builds it first; installs hash-pinned deps into .venv-app)
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt
@@ -374,6 +374,16 @@ eval-inv: ## OFFLINE, fake model, $0: run the 20 scripted sessions and the injec
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app-test.txt
 	cd console && PYTHONPATH=../agents ../$(APP_VENV)/bin/python -m eval_inv
+
+# 21.11e milestone 2 item 4 (ADR 0039 D5, D6): the real Bedrock runtime package and its tests, in
+# their own venv. boto3 is pinned in console/requirements-bedrock-runtime.txt (hash-pinned). The app
+# venv and the default tests never import it. The tests use botocore's Stubber and fakes only.
+BEDROCK_VENV := .venv-bedrock-runtime
+
+console-bedrock-runtime-test: ## OFFLINE, no AWS: the real Bedrock runtime package and its wiring tests (botocore Stubber, no network) in .venv-bedrock-runtime with the hash-pinned boto3
+	@test -x $(BEDROCK_VENV)/bin/python || uv venv -q --python 3.12 $(BEDROCK_VENV)
+	@uv pip install -q --python $(BEDROCK_VENV)/bin/python --require-hashes -r console/requirements-app-test.txt -r console/requirements-bedrock-runtime.txt
+	cd console && CERBERUS_REQUIRE_APP=1 CERBERUS_REQUIRE_BEDROCK_RUNTIME=1 ../$(BEDROCK_VENV)/bin/python -m pytest -q tests/test_bedrock_runtime.py tests/test_bedrock_runtime_wiring.py
 
 # 21.10 (ADR 0038): the console container image, built and run locally. Recorded data only, no
 # live mode, no push. APP_NETWORK is a dedicated user-defined network, not the default bridge.
