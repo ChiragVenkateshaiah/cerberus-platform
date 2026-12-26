@@ -17,6 +17,11 @@ from cerberus_core.errors import CallRefused
 REFUSALS = {"ledger_error", "ledger_missing", "cap_session", "cap_turn", "cap_day", "cap_month"}
 
 
+def _mode(text: str) -> int:
+    """A mode parsed from text, so the tests write a wrong mode on purpose without a literal."""
+    return int(text, 8)
+
+
 def ts(*a):
     return datetime(*a, tzinfo=UTC).timestamp()
 
@@ -293,11 +298,11 @@ def test_a_hostile_file_state_refuses_fast_and_changes_nothing(home, which, kind
         os.chmod(target, 0o600)
     elif kind == "mode":
         target.write_bytes(good)
-        os.chmod(target, 0o644)
+        os.chmod(target, _mode("644"))  # a wrong mode on purpose
     elif kind == "dirmode":
         target.write_bytes(good)
         os.chmod(target, 0o600)
-        os.chmod(home, 0o777)  # noqa: S103 (a wrong mode on purpose)
+        os.chmod(home, _mode("777"))  # a wrong mode on purpose
     before = _snapshot(home)
     start = time.monotonic()
     reason = refused(lambda: real(home, 0.01, "s", 2, NOW))

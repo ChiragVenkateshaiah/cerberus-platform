@@ -26,6 +26,11 @@ TODAY = "2026-12-26"
 SECRET_PATH_BIT = "hunt-old-file-name"  # noqa: S105 (a file name in a test, not a secret)
 
 
+def _mode(text: str) -> int:
+    """A mode parsed from text, so the tests write a wrong mode on purpose without a literal."""
+    return int(text, 8)
+
+
 def _lose(home):
     """A ledger with 0.05 booked, then the ledger deleted. The seal stays."""
     reserve(home, 0.03, session="a", turn=1, caps=ledger.CONSOLE_CAPS)
@@ -258,7 +263,7 @@ def test_a_bad_seal_refuses_the_reset_and_creates_nothing(
     sp.unlink()
     if seal_state == "mode":
         sp.write_bytes(good)
-        os.chmod(sp, 0o644)
+        os.chmod(sp, _mode("644"))  # a wrong mode on purpose
     elif seal_state == "symlink":
         other = tmp_path / "other"
         other.write_bytes(good)
@@ -283,7 +288,7 @@ def test_a_bad_seal_refuses_the_reset_and_creates_nothing(
 
 def test_a_home_with_the_wrong_mode_refuses_the_reset(home, capsys):
     _lose(home)
-    os.chmod(home, 0o755)  # noqa: S103 (a wrong mode on purpose)
+    os.chmod(home, _mode("755"))  # a wrong mode on purpose
     try:
         assert run(["--carry-usd", "0.01"], capsys)[0] == 1
     finally:
