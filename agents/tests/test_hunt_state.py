@@ -415,7 +415,9 @@ def test_a_row_with_a_huge_float_cost_refuses_with_a_call_refused(home, value):
 
 @pytest.mark.xfail(
     strict=True,
-    reason="BUG-2: the seal covers the row count and the LAST line only; a lowered cost in an "
+    reason="owner design decision pending (same-user tamper; a hash chain would change the seal "
+    "format). "
+    "BUG-2: the seal covers the row count and the LAST line only; a lowered cost in an "
     "earlier row is not seen, so a used cap reopens",
 )
 def test_an_edited_middle_row_is_refused(home):
@@ -434,7 +436,9 @@ def test_an_edited_middle_row_is_refused(home):
 
 @pytest.mark.xfail(
     strict=True,
-    reason="BUG-2: one forged negative settle row appended at the tail is accepted as 'one row "
+    reason="owner design decision pending (same-user tamper; a hash chain would change the seal "
+    "format). "
+    "BUG-2: one forged negative settle row appended at the tail is accepted as 'one row "
     "ahead', and the seal is rewritten",
 )
 def test_a_forged_negative_settle_row_at_the_tail_is_refused(home):
