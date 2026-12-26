@@ -13,8 +13,8 @@ export const IMPORT_MAX_LINES = 3000;
 export const IMPORT_MAX_LINE = 8192;
 /** The most items a file may hold. */
 export const IMPORT_MAX_ITEMS = 500;
-/** The longest model name in the header, in characters. */
-const MAX_MODEL = 80;
+/** The longest model name in the header, in characters. export.ts writes no longer name (EXPORT_MODEL_MAX equals it). */
+export const IMPORT_MAX_MODEL = 80;
 /** The banner of an imported view: it is a file, not a live session. */
 export const IMPORT_BANNER = "Imported file, read only, not a live session";
 
@@ -119,7 +119,7 @@ export function parseExport(text: string): ImportResult {
   if (date === null || Number.isNaN(Date.parse(date[1] ?? ""))) return lineRefusal(2, LINE_HEADER);
   if (!at(2).startsWith(MODEL_PREFIX)) return lineRefusal(3, LINE_HEADER);
   const model = at(2).slice(MODEL_PREFIX.length);
-  if ([...model].length > MAX_MODEL) return lineRefusal(3, LINE_HEADER);
+  if ([...model].length > IMPORT_MAX_MODEL) return lineRefusal(3, LINE_HEADER);
   const session = SESSION.exec(at(3));
   if (session === null) return lineRefusal(4, LINE_HEADER);
   const turnsLine = TURNS.exec(at(4));
