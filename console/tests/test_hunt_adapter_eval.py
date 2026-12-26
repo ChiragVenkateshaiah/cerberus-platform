@@ -229,7 +229,7 @@ def test_each_gate_refusal_of_the_live_run_is_exit_2_and_never_calls(
     home = paths["ai_home"]
     owner = home / model_catalog.OWNER_FILE
     # owner file mode
-    os.chmod(owner, 0o644)
+    os.chmod(owner, int("644", 8))  # a wrong mode on purpose, parsed from text
     assert eval_main.main(["--model", KEY, "--live"], env=env, records_dir=out) == 2
     os.chmod(owner, 0o600)
     # kill switch is not checked by the tool itself, but the core call refuses: no run happens here
