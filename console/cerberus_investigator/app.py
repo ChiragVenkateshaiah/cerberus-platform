@@ -31,6 +31,7 @@ from cerberus_investigator import scope as investigator_scope
 from cerberus_investigator import store as session_files
 from cerberus_investigator.adapter import FakeAdapter
 from cerberus_investigator.bedrock_adapter import BedrockAdapterFactory
+from cerberus_investigator.live_guard import LiveRefused
 from cerberus_investigator.prompt import PROMPT_SHA256
 from cerberus_investigator.store import (
     SESSION_ID,
@@ -529,9 +530,14 @@ class Investigator:
         """The adapter of this turn: the fake, or the session's gated adapter of a live model."""
         if model == self.adapter.id:
             return self.adapter
+        factory = self.live_models[model]
+        try:
+            factory.check_live()  # the AI home, the default kill switch and the eval lock, per turn
+        except LiveRefused:
+            raise Refuse("refused") from None
         adapter = state.adapters.get(model)
         if adapter is None:
-            adapter = self.live_models[model].for_session(session_id)
+            adapter = factory.for_session(session_id)
             if type(adapter) is not GatedAdapter:
                 raise Refuse("refused")  # never an ungated adapter (ADR 0039 D8)
             state.adapters[model] = adapter

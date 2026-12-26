@@ -10,7 +10,8 @@
       "profile_id": null,
       "price_in": null,
       "price_out": null,
-      "premium": null
+      "premium": null,
+      "price_page_date": null
     },
     {
       "id": "amazon-ergo-1",
@@ -22,7 +23,8 @@
       "profile_id": null,
       "price_in": null,
       "price_out": null,
-      "premium": null
+      "premium": null,
+      "price_page_date": null
     }
   ]
 }

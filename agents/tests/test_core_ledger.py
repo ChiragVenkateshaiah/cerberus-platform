@@ -18,7 +18,16 @@ from cerberus_core import ledger
 from cerberus_core.errors import CallRefused
 
 NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC).timestamp()
-ROW_KEYS = {"kind", "cost_usd", "date", "session", "turn", "model", "region", "region_reason"}
+ROW_KEYS = {
+    "kind",
+    "cost_usd",
+    "date",
+    "session",
+    "turn",
+    "model",
+    "source_region",
+    "region_reason",
+}
 
 
 @pytest.fixture
@@ -38,7 +47,7 @@ def _reserve(usd, session="s1", turn=1, now=NOW, home_path=None):
 
 def _rows(home_path):
     lines = (home_path / ledger.LEDGER_NAME).read_text(encoding="utf-8").splitlines()
-    assert json.loads(lines[0]) == {"ledger_header": "cerberus-ai-spend", "schema": 2}
+    assert json.loads(lines[0]) == {"ledger_header": "cerberus-ai-spend", "schema": 3}
     return [json.loads(line) for line in lines[1:]]
 
 
@@ -68,7 +77,7 @@ def test_a_new_folder_and_file_get_the_modes_and_the_header(home):
     assert stat.S_IMODE(os.stat(home).st_mode) == 0o700
     assert stat.S_IMODE(os.stat(home / ledger.LEDGER_NAME).st_mode) == 0o600
     first = (home / ledger.LEDGER_NAME).read_text(encoding="utf-8").splitlines()[0]
-    assert json.loads(first) == {"ledger_header": "cerberus-ai-spend", "schema": 2}
+    assert json.loads(first) == {"ledger_header": "cerberus-ai-spend", "schema": 3}
 
 
 def test_a_reserve_is_booked_before_any_settle(home):
@@ -320,7 +329,9 @@ def test_the_rows_hold_no_text(home):
         assert row["kind"] in {"reserve", "settle"}
         assert isinstance(row["cost_usd"], str)
         assert isinstance(row["turn"], int)
-        assert all(len(row[k]) <= 64 for k in ("session", "model", "region", "region_reason"))
+        assert all(
+            len(row[k]) <= 64 for k in ("session", "model", "source_region", "region_reason")
+        )
 
 
 def test_a_nan_or_negative_worst_case_refuses(home):
@@ -398,3 +409,70 @@ def test_the_eval_lock_check_leaves_the_eval_file_unchanged(tmp_path):
     before = eval_file.read_bytes()
     ledger.eval_lock_held(tmp_path)
     assert eval_file.read_bytes() == before
+
+
+def test_a_schema_2_ledger_with_region_rows_is_refused_as_a_whole(home):
+    """Schema 3 names the field source_region. A schema 2 file (field region) is refused, so a
+    mixed file never sums. The row still has the schema 2 key `region`, so the row check refuses
+    it first. The header check is covered by the two tests after this one."""
+    old_header = json.dumps({"ledger_header": "cerberus-ai-spend", "schema": 2}, sort_keys=True)
+    old_row = {
+        "kind": "reserve",
+        "cost_usd": "0.010000",
+        "date": "2026-12-10",
+        "session": "s",
+        "turn": 1,
+        "model": "m",
+        "region": "us-east-1",
+        "region_reason": "canada_not_confirmed",
+    }
+    _ledger_file(home, old_header + "\n" + json.dumps(old_row, sort_keys=True) + "\n")
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, home_path=home)
+    assert caught.value.reason == "ledger_error"
+
+
+def test_a_schema_2_header_with_a_schema_3_row_is_refused(home):
+    """Header check on its own: the row is schema 3 (source_region), so only the header refuses."""
+    old_header = json.dumps({"ledger_header": "cerberus-ai-spend", "schema": 2}, sort_keys=True)
+    row = {
+        "kind": "reserve",
+        "cost_usd": "0.010000",
+        "date": "2026-12-10",
+        "session": "s",
+        "turn": 1,
+        "model": "m",
+        "source_region": "ca-central-1",
+        "region_reason": "confirmed",
+    }
+    _ledger_file(home, old_header + "\n" + json.dumps(row, sort_keys=True) + "\n")
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, home_path=home)
+    assert caught.value.reason == "ledger_error"
+
+
+def test_a_schema_2_header_with_no_rows_is_refused(home):
+    """Header check on its own: a header-only schema 2 file has no row to refuse on."""
+    old_header = json.dumps({"ledger_header": "cerberus-ai-spend", "schema": 2}, sort_keys=True)
+    _ledger_file(home, old_header + "\n")
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, home_path=home)
+    assert caught.value.reason == "ledger_error"
+
+
+def test_a_schema_3_row_with_the_old_region_field_is_refused(home):
+    """Mutation guard: a row that still says `region` is not a schema 3 row (refused)."""
+    row = {
+        "kind": "reserve",
+        "cost_usd": "0.010000",
+        "date": "2026-12-10",
+        "session": "s",
+        "turn": 1,
+        "model": "m",
+        "region": "us-east-1",
+        "region_reason": "canada_not_confirmed",
+    }
+    _ledger_file(home, json.dumps(ledger.HEADER, sort_keys=True) + "\n" + json.dumps(row) + "\n")
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, home_path=home)
+    assert caught.value.reason == "ledger_error"

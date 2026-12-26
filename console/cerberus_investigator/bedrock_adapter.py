@@ -16,18 +16,25 @@ There is no retry inside a turn: a retry is a second bill.
 import logging
 import re
 import time
+from pathlib import Path
 
 from cerberus_core.errors import GateRefused
-from cerberus_core.gate import gate
+from cerberus_core.gate import GatedAdapter, gate
 
-from cerberus_investigator import context, model_catalog
+from cerberus_investigator import context, live_guard, model_catalog
 from cerberus_investigator.adapter import FakeAdapter, ModelTurn, ToolCall
+from cerberus_investigator.live_guard import LiveRefused
 from cerberus_investigator.loop import MAX_MODEL_CALLS, MAX_OUTPUT_TOKENS, MAX_TOOL_CALLS
 
 log = logging.getLogger(__name__)
 
 HOME_REGION = "us-east-1"  # the Region of every call until Canada is confirmed (ADR 0032)
 CANADA_REGION = "ca-central-1"
+# The retry and timeout settings a runtime must report (plan 21.11e, Opus pass item 2). The real
+# client is built with these values; a Stubber test reads them back. Any other value is refused.
+RUNTIME_ATTEMPTS = 1  # one HTTP attempt per call: a retry is a second bill
+CONNECT_TIMEOUT = 5  # seconds
+READ_TIMEOUT = 30  # seconds
 CODES = frozenset(
     {
         "not_gated",  # complete() was called without the gate
@@ -91,6 +98,23 @@ def classify(exc, region: str) -> str:
     if code == _INVALID:
         return "validation"
     return "unknown"
+
+
+def _runtime_ok(runtime) -> bool:
+    """True when the runtime reports exactly one attempt and the two timeouts (a whole number each).
+
+    The runtime exposes `config` with `max_attempts`, `connect_timeout` and `read_timeout`. A
+    missing config, a missing field, or a bool, float or string value refuses the call.
+    """
+    config = getattr(runtime, "config", None)
+    if config is None:
+        return False
+    pairs = (
+        (getattr(config, "max_attempts", None), RUNTIME_ATTEMPTS),
+        (getattr(config, "connect_timeout", None), CONNECT_TIMEOUT),
+        (getattr(config, "read_timeout", None), READ_TIMEOUT),
+    )
+    return all(type(value) is int and value == want for value, want in pairs)
 
 
 def _tool_spec(tool: dict) -> dict:
@@ -263,7 +287,7 @@ class BedrockAdapter:
             runtime = self._runtime_for(region)
         except Exception:
             runtime = None
-        if runtime is None:
+        if runtime is None or not _runtime_ok(runtime):
             raise AdapterError("no_runtime")
         request = build_request(route["profile_id"], system, history, tools, max_output_tokens)
         tool_names = {t["name"] for t in tools}
@@ -302,28 +326,60 @@ class BedrockAdapter:
 class BedrockAdapterFactory:
     """Builds the gated adapter of one offered model for one session (the cap needs the session)."""
 
-    def __init__(self, route: dict, runtime_for, *, ai_home=None, clock=time.time):
+    def __init__(self, route: dict, runtime_for, *, ai_home, clock=time.time, direct=False):
         self._route = route
         self._runtime_for = runtime_for
         self._ai_home = ai_home
         self._clock = clock
+        # `direct` is the eval route (eval_routes): no eval row, so the core gate() is not asked.
+        # The price check and the core GatedAdapter (the spend checks) still run.
+        self._direct = direct
         self.id = route["id"]
         self.label = route["label"]
         self.eval_status = route["eval_label"]
         self.cost = BedrockAdapter(route, runtime_for).cost
 
+    @property
+    def route(self) -> dict:
+        """The route of this model (the eval plug-in reads its committed profile id and prices)."""
+        return self._route
+
+    def check_live(self) -> None:
+        """Refuse a live turn: the AI home, the default kill switch and the eval lock (ADR 0039 D6).
+
+        The server calls it before each turn, so a switch or a running eval is seen at once.
+        Raises LiveRefused with a fixed reason.
+        """
+        home = self._ai_home if self._ai_home is not None else live_guard.expected_home()
+        live_guard.check_home(home)
+        if live_guard.eval_running(home):
+            raise LiveRefused("eval_running")
+
     def for_session(self, session_id: str):
         """The GatedAdapter that serves `session_id`. Raises GateRefused when the core refuses."""
         inner = BedrockAdapter(self._route, self._runtime_for)
-        wrapped = gate(
-            inner,
-            {self.id: self._route},
-            fake_type=FakeAdapter,
-            ai_home=self._ai_home,
-            clock=self._clock,
-        )
+        if self._direct:
+            if not model_catalog.priced(self._route):
+                raise GateRefused("the price of this adapter is unset")
+            wrapped = GatedAdapter(inner, self._route, ai_home=self._ai_home, clock=self._clock)
+        else:
+            wrapped = gate(
+                inner,
+                {self.id: self._route},
+                fake_type=FakeAdapter,
+                ai_home=self._ai_home,
+                clock=self._clock,
+            )
         inner._gated = True  # only the factory sets this, and only after the gate wrapped it
         return wrapped
+
+
+def _money_ok(clock) -> bool:
+    today = (clock or model_catalog.utc_today)()  # the real UTC date unless a test injects one
+    if model_catalog.money_ok_today(model_catalog.MONEY_OK_WINDOWS, today):
+        return True
+    log.warning("live models not offered: no dated money OK covers today")
+    return False
 
 
 def offered_factories(
@@ -335,28 +391,42 @@ def offered_factories(
     prompt_sha,
     rules_sha,
     clock=None,
+    records_dir=None,
+    corpus_sha=None,
 ) -> dict:
     """The live models offered now (ADR 0039 D8). Empty without a runtime or on a refused file.
 
-    Every model needs: a dated money OK window that contains today (UTC, from `clock`), an offered
-    row, an owner entry, a row that passed 20 of 20 sessions and the injection suite on the current
-    prompt and rules hashes, the prices, and the core gate. A refused file gives nothing and writes
-    one fixed line. The file contents are never logged.
+    Every model needs: a dated money OK window that contains today (UTC, from `clock`), the AI home
+    at `~/.cerberus` with the default kill switch off, no eval run holding its lock, a committed
+    profile id and prices, an owner entry, an offered row that passed 20 of 20 sessions and the
+    injection suite on the current hashes, its run record, and the core gate. A refused file gives
+    nothing and writes one fixed line. The file contents are never logged.
     """
-    if runtime_for is None:
-        return {}
-    today = (clock or model_catalog.utc_today)()  # the real UTC date unless a test injects one
-    if not model_catalog.money_ok_today(model_catalog.MONEY_OK_WINDOWS, today):
-        log.warning("live models not offered: no dated money OK covers today")
+    if runtime_for is None or not _money_ok(clock):
         return {}
     try:
-        owner = model_catalog.read_owner_config(ai_home / model_catalog.OWNER_FILE)
+        live_guard.check_home(ai_home)
+    except LiveRefused as exc:
+        log.warning("live models not offered: %s", exc.reason)
+        return {}
+    if live_guard.eval_running(ai_home):
+        log.warning("live models not offered: an eval run holds its lock")
+        return {}
+    try:
+        owner = model_catalog.read_owner_config(Path(ai_home) / model_catalog.OWNER_FILE)
         committed = model_catalog.read_committed(committed_path)
         rows = model_catalog.read_rows(rows_path)
         routes = model_catalog.offered_routes(
-            committed, rows, owner, prompt_sha=prompt_sha, rules_sha=rules_sha, rows_path=rows_path
+            committed,
+            rows,
+            owner,
+            prompt_sha=prompt_sha,
+            rules_sha=rules_sha,
+            rows_path=rows_path,
+            corpus_sha=corpus_sha or model_catalog.corpus_sha256(),
+            records_dir=model_catalog.RUNS_DIR if records_dir is None else records_dir,
         )
-    except model_catalog.ConfigRefused as exc:
+    except (model_catalog.ConfigRefused, OSError) as exc:
         log.warning("live models not offered: %s", exc)
         return {}
     offered = {}
@@ -372,3 +442,25 @@ def offered_factories(
             continue
         offered[key] = BedrockAdapterFactory(route, runtime_for, ai_home=ai_home)
     return offered
+
+
+def eval_routes(runtime_for, *, ai_home, committed_path, rows_path, clock=None) -> dict:
+    """The gated routes of `eval_inv --live` (ADR 0039 D7). No eval row is needed for these.
+
+    They need the money OK, the AI home guard, a committed profile id and prices, and an owner
+    entry. Empty when any check refuses. The eval lock is taken by the caller, not checked here.
+    """
+    if runtime_for is None or not _money_ok(clock):
+        return {}
+    try:
+        live_guard.check_home(ai_home)
+        owner = model_catalog.read_owner_config(Path(ai_home) / model_catalog.OWNER_FILE)
+        committed = model_catalog.read_committed(committed_path)
+        routes = model_catalog.eval_routes(committed, owner, rows_path=rows_path)
+    except (model_catalog.ConfigRefused, LiveRefused, OSError) as exc:
+        log.warning("eval routes not offered: %s", getattr(exc, "reason", exc))
+        return {}
+    return {
+        key: BedrockAdapterFactory(route, runtime_for, ai_home=ai_home, direct=True)
+        for key, route in routes.items()
+    }

@@ -222,6 +222,14 @@ def money_ok_for_today(monkeypatch):
     monkeypatch.setattr(model_catalog, "utc_today", lambda: "2026-12-25")
 
 
+@pytest.fixture(autouse=True)
+def home_and_runs_in_temp(tmp_path, monkeypatch):
+    """The live path reads ~/.cerberus and the run records: both are temp folders in tests."""
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    (tmp_path / "home").mkdir()
+    monkeypatch.setattr(model_catalog, "RUNS_DIR", tmp_path / "runs")
+
+
 def _scoped(tree: ast.AST, scope: str = ""):
     """Yield (node, scope) for every node. `scope` is the dotted name of the enclosing def/class."""
     for child in ast.iter_child_nodes(tree):
