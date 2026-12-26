@@ -28,11 +28,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hunt_runtime_common import (  # noqa: F401
     ACCOUNT,
     CONVERSE_ARGS,
-    KEY_ID,
+    FAKE_A,
+    FAKE_B,
+    FAKE_C,
+    FAKES,
     NOW,
-    SECRET,
-    SECRETS,
-    TOKEN,
     FakeRole,
     all_logs,
     clean_aws_environment,
@@ -66,7 +66,7 @@ class Sts:
         with self.lock:
             self.identity += 1
         if self.fail == "identity":
-            raise RuntimeError("identity failed " + SECRET)
+            raise RuntimeError("identity failed " + FAKE_B)
         return {"Account": self.account}
 
     def assume_role(self, **kwargs):
@@ -74,12 +74,12 @@ class Sts:
             self.assumed += 1
             self.args.append(kwargs)
         if self.fail == "assume":
-            raise RuntimeError("assume failed " + TOKEN)
+            raise RuntimeError("assume failed " + FAKE_C)
         creds = (
             {
-                "AccessKeyId": KEY_ID,
-                "SecretAccessKey": SECRET,
-                "SessionToken": TOKEN,
+                "AccessKeyId": FAKE_A,
+                "SecretAccessKey": FAKE_B,
+                "SessionToken": FAKE_C,
                 "Expiration": datetime.fromtimestamp(self.expires, UTC),
             }
             if self.creds is _UNSET
@@ -168,7 +168,7 @@ def test_threads_8_asking_at_once_all_get_the_same_valid_keys_and_assume_count_i
     threads = [threading.Thread(target=ask) for _ in range(8)]
     [t.start() for t in threads]
     [t.join() for t in threads]
-    assert len(got) == 8 and all(k.access_key == KEY_ID for k in got)
+    assert len(got) == 8 and all(k.access_key == FAKE_A for k in got)
     # each call is a free STS call, but keys of different assumes must not mix in a client
     assert 1 <= sts.assumed <= 8
 
@@ -238,7 +238,7 @@ def test_a_failed_login_or_assume_is_one_fixed_refusal_with_no_chain(fail, all_l
     with pytest.raises(runtime.RuntimeRefused) as info:
         runtime.RoleSession(sts, clock=Clock()).credentials()
     text = "".join(traceback.format_exception(info.value)) + str(info.value) + "\n".join(all_logs)
-    assert SECRET not in text and TOKEN not in text
+    assert FAKE_B not in text and FAKE_C not in text
     assert info.value.__cause__ is None and info.value.__context__ is None
     assert info.value.__suppress_context__ is False or info.value.__context__ is None
 
@@ -247,24 +247,24 @@ def test_a_failed_login_or_assume_is_one_fixed_refusal_with_no_chain(fail, all_l
     "creds",
     [
         {},
-        {"AccessKeyId": KEY_ID},
-        {"AccessKeyId": KEY_ID, "SecretAccessKey": SECRET, "SessionToken": TOKEN},
+        {"AccessKeyId": FAKE_A},
+        {"AccessKeyId": FAKE_A, "SecretAccessKey": FAKE_B, "SessionToken": FAKE_C},
         {
-            "AccessKeyId": KEY_ID,
-            "SecretAccessKey": SECRET,
-            "SessionToken": TOKEN,
+            "AccessKeyId": FAKE_A,
+            "SecretAccessKey": FAKE_B,
+            "SessionToken": FAKE_C,
             "Expiration": "2030-01-01",
         },
         {
-            "AccessKeyId": KEY_ID,
-            "SecretAccessKey": SECRET,
-            "SessionToken": TOKEN,
+            "AccessKeyId": FAKE_A,
+            "SecretAccessKey": FAKE_B,
+            "SessionToken": FAKE_C,
             "Expiration": None,
         },
         {
-            "AccessKeyId": KEY_ID,
-            "SecretAccessKey": SECRET,
-            "SessionToken": TOKEN,
+            "AccessKeyId": FAKE_A,
+            "SecretAccessKey": FAKE_B,
+            "SessionToken": FAKE_C,
             "Expiration": 1.5,
         },
         None,
@@ -282,19 +282,19 @@ def test_a_key_field_that_is_not_text_does_not_reach_a_client_unrefused_or_leak(
     """A non-text key value from STS must not become a client: refused, or no leak in the error."""
     creds = {
         "AccessKeyId": bad,
-        "SecretAccessKey": SECRET,
-        "SessionToken": TOKEN,
+        "SecretAccessKey": FAKE_B,
+        "SessionToken": FAKE_C,
         "Expiration": datetime.fromtimestamp(NOW + 3600, UTC),
     }
     role = runtime.RoleSession(Sts(creds=creds), clock=Clock())
     try:
         rt = runtime.make_runtime(region="us-east-1", role_session=role)
     except Exception as exc:  # noqa: BLE001
-        assert SECRET not in str(exc) and TOKEN not in str(exc)
+        assert FAKE_B not in str(exc) and FAKE_C not in str(exc)
         return
     with pytest.raises(Exception) as info:  # noqa: B017
         rt.converse(**CONVERSE_ARGS)
-    assert SECRET not in str(info.value) and TOKEN not in str(info.value)
+    assert FAKE_B not in str(info.value) and FAKE_C not in str(info.value)
 
 
 def test_a_new_client_is_built_only_when_the_keys_change_and_keeps_the_fixed_settings(hooks):
@@ -347,9 +347,9 @@ def test_a_clock_that_returns_text_or_nan_or_raises_fails_closed_without_a_leak(
     try:
         keys = role.credentials()
     except Exception as exc:  # noqa: BLE001
-        assert SECRET not in str(exc)
+        assert FAKE_B not in str(exc)
     else:
-        assert keys.access_key == KEY_ID  # a first call has no keys to compare
+        assert keys.access_key == FAKE_A  # a first call has no keys to compare
 
 
 # ---- exposure of every object -----------------------------------------------------------------
@@ -374,7 +374,7 @@ def _objects():
 
 
 def _scan(text):
-    for s in SECRETS:
+    for s in FAKES:
         assert s not in text, s
 
 
@@ -412,7 +412,7 @@ def test_pickle_copy_and_deepcopy_of_a_runtime_object_leak_no_key(name, op):
     try:
         if op.startswith("pickle"):
             out = pickle.dumps(obj, protocol=int(op[-1]))
-            for s in SECRETS:
+            for s in FAKES:
                 assert s.encode() not in out
         elif op == "copy":
             _scan(repr(copy.copy(obj)))

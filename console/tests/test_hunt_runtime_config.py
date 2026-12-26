@@ -31,7 +31,7 @@ from fake_bedrock import StubRegions, StubRuntime, full_gates
 from hunt_common import ATTEMPTS
 from hunt_runtime_common import (  # noqa: F401
     CONVERSE_ARGS,
-    KEY_ID,
+    FAKE_A,
     REPO,
     FakeRole,
     clean_aws_environment,
@@ -174,7 +174,7 @@ def test_the_url_the_region_and_the_keys_of_every_request_are_fixed_whatever_the
     assert url.startswith(f"https://bedrock-runtime.{region}.amazonaws.com/model/")
     auth = headers["Authorization"]
     auth = auth.decode() if isinstance(auth, bytes) else auth
-    assert auth.startswith("AWS4-HMAC-SHA256 Credential=" + KEY_ID + "/")
+    assert auth.startswith("AWS4-HMAC-SHA256 Credential=" + FAKE_A + "/")
     assert f"/{region}/bedrock/aws4_request" in auth
     assert "ENVKEY" not in auth
 
@@ -217,7 +217,7 @@ def test_a_bedrock_api_key_in_the_environment_never_replaces_the_role_keys(monke
         return  # a refusal at start is the fix
     auth = attempts[0][1]["Authorization"]
     auth = auth.decode() if isinstance(auth, bytes) else auth
-    assert auth.startswith("AWS4-HMAC-SHA256 Credential=" + KEY_ID), auth[:20]
+    assert auth.startswith("AWS4-HMAC-SHA256 Credential=" + FAKE_A), auth[:20]
 
 
 @pytest.mark.parametrize(
@@ -234,7 +234,7 @@ def test_an_auth_scheme_preference_env_never_sends_without_the_role_keys(monkeyp
         return
     auth = attempts[0][1]["Authorization"]
     auth = auth.decode() if isinstance(auth, bytes) else auth
-    assert auth.startswith("AWS4-HMAC-SHA256 Credential=" + KEY_ID)
+    assert auth.startswith("AWS4-HMAC-SHA256 Credential=" + FAKE_A)
 
 
 # ---- the retry and timeout settings -----------------------------------------------------------

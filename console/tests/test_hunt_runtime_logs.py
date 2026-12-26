@@ -26,6 +26,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # ruff: noqa: E402
 from hunt_runtime_common import (  # noqa: F401  (the fixtures are autouse or used by name)
     CONVERSE_ARGS,
+    FAKE_A,
+    FAKE_B,
+    FAKE_C,
+    FAKES,
     FakeRole,
     all_logs,
     clean_aws_environment,
@@ -34,10 +38,6 @@ from hunt_runtime_common import (  # noqa: F401  (the fixtures are autouse or us
     no_network,
     runtime,
 )
-from hunt_runtime_common import KEY_ID as CANARY_A
-from hunt_runtime_common import SECRET as CANARY_B
-from hunt_runtime_common import SECRETS as CANARIES
-from hunt_runtime_common import TOKEN as CANARY_C
 
 N = int(os.environ.get("HUNT_FUZZ_REDACT", "10000"))
 B64 = string.ascii_letters + string.digits + "+/"
@@ -220,17 +220,17 @@ def _guarded_names():
 def test_the_guard_drops_below_warning_and_redacts_warning_and_above(all_logs):
     log = logging.getLogger("botocore.hunt")
     runtime._guard_logs()
-    log.debug("debug %s", CANARY_A)
-    log.info("info %s", CANARY_B)
+    log.debug("debug %s", FAKE_A)
+    log.info("info %s", FAKE_B)
     log.warning(
         "warn %s aws_secret_access_key=%s",
         rand_key_id(random.Random(1)),  # noqa: S311
-        CANARY_B,
+        FAKE_B,
         exc_info=False,
     )
-    log.error("err session_token=%s", CANARY_C)
+    log.error("err session_token=%s", FAKE_C)
     text = "\n".join(all_logs)
-    for s in CANARIES:
+    for s in FAKES:
         assert s not in text
     assert "debug" not in text and "info" not in text
     assert "warn" in text and "err" in text
@@ -240,12 +240,12 @@ def test_the_guard_survives_a_record_that_cannot_format_and_drops_exc_info(all_l
     log = logging.getLogger("urllib3.hunt")
     runtime._guard_logs()
     try:
-        raise ValueError("boom " + CANARY_C)
+        raise ValueError("boom " + FAKE_C)
     except ValueError:
         log.warning("bad %d", "not a number", exc_info=True)
         log.warning("with trace", exc_info=True, stack_info=True)
     text = "\n".join(all_logs)
-    assert CANARY_C not in text and "Traceback" not in text
+    assert FAKE_C not in text and "Traceback" not in text
     assert "<unreadable log message>" in text
 
 
@@ -266,7 +266,7 @@ def test_botocore_set_to_debug_still_logs_no_secret_through_a_full_call_and_assu
     rt.converse(**CONVERSE_ARGS)
     assert attempts and calls == ["GetCallerIdentity", "AssumeRole"]
     text = "\n".join(all_logs)
-    for s in (*CANARIES, "Credential=", "Signature="):
+    for s in (*FAKES, "Credential=", "Signature="):
         assert s not in text, s
 
 
@@ -290,8 +290,8 @@ def test_a_child_logger_created_after_the_guard_is_guarded_too(all_logs):
     runtime._guard_logs()
     late = logging.getLogger("botocore.created_after_the_guard")
     late.setLevel(1)
-    late.debug("late line %s", CANARY_A)
-    assert CANARY_A not in "\n".join(all_logs)
+    late.debug("late line %s", FAKE_A)
+    assert FAKE_A not in "\n".join(all_logs)
 
 
 def test_the_guard_is_installed_once_per_logger_under_16_threads():
@@ -334,8 +334,8 @@ def test_concurrent_loggers_at_debug_never_leak_and_never_raise(all_logs):
             log = logging.getLogger(rng_name(i))
             log.setLevel(1)
             for j in range(300):  # noqa: B007
-                log.debug("d %s", CANARY_A)
-                log.warning("w aws_secret_access_key=%s session_token=%s", CANARY_B, CANARY_C)
+                log.debug("d %s", FAKE_A)
+                log.warning("w aws_secret_access_key=%s session_token=%s", FAKE_B, FAKE_C)
         except Exception as exc:  # pragma: no cover
             errors.append(exc)
 
@@ -349,7 +349,7 @@ def test_concurrent_loggers_at_debug_never_leak_and_never_raise(all_logs):
     [t.join() for t in threads]
     assert errors == []
     text = "\n".join(all_logs)
-    assert CANARY_A not in text and CANARY_B not in text
+    assert FAKE_A not in text and FAKE_B not in text
     assert text.count("<redacted>") > 0
 
 
@@ -358,9 +358,9 @@ def test_a_credential_value_in_a_logged_exception_text_does_not_reach_a_handler(
     runtime._guard_logs()
     key = "AKIA" + "Q" * 16
     err = RuntimeError(
-        f"failed with {key} and aws_secret_access_key={CANARY_B} and session_token={CANARY_C}"
+        f"failed with {key} and aws_secret_access_key={FAKE_B} and session_token={FAKE_C}"
     )
     log.warning("call failed: %s", err)
     log.warning("call failed", exc_info=(type(err), err, None))
     text = "\n".join(all_logs)
-    assert key not in text and CANARY_B not in text and CANARY_C not in text
+    assert key not in text and FAKE_B not in text and FAKE_C not in text
