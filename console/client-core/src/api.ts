@@ -313,15 +313,16 @@ export function createApi(options: ClientOptions): Api {
         if (!res.ok) throw apiError(res.status, body);
         throw new ProtocolError("getRules");
       }
-      if (typeof body !== "object" || body === null || typeof (body as { text?: unknown }).text !== "string") {
-        throw new ProtocolError("getRules");
-      }
+      const raw = typeof body === "object" && body !== null ? (body as { text?: unknown }).text : undefined;
+      if (typeof raw !== "string") throw new ProtocolError("getRules");
       // The text is not checked by the generated pattern: a hostile control character is cleaned, not refused.
       // The other keys are checked with the text left empty (closed keys, enums, the sha256 shape).
-      if (violation(SCHEMAS.RulesView, { ...body, text: "" }) !== null) throw new ProtocolError("getRules");
+      if (violation(SCHEMAS.RulesView, { ...(body as Record<string, unknown>), text: "" }) !== null) {
+        throw new ProtocolError("getRules");
+      }
       // clean never makes a text longer in bytes, so the raw size is the size of the cleaned text.
-      if (new TextEncoder().encode(body.text).byteLength > MAX_RULES_TEXT_BYTES) throw new ProtocolError("getRules");
-      return { ...(body as RulesView), text: clean(body.text) };
+      if (new TextEncoder().encode(raw).byteLength > MAX_RULES_TEXT_BYTES) throw new ProtocolError("getRules");
+      return { ...(body as RulesView), text: clean(raw) };
     },
 
     async getHistory(sessionId, options = {}) {

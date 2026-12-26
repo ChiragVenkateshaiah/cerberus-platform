@@ -53,14 +53,14 @@ test("a present file gives its text and its hash", async () => {
 });
 
 test("a refused file gives absent, the reason code and an empty text", async () => {
-  const view = { ok: true, state: "absent", reason: "mode", sha256: "absent", text: "", session: {} };
+  const view: RulesView = { ok: true, state: "absent", reason: "mode", sha256: "absent", text: "", session: {} };
   const { api } = apiFor(() => json(200, view));
   expect(await api.getRules()).toEqual(view);
 });
 
 test("a session asks for its hash and label in the query, and both labels are read", async () => {
-  const sent = { ...ABSENT, state: "present", sha256: HASH, session: { label: "present, sent", sha256: HASH } };
-  const notSent = { ...sent, session: { label: "present, not sent (no eval row)", sha256: HASH } };
+  const sent: RulesView = { ...ABSENT, state: "present", sha256: HASH, session: { label: "present, sent", sha256: HASH } };
+  const notSent: RulesView = { ...sent, session: { label: "present, not sent (no eval row)", sha256: HASH } };
   const first = apiFor(() => json(200, sent));
   expect(await first.api.getRules(SESSION)).toEqual(sent);
   expect(first.calls.map((c) => c.url)).toEqual([`${BASE}/api/inv/rules?session=${SESSION}`]);
