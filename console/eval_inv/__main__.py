@@ -6,8 +6,11 @@ Exit 0 when every case passes, 1 when a case fails, 2 when the pass rules or a s
 refused (fail closed).
 
 `python -m eval_inv --model <key> --live` is the owner's live run (ADR 0039 D7, D8). It refuses
-with exit 2 unless the model is offered (every gate passes) and CERBERUS_MONEY_OK holds a date
-inside a recorded dated OK. No dated OK is recorded yet, so it always refuses today.
+with exit 2 unless CERBERUS_MONEY_OK holds a date inside a recorded dated OK, the AI home is
+`~/.cerberus`, and the committed prices and profile id and the owner entry are set. No row is
+needed for this run. It holds `inv-eval.lock`, and after the run it writes one run record,
+`observability/runs/inv-eval-<date>.json`, and prints its sha256. The owner commits the proposed
+row by PR. No dated OK is recorded yet, so it always refuses today.
 """
 
 import os
@@ -16,12 +19,12 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+from cerberus_core.errors import CallRefused, GateRefused
 from cerberus_core.killswitch import default_home
 
-from cerberus_investigator import bedrock_adapter, model_catalog
-from cerberus_investigator.prompt import PROMPT_SHA256
+from cerberus_investigator import bedrock_adapter, live_guard, model_catalog
 
-from . import runner
+from . import record, runner
 
 MONEY_ENV = "CERBERUS_MONEY_OK"
 # The dated money OKs are model_catalog.MONEY_OK_WINDOWS (ADR 0039 D8 gate 3). None is recorded
@@ -67,44 +70,74 @@ def _fake() -> int:
     return _report(summary)
 
 
-def _live(model: str, env) -> int:
-    """The gates, then the money OK, then the run. Each refusal prints one fixed line."""
-    if not money_ok(env.get(MONEY_ENV), model_catalog.utc_today()):
+def _live(model: str, env, records_dir) -> int:
+    """The money OK, the gates, the eval lock, the run, then the run record. One fixed line on
+    each refusal."""
+    today = model_catalog.utc_today()
+    if not money_ok(env.get(MONEY_ENV), today):
         print("eval-inv: refused: the live run needs the owner's dated money OK", file=sys.stderr)
         return 2
     try:
-        rules_sha = runner.load_rules()[1]
-    except (runner.RulesRefused, runner.CorpusError) as exc:
+        runner.load_rules()  # refuses a changed rules file before any call
+        corpus_sha = model_catalog.corpus_sha256()
+    except (runner.RulesRefused, runner.CorpusError, OSError) as exc:
         print(f"eval-inv: refused: {exc}", file=sys.stderr)
         return 2
-    offered = bedrock_adapter.offered_factories(
+    ai_home = Path(default_home(env))
+    routes = bedrock_adapter.eval_routes(
         RUNTIME_FOR,
-        ai_home=Path(default_home(env)),
+        ai_home=ai_home,
         committed_path=INVESTIGATOR / model_catalog.COMMITTED_FILE,
         rows_path=INVESTIGATOR / model_catalog.ROWS_FILE,
-        prompt_sha=PROMPT_SHA256,
-        rules_sha=rules_sha,
     )
-    factory = offered.get(model)
+    factory = routes.get(model)
     if factory is None:
-        print("eval-inv: refused: the model is not offered", file=sys.stderr)
+        print("eval-inv: refused: the model is not offered for an eval run", file=sys.stderr)
+        return 2
+    if record.record_exists(records_dir, today):
+        print("eval-inv: refused: a run record for today already exists", file=sys.stderr)
         return 2
     run_id = new_run_id()
     try:
-        summary = runner.run_corpus(lambda case: factory.for_session(session_key(run_id, case.id)))
+        with live_guard.eval_lock(ai_home):
+            before = record.ledger_total_micro(ai_home)
+            summary = runner.run_corpus(
+                lambda case: factory.for_session(session_key(run_id, case.id))
+            )
+            ledger_micro = record.ledger_total_micro(ai_home) - before
+            body = record.build_record(
+                run_id=run_id,
+                day=today,
+                route=factory.route,
+                summary=summary,
+                ledger_micro=ledger_micro,
+                corpus_sha=corpus_sha,
+            )
+            path, digest = record.write_run_record(records_dir, body)
+    except live_guard.LiveRefused as exc:
+        print(f"eval-inv: refused: {exc.reason}", file=sys.stderr)
+        return 2
     except (runner.RulesRefused, runner.CorpusError) as exc:
         print(f"eval-inv: refused: {exc}", file=sys.stderr)
         return 2
-    return _report(summary)
+    except (GateRefused, CallRefused):
+        print("eval-inv: refused: the call was not allowed", file=sys.stderr)
+        return 2
+    except (OSError, ValueError):
+        print("eval-inv: refused: the run could not be recorded", file=sys.stderr)
+        return 2
+    code = _report(summary)
+    print(f"eval-inv: run record {path.name} sha256 {digest}")
+    return code
 
 
-def main(argv=(), env=None) -> int:
+def main(argv=(), env=None, records_dir=None) -> int:
     args = list(argv)
     env = os.environ if env is None else env
     if not args:
         return _fake()
     if len(args) == 3 and args[0] == "--model" and args[2] == "--live" and args[1]:
-        return _live(args[1], env)
+        return _live(args[1], env, model_catalog.RUNS_DIR if records_dir is None else records_dir)
     print("eval-inv: refused: use no arguments, or --model <key> --live", file=sys.stderr)
     return 2
 

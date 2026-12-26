@@ -11,6 +11,10 @@ reserve stays booked. No row holds text, a prompt or an ARN.
 Any bad line, a missing or wrong header, a file over 1 MiB, a file with the wrong owner or mode,
 a symlink, or a write error refuses the call with CallRefused("ledger_error").
 
+Schema 3 names the row field `source_region` (it was `region` in schema 2). The header must equal
+HEADER exactly, so a schema 2 file is refused as a whole: a mixed file never sums. The owner
+renames a refused file, as the runbook below says, and the next reserve starts a new ledger.
+
 Runbook (owner): a bad ledger refuses every call until the owner acts. This is on purpose (fail
 closed). To clear it, rename the file (for example to console-spend.bad.jsonl). The next reserve
 then starts a new ledger with a header, and its caps count from zero. So check the totals of the
@@ -35,7 +39,7 @@ from .killswitch import default_home
 
 LEDGER_NAME = "console-spend.jsonl"
 EVAL_LEDGER_NAME = "ai-spend.jsonl"  # the eval sweep's ledger: only its lock is read here
-HEADER = {"ledger_header": "cerberus-ai-spend", "schema": 2}
+HEADER = {"ledger_header": "cerberus-ai-spend", "schema": 3}
 MAX_BYTES = 1024 * 1024
 MICRO = 1_000_000
 
@@ -47,7 +51,7 @@ DAY_CAP = 0.30
 MONTH_CAPS = {"2026-12": 1.00}
 
 ROW_KEYS = frozenset(
-    {"kind", "cost_usd", "date", "session", "turn", "model", "region", "region_reason"}
+    {"kind", "cost_usd", "date", "session", "turn", "model", "source_region", "region_reason"}
 )
 KINDS = frozenset({"reserve", "settle"})
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
@@ -130,7 +134,7 @@ class Reservation:
     micro: int
     date: str
     model: str
-    region: str
+    source_region: str
     region_reason: str
     home: Path
     settled: bool = False
@@ -150,9 +154,10 @@ def _day(now) -> str:
         raise _refuse() from exc
 
 
-def _check_text(session, turn, model, region, region_reason) -> None:
+def _check_text(session, turn, model, source_region, region_reason) -> None:
     ok_text = all(
-        isinstance(v, str) and 0 < len(v) <= 64 for v in (session, model, region, region_reason)
+        isinstance(v, str) and 0 < len(v) <= 64
+        for v in (session, model, source_region, region_reason)
     )
     ok_turn = isinstance(turn, int) and not isinstance(turn, bool) and turn >= 0
     if not (ok_text and ok_turn):
@@ -267,7 +272,7 @@ def _parse_row(line: str) -> _Row:
     session, turn = obj["session"], obj["turn"]
     if not isinstance(session, str) or not isinstance(turn, int) or isinstance(turn, bool):
         raise _refuse()
-    for key in ("model", "region", "region_reason"):
+    for key in ("model", "source_region", "region_reason"):
         if not isinstance(obj[key], str):
             raise _refuse()
     return _Row(kind, micro, date, session, turn)
@@ -301,7 +306,7 @@ def _append(fd, data: bytes, current_size: int) -> None:
         raise _refuse() from exc
 
 
-def _row_line(kind, micro, day, session, turn, model, region, region_reason) -> bytes:
+def _row_line(kind, micro, day, session, turn, model, source_region, region_reason) -> bytes:
     row = {
         "kind": kind,
         "cost_usd": _format(micro),
@@ -309,7 +314,7 @@ def _row_line(kind, micro, day, session, turn, model, region, region_reason) -> 
         "session": session,
         "turn": turn,
         "model": model,
-        "region": region,
+        "source_region": source_region,
         "region_reason": region_reason,
     }
     return (json.dumps(row, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
@@ -330,10 +335,10 @@ def _check_caps(rows, session, turn, micro, day, month) -> None:
 
 
 def reserve(
-    session, turn, worst_case_usd, now, model, region, region_reason, *, ai_home=None
+    session, turn, worst_case_usd, now, model, source_region, region_reason, *, ai_home=None
 ) -> Reservation:
     """Check every cap and book the worst case, in one short flock. Raises CallRefused."""
-    _check_text(session, turn, model, region, region_reason)
+    _check_text(session, turn, model, source_region, region_reason)
     micro = to_micro(worst_case_usd)
     if micro < 0:
         raise _refuse()
@@ -343,9 +348,9 @@ def reserve(
         data = _read_all(fd)
         rows = _parse(data)
         _check_caps(rows, session, turn, micro, day, day[:7])
-        line = _row_line("reserve", micro, day, session, turn, model, region, region_reason)
+        line = _row_line("reserve", micro, day, session, turn, model, source_region, region_reason)
         _append(fd, line, len(data))
-    return Reservation(session, turn, micro, day, model, region, region_reason, home)
+    return Reservation(session, turn, micro, day, model, source_region, region_reason, home)
 
 
 def settle(res: Reservation, usage_usd=None) -> None:
@@ -366,7 +371,7 @@ def settle(res: Reservation, usage_usd=None) -> None:
             res.session,
             res.turn,
             res.model,
-            res.region,
+            res.source_region,
             res.region_reason,
         )
         _append(fd, line, len(data))

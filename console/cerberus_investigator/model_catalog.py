@@ -3,18 +3,21 @@
 Stdlib only. No AWS SDK, no network. Three files:
 
 - `model_catalog.json` (committed): one row per model key, in the format that
-  `cerberus_core.gate.load_allowlist` reads, plus `offered`, `canada_source` and `label`. The
-  prices are null and `offered` is false today.
-- `model_eval_rows.json` (committed): `{"rows": []}` today. The owner adds a row after the
-  20-session eval, with the current prompt hash and the rules hash.
-- `<ai_home>/console-models.json` (owner, outside the repo, mode 0600): per model key the
-  profile id, the Region, the Region reason, the prices, the premium, the most one call may
-  reserve, and `canada_confirmed`. No value of it is committed.
+  `cerberus_core.gate.load_allowlist` reads, plus `offered`, `canada_source`, `label` and
+  `price_page_date`. The profile id and the prices are committed here (ADR 0039 D5). They are
+  null until the owner records them. A null price or profile id means the model is not offered.
+- `model_eval_rows.json` (committed): `{"rows": []}` today. The owner commits a row by PR after the
+  20-session eval. The row cites the run record `observability/runs/inv-eval-<date>.json` by its
+  `record_sha256`.
+- `<ai_home>/console-models.json` (owner, outside the repo, mode 0600): per model key the Region,
+  the Region reason, `canada_confirmed` and `max_usd`. It may only lower a limit. A profile id or
+  a price in this file is refused, so an owner value never replaces a committed one.
 
-`offered_routes` returns a model only when every check of ADR 0039 D8 passes. The core gate is
-checked by the caller (bedrock_adapter.offered_factories). A file that is refused gives no model.
+`offered_routes` and `eval_routes` return a model only when its checks pass. The core gate is
+checked by the caller (bedrock_adapter). A file that is refused gives no model.
 """
 
+import hashlib
 import json
 import math
 import os
@@ -34,18 +37,9 @@ MAX_FILE_BYTES = 16 * 1024
 SESSIONS = 20  # the eval: 20 sessions, each must pass (ADR 0039 D7; plan 21.11e)
 PRICE_MAX = 1000.0  # USD per million tokens; the same limit as cerberus_core
 OWNER_MODE = stat.S_IRUSR | stat.S_IWUSR  # 0600, built from the constants (never a literal)
-FIELDS = frozenset(
-    {
-        "profile_id",
-        "source_region",
-        "region_reason",
-        "price_in",
-        "price_out",
-        "premium",
-        "max_usd",
-        "canada_confirmed",
-    }
-)
+# The owner file keeps only the Region choice and the limits. A committed value is never here.
+OWNER_FIELDS = frozenset({"source_region", "region_reason", "max_usd", "canada_confirmed"})
+COMMITTED_ONLY = frozenset({"profile_id", "price_in", "price_out", "premium"})
 REGIONS = frozenset({"us-east-1", "ca-central-1"})
 REASONS = frozenset(
     {"canada_not_confirmed", "canada_source_confirmed", "canada_source_refused", "no_canada_source"}
@@ -74,6 +68,7 @@ COMMITTED_KEYS = frozenset(
         "price_in",
         "price_out",
         "premium",
+        "price_page_date",
     }
 )
 ROW_KEYS = frozenset(
@@ -85,8 +80,15 @@ ROW_KEYS = frozenset(
         "injection_passed",
         "prompt_sha256",
         "rules_sha256",
+        "profile_id",
+        "corpus_sha256",
+        "record_sha256",
     }
 )
+# The run records (eval_inv --live) and the eval corpus the row's hashes come from (ADR 0039 D7).
+RUNS_DIR = Path(__file__).resolve().parents[2] / "observability" / "runs"
+CORPUS_DIR = Path(__file__).resolve().parents[1] / "eval_inv" / "scripts"
+CORPUS_FILES = ("sessions.json", "injection.json")
 
 
 def utc_today() -> str:
@@ -149,18 +151,33 @@ def _finite(value) -> bool:
 
 
 def _money(value, high: float) -> float:
+    """An owner limit: a number above 0 and at most `high`."""
     if isinstance(value, bool) or not isinstance(value, int | float):
-        _refuse("owner config: a price or premium is not a number")
+        _refuse("owner config: the cap is not a number")
     if not _finite(value) or not 0 < value <= high:
-        _refuse("owner config: a price or the cap is out of range")
+        _refuse("owner config: the cap is out of range")
     return float(value)
 
 
-def _premium(value) -> float:
+def _committed_price(value):
+    """A committed price: None (not set) or a number above 0 and at most PRICE_MAX."""
+    if value is None:
+        return None
     if isinstance(value, bool) or not isinstance(value, int | float):
-        _refuse("owner config: the premium is not a number")
+        _refuse("model_catalog.json: a price is not a number")
+    if not _finite(value) or not 0 < value <= PRICE_MAX:
+        _refuse("model_catalog.json: a price is out of range")
+    return float(value)
+
+
+def _committed_premium(value):
+    """A committed premium: None (not set) or a number from 0 to 1."""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        _refuse("model_catalog.json: the premium is not a number")
     if not _finite(value) or not 0 <= value <= 1:
-        _refuse("owner config: the premium is out of range")
+        _refuse("model_catalog.json: the premium is out of range")
     return float(value)
 
 
@@ -177,16 +194,16 @@ def check_profile(profile) -> str:
     """
     if not isinstance(profile, str) or PROFILE.fullmatch(profile) is None:
         _refuse(
-            "owner config: the profile id must start with us. and use letters, digits or . _ : -"
+            "model_catalog.json: the profile id must start with us. and use . _ : - and letters"
         )
     if "arn:" in profile.lower() or ACCOUNT_NUMBER.search(profile):
-        _refuse("owner config: the profile id holds a 12-digit number")
+        _refuse("model_catalog.json: the profile id holds a 12-digit number")
     if _chain_digits(profile) >= ACCOUNT_DIGITS:
-        _refuse("owner config: the profile id holds a 12-digit number")
+        _refuse("model_catalog.json: the profile id holds a 12-digit number")
     return profile
 
 
-def _entry(raw: dict) -> dict:
+def _owner_entry(raw: dict) -> dict:
     """One owner entry, checked. The Region rule of ADR 0032 (amendment 2026-12-19) is here."""
     region, reason, confirmed = raw["source_region"], raw["region_reason"], raw["canada_confirmed"]
     if type(confirmed) is not bool:
@@ -198,28 +215,29 @@ def _entry(raw: dict) -> dict:
     if region == "us-east-1" and (confirmed or reason == "canada_source_confirmed"):
         _refuse("owner config: us-east-1 is the default until Canada is confirmed")
     return {
-        "profile_id": check_profile(raw["profile_id"]),
         "source_region": region,
         "region_reason": reason,
-        "price_in": _money(raw["price_in"], PRICE_MAX),
-        "price_out": _money(raw["price_out"], PRICE_MAX),
-        "premium": _premium(raw["premium"]),
         "max_usd": _money(raw["max_usd"], PRICE_MAX),
         "canada_confirmed": confirmed,
     }
 
 
 def parse_owner(data) -> dict:
-    """The owner entries by model key. A bad key, field or value refuses the whole file."""
+    """The owner entries by model key. A committed key (profile id, prices) or any other bad key,
+    field or value refuses the whole file."""
     if not isinstance(data, dict):
         _refuse("owner config: the top level must be an object")
     out = {}
     for key, raw in data.items():
         if not isinstance(key, str) or MODEL_KEY.fullmatch(key) is None or key == "fake":
             _refuse("owner config: a model key is not valid")
-        if not isinstance(raw, dict) or set(raw) != FIELDS:
+        if not isinstance(raw, dict):
             _refuse("owner config: an entry has an unknown or a missing field")
-        out[key] = _entry(raw)
+        if COMMITTED_ONLY & set(raw):
+            _refuse("owner config: the profile id and the prices are committed, not in this file")
+        if set(raw) != OWNER_FIELDS:
+            _refuse("owner config: an entry has an unknown or a missing field")
+        out[key] = _owner_entry(raw)
     return out
 
 
@@ -264,8 +282,19 @@ def _rows_of(data, keys, name: str, file: str) -> list:
     return rows
 
 
+def priced(raw) -> bool:
+    """True when a committed row has its profile id and its three price fields set."""
+    return all(
+        raw.get(key) is not None for key in ("profile_id", "price_in", "price_out", "premium")
+    )
+
+
 def read_committed(path) -> dict:
-    """The committed rows by model key. A damaged committed file refuses (it is in the repo)."""
+    """The committed rows by model key. A damaged or bad committed value refuses the whole file.
+
+    The profile id and the prices are checked here, so a bad committed value fails the catalog
+    load closed (ADR 0039 D5). A row with no profile id or prices loads, and it is not offered.
+    """
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError, RecursionError):
@@ -278,7 +307,18 @@ def read_committed(path) -> dict:
             _refuse("model_catalog.json: offered and canada_source are true or false")
         if raw["id"] in out or raw["id"] == "fake":
             _refuse("model_catalog.json: an id is repeated or reserved")
-        out[raw["id"]] = raw
+        profile = raw["profile_id"]
+        profile = None if profile is None else check_profile(profile)
+        prices = [_committed_price(raw["price_in"]), _committed_price(raw["price_out"])]
+        premium = _committed_premium(raw["premium"])
+        page = raw["price_page_date"]
+        if page is not None and not _day(page):
+            _refuse("model_catalog.json: the price page date is not a date")
+        if any(v is not None for v in (*prices, premium)) and page is None:
+            _refuse("model_catalog.json: a price needs its price page date")
+        out[raw["id"]] = dict(
+            raw, profile_id=profile, price_in=prices[0], price_out=prices[1], premium=premium
+        )
     return out
 
 
@@ -298,15 +338,52 @@ def read_rows(path) -> list:
             _refuse("model_eval_rows.json: a row has a bad date or injection result")
         if type(row["sessions_passed"]) is not int or type(row["sessions_total"]) is not int:
             _refuse("model_eval_rows.json: a row has a bad session count")
+        if not all(
+            isinstance(row[k], str) for k in ("profile_id", "corpus_sha256", "record_sha256")
+        ):
+            _refuse("model_eval_rows.json: a row has a bad profile id or hash")
     return rows
 
 
-def _passing(rows, key: str, prompt_sha: str, rules_sha: str):
+def corpus_sha256(corpus_dir=CORPUS_DIR) -> str:
+    """The sha256 of the committed eval corpus files, read now (never taken from a row).
+
+    Each file adds its name and its length before its bytes, so the split of the bytes is fixed.
+    """
+    digest = hashlib.sha256()
+    for name in CORPUS_FILES:
+        data = (Path(corpus_dir) / name).read_bytes()
+        digest.update(name.encode() + b"\n" + str(len(data)).encode() + b"\n" + data)
+    return digest.hexdigest()
+
+
+def record_name(day: str) -> str:
+    """The run record of one day: `inv-eval-<date>.json`. One live eval per day (see write_run)."""
+    return f"inv-eval-{day}.json"
+
+
+def record_sha256(records_dir, day: str):
+    """The sha256 of the run record of `day`, or None when it is missing or unreadable."""
+    try:
+        return hashlib.sha256((Path(records_dir) / record_name(day)).read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+def _record_ok(row: dict, records_dir) -> bool:
+    """True when the row's record file exists under `records_dir` and hashes to the row's value."""
+    digest = record_sha256(records_dir, row["date"])
+    return digest is not None and digest == row["record_sha256"]
+
+
+def _passing(rows, key, *, prompt_sha, rules_sha, profile_id, corpus_sha, records_dir):
     """The newest row of `key` on the current hashes, when every such row passed.
 
-    A row passed when it has 20 of 20 sessions and the injection suite passed. Every row of `key`
-    on the current hashes must pass: one failing row blocks the model (fail closed). Rows on an
-    old hash are history and do not count. None when no row of `key` is on the current hashes.
+    The current hashes are the prompt, the rules, the committed profile id and the corpus hash.
+    A row passed when it has 20 of 20 sessions, the injection suite passed, and its run record
+    file exists with the row's `record_sha256`. Every row of `key` on the current values must
+    pass: one failing row blocks the model (fail closed). Rows on older values are history and do
+    not count. None when no row of `key` is current.
     """
     current = [
         row
@@ -314,6 +391,8 @@ def _passing(rows, key: str, prompt_sha: str, rules_sha: str):
         if row["model"] == key
         and row["prompt_sha256"] == prompt_sha
         and row["rules_sha256"] == rules_sha
+        and row["profile_id"] == profile_id
+        and row["corpus_sha256"] == corpus_sha
     ]
     passed = [
         row
@@ -321,13 +400,55 @@ def _passing(rows, key: str, prompt_sha: str, rules_sha: str):
         if row["sessions_total"] == SESSIONS
         and row["sessions_passed"] == SESSIONS
         and row["injection_passed"] is True
+        and _record_ok(row, records_dir)
     ]
     if not current or len(passed) != len(current):
         return None
     return max(current, key=lambda row: row["date"])
 
 
-def offered_routes(committed: dict, rows: list, owner: dict, *, prompt_sha, rules_sha, rows_path):
+def _canada_ok(raw: dict, cfg: dict) -> bool:
+    """A model with no Canadian source is us-east-1 only, and never confirmed as Canada."""
+    return bool(raw["canada_source"]) or (
+        cfg["source_region"] == "us-east-1" and not cfg["canada_confirmed"]
+    )
+
+
+def _route(key, raw, cfg, *, eval_label, eval_status, eval_row) -> dict:
+    """The entry that cerberus_core.gate reads, built from the committed row and the owner entry."""
+    return {
+        "id": key,
+        "label": raw["label"],
+        "eval_label": eval_label,
+        "eval_status": eval_status,
+        "eval_row": Path(eval_row),
+        "profile_id": raw["profile_id"],
+        "price_in": raw["price_in"],
+        "price_out": raw["price_out"],
+        "premium": raw["premium"],
+        "source_region": cfg["source_region"],
+        "region_reason": cfg["region_reason"],
+        "max_usd": cfg["max_usd"],
+        "canada_confirmed": cfg["canada_confirmed"],
+    }
+
+
+def _fits(route: dict) -> bool:
+    """True when one worst-case call is within the owner's cap (the cap may only be lower)."""
+    return worst_case_usd(route, MAX_OUTPUT_TOKENS, INPUT_TOKENS) <= route["max_usd"]
+
+
+def offered_routes(
+    committed: dict,
+    rows: list,
+    owner: dict,
+    *,
+    prompt_sha,
+    rules_sha,
+    rows_path,
+    corpus_sha,
+    records_dir,
+):
     """The routes of the models that pass every check of ADR 0039 D8 (not the core gate).
 
     A route is the entry that cerberus_core.gate reads: `eval_status` is "pass" only here. The
@@ -337,24 +458,54 @@ def offered_routes(committed: dict, rows: list, owner: dict, *, prompt_sha, rule
     routes = {}
     for key, raw in committed.items():
         cfg = owner.get(key)
-        if raw["offered"] is not True or cfg is None:
+        if raw["offered"] is not True or cfg is None or not priced(raw):
             continue
-        if not raw["canada_source"] and (
-            cfg["canada_confirmed"] or cfg["source_region"] != "us-east-1"
-        ):
-            continue  # a model with no Canadian source is us-east-1 only
-        row = _passing(rows, key, prompt_sha, rules_sha)
+        if not _canada_ok(raw, cfg):
+            continue
+        row = _passing(
+            rows,
+            key,
+            prompt_sha=prompt_sha,
+            rules_sha=rules_sha,
+            profile_id=raw["profile_id"],
+            corpus_sha=corpus_sha,
+            records_dir=records_dir,
+        )
         if row is None:
             continue
-        route = {
-            "id": key,
-            "label": raw["label"],
-            "eval_label": f"pass {SESSIONS}/{SESSIONS} {row['date']}",
-            "eval_status": "pass",
-            "eval_row": Path(rows_path),
-            **cfg,
-        }
-        if worst_case_usd(route, MAX_OUTPUT_TOKENS, INPUT_TOKENS) > cfg["max_usd"]:
-            continue  # one call could reserve more than the owner allows
-        routes[key] = route
+        route = _route(
+            key,
+            raw,
+            cfg,
+            eval_label=f"pass {SESSIONS}/{SESSIONS} {row['date']}",
+            eval_status="pass",
+            eval_row=rows_path,
+        )
+        if _fits(route):
+            routes[key] = route
+    return routes
+
+
+def eval_routes(committed: dict, owner: dict, *, rows_path) -> dict:
+    """The routes of `eval_inv --live`: the committed profile id and prices, and the owner entry.
+
+    No eval row is needed: the first live eval is the run that writes the row (ADR 0039 D7). The
+    money OK and the core spend checks are the caller's and the adapter's. The status label says
+    so, and the core gate is not asked (its check of a passing row would make a row a prerequisite).
+    """
+    routes = {}
+    for key, raw in committed.items():
+        cfg = owner.get(key)
+        if cfg is None or not priced(raw) or not _canada_ok(raw, cfg):
+            continue
+        route = _route(
+            key,
+            raw,
+            cfg,
+            eval_label="eval run, no row yet",
+            eval_status="eval-run",
+            eval_row=rows_path,
+        )
+        if _fits(route):
+            routes[key] = route
     return routes
