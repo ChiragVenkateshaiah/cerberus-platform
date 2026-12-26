@@ -130,12 +130,6 @@ def test_odd_bedrock_flag_forms_are_an_argparse_exit_not_a_start(monkeypatch, ar
     assert info.value.code == 2 and built == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-7: an owner file with a list or object as source_region makes the loader raise "
-    "TypeError (not ConfigRefused); offered_factories does not catch it, so the --bedrock start "
-    "dies with a raw traceback instead of the fixed 'live models not offered' line",
-)
 def test_an_owner_file_with_a_list_region_does_not_crash_the_start(tmp_path, monkeypatch):
     stub_package(monkeypatch)
     rules = runner.load_rules()[1]

@@ -270,11 +270,6 @@ def test_without_boto3_the_real_runtime_import_failure_is_one_fixed_line(
     assert CANARY not in seen.err + seen.out
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-9: eval_inv._live catches only ImportError around _real_runtime_for(); any other "
-    "error while the runtime package is made leaves main as a raw exception (traceback)",
-)
 def test_a_non_import_error_while_making_the_runtime_is_a_fixed_exit_not_a_traceback(
     tmp_path, rules_sha, monkeypatch, capsys
 ):
@@ -585,12 +580,6 @@ class LockingRuntime(StubRuntime):
         return super().converse(**kwargs)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-8: the eval lock (inv-eval.lock) is checked once per turn (check_live in "
-    "_adapter_for); the 2nd and later model calls of the same turn do not check it, so a live "
-    "call happens while eval_inv --live holds the lock",
-)
 def test_an_eval_that_starts_in_the_middle_of_a_turn_stops_the_next_model_call(tmp_path, rules_sha):
     home = Path.home() / ".cerberus"
     runtime = LockingRuntime(

@@ -47,10 +47,10 @@ REASONS = frozenset(
 MODEL_KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")  # no ':' and no '/': no ARN fits
 PROFILE = re.compile(r"us\.[A-Za-z0-9._:-]{1,120}")  # the cross-Region `us.` profiles only
 ACCOUNT_NUMBER = re.compile(r"[0-9]{12}")
-# Digit runs joined by one separator (any character that is not a letter or a digit). An account
-# number split by `.`, `-`, `:` or `_` forms one chain. The Haiku 4.5 profile id in the tests stays
-# below ACCOUNT_DIGITS in one chain (see test_a_realistic_profile_id_with_date_digits_is_accepted).
-DIGIT_CHAIN = re.compile(r"[0-9]+(?:[^0-9A-Za-z][0-9]+)*")
+# The release date stamp of a model id, `-YYYYMMDD` before `-v<n>` (for example `-20251001-v1:0`).
+# Its eight digits are the one part of a profile id that is not counted (BUG-5). Only that stamp,
+# and only when it is a valid date, is removed. Every other digit of the id is counted.
+RELEASE_STAMP = re.compile(r"-(?:19|20)[0-9]{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12][0-9]|3[01])(?=-v[0-9])")
 ACCOUNT_DIGITS = 12
 DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 # The dated money OKs (ADR 0039 D8 gate 3): inclusive (first, last) days. Empty until the owner
@@ -186,16 +186,21 @@ def _committed_premium(value):
     return float(value)
 
 
-def _chain_digits(profile: str) -> int:
-    """The most digits in one chain of digit runs. Called after PROFILE, so the text is ASCII."""
-    return max((sum(c.isdigit() for c in run) for run in DIGIT_CHAIN.findall(profile)), default=0)
+def _counted_digits(profile: str) -> int:
+    """The digits of a profile id, all of them, except one release date stamp (BUG-5).
+
+    Called after PROFILE, so the text is ASCII. Separators and letters do not hide a digit.
+    """
+    rest = RELEASE_STAMP.sub("-", profile, count=1)
+    return sum(c.isdigit() for c in rest)
 
 
 def check_profile(profile) -> str:
     """A `us.` profile id with no ARN and no account number. Any other value refuses.
 
-    A 12-digit number is refused when it is contiguous or when its digits form one chain of 12 or
-    more (split by one separator). The test profile id of Haiku 4.5 has a chain of 10.
+    A 12-digit number is refused when it is contiguous, or when the profile id has 12 or more
+    digits in all (any separators or letters between them). The one release date stamp
+    `-YYYYMMDD-v<n>` is not counted (RELEASE_STAMP). The Haiku 4.5 profile id has 4 counted digits.
     """
     if not isinstance(profile, str) or PROFILE.fullmatch(profile) is None:
         _refuse(
@@ -203,7 +208,7 @@ def check_profile(profile) -> str:
         )
     if "arn:" in profile.lower() or ACCOUNT_NUMBER.search(profile):
         _refuse("model_catalog.json: the profile id holds a 12-digit number")
-    if _chain_digits(profile) >= ACCOUNT_DIGITS:
+    if _counted_digits(profile) >= ACCOUNT_DIGITS:
         _refuse("model_catalog.json: the profile id holds a 12-digit number")
     return profile
 
@@ -213,7 +218,10 @@ def _owner_entry(raw: dict) -> dict:
     region, reason, confirmed = raw["source_region"], raw["region_reason"], raw["canada_confirmed"]
     if type(confirmed) is not bool:
         _refuse("owner config: canada_confirmed must be true or false")
-    if region not in REGIONS or not isinstance(reason, str) or reason not in REASONS:
+    # The type is checked first: `in` on a frozenset raises TypeError for a list or an object (BUG-7).
+    if not isinstance(region, str) or region not in REGIONS:
+        _refuse("owner config: the Region or the Region reason is not allowed")
+    if not isinstance(reason, str) or reason not in REASONS:
         _refuse("owner config: the Region or the Region reason is not allowed")
     if region == "ca-central-1" and not (confirmed and reason == "canada_source_confirmed"):
         _refuse("owner config: ca-central-1 needs canada_confirmed and its reason")
@@ -310,6 +318,9 @@ def read_committed(path) -> dict:
             _refuse("model_catalog.json: an id is not valid")
         if not isinstance(raw["offered"], bool) or not isinstance(raw["canada_source"], bool):
             _refuse("model_catalog.json: offered and canada_source are true or false")
+        # The text fields are served or read later: a dict or a number must not load (BUG-6).
+        if not all(isinstance(raw[k], str) for k in ("label", "eval_row", "eval_status")):
+            _refuse("model_catalog.json: label, eval_row and eval_status are text")
         if raw["id"] in out or raw["id"] == "fake":
             _refuse("model_catalog.json: an id is repeated or reserved")
         profile = raw["profile_id"]

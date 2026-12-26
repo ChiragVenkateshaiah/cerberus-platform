@@ -203,11 +203,6 @@ def test_the_utc_day_change_at_midnight_closes_the_window(env, monkeypatch):
     assert env.offer(clock=None) == {}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-1: the money OK window is read at offer time only; a server that started inside "
-    "the window keeps making real calls after the window ends",
-)
 def test_a_factory_offered_inside_the_window_calls_nothing_after_the_window_ends(env, monkeypatch):
     """R1: the window must contain today at every call, not only at server start."""
     monkeypatch.setattr(model_catalog, "MONEY_OK_WINDOWS", (("2026-12-20", "2026-12-25"),))
@@ -506,11 +501,6 @@ def test_the_ledger_eval_lock_held_refuses_each_call(env):
     env.no_call()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-2: eval_running opens inv-eval.lock without O_NONBLOCK; a FIFO planted at that "
-    "path blocks the open forever (server turn, offer and eval start all hang)",
-)
 def test_a_fifo_at_the_eval_lock_path_does_not_hang_the_check(env):
     os.mkfifo(env.home / live_guard.EVAL_LOCK_NAME, 0o600)
     code = (
@@ -533,11 +523,6 @@ def test_a_fifo_at_the_eval_lock_path_does_not_hang_the_check(env):
     assert out.strip() == "True"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-3: eval_running has no S_ISREG check; a directory at inv-eval.lock reads as not "
-    "held, while eval_lock and the core ledger check refuse a non-regular file (fail open)",
-)
 def test_a_directory_at_the_eval_lock_path_counts_as_held(env):
     (env.home / live_guard.EVAL_LOCK_NAME).mkdir()
     assert live_guard.eval_running(env.home) is True

@@ -319,11 +319,6 @@ def test_rows_file_fuzz_refuses_closed_and_never_offers_a_wrong_row_20000(files)
     assert refused > N // 4 and accepted > 0, (accepted, refused)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-7: _owner_entry tests `region not in REGIONS` (a frozenset) before the type check: "
-    "a list or an object as source_region raises TypeError, not ConfigRefused (model_catalog.py:216)",
-)
 @pytest.mark.parametrize("region", [[], ["us-east-1"], {"a": 1}])
 def test_an_unhashable_source_region_is_a_config_refusal_not_a_type_error(files, region):
     entry = json.loads(files["owner"].read_text())[KEY]
@@ -481,11 +476,6 @@ def test_a_bad_profile_id_is_refused(profile):
 
 
 @pytest.mark.parametrize("profile", ["us.123456..123456", "us.123456a123456", "us.1234567b89012"])
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-5: the 12-digit rule chains digit runs through ONE separator only; two separators "
-    "or a letter between the runs hide a 12-digit account number in a profile id",
-)
 def test_an_account_number_hidden_with_two_separators_or_a_letter_is_refused(profile):
     with pytest.raises(mc.ConfigRefused):
         mc.check_profile(profile)
@@ -496,11 +486,6 @@ def test_a_realistic_profile_id_is_accepted(profile):
     assert mc.check_profile(profile) == profile
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG-6: read_committed does not type-check `label` (or eval_status, eval_row): a "
-    "dict or number label loads and is served by the models route",
-)
 @pytest.mark.parametrize("label", [{"a": [1]}, 123, ["x"], None, True])
 def test_a_committed_label_that_is_not_text_is_refused(files, label):
     data = json.loads(files["committed"].read_text())

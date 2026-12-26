@@ -57,22 +57,27 @@ def eval_running(ai_home) -> bool:
     """True while `eval_inv --live` holds the lock. A missing lock file is not held.
 
     The file is opened read-only and never created. Any error other than not-found means held
-    (fail closed). The check does not block.
+    (fail closed). A path that is not a regular file (a FIFO, a directory, a device) is held too.
+    The open and the check do not block: O_NONBLOCK stops a FIFO from waiting for a writer.
     """
     path = Path(ai_home) / EVAL_LOCK_NAME
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except FileNotFoundError:
         return False
     except OSError:
         return True
     try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return True
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             return True
         fcntl.flock(fd, fcntl.LOCK_UN)
         return False
+    except OSError:
+        return True
     finally:
         os.close(fd)
 
