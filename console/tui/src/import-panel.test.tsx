@@ -10,6 +10,7 @@ import { testRender } from "@opentui/solid";
 import { createConsoleStore, IMPORT_BANNER, type Api, type SessionSummary } from "console-client-core";
 import { App } from "./app";
 import { IMPORT_MISSING_TEXT, IMPORT_NAME_TEXT, IMPORT_REFUSED_TEXT } from "./import-file";
+import { IMPORT_READING_TEXT } from "./import-panel";
 import { IMPORT_USAGE_TEXT } from "./commands";
 import type { ConsoleSession } from "./session";
 
@@ -128,6 +129,42 @@ test("the banner, the header facts and the items show as text", async () => {
     expect(frame).toContain("tool fetch: failed, 3 chars");
     expect(frame).toContain("turn 2 failed: timeout");
     expect(frame).not.toContain("The file is cut");
+    // The export file keeps no tool arguments, so the imported call shows no arguments row.
+    expect(frame).not.toContain("arguments:");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("the loading text shows while the file is read, and clears when the file is shown", async () => {
+  writeExport([...HEADER, "you: hello there", "end of export"]);
+  const { setup } = await mount();
+  try {
+    await setup.mockInput.typeText(`/import ${NAME}`);
+    setup.mockInput.pressEnter();
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).toContain(IMPORT_READING_TEXT);
+    // Poll for the shown file (up to 3 s) instead of one fixed wait: a loaded machine is slower.
+    let frame = setup.captureCharFrame();
+    for (let i = 0; i < 60 && !frame.includes(IMPORT_BANNER); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await setup.renderOnce();
+      frame = setup.captureCharFrame();
+    }
+    expect(frame).toContain(IMPORT_BANNER);
+    expect(frame).not.toContain(IMPORT_READING_TEXT);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a refused file clears the loading text and shows its notice", async () => {
+  const { setup } = await mount();
+  try {
+    await command(setup, `/import ${NAME}`);
+    const frame = await frameOf(setup);
+    expect(frame).toContain(IMPORT_MISSING_TEXT);
+    expect(frame).not.toContain(IMPORT_READING_TEXT);
   } finally {
     await setup.dispose();
   }

@@ -17,6 +17,7 @@ import { createToolView } from "./tool-view";
 import {
   IMPORT_EMPTY_TEXT,
   IMPORT_PICK_TEXT,
+  IMPORT_READING_TEXT,
   importCutText,
   importHeaderLines,
   importState,
@@ -39,6 +40,8 @@ export function ImportPanel(props: ImportPanelProps) {
   let opener: HTMLElement | null = null;
   let picker: HTMLInputElement | undefined;
   const [shown, setShown] = createSignal<ImportShown>({ state: "empty" });
+  // True while the picked file is read and parsed. The loading text shows then.
+  const [reading, setReading] = createSignal(false);
   // The tool blocks of the file: each one opens or folds like a live block.
   const tools = createToolView();
   // Each pick takes a new id, and so does a close. A read that ends after either is dropped.
@@ -51,6 +54,7 @@ export function ImportPanel(props: ImportPanelProps) {
     if (open) return;
     pick += 1;
     setShown({ state: "empty" });
+    setReading(false);
     if (picker !== undefined) picker.value = "";
   }
 
@@ -58,8 +62,10 @@ export function ImportPanel(props: ImportPanelProps) {
     const file = input.files?.[0];
     if (file === undefined) return;
     const id = ++pick;
+    setReading(true);
     const result = await readImportFile(file);
     if (id !== pick) return;
+    setReading(false);
     setShown(result.ok ? { state: "ready", view: result.view } : { state: "refused", notice: result.notice });
   }
 
@@ -110,7 +116,12 @@ export function ImportPanel(props: ImportPanelProps) {
               class={`rounded border px-2 py-1 ${FOCUS}`}
             />
           </label>
-          <Show when={shown().state === "empty"}>
+          <Show when={reading()}>
+            <p role="status" class="text-sm">
+              <SafeText value={IMPORT_READING_TEXT} />
+            </p>
+          </Show>
+          <Show when={shown().state === "empty" && !reading()}>
             <SafeText value={IMPORT_PICK_TEXT} />
           </Show>
           <Show when={shown().state === "refused"}>

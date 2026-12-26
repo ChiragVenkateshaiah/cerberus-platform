@@ -119,7 +119,7 @@ here, with the reason. The web has no DOM test library, so component tests are P
 - Opening a stored session that a tab already holds selects that tab. Any other stored session opens in a new tab, so a turn that runs in another tab is not refused.
 - The view of the shown tab is made again on each switch. The text in the composer is not kept when the tab changes.
 - The tab set is made in `src/chat-state.ts` after Connect, because the API client exists only after Connect. `src/main.tsx` is unchanged.
-- The bundle is 92.46 KB gzip against the 93 KB budget (raised from 90 KB on 2026-12-25 for the session import screen; the budget is in `scripts/check-bundle-size.mjs`).
+- The bundle is 92.50 KB gzip against the 93 KB budget (raised from 90 KB on 2026-12-25 for the session import screen; the budget is in `scripts/check-bundle-size.mjs`).
 
 ## Import a session file: /import (21.20r, web side)
 
@@ -128,6 +128,8 @@ here, with the reason. The web has no DOM test library, so component tests are P
 - A parsed file shows the banner `Imported file, read only, not a live session`, the header facts and the transcript. The transcript uses the same `Timeline` as the live session.
 - The dialog has no composer, no retry and no send. Escape closes it, and focus returns to the opener.
 - A tool result in a file has no output text, so it shows its character count (`N chars`).
+- An imported tool call shows no `arguments:` line, because the export file keeps no arguments.
+- While the picked file is read and parsed, the dialog shows `Reading the file...`. The text goes when the file is shown or refused.
 - The code is in `src/import-logic.ts` (no JSX, tested in `src/import-logic.test.ts`) and `src/import-panel.tsx`.
 
 ## Command palette: Ctrl+K (21.20b)

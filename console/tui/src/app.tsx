@@ -12,7 +12,7 @@ import { Footer, SidePanel } from "./status";
 import { SessionsPanel } from "./sessions-panel";
 import { RunPanel } from "./run-panel";
 import { ComparePanel } from "./compare-panel";
-import { ImportPanel } from "./import-panel";
+import { IMPORT_READING_TEXT, ImportPanel } from "./import-panel";
 import { FindingsPanel, type FindingsShown } from "./findings-panel";
 import { PolicyPanel, type PolicyShown } from "./policy-panel";
 import { TabsBar, tabRow } from "./tabs-bar";
@@ -255,10 +255,14 @@ export function App(props: AppProps) {
 
   // The file read by /import (card 21.20r, slice B). It is read once when the panel opens; the panel never reads again.
   const [importView, setImportView] = createSignal<ImportView | null>(null);
+  // True while /import reads and parses the file. The loading line shows then; a refusal clears it with its notice.
+  const [importReading, setImportReading] = createSignal(false);
 
   /** Read one export file by its bare name, then show it. A refusal shows its notice and opens nothing. */
   async function openImport(name: string): Promise<void> {
+    setImportReading(true);
     const view = await commands.readImport(name, props.importDir);
+    setImportReading(false);
     if (view === null || panel() !== null) return;
     setImportView(view);
     setPanel("import");
@@ -796,6 +800,9 @@ export function App(props: AppProps) {
         </Show>
         <Show when={leader().armedAt !== null}>
           <LeaderHint />
+        </Show>
+        <Show when={importReading()}>
+          <SafeText value={IMPORT_READING_TEXT} fg={DIM} maxLines={1} />
         </Show>
         <Composer draft={draft()} cursor={cursor()} columns={dimensions().width} />
         <Footer state={props.store.state} />
