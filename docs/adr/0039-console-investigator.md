@@ -15,6 +15,9 @@ are under "Open points to solve". This ADR amends
 One "Amended by ADR 0039 (Accepted, 2026-12-13)" note is in the Status of each of
 those six ADRs, and no Decision text is rewritten.
 
+Amended by [ADR 0048](0048-console-eval-window-caps.md) (Accepted, 2026-12-26): D6 and D7, for the eval route only
+(its own day and December month caps). The Decision text above is unchanged.
+
 Amended by [ADR 0040](0040-console-frontend-stack.md) (Accepted, 2026-12-13): Decisions 1, 2 and 9. Layout inspiration from OpenCode is allowed, and the web panel is in the Solid web client. The Decision text is unchanged.
 
 Amended by [ADR 0041](0041-console-terminal-client.md) (Accepted, 2026-12-13): Decisions 2, 5, 8 and 9, and gate 2 of Decision 8 (owner, 2026-12-13: 21.11a and the terminal client on the fake adapter may merge before 20.2 and the employment-agreement check; the check is still recorded before 20.2). A terminal client, a capped developer mode, and a server and client build on the fake model before the E1 report. The Decision text is unchanged.
@@ -24,6 +27,8 @@ Amended by [ADR 0032](0032-e1-rtr-participant-readiness.md) amendment (Accepted,
 ADR 0043 (Proposed 2026-12-19, Accepted 2026-12-23) sets the console feature scope; Decisions 1 and 4 are unchanged.
 
 Amended by [ADR 0045](0045-console-owner-decision-marks.md) (Accepted, 2026-12-23): Decision 1, for one function only (local owner decision marks). The Decision text is unchanged.
+
+Amended by [ADR 0046](0046-console-house-rules-file.md) (Accepted, 2026-12-26): D4 and D7, house rules file only.
 
 Note (2026-12-14): the owner asked for four routes beyond the four of Decision 2 (list
 sessions, read history, cancel a turn, delete a session) and for a `context` event with

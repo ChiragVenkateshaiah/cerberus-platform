@@ -62,6 +62,7 @@ def build_record(*, run_id, day, route, summary, ledger_micro, corpus_sha) -> di
         "injection_passed": bool(injection) and all(r.passed for r in injection),
         "prompt_sha256": summary.prompt_sha256,
         "rules_sha256": summary.rules_sha256,
+        "house_rules_sha256": summary.house_rules_sha256,
         "profile_id": route["profile_id"],
         "corpus_sha256": corpus_sha,
     }
@@ -73,6 +74,7 @@ def build_record(*, run_id, day, route, summary, ledger_micro, corpus_sha) -> di
         "region_reason": route["region_reason"],
         "prompt_sha256": summary.prompt_sha256,
         "rules_sha256": summary.rules_sha256,
+        "house_rules_sha256": summary.house_rules_sha256,
         "corpus_sha256": corpus_sha,
         "ledger_total_micro_usd": ledger_micro,
         "cases": cases,

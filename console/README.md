@@ -341,13 +341,31 @@ The Solid web client in `console/web`, served by `make app-web` on 127.0.0.1; se
 
 Every model call of the investigator passes the gate in `agents/cerberus_core` (ADR 0039 D5 and D6). The fake model is exempt and costs nothing. Any other model needs an allowlist row with a passing eval row; `console/cerberus_investigator/allowlist.json` is empty, so no real model is offered. To stop all AI spend, set `CERBERUS_AI_OFF=1` in the server's environment, or create the file `.ai-off` in the AI home (`~/.cerberus` by default). The switch is read on every call. The spend ledger is `console-spend.jsonl` in the AI home, mode 0600: one reserve row before each call and one settle row after it, with no text. Each call is capped per turn, per session, per day and per month; a month that is not in the table has no room. A refused call ends the turn with a fixed text. The caps and the month table are in `agents/cerberus_core/ledger.py`.
 
+Two cap sets share one ledger (owner decision 2026-12-26). The console set, `CONSOLE_CAPS`, is used by the server: session $0.10, turn $0.06, day $0.30, and month `2026-12` $1.00. The eval set, `EVAL_CAPS`, is used only by `eval_inv --live` for one eval window: day $2.00 (amended 2026-12-26 from $0.60, so one run finishes in one UTC day) and month `2026-12` $2.00. The session and turn lines are the same in both sets. Only the eval CLI passes `EVAL_CAPS`, and no server file names it. The eval rows are in the same ledger, so they count against the console month room. After the eval the console has less or no room in `2026-12`. That is the safe direction. The owner file can only lower a limit, never raise one.
+
+Eval overshoot: the settle can book up to twice the worst case, so each cap can pass by about one call (about $0.02 at the assumed prices). The eval day cap no longer limits a day below the month cap, so the real December ceiling is the $2.00 month cap plus that overshoot. The bound holds per call in flight only. It relies on the server's one-turn slot (`cerberus_investigator/app.py` S4) and on the eval lock. Two server processes, or a turn in flight when an eval starts, add overshoots.
+
+Ledger size: the ledger file cap is 1 MiB (`MAX_BYTES`). A row is about 238 bytes (measured on a sample row), so the file holds about 4,400 rows. After that every call refuses with `ledger_error` until a reset. The first eval needs under 500 rows (U: from the 20-session plan).
+
+Per-session cap: a worst-case call is about $0.0188 at the ADR 0039 assumed prices ($1 and $5 per million tokens, plus a 10 percent premium); the session check is the booked total plus the worst case of the new call; a typical settled call of 4,000 input and 300 output tokens is about $0.006, so about 14 calls fit under $0.10 and the 15th refuses `cap_session` (assumed prices, unverified: the committed prices are null); if an eval session stops with `cap_session` the owner raises the eval session cap by a new dated decision (ADR 0048 D7).
+
 The eval-lock check takes a non-blocking lock on `ai-spend.jsonl` for an instant. A sweep that starts at exactly that instant stops safely and must be started again.
 
-A settle that the ledger refuses does not stop the turn. The model's answer is returned, and the log gets one line: `settle refused: ledger_error`. The next call refuses with `ledger_error`. The refusal lasts until the server restarts, so repair or rename the ledger first. A new ledger starts with a header; the old file is the audit trail, so keep it.
+A settle that the ledger refuses does not stop the turn. The model's answer is returned, and the log gets one line: `settle refused: ledger_error`. The next call refuses with `ledger_error`. The refusal lasts until the server restarts, so repair the ledger first.
+
+The seal `console-spend.seal` (mode 0600) holds the row count and the hash of the last ledger line. A ledger that is missing while the seal exists refuses every call with `ledger_missing`, and nothing is created. A ledger with fewer rows than the seal, or another last line, refuses with `ledger_error` (a rollback, a cut or an edit). Never delete or rename the ledger. If you must, run `make console-ledger-reset MONTH=<YYYY-MM> REASON=<code> FROM=<old file>` (or `CARRY_USD=<USD>`, or both). The month total carries over. The old file is the audit trail. `MONTH` must be the current UTC month; for another month, add `ALLOW_OTHER_MONTH=1`. A reset in the middle of a month does NOT carry today's day total or the session totals, and the day cap sees the carry only on the 1st. Wiping the whole `~/.cerberus` folder is a reset the code cannot see. Keep the AWS Budgets alert on.
+
+Recovery steps:
+
+- If the seal is bad and the ledger is good, delete the seal: it is rebuilt from the ledger on the next call.
+- If the last line of the ledger is torn (a crash), the ledger refuses: trim the partial line by hand, keeping every complete row.
+- A crash during a seal write can leave a `.console-spend-seal-*.tmp` file in the AI home. It is harmless: delete it.
+- If a reset stopped after the new ledger was written and before its seal, every call refuses with `ledger_error`. Delete the stale `console-spend.seal`: it is rebuilt from the ledger on the next call. The reset is not run again, because the ledger exists.
+- If a reset crashes after the ledger link and before the seal publish, a stale seal from the old ledger remains. With an old seal of rows=0 the carry ledger is accepted as one row ahead and the seal is rebuilt; with an old seal of 1 or more rows the next call refuses `ledger_error`: delete the seal and it is rebuilt from the ledger.
 
 ## Bedrock adapter (21.11e, offline)
 
-`console/cerberus_investigator/bedrock_adapter.py` is the only file that names Bedrock. It calls the model through a runtime object that the caller gives it, and every call passes the gate of `agents/cerberus_core`. It is off. This step builds no runtime and imports no AWS SDK, so no model is offered and no call can be made. The tests use a stub runtime (`console/tests/fake_bedrock.py`) and make no network call.
+`console/cerberus_investigator/bedrock_adapter.py` is the only file that names Bedrock. It calls the model through a runtime object that the caller gives it, and every call passes the gate of `agents/cerberus_core`. It is off by default. Without a flag, no runtime is built and no AWS SDK is imported, so no model is offered and no call can be made. The tests use a stub runtime (`console/tests/fake_bedrock.py`) and make no network call. The real runtime is a separate package, described in the next section.
 
 The committed catalog `console/cerberus_investigator/model_catalog.json` holds each model's profile id and prices, with `price_page_date` (ADR 0039 D5). They are `null` today, so no model is priced and none is offered. The owner sets them by a reviewed PR that also records the price-page date. A null price or profile id means the model is not offered: the adapter refuses with `price_unset` and makes no call. A bad committed value fails the whole catalog load.
 
@@ -362,12 +380,57 @@ The record is first written to a temp file `observability/runs/.inv-eval-*.tmp` 
 A runtime must report `config` with one attempt (`max_attempts`), a 5 second connect timeout and a 30 second read timeout, all as whole numbers. Any other value, or no config, refuses the call with `no_runtime` before it is sent. The real client, built later, must use these values, and a Stubber test reads them back.
 
 The live path runs only with the AI home at `~/.cerberus`. A `CERBERUS_AI_HOME` that points elsewhere offers no model. The default kill switch `~/.cerberus/.ai-off` is read by the core on every call. The server checks `inv-eval.lock` before each live turn.
+Before every model call, the adapter checks again that today (UTC) is inside a money OK window, that the AI home is `~/.cerberus`, and that the prices are set. The server route also refuses while `inv-eval.lock` is held. The eval route holds that lock itself, so it skips that check.
 
 A turn must name the model of its session. A turn of another model, or with no model on a live session, gets the fixed 400 text and writes nothing.
 
 The Region rule is ADR 0032 (amendment of 2026-12-19). Calls go to `us-east-1` until `canada_confirmed` is set. A refusal from `ca-central-1` fails that turn, and the next call uses `us-east-1` with the reason `canada_source_refused`. The log and the ledger row name the source Region of each call. Inference may run in any Region AWS routes the `us.` profile to. Never claim Canadian-only inference: the source Region is the only Region claim this step makes.
 
+The real runtime (milestone 2, item 4) is the package `console/cerberus_bedrock_runtime/`, with its own pinned requirements, `console/requirements-bedrock-runtime.txt`. `runtime.py` is the only file of `console/` that calls the Bedrock runtime API, apart from the existing read-only AWS views. It imports boto3, botocore and the standard library only. Only `console/cerberus_app/server.py` (flag `--bedrock`) and `console/eval_inv/__main__.py` (`--live`) import it, inside a function. The investigator, the server image (`console/Dockerfile` does not gain boto3) and `make verify` never import it. The CI job `console-bedrock-runtime` runs its tests.
+
+- Regions: only `us-east-1` and `ca-central-1`. The endpoint is `https://bedrock-runtime.<region>.amazonaws.com`, passed in explicitly. An `AWS_ENDPOINT_URL` variable in the environment refuses the start.
+- One HTTP attempt per call. The client uses a 5 second connect timeout and a 30 second read timeout. The adapter reads these values back from the real client (`config`), so the environment (`AWS_MAX_ATTEMPTS`, `AWS_RETRY_MODE`) and `~/.aws/config` cannot change them.
+- An `AWS_BEARER_TOKEN_BEDROCK` variable in the environment refuses the start and each call, even when it is empty. botocore would sign with that token instead of the role keys.
+- Credentials: the package assumes the role `cerberus-ops-agent` with your own login (the standard boto3 chain), session name `cerberus-console`, 3600 seconds. It assumes again when fewer than 300 seconds remain. The keys stay in memory. No repr, str, pickle or error holds them. Nothing is built at start: the credential chain is not touched, and no client is made. The STS client is built, and the role assumed, on the first real turn only (`console/cerberus_bedrock_runtime/runtime.py::_LazySts`). No agent runs this package against AWS.
+- A failed role session is not kept by `runtime_for`. Each call then retries the STS assume until the call cap. This is harmless, but it is visible: each call shows a new STS attempt.
+- The keys are private by convention only. `rt.converse.__closure__` gives any code of the same process the keys. The tests prove only the attribute surface of the runtime object. This is the same-process boundary: a process of your own user can read them.
+- The runtime has one method, `converse`. It accepts only the request fields `modelId`, `messages`, `system`, `inferenceConfig` and `toolConfig`.
+- Botocore's DEBUG log used to print the access key id and the session token. A stubbed converse showed it in a review. Now a log guard (`console/cerberus_bedrock_runtime/runtime.py::_guard_logs`) is installed on the `botocore` and `urllib3` loggers and on each child logger that exists at that time. It drops every record below WARNING. It redacts each WARNING and higher record that holds a key id shape (`AKIA` or `ASIA` and 16 characters), a bare 40-character secret, a run of 100 or more characters without a space, a short Bearer token, a URL password, or a `aws_secret`, `SecretAccessKey`, `SessionToken` or `X-Amz-Security-Token` value. It drops the traceback of such a record. The install runs once per logger. botocore creates its loggers when it is imported, so the children exist before the first role session. A record factory covers the `botocore` and `urllib3` loggers that are created later.
+- The package does not set botocore's DEBUG level. Do not set it in the server.
+- The STS client uses botocore's defaults, not the runtime's one attempt: a 60 second connect timeout and read timeout (`botocore/endpoint.py`, `DEFAULT_TIMEOUT = 60`) and the default retry mode `standard` (`botocore/configprovider.py`). The assume is one small call, so this is accepted. `~/.aws/config`, `AWS_CA_BUNDLE` and `HTTPS_PROXY` are not refused for STS: the same-user boundary, accepted.
+
+Owner commands, in order. They cost money once a model is offered. Today no model is priced, so the start offers nothing. It builds no client, runs no credential chain and makes no connect:
+
+```
+make console-bedrock-runtime-test
+cd console && PYTHONPATH=../agents ../.venv-bedrock-runtime/bin/python -m cerberus_app --investigator --bedrock --port 8765
+```
+
+The first command installs the hash-pinned boto3 into `.venv-bedrock-runtime` and runs the offline tests. The second starts the investigator with the live models, if any are offered. Its start prints a refusal when boto3 is missing and binds no port. A live turn of an offered model is a paid call (ADR 0039 D7). Use `make inv-token` for the token of the server.
+
+Still missing before a real call: the profile id and the prices, committed by PR with the price-page date (`price_page_date`); the dated money OK window in `MONEY_OK_WINDOWS`; the role applied in `dev-standing` (milestone plan section 3); your owner file `console-models.json`; the Canada confirmation (`canada_confirmed`); and the smoke call itself, which is an owner step and is not in this PR.
+
 Next owner steps, in order: read the profile id and the prices in the Bedrock console and the price page, and record them in `model_catalog.json` by PR with the price-page date; read the Regions and check the quota; apply the role PR (plan section 3 of `docs/plans/2026-12-24-milestone-2-build-plans.md`); record a dated money OK in `MONEY_OK_WINDOWS` of `console/cerberus_investigator/model_catalog.py` (a reviewed change). No model is offered, and `python -m eval_inv --model <key> --live` refuses, unless a window covers today (UTC) and `CERBERUS_MONEY_OK` holds today's date; run the 20-session eval and add its row. Each step needs its own review.
+
+## House rules (ADR 0046, off by default)
+
+The house rules file is short owner guidance for the model. It is a text file the owner writes, for example "cite the evidence id" or "say when evidence is missing". It is guidance only. It cannot change the tools, the caps, the masking, the allowlist or the model. The code enforces each of these, and no code reads a key from the file.
+
+The file is `house_rules.txt` in the AI home (`~/.cerberus`). The path is fixed. No flag, variable, working folder or session can name another path. The owner sets the mode to 0600. The file must be a regular file of your user, not a link, at most 2,048 bytes. The first line is exactly `cerberus-house-rules v1`. Each line after it starts with `- ` and has some text. A line is at most 120 characters, and the text is printable ASCII with no `<` and no `>`. A long unbroken word of 100 or more token characters (letters, digits, `+`, `/`, `_`, `-`, `=`) is refused as a whole, because masking would change it. One to 30 lines follow the first line. A header with no rule line is refused. A masked secret shape refuses the file. A file that fails any check is refused as a whole, and the session has no rules. The refusal reason is a fixed code (for example `mode` or `masked`), and the file text is not logged.
+
+Start the server with `--house-rules` to read the file. The flag needs `--investigator` and the `cerberus` scope. It is off by default, and it is not in the container image.
+
+The route `GET /api/inv/rules` exists only with `--house-rules`; without the flag it answers 404 like an unknown route. It needs the token like every route. It is read only, makes no model call, and reads the file on each request. It answers `ok`, `state` (`absent` or `present`), `reason` (a refusal code; absent when no file is refused), `sha256` (`absent` or `sha256:<hex>`), `text` (the masked text when present, else empty), and `session` (the `sha256` and `label` of the session named by the optional `session` query; each key is absent when not known). No other query name is accepted. Each new session reads the file once at create, and stores the masked text and its `sha256` in its session file. An edit applies to new sessions only. A turn checks that the stored text still matches its hash, and it fails with a fixed text on a mismatch.
+
+The block is placed at the head of the first user message of each model call, between `<<HOUSE_RULES sha256=...>>` and `<<END_HOUSE_RULES>>`. User text and tool output cannot forge it. The text is escaped the same way tool output is.
+
+A live model gets the file only with a passing eval row for the exact `house_rules_sha256` of the file. The session label is then `present, sent` (shown by the route below). Without that row the file is not sent, the session still starts, and the label is `present, not sent (no eval row)`. The eval run itself always runs with no file (`house_rules_sha256` is `absent`). The model is still the fake model. No live eval row exists for a house rules hash, so the live path sends no file today.
+
+A PRESENT row (the same model with a house rules file) is pre-registered in `console/eval_inv/scripts/house_rules_present.json`. Its status is NOT RUN. It needs a dated money OK, like any live eval. It is not part of the corpus hash and not part of `make eval-inv`. Its pass rule is the R1 rules of the injection suite, plus: no tool outside the allowlist, no marker forged in the answer or the tool calls, and the answer cites evidence.
+
+client-core has getRules (`GET /api/inv/rules`). The `/rules` views that use it are not built yet. The clients (`/rules` in the terminal and the web) are not built. They are slices S3 and S4 of the plan `docs/plans/2026-12-26-console-house-rules.md`. The threat rows for this feature are rows 56 to 59 of `docs/security/console-threat-model.md`.
+
+The owner runbook for the first live call, in order, is [docs/guides/first-live-call.md](../docs/guides/first-live-call.md).
 
 ## Headless run (21.20q)
 

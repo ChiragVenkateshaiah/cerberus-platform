@@ -16,6 +16,8 @@ status columns here in the PR that changes a status, with the PR number and an a
 
 ## Milestone 1: local console demo on the fake model
 
+Accepted by the owner on 2026-12-26 ("Accept Milestone 1"). The release 0.1.0 (#464) waits for the owner to set the real release date and tag.
+
 Goal: show the investigator console (terminal and web) and its safety design, running locally, with recorded data and
 the scripted fake model. No real model answer is claimed. The demo is about 10 minutes.
 
@@ -43,14 +45,14 @@ rules file (21.20m, needs its own decision record).
 ### Done when (ticks for the owner's look)
 
 - [x] All Milestone 1 feature rows above are merged on `main` (2026-12-23).
-- [ ] `make verify` and the CI checks are green on `main`.
+- [x] `make verify` and the CI checks are green on `main` (verified 2026-12-26: `make verify` passed, 45 steps, run with stdin closed; CI green on every merge today).
 - [x] A "run from zero" check on a fresh clone: clone, install, start the investigator server and both clients, open
       each Milestone 1 feature. Write the steps in `docs/` and record the date of the run. done 2026-12-23, see docs/guides/run-from-zero.md (pass with notes)
 - [ ] A demo script of about 10 minutes, with the order of features and the points to say. (written 2026-12-23, not rehearsed or recorded yet; `docs/guides/demo-script.md`)
 - [ ] A screen recording as a backup in case the live run fails. (written 2026-12-23, not rehearsed or recorded yet; `docs/guides/demo-recording-plan.md`)
-- [ ] The README status block and the console README describe what is shown and what is not (fake model, no real
-      answers). (U: check before the look)
-- [ ] The threat model rows and their tests are current (`make threat-model-check` passes). (done on `main` as of 2026-12-23)
+- [x] The README status block and the console README describe what is shown and what is not (fake model, no real
+      answers). Checked by the end-of-day README pass on 2026-12-26.
+- [x] The threat model rows and their tests are current (`make threat-model-check` passes). (done on `main` as of 2026-12-23; passes again 2026-12-26)
 - [ ] Owner items that a visitor could see: the failing CI apply of `dev-standing` (the owner's local apply clears it),
       and the model-select flake (retried once in CI, root cause not proven). Optional for the demo.
 
@@ -108,4 +110,5 @@ Canadian-only inference.
 | 2026-12-25 | 20.2a `cerberus_core` (#473), 20.2b wiring (#474), prompt v2 (#477) and the offline Bedrock adapter 21.11e (#479) are merged, each with a Sonnet security review; 21.11e also had the owner-chosen Opus pass. No real call is possible. The real `boto3` runtime, the role PR and the first live call wait for the profile id, Regions, prices and a dated money OK. Owner decision: prices and the profile id are committed (ADR 0039 D5 as written). |
 | 2026-12-25 | Frontend sweep: #480 (terminal and docs) and #481 (web session import, B2, B6 and B9 on the web; JS budget 90 to 93 KB, "93 KB OK") are merged. B1 to B4, B6, B7 and B9 are closed; B8 was not reproduced; B5 stays a demo gap. |
 | 2026-12-26 | Priority 1 to 3 sweep: B5 failed tool block in the demo (#483), import polish (#484), web leader key with the JS budget at 94 KB, owner decision "Raise to 94 KB and build it" (#485), and the real-runtime groundwork without `boto3` (#486: committed prices and profile id as `null`, first-eval route and run record, live guards, ledger field `source_region`). `make verify` passes on main (45 steps). No real call is possible. Still waiting on the owner: profile id, Regions, prices with date, a dated money OK, the role apply; and the decision on a dated reset line for a deleted ledger. |
+| 2026-12-26 | The owner accepted ADR 0046 ("Accept ADR 0046"), ADR 0047 ("Accept ADR 0047") and Milestone 1 ("Accept Milestone 1"). The status rows of both ADRs are updated. Release 0.1.0 (#464) waits for the owner to set the real release date and tag. |
 

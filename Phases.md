@@ -677,10 +677,12 @@ estimate at 20.1._
 - [x] 20.0 ADR 0036 and plan (3 h; ADR 0036 Accepted 2026-12-08, #282 and #284)
 - [ ] 20.1 Source pass and scenario cards (3 h)
       - Progress: the source pass and the cards are merged (#286, `docs/lab/`).
-        Open: the ADR 0031 D3 employment-agreement check, an owner step. Nothing
-        builds on the cards until the owner records it as done with a date.
-- [ ] 20.2 `cerberus_core` with parity and closure tests (6 h; Opus security
+        Done: the ADR 0031 D3 employment-agreement check is recorded as done
+        2026-12-25 (#472, `docs/lab/README.md`).
+- [x] 20.2 `cerberus_core` with parity and closure tests (6 h; Opus security
       pass on masking and validator)
+      - Done 2026-12-25: 20.2a, the package (#473); 20.2b, the wiring into the investigator (#474); prompt v2 (#477).
+        The owner chose two Sonnet security passes in place of the Opus pass. No real call is possible: no runtime exists yet.
 - [ ] 20.3 Connectors and RBAC YAML (8 h; Opus pass; local `kubectl auth can-i`
       matrix)
 - [ ] 20.4 Lab harness and scenario 1, drift (8 h; truth hash)
@@ -769,16 +771,23 @@ hours._
       Sub-step 21.10f: README "Run in Docker" with the honest limits, acceptance rows
 - [ ] 21.11 Console Investigator: local server, CLI and web clients (about 39 h plus 20.2; ADR 0039 Accepted 2026-12-13 as a design)
       ADR 0039 was Accepted on 2026-12-13 as a design decision (owner answer: Accept, with both points noted);
-      Replaces 21.7. 21.11a (#329) and 21.11b (#331) are merged, on a fake model only; 21.11e and 21.11f
-      are not built. Gates (ADR 0039 D8, amended by ADR 0041 D6): no code, offline or not, before the E1 live
+      Replaces 21.7. 21.11a (#329) and 21.11b (#331) are merged, on a fake model only; 21.11e is built
+      offline (#479) and 21.11f is not built. Gates (ADR 0039 D8, amended by ADR 0041 D6): no code, offline or not, before the E1 live
       report is merged, except fake-adapter work, 20.2, the role PR and developer mode (ADR 0041 D6); the employment-agreement check recorded before 20.2; 20.2 `cerberus_core` merged before any real model call (21.11a and the terminal client may merge on the fake adapter before 20.2 and the check, owner 2026-12-13);
       21.11f also needs a dated money OK. The 50% stop applies.
+      Progress 2026-12-26: ledger seal (#495, owner decision A): a missing or rolled-back spend ledger refuses with
+      `ledger_missing` and no longer reopens the month cap; the owner runs the reset. The seal design (hash chain) is open.
+      ADR 0048 (Accepted 2026-12-26, #497) sets the eval-window caps for the eval route only, with a December month cap of $2.00.
+      The owner chose a one-day eval with a $2.00 day cap (2026-12-26). The ADR 0048 text and the runbook need that update (open fix lane).
       Sub-step 21.11a: Server core, fake model adapter, sessions, SSE events, token, POST rules (Opus security pass)
       Sub-step 21.11b: Context manager and masking; must also bound the current turn's tool outputs (two full 16 KiB results, about 13,100 tokens, exceed the 12,000-token cap; compaction drops only older outputs)
       Sub-step 21.11c: CLI client (`make inv`)
       Sub-step 21.11d: Web panel with the model switch
       Sub-step 21.11e: Bedrock adapter, allowlist, ledger rows and cap trips, eval and injection harness (Opus security pass)
+      Progress 2026-12-26: built offline in #479 against a stubbed client, with a Sonnet review and the owner-chosen Opus pass.
+      The real runtime package is merged offline in #489 (botocore stubber tests, no real call). Not ticked: no live call path is proven.
       Sub-step 21.11f: Live enable and published eval rows (gated: dated money OK); before the first paid call set the session budget or the injection suite's real-call count (20 sessions near $0.10 use the whole $2 of two months)
+      Progress 2026-12-26: not done. The role PR is not started, and no dated money OK is given.
       ADR 0040 and 0041 (both Accepted 2026-12-13 as designs) change this step:
       21.11c is replaced by 21.15 (kept as the fallback), 21.11d moves into the Solid web (21.17), and
       21.11a may start on the fake model before the E1 report and before 20.2; 20.2 and 21.11b are then
@@ -801,6 +810,8 @@ hours._
       2026-12-15 and wants fine-tuning towards OpenCode's functionality; planned as 21.20 (ADR 0043, Accepted 2026-12-23; plan in docs/plans/2026-12-19-console-opencode-parity.md).
 - [ ] 21.16 Developer mode: role-enable PR (owner applies; Sonnet security review) and adapter (2 + 5 h; ADR 0041)
       Gated: the employment-agreement check, 20.2, 21.11b and the money OK; not the E1 report (owner, 2026-12-13). The December OK lapses 2026-12-31; a later month needs a new dated OK.
+      Progress 2026-12-26: not built. Its gates 20.2 and 21.11b are merged and the employment-agreement check is recorded.
+      The role PR is not started (the owner applies it), and no dated money OK is given.
 - [ ] 21.17 Solid web: our own timeline and components (25 h; ADR 0040)
       Kobalte for dialogs, menus and lists; each is done only with its keyboard tests (ADR 0040 D2).
       Built and merged; waiting for the owner's look at make app-web before the tick. A review pack was delivered 2026-12-20.
@@ -814,23 +825,30 @@ hours._
 - [ ] 21.20 Console parity with open-source coding-agent consoles, as our own code (ADR 0043, Accepted 2026-12-23; plan in docs/plans/2026-12-19-console-opencode-parity.md)
       Added 2026-12-20. Ideas only, no copied code, text or names (ADR 0043 D2); each PR records its idea source. Fake model only; no real-model call.
       The step stays open until every sub-step is done. The owner's answers of 2026-12-19 are in the plan.
+      Progress 2026-12-26: still open are 21.20l, the rest of 21.20m (the S3 and S4 views) and slice B of 21.20t.
       - 21.20a Session list: filter, search, title, `--last`, model in the status line (done 2026-12-20, #385)
       - 21.20b Command palette on web (Ctrl+K), argument hints, `/export` stub (done 2026-12-20, #387)
       - 21.20c Local masked `/export` (text, no network) and retry the last turn (done 2026-12-20, #393; the TUI export file write is its own commit e025f7e)
       - 21.20d Collapsible tool blocks with arguments and run time (done 2026-12-20, #392)
       - 21.20e Config file `~/.cerberus/console.json` and two themes, TUI and web (done 2026-12-20, #398)
-      - 21.20f Evidence refs `@run:<id>`, resolved to one recorded aggregate row (planned; ADR and Opus security pass)
-      - 21.20g Generic ask-first for any live read, default No (planned)
-      - 21.20h API doc and example client from `openapi.json` (planned)
-      - 21.20i Keymap file (planned)
-      - 21.20j Run compare view, a diff of two recorded runs (planned)
-      - 21.20k Tabs for several sessions (planned)
-      - 21.20l Prompt modes "triage" and "explain", and `/btw` (planned; gated: needs an eval per mode)
-      - 21.20m House rules file (planned; gated: needs an ADR and an Opus decision)
-      - 21.20n Local run view: a read-only timeline of one recorded run or session, with per-call latency (slice 1 done 2026-12-20, #400: read-only route `GET /api/inv/sessions/{id}/run`, aggregates only; slice 2, the web and TUI views, in review as #401; per-call latency for sessions is not recorded yet; 21.20n-b, the triage latency sidecar, merged in #389)
-      - 21.20u Owner decision marks (ADR 0045; gated; 18.5 h in 4 slices S1 server, S2 client-core, S3 terminal, S4 web; the scope switch is part of S1) (ACCEPTED, next; S1 server done (#447), S2 client-core built)
+      - 21.20f Evidence refs `@run:<id>`, resolved to one recorded aggregate row (done 2026-12-21, #424, #428 to #430; Opus security pass before #424)
+      - 21.20g Generic ask-first for any live read, default No (done 2026-12-22, #444, #445)
+      - 21.20h API doc and example client from `openapi.json` (done 2026-12-20, #402)
+      - 21.20i Keymap file (done 2026-12-20, #404)
+      - 21.20j Run compare view, a diff of two recorded runs (done 2026-12-21, #407, #412, #416)
+      - 21.20k Tabs for several sessions (done 2026-12-21, #411, #415, #422)
+      - 21.20l Prompt modes "triage" and "explain", and `/btw` (not started; gated: needs an eval per mode)
+      - 21.20m House rules file (ADR 0046 is Accepted 2026-12-26, #488. The server loader (#492) and the route `GET /api/inv/rules` (#493) are merged on the fake model, off by default. The S3 and S4 views are not built, and the `api.ts` `getRules` edit is blocked by an auto-mode check.)
+      - 21.20n Local run view: a read-only timeline of one recorded run or session, with per-call latency (slice 1 done 2026-12-20, #400: read-only route `GET /api/inv/sessions/{id}/run`, aggregates only; slice 2, the web and TUI views, merged as #401 on 2026-12-20; per-call latency for sessions is not recorded yet; 21.20n-b, the triage latency sidecar, merged in #389)
+      - 21.20o Cost and context meters in the status line (done 2026-12-21, #423)
+      - 21.20p Saved prompt templates, terminal and web (done 2026-12-22, #434 to #437)
+      - 21.20q Headless `cerberus run` with `--json` and signals (done 2026-12-22, #438, #439)
+      - 21.20r Session import, read only: terminal `/import` (#457, 2026-12-23), web (#481, 2026-12-25), import polish (#484, 2026-12-26)
+      - 21.20s Read-only `/policy` view: route (#452) and terminal and web screens (#453), 2026-12-23
+      - 21.20t Leader key, long drafts and their UI. Slice A, the leader key and which-key hint: terminal #454 (2026-12-23) and web #485 (2026-12-26). Slice C, the multi-line composer (#491) and `/draft` (#494), built under ADR 0047 (Accepted 2026-12-26, #490), 2026-12-26. Slice B, the external editor, is deferred and gated.
+      - 21.20u Owner decision marks (ADR 0045; gated; 18.5 h in 4 slices S1 server, S2 client-core, S3 terminal, S4 web; the scope switch is part of S1) (ACCEPTED; done: S1 #447, S2 #448, S3 #449, S4 #450, all merged by 2026-12-23)
       - 21.20v Findings and reviews list, read only: server route, terminal and web screens (done, #440, #441, #443)
-- [ ] 21.21 Versioning and releases (VERSION, names table, CHANGELOG, display, release procedure; 3 slices: S1 core, S2 display, S3 docs and CHANGELOG backfill) (S1 done, #458; S2 done: OpenAPI release key, footer and --version in the terminal and run client, README status line; the web footer is open, see the S2 report)
+- [ ] 21.21 Versioning and releases (VERSION, names table, CHANGELOG, display, release procedure; 3 slices: S1 core, S2 display, S3 docs and CHANGELOG backfill) (S1 done, #458; S2 done: OpenAPI release key, footer and --version in the terminal and run client, README status line; web footer #461 and the README status line are done. S3: the 0.1.0 changelog draft is merged (#459); release PR #464 is a draft and waits for the owner to accept Milestone 1 and set the date and tag)
 
 ---
 

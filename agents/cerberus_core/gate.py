@@ -155,12 +155,22 @@ def _whole(value) -> bool:
 class GatedAdapter:
     """A non-fake adapter behind the spend checks. Attributes are delegated, except eval_status."""
 
-    def __init__(self, inner, entry, *, ai_home=None, clock=time.time, input_tokens=INPUT_TOKENS):
+    def __init__(
+        self,
+        inner,
+        entry,
+        *,
+        ai_home=None,
+        clock=time.time,
+        input_tokens=INPUT_TOKENS,
+        caps=ledger.CONSOLE_CAPS,
+    ):
         self._inner = inner
         self._entry = entry
         self._ai_home = ai_home
         self._clock = clock
         self._input_tokens = input_tokens
+        self._caps = caps  # the console set; only the eval route passes ledger.EVAL_CAPS
         self._calls = 0
         self._settle_failed = False  # set when a settle is refused; the next reserve refuses
 
@@ -239,6 +249,7 @@ class GatedAdapter:
             self._entry["source_region"],
             self._entry["region_reason"],
             ai_home=self._ai_home,
+            caps=self._caps,
         )
         # No try here: an exception or a cancel skips the settle, and the reserve stays booked.
         answer = self._inner.complete(system, history, tools, max_output_tokens)
@@ -246,9 +257,21 @@ class GatedAdapter:
         return answer
 
     def _settle(self, res, answer, worst, floor) -> None:
-        """Book the usage of a normal return. A refused settle is recorded, not raised."""
+        """Book the usage of a normal return. A refused settle is recorded, not raised.
+
+        A usage that raises (a property or an iterator that fails) books the worst case, and no
+        raw exception leaves the gate. MemoryError and RecursionError still propagate.
+        """
         try:
-            ledger.settle(res, self._actual_usd(getattr(answer, "usage", None), worst, floor))
+            amount = self._actual_usd(getattr(answer, "usage", None), worst, floor)
+        except (MemoryError, RecursionError):
+            raise
+        except Exception as exc:
+            # the type only, never the message
+            log.warning("usage unusable: %s", type(exc).__name__)
+            amount = None  # the worst case stays booked
+        try:
+            ledger.settle(res, amount)
         except CallRefused as exc:
             self._settle_failed = True  # the reserve stays booked; the next reserve refuses
             log.warning("settle refused: %s", exc.reason)
@@ -262,6 +285,7 @@ def gate(
     ai_home=None,
     clock=time.time,
     input_tokens=INPUT_TOKENS,
+    caps=ledger.CONSOLE_CAPS,
 ):
     """The adapter to use: unchanged for the fake type, else a GatedAdapter. Else GateRefused."""
     if type(adapter) is fake_type:
@@ -276,4 +300,6 @@ def gate(
         raise GateRefused("the price of this adapter is unset")
     if not entry["eval_row"].is_file():
         raise GateRefused("the eval row file of this adapter is missing")
-    return GatedAdapter(adapter, entry, ai_home=ai_home, clock=clock, input_tokens=input_tokens)
+    return GatedAdapter(
+        adapter, entry, ai_home=ai_home, clock=clock, input_tokens=input_tokens, caps=caps
+    )

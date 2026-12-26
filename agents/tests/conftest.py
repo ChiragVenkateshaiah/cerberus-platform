@@ -28,6 +28,11 @@ for _sub in ("transform/rtr", "transform/rtr/tests"):
         sys.path.append(_path)
 
 
+# The `home` fixture of the hunt tests (test_hunt_*.py). Only this fixture is imported here:
+# the support module also has an autouse fixture that must not reach every test in this folder.
+from test_hunt_support import home  # noqa: E402,F401
+
+
 @pytest.fixture(scope="session")
 def gold_dir(tmp_path_factory):
     """(folder, gold rows, truth path) of one generator dev set (bronze and truth); built once."""

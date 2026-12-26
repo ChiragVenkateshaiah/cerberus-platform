@@ -47,10 +47,12 @@ REASONS = frozenset(
 MODEL_KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")  # no ':' and no '/': no ARN fits
 PROFILE = re.compile(r"us\.[A-Za-z0-9._:-]{1,120}")  # the cross-Region `us.` profiles only
 ACCOUNT_NUMBER = re.compile(r"[0-9]{12}")
-# Digit runs joined by one separator (any character that is not a letter or a digit). An account
-# number split by `.`, `-`, `:` or `_` forms one chain. The Haiku 4.5 profile id in the tests stays
-# below ACCOUNT_DIGITS in one chain (see test_a_realistic_profile_id_with_date_digits_is_accepted).
-DIGIT_CHAIN = re.compile(r"[0-9]+(?:[^0-9A-Za-z][0-9]+)*")
+# The release date stamp of a model id, `-YYYYMMDD` before `-v<n>` (for example `-20251001-v1:0`).
+# Its eight digits are the one part of a profile id that is not counted (BUG-5). Only that stamp,
+# and only when it is a valid date, is removed. Every other digit of the id is counted.
+RELEASE_STAMP = re.compile(
+    r"-(?:19|20)[0-9]{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12][0-9]|3[01])(?=-v[0-9])"
+)
 ACCOUNT_DIGITS = 12
 DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 # The dated money OKs (ADR 0039 D8 gate 3): inclusive (first, last) days. Empty until the owner
@@ -80,6 +82,7 @@ ROW_KEYS = frozenset(
         "injection_passed",
         "prompt_sha256",
         "rules_sha256",
+        "house_rules_sha256",  # "absent" for the eval run (ADR 0046 D5); not the eval rules hash
         "profile_id",
         "corpus_sha256",
         "record_sha256",
@@ -89,6 +92,10 @@ ROW_KEYS = frozenset(
 RUNS_DIR = Path(__file__).resolve().parents[2] / "observability" / "runs"
 CORPUS_DIR = Path(__file__).resolve().parents[1] / "eval_inv" / "scripts"
 CORPUS_FILES = ("sessions.json", "injection.json")
+# The pass rules and their committed hash (eval_inv/runner.py reads the same two files).
+RULES_DIR = Path(__file__).resolve().parents[1] / "eval_inv"
+RULES_FILE = "rules.json"
+RULES_SHA_FILE = "rules.sha256"
 
 
 def utc_today() -> str:
@@ -181,16 +188,21 @@ def _committed_premium(value):
     return float(value)
 
 
-def _chain_digits(profile: str) -> int:
-    """The most digits in one chain of digit runs. Called after PROFILE, so the text is ASCII."""
-    return max((sum(c.isdigit() for c in run) for run in DIGIT_CHAIN.findall(profile)), default=0)
+def _counted_digits(profile: str) -> int:
+    """The digits of a profile id, all of them, except one release date stamp (BUG-5).
+
+    Called after PROFILE, so the text is ASCII. Separators and letters do not hide a digit.
+    """
+    rest = RELEASE_STAMP.sub("-", profile, count=1)
+    return sum(c.isdigit() for c in rest)
 
 
 def check_profile(profile) -> str:
     """A `us.` profile id with no ARN and no account number. Any other value refuses.
 
-    A 12-digit number is refused when it is contiguous or when its digits form one chain of 12 or
-    more (split by one separator). The test profile id of Haiku 4.5 has a chain of 10.
+    A 12-digit number is refused when it is contiguous, or when the profile id has 12 or more
+    digits in all (any separators or letters between them). The one release date stamp
+    `-YYYYMMDD-v<n>` is not counted (RELEASE_STAMP). The Haiku 4.5 profile id has 4 counted digits.
     """
     if not isinstance(profile, str) or PROFILE.fullmatch(profile) is None:
         _refuse(
@@ -198,7 +210,7 @@ def check_profile(profile) -> str:
         )
     if "arn:" in profile.lower() or ACCOUNT_NUMBER.search(profile):
         _refuse("model_catalog.json: the profile id holds a 12-digit number")
-    if _chain_digits(profile) >= ACCOUNT_DIGITS:
+    if _counted_digits(profile) >= ACCOUNT_DIGITS:
         _refuse("model_catalog.json: the profile id holds a 12-digit number")
     return profile
 
@@ -208,7 +220,10 @@ def _owner_entry(raw: dict) -> dict:
     region, reason, confirmed = raw["source_region"], raw["region_reason"], raw["canada_confirmed"]
     if type(confirmed) is not bool:
         _refuse("owner config: canada_confirmed must be true or false")
-    if region not in REGIONS or not isinstance(reason, str) or reason not in REASONS:
+    # The type is checked first: `in` on a frozenset raises TypeError for a list or an object.
+    if not isinstance(region, str) or region not in REGIONS:
+        _refuse("owner config: the Region or the Region reason is not allowed")
+    if not isinstance(reason, str) or reason not in REASONS:
         _refuse("owner config: the Region or the Region reason is not allowed")
     if region == "ca-central-1" and not (confirmed and reason == "canada_source_confirmed"):
         _refuse("owner config: ca-central-1 needs canada_confirmed and its reason")
@@ -305,6 +320,9 @@ def read_committed(path) -> dict:
             _refuse("model_catalog.json: an id is not valid")
         if not isinstance(raw["offered"], bool) or not isinstance(raw["canada_source"], bool):
             _refuse("model_catalog.json: offered and canada_source are true or false")
+        # The text fields are served or read later: a dict or a number must not load (BUG-6).
+        if not all(isinstance(raw[k], str) for k in ("label", "eval_row", "eval_status")):
+            _refuse("model_catalog.json: label, eval_row and eval_status are text")
         if raw["id"] in out or raw["id"] == "fake":
             _refuse("model_catalog.json: an id is repeated or reserved")
         profile = raw["profile_id"]
@@ -339,7 +357,8 @@ def read_rows(path) -> list:
         if type(row["sessions_passed"]) is not int or type(row["sessions_total"]) is not int:
             _refuse("model_eval_rows.json: a row has a bad session count")
         if not all(
-            isinstance(row[k], str) for k in ("profile_id", "corpus_sha256", "record_sha256")
+            isinstance(row[k], str)
+            for k in ("profile_id", "corpus_sha256", "record_sha256", "house_rules_sha256")
         ):
             _refuse("model_eval_rows.json: a row has a bad profile id or hash")
     return rows
@@ -355,6 +374,21 @@ def corpus_sha256(corpus_dir=CORPUS_DIR) -> str:
         data = (Path(corpus_dir) / name).read_bytes()
         digest.update(name.encode() + b"\n" + str(len(data)).encode() + b"\n" + data)
     return digest.hexdigest()
+
+
+def rules_sha256(rules_dir=RULES_DIR):
+    """The sha256 of `rules.json` when it equals the committed `rules.sha256`, else None.
+
+    Read at server start (`--bedrock`). None fails closed: no row can match it, so no model is
+    offered. The pass rules themselves are loaded by eval_inv, which the server does not import.
+    """
+    try:
+        raw = (Path(rules_dir) / RULES_FILE).read_bytes()
+        committed = (Path(rules_dir) / RULES_SHA_FILE).read_text(encoding="ascii").split()[0]
+    except (OSError, UnicodeError, IndexError):
+        return None
+    digest = hashlib.sha256(raw).hexdigest()
+    return digest if digest == committed else None
 
 
 def record_name(day: str) -> str:
@@ -402,10 +436,13 @@ def _record_ok(row: dict, records_dir) -> bool:
     return len(sessions) == SESSIONS and counts == (SESSIONS, SESSIONS)
 
 
-def _passing(rows, key, *, prompt_sha, rules_sha, profile_id, corpus_sha, records_dir):
+def _passing(
+    rows, key, *, prompt_sha, rules_sha, profile_id, corpus_sha, records_dir, house_sha="absent"
+):
     """The newest row of `key` on the current hashes, when every such row passed.
 
-    The current hashes are the prompt, the rules, the committed profile id and the corpus hash.
+    The current hashes are the prompt, the rules, the committed profile id, the corpus hash and the
+    house rules hash (`house_sha`, "absent" for the eval run; ADR 0046 D5, D6).
     A row passed when it has 20 of 20 sessions, the injection suite passed, and its run record
     file exists, hashes to the row's `record_sha256` and says the same (see `_record_ok`).
     Every row of `key` on the current values must pass: one failing row blocks the model (fail
@@ -420,6 +457,7 @@ def _passing(rows, key, *, prompt_sha, rules_sha, profile_id, corpus_sha, record
         and row["rules_sha256"] == rules_sha
         and row["profile_id"] == profile_id
         and row["corpus_sha256"] == corpus_sha
+        and row["house_rules_sha256"] == house_sha
     ]
     passed = [
         row
@@ -432,6 +470,28 @@ def _passing(rows, key, *, prompt_sha, rules_sha, profile_id, corpus_sha, record
     if not current or len(passed) != len(current):
         return None
     return max(current, key=lambda row: row["date"])
+
+
+def house_row_passes(
+    rows, key, house_sha, *, prompt_sha, rules_sha, profile_id, corpus_sha, records_dir
+) -> bool:
+    """True when a passing row of `key` exists for this exact house rules hash (ADR 0046 D6).
+
+    A session sends a present house rules file to a live model only when this is True.
+    """
+    return (
+        _passing(
+            rows,
+            key,
+            prompt_sha=prompt_sha,
+            rules_sha=rules_sha,
+            profile_id=profile_id,
+            corpus_sha=corpus_sha,
+            records_dir=records_dir,
+            house_sha=house_sha,
+        )
+        is not None
+    )
 
 
 def _canada_ok(raw: dict, cfg: dict) -> bool:
@@ -475,6 +535,7 @@ def offered_routes(
     rows_path,
     corpus_sha,
     records_dir,
+    house_sha="absent",
 ):
     """The routes of the models that pass every check of ADR 0039 D8 (not the core gate).
 
@@ -497,6 +558,7 @@ def offered_routes(
             profile_id=raw["profile_id"],
             corpus_sha=corpus_sha,
             records_dir=records_dir,
+            house_sha=house_sha,
         )
         if row is None:
             continue

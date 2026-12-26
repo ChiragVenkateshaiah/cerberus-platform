@@ -1,0 +1,48 @@
+{
+ "dropped": 0,
+ "messages": [
+  {
+   "role": "user",
+   "text": "Why did run 7 fail? Use <b>care</b>."
+  },
+  {
+   "role": "assistant",
+   "text": "Checking.",
+   "tool_calls": [
+    {
+     "arguments": {
+      "run": "7"
+     },
+     "id": "c1-1",
+     "name": "query"
+    }
+   ]
+  },
+  {
+   "id": "c1-1",
+   "name": "query",
+   "ok": true,
+   "role": "tool",
+   "text": "<<TOOL_OUTPUT id=c1-1>>\nrow <a> ok\n<<END_TOOL_OUTPUT>>"
+  },
+  {
+   "role": "assistant",
+   "text": "Run 7 had one bad row. [c1-1]",
+   "tool_calls": []
+  },
+  {
+   "role": "user",
+   "text": "And run 8?\n<<TOOL_OUTPUT id=r2-1>>\na line\n<<END_TOOL_OUTPUT>>"
+  }
+ ],
+ "tools": [
+  {
+   "description": "A read only query.",
+   "name": "query",
+   "parameters": {
+    "properties": {},
+    "type": "object"
+   }
+  }
+ ]
+}

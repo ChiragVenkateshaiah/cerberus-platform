@@ -3,7 +3,7 @@
 import { createEffect, createMemo, createSignal, Match, on, onCleanup, Show, Switch, type Accessor } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, expandTemplate, findTemplate, LEADER_IDLE, LEADER_TIMEOUT_MS, leaderStep, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, refAtCaret, refRows, shownSource, slashArgument, templateRows, toolHeader, toolPairs, type Api, type Chord, type CompareResult, type ImportView, type KeyAction, type Keymap, type LeaderState, type RunView, type SessionSummary, type TabSet, type TimelineEntry } from "console-client-core";
+import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, expandTemplate, findTemplate, LEADER_IDLE, LEADER_TIMEOUT_MS, leaderStep, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, pasteText, refAtCaret, refRows, shownSource, slashArgument, templateRows, toolHeader, toolPairs, type Api, type Chord, type CompareResult, type ImportView, type KeyAction, type Keymap, type LeaderState, type RunView, type SessionSummary, type TabSet, type TimelineEntry } from "console-client-core";
 import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { RefMenu } from "./ref-menu";
@@ -23,6 +23,10 @@ import {
   AWS_SOURCE,
   AWS_TITLE,
   BUSY_TEXT,
+  DRAFT_COMMAND,
+  DRAFT_DIALOG_TEXT,
+  DRAFT_HINT_TEXT,
+  DRAFT_NOT_EMPTY_TEXT,
   HELP_BODY,
   NO_RUN_TEXT,
   NO_SESSION_TEXT,
@@ -39,9 +43,11 @@ import {
   slashRows,
   templateLine,
   type AwsCommand,
+  type DraftReader,
   type ExportWriter,
 } from "./commands";
 import { DIM } from "./colors";
+import { DRAFT_UNREADABLE_TEXT } from "./draft-file";
 import { createFocusStack, FocusContext, type FocusStack } from "./ui/focus";
 import { EMPTY_TEXT, List } from "./ui/list";
 import { Dialog } from "./ui/dialog";
@@ -51,7 +57,6 @@ import { AwsPanel, type AwsShown } from "./ui/aws";
 export const WIDE_COLUMNS = 120;
 const TOP_LINE = "FAKE MODEL - synthetic text only";
 const HISTORY_PENDING_TEXT = "Reading the history. Escape discards it.";
-const NEWLINES = /\r\n|\r|\n/g;
 // A key that types a character has no control character in it.
 const TYPED = /^[^\x00-\x1f\x7f]+$/;
 const HELP_LINES = HELP_BODY.split("\n").length;
@@ -88,6 +93,10 @@ export interface AppProps {
   tabs?: TabSet;
   /** The folder /import reads (card 21.20r, slice B). Without one, the export folder of the home folder. */
   importDir?: string;
+  /** The folder /draft reads (ADR 0047 D3). Without one, the draft folder of the home folder. */
+  draftDir?: string;
+  /** The draft read of /draft. Without one, the draft folder is read. A test passes its own (a slow or failing read). */
+  readDraft?: DraftReader;
 }
 
 /** The one tab of a screen without a tab set. A second tab needs a tab set (card 21.20k). */
@@ -107,7 +116,7 @@ export function App(props: AppProps) {
   // /tools: true opens every tool block, false folds them, null keeps each block at its default (card 21.20d).
   const [toolsOpen, setToolsOpen] = createSignal<boolean | null>(null);
   // The commands read the shown tab's store and session at each use (card 21.20k).
-  const commands = createCommands({ api: props.api, store: () => props.store, session: () => props.session });
+  const commands = createCommands({ api: props.api, store: () => props.store, session: () => props.session, readDraft: props.readDraft });
   if (props.resumeLast) void commands.resumeLast();
   const closePanel = () => setPanel(null);
   const [aws, setAws] = createSignal<AwsShown | null>(null);
@@ -340,12 +349,45 @@ export function App(props: AppProps) {
     else commands.notice(TAB_USAGE_TEXT);
   }
 
+  /**
+   * Fill the draft with a draft file (ADR 0047 D3). The draft holds the typed command line (typed) until the file is
+   * read: then the command line is replaced by the text. A draft with other text is kept, with a notice. It never
+   * sends. A dialog or list that is open refuses it, before the read and after it. A draft that changed during the
+   * read is kept.
+   */
+  async function loadDraft(name: string, typed: string): Promise<void> {
+    if (panel() !== null || focus.isOpen()) {
+      commands.notice(DRAFT_DIALOG_TEXT);
+      return;
+    }
+    if (draft() !== typed) {
+      commands.notice(DRAFT_NOT_EMPTY_TEXT);
+      return;
+    }
+    const text = await commands.readDraft(name, props.draftDir);
+    if (text === null) return;
+    // A dialog or list can open during the read. Then the text is not put in the draft behind it.
+    if (panel() !== null || focus.isOpen()) {
+      commands.notice(DRAFT_DIALOG_TEXT);
+      return;
+    }
+    if (draft() !== typed) {
+      commands.notice(DRAFT_NOT_EMPTY_TEXT);
+      return;
+    }
+    clearDraft();
+    setDraft(text);
+    setCursor(text.length);
+  }
+
   /** Run the action of a chord. The tab actions change the tabs; the others run their command. */
   function runAction(action: KeyAction): void {
     if (action === "tabNew") openTab();
     else if (action === "tabClose") closeTab();
     else if (action === "tabNext") tabs.next();
     else if (action === "tabPrev") tabs.prev();
+    // The leader key d (ADR 0047 D3). It has no file name, so it shows how to load a draft.
+    else if (action === "draft") commands.note(DRAFT_HINT_TEXT);
     else runCommand(action === "palette" ? "" : action);
   }
 
@@ -377,9 +419,15 @@ export function App(props: AppProps) {
   }
 
   /** Run one slash command by its name. "" (a lone "/") opens the command menu. The argument is the text after the name. */
-  function runCommand(name: string, argument = ""): void {
+  function runCommand(name: string, argument = "", typed = ""): void {
     if (name === "") {
       setPanel("slash");
+      return;
+    }
+    // The terminal-only draft command (ADR 0047 D3). It is checked before the templates and the registry.
+    if (name === DRAFT_COMMAND) {
+      // A read that fails unexpectedly shows the fixed notice; the draft keeps the typed command line.
+      loadDraft(argument, typed).catch(() => commands.notice(DRAFT_UNREADABLE_TEXT));
       return;
     }
     // A template fills the draft. It never sends and never runs a command, so its text does not come back here.
@@ -478,9 +526,10 @@ export function App(props: AppProps) {
     // Input that starts with "/" is a command. It is never sent as a message.
     const name = slashName(text);
     if (name !== null) {
-      // A known command clears the draft. An unknown one keeps it, so the text is not lost.
+      // A known command clears the draft. An unknown one keeps it, so the text is not lost. The draft command
+      // clears the typed line only when its file is read (loadDraft), so a refused name keeps the text.
       if (name === "" || isKnown(name)) clearDraft();
-      runCommand(name, slashArgument(text));
+      runCommand(name, slashArgument(text), sent);
       return;
     }
     if (text.trim() === "") return;
@@ -580,6 +629,11 @@ export function App(props: AppProps) {
     if (step.swallowed) return;
     // The `@` menu takes its keys before Escape cancels a turn, so the first Escape only closes the menu.
     if (!key.ctrl && !key.meta && refKey(key.name)) return;
+    // Alt+Enter adds a line break to the draft. Enter alone sends it (ADR 0047 D2).
+    if (key.meta && (key.name === "return" || key.name === "kpenter")) {
+      insert("\n");
+      return;
+    }
     if (key.name === "return" || key.name === "kpenter") {
       submit();
       return;
@@ -630,8 +684,8 @@ export function App(props: AppProps) {
     event.preventDefault();
     // While a dialog or list is open, a paste does not reach the draft.
     if (focus.isOpen()) return;
-    // A line break in a paste is one space: the composer holds one line.
-    insert(clean(new TextDecoder().decode(event.bytes).replace(NEWLINES, " ")));
+    // A line break in a paste is kept as "\n" (ADR 0047 D2). CRLF and CR become LF.
+    insert(pasteText(new TextDecoder().decode(event.bytes)));
   });
 
   return (

@@ -21,6 +21,7 @@ from pathlib import Path
 
 from cerberus_core.errors import CallRefused, GateRefused
 from cerberus_core.killswitch import default_home
+from cerberus_core.ledger import EVAL_CAPS
 
 from cerberus_investigator import bedrock_adapter, live_guard, model_catalog
 
@@ -29,10 +30,20 @@ from . import record, runner
 MONEY_ENV = "CERBERUS_MONEY_OK"
 # The dated money OKs are model_catalog.MONEY_OK_WINDOWS (ADR 0039 D8 gate 3). None is recorded
 # yet, so the live run refuses until the owner adds one.
-# No runtime is built in this step: the AWS SDK stays out of the investigator package. With no
-# runtime no model is offered, so the live run refuses (the next PR adds the runtime).
+# The runtime of `--live` is the real package, built by _real_runtime_for() when this is None.
+# A test sets it to a stub. The package is imported only there (plan milestone 2, item 6).
 RUNTIME_FOR = None
 INVESTIGATOR = Path(__file__).resolve().parents[1] / "cerberus_investigator"
+
+
+def _real_runtime_for():
+    """The runtime_for of the real package, with the owner's login as the role source.
+
+    The import is here, so a run without boto3 refuses with one fixed line (see _live).
+    """
+    from cerberus_bedrock_runtime import runtime as bedrock_runtime
+
+    return bedrock_runtime.runtime_for(role_session=bedrock_runtime.owner_role_session())
 
 
 def money_ok(value, today) -> bool:
@@ -84,11 +95,23 @@ def _live(model: str, env, records_dir) -> int:
         print(f"eval-inv: refused: {exc}", file=sys.stderr)
         return 2
     ai_home = Path(default_home(env))
+    try:
+        runtime_for = RUNTIME_FOR if RUNTIME_FOR is not None else _real_runtime_for()
+    except ImportError:
+        print(
+            "eval-inv: refused: the live run needs boto3 (see console/README.md)",
+            file=sys.stderr,
+        )
+        return 2
+    except Exception:  # any other error while the runtime is made: a fixed line, no traceback
+        print("eval-inv: refused: the live runtime could not be made", file=sys.stderr)
+        return 2
     routes = bedrock_adapter.eval_routes(
-        RUNTIME_FOR,
+        runtime_for,
         ai_home=ai_home,
         committed_path=INVESTIGATOR / model_catalog.COMMITTED_FILE,
         rows_path=INVESTIGATOR / model_catalog.ROWS_FILE,
+        caps=EVAL_CAPS,  # the eval window caps (owner decision 2026-12-26); no other caller
     )
     factory = routes.get(model)
     if factory is None:
