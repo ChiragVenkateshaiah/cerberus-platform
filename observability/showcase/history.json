@@ -3945,6 +3945,15 @@
       "accepted": "2026-12-23",
       "plan": "docs/plans/2026-12-23-console-owner-decision-marks.md",
       "legacy": false
+    },
+    {
+      "number": "0047",
+      "file": "0047-console-long-drafts-editor-deferred.md",
+      "title": "Console: long drafts in the terminal client (external editor deferred; /draft and the multi-line composer)",
+      "status": "Proposed",
+      "accepted": null,
+      "plan": "docs/plans/2026-12-26-console-external-editor.md",
+      "legacy": false
     }
   ],
   "prs": [
