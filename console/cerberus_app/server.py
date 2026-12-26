@@ -405,7 +405,13 @@ def _bedrock_models(env) -> dict:
         raise _LiveUnavailable("needs the default AI home") from None
     from cerberus_investigator.app import live_models_at_start
 
-    runtime_for = bedrock_runtime.runtime_for(role_session=bedrock_runtime.owner_role_session())
+    try:
+        role_session = bedrock_runtime.owner_role_session()
+    except Exception:  # e.g. a malformed config: the text is not shown, no traceback either
+        raise _LiveUnavailable(
+            "could not read the owner's login (see console/README.md, Bedrock section)"
+        ) from None
+    runtime_for = bedrock_runtime.runtime_for(role_session=role_session)
     return live_models_at_start(runtime_for, ai_home=ai_home)
 
 

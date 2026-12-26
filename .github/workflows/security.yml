@@ -105,7 +105,7 @@ jobs:
             echo "| file | exit code | vulnerabilities |"
             echo "|---|---|---|"
           } >> "$GITHUB_STEP_SUMMARY"
-          for f in requirements-app requirements-app-live requirements-app-test; do
+          for f in requirements-app requirements-app-live requirements-app-test requirements-bedrock-runtime; do
             rc=0
             pip-audit --require-hashes --no-deps --disable-pip \
               -f json -o "pip-audit-out/$f.json" -r "console/$f.txt" || rc=$?

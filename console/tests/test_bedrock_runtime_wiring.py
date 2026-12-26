@@ -8,6 +8,7 @@ its sys.modules is clean. Needs FastAPI (CERBERUS_REQUIRE_APP) and boto3
 
 import ast
 import os
+import socket
 import subprocess  # noqa: S404, TID251  (a fresh interpreter: a clean sys.modules)
 import sys
 from pathlib import Path
@@ -80,6 +81,23 @@ def clean_aws_environment(tmp_path, monkeypatch):
     monkeypatch.setenv("AWS_CONFIG_FILE", str(home / "config"))
     monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(home / "credentials"))
     monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    """Every socket connect and every name lookup fails, in every test of this file. The list holds
+    each blocked attempt, so a test can assert that none was made."""
+    attempts: list = []
+
+    def blocked(*args, **_):
+        attempts.append(args[1:] or args)
+        raise OSError("network is blocked in the offline tests")
+
+    monkeypatch.setattr(socket.socket, "connect", blocked)
+    monkeypatch.setattr(socket.socket, "connect_ex", blocked)
+    monkeypatch.setattr(socket, "create_connection", blocked)
+    monkeypatch.setattr(socket, "getaddrinfo", blocked)
+    return attempts
 
 
 @pytest.fixture(autouse=True)
@@ -182,6 +200,95 @@ def test_bedrock_needs_the_investigator_and_is_refused_in_container_mode(capsys)
     assert server.main(["--bedrock"], environ={}) == 2
     assert "--bedrock needs --investigator" in capsys.readouterr().err
     assert server.main(["--container", "--investigator", "--bedrock"], environ={}) == 2
+
+
+class _FakeSock:
+    def close(self):
+        pass
+
+
+def _start_with_bedrock(monkeypatch, tmp_path, capsys):
+    """The `--investigator --bedrock` start, with the port and the server stubbed out."""
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<!doctype html>")
+    monkeypatch.setattr(server, "WEB_DIST", dist)
+    monkeypatch.setattr(server, "_bind", lambda *a: _FakeSock())
+    served: list = []
+
+    class FakeServer:
+        def __init__(self, config):
+            self.config = config
+
+        def run(self, sockets):
+            served.append(sockets)
+
+    import uvicorn
+
+    monkeypatch.setattr(uvicorn, "Server", FakeServer)
+    rc = server.main(["--investigator", "--bedrock"], environ={})
+    return rc, served
+
+
+def test_the_start_with_bedrock_and_no_offer_builds_no_client_and_makes_no_connect(
+    monkeypatch, tmp_path, capsys, no_network
+):
+    import boto3
+
+    # IMDS stays on: a client build that reached the credential chain would try it.
+    monkeypatch.delenv("AWS_EC2_METADATA_DISABLED", raising=False)
+    assert "AWS_EC2_METADATA_DISABLED" not in os.environ
+    made: list = []
+
+    def no_client(service, *args, **kwargs):
+        made.append(service)
+        raise AssertionError("a client was built at start")
+
+    monkeypatch.setattr(boto3, "client", no_client)
+    rc, served = _start_with_bedrock(monkeypatch, tmp_path, capsys)
+    assert rc == 0, capsys.readouterr().err
+    assert len(served) == 1, "the server did not start"
+    assert made == [], "boto3.client was called at start"
+    assert no_network == [], "a connect was attempted at start"
+
+
+def test_the_eval_live_refusal_builds_no_client_and_makes_no_connect(
+    monkeypatch, tmp_path, capsys, no_network
+):
+    import boto3
+
+    monkeypatch.delenv("AWS_EC2_METADATA_DISABLED", raising=False)
+    made: list = []
+
+    def no_client(service, *args, **kwargs):
+        made.append(service)
+        raise AssertionError("a client was built by the eval refusal")
+
+    monkeypatch.setattr(boto3, "client", no_client)
+    monkeypatch.setattr(eval_main, "RUNTIME_FOR", None)
+    rc = eval_main.main(
+        ["--model", KEY, "--live"],
+        env={eval_main.MONEY_ENV: model_catalog.utc_today(), "HOME": str(tmp_path / "home")},
+        records_dir=tmp_path / "runs",
+    )
+    assert rc == 2
+    assert "not offered" in capsys.readouterr().err
+    assert made == [] and no_network == []
+
+
+def test_a_failed_owner_login_refuses_the_start_with_one_fixed_line(monkeypatch, tmp_path, capsys):
+    from cerberus_bedrock_runtime import runtime as bedrock_runtime
+
+    def malformed(*args, **kwargs):
+        raise ValueError("MALFORMED-CANARY " + str(tmp_path))
+
+    monkeypatch.setattr(bedrock_runtime, "owner_role_session", malformed)
+    rc, served = _start_with_bedrock(monkeypatch, tmp_path, capsys)
+    assert rc == 1 and served == []
+    err = capsys.readouterr().err
+    assert "Cannot start: --bedrock could not read the owner's login" in err
+    assert "Traceback" not in err
+    assert "MALFORMED-CANARY" not in err and str(tmp_path) not in err
 
 
 def test_the_default_model_list_is_empty_today_and_a_changed_prompt_offers_nothing(monkeypatch):

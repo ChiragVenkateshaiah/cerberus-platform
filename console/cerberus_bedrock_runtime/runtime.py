@@ -21,6 +21,7 @@ An error that leaves this module is a botocore exception (the adapter reads its 
 code) or a RuntimeRefused with a fixed text. No agent runs this module against AWS.
 """
 
+import logging
 import os
 import re
 import time
@@ -43,10 +44,55 @@ REQUEST_FIELDS = frozenset({"modelId", "messages", "system", "inferenceConfig", 
 ACCOUNT = re.compile(r"[0-9]{12}")
 # the prefix of the endpoint variables, global and per service
 ENDPOINT_OVERRIDE = "AWS_ENDPOINT_URL"
+# The log guard (review of plan 21.11e): botocore at DEBUG printed the access key id and the session
+# token. The guard drops the records below WARNING of these loggers and redacts the rest.
+GUARDED_LOGGERS = ("botocore", "urllib3")
+KEY_ID_SHAPE = re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")
+TOKEN_SHAPE = re.compile(r"\S{100,}")
+SECRET_LABEL = re.compile(r"(?i)(aws_secret\w*|session_?token|x-amz-security-token)([\"'\s:=]+)\S+")
 
 
 class RuntimeRefused(Exception):
     """A refusal of this package. The text is fixed: it names the cause, never a value."""
+
+
+def redact_text(text: str) -> str:
+    """The text with each key id shape, each token-like run and each secret label value removed."""
+    text = KEY_ID_SHAPE.sub("<redacted>", text)
+    text = SECRET_LABEL.sub(lambda m: m.group(1) + m.group(2) + "<redacted>", text)
+    return TOKEN_SHAPE.sub("<redacted>", text)
+
+
+class _LogGuard(logging.Filter):
+    """Drops the records below WARNING of a guarded logger, and redacts the others."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if record.levelno < logging.WARNING:
+            return False
+        try:
+            text = record.getMessage()
+        except Exception:  # a bad argument: the text is not shown
+            text = "<unreadable log message>"
+        record.msg = redact_text(text)
+        record.args = ()
+        record.exc_info = record.exc_text = record.stack_info = None  # a traceback can hold a value
+        return True
+
+
+def _guard_logs() -> None:
+    """Installs _LogGuard on the guarded loggers and on each of their children that exists now.
+
+    Idempotent: a logger that has the guard gets no second one. botocore creates its loggers when
+    its modules are imported, so the children exist before the first role session is built.
+    """
+    names = set(GUARDED_LOGGERS)
+    for name, obj in list(logging.Logger.manager.loggerDict.items()):
+        if isinstance(obj, logging.Logger) and name.split(".")[0] in GUARDED_LOGGERS:
+            names.add(name)
+    for name in sorted(names):
+        logger = logging.getLogger(name)
+        if not any(isinstance(f, _LogGuard) for f in logger.filters):
+            logger.addFilter(_LogGuard())
 
 
 @dataclass(frozen=True)
@@ -85,6 +131,7 @@ class RoleSession:
     """
 
     def __init__(self, sts, *, clock=time.time):
+        _guard_logs()
         self.__sts = sts
         self.__clock = clock
         self.__keys = None
@@ -128,9 +175,30 @@ def _assume(sts) -> _Keys:
     )
 
 
+class _LazySts:
+    """The owner's STS client, built on the first call only. Start builds no client."""
+
+    def __init__(self):
+        self.__client = None
+
+    def __built(self):
+        if self.__client is None:  # the credential chain runs here, on the first real turn
+            self.__client = boto3.client("sts")
+        return self.__client
+
+    def get_caller_identity(self):
+        return self.__built().get_caller_identity()
+
+    def assume_role(self, **kwargs):
+        return self.__built().assume_role(**kwargs)
+
+
 def owner_role_session(clock=time.time) -> RoleSession:
-    """The role session of the owner's login: the standard boto3 credential chain."""
-    return RoleSession(boto3.client("sts"), clock=clock)
+    """The role session of the owner's login: the standard boto3 credential chain.
+
+    Nothing is built here. The STS client, and so the chain, is built on the first credentials().
+    """
+    return RoleSession(_LazySts(), clock=clock)
 
 
 def _build_client(region: str, keys: _Keys):
@@ -181,6 +249,7 @@ def make_runtime(*, region: str, role_session) -> Runtime:
         raise RuntimeRefused("the Region is not one of the two allowed Regions")
     if any(name.startswith(ENDPOINT_OVERRIDE) for name in os.environ):
         raise RuntimeRefused("an endpoint override is set in the environment")
+    _guard_logs()
     keys = role_session.credentials()
     client, config = _checked_client(region, keys)
     state = {"keys": keys, "client": client}
