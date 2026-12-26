@@ -124,6 +124,8 @@ export function exportText(meta: ExportMeta, items: readonly HistoryItem[], tota
     const size = encoder.encode(block).byteLength;
     const blockLines = block.split("\n").length - 1;
     const footer = encoder.encode(cutFooter(total - shown, "size limit")).byteLength;
+    // "size limit" in the footer covers both the byte limit and the line limit (EXPORT_MAX_LINES).
+    // The wording is kept as it is, so the importer still accepts the footer.
     if (bytes + size + footer > EXPORT_MAX_BYTES || lines + blockLines + 1 > EXPORT_MAX_LINES) {
       return { text: `${text}${cutFooter(total - shown, "size limit")}`, total, shown };
     }

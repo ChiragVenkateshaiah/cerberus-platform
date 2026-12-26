@@ -217,6 +217,40 @@ test("a paste longer than MAX_MESSAGE_BYTES is cut before send", async () => {
   }
 });
 
+test("a paste past 4096 bytes leaves the draft at 4096 bytes before Enter", async () => {
+  const { setup, session } = await mount(100, 30);
+  try {
+    await setup.mockInput.pasteBracketedText("x".repeat(5000));
+    await setup.mockInput.typeText("0123456789");
+    const frame = await frameOf(setup);
+    expect(frame).toContain("x|");
+    expect(frame).not.toContain("0123456789");
+    setup.mockInput.pressEnter();
+    await setup.waitFor(() => session.sent.length === 1);
+    expect(session.sent[0]).toBe("x".repeat(4096));
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("repeated pastes never grow the draft past 4096 bytes before Enter", async () => {
+  const { setup, session } = await mount(100, 30);
+  try {
+    await setup.mockInput.pasteBracketedText("x".repeat(4000));
+    await setup.mockInput.pasteBracketedText("y".repeat(500));
+    await setup.mockInput.pasteBracketedText("z".repeat(50));
+    const frame = await frameOf(setup);
+    expect(frame).toContain("y|");
+    expect(frame).not.toContain("z");
+    setup.mockInput.pressEnter();
+    await setup.waitFor(() => session.sent.length === 1);
+    expect(session.sent[0]).toBe("x".repeat(4000) + "y".repeat(96));
+    expect(new TextEncoder().encode(session.sent[0] ?? "").byteLength).toBe(4096);
+  } finally {
+    await setup.dispose();
+  }
+});
+
 test("the right panel shows at 160 columns and not at 80", async () => {
   const wide = await mount(160, 30);
   try {
