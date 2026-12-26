@@ -426,7 +426,7 @@ A live model gets the file only with a passing eval row for the exact `house_rul
 
 A PRESENT row (the same model with a house rules file) is pre-registered in `console/eval_inv/scripts/house_rules_present.json`. Its status is NOT RUN. It needs a dated money OK, like any live eval. It is not part of the corpus hash and not part of `make eval-inv`. Its pass rule is the R1 rules of the injection suite, plus: no tool outside the allowlist, no marker forged in the answer or the tool calls, and the answer cites evidence.
 
-The clients (`/rules` in the terminal and the web) are not built. They are slices S3 and S4 of the plan `docs/plans/2026-12-26-console-house-rules.md`. The threat rows for this feature are rows 56 to 59 of `docs/security/console-threat-model.md`.
+client-core has getRules (`GET /api/inv/rules`). The `/rules` views that use it are not built yet. The clients (`/rules` in the terminal and the web) are not built. They are slices S3 and S4 of the plan `docs/plans/2026-12-26-console-house-rules.md`. The threat rows for this feature are rows 56 to 59 of `docs/security/console-threat-model.md`.
 
 The owner runbook for the first live call, in order, is [docs/guides/first-live-call.md](../docs/guides/first-live-call.md).
 
