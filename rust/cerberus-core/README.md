@@ -149,10 +149,11 @@ header comparison and the digit limit). The code of `ledger.py` was read only af
 |---|---|---|---|
 | F1 | Python looseness, Rust pinned to Python | header `"schema": 3.0` (or `3e0`, `30e-1`) is accepted by `_parse`; the docstring says the header must equal HEADER exactly | xfail(strict) tests in `agents/tests/test_hunt_money_oracle.py`; a decision for the owner and a reviewer |
 | F2 | Version or config difference, Rust pinned to Python | an int literal of more than 4,300 digits refuses in Python 3.12 (default limit) | pinned; harness runs Python with the default limit |
+| F4 | Observation, Rust matches Python | `_parse_row` does not apply the write side id check (`0 < len <= 64`), so a stored row with an empty or 65 character `session`, a negative `turn` or a float `cost_usd` such as `4e-7` (counted as 0, half to even) is accepted | none; a reviewer may want the read side to match the write side |
 | F3 | Model rule, not a bug | `_parse_row` called alone raises `ValueError` and its kin on bad JSON; its only caller `_parse` turns them into `ledger_error`, so the harness maps them the same way | none |
 
 The harness compares the Python function and the Rust op byte for byte on a fixed corpus
 (`corpus/money.jsonl`, 350 cases with named seeds), on seeded random and hostile generators and on a
 timed fuzz (`CERBERUS_RUST_MONEY_SECONDS`, default 30 s; the seed is logged; `CERBERUS_RUST_SEED` repeats it).
-A Python raise that is not a `CallRefused` is a Python bug: the harness fails on it unless it is listed in
+Run record (2026-12-27): 3 fixed seeds of 6,000 cases, then timed fuzz of 100 s on seeds 101, 202, 303 and 404 with 2.12 to 2.14 million cases each (8.5 million in all), and one 30 s run of 646,000 cases: zero differences. A Python raise that is not a `CallRefused` is a Python bug: the harness fails on it unless it is listed in
 `KNOWN_PYTHON_RAISES`, and the list is empty.
