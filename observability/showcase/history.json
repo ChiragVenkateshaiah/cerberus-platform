@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-26T13:07:45Z",
+  "generated_at": "2026-12-27T05:51:41Z",
   "phases": [
     {
       "number": 0,
@@ -3041,7 +3041,15 @@
         "pr": [
           {
             "number": 516,
-            "pending": true
+            "title": "ADR 0049 (Proposed): Rust differential oracle for the money core, std only, never shipped",
+            "date": "2026-12-27",
+            "merge": "7bbf3b4"
+          },
+          {
+            "number": 517,
+            "title": "20.11b: Rust differential oracle skeleton (ADR 0049), zero crates, test oracle only",
+            "date": "2026-12-27",
+            "merge": "d5cd73f"
           }
         ],
         "runs": []
@@ -5284,6 +5292,18 @@
       "title": "Eval-window caps (day $0.60, December month $2.00, eval route only), ledger hardening, and a first-start race fix",
       "date": "2026-12-26",
       "merge": "62a15c8"
+    },
+    {
+      "number": 516,
+      "title": "ADR 0049 (Proposed): Rust differential oracle for the money core, std only, never shipped",
+      "date": "2026-12-27",
+      "merge": "7bbf3b4"
+    },
+    {
+      "number": 517,
+      "title": "20.11b: Rust differential oracle skeleton (ADR 0049), zero crates, test oracle only",
+      "date": "2026-12-27",
+      "merge": "d5cd73f"
     }
   ]
 }
