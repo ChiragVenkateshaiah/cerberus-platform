@@ -12,6 +12,8 @@
 //! or network I/O. Its exit code is 0 on success and 2 for any other argument.
 
 mod json;
+mod mask;
+mod unicode_tables;
 
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
@@ -111,6 +113,18 @@ fn answer(line: &[u8]) -> Value {
             Some(value) => envelope(id, "ok", value.clone()),
             None => bad(),
         },
+        "mask" | "mask_step_one" | "mask_step_two" => {
+            let f: fn(&str) -> String = match op.as_str() {
+                "mask" => mask::mask,
+                "mask_step_one" => mask::mask_step_one,
+                _ => mask::mask_step_two,
+            };
+            match request.get("in") {
+                Some(Value::Str(text)) => envelope(id, "ok", Value::Str(f(text))),
+                Some(_) => envelope(id, "refused", Value::Str("bad_input".into())),
+                None => bad(),
+            }
+        }
         _ => envelope(id, "refused", Value::Str("unknown_op".into())),
     }
 }
@@ -168,8 +182,31 @@ mod tests {
     #[test]
     fn unknown_op_keeps_the_id() {
         assert_eq!(
-            run(br#"{"id":7,"op":"mask","in":"x"}"#),
+            run(br#"{"id":7,"op":"to_micro","in":"x"}"#),
             "{\"id\": 7, \"refused\": \"unknown_op\"}\n"
+        );
+    }
+
+    #[test]
+    fn mask_ops_reply_and_refuse_a_non_string() {
+        assert_eq!(
+            run(br#"{"id":1,"op":"mask","in":"a@b.co"}"#),
+            "{\"id\": 1, \"ok\": \"<EMAIL>\"}\n"
+        );
+        assert_eq!(
+            run(br#"{"id":2,"op":"mask_step_one","in":"123456789012"}"#),
+            "{\"id\": 2, \"ok\": \"<ACCOUNT_ID>\"}\n"
+        );
+        assert_eq!(
+            run(br#"{"id":3,"op":"mask_step_two","in":"x=1"}"#),
+            "{\"id\": 3, \"ok\": \"x=1\"}\n"
+        );
+        let refused = "{\"id\": 4, \"refused\": \"bad_input\"}\n";
+        assert_eq!(run(br#"{"id":4,"op":"mask","in":5}"#), refused);
+        assert_eq!(run(br#"{"id":4,"op":"mask","in":null}"#), refused);
+        assert_eq!(
+            run(br#"{"id":5,"op":"mask"}"#),
+            "{\"id\": null, \"refused\": \"bad_request\"}\n"
         );
     }
 

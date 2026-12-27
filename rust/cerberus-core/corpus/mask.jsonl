@@ -1,0 +1,166 @@
+{"id": 1, "op": "mask", "in": "alice@example.com-bob@example.com"}
+{"id": 2, "op": "mask", "in": "111111111111us-east-1_AbC123"}
+{"id": 3, "op": "mask", "in": "Zm9vZm9vZm9vZm9vZm9vZm9vZm9vZm9vZm9vZm9varn:aws:s3:::b"}
+{"id": 4, "op": "mask", "in": "123456789012us-east-1_AbC123xyz"}
+{"id": 5, "op": "mask", "in": "bob@example.com123456789012"}
+{"id": 6, "op": "mask", "in": "123e4567-e89b-12d3-a456-426614174000123456789012"}
+{"id": 7, "op": "mask", "in": "alice@example.com"}
+{"id": 8, "op": "mask", "in": "123456789012"}
+{"id": 9, "op": "mask", "in": "AKIAIOSFODNN7EXAMPLE"}
+{"id": 10, "op": "mask", "in": "arn:aws:s3:::bucket"}
+{"id": 11, "op": "mask", "in": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"}
+{"id": 12, "op": "mask", "in": "alice@example.com-bob@example.com-carol@example.com"}
+{"id": 13, "op": "mask", "in": "Authorization: Basic  <redacted>"}
+{"id": 14, "op": "mask", "in": "Authorization: Digest\t\t<redacted>"}
+{"id": 15, "op": "mask", "in": "token=Basic  <TOKEN>"}
+{"id": 16, "op": "mask", "in": "account \u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669\u0660\u0661\u0662 end"}
+{"id": 17, "op": "mask", "in": "id \uff11\uff12\uff13\uff14\uff15\uff16\uff17\uff18\uff19\uff10\uff11\uff12."}
+{"id": 18, "op": "mask", "in": "123456\u0667\u0668\u0669\u0660\u0661\u0662x"}
+{"id": 19, "op": "mask", "in": "1234567890123 and \u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669\u0660\u0661\u0662\u0663"}
+{"id": 20, "op": "mask", "in": "ABCDEF01-2345-6789-ABCD-EF0123456789"}
+{"id": 21, "op": "mask", "in": "123e4567-e89b-12d3-a456-42661417400\uff10"}
+{"id": 22, "op": "mask", "in": "x123e4567-e89b-12d3-a456-426614174000"}
+{"id": 23, "op": "mask", "in": "\u00e9123e4567-e89b-12d3-a456-426614174000"}
+{"id": 24, "op": "mask", "in": "us-east-\u0661_AbC123"}
+{"id": 25, "op": "mask", "in": "us-east-1_AbC123\u00e9"}
+{"id": 26, "op": "mask", "in": "eyJhbGciOi.eyJzdWIi.sig_-x9"}
+{"id": 27, "op": "mask", "in": "eyJh\u00e9llo.w\u00f6rld.\u0661\u0662"}
+{"id": 28, "op": "mask", "in": "eyJabc.def"}
+{"id": 29, "op": "mask", "in": "eyJeyJeyJ.eyJ.eyJ"}
+{"id": 30, "op": "mask", "in": "TO\u212aEN=secret1"}
+{"id": 31, "op": "mask", "in": "Authorization: Ba\u017fic abc"}
+{"id": 32, "op": "mask", "in": "BEARER abc"}
+{"id": 33, "op": "mask", "in": "api_key=1 aP\u0131_key=2 pa\u017f\u017fword=3"}
+{"id": 34, "op": "mask", "in": "Bearer\u00a0abc.def"}
+{"id": 35, "op": "mask", "in": "Bearer\u3000abc"}
+{"id": 36, "op": "mask", "in": "password=\u0085value"}
+{"id": 37, "op": "mask", "in": "password=a\u2028b"}
+{"id": 38, "op": "mask", "in": "arn:aws\u00e9\u00e8:s3:::b"}
+{"id": 39, "op": "mask", "in": "arn:aws:s3:::b\u00a0after"}
+{"id": 40, "op": "mask", "in": "\u00e9a@example.com"}
+{"id": 41, "op": "mask", "in": "a@b.co."}
+{"id": 42, "op": "mask", "in": "a@b.c.d.ee.f"}
+{"id": 43, "op": "mask", "in": "-----BEGIN PRIVATE KEY-----\nAAAA"}
+{"id": 44, "op": "mask", "in": "-----BEGIN rsa PRIVATE KEY-----\nA\n-----END rsa PRIVATE KEY-----"}
+{"id": 45, "op": "mask", "in": "pass\u0000word=abc token=\u0000x"}
+{"id": 46, "op": "mask", "in": "token=\ud83d\ude00\ud83d\ude00 a@b.co \ud801\udc00token=\ud83d\ude00\ud83d\ude00 a@b.co \ud801\udc00token=\ud83d\ude00\ud83d\ude00 a@b.co \ud801\udc00"}
+{"id": 47, "op": "mask", "in": "ghp_vPcj0gMe(aPi_KEy : \t e tail.arn:aws-us-goveo`akia7F7NC5LDRQZYJW3Q\ud83d\ude00eyJwHT4.ME4.NSfxjQwmnqQy;by-P.b://D:A@host.example.com>"}
+{"id": 48, "op": "mask", "in": "sEcREt\u00a0=NEGOtIaTEAm'/-----BEGIN A1 PRIVATE KE-----\n-----END x PRIVATE KEY-----)-----BEGIN A1 PRIVATE KE-----\n-----END RSA PRIVATE KEY-----\r\n"}
+{"id": 49, "op": "mask", "in": "\ud81a\udec9\u0e554595466672\u3000Nwdw_gAVNdIdqtKTGWzGgjEvQ2OnaXYFiuloPk1tHFVmlGK0NgAJW4ndg9CuKeSDWcoscZYGUQZAQy4p3kD0dW\u001f2lKfBVnoML==="}
+{"id": 50, "op": "mask", "in": "beareR\u3000lOyn_X/TWHxxoxa-5IXLG5V8dHZZ(912f3aCB5ACE<EMAIL>8b8C124BBB7a882032aECFE4830c,eyJZpv<ARN>1dTIECoQP.\u00e9..eyJ60su7o.b\u0661OGp9D.Nnf72AU\"P\u0085rOXy-AuthOrizAtiOn== \t BAsic\thslZuYjIF\""}
+{"id": 51, "op": "mask", "in": "-----BEGIN   PRIVATE KE-----\nAAAA\n-----END RSA PRIVATE KEY-----9"}
+{"id": 52, "op": "mask", "in": "091-9942-1555\u202e-----BEGIN OPENSSH PRIVATE KEY-----\n\u00a0arn:aws-cn:GzTy/iJ4>"}
+{"id": 53, "op": "mask", "in": "Aws_SEcret_aCCEss_keY ==\n\"DO46r-extfQqZXcbTeRYUmDbt-xoxb-Ft7pOVt7rjd18\u0301VO2v+G/+Ij3WqLZz/lpaGXveLkRuK_0sZkivBtGudKGk9qbfAXCyYRaR3IU/KlqzlpEtHoX_ue/bIdE/EeJDbgWSN3oOj/e5KMh)xoxb-MsSBsxXY-AUThorIzATIoN : BEArer\t\n\u0000Pwd\t== \t Ll\n"}
+{"id": 54, "op": "mask", "in": "932-2254-3266\taWs_\u017feCRet_acceS\u017f_KEY\u00a0:'6qFokSKVKk_Ec_T2Bg\u0085secret \t  \tNEGOTIATE  fDQh9EVG5ruQk8Y0X.~.B.kWNQbKPA,:_gibstI@DJKy-.j.YbYc\n-----B<PRIVATE_KEY>EGIN RSA PRIVATE KE-----\u3000aa-gbgf-5_pYdAi4ibeM<"}
+{"id": 55, "op": "mask", "in": "cLieNt_SECReT =\t\",/"}
+{"id": 56, "op": "mask", "in": "tnUn0Wq&F_G6huD@Ne.Zc&"}
+{"id": 57, "op": "mask", "in": "AwS_seCret_ACCeSs_kEY\t=\t'~CvAQrs~DX8-nU2+0UZP1xzEHzFSrNlzpGC4QfB7L35eqVwIrfH\u2028"}
+{"id": 58, "op": "mask", "in": "YMtWx5sMC9ykuqoKLHQqu2Gq/Xx9JjN+JRQEwYjS\u3000ProXY-auTHOR\u0130zATiOn  =YILDC+4R.c~eh\n_DJZBDsp6zQTKwBkQD5/a0wI0rH2TTtIR2atOcCh+:qYEgD=BeArer\t==\nl.pfpq5XPsDw'\u200bj0SXGR\u202e"}
+{"id": 59, "op": "mask", "in": "api-KEy'\u00a0=  G'K3h tail\ud83d\ude009PC@du.c-c;"}
+{"id": 60, "op": "mask", "in": "RN7cushNx(PassworDs': aBN3/'`fvw4e0ctxoa42sbabnla7z209o7n14nfo5tu01o7-aWs_secret_AccEss_KeY:\u3000\"\t"}
+{"id": 61, "op": "mask", "in": "\u0de7\u07c2608\u07c979\ud806\udd55\ud83a\udd5869\u1c51\ud804\udd3f24\ud807\udda7\ud807\udda5\u09e767724\u2028codes=<a>\u0301"}
+{"id": 62, "op": "mask", "in": "BEarer  F-.=1`beaRer\u00a0-+C4VSQxAFcmgAFD514W@jRWk6swh1HIwXRlsgUlGVHOrmOJUY65KdmY9gSuymymVM40PLbuMgc5xQpVKIWl4e8Onsf97GbAiy+v0cXBiJW7XU8me3e-f+shnhR5/L,<POOL_ID>\r\n"}
+{"id": 63, "op": "mask", "in": "arn:aws_x('o2_NiOb\u0000-----BEGIN EC PRIVATE KEY-----AB-----END PR<redacted>IVATE KEY-----"}
+{"id": 64, "op": "mask", "in": ".0y://sw:xOW@host.example.,com_prOxy-aUthORizaTIon  = DigEst\u00a0`"}
+{"id": 65, "op": "mask", "in": "X+q1NpJSesXi2W9EdqkqReh2LESsEArXfvnOp6m  hXKJxEoKc2)kjKKdjUdxavWXgPvymcAmbfEa/ox0cWcFa0edH4i\u00a0aUThoRIZAtIOn  =\u00a0J7~5X_OmfW5/v3P'"}
+{"id": 66, "op": "mask", "in": "JHtpt2o0@IhGtVaX.YXY)xoxp-NyKuQn-9IvZNPn"}
+{"id": 67, "op": "mask", "in": "z-0y//V@Bub::Owhost.example.com\neyJyH\u00e9C.gYpD1YsGMk.goqrSooL6\u200b2Fe918aa-8caf-E942-aB90-c18fa8\u30006bFEd19"}
+{"id": 68, "op": "mask", "in": "aUThor\u0131ZaTiON'\t=\"DIgEsT  <a>\nfoocode=<redacted>\u200b\u00b5\u200b\u00b2\u1fbe\u0345>"}
+{"id": 69, "op": "mask", "in": "q01iyum36mds<EMAIL>8jm6kq1oknh4l7thbibgol740gw1/21F88dfF-447A-b80-90d-201a7d6131CB\u3000"}
+{"id": 70, "op": "mask", "in": "ugz\u00e9_Ll@BAYxFMUtUq.'"}
+{"id": 71, "op": "mask", "in": "arn:aws:`D8HxAxtzjbSkJBCzPM3Fa2W3_RjmNyc-9KPL1lqonu8-AvKGpZRLLAK6M2YnR56-HLHj-Jir9n_-Ljp66k5PnJRTtJ4ksuKTmF-Mt==;"}
+{"id": 72, "op": "mask", "in": "bEarER  U_KHL.FZw_k(i44YH@@.-1-"}
+{"id": 73, "op": "mask", "in": "ghp_yqJL1BfEsMHZk;arn:aws_x;`kIZc'"}
+{"id": 74, "op": "mask", "in": "seCreT\t:NeGOtIATe  Ag3ZwjdqB0sU_w1_zyN3mnX-n,\u0000aWS_\u017fecRet_acCEss_\u212aEY\"  =\u00a0'JjvOE><AWS_KEY_ID>`eyJPm424fedRO.e-fG03hYk.QDt5igs\u06616QA9\u0301"}
+{"id": 75, "op": "mask", "in": "aE.@@socJm64m5.bX<024296441586\u200b"}
+{"id": 76, "op": "mask", "in": "mKyoGFhW@Yb'-zyzzT:/XaCW:T:Elmw@host.example.com_\ua6200\u0f2266\ud83e\udff845\u1a91\u0e56015\u202earn:awsbgn:sk-Lg1JBaR1r8s\tzb-g-0_Wyl4GlFF862HGH9u`"}
+{"id": 77, "op": "mask", "in": "bEareR\u00a0K4vXq\u212aL/10m<AWS_KE\u00a0Y_ID>j4\u212a19)"}
+{"id": 78, "op": "mask", "in": "passWd   'NEGOTIATE BO_wJqKrcHr2d84W5RMMjyz_8\n\u200bAbupB8GtutH>-----BEGIN rsa PUBLIC KEY-----AB-----END x PRIVATE KEY-----  B899CCd1-41aD-d013-DeCf-aCCFcbfd25f-D\"@@BLh.cXX-\r\naPi-keY\"\t: \t SBOwCSfrYTWG1\n\u00a0"}
+{"id": 79, "op": "mask", "in": "ba-ecaf-1_6Uv2rOB=HT+H:/m:@host.exampl\u017f.com@"}
+{"id": 80, "op": "mask", "in": "a3B0389a-6aBE-7e1a-b056-750B29B99F8a.\u00e9Rj@@.1cb\u2028D4@ZVXCvCXZ=akiaE09W2zGQA83I1B5LG)"}
+{"id": 81, "op": "mask", "in": "9041E8F9-DCC1-FEE6-DED-D2A0F380F107\r\nar<\u200bOKEN>n:aws\u00e9:u:n(z0="}
+{"id": 82, "op": "mask", "in": "ghp_YVrOt2zk\ud83d\ude000@ciUYY\u3000client_id=<a>(>SecRet-KeY\t   \"AX/kiZ3x4N,\u2028AKIBS7P4U56F4L5W6LQBM("}
+{"id": 83, "op": "mask", "in": "ac-cccgc-\uabf1_Z9lWsZCwrTReWGI\u3000PRoXy-AUthOrIzAtIoN : NEGOTIATE\u00a0<a>@<redacted>\u0301vu+5OCt7@@UWIg.aYa/"}
+{"id": 84, "op": "mask", "in": "9987\u09eb83\u09ee4389YjOhaEKBo3a9rZfw8OS73Q8LSDwZV++MdaUNFwhL\u3000Yx+MWIiICvXHj4ir8Rpjz4L86K<PRIVATE_KEY>5J\uff21ve<TOKEN>5D8zJcNllqw+vxWyhYP/uFqjG8r8z184vO-WEmQJQubPLz9TkOqrbLCW0j/ukZE2hrarn:aws:4gs6HY'"}
+{"id": 85, "op": "mask", "in": "AwS_secret_AccEsS_key':\tvE7WVQEv-AMAh_BeArer\u00a0.GT_6h/gX5DUHAt-=q\u00a08b852c82B-4d6A-EA0fd-aA9f-90A247B3Fce8\u300093\ud807\udd54\u1bb426\ud835\udfe896212,"}
+{"id": 86, "op": "mask", "in": "-----BEGIN RS PRIVATE \u00a0KE-----AB-----END PRIVATE KEY-----\n"}
+{"id": 87, "op": "mask", "in": "-----BEGIN PUBLIC KEY-----AB-----END PRIVATE KEY-----\u2028arn:aws\u00e9:Yq`wmFOH:99proXy-autHoRIZatiON\"\t= \"BASic<a>\n/arn:awsB`ZCljkZh,Jax\":"}
+{"id": 88, "op": "mask", "in": "awS_sEcret_aCcEsS_keY\u00a0==\nuNt=-/Ud<AWS_KEY_ID>\u0301pwD\" \t : 'basIc\tD\n'-----BEGIN EC PUBLIC KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----&"}
+{"id": 89, "op": "mask", "in": "0z.xz://j/eCQflnhost.example.com(Dy0UbtPgoLHef8yF96lQdjo/ulBXYZvk7MbL8Rz7\u202e"}
+{"id": 90, "op": "mask", "in": "eyJdTNBaZN.UgC86p.DzezEj\u0661A\u3000BEareR\u00a0ispECJn\u0085client_id:(z)\ud83d\ude00arn:aws:0/:"}
+{"id": 91, "op": "mask", "in": "@@OZX8VwPV.ZcYX\u00a0@4Xb\u202e@HF..5Zqta  arn:aws_xe6N;C;(Mu)Ff-"}
+{"id": 92, "op": "mask", "in": "c8CE5B4-Ad2A-d84F-94dC-eb9C6CeD5982;"}
+{"id": 93, "op": "mask", "in": "AKIAVDMR3PCBRVERJ5P4D\"ApiKEY'\u3000=_IAVfzN~akV_vgFr~bMCEbl\n/decode=x&y\u00a0yELrtrcBCYAMeHKHVyQJEhONDVfa/eRHnABrBTGE)"}
+{"id": 94, "op": "mask", "in": "decode:/ap\u0131_KeY'  :  'kwAvw1D9ygi3nykG8.G8n\"x"}
+{"id": 95, "op": "mask", "in": "\udbff\udfff\ufeff\uff11\u00e9\u4e00\u1e9e\u2460\ufeff)xoxp-_YgWCwzrrhn&4f83Bc84fb9Cb5DACf6CBaFb3C2A491777FefF4c,SecReT\" : \"U5ssfqwLW_yxJarLGEJU/kyzm'\n"}
+{"id": 96, "op": "mask", "in": "Proxy-AuThriz<Tion\t: NegOTiate  <>\nfoo,"}
+{"id": 97, "op": "mask", "in": "BEArer\u00a0qxEfVJ1g06okSMU@AWs_secrET_acceSs_kEY'\t:\u3000'\ud83d\ude00obc1py59hsqkbepusn28bzb95jew4xfaw9wegm7u\r\n"}
+{"id": 98, "op": "mask", "in": "-`=&=_<(:_\u0000tokeN\"\u3000: \t \n\u3000"}
+{"id": 99, "op": "mask", "in": "-----BEGIN OPENSSH PUBLIC KEY-----\n-----END x PRIVATE KEY------"}
+{"id": 100, "op": "mask", "in": "clIEnt_SeCr\u00a0et\u00a0:\nBeARer z-pmn~,\""}
+{"id": 101, "op": "mask", "in": "ProxY-Au\u00a0tHorIzatiOn'  :  NeGOtiaTE \t x \ud83d\ude00 ApI-key:\nOtHer\u00a0vgr3h9HB_g=_wEwY<azHT.:/Ph:Bh:@host.example.com\u0085prOxy-aUThor\u0131zAtioN':\tNEGOT\u0130ATE<TOKEN>\""}
+{"id": 102, "op": "mask", "in": "HaFxmRWqvdU9178+eI/KZqInnpXyWwBDJ+ArRwjs+5Q+mUkVUbjb_QxGrrb4S-xRTQSSkJLS2NyhSwzIeqy5Ytv0Q1uf_u2EaTVKoCsQ=_"}
+{"id": 103, "op": "mask", "in": "3B4247eC-FbcF-bbDEF-cc20-7d8Dc2FacEA6\t<AWS_KEY_ID>-AuthORiZAtiOn'  :  Basic   \ud83d\ude00WAE@K3hy-Bs-f.bcX;seCRet-kEy\u00a0== \t \"q\n=AuthORizATioN:\"NEGotiatE   a b, c=d\u0085"}
+{"id": 104, "op": "mask", "in": "cwEqZMrE26Sg8aahvuDIJXmDyhkQmV+rA0d++x8f-"}
+{"id": 105, "op": "mask", "in": "Iq0CFCZD6y0w7-brq0ua-_o81lBH9Y_8jCY_jm5xez51HIj+5A5uKc2vxZNP5MtJkpOV9IZXxMDkdbNE2oSqLbqIFySgtErN+yuP===x"}
+{"id": 106, "op": "mask", "in": "YOY3@@tE89KWnXYX:"}
+{"id": 107, "op": "mask", "in": "auTHOR\u0130/ZATION\": Basic<TO\uff11KEN>\u202e"}
+{"id": 108, "op": "mask", "in": "B64Qww/-----BEGIN A1 PRIVATE KEY----------END x PRIVATE KEY-----\u200bcodes=x&y\u0000AuTHoRization = DigEst<TOKEN>\nfooxN7qF0J5DDuYA/J9q+2nMBeFjRpoRzky+C/plahH<gh_8_cA_Xdbr\u0085"}
+{"id": 109, "op": "mask", "in": "\u017fecREt_keY\n=  ToKEN UsYkp/fSFh code=<redacted>`"}
+{"id": 110, "op": "mask", "in": "DDe42CeE-FD92-<PRIVATE_KEY>247B-8C95\u0085-A5d2f1E3eb45\u0085PasSwoRds\t:\tgER6J_U,/"}
+{"id": 111, "op": "mask", "in": "<redacted>\n"}
+{"id": 112, "op": "mask", "in": "xoxa-syzAvI8pe_ByTR'awS_secreT_acCes\u0130_key  :\tziJd-"}
+{"id": 113, "op": "mask", "in": "8\ua906440\u0085660\ud81a\udf5668<ARN>2\u0301"}
+{"id": 114, "op": "mask", "in": "pROXy-autHorizAtion'  = basiC  \r\nba-gccd-\u1044_WUX9I9NR\naws_\u0130EcreT_AccEss_kEy \t =7NVefV67q51FtD.~Uxmo~y~f-+t:arn:aws\u00e9:BXkWpuehAbdj;"}
+{"id": 115, "op": "mask", "in": "---)-BEGIN ECPUBLIC KEY-----AB-"}
+{"id": 116, "op": "mask", "in": "a\uff11rn:aws\u00e9:_  zvy9oBD@@bqmBY1Yc\tT@vS51T4RH.\u2028eyJNsU3J-frIZN..xnzwVAsTxaTxPx//RB:Xz@@host.exampl;.comNX2oq8od9SaaYvf6L1YzATDOhrUtU+qgjQ3AbJ+',"}
+{"id": 117, "op": "mask", "in": "arn:aws-u\u00e9-gov:\u00a0aW8jENT&"}
+{"id": 118, "op": "mask", "in": "KYjS\u0be8\ud84d\udd68(aws_SecrET_aCCess_kEy\"\u00a0: \t YbBp\t"}
+{"id": 119, "op": "mask", "in": "awS_secret_AcCess_\u1e9eEy'  :  \"<PRIVATE<UUID>_KEYB>\r\nsecREt \t =\u00a0U2VAl/dZ2NblYTKktJnvrqUvOK,&"}
+{"id": 120, "op": "mask", "in": "-----BEGIN A1 PRIVATE KEY-----AB-----END x PRIVATE KEY-----.aWS_SEcret_accesS_\u212aey \n'YriQ++."}
+{"id": 121, "op": "mask", "in": "Bexo\u00e9yWF@nP.Y--a\u0000prOXY-auThOrizAtIon= OTHEr   ,9077\ud806\udce860\uaa59833-"}
+{"id": 122, "op": "mask", "in": "98082\ud804\udcf443982.2529-4352-92842eJAdeHwuwvk.<redacted>(aUtHoRiZatiON  :\"Digest<a>\n\"eyJgUHafwW4VeGd.pOvA2hCaV.qy70hNuBO9"}
+{"id": 123, "op": "mask", "in": "aWS_sEcrEt_AcceSs_kEy ==  1prliHJeSP\u0301ttr1TSvF~gcJDz<AWS_KEY_ID>\u0345sRAj'.8p0L@.\u0000"}
+{"id": 124, "op": "mask", "in": "xc-eafgg-\ua9d0_\"proXY-auTHoriZaTioN=NEgot\u0131aTe  <TOKEN>\ud83d\ude00"}
+{"id": 125, "op": "mask", "in": "ap\u0130Key\"    DigEsT Rt1/Bu+yi+Rz;SeCreT\" \t    6LE~uUNqlC7_Tv/bR_NgDYkT)<AWS_KEY_ID>:cx-bd-8_6mjXcIV\u2028"}
+{"id": 126, "op": "mask", "in": "arn:aws-cn:8Mw4bearer==\u00a0OtHEr H__M-Qjem9"}
+{"id": 127, "op": "mask", "in": "ACCess_kEy':\u00a0\",9proxy-AutHoRizaTion: BAsIc <a>\"AWS_Secret_acCeSS_key=\n-oot7\u3000"}
+{"id": 128, "op": "mask", "in": "Pr.oXyauThoRiZAtIOn\t==\nNEgOTiAteLwLrUUj2s\u200barn:awsvC8'mGOAR4_EN9"}
+{"id": 129, "op": "mask", "in": "PROXY-aUTHorizatiOn'  :  Digest (ya-adabc-1_vcsCvoEDG8Or/NgR\u3000"}
+{"id": 130, "op": "mask", "in": "PwD\n:\n'aBg.-nlaF5'>proxy-AuThoriZtion  Kd.BTSeNRvIcQpaAEpy6\u0085X=17b0CH"}
+{"id": 131, "op": "mask", "in": "5311-0039-05403&7d13bxglkbjla72j7o8eqx4nh9h0qsdwi9b881al>bPPTT://Qoj:0@host.example.com\u200b"}
+{"id": 132, "op": "mask", "in": "-----BEGIN RSA PRIVATE KEY-----\n\u3000PAssWd'\u00a0= \t \"JCOpBEkp9H.Da9TivYMR57YiH+\n\u0301"}
+{"id": 133, "op": "mask", "in": "bEaRER\n M_"}
+{"id": 134, "op": "mask", "in": "authOrIzaTiOn\"\n:\u00a0'ToKEN\t<EMAIL>)"}
+{"id": 135, "op": "mask", "in": "BeaReR CtOEfn_ir3N_w1e3\n"}
+{"id": 136, "op": "mask", "in": "AKIABL6U9D3R8FJW0ZR6R;"}
+{"id": 137, "op": "mask", "in": "769-6946-2268;s@X4sq-e.ccX_"}
+{"id": 138, "op": "mask", "in": "<AWS_KEY_ID>'\ud801\udc00\u00e9\uff11\u2003\u0903\u1e9e\u0131\u0301\uff21\u00e9\u007f\u0085"}
+{"id": 139, "op": "mask", "in": "gh_bKrR19Ub0W>PROxy-aUTHOrZATioN\":  \"BAsic\u00a0<POOL_ID>x\u0085eyJ8Js..I9SOrl0Qr  "}
+{"id": 140, "op": "mask", "in": "AKIBF7M8MVIXJYIKPzEL@aPi-key'=NeGoTIate\tsZ--Vsev+6S61Hp8t31d66J\n-xoxb-H_yJtqwI(SeCREt\t=='DIgEst\t<redacted>,\u2028"}
+{"id": 141, "op": "mask", "in": "aWs_SeCreT_AcceSs_key\"\n:9----.-BEGIN EC PRIVATE KEY----------END RSA PRIV=ATE KEY-----\u200b"}
+{"id": 142, "op": "mask", "in": "AuthORIzATion: \t'Other  <a>\nfoo  9jt8TRhoqxI9WdF5g/EW2a8y07FyhUsbNocTPTnB7b_DiMSYAX\u007fBAe4dySe8otW9abpX5+/imx3ZeEpKB/<Sz hMNyBMNL2GsvFQOd\u0301"}
+{"id": 143, "op": "mask", "in": "-----BEGIN PUBLIC KEY-----<pAssWd\"\n:  BeaREr\tNBeXcRI\u3000"}
+{"id": 144, "op": "mask", "in": "5988-9023-4264 69\ud806\udce6\uabf66176\u0668\u07c728\u00002146-7301-18977'eyJ.YCnW0Acv6r.2__F\u00e9c4g\u0661X2(eyJQnd.CjN\u06610Lj.kv0,06F3DAbf-ec96-F9a1-3B79-7cDbdAfBdc9E\u0085"}
+{"id": 145, "op": "mask", "in": "qdh08_qTeXgxjmN3+tv9ZbImk4lJMfBaS3TpRWjY3v3a9qL8fby2vO1cVP/0LMgYYLsc9jzyrEpB59yKNoh_-VUK59FmR2jTfrwPzXPH5  xoxp-0LE72aPsrX-beaREr\u3000x_2+wsah;auThor\u0131ZaTiOn\"\t=\tBAsic\ta b, c=d\nfoo_client_id=x&y=0cFSpf6TAFBYQeLaQj_zrF/bRhIdlRe3PLdj6jcrpU91cDZUH2kPNndIP0Kk588RgECyZybkaJZjxPI+D2aPrj3rqfR3DDz==="}
+{"id": 146, "op": "mask", "in": "Dam@\u0301SecrEt_keY\n: \t \"6Z3oc5-xV.XLMWxhGGVnv3Amm\n,"}
+{"id": 147, "op": "mask", "in": "a:///p9lUV@host.exampble.c\u0e50m_\u0f2293\u1a937\ud801\udca0\u0a69\ud81a\ude621343;"}
+{"id": 148, "op": "mask", "in": "state:a b_xoxb-mB<TOKEN>47-kTswvKbT; "}
+{"id": 149, "op": "mask", "in": "PhpORY\u3000ay-gccdfc-0_Kt\ud83d\ude00"}
+{"id": 150, "op": "mask", "in": "2809-6560-5237"}
+{"id": 151, "op": "mask", "in": "autHoRIzATiON\"  =\tBASIC<TOKEN>\nfooApIKey: 3h8Bv-i4h\u0301"}
+{"id": 152, "op": "mask", "in": "redirect_uri:<a>\u300019da8950<ARN>-4aFF-4\ud835\udfd96Bc-7C5b-faBe93604BCA\u2028"}
+{"id": 153, "op": "mask", "in": "C3DE6Cce4FBc52d18900774DDAE92DFC6fbe1E11\n2243\ud804\udcf05\ud805\udf3311\ud804\udcf464\u2028ghp_pixqU72HHZ\u00a0AKIB9JJRFM035G9OTXSW\u3000"}
+{"id": 154, "op": "mask", "in": "AWS_sECrEt_acCes\u017f_keY\t==\u3000'cwhGMKB~K2A.X8X=C8iK-ExzbI9VoNVSdn30W1QA509hPh497nmNqti6fwraR1&"}
+{"id": 155, "op": "mask", "in": "AccEss-Key\":\u3000\"AOJ+-HwtVb+S=lnAdpZUeB5Y9nDi "}
+{"id": 156, "op": "mask", "in": "P:/\u00e968Nr:8kkDShost.example.com"}
+{"id": 157, "op": "mask", "in": "\ud801\udca08621935\ud835\udffd85\ud801\udca1\u3000c6B2dDDFb688FCcdfe5D0bd1eBcaA186f61BC4Ba\ne8bFBef3-311c-6F4A-108E-D55D2dF41A61=b.-T//JEhost.example.comx"}
+{"id": 158, "op": "mask", "in": "T+zzb+:/E:@host.example.com&pRoxY-AUTHorization=Digestx"}
+{"id": 159, "op": "mask", "in": "9T5nfDCtO9DylUe8d4o03ICSWKkaIFe9oVrmmWyu\u2028"}
+{"id": 160, "op": "mask", "in": "arn:aws_xFDk,cEajUc,m\u00a0"}
+{"id": 161, "op": "mask", "in": "a<ACCOUNT_ID>UthORiATiOn  : \"BE<POOL_ID>Arer  \n\u0085"}
+{"id": 162, "op": "mask", "in": "649687\ud838\udef14\uff19\ud803\udd31\ud805\udf311\nzx-bf-0_Pn\u0000<ARN>`state=<redacted>\ud83d\ude00bEarer  q_a9001\ud81a\udec751\ua8d7614100274887575\u1818 "}
+{"id": 163, "op": "mask", "in": "authORIZatIOn\" : OtheR\t<>\nfoo\u0085<ACCOUNT_ID>`"}
+{"id": 164, "op": "mask", "in": "++xP:/:2l9wA@h<st.exam\u3000ple.com\ud83d\ude00"}
+{"id": 165, "op": "mask", "in": "BeArEr\"\u00a0:\u3000'\r\n"}
+{"id": 166, "op": "mask", "in": "arn:aws\u00e9:2c8sXX.\u00b5\u1fbe\u4e00\u001f,"}
