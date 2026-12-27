@@ -8,7 +8,7 @@ Proposed (2026-12-27), design stage. Amends ADR 0042 D2 (the Rust trigger) by na
 
 The owner has not accepted this record. The owner decides acceptance.
 
-The plan is [the plan](../plans/2026-12-27-rust-core-differential-oracle.md), an Opus plan of 2026-12-27. Marks: (V) verified from a file on 2026-12-27; (U) unverified.
+Plan: [docs/plans/2026-12-27-rust-core-differential-oracle.md](../plans/2026-12-27-rust-core-differential-oracle.md) (an Opus plan of 2026-12-27). Marks: (V) verified from a file on 2026-12-27; (U) unverified.
 
 ## Context
 
@@ -53,6 +53,8 @@ Stage 1 covers:
 - `masking.mask`, both steps and `MASK_PASSES`;
 - the ledger rules `to_micro`, `_format`, `_parse_money`, `_parse_row`, `_parse` and `_row_line`.
 
+For `to_micro`, the Rust input is the float's `repr` string, not the float. Python's `to_micro` takes `Decimal(repr(float))`, so the input string defines the float differential test.
+
 Stage 2 needs an amendment to this record. It covers the seal (a hand-written SHA-256), `_check_caps` and `_heal_torn_tail`, run against a temporary directory.
 
 Stage 3 covers the gate and `ledger_reset`.
@@ -65,7 +67,7 @@ Rust is a test oracle only. Shipped code never imports, spawns or packages it.
 
 Moving Rust to a shipped role needs a new ADR. The criteria to start that ADR are:
 
-- (a) zero open differences over 1,000,000 fuzz cases, in each of 3 consecutive CI weeks;
+- (a) zero open differences over 1,000,000 fuzz cases across 3 consecutive weekly CI runs;
 - (b) a committed benchmark that shows a hotspot (the ADR 0042 trigger);
 - (c) an owner decision.
 
@@ -84,6 +86,8 @@ A reply has one of two forms:
 - `{"id":N,"ok":<value>}`;
 - `{"id":N,"refused":"<code>"}`.
 
+For `to_micro`, `in` is the float's `repr` string (D1), so the float differential test is defined on strings.
+
 The corpus lives in `rust/cerberus-core/corpus/*.jsonl`. It holds fixed cases, with each past hunt bug as a named seed, and a list of generator seeds.
 
 ### D4. Layout and dependencies
@@ -97,6 +101,10 @@ The corpus lives in `rust/cerberus-core/corpus/*.jsonl`. It holds fixed cases, w
 - A grep check fails if `src/` uses `std::fs`, `std::net`, `std::env`, `std::process` or `unsafe`.
 
 While the crate count is zero, `check_rust_deps.py` stands in for `cargo-deny`, `cargo-audit` and Dependabot `cargo`. The first crate restores those tools and gets its own ADR 0044 review.
+
+This is a reasoned variation from the list in ADR 0042 D2: while the crate count is zero, a Cargo.lock check stands in for cargo-deny or cargo-audit and for Dependabot cargo; the first crate restores them.
+
+The controls for this layout are in D10.
 
 ### D5. CI
 
@@ -114,7 +122,13 @@ The job runs these steps in order:
 
 After the toolchain install, the job runs offline, with `CARGO_NET_OFFLINE=true` set for the build steps.
 
-In `verify.sh` the job is a `skip_ci` step, used when `cargo` is missing. It therefore fails on the laptop unless `VERIFY_ALLOW_SKIP=1` is set (plan F8). The harness test is wired for `tools/ops/check_test_wiring.py`.
+The job fails closed. If rustup is missing and the pinned toolchain cannot be installed, the job fails; it does not skip.
+
+If the build PR needs the rustup install script, that is an accepted and documented exception to the ADR 0044 "no install scripts" rule, for CI only. It uses a pinned checksum from the same host. This is not independent verification: the checksum and the script come from one host. The exception is decided in the 20.11b PR, with a Sonnet security review.
+
+In `verify.sh` the job is a `skip_ci` step, used when `cargo` is missing. It therefore fails on the laptop unless `VERIFY_ALLOW_SKIP=1` is set (plan F8).
+
+`agents/tests/test_diff_core_rs.py` needs the cargo binary. It is excluded from the generic agents pytest run and from `make core-test`. It runs only in the `rust-oracle` job, and in the cargo step of `verify.sh`. Slice 20.11b must teach `tools/ops/check_test_wiring.py` about it, either with a cargo marker or with an explicit exception that gives a reason, because a skip is not a pass.
 
 ### D6. Equality
 
@@ -143,6 +157,10 @@ On any difference, the shipped behaviour is Python's until the fix PR lands. The
 
 Stage 1 is planned at 21 h (estimate, U). The slices are in the plan, section 7, and each slice stops at 150 percent of its hours (ADR 0039 D9).
 
+Decision: stage 1 is done at 1,000,000 cases over the fixed seeds plus the random runs, with zero open differences. Stage 2 then needs a short amendment to this record.
+
+Step 20.11 is added to `Phases.md` and to the README on acceptance of this record. Slice 20.11a is this PR. Phase 20 has no free slot (plan F11).
+
 ### D9. Not decided here
 
 - Rattle adoption.
@@ -151,6 +169,17 @@ Stage 1 is planned at 21 h (estimate, U). The slices are in the plan, section 7,
 - The server and the clients.
 
 Rattle trigger (any one of these): a package registry, a stable release, a security audit, or a named component that needs its proofs. A trigger is recorded in `docs/adr-status.md`. The shipping-Rust trigger is D2 (a) to (c).
+
+### D10. Controls
+
+These controls come from section 8 of the plan. Sonnet checks them in each build PR.
+
+- Tampering, "two implementations disagree": D7 (Python wins). A check fails if any file under `agents/` or `console/`, outside `agents/tests/`, names `cerberus-core-rs`.
+- Supply chain, toolchain: an exact pin, rustup checksums, zero crates (D4), and no third-party action (D5).
+- Information disclosure, the oracle reads real data: the harness runs with `HOME` set to a tmp directory. It takes inputs only from the corpus and never reads `~/.cerberus`. The grep check in D4 blocks `std::fs` and `std::env` in `src/`.
+- Build reproducibility: `--locked` and the pinned toolchain. This record does not claim a bit-for-bit build.
+
+The threat-model rows land in slice 20.11e, in the PR that creates their files. `make threat-model-check` fails on a missing path (plan F13).
 
 ## Consequences
 
@@ -206,8 +235,9 @@ Status: **Proposed** (2026-12-27), design stage. Nothing is built. The owner has
 | Owner answers 1 to 4 | "Owner answers" in this record, from plan section 10 | done 2026-12-27 |
 | 0042 D2 amendment line | `docs/adr/0042-console-desktop-and-rust.md`, Status (one line) | done 2026-12-27 (this PR) |
 | Sonnet review of this record | review of the written record | pending |
+| Phases.md and README entry for step 20.11 (added when the owner accepts the record) | `Phases.md`; README | pending |
 | Owner says "I accept" | owner word | pending, owner |
-| Slice 20.11b, skeleton: CI run URL, case count, open differences = 0, finding PRs | CI run of the `rust-oracle` job; harness output | pending |
+| Slice 20.11b, skeleton: CI run URL, case count, open differences = 0, finding PRs; `check_test_wiring.py` knows the harness (cargo marker or explicit exception with a reason) | CI run of the `rust-oracle` job; harness output; the wiring check | pending |
 | Slice 20.11c, masking: CI run URL, case count, open differences = 0, finding PRs | CI run; harness output | pending |
 | Slice 20.11d, money and rows: CI run URL, case count, open differences = 0, finding PRs | CI run; harness output | pending |
 | Slice 20.11e, hostile generators and threat-model rows: CI run URL, case count, open differences = 0, finding PRs | CI run; `make threat-model-check` | pending |
