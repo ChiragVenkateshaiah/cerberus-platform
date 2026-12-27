@@ -285,6 +285,7 @@ never fail the check. Only PRs named in Phases.md appear here.
 | 20.8 Console L1: hero "Replay a real outage", incident library, one-mode player (12 h) |  | - | - | - | - |
 | 20.9 Console L2: side by side, after the L1 exit (8 h) |  | - | - | - | - |
 | 20.10 Well-Architected pass + ADR (3 h) |  | - | - | - | - |
+| 20.11 Rust differential oracle for the money core (21 h; ADR 0049, Accepted 2026-12-27; std only, never shipped; does not gate any console… |  | [0042](adr/0042-console-desktop-and-rust.md) Cerberus Console desktop and Rust: later, and only on a trigger<br>[0049](adr/0049-rust-differential-oracle-for-the-money-core.md) Rust differential oracle for the money core: std only, never shipped, stage 1 | - | #516 (pending) | - |
 
 ## Phase 21 — Cerberus Console local app
 
@@ -365,3 +366,4 @@ never fail the check. Only PRs named in Phases.md appear here.
 | [0046](adr/0046-console-house-rules-file.md) Console: an owner house rules file, guidance only, bound by hash | Accepted | 2026-12-26 | [2026-12-26-console-house-rules.md](plans/2026-12-26-console-house-rules.md) |
 | [0047](adr/0047-console-long-drafts-editor-deferred.md) Console: long drafts in the terminal client (external editor deferred; /draft and the multi-line composer) | Accepted | 2026-12-26 | [2026-12-26-console-external-editor.md](plans/2026-12-26-console-external-editor.md) |
 | [0048](adr/0048-console-eval-window-caps.md) Console: eval-window spend caps for the first live eval | Accepted | 2026-12-26 | [2026-12-26-console-eval-window-caps.md](plans/2026-12-26-console-eval-window-caps.md) |
+| [0049](adr/0049-rust-differential-oracle-for-the-money-core.md) Rust differential oracle for the money core: std only, never shipped, stage 1 | Accepted | 2026-12-27 | [2026-12-27-rust-core-differential-oracle.md](plans/2026-12-27-rust-core-differential-oracle.md) |
