@@ -94,6 +94,7 @@ Nothing yet.
 - README wording check: stale claims fixed, and the one local record (the owner decision marks) stated (#465).
 - Owner runbook for the first live call, updated for the eval caps, the ledger seal, the house rules, `/draft` and the lazy credential chain (#496, #498). These are docs only.
 - Demo video pipeline: one scenes file drives the narration, subtitles and actions. No video, audio or voice model is in the repo (#499).
+- Console architecture page and GIF in `docs/architecture/`, with the Opus review findings applied (#518).
 
 **Fake model only (this release)**
 
@@ -103,7 +104,8 @@ Nothing yet.
 
 - Optional house rules file for the console. It is off by default and turned on with `--house-rules` (#492, #493).
 - The file is guidance only. It is bound by hash to the session, and it is used with the fake model only.
-- The read-only route `GET /api/inv/rules` returns the rules. The client core can call it (#504). No house rules view is built yet.
+- The read-only route `GET /api/inv/rules` returns the rules. The client core can call it (#504).
+- The `/rules` view in the terminal and the web client shows the rules, read-only (#511).
 
 **Long drafts: multi-line composer and `/draft` (ADR 0047, accepted 2026-12-26)**
 
@@ -151,12 +153,16 @@ Nothing yet.
 - One shared Terraform provider cache, and `make clean-worktree` (#456).
 - `make verify` runs one check at a time, shows step timing and does not skip silently (#383).
 - Console milestone tracker added, for Milestone 1 and Milestone 2 (#455).
+- CI runs two architecture-level jobs: `ops-tests` (#513) and `rust-oracle` (#517).
+- Owner intake kit (#509): scripts under `tools/ops/` that check the Bedrock facts, a dated money OK and the role PR edit before anything is written, and a one-page owner checklist. They hold no real value and call no AWS service.
+- Rust oracle slices 20.11b to 20.11e (#517, #520 to #523): skeleton, masking and money differentials, findings and run record. The local record shows 6.2 million requests (about half are the framing echo; 3.1 million without it) and 0 differences. Stage 1 is not done: finding F1 is open. The Rust code is a test oracle and is never shipped.
 
 **Decisions**
 
 - ADR 0040 to 0042 accepted: the console front end is SolidJS, terminal first (#328).
 - ADR 0043 (console feature scope and clean-room rule) proposed, then accepted on 2026-12-23 (#382, #442).
 - ADR 0044 proposed: our own agent loop now, a Bedrock-native framework (AWS model service) later (#391).
+- ADR 0049 accepted by the owner on 2026-12-27 (#516): a Rust differential test oracle for the money core. It is std only, has zero crates, and is never shipped. It does not gate any console feature.
 
 ### Fixed
 
@@ -166,6 +172,10 @@ Nothing yet.
 - Real-model path guards from the third hunt: the per-call money window, the eval lock, the bearer refusal and the hangs (#503).
 - Export and import round-trip fixes from the fourth hunt (#502).
 - Terminal client: stream events are batched per tick, and signal exit codes are fixed (#507).
+
+**Quality**
+
+- Test order and race fixes (#512, #519), a terminal fix for huge tool events (#514), and a launch-stub flake fix (#515).
 
 **Frontend**
 
