@@ -36,6 +36,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import threading
 import time
 import unicodedata
 from collections.abc import Callable, Iterator
@@ -131,17 +132,10 @@ def _require_cargo() -> None:
 @pytest.fixture(scope="session")
 def binary() -> Path:
     _require_cargo()
-    build = subprocess.run(
-        ["cargo", "build", "--locked", "--release", "--offline"],
-        cwd=CRATE,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if build.returncode != 0:
-        pytest.fail("cargo build failed:\n" + "\n".join(build.stderr.splitlines()[-15:]))
-    assert BINARY.is_file(), BINARY
-    return BINARY
+    try:
+        return build_binary()
+    except RuntimeError as exc:
+        pytest.fail(str(exc))
 
 
 @pytest.fixture(scope="session")
@@ -1997,3 +1991,991 @@ def test_money_fuzz_within_the_budget(
             f"rust money fuzz: {cases} cases, zero differences, seed {seed}, python raises {raises}"
         )
     assert cases > 0
+
+
+# ---- plain fuzz entry points and hostile mode (ADR 0049 D6, slice 20.11e) ---------------------
+#
+# The entry points below take a seed and a time budget and return a FuzzResult. They never call
+# pytest, so tools/ops/oracle_report.py can run them and count the cases. The tests that follow
+# use them with a short budget. Hostile mode runs the binary with a per-batch timeout of 10 s (a
+# hang is a Rust bug), checks the exit code (a panic is a Rust bug), and records the peak memory
+# of the child. The Python side must never raise except CallRefused: a raise is a Python bug.
+
+HOSTILE_SECONDS = 20.0
+HOSTILE_TIMEOUT = 10.0
+HOSTILE_RSS_KB = 512 * 1024  # a generous bound: the oracle holds a few MiB
+HOSTILE_CHUNK_LINES = 100
+HOSTILE_CHUNK_BYTES = 3 * 1024 * 1024
+BOM = b"\xef\xbb\xbf"
+
+
+class HostileError(AssertionError):
+    """The Rust binary hung or exited with a failure code: a Rust bug (ADR 0049 D6)."""
+
+
+@dataclasses.dataclass
+class FuzzResult:
+    cases: dict[str, int] = dataclasses.field(default_factory=dict)  # requests compared, by op
+    diffs: list[str] = dataclasses.field(default_factory=list)
+    raises: dict[str, int] = dataclasses.field(default_factory=dict)  # Python raises, by name
+    kinds: dict[str, int] = dataclasses.field(default_factory=dict)  # hostile cases, by kind
+    peak_rss_kb: int = 0
+
+    def count(self, op: str, how_many: int = 1) -> None:
+        self.cases[op] = self.cases.get(op, 0) + how_many
+
+    def merge(self, other: FuzzResult) -> None:
+        for name, how_many in other.cases.items():
+            self.count(name, how_many)
+        for name, how_many in other.raises.items():
+            self.raises[name] = self.raises.get(name, 0) + how_many
+        for name, how_many in other.kinds.items():
+            self.kinds[name] = self.kinds.get(name, 0) + how_many
+        self.diffs += other.diffs
+        self.peak_rss_kb = max(self.peak_rss_kb, other.peak_rss_kb)
+
+    @property
+    def total(self) -> int:
+        return sum(self.cases.values())
+
+
+def build_binary() -> Path:
+    """Build the release binary offline and locked. Raises RuntimeError on a failure."""
+    if shutil.which("cargo") is None:
+        raise RuntimeError("cargo is not installed")
+    build = subprocess.run(
+        ["cargo", "build", "--locked", "--release", "--offline"],
+        cwd=CRATE,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if build.returncode != 0:
+        raise RuntimeError("cargo build failed:\n" + "\n".join(build.stderr.splitlines()[-15:]))
+    if not BINARY.is_file():
+        raise RuntimeError(f"the binary is missing: {BINARY}")
+    return BINARY
+
+
+_PEAK = {"rss_kb": 0}
+
+
+def run_hostile(
+    command: list[str], home: Path, raw_lines: list[bytes], timeout: float = HOSTILE_TIMEOUT
+) -> list[str]:
+    """Send raw request lines in one run, with a timeout and a clean environment.
+
+    Raises HostileError on a hang (the child is killed) or a non-zero exit. The peak memory of the
+    child is read with wait4 and kept in _PEAK.
+    """
+    assert all(b"\n" not in line for line in raw_lines), "a request line holds a newline"
+    data = b"".join(line + b"\n" for line in raw_lines)
+    proc = subprocess.Popen(  # noqa: S603 - the command is the binary under test
+        command,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env={"HOME": str(home)},
+    )
+    assert proc.stdin is not None and proc.stdout is not None and proc.stderr is not None
+    expired = threading.Event()
+
+    def expire() -> None:
+        expired.set()
+        with contextlib.suppress(OSError):
+            proc.kill()
+
+    timer = threading.Timer(timeout, expire)
+    timer.start()
+    stderr_chunks: list[bytes] = []
+
+    def feed() -> None:
+        with contextlib.suppress(OSError):
+            proc.stdin.write(data)  # type: ignore[union-attr]
+        with contextlib.suppress(OSError):
+            proc.stdin.close()  # type: ignore[union-attr]
+
+    def drain() -> None:
+        stderr_chunks.append(proc.stderr.read())  # type: ignore[union-attr]
+
+    workers = [threading.Thread(target=feed), threading.Thread(target=drain)]
+    for worker in workers:
+        worker.start()
+    out = proc.stdout.read()
+    for worker in workers:
+        worker.join()
+    _, status, usage = os.wait4(proc.pid, 0)
+    timer.cancel()
+    proc.returncode = os.waitstatus_to_exitcode(status)
+    proc.stdout.close()
+    proc.stderr.close()
+    _PEAK["rss_kb"] = max(_PEAK["rss_kb"], usage.ru_maxrss)
+    if expired.is_set():
+        raise HostileError(f"HANG: no exit in {timeout:.0f} s for {len(raw_lines)} line(s)")
+    if proc.returncode != 0:
+        tail = b"".join(stderr_chunks)[-200:]
+        raise HostileError(f"PANIC or failure: exit code {proc.returncode}, stderr {tail!r}")
+    assert out.isascii(), "the reply holds non-ASCII bytes"
+    replies = out.decode("ascii").split("\n")
+    assert replies.pop() == "", "every reply ends with a newline"
+    assert len(replies) == len(raw_lines), f"{len(replies)} replies for {len(raw_lines)} lines"
+    return replies
+
+
+def _brief_bytes(raw: bytes) -> str:
+    if len(raw) <= 300:
+        return repr(raw)
+    return f"len {len(raw)} {raw[:150]!r}...{raw[-100:]!r}"
+
+
+class HCase(NamedTuple):
+    kind: str  # the hostile generator that made it
+    op: str
+    raw: bytes  # one request line, without the newline
+    expected: str | None  # the Python model reply; None means "only check the reply is valid"
+    pyraise: str | None  # the name of a Python raise (a Python bug), or None
+
+
+def reference_reply_bytes(raw: bytes) -> str:
+    """The Python model reply for one raw line (ADR 0049 D3): a UTF-8 check comes first."""
+    if len(raw) > MAX_LINE:
+        return _envelope(None, "refused", "line_too_long")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return BAD
+    return reference_reply(text)
+
+
+def _echo_case(kind: str, op: str, raw: bytes, check: bool = True) -> HCase:
+    if not check:
+        return HCase(kind, op, raw, None, None)
+    try:
+        return HCase(kind, op, raw, reference_reply_bytes(raw), None)
+    except Exception as exc:  # a Python raise is a Python bug: record it, never hide it
+        return HCase(kind, op, raw, None, f"{op}:{type(exc).__name__}")
+
+
+def _money_case(kind: str, case: Case, rid: int) -> HCase:
+    raw = request_line(case, rid).encode("utf-8")
+    outcome = python_outcome(case)
+    if outcome[0] == "pybug":
+        return HCase(kind, case.op, raw, None, f"{case.op}:{outcome[1]}")
+    if len(raw) > MAX_LINE:
+        return HCase(kind, case.op, raw, TOO_LONG, None)
+    with _unlimited_ints():
+        return HCase(kind, case.op, raw, expected_reply(rid, outcome), None)
+
+
+_B36 = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+
+def _key4(number: int) -> str:
+    chars = []
+    for _ in range(4):
+        number, digit = divmod(number, 36)
+        chars.append(_B36[digit])
+    return "".join(chars)
+
+
+def _many_keys(rng: random.Random, count: int, value: str | None = None) -> str:
+    """The body of an object with `count` distinct four-character keys, without braces."""
+    numbers = rng.sample(range(36**4), count)
+    values = ["0", "1"]
+    return ",".join(
+        f'"{_key4(n)}":{value if value is not None else rng.choice(values)}' for n in numbers
+    )
+
+
+_ESC_PIECES = [
+    r"\ud800",
+    r"\udbff",
+    r"\udc00",
+    r"\udfff",
+    r"😀",
+    r"\ud83d",
+    r"\ude00\ud83d",
+    r"\ud83dA",
+    r"😀",
+    r"\ud800\ud800",
+    r"\udc00\udc00",
+    r"\u0000",
+    r"\u0001",
+    r"\u001f",
+    r"\u007f",
+    r"\u0080",
+    r"￿",
+    r"﻿",
+    r" ",
+    r"\"",
+    r"\\",
+    r"\/",
+    r"\b\f\n\r\t",
+    r"\x41",
+    r"\u12",
+    r"\uzzzz",
+    "\\",
+    "é",
+    "\U0001f600",
+    "a",
+    "AKIAIOSFODNN7EXAMPLE",
+    "Bearer abc.def",
+    "password=",
+]
+
+
+def _escape_text(rng: random.Random) -> str:
+    """The inside of a JSON string, built from escape pieces (valid and broken)."""
+    return "".join(rng.choice(_ESC_PIECES) for _ in range(rng.randint(1, 12)))
+
+
+def _line_text(rid: int, op: str, body: str) -> bytes:
+    return f'{{"id": {rid}, "op": "{op}", "in": {body}}}'.encode("utf-8", "surrogatepass")
+
+
+def _hostile_surrogate(rng: random.Random, rid: int) -> HCase:
+    text = _escape_text(rng)
+    pick = rng.randrange(6)
+    if pick == 0:
+        raw = _line_text(rid, "echo", f'"{text}"')
+    elif pick == 1:
+        raw = _line_text(rid, "echo", f'{{"{text}": 1}}')
+    elif pick == 2:
+        raw = _line_text(rid, rng.choice(list(MASK_OPS)), f'"{text}"')
+    elif pick == 3:
+        raw = _line_text(rid, "echo", f'["{text}", {{"{text}": "{_escape_text(rng)}"}}]')
+    elif pick == 4:
+        # an escaped key that equals another key after unescaping: a duplicate
+        raw = f'{{"id": {rid}, "\\u0069d": 2, "op": "echo", "in": 1}}'.encode()
+    else:
+        raw = _line_text(rid, "echo", f'{{"a{text}": 1, "a{text}": 2}}')
+    return _echo_case("surrogate", "echo", raw)
+
+
+def _hostile_nul(rng: random.Random, rid: int) -> HCase:
+    pick = rng.randrange(5)
+    if pick == 0:
+        raw = _line_text(rid, "echo", '"a\x00b"')  # a raw NUL in a string
+    elif pick == 1:
+        raw = _line_text(rid, rng.choice(list(MASK_OPS)), '"password=\x00abc \\u0000 token=x"')
+    elif pick == 2:
+        raw = f'{{"id": {rid},\x00 "op": "echo", "in": 1}}'.encode()
+    elif pick == 3:
+        raw = _line_text(rid, "echo", '{"k\\u0000": "\\u0000\\u0000"}')
+    else:
+        raw = (_line_text(rid, "echo", '"x"') + b"\x00") if rng.random() < 0.5 else b"\x00"
+    return _echo_case("nul", "echo", raw)
+
+
+def _hostile_text_chars(rng: random.Random, count: int) -> str:
+    pool = ["a", "é", "€", "\U0001f600", "\x00", "\r", "\x0b", "\x1f", " ", "﻿", " "]
+    return "".join(rng.choice(pool) for _ in range(count))
+
+
+def _hostile_big(rng: random.Random, rid: int) -> HCase:
+    count = rng.choice([70_000, 70_000, 66_000, 100_000, 140_000])
+    text = _hostile_text_chars(rng, count) if rng.random() < 0.5 else "x" * count
+    ensure_ascii = rng.random() < 0.7
+    op = rng.choice(["echo", "echo", *MASK_OPS])
+    raw = json.dumps({"id": rid, "op": op, "in": text}, ensure_ascii=ensure_ascii).encode("utf-8")
+    while len(raw) > MAX_LINE - 100:
+        text = text[: len(text) // 2]
+        raw = json.dumps({"id": rid, "op": op, "in": text}, ensure_ascii=ensure_ascii).encode()
+    return _echo_case("big_line", op, raw)
+
+
+def _nest(rng: random.Random, depth: int) -> str:
+    opens, closes = [], []
+    for _ in range(depth):
+        if rng.random() < 0.5:
+            opens.append("[")
+            closes.append("]")
+        else:
+            opens.append('{"a": ')
+            closes.append("}")
+    inner = rng.choice(["1", "", '"s"', "null"])
+    return "".join(opens) + inner + "".join(reversed(closes))
+
+
+_DEPTHS = [1, 2, 5, 10, 30, 62, 63, 64, 65, 66, 100, 200, 999, 1000, 1001, 5000, 100_000]
+
+
+def _hostile_deep(rng: random.Random, rid: int) -> HCase:
+    depth = rng.choice(_DEPTHS) if rng.random() < 0.8 else rng.randint(1, 120)
+    text = _nest(rng, depth)
+    if text.endswith(("]", "}")) and rng.random() < 0.08:
+        text = text[:-1]  # one closing bracket short
+    elif rng.random() < 0.04:
+        text += "]"
+    op = "echo" if rng.random() < 0.85 else rng.choice(list(MASK_OPS))
+    return _echo_case("deep", op, _line_text(rid, op, text))
+
+
+def _hostile_keys(rng: random.Random, rid: int) -> HCase:
+    count = rng.choice([1000, 5000, 100_000, 100_000])
+    body = _many_keys(rng, count)
+    if rng.random() < 0.15:
+        body += ',"0000":9,"0000":8'  # a duplicate key makes the line a bad request
+    elif rng.random() < 0.1:
+        body += f',"{_escape_text(rng)}":2'
+    raw = _line_text(rid, "echo", "{" + body + "}")
+    return _echo_case("keys", "echo", raw)
+
+
+_FILLS = ["a", "é", "€", "\U0001f600"]
+
+
+def _boundary_line(rid: int, op: str, target: int, fill: str, tail: bytes) -> bytes:
+    head = f'{{"id": {rid}, "op": "{op}", "in": "'.encode()
+    closing = b'"}' + tail
+    avail = target - len(head) - len(closing)
+    unit = fill.encode()
+    count = avail // len(unit)
+    body = unit * count + b"a" * (avail - count * len(unit))
+    raw = head + body + closing
+    assert len(raw) == target, (len(raw), target)
+    return raw
+
+
+def _hostile_boundary(rng: random.Random, rid: int) -> HCase:
+    target = MAX_LINE + rng.choice([-2, -1, 0, 0, 1, 1, 2])
+    op = rng.choice(["echo", "echo", "mask"])
+    raw = _boundary_line(rid, op, target, rng.choice(_FILLS), rng.choice([b"", b"", b"\r"]))
+    return _echo_case("boundary", op, raw)
+
+
+INVALID_UTF8 = [
+    b"\xff",
+    b"\xc0\x80",
+    b"\xc1\xbf",
+    b"\xed\xa0\x80",
+    b"\xed\xbf\xbf",
+    b"\xf4\x90\x80\x80",
+    b"\xf8\x88\x80\x80\x80",
+    b"\xe2\x82",
+    b"\x80",
+    b"\xef\xbb",
+    b"\xf0\x9f\x98",
+]
+
+
+def mutate_bytes(rng: random.Random, data: bytes, other: bytes | None = None) -> bytes:
+    """Flip a byte or a bit, splice two lines, insert bad UTF-8, add a BOM or a CR, or cut."""
+    for _ in range(rng.randint(1, 3)):
+        kind = rng.randrange(8)
+        pos = rng.randint(0, len(data))
+        if kind == 0 and data:
+            pos = min(pos, len(data) - 1)
+            data = (
+                data[:pos]
+                + bytes([rng.choice([b for b in range(256) if b != 10])])
+                + data[pos + 1 :]
+            )
+        elif kind == 1 and data:
+            pos = min(pos, len(data) - 1)
+            flipped = data[pos] ^ (1 << rng.randrange(8))
+            if flipped != 10:
+                data = data[:pos] + bytes([flipped]) + data[pos + 1 :]
+        elif kind == 2 and other is not None:
+            data = data[:pos] + other[rng.randint(0, len(other)) :]
+        elif kind == 3:
+            data = data[:pos] + rng.choice(INVALID_UTF8) + data[pos:]
+        elif kind == 4:
+            data = BOM + data
+        elif kind == 5:
+            data = data + b"\r" if rng.random() < 0.5 else data[:pos] + b"\r" + data[pos:]
+        elif kind == 6:
+            data = data[:pos]
+        elif data:
+            end = min(len(data), pos + rng.randint(1, 8))
+            data = data[:end] + data[pos:end] + data[end:]
+    return data.replace(b"\n", b" ")
+
+
+_BASE_LINES: list[bytes] = []
+
+
+def _base_lines() -> list[bytes]:
+    if not _BASE_LINES:
+        for path in (CORPUS, MASK_CORPUS):
+            _BASE_LINES.extend(
+                line.encode("utf-8")
+                for line in path.read_text(encoding="utf-8").split("\n")
+                if line.strip()
+            )
+    return _BASE_LINES
+
+
+def _hostile_mutated(rng: random.Random, rid: int) -> HCase:
+    base = _base_lines()
+    raw = mutate_bytes(rng, rng.choice(base), rng.choice(base))
+    return _echo_case("mutated", "mutated", raw)
+
+
+def _hostile_money_mutated_line(rng: random.Random, rid: int) -> HCase:
+    """A mutated money request line. There is no model for it: the reply must only be valid."""
+    named = corpus_cases()
+    _, case = rng.choice(named)
+    _, other = rng.choice(named)
+    raw = mutate_bytes(rng, request_line(case, rid).encode(), request_line(other, rid).encode())
+    return _echo_case("money_line_mutated", "mutated", raw, check=False)
+
+
+def _hostile_separator(rng: random.Random) -> str:
+    return rng.choice(
+        [
+            "\x00",
+            "\r",
+            "\r\n",
+            "\n",
+            "\x0b",
+            "\x0c",
+            "\x1c",
+            "\x1f",
+            "\x85",
+            " ",
+            " ",
+            " ",
+            " ",
+            "‮",
+            "​",
+            "‍",
+            "﻿",
+            "　",
+            "\U0001f600",
+            "́",
+            "�",
+            "\t",
+            " " * 40,
+            "\x00" * 5,
+            "\ud800",
+            "\udc00",
+        ]
+    )
+
+
+def _hostile_mask_text(rng: random.Random) -> str:
+    _unicode_pools()
+    parts: list[str] = []
+    for _ in range(rng.choice([1, 2, 3, 4, 6, 10])):
+        parts.append(rng.choice(SHAPES)(rng))
+        parts.append(_hostile_separator(rng))
+    text = "".join(parts)
+    if rng.random() < 0.3:
+        unit = text or "a"
+        text = unit * max(1, min(70_000 // max(1, len(unit)), rng.randint(2, 4000)))
+    if rng.random() < 0.3:
+        text = _mutate_text(rng, text)
+    return text
+
+
+def _hostile_mask(rng: random.Random, rid: int) -> list[HCase]:
+    text = _hostile_mask_text(rng)
+    out = []
+    for op_index, op in enumerate(MASK_OPS):
+        ensure_ascii = rng.random() < 0.7
+        raw = json.dumps(
+            {"id": rid * 3 + op_index, "op": op, "in": text}, ensure_ascii=ensure_ascii
+        )
+        data = raw.encode("utf-8", "surrogatepass")
+        while len(data) > MAX_LINE - 100:
+            text = text[: len(text) // 2]
+            raw = json.dumps({"id": rid * 3 + op_index, "op": op, "in": text}, ensure_ascii=True)
+            data = raw.encode("utf-8", "surrogatepass")
+        out.append(_echo_case("mask_hostile", op, data))
+    return out
+
+
+# -- hostile money cases
+
+_ROW_BASE = {
+    "kind": '"reserve"',
+    "cost_usd": '"0.001000"',
+    "date": '"2026-12-10"',
+    "session": '"s1"',
+    "turn": "1",
+    "model": '"m"',
+    "source_region": '"ca-central-1"',
+    "region_reason": '"ok"',
+}
+_HEADER_OK = _HEADER_TEXTS[0]
+
+
+def _row_raw(field: str | None = None, raw: str | None = None) -> str:
+    fields = dict(_ROW_BASE)
+    if field is not None and raw is not None:
+        fields[field] = raw
+    return "{" + ", ".join(f'"{key}": {value}' for key, value in fields.items()) + "}"
+
+
+def _hostile_value(rng: random.Random) -> str:
+    """The raw JSON text of one hostile value for a row field or a header key."""
+    pick = rng.randrange(8)
+    if pick == 0:
+        return f'"{_escape_text(rng)}"'
+    if pick == 1:
+        return rng.choice(['"\\u0000"', '"\x00"', '"a\\u0000b"', '"\\ud800"', '"\\udc00x"'])
+    if pick == 2:
+        return '"' + rng.choice(["a", "é", "\U0001f600"]) * rng.randint(60_000, 70_000) + '"'
+    if pick == 3:
+        return _nest(rng, rng.choice([10, 63, 64, 65, 66, 100, 900, 1100, 5000, 100_000]))
+    if pick == 4:
+        return "{" + _many_keys(rng, rng.choice([1000, 20_000, 40_000])) + "}"
+    if pick == 5:
+        return "[" + ",".join(["0"] * rng.randint(1000, 60_000)) + "]"
+    if pick == 6:
+        return rng.choice(["1e999", "-1e999", "12345678901234567890", "-0", "0.5e1", "1E2"])
+    return _any_value_text(rng)
+
+
+def _hostile_row_text(rng: random.Random) -> str:
+    field = rng.choice(list(_ROW_BASE))
+    text = _row_raw(field, _hostile_value(rng))
+    if rng.random() < 0.15:
+        text = text[:-1] + ', "extra": ' + _hostile_value(rng) + "}"
+    if rng.random() < 0.15:
+        text = text[:-1] + ', "model": "dup"}'  # a duplicate key
+    return text
+
+
+def _hostile_parse_row(rng: random.Random, rid: int) -> HCase:
+    return _money_case("row_hostile", Case("parse_row", _hostile_row_text(rng)), rid)
+
+
+def _hostile_ledger(rng: random.Random) -> bytes:
+    pick = rng.randrange(8)
+    header = _HEADER_OK
+    if pick == 0:
+        header = (
+            '{"ledger_header": "cerberus-ai-spend", "schema": 3, "x": ' + _hostile_value(rng) + "}"
+        )
+    rows = [
+        _hostile_row_text(rng) if rng.random() < 0.5 else _row_raw()
+        for _ in range(rng.randint(0, 3))
+    ]
+    eol = rng.choice(["\n", "\n", "\r\n", "\r", "\n\n"])
+    data = (eol.join([header, *rows]) + rng.choice(["\n", "\n", "\r\n", ""])).encode(
+        "utf-8", "surrogatepass"
+    )
+    if pick == 1:
+        data = BOM + data
+    elif pick == 2:
+        pos = rng.randrange(len(data) + 1)
+        data = data[:pos] + rng.choice(INVALID_UTF8) + data[pos:]
+    elif pick == 3:
+        pos = rng.randrange(len(data) + 1)
+        data = data[:pos] + b"\x00" + data[pos:]
+    elif pick == 4:
+        data = mutate_bytes(rng, data, ledger_bytes(rng))
+    return data
+
+
+def _hostile_parse(rng: random.Random, rid: int) -> HCase:
+    data = _hostile_ledger(rng)
+    return _money_case("ledger_hostile", Case("parse", data), rid)
+
+
+def _hostile_corpus_mutated(rng: random.Random, rid: int) -> HCase:
+    ledgers = [case for _, case in corpus_cases() if case.op == "parse"]
+    rows = [case for _, case in corpus_cases() if case.op == "parse_row"]
+    if rng.random() < 0.6:
+        base, other = rng.choice(ledgers), rng.choice(ledgers)
+        return _money_case(
+            "corpus_mutated", Case("parse", mutate_bytes(rng, base.arg, other.arg)), rid
+        )
+    base, other = rng.choice(rows), rng.choice(rows)
+    text = edit_text(rng, base.arg)
+    if rng.random() < 0.3:
+        cut = rng.randint(0, len(text))
+        text = text[:cut] + other.arg[rng.randint(0, len(other.arg)) :]
+    return _money_case("corpus_mutated", Case("parse_row", text), rid)
+
+
+def _hostile_row_line(rng: random.Random, rid: int) -> HCase:
+    def text() -> str:
+        pick = rng.randrange(5)
+        if pick == 0:
+            return "s" * rng.randint(60_000, 70_000)
+        if pick == 1:
+            return "é\U0001f600\x00 " * rng.randint(1, 5000)
+        if pick == 2:
+            return _escape_text(rng)
+        return rng.choice(_STR_POOL)
+
+    args = list(gen_row_line(rng).arg)
+    for index in (3, 5, 6, 7):
+        if rng.random() < 0.4:
+            args[index] = text()
+    if rng.random() < 0.2:
+        args[2] = text()
+    return _money_case("row_line_hostile", Case("row_line", tuple(args)), rid)
+
+
+def _hostile_float_text(rng: random.Random, rid: int) -> HCase:
+    count = rng.choice([1000, 5000, 70_000])
+    digits = rng.choice(["0", "9", "1", "5"]) * count
+    text = rng.choice(
+        [
+            "0." + digits,
+            "0." + "0" * count + "5",
+            "1" + "0" * count,
+            "1e" + digits,
+            "1e-" + digits,
+            "1" + digits + ".5",
+            "-0." + "0" * count + "1e" + str(rng.randint(0, 300)),
+        ]
+    )
+    return _money_case("float_hostile", Case("parse_money", ("f", text)), rid)
+
+
+def _exact_money_lines(rid_seed: int) -> list[tuple[str, Case, int]]:
+    """parse_row and parse requests of exactly MAX_LINE - 1, MAX_LINE and MAX_LINE + 1 bytes."""
+    out: list[tuple[str, Case, int]] = []
+    for target in (MAX_LINE - 1, MAX_LINE, MAX_LINE + 1):
+        rid = rid_seed
+        base = Case("parse_row", _row_raw("model", '""'))
+        pad = target - len(request_line(base, rid))
+        text = _row_raw("model", '"' + "a" * pad + '"')
+        assert len(request_line(Case("parse_row", text), rid)) == target
+        out.append((f"parse_row {target}", Case("parse_row", text), rid))
+        for digits_rid in (0, 10, 100, 1000, 10_000, 100_000):
+            overhead = len(request_line(Case("parse", b""), digits_rid))
+            if (target - overhead) % 4:
+                continue
+            raw_size = 3 * ((target - overhead) // 4)
+            skeleton = (_HEADER_OK + "\n" + _row_raw("model", '""') + "\n").encode()
+            need = raw_size - len(skeleton)
+            if need < 0:
+                continue
+            data = (_HEADER_OK + "\n" + _row_raw("model", '"' + "a" * need + '"') + "\n").encode()
+            case = Case("parse", data)
+            if len(request_line(case, digits_rid)) == target:
+                out.append((f"parse {target}", case, digits_rid))
+                break
+    return out
+
+
+_EXACT: list[tuple[str, Case, int]] = []
+
+
+def _hostile_money_boundary(rng: random.Random, rid: int) -> HCase:
+    if not _EXACT:
+        _EXACT.extend(_exact_money_lines(0))
+    _, case, found_rid = rng.choice(_EXACT)
+    return _money_case("money_boundary", case, found_rid)
+
+
+_PROTOCOL_KINDS: list[tuple[int, Callable[[random.Random, int], HCase]]] = [
+    (14, _hostile_surrogate),
+    (6, _hostile_nul),
+    (5, _hostile_big),
+    (10, _hostile_deep),
+    (1, _hostile_keys),
+    (3, _hostile_boundary),
+    (24, _hostile_mutated),
+]
+_MONEY_KINDS: list[tuple[int, Callable[[random.Random, int], HCase]]] = [
+    (14, _hostile_parse_row),
+    (14, _hostile_parse),
+    (12, _hostile_corpus_mutated),
+    (5, _hostile_row_line),
+    (4, _hostile_float_text),
+    (8, _hostile_money_mutated_line),
+    (1, _hostile_money_boundary),
+]
+
+
+def _pick(
+    rng: random.Random, table: list[tuple[int, Callable[[random.Random, int], HCase]]]
+) -> Callable[[random.Random, int], HCase]:
+    total = sum(weight for weight, _ in table)
+    roll = rng.randrange(total)
+    for weight, make in table:
+        if roll < weight:
+            return make
+        roll -= weight
+    raise AssertionError("unreachable")
+
+
+def hostile_round(rng: random.Random, first_id: int = 0) -> list[HCase]:
+    """One batch of hostile cases: protocol lines, masking texts and money cases."""
+    cases: list[HCase] = []
+    rid = first_id
+    for _ in range(30):
+        cases.append(_pick(rng, _PROTOCOL_KINDS)(rng, rid))
+        rid += 1
+    for _ in range(4):
+        cases += _hostile_mask(rng, rid)
+        rid += 1
+    for _ in range(30):
+        cases.append(_pick(rng, _MONEY_KINDS)(rng, rid))
+        rid += 1
+    return cases
+
+
+def _chunks(cases: list[HCase]) -> Iterator[list[HCase]]:
+    chunk: list[HCase] = []
+    size = 0
+    for case in cases:
+        if chunk and (
+            len(chunk) >= HOSTILE_CHUNK_LINES or size + len(case.raw) > HOSTILE_CHUNK_BYTES
+        ):
+            yield chunk
+            chunk, size = [], 0
+        chunk.append(case)
+        size += len(case.raw)
+    if chunk:
+        yield chunk
+
+
+def _valid_reply(reply: str) -> bool:
+    try:
+        value = json.loads(reply)
+    except ValueError:
+        return False
+    return isinstance(value, dict) and set(value) <= {"id", "ok", "refused"} and len(value) == 2
+
+
+def _find_culprit(binary: Path, home: Path, chunk: list[HCase]) -> str:
+    """After a hang or a panic, run each line alone and name the first line that fails."""
+    for case in chunk:
+        try:
+            run_hostile([str(binary)], home, [case.raw], timeout=HOSTILE_TIMEOUT)
+        except HostileError as exc:
+            return f"{exc}; kind {case.kind}, input {_brief_bytes(case.raw)}"
+    return "no single line fails alone"
+
+
+def hostile_diffs(
+    binary: Path, home: Path, cases: list[HCase], label: str, result: FuzzResult
+) -> None:
+    """Run the cases; add their counts, the differences and the Python raises to the result."""
+    for chunk in _chunks(cases):
+        try:
+            replies = run_hostile([str(binary)], home, [case.raw for case in chunk])
+        except HostileError as exc:
+            result.diffs.append(f"{label}: {exc}: {_find_culprit(binary, home, chunk)}")
+            continue
+        for case, reply in zip(chunk, replies, strict=True):
+            result.count(case.op)
+            result.kinds[case.kind] = result.kinds.get(case.kind, 0) + 1
+            if case.pyraise is not None:
+                result.raises[case.pyraise] = result.raises.get(case.pyraise, 0) + 1
+                result.diffs.append(
+                    f"{label}: PYTHON RAISED {case.pyraise} for {case.kind} "
+                    f"{_brief_bytes(case.raw)}"
+                )
+            elif case.expected is None:
+                if not _valid_reply(reply):
+                    result.diffs.append(
+                        f"{label}: invalid reply {_brief(reply)} for {case.kind} "
+                        f"{_brief_bytes(case.raw)}"
+                    )
+            elif reply != case.expected:
+                result.diffs.append(
+                    f"{label}: {case.kind} {_brief_bytes(case.raw)}: rust {_brief(reply)} "
+                    f"!= python {_brief(case.expected)}"
+                )
+    result.peak_rss_kb = max(result.peak_rss_kb, _PEAK["rss_kb"])
+
+
+def run_hostile_fuzz(binary: Path, home: Path, seed: int, seconds: float) -> FuzzResult:
+    rng = random.Random(seed)
+    result = FuzzResult()
+    started = time.monotonic()
+    rounds = 0
+    while time.monotonic() - started < seconds:
+        cases = hostile_round(rng, first_id=0)
+        hostile_diffs(binary, home, cases, f"hostile seed {seed}, round {rounds}", result)
+        rounds += 1
+        if len(result.diffs) > 20:
+            break
+    return result
+
+
+def run_echo_fuzz(binary: Path, home: Path, seed: int, seconds: float) -> FuzzResult:
+    rng = random.Random(seed)
+    base = corpus_lines()
+    result = FuzzResult()
+    started = time.monotonic()
+    while time.monotonic() - started < seconds:
+        lines = [mutate(rng.choice(base), rng) for _ in range(FUZZ_BATCH)]
+        replies = run_lines(binary, home, lines)
+        for line, reply in zip(lines, replies, strict=True):
+            result.count("echo")
+            expected = reference_reply(line)
+            if reply != expected:
+                result.diffs.append(
+                    f"echo fuzz seed {seed}: rust {reply!r} != python {expected!r} for {line!r}"
+                )
+    return result
+
+
+def run_mask_fuzz(binary: Path, home: Path, seed: int, seconds: float) -> FuzzResult:
+    rng = random.Random(seed)
+    result = FuzzResult()
+    started = time.monotonic()
+    while time.monotonic() - started < seconds:
+        texts = [make_case(rng) for _ in range(MASK_BATCH)]
+        result.diffs += _mask_diffs(binary, home, texts, f"mask fuzz seed {seed}")
+        for op in MASK_OPS:
+            result.count(op, len(texts))
+        if len(result.diffs) > 20:
+            break
+    return result
+
+
+def run_money_fuzz(binary: Path, home: Path, seed: int, seconds: float) -> FuzzResult:
+    rng = random.Random(seed)
+    result = FuzzResult()
+    started = time.monotonic()
+    while time.monotonic() - started < seconds:
+        batch = money_cases(rng, MONEY_BATCH)
+        diffs, found = money_diffs(binary, home, batch, f"money fuzz seed {seed}")
+        result.diffs += diffs
+        for name, how_many in found.items():
+            result.raises[name] = result.raises.get(name, 0) + how_many
+        for case in batch:
+            result.count(case.op)
+        if len(result.diffs) > 20:
+            break
+    return result
+
+
+FUZZ_RUNNERS: dict[str, Callable[[Path, Path, int, float], FuzzResult]] = {
+    "echo": run_echo_fuzz,
+    "mask": run_mask_fuzz,
+    "money": run_money_fuzz,
+    "hostile": run_hostile_fuzz,
+}
+
+
+# -- the hostile tests
+
+
+def _fail_hostile(result: FuzzResult) -> None:
+    detail = [f"{len(result.diffs)} difference(s); Python raises {result.raises}"]
+    pytest.fail("\n".join(detail + result.diffs[:6]))
+
+
+def test_the_hostile_runner_reports_a_hang_and_a_panic(rust_home: Path) -> None:
+    sleeper = [sys.executable, "-c", "import time; time.sleep(30)"]
+    started = time.monotonic()
+    with pytest.raises(HostileError, match="HANG"):
+        run_hostile(sleeper, rust_home, [b"x"], timeout=1.0)
+    assert time.monotonic() - started < 10
+    crasher = [sys.executable, "-c", "import sys; sys.stdin.read(); sys.exit(101)"]
+    with pytest.raises(HostileError, match="PANIC"):
+        run_hostile(crasher, rust_home, [b"x"], timeout=10.0)
+
+
+def test_the_hostile_runner_uses_a_clean_environment(rust_home: Path) -> None:
+    probe = [sys.executable, "-c", "import os,sys; sys.stdin.read(); print(sorted(os.environ))"]
+    out = run_hostile(probe, rust_home, [b"x"], timeout=10.0)
+    assert out[0].startswith("['HOME'")
+    assert "'USER'" not in out[0] and "'PATH'" not in out[0]
+
+
+def test_the_python_model_never_raises_on_a_hostile_round() -> None:
+    rng = random.Random(7)
+    for round_index in range(3):
+        for case in hostile_round(rng, first_id=round_index):
+            assert case.pyraise is None, f"the Python side raised {case.pyraise} ({case.kind})"
+
+
+def test_hostile_boundary_lines_match_the_python_model(binary: Path, rust_home: Path) -> None:
+    cases = []
+    for target, expect in (
+        (MAX_LINE - 1, "ok"),
+        (MAX_LINE, "ok"),
+        (MAX_LINE + 1, "line_too_long"),
+        (MAX_LINE + 2, "line_too_long"),
+    ):
+        for fill in _FILLS:
+            raw = _boundary_line(5, "echo", target, fill, b"")
+            cases.append(_echo_case("boundary", "echo", raw))
+            assert (b"line_too_long" in reference_reply_bytes(raw).encode()) == (expect != "ok")
+    for _label, case, rid in _exact_money_lines(9):
+        cases.append(_money_case("money_boundary", case, rid))
+    result = FuzzResult()
+    hostile_diffs(binary, rust_home, cases, "boundary", result)
+    assert not result.diffs, result.diffs[:5]
+    assert result.total == len(cases)
+
+
+def test_hostile_named_cases_match_the_python_model(binary: Path, rust_home: Path) -> None:
+    keys = "{" + _many_keys(random.Random(1), 100_000) + "}"
+    lines = [
+        _line_text(1, "echo", '"\\ud800"'),
+        _line_text(2, "echo", '"\\ud83d\\ude00"'),
+        _line_text(3, "echo", '"a\\u0000b"'),
+        _line_text(4, "echo", '"a\x00b"'),
+        _line_text(5, "echo", keys),
+        _line_text(6, "echo", "[" * 64 + "]" * 64),
+        _line_text(7, "echo", "[" * 65 + "]" * 65),
+        _line_text(8, "echo", "[" * 100_000 + "]" * 100_000),
+        BOM + _line_text(9, "echo", "1"),
+        _line_text(10, "echo", "1") + b"\r",
+        _line_text(11, "echo", "1") + b"\xff",
+        b'{"id": 12, "op": "echo", "in": "\xed\xa0\x80"}',
+        _line_text(13, "mask", '"password=\\u0000secret AKIAIOSFODNN7EXAMPLE"'),
+    ]
+    cases = [_echo_case("named", "echo", raw) for raw in lines]
+    result = FuzzResult()
+    hostile_diffs(binary, rust_home, cases, "named", result)
+    assert not result.diffs, result.diffs[:5]
+    replies = run_hostile([str(binary)], rust_home, lines)
+    assert replies[0] == BAD  # a lone surrogate escape is refused at the protocol
+    assert replies[1].startswith('{"id": 2, "ok": "\\ud83d\\ude00"')
+    assert replies[7] == BAD
+
+
+def test_hostile_fixed_seeds_match_the_python_model(binary: Path, rust_home: Path) -> None:
+    result = FuzzResult()
+    for seed in FIXED_SEEDS:
+        rng = random.Random(seed)
+        for round_index in range(2):
+            cases = hostile_round(rng)
+            hostile_diffs(
+                binary, rust_home, cases, f"hostile fixed seed {seed}.{round_index}", result
+            )
+    if result.diffs:
+        _fail_hostile(result)
+    assert result.total > 100
+    assert result.peak_rss_kb < HOSTILE_RSS_KB, f"peak memory {result.peak_rss_kb} KB"
+
+
+def test_hostile_fuzz_within_the_budget(
+    binary: Path, rust_home: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    seed = _fuzz_seed(capsys)
+    seconds = float(os.environ.get("CERBERUS_RUST_HOSTILE_SECONDS", HOSTILE_SECONDS))
+    with capsys.disabled():
+        print(
+            f"\nrust hostile fuzz: seed {seed} (set CERBERUS_RUST_SEED={seed} to repeat), "
+            f"budget {seconds:.0f} s"
+        )
+    result = run_hostile_fuzz(binary, rust_home, seed, seconds)
+    with capsys.disabled():
+        print(
+            f"rust hostile fuzz: {result.total} cases, {len(result.diffs)} differences, "
+            f"seed {seed}, peak memory {result.peak_rss_kb} KB, kinds {result.kinds}"
+        )
+    if result.diffs:
+        _fail_hostile(result)
+    assert result.total > 0
+    assert result.peak_rss_kb < HOSTILE_RSS_KB, f"peak memory {result.peak_rss_kb} KB"
+
+
+def test_the_oracle_report_runs_with_a_short_budget(binary: Path, rust_home: Path) -> None:
+    sys.path.insert(0, str(ROOT / "tools" / "ops"))
+    try:
+        import oracle_report
+    finally:
+        sys.path.pop(0)
+    report = oracle_report.build_report(seeds=[11], budget=8.0, binary=binary, home=rust_home)
+    assert report["differences"] == 0, report["difference_samples"]
+    assert report["cases_total"] > 0
+    assert set(report["cases_by_op"]) >= {"echo", "mask", "to_micro", "parse", "row_line"}
+    assert report["seeds"] == [11]
+    assert report["peak_rss_kb"] < HOSTILE_RSS_KB

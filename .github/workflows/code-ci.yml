@@ -605,6 +605,13 @@ jobs:
           PYTHONPATH: agents:console
         run: CERBERUS_RUST_ORACLE=1 CERBERUS_REQUIRE_RUST=1 python -m pytest -q agents/tests/test_diff_core_rs.py
 
+      # 20.11e (ADR 0049 D8): a bounded evidence run. It prints the JSON report in the job log, and
+      # the log URL is the evidence. It writes no file. Exit 1 on any difference or Python raise.
+      - name: rust oracle report (120 s budget)
+        env:
+          PYTHONPATH: agents:console
+        run: python tools/ops/oracle_report.py --budget 120 --seeds 1001,1002,1003
+
   dbt-validate:
     runs-on: ubuntu-latest
     defaults:
