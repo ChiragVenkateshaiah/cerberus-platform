@@ -1,0 +1,213 @@
+# 49. Rust differential oracle for the money core: std only, never shipped, stage 1
+
+Date: 2026-12-27
+
+## Status
+
+Proposed (2026-12-27), design stage. Amends ADR 0042 D2 (the Rust trigger) by name; amends nothing else. Nothing is built.
+
+The owner has not accepted this record. The owner decides acceptance.
+
+The plan is [the plan](../plans/2026-12-27-rust-core-differential-oracle.md), an Opus plan of 2026-12-27. Marks: (V) verified from a file on 2026-12-27; (U) unverified.
+
+## Context
+
+The owner asked for Rust on 2026-12-27. The owner's words, verbatim:
+
+> "Since we have double limit until Jan 4th 2027. Let's rewrite backend with rust wherever it is required for Cerberus Console. Or is it a good time to start writing in Rattle? So, we can say Rattle native console. As and when once Rattle would get concrete."
+
+The plan advised against a wholesale rewrite and against Rattle now. The owner answered "Start 1": a bounded differential port of part of `agents/cerberus_core`. Python stays the shipped code.
+
+The double agent limits end on 2027-01-04 (U, owner statement). The CI and upkeep costs stay after that date.
+
+Facts this record relies on (plan facts F2, F4, F5, F6, F8, F12 and F14):
+
+- (V) F2. ADR 0042 D2 (Accepted 2026-12-13) allows Rust "only for a measured hotspot". It rejected "A Rust module now, as practice". It also says that when Rust comes, the amendment must add `Cargo.lock`, `cargo-deny` or `cargo-audit`, Dependabot `cargo` and a pinned toolchain. An oracle is not a hotspot, so this record amends ADR 0042 D2 by name.
+- (V) F4. `masking.py` uses Python `re` on `str`. In Python, `\w`, `\d` and `\b` are Unicode-aware. Rust std has no regex engine. A port with zero crates needs hand-written matchers and Unicode classes that match Python. Python `\d` is category Nd. Rust `char::is_numeric` also covers Nl and No. Python `isalnum` and Rust `is_alphanumeric` also differ. The Unicode table versions of Python 3.12 and the Rust std may differ (U). This is the most likely source of differences.
+- (V) F5. The money rules are in `ledger.py`. `to_micro` rounds `Decimal(repr(float))` up. `_parse_money` uses Python `round()`, which rounds half to even. `_parse_row` and `_parse` use `json.loads` with a duplicate-key refusal and a constants refusal, and an unbounded Python `int` for `turn`. `_row_line` uses `json.dumps(sort_keys=True, allow_nan=False)`, which defaults to `ensure_ascii=True`. Rust std has no JSON. The parser and the output must be hand-written to match byte for byte.
+- (V) F6. The seal uses `hashlib.sha256`. Rust std has no SHA-256. The ledger and seal file I/O use locks and a torn-tail heal.
+- (V) F8. `orchestration/verify.sh` fails a run when it skips a step that CI runs, unless `VERIFY_ALLOW_SKIP=1` is set. The helper is `skip_ci`. A skipped cargo step therefore fails `make verify` on the owner's laptop.
+- (U) F12. No Rust toolchain is on the laptop (checked 2026-12-27). It is unverified that `ubuntu-latest` has rustup preinstalled, and which Rust stable version is current on 2026-12-27.
+- (U) F14. Rattle is an Anthropic research preview from 2026. It is a Rust-like, dependently typed language. It targets x86-64 Linux without glibc only. It uses a Bazel monorepo and has no package registry. It is not maintained or security audited. Its first compiler needs Cargo. Its proofs stop at a tested model of x86 and Linux. Sources, as titles and sites (the URLs were not checked on 2026-12-27, so no link is given):
+  - [linuxiac.com, "Anthropic Open Sources Rattle, a Rust-Like Systems Programming Language"](https://linuxiac.com/anthropic-open-sources-rattle-a-rust-like-systems-programming-language/) (read 2026-12-27);
+  - [hackernoon.com, "Rattle vs Rust: Anthropic's new programming language proves code correct down to the x86 bytes"](https://hackernoon.com/rattle-vs-rust-anthropics-new-programming-language-proves-code-correct-down-to-the-x86-bytes) (search result, 2026-12-27);
+  - [mezha.net, "Anthropic's Rattle language draws a skeptical response from programmers"](https://mezha.net/eng/news/mezha-a52993081b12c5598ce1f71f_anthropic-s_rattle_language/) (search result, 2026-12-27).
+
+An oracle is not a hotspot. A hotspot is a measured speed need in code that runs for users (ADR 0042 D2). A differential oracle runs only in tests and CI, and it finds wrong answers. It does not make anything faster. This record therefore adds a second Rust trigger, and that trigger is named in the amendment.
+
+Constraints:
+
+- Budget is $20 a month and $0 idle (ADR 0037). The oracle uses no AWS, and a CI minute costs $0 on a public repository (U, GitHub free tier for public repositories).
+- The `dev-compute` destroy contract and the CI apply of `dev-standing` are not touched. No Terraform.
+- ADR 0044 requires a supply-chain review before any new dependency. The toolchain counts as one.
+- ADR 0043 D2 requires a clean room. A port of our own Python is our code.
+- ADR 0039 D9 stops a slice at 150 percent of its hours for an owner decision.
+- ADR 0039 D8, as amended by ADR 0041 D6, is not touched. The oracle never calls a model.
+
+## Decision
+
+### D1. Scope
+
+Stage 1 covers:
+
+- `masking.mask`, both steps and `MASK_PASSES`;
+- the ledger rules `to_micro`, `_format`, `_parse_money`, `_parse_row`, `_parse` and `_row_line`.
+
+Stage 2 needs an amendment to this record. It covers the seal (a hand-written SHA-256), `_check_caps` and `_heal_torn_tail`, run against a temporary directory.
+
+Stage 3 covers the gate and `ledger_reset`.
+
+Out of scope: the server, the clients, the model path, freeze, the kill switch, Rattle, and any rewrite of Python.
+
+### D2. Role
+
+Rust is a test oracle only. Shipped code never imports, spawns or packages it.
+
+Moving Rust to a shipped role needs a new ADR. The criteria to start that ADR are:
+
+- (a) zero open differences over 1,000,000 fuzz cases, in each of 3 consecutive CI weeks;
+- (b) a committed benchmark that shows a hotspot (the ADR 0042 trigger);
+- (c) an owner decision.
+
+### D3. Interface
+
+`cerberus-core-rs` reads JSON-lines requests on stdin and writes JSON-lines replies on stdout. In stage 1 it takes no arguments except `--version`. It reads no environment variables and does no file I/O, network I/O or FFI.
+
+A request has this form:
+
+`{"id":N,"op":"mask"|"to_micro"|"format"|"parse_money"|"parse_row"|"parse"|"row_line","in":...}`
+
+Bytes travel as base64 or as a JSON string with `\u` escapes. The build PR picks one.
+
+A reply has one of two forms:
+
+- `{"id":N,"ok":<value>}`;
+- `{"id":N,"refused":"<code>"}`.
+
+The corpus lives in `rust/cerberus-core/corpus/*.jsonl`. It holds fixed cases, with each past hunt bug as a named seed, and a list of generator seeds.
+
+### D4. Layout and dependencies
+
+- The workspace is `rust/cerberus-core/`.
+- `rust-toolchain.toml` pins an exact stable version, with the clippy and rustfmt components.
+- `Cargo.lock` is committed.
+- The edition follows the pinned toolchain (U).
+- The crate count is zero.
+- `tools/ops/check_rust_deps.py` fails if `Cargo.lock` holds any package with a `source` line.
+- A grep check fails if `src/` uses `std::fs`, `std::net`, `std::env`, `std::process` or `unsafe`.
+
+While the crate count is zero, `check_rust_deps.py` stands in for `cargo-deny`, `cargo-audit` and Dependabot `cargo`. The first crate restores those tools and gets its own ADR 0044 review.
+
+### D5. CI
+
+A new job, `rust-oracle`, goes in `.github/workflows/code-ci.yml`. It has `permissions: contents: read`, and its checkout action is pinned by SHA. It uses no third-party Rust action.
+
+The job uses the preinstalled rustup. Rustup installs the pinned toolchain from `rust-toolchain.toml` and checks the downloads against the published SHA-256 hashes (U). If rustup is not preinstalled, the job installs it with the rustup script and a pinned checksum.
+
+The job runs these steps in order:
+
+1. `cargo fmt --check`;
+2. `cargo clippy --locked -- -D warnings`;
+3. `cargo test --locked`;
+4. `cargo build --locked --release`;
+5. the Python harness `agents/tests/test_diff_core_rs.py`. It runs all fixed seeds and random cases, with a 60 second budget and a logged seed.
+
+After the toolchain install, the job runs offline, with `CARGO_NET_OFFLINE=true` set for the build steps.
+
+In `verify.sh` the job is a `skip_ci` step, used when `cargo` is missing. It therefore fails on the laptop unless `VERIFY_ALLOW_SKIP=1` is set (plan F8). The harness test is wired for `tools/ops/check_test_wiring.py`.
+
+### D6. Equality
+
+These outputs must match byte for byte:
+
+- the masked text;
+- the micro-dollar integers;
+- the refusal code, or its absence;
+- the `_row_line` output.
+
+For `_parse` and `_parse_row`, the parsed row must match.
+
+By default, no difference is accepted. Each difference is classed as one of these:
+
+- a Python bug: fix Python, with a test, in the pattern of the hunt files;
+- a Rust bug: fix Rust;
+- a Unicode table difference: record it and pin the behaviour to Python, because Python is the shipped code.
+
+A Python input that raises an exception other than `CallRefused` counts as a Python bug.
+
+### D7. Python wins
+
+On any difference, the shipped behaviour is Python's until the fix PR lands. The harness never changes Python output to match Rust.
+
+### D8. Hours and stop rule
+
+Stage 1 is planned at 21 h (estimate, U). The slices are in the plan, section 7, and each slice stops at 150 percent of its hours (ADR 0039 D9).
+
+### D9. Not decided here
+
+- Rattle adoption.
+- Shipping Rust.
+- A rewrite of any other Python.
+- The server and the clients.
+
+Rattle trigger (any one of these): a package registry, a stable release, a security audit, or a named component that needs its proofs. A trigger is recorded in `docs/adr-status.md`. The shipping-Rust trigger is D2 (a) to (c).
+
+## Consequences
+
+Good:
+
+- An independent check of the money and masking rules.
+- Honest Rust evidence. The accurate label is "a std-only differential oracle", not "a Rust backend".
+
+Given up:
+
+- About 21 h (estimate, U).
+- A second toolchain in CI.
+- A local `make verify` that fails without cargo, until rustup is on the laptop.
+
+Risks:
+
+- The oracle copies Python bugs if it is ported line by line. Port from the docstrings and the tests first. Read the code only to settle a difference.
+- Hand-written Unicode classes drift from CPython.
+- The CI job is slow.
+
+## Exit
+
+Delete `rust/`, the `rust-oracle` CI job, the `verify` step and the harness test. Python is unchanged.
+
+## Well-Architected
+
+| Pillar | Question it asks | Answer |
+|---|---|---|
+| Security | Does a new toolchain widen the supply chain, and which side wins when two implementations disagree? | Zero crates, an exact toolchain pin, checksums, no third-party action; Python wins (D7) |
+| Cost Optimization | What does it cost to build and keep? | $0 idle; about 21 h of build (estimate, U) |
+| Reliability | Does shipped code depend on the oracle? | No. It is a test oracle only (D2) |
+| Operational Excellence | Can one person keep two toolchains? | Possible but costly; the Exit section removes it in one PR |
+| Performance Efficiency | Is there a measured need? | Nothing. No benchmark is planned for stage 1 |
+| Sustainability | Does anything run while idle? | No |
+
+## Owner answers
+
+Owner answers of 2026-12-27, recorded from section 10 of the plan:
+
+1. Amend ADR 0042 D2 by name, with a second trigger: a differential test oracle that is never shipped. **Accepted** (the recommended option).
+2. Local `make verify` without cargo (plan F8): install rustup on the laptop and keep the local verify strict. Until rustup is installed, use `VERIFY_ALLOW_SKIP=1` locally and let CI be the gate. **Recommended option chosen.**
+3. Zero crates and std only, which costs about 9 more hours than option C of the plan. **Recommended option chosen.**
+4. Stage 1 is done at 1,000,000 cases with zero open differences. Stage 2 then needs a short amendment to this record. **Recommended option chosen.**
+
+## Acceptance evidence
+
+Status: **Proposed** (2026-12-27), design stage. Nothing is built. The owner has not accepted this record.
+
+| Claim | Evidence | State on 2026-12-27 |
+|---|---|---|
+| Owner words, verbatim (Rust, Rattle, and "Start 1") | the owner's words in the plan, section 1, and in Context | done 2026-12-27 (quoted) |
+| Opus plan | [the plan](../plans/2026-12-27-rust-core-differential-oracle.md), 2026-12-27 | done 2026-12-27 |
+| Owner answers 1 to 4 | "Owner answers" in this record, from plan section 10 | done 2026-12-27 |
+| 0042 D2 amendment line | `docs/adr/0042-console-desktop-and-rust.md`, Status (one line) | done 2026-12-27 (this PR) |
+| Sonnet review of this record | review of the written record | pending |
+| Owner says "I accept" | owner word | pending, owner |
+| Slice 20.11b, skeleton: CI run URL, case count, open differences = 0, finding PRs | CI run of the `rust-oracle` job; harness output | pending |
+| Slice 20.11c, masking: CI run URL, case count, open differences = 0, finding PRs | CI run; harness output | pending |
+| Slice 20.11d, money and rows: CI run URL, case count, open differences = 0, finding PRs | CI run; harness output | pending |
+| Slice 20.11e, hostile generators and threat-model rows: CI run URL, case count, open differences = 0, finding PRs | CI run; `make threat-model-check` | pending |
