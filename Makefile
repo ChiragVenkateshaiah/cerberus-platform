@@ -231,6 +231,14 @@ triage-tools-test: ## OFFLINE, no AWS, no boto3: the 18.8 PR B tests (tool SQL a
 core-test: ## OFFLINE, no AWS, no boto3, no model: the 20.2a tests of agents/cerberus_core (kill switch, ledger, masking, validate, freeze, gate, closure, parity); also run inside make verify
 	PYTHONPATH=agents:console uv run --no-project --python 3.12 --with pytest==9.2.0 python -m pytest -q agents/tests/test_core_killswitch.py agents/tests/test_core_ledger.py agents/tests/test_core_ledger_reset.py agents/tests/test_core_masking.py agents/tests/test_core_validate.py agents/tests/test_core_freeze.py agents/tests/test_core_gate.py agents/tests/test_core_closure.py agents/tests/test_core_parity.py
 
+# 20.11b (ADR 0049 D5): the Rust differential oracle skeleton, the same commands as the verify.sh rust
+# step and CI job rust-oracle. Needs cargo with the pinned toolchain (rust/cerberus-core/rust-toolchain.toml).
+.PHONY: rust-oracle-test
+rust-oracle-test: ## OFFLINE, no AWS, no model: the ADR 0049 Rust oracle (fmt, clippy, tests, build, zero-crate check, the differential harness); needs cargo; the verify.sh rust step runs the same commands
+	cd rust/cerberus-core && cargo fmt --check && cargo clippy --locked -- -D warnings && cargo test --locked && cargo build --locked --release
+	python3 tools/ops/check_rust_deps.py
+	CERBERUS_RUST_ORACLE=1 CERBERUS_REQUIRE_RUST=1 PYTHONPATH=agents:console uv run --no-project --python 3.12 --with pytest==9.2.0 python -m pytest -q agents/tests/test_diff_core_rs.py
+
 .PHONY: console-ledger-reset
 console-ledger-reset: ## OWNER-RUN, OFFLINE, no AWS: reset a deleted or renamed spend ledger with MONTH=<YYYY-MM> REASON=<code> and FROM=<old file> and/or CARRY_USD=<USD>; the month total of FROM carries over and the old file is kept; MONTH must be the current month unless ALLOW_OTHER_MONTH=1; refuses when the ledger exists or there is no seal
 	@test -n "$$MONTH" -a -n "$$REASON" || { echo "console-ledger-reset: set MONTH=<YYYY-MM> REASON=<code> and FROM=<old file> or CARRY_USD=<USD> (or both)"; exit 1; }
@@ -390,7 +398,7 @@ inv-token: ## OFFLINE: print the investigator token of the last app-investigator
 app-server-test: ## OFFLINE: the Python server tests (headers, Host, Origin, ids, bind, hostile corpus, freeze closure) with the hash-pinned test deps
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app-test.txt
-	cd console && CERBERUS_REQUIRE_APP=1 ../$(APP_VENV)/bin/python -m pytest -q tests/test_app_server.py tests/test_app_live.py tests/test_app_closure.py tests/test_investigator.py tests/test_hostile_fixture.py tests/test_decisions.py tests/test_policy.py tests/test_openapi_release.py tests/test_model_gate.py tests/test_core_wiring.py tests/test_bedrock_adapter.py tests/test_live_path.py tests/test_eval_inv.py tests/test_house_rules_app.py tests/test_house_rules_route.py tests/test_hunt_adapter_errors.py tests/test_hunt_adapter_eval.py tests/test_hunt_adapter_files.py tests/test_hunt_adapter_gates.py tests/test_hunt_adapter_server.py
+	cd console && CERBERUS_REQUIRE_APP=1 ../$(APP_VENV)/bin/python -m pytest -q tests/test_app_server.py tests/test_app_live.py tests/test_app_closure.py tests/test_investigator.py tests/test_hostile_fixture.py tests/test_decisions.py tests/test_policy.py tests/test_openapi_release.py tests/test_model_gate.py tests/test_core_wiring.py tests/test_bedrock_adapter.py tests/test_live_path.py tests/test_eval_inv.py tests/test_house_rules_app.py tests/test_house_rules_route.py tests/test_hunt_adapter_errors.py tests/test_hunt_adapter_eval.py tests/test_hunt_adapter_files.py tests/test_hunt_adapter_gates.py tests/test_hunt_adapter_server.py tests/test_hunt_support.py tests/test_hunt_fuzz_routes.py tests/test_hunt_auth_matrix.py tests/test_hunt_planted.py tests/test_hunt_limits.py tests/test_hunt_concurrency.py tests/test_hunt_stateful.py tests/test_hunt_masking.py tests/test_hunt_perf.py
 
 # 21.11e prework (ADR 0039 D7): the offline eval and injection harness on the fake model, $0. It is not part of the server.
 eval-inv: ## OFFLINE, fake model, $0: run the 20 scripted sessions and the injection suite on FakeAdapter (console/eval_inv); refuses when the pass rules differ from rules.sha256

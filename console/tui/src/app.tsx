@@ -15,6 +15,7 @@ import { ComparePanel } from "./compare-panel";
 import { IMPORT_READING_TEXT, ImportPanel } from "./import-panel";
 import { FindingsPanel, type FindingsShown } from "./findings-panel";
 import { PolicyPanel, type PolicyShown } from "./policy-panel";
+import { RulesPanel, type RulesShown } from "./rules-panel";
 import { TabsBar, tabRow } from "./tabs-bar";
 import { LeaderHint } from "./leader-hint";
 import type { ConsoleSession, ConsoleStore } from "./session";
@@ -31,6 +32,7 @@ import {
   NO_RUN_TEXT,
   NO_SESSION_TEXT,
   POLICY_ARGUMENT_TEXT,
+  RULES_ARGUMENT_TEXT,
   THEME_RESTART_TEXT,
   UNKNOWN_TEXT,
   createCommands,
@@ -67,7 +69,7 @@ export const NO_SUCH_TAB_TEXT = "No tab has that number.";
 export const CLOSE_TAB_BODY = "The turn in this tab is running. Closing the tab cancels it.";
 
 /** The menus and dialogs. Only one is open at a time. */
-type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "status" | "aws" | "run" | "compare" | "import" | "tabs" | "closeTab" | "templates" | "findings" | "policy";
+type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "status" | "aws" | "run" | "compare" | "import" | "tabs" | "closeTab" | "templates" | "findings" | "policy" | "rules";
 
 export interface AppProps {
   session: ConsoleSession;
@@ -320,6 +322,21 @@ export function App(props: AppProps) {
     });
   }
 
+  // The house rules read (ADR 0046 D7). The panel opens at once, loading; only the newest open may fill it.
+  const [rules, setRules] = createSignal<RulesShown>({ state: "loading" });
+  let rulesRequest = 0;
+
+  /** Read the house rules of the shown session and show them. A 404 means the flag is off. A reply for a closed panel is dropped. */
+  function openRules(): void {
+    const id = ++rulesRequest;
+    setRules({ state: "loading" });
+    setPanel("rules");
+    void commands.loadRules(props.store.state.session.id).then((outcome) => {
+      if (id !== rulesRequest || panel() !== "rules") return;
+      setRules(outcome.ok ? { state: "ready", view: outcome.view } : { state: outcome.off ? "off" : "failed" });
+    });
+  }
+
   /** Show a new empty tab. A refused tab shows the notice of the limit in the shown tab. */
   function openTab(): void {
     const refused = tabs.open();
@@ -507,6 +524,11 @@ export function App(props: AppProps) {
         // The policy takes no argument: extra text is refused and nothing opens.
         if (argument !== "") commands.notice(POLICY_ARGUMENT_TEXT);
         else openPolicy();
+        return;
+      case "rules":
+        // The rules take no argument: extra text is refused and nothing opens.
+        if (argument !== "") commands.notice(RULES_ARGUMENT_TEXT);
+        else openRules();
         return;
       case "templates":
         setPanel("templates");
@@ -767,6 +789,9 @@ export function App(props: AppProps) {
           </Match>
           <Match when={panel() === "policy"}>
             <PolicyPanel shown={policy()} onClose={closePanel} />
+          </Match>
+          <Match when={panel() === "rules"}>
+            <RulesPanel shown={rules()} onClose={closePanel} />
           </Match>
           <Match when={panel() === "tabs"}>
             <List

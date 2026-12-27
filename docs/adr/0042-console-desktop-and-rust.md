@@ -18,6 +18,7 @@ This is that record, and it answers "not yet". It sits beside
 [2026-12-13-frontend-solid-tui.md](../plans/2026-12-13-frontend-solid-tui.md) (an Opus
 plan of 2026-12-13, with the owner's answers). Marks: (V) verified from a file or a
 public source on 2026-12-13; (U) unverified.
+Amended by ADR 0049 (Accepted, 2026-12-27): D2 only, a second Rust trigger (a differential test oracle that is never shipped).
 
 ## Context
 

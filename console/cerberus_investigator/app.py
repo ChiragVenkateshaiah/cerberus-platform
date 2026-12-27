@@ -64,6 +64,9 @@ _POLL_SECONDS = 0.02
 _TERMINAL = ("turn_done", "turn_failed")
 # A stored text shown in a history page is cut to this many characters (about 2 KiB).
 HISTORY_TEXT_CHARS = 2048
+# A stored count (a turn, a token count) is an int from 0 to this bound: JavaScript's largest exact
+# integer (Number.MAX_SAFE_INTEGER), so the web client reads every count it is sent.
+MAX_COUNT = 2**53 - 1
 _HISTORY_TYPES = ("user", "model_call", "assistant", "tool_result", "turn_done", "turn_failed")
 _ID = "([0-9a-f]{32})"
 AWS_NO_LIVE = "Live status is off. Start the app with --live to read it."
@@ -157,8 +160,27 @@ def _ints(scope, spec: dict[str, tuple[int, int, int]]) -> dict[str, int]:
 
 
 def _text(value) -> str:
-    """A stored text for a page: masked again, printable, cut to the page bound."""
-    return loop.bounded(value if isinstance(value, str) else "", HISTORY_TEXT_CHARS)[0]
+    """A stored text for a page: masked again, printable, cut to the page bound.
+
+    The text is cut to eight bounds before it is masked, so a long text costs little time.
+    """
+    text = value[: HISTORY_TEXT_CHARS * 8] if isinstance(value, str) else ""
+    return loop.bounded(text, HISTORY_TEXT_CHARS)[0]
+
+
+def _count_ok(value) -> bool:
+    """A stored count: an int from 0 to MAX_COUNT. A bool is not a count."""
+    return type(value) is int and 0 <= value <= MAX_COUNT
+
+
+def _stored_calls(value) -> list[dict]:
+    """The tool calls of a stored assistant record that are objects with an object of arguments.
+
+    A damaged call is dropped, so one bad record does not fail a history or a run view.
+    """
+    if type(value) is not list:
+        return []
+    return [c for c in value if isinstance(c, dict) and isinstance(c.get("arguments", {}), dict)]
 
 
 def _title_preview(records: list[dict]) -> tuple[str, str]:
@@ -179,9 +201,11 @@ def _title_preview(records: list[dict]) -> tuple[str, str]:
 def _shown(record: dict) -> bool:
     """Whether a stored record is a history item. Cheap, so a page renders only its own items."""
     kind = record.get("t")
+    if kind not in _HISTORY_TYPES or not _count_ok(record.get("turn")):
+        return False
     if kind == "model_call":  # one written before the token counts existed has none
-        return isinstance(record.get("input_tokens"), int)
-    return kind in _HISTORY_TYPES
+        return _count_ok(record.get("input_tokens")) and _count_ok(record.get("limit_tokens"))
+    return True
 
 
 def _item(record: dict) -> dict:
@@ -205,27 +229,27 @@ def _item(record: dict) -> dict:
     if kind == "assistant":
         calls = [
             {
-                "id": str(c.get("id", "")),
-                "name": str(c.get("name", "")),
+                "id": _text(c.get("id")),
+                "name": _text(c.get("name")),
                 "arguments": {
                     _text(str(k)): _text(str(v)) for k, v in c.get("arguments", {}).items()
                 },
             }
-            for c in record.get("tool_calls", [])
+            for c in _stored_calls(record.get("tool_calls"))
         ]
         return {"kind": kind, "turn": turn, "text": _text(record.get("text")), "tool_calls": calls}
     if kind == "tool_result":
         return {
             "kind": kind,
             "turn": turn,
-            "id": str(record.get("id", "")),
-            "name": str(record.get("name", "")),
+            "id": _text(record.get("id")),
+            "name": _text(record.get("name")),
             "ok": record.get("ok") is True,
             "text": _text(record.get("text")),
         }
     if kind == "turn_done":
         return {"kind": kind, "turn": turn}
-    return {"kind": kind, "turn": turn, "reason": str(record.get("reason", ""))}  # turn_failed
+    return {"kind": kind, "turn": turn, "reason": _text(record.get("reason"))}  # turn_failed
 
 
 def _run_name(value, cap: int = schema.RUN_NAME_CHARS) -> str:
@@ -249,8 +273,7 @@ def _run_steps(records: list[dict]) -> list[dict]:
             open_model = _run_step("model_call", turn, "", record["input_tokens"])
             steps.append(open_model)
         elif kind == "assistant" and open_model is not None:
-            calls = record.get("tool_calls", [])
-            calls = calls if type(calls) is list else []  # a damaged field is no calls
+            calls = _stored_calls(record.get("tool_calls"))  # a damaged call is no call
             open_model["status"] = "ok"
             open_model["stop_reason"] = "tool_use" if calls else "end_turn"
             open_model = None
@@ -753,7 +776,7 @@ class Investigator:
                     {
                         "session_id": sid,
                         "created": int(header["created"]),
-                        "model": header["model"],
+                        "model": _run_name(header["model"], schema.MODEL_CHARS),
                         "turns": loop.turns(records),
                         "busy": state is not None and state.busy,
                         "title": title,
@@ -773,7 +796,7 @@ class Investigator:
         body = {
             "ok": True,
             "session_id": session_id,
-            "model": header["model"],
+            "model": _run_name(header["model"], schema.MODEL_CHARS),
             "created": int(header["created"]),
             "busy": busy,
             "total": len(items),
@@ -907,6 +930,10 @@ class Investigator:
                 state, records = self._state(session_id)
                 record = loop.house_record(records)
                 if record is not None:
+                    sha = record.get("sha256")
+                    if not (isinstance(sha, str) and re.fullmatch(schema.RULES_HASH_PATTERN, sha)):
+                        # A damaged hash reads as absent, so the route shows a valid hash only.
+                        record = {"t": "house_rules", "sha256": house_rules.ABSENT}
                     session["sha256"] = record["sha256"]
                     label = _rules_label(record, state)
                     if label is not None:
@@ -1095,6 +1122,8 @@ def build(
     """
     if house_rules and scope != "cerberus":
         raise ValueError("house rules need the cerberus scope")
+    if decisions and scope != "cerberus":
+        raise ValueError("decision marks need the cerberus scope")
     state_dir = state_dir or Path.home() / ".cerberus"
     lock = hold_lock(state_dir)
     store = Store(state_dir)

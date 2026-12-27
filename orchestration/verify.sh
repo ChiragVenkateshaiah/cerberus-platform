@@ -42,14 +42,14 @@ check "console tests" bash -c 'cd console && uv run --no-project --python 3.12 \
   --with pytest==9.2.0 --with PyYAML==6.0.4 python -m pytest -q \
   --ignore=tests/test_app_server.py --ignore=tests/test_app_live.py --ignore=tests/test_app_closure.py \
   --ignore=tests/test_investigator.py --ignore=tests/test_hostile_fixture.py --ignore=tests/test_decisions.py --ignore=tests/test_policy.py --ignore=tests/test_openapi_release.py --ignore=tests/test_model_gate.py --ignore=tests/test_core_wiring.py --ignore=tests/test_bedrock_adapter.py --ignore=tests/test_live_path.py --ignore=tests/test_eval_inv.py --ignore=tests/test_hunt_adapter_errors.py --ignore=tests/test_hunt_adapter_eval.py --ignore=tests/test_hunt_adapter_files.py --ignore=tests/test_hunt_adapter_gates.py --ignore=tests/test_hunt_adapter_server.py \
-  --ignore=tests/test_house_rules_app.py --ignore=tests/test_house_rules_route.py'
+  --ignore=tests/test_house_rules_app.py --ignore=tests/test_house_rules_route.py --ignore=tests/test_hunt_support.py --ignore=tests/test_hunt_fuzz_routes.py --ignore=tests/test_hunt_auth_matrix.py --ignore=tests/test_hunt_planted.py --ignore=tests/test_hunt_limits.py --ignore=tests/test_hunt_concurrency.py --ignore=tests/test_hunt_stateful.py --ignore=tests/test_hunt_masking.py --ignore=tests/test_hunt_perf.py'
 # The app server tests (ADR 0037, 21.2): like `make app-server-test` (the same venv and hash-pinned install,
 # CERBERUS_REQUIRE_APP=1), and CI job console-app-tests, which runs the same files except test_investigator.py.
 # A skipped test fails the step.
 check_strict "app server tests" bash -c 'test -x .venv-app/bin/python || uv venv -q --python 3.12 .venv-app
   uv pip install -q --python .venv-app/bin/python --require-hashes -r console/requirements-app-test.txt
   cd console && CERBERUS_REQUIRE_APP=1 ../.venv-app/bin/python -m pytest -q tests/test_app_server.py \
-    tests/test_app_live.py tests/test_app_closure.py tests/test_investigator.py tests/test_hostile_fixture.py tests/test_decisions.py tests/test_policy.py tests/test_openapi_release.py tests/test_model_gate.py tests/test_core_wiring.py tests/test_bedrock_adapter.py tests/test_live_path.py tests/test_eval_inv.py tests/test_house_rules_app.py tests/test_house_rules_route.py tests/test_hunt_adapter_errors.py tests/test_hunt_adapter_eval.py tests/test_hunt_adapter_files.py tests/test_hunt_adapter_gates.py tests/test_hunt_adapter_server.py'
+    tests/test_app_live.py tests/test_app_closure.py tests/test_investigator.py tests/test_hostile_fixture.py tests/test_decisions.py tests/test_policy.py tests/test_openapi_release.py tests/test_model_gate.py tests/test_core_wiring.py tests/test_bedrock_adapter.py tests/test_live_path.py tests/test_eval_inv.py tests/test_house_rules_app.py tests/test_house_rules_route.py tests/test_hunt_adapter_errors.py tests/test_hunt_adapter_eval.py tests/test_hunt_adapter_files.py tests/test_hunt_adapter_gates.py tests/test_hunt_adapter_server.py tests/test_hunt_support.py tests/test_hunt_fuzz_routes.py tests/test_hunt_auth_matrix.py tests/test_hunt_planted.py tests/test_hunt_limits.py tests/test_hunt_concurrency.py tests/test_hunt_stateful.py tests/test_hunt_masking.py tests/test_hunt_perf.py'
 # 21.11e milestone 2 item 4 (ADR 0039 D6): the real Bedrock runtime package, tested in its own venv
 # with the hash-pinned boto3 (make console-bedrock-runtime-test). The default tests above skip it.
 # When the venv is absent the step is skipped with its reason, and CI job console-bedrock-runtime runs it.
@@ -184,9 +184,25 @@ check "version tests" uv run --no-project --python 3.12 \
   --with pytest==9.2.0 python -m pytest -q tools/version
 check "version check" make version-check
 
-# Work-in-progress branch tooling (tools/ops): the secret scan that guards a wip push. Offline.
+# Operator tooling (tools/ops): the wip push scan and the owner intake scripts. Offline, temp copies only.
 check "ops tests" uv run --no-project --python 3.12 \
   --with pytest==9.2.0 python -m pytest -q tools/ops
+
+# The demo video tooling's own tests (stdlib unittest scripts, no venv). Offline.
+check "demo tests" bash -c 'python3 demo/test_masking.py && python3 demo/test_scenes.py'
+# 20.11b (ADR 0049 D5): the Rust differential oracle skeleton. It needs cargo with the pinned
+# toolchain (rust/cerberus-core/rust-toolchain.toml). Without cargo the step is a skip_ci: it fails
+# the run unless VERIFY_ALLOW_SKIP=1 (plan F8). CI job rust-oracle runs the same commands.
+if command -v cargo >/dev/null 2>&1; then
+  check "rust oracle" bash -c 'cd rust/cerberus-core && cargo fmt --check &&
+    cargo clippy --locked -- -D warnings && cargo test --locked && cargo build --locked --release &&
+    cd ../.. && python3 tools/ops/check_rust_deps.py &&
+    CERBERUS_RUST_ORACLE=1 CERBERUS_REQUIRE_RUST=1 PYTHONPATH=agents:console uv run --no-project --python 3.12 \
+      --with pytest==9.2.0 python -m pytest -q agents/tests/test_diff_core_rs.py'
+else
+  skip_ci "rust oracle" "cargo not installed (CI job rust-oracle runs it)"
+fi
+check "test wiring" python3 tools/ops/check_test_wiring.py
 
 # E1 report drafts (18.10/18.11): every number needs a (src:) or a [[LIVE:]] mark.
 if [ -f orchestration/check_e1_drafts.py ]; then

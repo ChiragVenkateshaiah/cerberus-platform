@@ -31,6 +31,9 @@ __pycache__/
 venv/
 .pytest_cache/
 
+# Rust oracle (ADR 0049): build output only
+rust/cerberus-core/target/
+
 # dbt
 transform/dbt/target/
 transform/dbt/dbt_packages/

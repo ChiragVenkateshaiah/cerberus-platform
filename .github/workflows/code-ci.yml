@@ -15,6 +15,7 @@ on:
       - "lineage/**"
       - "console/**"
       - "agents/**"
+      - "rust/**"
       - "orchestration/test_launch_exercise.py"
       - "orchestration/test_triage_freeze_shell.py"
       - "orchestration/check_freeze_tag.sh"
@@ -49,6 +50,10 @@ on:
       - "launch/**"
       - "pyproject.toml"
       - "requirements-dev.txt"
+      - "tools/ops/**"
+      - "orchestration/**"
+      - "demo/**"
+      - "docs/guides/owner-p0.md"
       - "Makefile"
       - ".github/workflows/code-ci.yml"
 
@@ -319,7 +324,7 @@ jobs:
       - name: pytest app server
         env:
           CERBERUS_REQUIRE_APP: "1"
-        run: cd console && python -m pytest -q tests/test_app_server.py tests/test_app_live.py tests/test_app_closure.py tests/test_hostile_fixture.py tests/test_decisions.py tests/test_policy.py tests/test_openapi_release.py tests/test_model_gate.py tests/test_core_wiring.py tests/test_bedrock_adapter.py tests/test_live_path.py tests/test_eval_inv.py tests/test_house_rules_app.py tests/test_house_rules_route.py tests/test_hunt_adapter_errors.py tests/test_hunt_adapter_eval.py tests/test_hunt_adapter_files.py tests/test_hunt_adapter_gates.py tests/test_hunt_adapter_server.py
+        run: cd console && python -m pytest -q tests/test_app_server.py tests/test_app_live.py tests/test_app_closure.py tests/test_hostile_fixture.py tests/test_decisions.py tests/test_policy.py tests/test_openapi_release.py tests/test_model_gate.py tests/test_core_wiring.py tests/test_bedrock_adapter.py tests/test_live_path.py tests/test_eval_inv.py tests/test_house_rules_app.py tests/test_house_rules_route.py tests/test_hunt_adapter_errors.py tests/test_hunt_adapter_eval.py tests/test_hunt_adapter_files.py tests/test_hunt_adapter_gates.py tests/test_hunt_adapter_server.py tests/test_hunt_support.py tests/test_hunt_fuzz_routes.py tests/test_hunt_auth_matrix.py tests/test_hunt_planted.py tests/test_hunt_limits.py tests/test_hunt_concurrency.py tests/test_hunt_stateful.py tests/test_hunt_masking.py tests/test_hunt_perf.py
 
   # 21.11e milestone 2 item 4 (ADR 0039 D6): the real Bedrock runtime package. Its own job, with
   # the hash-pinned boto3 (console/requirements-bedrock-runtime.txt). Stubber tests only: no AWS call.
@@ -518,6 +523,95 @@ jobs:
 
       - name: version check
         run: make version-check
+
+  # The ops, orchestration and demo tests. They ran only in make verify (orchestration/verify.sh)
+  # and the Makefile, so no CI job ran them. orchestration/test_bun_audit_collect.py imports
+  # cerberus_landing, so PYTHONPATH includes console. Plain pytest only: no PyYAML import, no
+  # boto3, no AWS, no network beyond pip.
+  ops-tests:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install pytest
+        run: pip install --quiet pytest==9.2.0
+
+      - name: pytest ops, orchestration and demo
+        env:
+          PYTHONPATH: agents:console
+        run: python -m pytest -q tools/ops orchestration demo
+
+      # The checker fails when a test file is run by no step. It reads this workflow too.
+      - name: test wiring
+        run: python3 tools/ops/check_test_wiring.py
+
+  # 20.11b (ADR 0049 D5): the Rust differential oracle skeleton. Std only, zero crates, a test
+  # oracle that is never shipped. No third-party Rust action. The toolchain comes from
+  # rust/cerberus-core/rust-toolchain.toml through the preinstalled rustup. Rustup checks its
+  # downloads against hashes that come from the same host, so they are NOT independent verification.
+  # The job fails closed: it never skips.
+  rust-oracle:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      # The build steps after the toolchain install run offline. The crate has no dependencies.
+      CARGO_NET_OFFLINE: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: rustup present
+        run: command -v rustup || { echo 'rustup missing'; exit 1; }
+
+      # Installs the pinned toolchain with clippy and rustfmt. This is the only network step.
+      - name: pinned toolchain
+        working-directory: rust/cerberus-core
+        run: rustup show
+
+      - name: zero crates, grep checks
+        run: python3 tools/ops/check_rust_deps.py
+
+      - name: cargo fmt
+        working-directory: rust/cerberus-core
+        run: cargo fmt --check
+
+      - name: cargo clippy
+        working-directory: rust/cerberus-core
+        run: cargo clippy --locked -- -D warnings
+
+      - name: cargo test
+        working-directory: rust/cerberus-core
+        run: cargo test --locked
+
+      - name: cargo build (release)
+        working-directory: rust/cerberus-core
+        run: cargo build --locked --release
+
+      - name: Install pytest
+        run: pip install --quiet pytest==9.2.0
+
+      - name: rust oracle harness
+        env:
+          PYTHONPATH: agents:console
+        run: CERBERUS_RUST_ORACLE=1 CERBERUS_REQUIRE_RUST=1 python -m pytest -q agents/tests/test_diff_core_rs.py
+
+      # 20.11e (ADR 0049 D8): a bounded evidence run. It prints the JSON report in the job log, and
+      # the log URL is the evidence. It writes no file. Exit 1 on any difference or Python raise.
+      - name: rust oracle report (120 s budget)
+        timeout-minutes: 15
+        env:
+          PYTHONPATH: agents:console
+        run: python tools/ops/oracle_report.py --budget 120 --seeds 1001,1002,1003
 
   dbt-validate:
     runs-on: ubuntu-latest

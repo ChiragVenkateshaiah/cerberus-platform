@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Cerberus console: architecture, status and ideas taken</title>
+<style>
+:root{--bg:#fff;--fg:#1a1f2b;--muted:#4b5563;--card:#f4f6fa;--line:#c5cbd6;--accent:#0b57d0;--accent-bg:#dbe7fb;--ok:#0a6b2d;--ok-bg:#dff3e5;--caut:#8a4b00;--caut-bg:#fdecd0;--none:#4f5663;--none-bg:#e8eaee;--node:#ffffff;--node-on:#dbe7fb;--edge:#7b8494;--edge-on:#0b57d0}
+@media (prefers-color-scheme:dark){:root{--bg:#12151c;--fg:#e6e9ef;--muted:#a9b0bd;--card:#1b2030;--line:#3a4256;--accent:#8ab4ff;--accent-bg:#22335a;--ok:#6fd08c;--ok-bg:#183a25;--caut:#f0b35a;--caut-bg:#47300f;--none:#b4bac6;--none-bg:#2a3040;--node:#1b2030;--node-on:#22335a;--edge:#8a93a6;--edge-on:#8ab4ff}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:16px 20px 48px}
+h1{font-size:1.6rem;margin:.4em 0 .2em}
+h2{font-size:1.3rem;margin:1.2em 0 .4em}
+h3{font-size:1.05rem;margin:1.1em 0 .3em}
+p,li{max-width:75ch}
+a{color:var(--accent)}
+code{font:.9em ui-monospace,Menlo,Consolas,monospace;background:var(--card);padding:0 .25em;border-radius:3px;overflow-wrap:anywhere}
+.lead{color:var(--muted)}
+.note{border-left:4px solid var(--accent);background:var(--card);padding:.5em .9em;margin:1em 0}
+.skip{position:absolute;left:-999px}
+.skip:focus{left:8px;top:8px;background:var(--bg);padding:6px;z-index:9}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[role=tablist]{display:flex;flex-wrap:wrap;gap:4px;border-bottom:2px solid var(--line);margin:16px 0 0}
+[role=tab]{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-bottom:none;border-radius:6px 6px 0 0;padding:8px 12px;cursor:pointer}
+[role=tab][aria-selected=true]{background:var(--accent-bg);font-weight:700;border-color:var(--accent)}
+[role=tabpanel]{padding-top:6px}
+table{border-collapse:collapse;width:100%;font-size:.93rem}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:var(--card)}
+.scroll{overflow-x:auto}
+.badge{display:inline-block;padding:1px 8px;border-radius:10px;font-weight:700;font-size:.82rem;white-space:nowrap}
+.done{background:var(--ok-bg);color:var(--ok)}
+.gated{background:var(--caut-bg);color:var(--caut)}
+.notbuilt{background:var(--none-bg);color:var(--none)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.card{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:10px 14px}
+.card h4{margin:.1em 0 .3em;font-size:1rem}
+.card ul{margin:.3em 0;padding-left:1.1em}
+button.ctl,select,input[type=search]{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 12px}
+button.ctl{cursor:pointer}
+button.ctl:disabled{opacity:.55;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.diagram{border:1px solid var(--line);border-radius:8px;background:var(--bg);overflow:hidden}
+.diagram svg{display:block;width:100%;height:auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#detail{border:1px solid var(--line);border-radius:8px;padding:8px 14px;background:var(--card);min-height:5em}
+ol.steps li[aria-current=step]{background:var(--accent-bg);border-radius:4px}
+.unv{color:var(--caut);font-weight:600}
+/* SVG */
+svg text{fill:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.node rect{fill:var(--node);stroke:var(--edge);stroke-width:1.5}
+.node.on rect{fill:var(--node-on);stroke:var(--edge-on);stroke-width:3}
+.node.sel rect{stroke-dasharray:6 3}
+.node{cursor:pointer}
+.node:focus-visible rect{stroke:var(--accent);stroke-width:4}
+.node .t{font-weight:700;font-size:14px}
+.node .s{font-size:12px;fill:var(--muted)}
+.edge{stroke:var(--edge);stroke-width:1.6;fill:none}
+.edge.on{stroke:var(--edge-on);stroke-width:3.5}
+.cap1{font-size:19px;font-weight:700}
+.cap2{font-size:15px;fill:var(--muted)}
+.hdr{font-size:15px;font-weight:700;fill:var(--muted)}
+.legend{font-size:12px;fill:var(--muted)}
+/* frame mode (for the GIF): fixed light colours, no motion */
+body.frame{margin:0;overflow:hidden;--bg:#fff;--fg:#1a1f2b;--muted:#3f4756;--card:#f4f6fa;--line:#c5cbd6;--accent:#0b57d0;--node:#fff;--node-on:#cfe0fb;--edge:#7b8494;--edge-on:#0b57d0}
+body.frame *{transition:none!important;animation:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media print{[role=tablist]{display:none}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="wrap" id="page">
+<header>
+<h1>Cerberus console: how the front end and the back end work together</h1>
+<p class="lead">Last checked 2026-12-27, on <code>main</code> at commit <code>7bbf3b4</code>. This page describes merged work only. The model is a scripted fake. The console has made no real model call.</p>
+<noscript><p class="note">JavaScript is off. Every section shows below as plain text. The tabs, the diagram, the step player and the table filter need JavaScript.</p></noscript>
+<p class="note">Idea source only for the OpenCode column: the code, the text and the names are ours. We copied no code, text, names, logos or assets from OpenCode (<a href="../plans/2026-12-19-console-opencode-parity.md">clean-room rule</a>, <a href="../adr/0043-console-feature-scope-clean-room.md">ADR 0043</a>). Anything not checked for this page is marked <span class="unv">unverified</span>.</p>
+</header>
+
+<nav aria-label="Sections">
+<div role="tablist" aria-label="Sections of this page" id="tabs">
+<button role="tab" id="tab-status" aria-controls="status" aria-selected="true" tabindex="0">1. Status</button>
+<button role="tab" id="tab-talk" aria-controls="talk" aria-selected="false" tabindex="-1">2. How they talk</button>
+<button role="tab" id="tab-ideas" aria-controls="ideas" aria-selected="false" tabindex="-1">3. OpenCode ideas</button>
+<button role="tab" id="tab-money" aria-controls="money" aria-selected="false" tabindex="-1">4. Safety and money</button>
+<button role="tab" id="tab-next" aria-controls="next" aria-selected="false" tabindex="-1">5. Next</button>
+<button role="tab" id="tab-src" aria-controls="src" aria-selected="false" tabindex="-1">6. Sources</button>
+</div>
+</nav>
+
+<main id="main">
+
+<section id="status" role="tabpanel" aria-labelledby="tab-status" tabindex="-1">
+<h2>Status at a glance</h2>
+<p>Three states are used. <span class="badge done">Done</span> means merged and in use on the fake model. <span class="badge gated">Built but gated</span> means merged, but a gate keeps it from running for real. <span class="badge notbuilt">Not built</span> means no code on <code>main</code>.</p>
+
+<h3>Frontend</h3>
+<div class="cards">
+<div class="card"><h4>Web client <span class="badge done">Done</span></h4>
+<ul>
+<li>Solid app in <code>console/web</code>, served by the local server on <code>127.0.0.1</code>.</li>
+<li>300 unit tests pass (<code>bun run test</code> in <code>console/web</code>, run 2026-12-27).</li>
+<li>440 browser tests are listed (<code>bun run playwright test --list</code>). Not run for this page: <span class="unv">unverified pass count</span>.</li>
+<li>Bundle: JS 93.67 KB gzip of a 94 KB budget. CSS 5.82 KB of 6.5 KB (<code>bun run check-bundle</code>, run 2026-12-27).</li>
+<li>The web JS budget has 0.33 KB left. A new web screen needs a budget decision first (<a href="../plans/2026-12-23-console-milestones.md">milestones</a>).</li>
+</ul></div>
+<div class="card"><h4>Terminal client <span class="badge done">Done</span></h4>
+<ul>
+<li>OpenTUI app in <code>console/tui</code>. It runs in a second terminal next to the server.</li>
+<li>499 unit tests pass (<code>bun run test</code> in <code>console/tui</code>, run 2026-12-27).</li>
+<li>Terminal-only: a multi-line composer and <code>/draft</code> (ADR 0047).</li>
+</ul></div>
+<div class="card"><h4>Shared client-core <span class="badge done">Done</span></h4>
+<ul>
+<li>TypeScript package <code>console/client-core</code>: typed API, SSE decoding, reducer, text cleaning, 23 slash commands.</li>
+<li>525 pass, 2 skipped, 0 fail, 527 tests in 42 files (<code>bun run test</code> in <code>console/client-core</code>, run 2026-12-27).</li>
+<li>Both clients use it, so logic is written once.</li>
+<li>Findings and reviews list (21.20v): one read-only list. A server route and a screen in each client (#440, #441, #443).</li>
+</ul></div>
+</div>
+
+<h3>Backend</h3>
+<div class="cards">
+<div class="card"><h4>Investigator server <span class="badge done">Done</span></h4>
+<ul>
+<li><code>console/cerberus_investigator</code> inside <code>console/cerberus_app</code>. 14 routes under <code>/api/inv/</code> (<a href="../console-api.md">API reference</a>).</li>
+<li>Loop limits: 12 model calls a session, 3 tool calls a turn, 1024 output tokens a call, 4096-byte message.</li>
+<li>4277 Python tests are collected in <code>console/tests</code> (<code>pytest --collect-only</code>, 2026-12-27). Not all run for this page: <span class="unv">unverified pass count</span>. CI is the gate.</li>
+</ul></div>
+<div class="card"><h4>Money gate <code>cerberus_core</code> <span class="badge gated">Built but gated</span></h4>
+<ul>
+<li>Kill switch, eval lock, spend ledger, seal, caps (<code>agents/cerberus_core</code>). Merged 2026-12-25 (#473, #474).</li>
+<li>718 tests passed (the <code>agents/tests/test_core_*.py</code> list from the Makefile, run 2026-12-27).</li>
+<li>Gated because no real model is offered, so nothing reaches it except in tests.</li>
+</ul></div>
+<div class="card"><h4>Model path <span class="badge gated">Built but gated</span></h4>
+<ul>
+<li>Fake model: <span class="badge done">Done</span>, scripted, costs $0.</li>
+<li>Offline Bedrock adapter (#479) and the runtime package <code>console/cerberus_bedrock_runtime</code> exist, tested with stubs. Unused.</li>
+<li>Prices and profile id are <code>null</code>. No money-OK window. No model on the allowlist. The first live call is <span class="badge notbuilt">Not built</span>.</li>
+</ul></div>
+<div class="card"><h4>Tests and CI <span class="badge done">Done (local)</span></h4>
+<ul>
+<li>Run locally for this page on 2026-12-27: the three <code>bun run test</code> suites, the bundle check, the core pytest list and <code>pytest --collect-only</code>. <code>make verify</code> passed, 45 steps, on 2026-12-26 (recorded in the milestones file; not re-run for this page).</li>
+<li>Threat model: 65 numbered rows in <code>docs/security/console-threat-model.md</code>. <code>make threat-model-check</code> ties rows to tests.</li>
+<li>CI on <code>main</code> today: <span class="unv">unverified</span>. A failing CI apply of <code>dev-standing</code> was recorded as an owner item.</li>
+</ul></div>
+<div class="card"><h4>Rust oracle (ADR 0049) <span class="badge notbuilt">Not built</span></h4>
+<ul>
+<li>ADR 0049 Accepted 2026-12-27. Step 20.11a (the ADR) is done (#516).</li>
+<li>At this commit no Rust code is on <code>main</code>; slice 20.11b is in review as a separate pull request.</li>
+<li>It will check the money core. It is never shipped and gates no milestone.</li>
+</ul></div>
+</div>
+
+<h3>Features that are off or not built</h3>
+<ul>
+<li>House rules file (ADR 0046): server route and the <code>/rules</code> views in both clients are merged. Off by default (<code>--house-rules</code>). <span class="badge gated">Built but gated</span></li>
+<li>Owner decision marks (ADR 0045): merged. Off by default (<code>--decisions</code>). <span class="badge gated">Built but gated</span></li>
+<li>Prompt modes "triage" and "explain", and <code>/btw</code> (step 21.20l): <span class="badge notbuilt">Not built</span>. They wait for a model eval.</li>
+<li>External editor (21.20t slice B): deferred by ADR 0047. <span class="badge notbuilt">Not built</span></li>
+<li>Rust oracle slices, the <code>generic</code> scope's gated functions (shell, file write, plugins, client MCP, hosted share): <span class="badge notbuilt">Not built</span></li>
+</ul>
+
+<h3>Milestones and ADRs</h3>
+<p>Milestone 1 (local demo on the fake model) was accepted by the owner on 2026-12-26. Release 0.1.0 waits for the owner to set the date and tag (<a href="../plans/2026-12-23-console-milestones.md">milestones</a>, <a href="../../CHANGELOG.md">CHANGELOG</a>). Milestone 2 (the real model and a public version) has two closed gates (the employment check and <code>cerberus_core</code> merged). The Bedrock adapter is done offline only. The other gates are open.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="ADR status table">
+<table>
+<caption class="sr">Console ADRs and their status</caption>
+<thead><tr><th scope="col">ADR</th><th scope="col">Topic</th><th scope="col">Status (date)</th></tr></thead>
+<tbody>
+<tr><th scope="row">0036</th><td>One product, two packs, incident lab</td><td>Accepted (2026-12-08)</td></tr>
+<tr><th scope="row">0037</th><td>Console as a local app on 127.0.0.1</td><td>Accepted (2026-12-10)</td></tr>
+<tr><th scope="row">0038</th><td>Console container image, recorded data only</td><td>Accepted (2026-12-12)</td></tr>
+<tr><th scope="row">0039</th><td>The investigator: local server, sessions, gates</td><td>Accepted (2026-12-13)</td></tr>
+<tr><th scope="row">0040</th><td>Front end in SolidJS, own components</td><td>Accepted (2026-12-13)</td></tr>
+<tr><th scope="row">0041</th><td>Terminal client first, developer mode</td><td>Accepted (2026-12-13)</td></tr>
+<tr><th scope="row">0042</th><td>No desktop app and no Rust until a trigger (D2 amended by 0049)</td><td>Accepted (2026-12-13)</td></tr>
+<tr><th scope="row">0043</th><td>Feature scope, clean-room, scope switch</td><td>Accepted (2026-12-23)</td></tr>
+<tr><th scope="row">0044</th><td>No agent framework now</td><td>Proposed (2026-12-20)</td></tr>
+<tr><th scope="row">0045</th><td>Owner decision marks</td><td>Accepted (2026-12-23)</td></tr>
+<tr><th scope="row">0046</th><td>House rules file</td><td>Accepted (2026-12-26)</td></tr>
+<tr><th scope="row">0047</th><td>Long drafts, external editor deferred</td><td>Accepted (2026-12-26)</td></tr>
+<tr><th scope="row">0048</th><td>Eval-window caps</td><td>Accepted (2026-12-26)</td></tr>
+<tr><th scope="row">0049</th><td>Rust differential oracle for the money core</td><td>Accepted (2026-12-27)</td></tr>
+</tbody></table></div>
+<p>Source: <a href="../adr-status.md">docs/adr-status.md</a>.</p>
+</section>
+
+<section id="talk" role="tabpanel" aria-labelledby="tab-talk" tabindex="-1">
+<h2>How the front end and the back end talk</h2>
+<p>Click a box (or press Enter on it) to read about it. Use the step buttons to follow one question, "ask a question", from the keyboard to the screen. The list under the diagram has the same steps as plain text.</p>
+<div class="row" id="controls" hidden>
+<button class="ctl" type="button" id="b-prev">Previous step</button>
+<button class="ctl" type="button" id="b-next">Next step</button>
+<button class="ctl" type="button" id="b-play">Play</button>
+<button class="ctl" type="button" id="b-reset">Back to the map</button>
+<span id="stepno" aria-hidden="true"></span>
+</div>
+<div class="diagram" id="diagram"></div>
+<p class="sr" id="live" aria-live="polite"></p>
+<h3>Selected box</h3>
+<div id="detail" aria-live="polite"><p>Select a box in the diagram. Without JavaScript, read the list below.</p></div>
+
+<h3>The 12 steps, as text</h3>
+<ol class="steps" id="steplist">
+<li><strong>The layer map.</strong> Two clients share client-core. Client-core talks to one local server over loopback HTTP. The server holds the turn loop, the read-only tools, the money gate and the model adapter.</li>
+<li><strong>You type a question.</strong> A client passes it to client-core. client-core refuses a message over 4096 bytes. An <code>@run:&lt;id&gt;</code> evidence ref names one recorded run (at most 3 refs).</li>
+<li><strong>POST with the token.</strong> client-core sends <code>POST /api/inv/sessions/{id}/turns</code> with the header <code>X-Cerberus-Token</code>, to <code>127.0.0.1</code> only. The Guard checks Host and Origin. The server checks the token. A good request gets 202.</li>
+<li><strong>The loop starts.</strong> The server writes the user line to the session file and emits <code>turn_started</code>. A worker thread runs the loop. The loop masks text and keeps the model input under 12,000 tokens (an estimate). The client opens <code>GET /api/inv/sessions/{id}/events</code>.</li>
+<li><strong>The model gate.</strong> Every model call goes through the gate. The fake model passes unchanged and costs nothing. A real model would pass the kill switch, the eval lock, a reserve of the worst case, the call, and a settle.</li>
+<li><strong>The model answers.</strong> The scripted fake model asks for two tools, then answers. Limits: 12 model calls a session, 3 tool calls a turn, 1024 output tokens a call.</li>
+<li><strong>A read-only tool runs.</strong> The loop runs the tool the model asked for and emits <code>tool_call</code>. The nine tools read recorded data and return aggregates only.</li>
+<li><strong>The result is masked.</strong> The tool result is cleaned, masked and cut at 16 KiB. It is saved in the session file and sent as <code>tool_result</code>.</li>
+<li><strong>The final answer.</strong> The loop calls the model again with the result. The model returns the final text. The event <code>turn_done</code> ends the turn.</li>
+<li><strong>Events stream back.</strong> Events stream back as they happen, from <code>turn_started</code> on: each event is one SSE frame with an id. client-core checks the frame name, the id and the body against the generated schema. A bad frame is reported and not applied.</li>
+<li><strong>Reduce and render.</strong> The reducer folds events into state. The web client shows text through <code>SafeText</code> with Trusted Types. The terminal client shows text through its own <code>SafeText</code>, which turns control and bidi characters into <code>?</code>.</li>
+<li><strong>Rules that hold.</strong> See the list below.</li>
+</ol>
+
+<h3>Rules that hold</h3>
+<ul>
+<li><strong>Loopback only.</strong> The server binds <code>127.0.0.1</code>. The clients accept only <code>http://127.0.0.1:PORT</code>. A foreign Origin gets 403 (<a href="../../console/cerberus_app/server.py">server.py</a>, <a href="../security/console-threat-model.md">threat model</a> rows 1 and 2).</li>
+<li><strong>Token in memory.</strong> The token is a file the owner's user reads. The web client keeps it in memory only, never in the URL, a cookie or storage (<a href="../../console/web/README.md">web README</a>).</li>
+<li><strong>Read-only, aggregates only.</strong> The model tools read recorded data and cannot write, run a shell or fetch a URL (ADR 0039 D1, ADR 0043 D4).</li>
+<li><strong>One local write.</strong> Owner decision marks: one append-only file, off by default, a record only (ADR 0045).</li>
+<li><strong>Hostile text is text.</strong> Server, tool and model text is shown as text nodes. No markup is parsed (ADR 0040 D6, ADR 0041 D5).</li>
+<li><strong>Trusted Types.</strong> The web build ships a default policy that accepts only the compiled template strings (ADR 0040 D6).</li>
+<li><strong>No AWS credentials in the clients.</strong> Only the server process may hold keys, and only in the gated live paths (ADR 0041 D2).</li>
+</ul>
+
+<h3>Main API routes</h3>
+<p>All routes need the token header. A foreign Origin gets 403. Source: <a href="../console-api.md">docs/console-api.md</a>, made from <code>console/cerberus_investigator/openapi.json</code>.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="API routes table">
+<table>
+<caption class="sr">The 14 routes under /api/inv</caption>
+<thead><tr><th scope="col">Method</th><th scope="col">Path</th><th scope="col">Purpose</th></tr></thead>
+<tbody>
+<tr><td>GET</td><td><code>/api/inv/models</code></td><td>The offered models. Today only the fake model.</td></tr>
+<tr><td>GET</td><td><code>/api/inv/sessions</code></td><td>Stored sessions, newest first, one bounded page (1 to 50). No text.</td></tr>
+<tr><td>POST</td><td><code>/api/inv/sessions</code></td><td>Start a session.</td></tr>
+<tr><td>POST</td><td><code>/api/inv/sessions/{session_id}/turns</code></td><td>Send one message. The answer arrives on the event stream. Answers 202.</td></tr>
+<tr><td>GET</td><td><code>/api/inv/sessions/{session_id}/events</code></td><td>The event stream (SSE) of one session.</td></tr>
+<tr><td>GET</td><td><code>/api/inv/sessions/{session_id}/history</code></td><td>One stored session as masked turns, a page at a time.</td></tr>
+<tr><td>GET</td><td><code>/api/inv/sessions/{session_id}/run</code></td><td>One session as a timeline of model and tool calls. Aggregates only.</td></tr>
+<tr><td>POST</td><td><code>/api/inv/sessions/{session_id}/cancel</code></td><td>Stop the running turn. It ends with <code>turn_failed</code> (cancelled).</td></tr>
+<tr><td>POST</td><td><code>/api/inv/sessions/{session_id}/delete</code></td><td>Delete one session file. Refused while a turn or stream runs.</td></tr>
+<tr><td>GET</td><td><code>/api/inv/aws/{command}</code></td><td>One AWS view: status (a live read, needs <code>confirm=1</code>), runs, cost (recorded). Shown to the owner, never sent to a model.</td></tr>
+<tr><td>GET</td><td><code>/api/inv/findings</code></td><td>Findings and reviews list. Read only, no model call.</td></tr>
+<tr><td>POST</td><td><code>/api/inv/decisions</code></td><td>Set or withdraw an owner mark. Only with <code>--decisions</code>.</td></tr>
+<tr><td>GET</td><td><code>/api/inv/policy</code></td><td>The read-only tool policy and the turn limits. Fixed text.</td></tr>
+<tr><td>GET</td><td><code>/api/inv/rules</code></td><td>The house rules file and the session hash. Only with <code>--house-rules</code>.</td></tr>
+</tbody></table></div>
+<p>The seven stream event types are <code>turn_started</code>, <code>context</code>, <code>compaction</code>, <code>tool_call</code>, <code>tool_result</code>, <code>turn_done</code> and <code>turn_failed</code> (<code>console/client-core/src/api-schema.gen.ts</code>, <code>StreamEvent</code>).</p>
+
+<h3>Stores</h3>
+<ul>
+<li>Sessions: one JSONL file each, <code>~/.cerberus/sessions/&lt;32 hex&gt;.jsonl</code>, mode 0600, at most 100 files, 24 hour time to live (<a href="../../console/cerberus_investigator/store.py">store.py</a>, threat model assets A2).</li>
+<li>Decision marks: <code>decisions/decisions.jsonl</code> in the state folder. Opt-in (<a href="../../console/cerberus_investigator/decisions.py">decisions.py</a>).</li>
+<li>House rules: <code>~/.cerberus/house_rules.txt</code>, at most 2,048 bytes. Opt-in (<a href="../../console/README.md">console README</a>).</li>
+<li>Spend ledger and seal: <code>console-spend.jsonl</code> and <code>console-spend.seal</code> in <code>~/.cerberus</code> (<a href="../../agents/cerberus_core/ledger.py">ledger.py</a>).</li>
+</ul>
+</section>
+
+<section id="ideas" role="tabpanel" aria-labelledby="tab-ideas" tabindex="-1">
+<h2>What we took from OpenCode (ideas only)</h2>
+<p>OpenCode is an open-source coding agent. We read its public documentation for ideas about behaviour. <strong>Idea source only; the code is ours.</strong> We copied no code, text, names, logos or assets, and no OpenCode package is a dependency. Each pull request names the idea source and says the code is ours (<a href="../plans/2026-12-19-console-opencode-parity.md">parity plan</a>, "Clean-room rule").</p>
+<p>Cerberus is an incident investigator, not a coding agent. So many rows differ on purpose: read-only, gated, fake model, aggregates only.</p>
+<div class="row">
+<label for="f-text">Filter by word</label>
+<input type="search" id="f-text" autocomplete="off" disabled>
+<label for="f-state">State</label>
+<select id="f-state" disabled>
+<option value="">All</option>
+<option value="done">Done</option>
+<option value="gated">Built but gated or off by default</option>
+<option value="notbuilt">Not built, deferred or skipped</option>
+</select>
+<span id="f-count" aria-live="polite"></span>
+</div>
+<div class="scroll" tabindex="0" role="region" aria-label="OpenCode ideas table">
+<table id="ideas-table">
+<caption class="sr">Features whose idea came from OpenCode, with our own choices</caption>
+<thead><tr><th scope="col">Feature</th><th scope="col">What it does for the user</th><th scope="col">Where it lives</th><th scope="col">Status</th><th scope="col">Plan row</th><th scope="col">Our own design choice</th></tr></thead>
+<tbody>
+<tr data-s="done"><th scope="row">Session list, search, resume</th><td>Find an old session by word and open it. Start with <code>--last</code>.</td><td><code>console/client-core</code>, both clients</td><td><span class="badge done">Done</span></td><td>21.20a (row 1, 4)</td><td>Sessions are masked files on disk with a 24 hour life. The model is not changed inside a session.</td></tr>
+<tr data-s="done"><th scope="row">Slash commands and palette</th><td>Type <code>/</code> or press Ctrl+K to find a command, with argument hints.</td><td><code>client-core/src/commands.ts</code> (23 commands)</td><td><span class="badge done">Done</span></td><td>21.20b (row 2)</td><td>One shared command list for both clients, so they cannot drift.</td></tr>
+<tr data-s="done"><th scope="row">Local export and retry</th><td><code>/export</code> saves the session as text. <code>/retry</code> sends the last message again.</td><td><code>client-core/src/export.ts</code>, <code>retry.ts</code></td><td><span class="badge done">Done</span></td><td>21.20c (row 9, 10)</td><td>Masked text, no network. No hosted share link: a link would send session text out (gated).</td></tr>
+<tr data-s="done"><th scope="row">Collapsible tool blocks</th><td>See each tool call with its arguments, result and run time. Fold or open.</td><td><code>console/web</code>, <code>console/tui</code></td><td><span class="badge done">Done</span></td><td>21.20d (row 6)</td><td>Rendered as text only. Run time is the gap the client saw, not a server value.</td></tr>
+<tr data-s="done"><th scope="row">Config file and themes</th><td>Pick dark or light. Set keys in <code>~/.cerberus/console.json</code>.</td><td><code>console/tui/src/config.ts</code>, <code>/theme</code> on the web</td><td><span class="badge done">Done</span></td><td>21.20e (row 11, 12)</td><td>No token in the file. The web cannot read the home folder, so its theme lives in memory only. A theme is data, never CSS from a file.</td></tr>
+<tr data-s="done"><th scope="row">Evidence references</th><td>Type <code>@run:&lt;id&gt;</code> to attach one recorded run to a question.</td><td><code>console/cerberus_investigator/refs.py</code>, <code>client-core/src/refs.ts</code></td><td><span class="badge done">Done</span></td><td>21.20f (row 3)</td><td>Refs name an aggregate row, not a file. A bad ref refuses the turn (422 <code>bad_ref</code>). At most 3 refs.</td></tr>
+<tr data-s="done"><th scope="row">Ask before a live read</th><td>A live AWS status read asks first and runs once after a yes.</td><td><code>client-core/src/live-policy.ts</code></td><td><span class="badge done">Done</span></td><td>21.20g (row 7)</td><td>Allow once only. Nothing is remembered. The default is No. Escape means No.</td></tr>
+<tr data-s="done"><th scope="row">API doc and example client</th><td>A reference for the local API.</td><td><a href="../console-api.md">docs/console-api.md</a></td><td><span class="badge done">Done</span></td><td>21.20h (row 13)</td><td>Generated from the OpenAPI file, and a test fails when it is stale. Loopback and token only, no CORS.</td></tr>
+<tr data-s="done"><th scope="row">Keymap file</th><td>Change the chord of an action in the terminal.</td><td><code>client-core/src/keymap.ts</code></td><td><span class="badge done">Done</span></td><td>21.20i (row 11)</td><td>A clash or a reserved chord falls back to the default. The web uses the defaults only.</td></tr>
+<tr data-s="done"><th scope="row">Compare two runs</th><td><code>/compare</code> shows two recorded runs side by side.</td><td><code>client-core/src/compare.ts</code></td><td><span class="badge done">Done</span></td><td>21.20j (row 8)</td><td>It is the "diff" idea, applied to recorded runs, because we write no files.</td></tr>
+<tr data-s="done"><th scope="row">Tabs for several sessions</th><td>Keep up to 8 sessions open.</td><td><code>client-core/src/tabs.ts</code></td><td><span class="badge done">Done</span></td><td>21.20k (row 14)</td><td>At most 3 running turns, on the fake model. Confirm before closing a running tab.</td></tr>
+<tr data-s="done"><th scope="row">Run view (timeline)</th><td>See each model and tool call of a session, with status and stop reason.</td><td><code>GET /api/inv/sessions/{id}/run</code></td><td><span class="badge done">Done</span></td><td>21.20n (row 6, 8)</td><td>Aggregates only, no tool output. Per-call latency is not recorded by the server (the view shows <code>timed: false</code>).</td></tr>
+<tr data-s="done"><th scope="row">Cost and context meters</th><td>Tokens, model calls and model cost in the status line.</td><td><code>client-core/src/meters.ts</code></td><td><span class="badge done">Done</span></td><td>21.20o</td><td>Read from the server, never computed in the client. A marker shows when old context was shortened.</td></tr>
+<tr data-s="done"><th scope="row">Saved prompt templates</th><td>Run <code>/&lt;name&gt;</code> to fill the draft with a fixed investigator prompt.</td><td><code>client-core</code>, both clients</td><td><span class="badge done">Done</span></td><td>21.20p (custom commands idea)</td><td>A built-in fixed list. No save command, because a file write is a gated function. It never sends by itself.</td></tr>
+<tr data-s="done"><th scope="row">Headless run</th><td><code>cerberus-run [--session &lt;id&gt; | --last] [--tools] [--json] ... -- "&lt;question&gt;"</code> from a script, as text or <code>--json</code>. Or <code>make run Q="..."</code>.</td><td><code>console/client-core/src/cli/run-cli.ts</code>, <code>console/client-core/bin/cerberus-run.ts</code></td><td><span class="badge done">Done</span></td><td>21.20q</td><td>Same token and read-only rules, against the same local server.</td></tr>
+<tr data-s="done"><th scope="row">Session import</th><td>Read a masked export file back as a read-only transcript.</td><td><code>client-core/src/import.ts</code>, both clients</td><td><span class="badge done">Done</span></td><td>21.20r</td><td>Masked files only. The transcript is read only and can be replayed.</td></tr>
+<tr data-s="done"><th scope="row">Permissions view</th><td><code>/policy</code> lists each tool, its limits and the gated functions that are off.</td><td><code>console/cerberus_investigator/policy.py</code></td><td><span class="badge done">Done</span></td><td>21.20s</td><td>A read-only table. It describes the code and is not a runtime prompt. Tools are read-only, so no allow or reject choice exists.</td></tr>
+<tr data-s="done"><th scope="row">Leader key and hints</th><td>Ctrl+L, then one letter. A hint lists the next keys.</td><td><code>console/tui</code>, <code>console/web/src/leader.tsx</code></td><td><span class="badge done">Done</span></td><td>21.20t slice A</td><td>Ctrl+L, then one letter, in both clients. The web added it within the 94 KB JS budget (#485).</td></tr>
+<tr data-s="done"><th scope="row">Multi-line composer and <code>/draft</code></th><td>Write a long message in the terminal.</td><td><code>client-core/src/draft.ts</code>, <code>console/tui</code></td><td><span class="badge done">Done</span></td><td>21.20t slice C (ADR 0047)</td><td>Still within the 4096-byte limit. A longer file is refused, never cut.</td></tr>
+<tr data-s="gated"><th scope="row">Owner decision marks</th><td>Mark a finding approved, rejected or withdrawn.</td><td><code>console/cerberus_investigator/decisions.py</code></td><td><span class="badge gated">Built, off by default</span></td><td>21.20u (ADR 0045)</td><td>Idea from permission and approval flows. Ours is a record only: no code reads a mark to act. Needs <code>--decisions</code>.</td></tr>
+<tr data-s="gated"><th scope="row">Rules file (AGENTS-style)</th><td>Owner guidance added to the model prompt.</td><td><code>console/cerberus_investigator/house_rules.py</code></td><td><span class="badge gated">Built, off by default</span></td><td>21.20m (row 15, ADR 0046)</td><td>Guidance only. It cannot change tools, caps or masking. Off by default. A live model gets it only with a passing eval row for its hash.</td></tr>
+<tr data-s="notbuilt"><th scope="row">Prompt modes and <code>/btw</code></th><td>Fixed "triage" and "explain" modes. A side question that is not stored.</td><td>none</td><td><span class="badge notbuilt">Not built</span></td><td>21.20l (row 5, 20)</td><td>Waits for a model eval for each mode. No user-defined agents.</td></tr>
+<tr data-s="notbuilt"><th scope="row">External editor</th><td>Open a long draft in your own editor.</td><td>none</td><td><span class="badge notbuilt">Deferred</span></td><td>21.20t slice B (row 19)</td><td>Deferred by ADR 0047. It runs another program, so it needs its own record.</td></tr>
+<tr data-s="notbuilt"><th scope="row">Shell, file edit or write, plugins, client MCP, more providers, hosted share, cookie pairing</th><td>The coding-agent functions.</td><td>none; listed as off in <code>/policy</code></td><td><span class="badge notbuilt">Skipped (gated)</span></td><td>rows 9, 10, 16, 18, 21, 22, 24; ADR 0043 D3</td><td>Each conflicts with read-only or aggregates only. Each needs its own accepted ADR and sits behind the <code>generic</code> scope, which stays local only.</td></tr>
+<tr data-s="notbuilt"><th scope="row">LSP and a desktop app</th><td>Code diagnostics. A native app.</td><td>none</td><td><span class="badge notbuilt">Skipped</span></td><td>rows 17, 23; ADR 0042</td><td>An incident investigator has no source code to diagnose. No desktop app until a named trigger.</td></tr>
+</tbody></table></div>
+<p>Sources: <a href="../plans/2026-12-19-console-opencode-parity.md">parity plan</a> (sections 4 and 6), <a href="../plans/2026-12-19-console-feature-scope.md">feature scope plan</a>, <a href="../plans/2026-12-23-console-milestones.md">milestones</a>. Statuses come from those files and from reading <code>main</code> at <code>7bbf3b4</code>. The parity plan says about 60 percent of OpenCode's user-visible functions fit.</p>
+</section>
+
+<section id="money" role="tabpanel" aria-labelledby="tab-money" tabindex="-1">
+<h2>Safety gates and money</h2>
+<p>The money gate is in <code>agents/cerberus_core</code> (stdlib only). Every model call passes it, except the fake model, which is returned unchanged (<a href="../../agents/cerberus_core/gate.py">gate.py</a>).</p>
+<h3>What a real call would do, in order</h3>
+<ol>
+<li><strong>Kill switch.</strong> On when <code>CERBERUS_AI_OFF</code> is set to any non-empty value, or the file <code>~/.cerberus/.ai-off</code> exists. It is read on every call. An unreadable path counts as on.</li>
+<li><strong>Eval lock.</strong> A running eval sweep holds a lock. A call then refuses with <code>eval_running</code>.</li>
+<li><strong>Reserve.</strong> The worst case (12,000 input tokens plus the output limit, at the set prices) is booked in the ledger before the call.</li>
+<li><strong>Call.</strong> The model runs. A call that fails or is cancelled never settles, so its reserve stays booked.</li>
+<li><strong>Settle.</strong> The real usage is booked. It is at least an estimated floor and at most twice the worst case.</li>
+</ol>
+<h3>Caps</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Spend caps table">
+<table>
+<caption class="sr">Spend caps in US dollars</caption>
+<thead><tr><th scope="col">Cap</th><th scope="col">Console use</th><th scope="col">Eval route only</th><th scope="col">Source</th></tr></thead>
+<tbody>
+<tr><th scope="row">One session</th><td>$0.10</td><td>$0.10</td><td><code>SESSION_CAP</code> in <code>ledger.py</code></td></tr>
+<tr><th scope="row">One turn</th><td>$0.06</td><td>$0.06</td><td><code>TURN_CAP</code></td></tr>
+<tr><th scope="row">One UTC day</th><td>$0.30</td><td>$2.00</td><td><code>DAY_CAP</code>, <code>EVAL_DAY_CAP</code>; ADR 0048</td></tr>
+<tr><th scope="row">Month 2026-12</th><td>$1.00</td><td>$2.00</td><td><code>MONTH_CAPS</code>, <code>EVAL_MONTH_CAPS</code>; ADR 0048</td></tr>
+<tr><th scope="row">Any other month</th><td>$0 (no room)</td><td>$0 (no room)</td><td>"A month not listed has 0" in <code>ledger.py</code></td></tr>
+</tbody></table></div>
+<ul>
+<li>The two cap sets count the same ledger. Eval rows use the console month room too (<code>ledger.py</code>, comment on <code>EVAL_CAPS</code>).</li>
+<li>Money is stored as integer micro-dollars, always rounded up, so the ledger never under-counts.</li>
+<li>The settle can book up to twice the worst case, so a cap can be passed by about one call (<a href="../../console/README.md">console README</a>, "Investigator AI spend"). The real December maximum is about $2.02 (ADR 0048 D4, <span class="unv">U on prices</span>).</li>
+<li>The assumed prices in ADR 0039 are $1 and $5 per million tokens plus a 10 percent premium. That gives about $0.0188 for the worst case of one call. These prices are assumed and not confirmed from a price page: <span class="unv">unverified</span>.</li>
+<li>The owner budget is $20 a month and $0 idle (ADR 0037).</li>
+</ul>
+<h3>The seal</h3>
+<p>The file <code>console-spend.seal</code> holds the row count and the sha256 of the last ledger line. Every reserve and settle checks the ledger against the seal. A ledger that is cut, rolled back or edited refuses with <code>ledger_error</code>. A seal with no ledger refuses with <code>ledger_missing</code>. The ledger file is capped at 1 MiB. Never delete or rename the ledger; the owner resets it with <code>make console-ledger-reset</code> (<a href="../../agents/cerberus_core/ledger.py">ledger.py</a>).</p>
+<h3>The eval lock and the kill switch</h3>
+<p>While <code>eval_inv --live</code> runs, it holds a lock on <code>ai-spend.jsonl</code>. The server refuses live turns during that time. To stop all AI spend at once, set <code>CERBERUS_AI_OFF=1</code> or create <code>~/.cerberus/.ai-off</code>.</p>
+<h3>Why no real model call is possible today</h3>
+<p>All of these are true on <code>main</code> at <code>7bbf3b4</code>. Any one of them is enough to stop a call.</p>
+<ul>
+<li><strong>No price, no profile id.</strong> In <code>console/cerberus_investigator/model_catalog.json</code>, both models have <code>"offered": false</code>, and <code>profile_id</code>, <code>price_in</code>, <code>price_out</code> and <code>premium</code> are <code>null</code>.</li>
+<li><strong>Empty allowlist.</strong> <code>console/cerberus_investigator/allowlist.json</code> is <code>{"models": []}</code>. The gate refuses an adapter with no entry.</li>
+<li><strong>No eval pass.</strong> Both models have <code>"eval_status": "pending"</code>. The gate needs <code>pass</code>.</li>
+<li><strong>No money-OK window.</strong> <code>MONEY_OK_WINDOWS</code> in <code>model_catalog.py</code> is <code>()</code>. The adapter checks that today is inside a window before every call.</li>
+<li><strong>Role not applied.</strong> In <code>terraform/envs/dev-standing/main.tf</code>, the module <code>ops_agent_role</code> has <code>enabled = false</code>. The owner applies Terraform; agents run plan only.</li>
+<li><strong>No flag.</strong> Without <code>--bedrock</code>, no runtime is built and no AWS SDK is imported.</li>
+</ul>
+<p>Sources: <a href="../guides/first-live-call.md">first-live-call guide</a>, <a href="../../console/README.md">console README</a> ("Bedrock adapter"), <a href="../adr/0048-console-eval-window-caps.md">ADR 0048</a>.</p>
+</section>
+
+<section id="next" role="tabpanel" aria-labelledby="tab-next" tabindex="-1">
+<h2>What is next, and owner items</h2>
+<p>Dates and gates come from <a href="../plans/2026-12-23-console-milestones.md">the milestones file</a> and <a href="../guides/first-live-call.md">the first-live-call guide</a>. They were written on 2026-12-23 to 2026-12-26. The owner's side was not re-checked today.</p>
+<h3>Owner items for the first real call (Milestone 2 gates)</h3>
+<ul>
+<li>Send the profile id, the Regions and the prices with the price-page date. The agent commits them by PR.</li>
+<li>Apply the role PR with the owner's own login. Clear the CI apply of <code>dev-standing</code> with the local <code>make standing-plan</code> and <code>make standing-apply</code>.</li>
+<li>Write a dated money OK in <code>docs/adr-status.md</code>. The December exception ends 2026-12-31. The owner checklist names 2026-12-30 as the last day to start the first live eval.</li>
+<li>Run the owner steps for E1: freeze option, smoke call, dev run, sealed run, live run, teardown (18.9, 18.10).</li>
+<li>Run the ADR 0039 D7 eval (step 21.11f). Its command is not in the Makefile yet.</li>
+<li>Decide the dated reset line for a deleted ledger (open owner question, 2026-12-26).</li>
+</ul>
+<h3>Owner items for Milestone 1</h3>
+<ul>
+<li>Set the real release date and tag <code>v0.1.0</code> (Acheron).</li>
+<li>Rehearse and record the demo (script and recording plan are written, not rehearsed).</li>
+<li>Optional: the failing CI apply of <code>dev-standing</code> and the model-select flake.</li>
+</ul>
+<h3>Build work that follows</h3>
+<ul>
+<li>Prompt modes "triage" and "explain", and <code>/btw</code> (21.20l), after a model eval.</li>
+<li>Rust differential oracle, steps 20.11b to 20.11e (ADR 0049, 21 hours in total, never shipped).</li>
+<li>Read-only MCP packaging for the owner's own Claude clients, after E1-Core.</li>
+<li>Public showcase and a per-demo container image after E1-Core. No always-on live demo.</li>
+<li>Any new web screen needs an owner decision on the 94 KB JS budget first (93.67 KB used).</li>
+</ul>
+</section>
+
+<section id="src" role="tabpanel" aria-labelledby="tab-src" tabindex="-1">
+<h2>Sources</h2>
+<p>Every claim above comes from one of these files in this repository. A number measured on 2026-12-27 names its command in the Status section.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Sources table">
+<table>
+<caption class="sr">Source files by topic</caption>
+<thead><tr><th scope="col">Topic</th><th scope="col">Files</th></tr></thead>
+<tbody>
+<tr><th scope="row">Overview and run</th><td><a href="../../console/README.md">console/README.md</a>, <a href="../../console/web/README.md">console/web/README.md</a>, <a href="../../console/tui/README.md">console/tui/README.md</a></td></tr>
+<tr><th scope="row">API</th><td><a href="../console-api.md">docs/console-api.md</a>, <a href="../../console/cerberus_investigator/openapi.json">openapi.json</a>, <a href="../../console/cerberus_investigator/app.py">app.py</a>, <a href="../../console/cerberus_app/server.py">server.py</a></td></tr>
+<tr><th scope="row">The loop and tools</th><td><a href="../../console/cerberus_investigator/loop.py">loop.py</a>, <a href="../../console/cerberus_investigator/adapter.py">adapter.py</a>, <a href="../../console/cerberus_investigator/policy.py">policy.py</a>, <a href="../../agents/cerberus_agents/tools.py">agents/cerberus_agents/tools.py</a></td></tr>
+<tr><th scope="row">Stores</th><td><a href="../../console/cerberus_investigator/store.py">store.py</a>, <a href="../../console/cerberus_investigator/decisions.py">decisions.py</a>, <a href="../../console/cerberus_investigator/house_rules.py">house_rules.py</a></td></tr>
+<tr><th scope="row">client-core</th><td><a href="../../console/client-core/src/api.ts">api.ts</a>, <a href="../../console/client-core/src/events.ts">events.ts</a>, <a href="../../console/client-core/src/reducer.ts">reducer.ts</a>, <a href="../../console/client-core/src/commands.ts">commands.ts</a>, <a href="../../console/client-core/src/api-schema.gen.ts">api-schema.gen.ts</a></td></tr>
+<tr><th scope="row">Clients (send and follow)</th><td><a href="../../console/web/src/session.ts">console/web/src/session.ts</a>, <a href="../../console/web/scripts/check-bundle-size.mjs">check-bundle-size.mjs</a></td></tr>
+<tr><th scope="row">Money gate</th><td><a href="../../agents/cerberus_core/gate.py">gate.py</a>, <a href="../../agents/cerberus_core/ledger.py">ledger.py</a>, <a href="../../agents/cerberus_core/killswitch.py">killswitch.py</a></td></tr>
+<tr><th scope="row">Model catalog</th><td><a href="../../console/cerberus_investigator/model_catalog.json">model_catalog.json</a>, <a href="../../console/cerberus_investigator/model_catalog.py">model_catalog.py</a>, <a href="../../console/cerberus_investigator/allowlist.json">allowlist.json</a>, <a href="../../terraform/envs/dev-standing/main.tf">dev-standing/main.tf</a></td></tr>
+<tr><th scope="row">Plans</th><td><a href="../plans/2026-12-19-console-opencode-parity.md">parity plan</a>, <a href="../plans/2026-12-19-console-feature-scope.md">feature scope</a>, <a href="../plans/2026-12-23-console-milestones.md">milestones</a></td></tr>
+<tr><th scope="row">Decisions</th><td><a href="../adr-status.md">adr-status.md</a>, <a href="../adr/0039-console-investigator.md">ADR 0039</a>, <a href="../adr/0040-console-frontend-stack.md">0040</a>, <a href="../adr/0041-console-terminal-client.md">0041</a>, <a href="../adr/0043-console-feature-scope-clean-room.md">0043</a>, <a href="../adr/0045-console-owner-decision-marks.md">0045</a>, <a href="../adr/0046-console-house-rules-file.md">0046</a>, <a href="../adr/0048-console-eval-window-caps.md">0048</a>, <a href="../adr/0049-rust-differential-oracle-for-the-money-core.md">0049</a></td></tr>
+<tr><th scope="row">Security</th><td><a href="../security/console-threat-model.md">console-threat-model.md</a></td></tr>
+<tr><th scope="row">Progress</th><td><a href="../../Phases.md">Phases.md</a>, <a href="../../checkpoint.md">checkpoint.md</a>, <a href="../../CHANGELOG.md">CHANGELOG.md</a>, <a href="../guides/first-live-call.md">first-live-call.md</a></td></tr>
+</tbody></table></div>
+<p>Measured on 2026-12-27 at commit <code>7bbf3b4</code>, offline: the bundle check, the three <code>bun run test</code> runs, the core pytest list, and <code>pytest --collect-only</code> for <code>console/tests</code>. Not measured for this page: the browser tests, the Python app tests, <code>make verify</code>, CI.</p>
+</section>
+
+</main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var SVGNS = "http://www.w3.org/2000/svg";
+  var FRAME_MODE = /^#frame=\d{1,2}$/.test(location.hash);
+
+  // ---- diagram data -------------------------------------------------------
+  var NODES = {
+    web:   { x: 20,  y: 60,  w: 80,  h: 56,  t: "Web", s: ["client"] },
+    tui:   { x: 110, y: 60,  w: 80,  h: 56,  t: "Terminal", s: ["client"] },
+    core:  { x: 20,  y: 150, w: 170, h: 100, t: "client-core", s: ["typed API, SSE decode", "reducer, sanitize", "23 slash commands"] },
+    api:   { x: 232, y: 60,  w: 150, h: 340, t: "Loopback HTTP API", s: ["127.0.0.1 only", "/api/inv/*", "Guard: Host, Origin", "token header:", "X-Cerberus-Token", "POST turn: 202", "GET events: SSE"] },
+    loop:  { x: 424, y: 60,  w: 250, h: 84,  t: "Turn loop", s: ["mask text, 12,000-token input", "3 tool calls a turn"] },
+    gate:  { x: 424, y: 168, w: 250, h: 110, t: "Money gate (cerberus_core)", s: ["fake model: passes unchanged", "real model: kill switch, eval", "lock, reserve, call, settle"] },
+    model: { x: 424, y: 302, w: 250, h: 98,  t: "Model adapter", s: ["fake model only today", "Bedrock adapter: offline, unused"] },
+    tools: { x: 716, y: 60,  w: 224, h: 100, t: "Tools: 9, read only", s: ["aggregates of recorded data", "16 KiB a result"] },
+    stores:{ x: 716, y: 184, w: 224, h: 130, t: "Stores (~/.cerberus)", s: ["sessions/*.jsonl", "decisions log (opt-in)", "house_rules.txt (opt-in)", "spend ledger + seal"] },
+    rules: { x: 716, y: 338, w: 224, h: 62,  t: "Rules that hold", s: [FRAME_MODE ? "7 rules, see step 12" : "click to read the 7 rules"] }
+  };
+  var EDGES = {
+    "web-core":   [60, 116, 60, 150],
+    "tui-core":   [150, 116, 150, 150],
+    "core-api":   [190, 200, 232, 200],
+    "api-loop":   [382, 102, 424, 102],
+    "loop-gate":  [549, 144, 549, 168],
+    "gate-model": [549, 278, 549, 302],
+    "loop-tools": [674, 102, 716, 102],
+    "loop-stores":[674, 130, 716, 200],
+    "gate-stores":[674, 223, 716, 223]
+  };
+  var STEPS = [
+    { t: "The layer map", c: ["Runs on one laptop. The tools read recorded run records of the Cerberus AWS platform.", "Only the fake model runs today."], n: [], e: [] },
+    { t: "You type a question", c: ["A client hands it to client-core. client-core refuses a message over 4096 bytes.", "An @run:<id> ref names one recorded run (at most 3 refs)."], n: ["web", "tui", "core"], e: ["web-core", "tui-core"] },
+    { t: "POST with the token", c: ["POST /api/inv/sessions/{id}/turns with header X-Cerberus-Token, to 127.0.0.1 only.", "The Guard checks Host and Origin. The server checks the token. A good request gets 202."], n: ["core", "api"], e: ["core-api"] },
+    { t: "The loop starts", c: ["The user line goes to the session file. The event turn_started is emitted. A worker runs the loop.", "The loop masks text and keeps the input under 12,000 tokens. The client opens the event stream."], n: ["api", "loop", "stores"], e: ["api-loop", "loop-stores"] },
+    { t: "The model gate", c: ["Every model call passes the gate. The fake model passes unchanged and costs nothing.", "A real model would pass: kill switch, eval lock, reserve, call, settle. None is offered today."], n: ["loop", "gate"], e: ["loop-gate", "gate-stores"] },
+    { t: "The model answers", c: ["The scripted fake model asks for two tools, then answers.", "Limits: 12 model calls a session, 3 tool calls a turn, 1024 output tokens a call."], n: ["gate", "model"], e: ["gate-model"] },
+    { t: "A read-only tool runs", c: ["The loop runs the tool the model asked for and emits tool_call.", "Tools read recorded data and return aggregates only. No write, no shell, no URL fetch."], n: ["loop", "tools"], e: ["loop-tools"] },
+    { t: "The result is masked", c: ["The tool result is cleaned, masked and cut at 16 KiB.", "It is saved in the session file and sent as the event tool_result."], n: ["tools", "loop", "stores"], e: ["loop-tools", "loop-stores"] },
+    { t: "The final answer", c: ["The loop calls the model again with the result. The model returns the final text.", "The event turn_done ends the turn."], n: ["loop", "gate", "model"], e: ["loop-gate", "gate-model"] },
+    { t: "Events stream back", c: ["Events stream back as they happen, from turn_started on: each event is one SSE frame with an id.", "client-core checks each frame against the generated schema. A bad frame is not applied."], n: ["loop", "api", "core"], e: ["api-loop", "core-api"] },
+    { t: "Reduce and render", c: ["The reducer folds the events into state. Both clients show the text as plain text.", "Web: SafeText and Trusted Types. Terminal: SafeText turns control codes into ?."], n: ["core", "web", "tui"], e: ["web-core", "tui-core"] },
+    { t: "Rules that hold", c: ["Loopback only. Token in memory. Read-only, aggregates only. One local write: owner marks (off by default).", "Hostile text stays text. Trusted Types on the web. No AWS credentials in the clients."], n: ["rules", "api"], e: [] }
+  ];
+  var DETAIL = {
+    web:   ["Web client", "Solid app in console/web. Served by the local server. Keeps the token in memory only. Shows server text through SafeText (text nodes). Trusted Types policy accepts only compiled template strings. JS bundle 93.67 KB gzip of 94 KB.", "../../console/web/README.md"],
+    tui:   ["Terminal client", "OpenTUI app in console/tui. Reads the token file (mode 0600, own user). Shows text through SafeText, which turns control and bidi characters into ?. Has the multi-line composer and /draft.", "../../console/tui/README.md"],
+    core:  ["client-core", "Shared TypeScript package. Typed API with the X-Cerberus-Token header, SSE decoding against the generated schema, the reducer, text cleaning, 23 slash commands, tabs, export, import, evidence refs, ask-first live policy. Accepts only http on 127.0.0.1.", "../../console/client-core/src/api.ts"],
+    api:   ["Loopback HTTP API", "14 routes under /api/inv/. The Guard checks Host (127.0.0.1:PORT) and Origin first. Then the token (one header, constant-time compare). JSON only, 32 KiB body cap, 4096-byte message. No CORS.", "../console-api.md"],
+    loop:  ["Turn loop", "One user turn: model calls and read-only tool calls until a text answer. 12 model calls a session, 3 tool calls a turn, 1024 output tokens, 16 KiB a tool result. Everything the model or a tool returns is untrusted: cleaned, masked and bounded.", "../../console/cerberus_investigator/loop.py"],
+    gate:  ["Money gate", "cerberus_core. The fake adapter is returned unchanged. Any other adapter needs an allowlist entry, a passing eval row, set prices and an eval row file. Then each call: kill switch, eval lock, reserve, call, settle. Caps: session $0.10, turn $0.06, day $0.30, month 2026-12 $1.00. A seal guards the ledger.", "../../agents/cerberus_core/gate.py"],
+    model: ["Model adapter", "Only the scripted fake model is offered. The Bedrock adapter (#479) and the runtime package console/cerberus_bedrock_runtime are built offline and tested with stubs. They are unused: prices and profile id are null, the allowlist is empty, no money-OK window exists.", "../../console/cerberus_investigator/adapter.py"],
+    tools: ["Tools (read only)", "Nine tools: status, runs, run, cost, dq, slo, review, queries_list, query. They read recorded data. Run records are rebuilt from allowlisted fields, so free text is dropped. The model cannot write, run a shell or fetch a URL (ADR 0039 D1).", "../../agents/cerberus_agents/tools.py"],
+    stores:["Stores", "Sessions: one masked JSONL file each, at most 100, 24 hour life. Decisions log: one append-only file, only with --decisions. House rules: house_rules.txt, only with --house-rules. Spend ledger and its seal. All under ~/.cerberus with private modes.", "../../console/cerberus_investigator/store.py"],
+    rules: ["Rules that hold", "1. Loopback only. 2. Token in memory (web), never in a URL. 3. Read-only and aggregates only. 4. One local write: owner decision marks, off by default, a record only. 5. Hostile text as text. 6. Trusted Types on the web. 7. No AWS or Bedrock credentials in the clients.", "../security/console-threat-model.md"]
+  };
+
+  // ---- helpers ------------------------------------------------------------
+  function el(name, attrs, text) {
+    var n = document.createElementNS(SVGNS, name), k;
+    for (k in attrs) { if (Object.prototype.hasOwnProperty.call(attrs, k)) n.setAttribute(k, attrs[k]); }
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  var nodeEls = {}, edgeEls = {}, capTitle, capLines = [], hdrStep;
+
+  function buildSvg() {
+    var svg = el("svg", { viewBox: "0 0 960 540", role: "group", "aria-label": "Architecture diagram of the Cerberus console" });
+    var defs = el("defs", {});
+    var mk = el("marker", { id: "arr", viewBox: "0 0 10 10", refX: "9", refY: "5", markerUnits: "userSpaceOnUse", markerWidth: "11", markerHeight: "11", orient: "auto-start-reverse" });
+    mk.appendChild(el("path", { d: "M0 0 L10 5 L0 10 z", fill: "context-stroke" }));
+    defs.appendChild(mk); svg.appendChild(defs);
+    svg.appendChild(el("rect", { x: 0, y: 0, width: 960, height: 540, fill: "var(--bg)" }));
+    svg.appendChild(el("text", { x: 20, y: 30, "class": "hdr" }, "Cerberus console: ask a question"));
+    hdrStep = el("text", { x: 940, y: 30, "text-anchor": "end", "class": "hdr" }, "");
+    svg.appendChild(hdrStep);
+    var k, e, id;
+    for (id in EDGES) {
+      e = EDGES[id];
+      var ea = { x1: e[0], y1: e[1], x2: e[2], y2: e[3], "class": "edge", "marker-end": "url(#arr)" };
+      if (id === "core-api") ea["marker-start"] = "url(#arr)";
+      edgeEls[id] = el("line", ea);
+      svg.appendChild(edgeEls[id]);
+    }
+    for (id in NODES) {
+      k = NODES[id];
+      var g = el("g", { "class": "node", tabindex: "0", role: "button", "data-id": id });
+      g.appendChild(el("rect", { x: k.x, y: k.y, width: k.w, height: k.h, rx: 8 }));
+      var narrow = k.w < 100, tx = k.x + (narrow ? k.w / 2 : 10), anchor = narrow ? "middle" : "start";
+      var ty = k.y + 22;
+      if (id === "api") {
+        g.appendChild(el("text", { x: tx, y: ty, "class": "t", "text-anchor": anchor }, "Loopback"));
+        g.appendChild(el("text", { x: tx, y: ty + 17, "class": "t", "text-anchor": anchor }, "HTTP API"));
+        ty += 17;
+      } else {
+        g.appendChild(el("text", { x: tx, y: ty, "class": "t", "text-anchor": anchor }, k.t));
+      }
+      for (var i = 0; i < k.s.length; i++) {
+        g.appendChild(el("text", { x: tx, y: ty + 20 + i * 17, "class": "s", "text-anchor": anchor }, k.s[i]));
+      }
+      nodeEls[id] = g; svg.appendChild(g);
+    }
+    if (!FRAME_MODE) svg.appendChild(el("text", { x: 20, y: 330, "class": "legend" }, "Box = click or press Enter for detail."));
+    svg.appendChild(el("text", { x: 20, y: 348, "class": "legend" }, "Blue = active in this step."));
+    svg.appendChild(el("text", { x: 20, y: 366, "class": "legend" }, "Fake model only. No real call."));
+    svg.appendChild(el("line", { x1: 20, y1: 418, x2: 940, y2: 418, stroke: "var(--line)", "stroke-width": 1 }));
+    capTitle = el("text", { x: 20, y: 448, "class": "cap1" }, "");
+    svg.appendChild(capTitle);
+    for (var j = 0; j < 3; j++) { capLines[j] = el("text", { x: 20, y: 480 + j * 24, "class": "cap2" }, ""); svg.appendChild(capLines[j]); }
+    return svg;
+  }
+
+  var cur = 0, selected = null;
+  function paint(step) {
+    cur = step;
+    var s = STEPS[step], id;
+    for (id in nodeEls) { nodeEls[id].classList.toggle("on", s.n.indexOf(id) >= 0); }
+    for (id in edgeEls) { edgeEls[id].classList.toggle("on", s.e.indexOf(id) >= 0); }
+    capTitle.textContent = s.t;
+    for (var i = 0; i < 3; i++) { capLines[i].textContent = s.c[i] || ""; }
+    hdrStep.textContent = "Step " + (step + 1) + " of " + STEPS.length;
+    return s;
+  }
+
+  // ---- frame mode (for the GIF): #frame=N, N from 1 to 12 -----------------
+  var fm = /^#frame=(\d{1,2})$/.exec(location.hash);
+  if (fm) {
+    var n = Math.min(Math.max(parseInt(fm[1], 10), 1), STEPS.length);
+    document.body.classList.add("frame");
+    document.getElementById("page").hidden = true;
+    var root = document.createElement("div");
+    root.style.cssText = "width:960px;height:540px";
+    var svgF = buildSvg();
+    svgF.setAttribute("width", "960"); svgF.setAttribute("height", "540");
+    root.appendChild(svgF); document.body.appendChild(root);
+    paint(n - 1);
+    return;
+  }
+
+  // ---- interactive page ---------------------------------------------------
+  var diagram = document.getElementById("diagram");
+  var svg = buildSvg();
+  diagram.appendChild(svg);
+  document.getElementById("controls").hidden = false;
+  var detail = document.getElementById("detail");
+  var live = document.getElementById("live");
+  var stepno = document.getElementById("stepno");
+  var listItems = document.getElementById("steplist").children;
+  var play = document.getElementById("b-play");
+  var timer = null;
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function show(step) {
+    var s = paint(step), i;
+    for (i = 0; i < listItems.length; i++) {
+      if (i === step) listItems[i].setAttribute("aria-current", "step"); else listItems[i].removeAttribute("aria-current");
+    }
+    stepno.textContent = "Step " + (step + 1) + " of " + STEPS.length;
+    live.textContent = s.t + ". " + s.c.join(" ");
+    document.getElementById("b-prev").disabled = step === 0;
+    document.getElementById("b-next").disabled = step === STEPS.length - 1;
+  }
+  function stop() { if (timer !== null) { clearInterval(timer); timer = null; } play.textContent = "Play"; }
+  function select(id) {
+    var d = DETAIL[id], k;
+    for (k in nodeEls) nodeEls[k].classList.toggle("sel", k === id);
+    while (detail.firstChild) detail.removeChild(detail.firstChild);
+    var h = document.createElement("p"); var b = document.createElement("strong"); b.textContent = d[0]; h.appendChild(b);
+    var p = document.createElement("p"); p.textContent = d[1];
+    var q = document.createElement("p"); q.appendChild(document.createTextNode("Source: "));
+    var a = document.createElement("a"); a.setAttribute("href", d[2]); a.textContent = d[2]; q.appendChild(a);
+    detail.appendChild(h); detail.appendChild(p); detail.appendChild(q);
+  }
+  svg.addEventListener("click", function (ev) {
+    var t = ev.target;
+    while (t && t !== svg) { if (t.getAttribute && t.getAttribute("data-id")) { select(t.getAttribute("data-id")); return; } t = t.parentNode; }
+  });
+  svg.addEventListener("keydown", function (ev) {
+    var t = ev.target;
+    if ((ev.key === "Enter" || ev.key === " ") && t.getAttribute && t.getAttribute("data-id")) { ev.preventDefault(); select(t.getAttribute("data-id")); }
+  });
+  document.getElementById("b-prev").addEventListener("click", function () { stop(); if (cur > 0) show(cur - 1); });
+  document.getElementById("b-next").addEventListener("click", function () { stop(); if (cur < STEPS.length - 1) show(cur + 1); });
+  document.getElementById("b-reset").addEventListener("click", function () { stop(); show(0); });
+  if (reduce) {
+    play.disabled = true;
+    play.title = "Your system asks for reduced motion, so there is no automatic play. Use the step buttons.";
+    play.textContent = "Play (off: reduced motion)";
+  }
+  play.addEventListener("click", function () {
+    if (reduce) return;
+    if (timer !== null) { stop(); return; }
+    if (cur >= STEPS.length - 1) show(0);
+    play.textContent = "Pause";
+    timer = setInterval(function () { if (cur >= STEPS.length - 1) { stop(); } else { show(cur + 1); } }, 3500);
+  });
+  show(0);
+
+  // ---- tabs ---------------------------------------------------------------
+  var tabs = Array.prototype.slice.call(document.querySelectorAll("[role=tab]"));
+  var panels = tabs.map(function (t) { return document.getElementById(t.getAttribute("aria-controls")); });
+  function activate(i, focus) {
+    tabs.forEach(function (t, j) {
+      var on = i === j;
+      t.setAttribute("aria-selected", on ? "true" : "false");
+      t.tabIndex = on ? 0 : -1;
+      panels[j].hidden = !on;
+    });
+    if (focus) tabs[i].focus();
+    if (history.replaceState) history.replaceState(null, "", "#" + panels[i].id);
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener("click", function () { activate(i, false); });
+    t.addEventListener("keydown", function (ev) {
+      var n = tabs.length, j = -1;
+      if (ev.key === "ArrowRight") j = (i + 1) % n;
+      else if (ev.key === "ArrowLeft") j = (i + n - 1) % n;
+      else if (ev.key === "Home") j = 0;
+      else if (ev.key === "End") j = n - 1;
+      if (j >= 0) { ev.preventDefault(); activate(j, true); }
+    });
+  });
+  var start = 0, h = location.hash.slice(1);
+  panels.forEach(function (p, i) { if (p.id === h) start = i; });
+  activate(start, false);
+
+  // ---- table filter -------------------------------------------------------
+  var rows = Array.prototype.slice.call(document.querySelectorAll("#ideas-table tbody tr"));
+  var ft = document.getElementById("f-text"), fs = document.getElementById("f-state"), fc = document.getElementById("f-count");
+  ft.disabled = false; fs.disabled = false;
+  function filter() {
+    var q = ft.value.trim().toLowerCase(), s = fs.value, shown = 0;
+    rows.forEach(function (r) {
+      var ok = (s === "" || r.getAttribute("data-s") === s) && (q === "" || r.textContent.toLowerCase().indexOf(q) >= 0);
+      r.hidden = !ok; if (ok) shown++;
+    });
+    fc.textContent = shown + " of " + rows.length + " rows shown";
+  }
+  ft.addEventListener("input", filter); fs.addEventListener("change", filter);
+  filter();
+})();
+</script>
+</body>
+</html>

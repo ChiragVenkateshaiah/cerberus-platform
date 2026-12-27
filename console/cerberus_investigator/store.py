@@ -18,6 +18,10 @@ from pathlib import Path
 
 SESSION_ID = re.compile(r"[0-9a-f]{32}")
 TTL_SECONDS = 24 * 3600
+# `created` is a Unix time in seconds (time.time()). The largest value is the last second of
+# year 9999 in UTC, the largest date Python's datetime holds. NaN, Infinity and bigger values
+# are damaged.
+CREATED_MAX = 253402300799
 MAX_SESSIONS = 100  # live files; a bound of this build, not of the ADR
 MAX_FILE_BYTES = 4 * 1024 * 1024
 # The session list reads less than the full bound (S1). By estimate from loop.py and context.py, a
@@ -89,6 +93,11 @@ def write_token(state_dir: Path) -> str:
     return token
 
 
+def created_ok(value) -> bool:
+    """Whether a header `created` is a usable time. NaN fails the range test, so it is refused."""
+    return type(value) in (int, float) and 0 <= value <= CREATED_MAX
+
+
 def _line(record: dict) -> bytes:
     return json.dumps(record, ensure_ascii=True, separators=(",", ":")).encode() + b"\n"
 
@@ -101,7 +110,7 @@ def parse(raw: bytes) -> list[dict] | None:
         return None
     if not found or not all(isinstance(r, dict) for r in found):
         return None
-    if found[0].get("t") != "session" or type(found[0].get("created")) not in (int, float):
+    if found[0].get("t") != "session" or not created_ok(found[0].get("created")):
         return None
     if type(found[0].get("model")) is not str:  # no model: damaged, so 404 on every route
         return None
@@ -154,7 +163,7 @@ class Store:
             return None
         if not isinstance(header, dict) or header.get("t") != "session":
             return None
-        if type(header.get("created")) not in (int, float) or type(header.get("model")) is not str:
+        if not created_ok(header.get("created")) or type(header.get("model")) is not str:
             return None
         return header
 

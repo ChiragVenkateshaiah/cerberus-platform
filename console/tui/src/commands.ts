@@ -30,6 +30,7 @@ import {
   type DecisionRequest,
   type OwnerMark,
   type PolicyView,
+  type RulesView,
   compareRuns,
   type FindingsList,
   type ConsoleState,
@@ -78,6 +79,8 @@ export const NO_RUN_TEXT = "No session is open. Open a session to see its run.";
 export const THEME_RESTART_TEXT = "The theme is set in the settings file. Restart the client to change it.";
 /** The notice of /policy with extra text. The command takes no argument (card 21.20s, PR 2). */
 export const POLICY_ARGUMENT_TEXT = "/policy takes no argument.";
+/** The notice of /rules with extra text. The command takes no argument (ADR 0046 D7). */
+export const RULES_ARGUMENT_TEXT = "/rules takes no argument.";
 /** ADR 0041 D3: the AWS views. Status is live and asks first; runs and cost are recorded. */
 export type AwsCommand = AwsView["command"];
 export const AWS_BUSY_TEXT = "A read is already running. Press Escape to discard it.";
@@ -214,6 +217,9 @@ export type FindingsOutcome = { ok: true; list: FindingsList } | { ok: false };
 /** The tool policy read (card 21.20s, PR 2). A failure carries no server text: the panel shows its fixed text. */
 export type PolicyOutcome = { ok: true; view: PolicyView } | { ok: false };
 
+/** The house rules read (ADR 0046 D7). `off` is true when the server has no route (404): the flag is off. No server text. */
+export type RulesOutcome = { ok: true; view: RulesView } | { ok: false; off: boolean };
+
 /** The result of one owner mark save (ADR 0045 D4). A failure carries the fixed text only; `changed` is true for item_changed. */
 export type MarkOutcome = { ok: true; mark: OwnerMark } | { ok: false; text: string; changed: boolean };
 
@@ -269,6 +275,15 @@ export function createCommands(deps: CommandDeps) {
       return { ok: true, view: await api.getPolicy() };
     } catch {
       return { ok: false };
+    }
+  }
+
+  /** The house rules, read only (ADR 0046 D7). The session of the shown tab is asked about when one is open. */
+  async function loadRules(sessionId: string | null): Promise<RulesOutcome> {
+    try {
+      return { ok: true, view: await api.getRules(sessionId === null ? undefined : sessionId) };
+    } catch (error) {
+      return { ok: false, off: error instanceof ApiError && error.status === 404 };
     }
   }
 
@@ -526,6 +541,7 @@ export function createCommands(deps: CommandDeps) {
     loadRun,
     loadFindings,
     loadPolicy,
+    loadRules,
     saveMark,
     loadCompare,
     resumeLast,

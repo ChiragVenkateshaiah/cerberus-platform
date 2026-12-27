@@ -265,3 +265,15 @@ Leftovers, and why they remain:
 - Threat-model PR #312: ADR 0040 (line 274) cites `console/app` paths. PR #312 is not in this repo, so its paths must be rechecked there.
 - `articles/linkedin/2026-12-18-console.md` cites `console/app` paths. Re-cite them by commit or by the parity table above, before the post.
 - ADR 0040 (line 204) names the old `console/app` path. That is history, so the text stays.
+
+## House rules view (21.20m, slice S4)
+
+- `/rules` opens a read-only dialog (ADR 0046 D7). It shows the state, the hash, the reason when the server sends one, and the
+  recorded label and hash of the open session. Then it shows the masked text, one row per line.
+- The text is data. It goes through `SafeText` and the list, never `innerHTML`. The source scan and the Trusted Types build test
+  hold that.
+- With the server flag off, the route answers 404. The dialog then shows `house rules are off (start the server with --house-rules)`.
+- Escape closes the dialog, and the composer gets the focus back. Arrow keys, Home, End, PageUp and PageDown move the mark, as in `/policy`.
+- The dialog has no write path. The owner edits the file in their own editor; a new session reads the edit.
+- The dialog is `src/read-panel.tsx`, shared with `/policy`. The logic is `src/rules-logic.ts` (no DOM).
+- Tests: `src/rules-logic.test.ts`, `console/client-core/src/rules-view.test.ts` and `e2e/rules.spec.ts` (Playwright, with the route answered by `page.route`).
