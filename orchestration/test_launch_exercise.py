@@ -44,7 +44,12 @@ echo "kubectl $*" >>"$STUB_LOG"
 case "$1" in
   get) echo COMPLETED ;;
   logs) echo "[generate] done"; echo "[spark-transform] appended 5 new events (silver now 5)" ;;
-  apply) [[ -z "${STUB_KUBECTL_APPLY_FAIL:-}" ]] || exit 1 ;;
+  apply)
+    # Read the whole manifest, as the real kubectl does. A stub that exits without
+    # reading made `sed ... | kubectl apply -f -` die with SIGPIPE (exit 141) when
+    # the stub won the race against sed.
+    echo "kubectl apply stdin_bytes=$(wc -c)" >>"$STUB_LOG"
+    [[ -z "${STUB_KUBECTL_APPLY_FAIL:-}" ]] || exit 1 ;;
 esac
 exit 0
 """
@@ -272,6 +277,17 @@ def test_a_failed_ledger_correction_is_not_silent(tree):
 def test_data_quality_failure_exits_3_and_dbt_failure_exits_1(tree):
     assert run(tree, STUB_DQ_RC=3)[0] == 3
     assert run(tree, STUB_DBT_RC=1)[0] == 1
+
+
+def test_the_kubectl_stub_reads_the_whole_manifest_from_the_pipe(tree):
+    """Regression for the 141 flake: `sed | kubectl apply -f -` under pipefail dies
+    with SIGPIPE if the consumer exits before sed has written. The stub must drain
+    stdin, so the byte count is always the full rendered manifest."""
+    rc, out, calls = run(tree)
+    assert rc == 0, out
+    line = next(c for c in calls if c.startswith("kubectl apply stdin_bytes="))
+    template = REPO / "transform/spark/spark-application-generate-downloads.yaml"
+    assert int(line.split("=")[1]) > len(template.read_bytes()) // 2
 
 
 def test_there_is_no_keep_flag(tree):
