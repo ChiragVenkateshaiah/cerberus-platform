@@ -28,7 +28,7 @@ tracks what is open and why each newly Accepted ADR was accepted.
 | 0046 | Accepted (2026-12-26), design stage: an owner house rules file (`~/.cerberus/house_rules.txt`), guidance only, read at session create, bound by hash; no code reads a key from it; off by default behind `--house-rules`; the text reaches the model in a delimited block; one PROMPT line added; amends 0039 D4 and D7 for the house rules file only, and 0043 D6 for 21.20m only (build on the fake model). Server slice and route built (#492, #493), off by default; views not built |
 | 0047 | Accepted (2026-12-26): console long drafts: multi-line composer and /draft; external editor deferred; amends nothing; built: multi-line composer (#491) and /draft (#494); external editor not built |
 | 0048 | Accepted (2026-12-26): console eval-window caps. The eval route (`eval_inv --live`) gets its own committed caps (day $2.00, December month $2.00; day amended 2026-12-26 from $0.60 for a one-day eval); console use keeps day $0.30 and month $1.00; one ledger, so the sums count both routes; the session and turn caps and every gate are unchanged. Amends 0039 D6 and D7 for the eval route only. Owner: "Raise caps for one eval window" (2026-12-26). Built in PR #497; no live call yet |
-| 0049 | Proposed (2026-12-27), design stage: Rust differential oracle for the money core; std only, zero crates, never shipped; stage 1 is masking and the ledger money and row rules. Amends 0042 D2 by name; amends nothing else. Owner answers of 2026-12-27 recorded in the ADR. Nothing is built |
+| 0049 | Accepted (2026-12-27), design stage: Rust differential oracle for the money core; std only, zero crates, never shipped; stage 1 is masking and the ledger money and row rules. Amends 0042 D2 by name; amends nothing else. Owner answers of 2026-12-27 recorded in the ADR. Nothing is built |
 
 0030 accepted 2026-11-28 after Run A (s1127100843-a) passed, by owner answer
 of 2026-11-25. 0033 accepted 2026-12-02 in the Phase 17 close-out PR, after the
@@ -591,9 +591,9 @@ Not Accepted. The owner decides acceptance. Nothing is built: no framework, no d
 | AgentCore idle cost; Observability and Evaluations in ca-central-1 | stage 2 | not checked (U) |
 | Web facts on Strands and AgentCore | the plan's web read, 2026-12-20 | not re-read for this ADR |
 
-## Proposed record: 0049 (Proposed 2026-12-27, design stage)
+## Accepted record: 0049 (Accepted 2026-12-27, design stage)
 
-Not Accepted. The owner decides acceptance. Nothing is built: no Rust code, no toolchain, no CI job and no model call. Amends 0042 D2 by name only.
+Accepted by the owner ("I accept", 2026-12-27). Nothing is built yet: no Rust code, no toolchain, no CI job and no model call. Amends 0042 D2 by name only.
 
 | Claim | Evidence | State |
 |---|---|---|
@@ -603,6 +603,6 @@ Not Accepted. The owner decides acceptance. Nothing is built: no Rust code, no t
 | 0042 D2 amendment line | `docs/adr/0042-console-desktop-and-rust.md`, Status | done 2026-12-27 (this PR) |
 | Rattle facts (research preview, sources) | ADR 0049 Context, F14 | not checked; the source URLs were not checked (U) |
 | Rust stable version and rustup on `ubuntu-latest` | a CI run in 20.11b | not checked (U) |
-| Sonnet review of ADR 0049 | review of the written record | pending |
-| Owner acceptance of ADR 0049 | owner word | pending, owner |
+| Sonnet review of ADR 0049 | review of the written record | done 2026-12-27 (CHANGES; nine findings applied) |
+| Owner acceptance of ADR 0049 | owner word | done 2026-12-27 |
 | Stage 1 evidence: 1,000,000 cases, zero open differences | CI runs of 20.11b to 20.11e | pending |

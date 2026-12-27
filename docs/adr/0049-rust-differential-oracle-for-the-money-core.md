@@ -4,9 +4,7 @@ Date: 2026-12-27
 
 ## Status
 
-Proposed (2026-12-27), design stage. Amends ADR 0042 D2 (the Rust trigger) by name; amends nothing else. Nothing is built.
-
-The owner has not accepted this record. The owner decides acceptance.
+Accepted (2026-12-27), design stage. The owner answered "I accept" on 2026-12-27, after the Opus plan and a Sonnet review of the record (CHANGES, all nine findings applied). Amends ADR 0042 D2 (the Rust trigger) by name; amends nothing else. Nothing is built: the build slices 20.11b to 20.11e follow.
 
 Plan: [docs/plans/2026-12-27-rust-core-differential-oracle.md](../plans/2026-12-27-rust-core-differential-oracle.md) (an Opus plan of 2026-12-27). Marks: (V) verified from a file on 2026-12-27; (U) unverified.
 
@@ -234,9 +232,9 @@ Status: **Proposed** (2026-12-27), design stage. Nothing is built. The owner has
 | Opus plan | [the plan](../plans/2026-12-27-rust-core-differential-oracle.md), 2026-12-27 | done 2026-12-27 |
 | Owner answers 1 to 4 | "Owner answers" in this record, from plan section 10 | done 2026-12-27 |
 | 0042 D2 amendment line | `docs/adr/0042-console-desktop-and-rust.md`, Status (one line) | done 2026-12-27 (this PR) |
-| Sonnet review of this record | review of the written record | pending |
-| Phases.md and README entry for step 20.11 (added when the owner accepts the record) | `Phases.md`; README | pending |
-| Owner says "I accept" | owner word | pending, owner |
+| Sonnet review of this record | review of the written record | done 2026-12-27 (CHANGES; nine findings applied in the same PR) |
+| Phases.md and README entry for step 20.11 (added when the owner accepts the record) | `Phases.md`; README | done 2026-12-27 (this PR) |
+| Owner says "I accept" | owner word | done 2026-12-27 |
 | Slice 20.11b, skeleton: CI run URL, case count, open differences = 0, finding PRs; `check_test_wiring.py` knows the harness (cargo marker or explicit exception with a reason) | CI run of the `rust-oracle` job; harness output; the wiring check | pending |
 | Slice 20.11c, masking: CI run URL, case count, open differences = 0, finding PRs | CI run; harness output | pending |
 | Slice 20.11d, money and rows: CI run URL, case count, open differences = 0, finding PRs | CI run; harness output | pending |
