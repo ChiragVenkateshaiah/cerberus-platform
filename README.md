@@ -283,6 +283,7 @@ articles/        weekly engineering write-ups
 - [docs/console-mcp-demo.md](docs/console-mcp-demo.md): try the read-only MCP server from an agent client you already use
 - [docs/console-api.md](docs/console-api.md): the console investigator's API reference, generated from its OpenAPI file (local only, fake model)
 - [docs/lab/](docs/lab/): scenario cards for the Incident Replay Lab (planned, not built)
+- [docs/architecture/](docs/architecture/): the console architecture as an interactive page and a GIF: front end and back end status, how they talk, the ideas taken from OpenCode, the money gate (open the HTML from a local copy)
 - [docs/architecture.md](docs/architecture.md): Phase 1 MVP architecture write-up
 - [articles/README.md](articles/README.md): index of the published articles
 
