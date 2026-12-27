@@ -446,6 +446,11 @@ NAMED_SEEDS: dict[str, str] = {
     "T2 BUG-8 labelled scheme placeholder": "token=Basic  <TOKEN>",
     "arabic-indic account": f"account {ARABIC_12} end",
     "full-width account": f"id {FULLWIDTH_12}.",
+    "superscript digits are not Nd": "\u00b2\u00b3\u00b9" * 4,
+    "roman numerals are not Nd": "\u2160" * 12,
+    "circled digits are not Nd": "\u2460" * 12,
+    "cjk numerals are word characters": "\u4e00\u4e8c\u4e09\u56db\u4e94" * 2 + "\u3007\u4e00",
+    "no-category digit next to account": "\u00b2123456789012",
     "mixed-script account": "123456\u0667\u0668\u0669\u0660\u0661\u0662x",
     "twelve digits inside thirteen": f"1234567890123 and {ARABIC_12}\u0663",
     "uuid upper": "ABCDEF01-2345-6789-ABCD-EF0123456789",
@@ -1028,3 +1033,89 @@ def test_mask_fuzz_within_the_budget(
     if all_diffs:
         _fail_with(binary, rust_home, all_diffs, sorted(bad_texts, key=len))
     assert cases > 0
+
+
+CP_STRIDE = 1999
+_U = "123e4567-e89b-12d3-a456-426614174000"
+_JWT_L = "abc"
+_BASE40 = "Ab1" + "xy" * 18 + "z"
+# Each template puts one code point in a context where a Unicode class decides the match.
+CP_TEMPLATES: list[Callable[[str], str]] = [
+    lambda x: x * 12,
+    lambda x: "1234567890" + x + "1",
+    lambda x: x + "12345678901",
+    lambda x: "12345678901" + x,
+    lambda x: f"us-east-{x}_Ab",
+    lambda x: f"us-east-1_Ab{x}",
+    lambda x: f"{x}us-east-1_Ab",
+    lambda x: x + _U,
+    lambda x: _U + x,
+    lambda x: f"{_U[:10]}{x}{_U[11:]}",
+    lambda x: f"{x}code=a{x}b",
+    lambda x: f"code={x}b&state=a{x}",
+    lambda x: f"arn:aws{x}:s3:::b",
+    lambda x: f"arn:aws:s3{x}b c",
+    lambda x: f"Bearer{x}abc.d{x}e",
+    lambda x: f"Bearer  {x}abc",
+    lambda x: f"password={x}abc{x}",
+    lambda x: f"password{x}=abc",
+    lambda x: f"password= {x}abc",
+    lambda x: f"pass{x}ord=abc token={x}",
+    lambda x: f"Authorization:{x}Basic{x}abc{x}",
+    lambda x: f"authorization: Ba{x}ic abc",
+    lambda x: f"TO{x}EN=abc a{x}i_key=1 secret{x}key=2",
+    lambda x: f"aws_secret_access_key{x}=abc{x}",
+    lambda x: f"aws_s{x}cret_access_key=abc",
+    lambda x: f"{x}@b.co a@{x}b.co a@b.{x}o a@b.c{x}",
+    lambda x: f"a{x}@b.co",
+    lambda x: f"-----BEGIN {x}PRIVATE KEY-----",
+    lambda x: f"-----BEGIN PRIVATE KEY-----{x}-----END PRIVATE KEY-----{x}",
+    lambda x: f"eyJ{x}.a.b eyJa.{x}.b eyJa.b.{x}",
+    lambda x: f"ghp_{x}aaaaaaaaaa {x}ghp_aaaaaaaaaaa xox{x}-aaaaaaaaaa",
+    lambda x: "a" * 50 + x + "a" * 50,
+    lambda x: f"a://u{x}:pw@h a://u:p{x}w@h",
+    lambda x: _BASE40[:20] + x + _BASE40[21:],
+    lambda x: f"1234-5678-{x}234",
+]
+
+
+def _sensitive_code_points() -> list[int]:
+    """Code points where a Unicode class changes, their neighbours, the case folds, and a stride."""
+    keys = []
+    for code in range(0x110000):
+        ch = chr(code)
+        keys.append(
+            (ch.isdecimal(), ch.isalnum(), ch.isspace(), ch.isalpha(), ch.lower() != ch)
+            if not 0xD800 <= code <= 0xDFFF
+            else None
+        )
+    pick = set(range(0, 0x180)) | set(range(0, 0x110000, CP_STRIDE))
+    for code in range(1, 0x110000):
+        if keys[code] != keys[code - 1]:
+            pick |= {code - 1, code}
+        low = chr(code).lower() if keys[code] is not None else ""
+        if len(low) == 1 and low.isascii() and low.isalpha() and chr(code).isascii() is False:
+            pick.add(code)
+    pick |= {0x110000 - 1, 0xFFFF, 0x10000}
+    return sorted(c for c in pick if c < 0x110000 and not 0xD800 <= c <= 0xDFFF)
+
+
+def test_mask_every_sensitive_code_point_in_context(binary: Path, rust_home: Path) -> None:
+    """Each template, with each sensitive code point. CERBERUS_RUST_CP_STRIDE=1 is exhaustive."""
+    _require_same_unicode()
+    global CP_STRIDE  # noqa: PLW0603
+    CP_STRIDE = int(os.environ.get("CERBERUS_RUST_CP_STRIDE", CP_STRIDE))
+    points = _sensitive_code_points()
+    bad: list[str] = []
+    batch: list[str] = []
+    checked = 0
+    for code in points:
+        batch += [template(chr(code)) for template in CP_TEMPLATES]
+        if len(batch) >= 4000:
+            bad += _mask_diffs(binary, rust_home, batch, f"code point near U+{code:04X}")
+            checked += len(batch)
+            batch = []
+    bad += _mask_diffs(binary, rust_home, batch, "code point, last batch")
+    checked += len(batch)
+    print(f"code point test: {len(points)} code points, {checked} texts, {len(bad)} differences")
+    assert not bad, bad[:10]
