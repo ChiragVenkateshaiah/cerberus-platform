@@ -10,8 +10,10 @@ A std-only differential test oracle for `agents/cerberus_core`. Decision record:
 - Stage 1, slice 20.11b: the `--version` flag, an `echo` op and the strict JSON subset.
 - Stage 1, slice 20.11c: the masking ops `mask`, `mask_step_one` and `mask_step_two`, and their
   differential test.
-- Stage 1, slice 20.11d (this slice): the money and row ops `to_micro`, `format`, `parse_money`,
+- Stage 1, slice 20.11d: the money and row ops `to_micro`, `format`, `parse_money`,
   `parse_row`, `parse` and `row_line`, and their differential test.
+- Stage 1, slice 20.11e (this slice): hostile generators, the evidence report and the threat-model rows
+  62 to 65 (`docs/security/console-threat-model.md`).
 - It has zero crates. `tools/ops/check_rust_deps.py` checks this.
 
 ## Protocol
@@ -157,3 +159,31 @@ The harness compares the Python function and the Rust op byte for byte on a fixe
 timed fuzz (`CERBERUS_RUST_MONEY_SECONDS`, default 30 s; the seed is logged; `CERBERUS_RUST_SEED` repeats it).
 Run record (2026-12-27): 3 fixed seeds of 6,000 cases, then timed fuzz of 100 s on seeds 101, 202, 303 and 404 with 2.12 to 2.14 million cases each (8.5 million in all), and one 30 s run of 646,000 cases: zero differences. A Python raise that is not a `CallRefused` is a Python bug: the harness fails on it unless it is listed in
 `KNOWN_PYTHON_RAISES`, and the list is empty.
+
+## Hostile mode and the evidence report (slice 20.11e)
+
+The harness has a hostile mode (`hostile_round` in `agents/tests/test_diff_core_rs.py`). It builds
+surrogate escapes (lone and paired), NUL, lines of 70 KB and more, nesting to 100,000 levels, objects
+with 100,000 keys, lines of exactly 1 MiB minus 1, 1 MiB and 1 MiB plus 1 bytes, invalid UTF-8, a BOM,
+CRLF, lines mutated from the corpus (a flipped byte or bit, two lines spliced, bad UTF-8 inserted), ledgers
+and rows with the same shapes, and masking texts built from the secret shapes with hostile separators.
+Python and Rust must agree byte for byte on every op. The rules:
+
+- The Python side must never raise except `CallRefused`. A raise is a Python bug and fails the run.
+- The Rust side must never panic or hang. `run_hostile` gives each batch 10 s, kills the child on
+  a hang, and fails on any non-zero exit. It then runs the lines one by one and names the input.
+- The peak memory of the child is read with `wait4`. The tests assert under 512 MB.
+- A mutated money request line has no Python model. Its reply is only checked to be one valid reply.
+- The child runs with `HOME` set to a temp folder and nothing else in the environment.
+
+`tools/ops/oracle_report.py` runs the fuzz entry points for given seeds and a total budget and prints
+one JSON report (cases per op, seeds, differences, versions, git commit). It writes a file only with
+`--write`, to `observability/runs/rust-oracle-<date>.json`. The `rust-oracle` job runs it with a 120 s
+budget, and the job log is the evidence. ADR 0049 D8 sets the stage 1 goal: 1,000,000 cases with zero
+open differences. Finding F1 (see above) is a Python difference class that is still open.
+
+```
+PYTHONPATH=agents:console python3 tools/ops/oracle_report.py --seeds 101,202 --budget 120
+CERBERUS_RUST_HOSTILE_SECONDS=60 CERBERUS_RUST_ORACLE=1 CERBERUS_REQUIRE_RUST=1 \
+  python -m pytest -q agents/tests/test_diff_core_rs.py -k hostile
+```
