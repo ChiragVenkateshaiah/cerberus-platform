@@ -696,9 +696,9 @@ estimate at 20.1._
 - [ ] 20.11 Rust differential oracle for the money core (21 h; ADR 0049, Accepted 2026-12-27; std only, never shipped; does not gate any console milestone)
       - 20.11a ADR 0049 and the ADR 0042 D2 amendment (2 h): done 2026-12-27 (#516)
       - 20.11b skeleton: workspace, toolchain pin, JSON-lines framing, dependency and grep checks, the `rust-oracle` CI job, the verify step (4 h): done 2026-12-27 (#517)
-      - 20.11c masking oracle and harness (6 h)
-      - 20.11d money and row rules (6 h)
-      - 20.11e hostile generators and threat-model rows (3 h)
+      - 20.11c masking oracle and harness (6 h): done 2026-12-27 (#521)
+      - 20.11d money and row rules (6 h): done 2026-12-27 (#522); finding F1, a Python looseness, open for an owner decision
+      - 20.11e hostile generators and threat-model rows (3 h): done 2026-12-27 (this PR; PR number added at merge); stage 1 evidence complete except F1
 
 ---
 

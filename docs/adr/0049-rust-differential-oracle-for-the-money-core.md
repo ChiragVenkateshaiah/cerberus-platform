@@ -4,7 +4,7 @@ Date: 2026-12-27
 
 ## Status
 
-Accepted (2026-12-27), design stage. The owner answered "I accept" on 2026-12-27, after the Opus plan and a Sonnet review of the record (CHANGES, all nine findings applied). Amends ADR 0042 D2 (the Rust trigger) by name; amends nothing else. Nothing is built: the build slices 20.11b to 20.11e follow.
+Accepted (2026-12-27), design stage. The owner answered "I accept" on 2026-12-27, after the Opus plan and a Sonnet review of the record (CHANGES, all nine findings applied). Amends ADR 0042 D2 (the Rust trigger) by name; amends nothing else. The build slices 20.11b to 20.11e are built (20.11e in its PR). Stage 1 evidence is complete except the open finding F1 (see Acceptance evidence); the owner decides whether to close it.
 
 Plan: [docs/plans/2026-12-27-rust-core-differential-oracle.md](../plans/2026-12-27-rust-core-differential-oracle.md) (an Opus plan of 2026-12-27). Marks: (V) verified from a file on 2026-12-27; (U) unverified.
 
@@ -226,7 +226,7 @@ Owner answers of 2026-12-27, recorded from section 10 of the plan:
 
 ## Acceptance evidence
 
-Status: **Proposed** (2026-12-27), design stage. Nothing is built. The owner has not accepted this record.
+Status: **Accepted** (2026-12-27), design stage. Stage 1 is built. Stage 1 evidence is complete except the open finding F1; stage 1 is not marked done until the owner closes F1 (D8: zero open differences).
 
 | Claim | Evidence | State on 2026-12-27 |
 |---|---|---|
@@ -238,6 +238,7 @@ Status: **Proposed** (2026-12-27), design stage. Nothing is built. The owner has
 | Phases.md and README entry for step 20.11 (added when the owner accepts the record) | `Phases.md`; README | done 2026-12-27 (this PR) |
 | Owner says "I accept" | owner word | done 2026-12-27 |
 | Slice 20.11b, skeleton: CI run URL, case count, open differences = 0, finding PRs; `check_test_wiring.py` knows the harness (cargo marker or explicit exception with a reason) | CI run of the `rust-oracle` job; harness output; the wiring check | done 2026-12-27: PR #517, the `rust-oracle` job passed ([run](https://github.com/ChiragVenkateshaiah/cerberus-platform/actions/runs/52064847006/job/160985984107)); the echo harness ran about 900,000 fuzz cases per run with zero differences; the Sonnet security review found no blocking issue and its findings were applied; the wiring check knows the harness |
-| Slice 20.11c, masking: CI run URL, case count, open differences = 0, finding PRs | CI run; harness output | pending |
-| Slice 20.11d, money and rows: CI run URL, case count, open differences = 0, finding PRs | CI run; harness output | pending |
-| Slice 20.11e, hostile generators and threat-model rows: CI run URL, case count, open differences = 0, finding PRs | CI run; `make threat-model-check` | pending |
+| Slice 20.11c, masking: CI run URL, case count, open differences = 0, finding PRs | CI run; harness output | done 2026-12-27: PR #521; 943,200 fuzz cases plus 7.9 million code-point texts in the lane runs; 0 Rust or masking differences; no finding PR. The CI run URL is on PR #521 (not copied here) |
+| Slice 20.11d, money and rows: CI run URL, case count, open differences = 0, finding PRs | CI run; harness output | done 2026-12-27: PR #522; about 9.1 million cases in the lane runs; 0 Rust differences; one Python looseness, F1 (a ledger header with schema 3.0 is accepted; five xfail tests in `agents/tests/test_hunt_money_oracle.py`; the fix waits for an owner and reviewer decision, see [the triage note](../plans/2026-12-27-ledger-header-float-schema.md)). The CI run URL is on PR #522 (not copied here) |
+| Slice 20.11e, hostile generators and threat-model rows: CI run URL, case count, open differences = 0, finding PRs | CI run; `make threat-model-check` | done 2026-12-27 (this PR): hostile mode in the harness (surrogates, NUL, 70 KB lines, nesting to 100,000, 100,000-key objects, 1 MiB boundary lines, invalid UTF-8, BOM, CRLF, mutated corpus, masking with hostile separators); 0 hostile differences, panics or hangs; peak child memory under 512 MB; threat-model rows 62 to 65; `make threat-model-check` ok; local report `observability/runs/rust-oracle-2026-12-27.json`. The CI run URL (the `rust-oracle` job log, with the 120 s report) is added when the PR's run finishes |
+| Stage 1 evidence, D8 (1,000,000 cases, zero open differences) | the local report above; the CI report in the job log | complete except the open finding F1 (a Python difference class, so "zero open differences" is not yet met). Stage 1 is not marked done until the owner closes F1 |
