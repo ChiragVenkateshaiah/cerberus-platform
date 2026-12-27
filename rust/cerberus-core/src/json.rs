@@ -33,6 +33,11 @@ pub enum Value {
     Bool(bool),
     /// The exact decimal text of an integer, for example "-12" or "123456789012345678901234567890".
     Int(String),
+    /// The exact text of a number with a fraction or an exponent, for example "1e-07". Only
+    /// `parse_with_floats` makes it. The caller decides what the number means.
+    Float(String),
+    /// Text that is already valid JSON. Only the writer reads it; the parser never makes it.
+    Raw(String),
     Str(String),
     Arr(Vec<Value>),
     Obj(BTreeMap<String, Value>),
@@ -42,12 +47,28 @@ pub enum Value {
 #[derive(Debug, PartialEq, Eq)]
 pub struct ParseError;
 
-/// Parses one JSON document from the subset above.
+/// Parses one JSON document from the subset above. The tests use it; the binary uses
+/// `parse_with_floats`, which refuses a float where an op does not allow one.
+#[cfg(test)]
 pub fn parse(text: &str) -> Result<Value, ParseError> {
+    parse_inner(text, false)
+}
+
+/// Like `parse`, but a number with a fraction or an exponent is kept as `Value::Float` (its exact
+/// text) and not refused. The slice 20.11d money ops need the text of a float.
+pub fn parse_with_floats(text: &str) -> Result<Value, ParseError> {
+    parse_inner(text, true)
+}
+
+fn parse_inner(text: &str, floats: bool) -> Result<Value, ParseError> {
     if text.len() > MAX_LINE_BYTES {
         return Err(ParseError);
     }
-    let mut p = Parser { text, pos: 0 };
+    let mut p = Parser {
+        text,
+        pos: 0,
+        floats,
+    };
     p.skip_ws();
     let value = p.value(0)?;
     p.skip_ws();
@@ -67,6 +88,7 @@ pub fn encode(value: &Value) -> String {
 struct Parser<'a> {
     text: &'a str,
     pos: usize,
+    floats: bool,
 }
 
 impl Parser<'_> {
@@ -141,9 +163,23 @@ impl Parser<'_> {
             }
             _ => return Err(ParseError),
         }
-        // A fraction or an exponent is outside the subset.
+        // A fraction or an exponent is outside the subset, unless floats are allowed.
         if matches!(self.peek(), Some(b'.' | b'e' | b'E')) {
-            return Err(ParseError);
+            if !self.floats {
+                return Err(ParseError);
+            }
+            if self.peek() == Some(b'.') {
+                self.pos += 1;
+                self.digits()?;
+            }
+            if matches!(self.peek(), Some(b'e' | b'E')) {
+                self.pos += 1;
+                if matches!(self.peek(), Some(b'+' | b'-')) {
+                    self.pos += 1;
+                }
+                self.digits()?;
+            }
+            return Ok(Value::Float(self.text[start..self.pos].to_string()));
         }
         let digits = &self.text[start..self.pos];
         Ok(Value::Int(if digits == "-0" {
@@ -151,6 +187,19 @@ impl Parser<'_> {
         } else {
             digits.to_string()
         }))
+    }
+
+    /// One or more ASCII digits.
+    fn digits(&mut self) -> Result<(), ParseError> {
+        let start = self.pos;
+        while matches!(self.peek(), Some(b'0'..=b'9')) {
+            self.pos += 1;
+        }
+        if self.pos == start {
+            Err(ParseError)
+        } else {
+            Ok(())
+        }
     }
 
     fn hex4(&mut self) -> Result<u32, ParseError> {
@@ -268,7 +317,7 @@ fn write_value(value: &Value, out: &mut String) {
         Value::Null => out.push_str("null"),
         Value::Bool(true) => out.push_str("true"),
         Value::Bool(false) => out.push_str("false"),
-        Value::Int(text) => out.push_str(text),
+        Value::Int(text) | Value::Float(text) | Value::Raw(text) => out.push_str(text),
         Value::Str(text) => write_str(text, out),
         Value::Arr(items) => {
             out.push('[');
@@ -296,24 +345,30 @@ fn write_value(value: &Value, out: &mut String) {
 }
 
 fn write_str(text: &str, out: &mut String) {
+    let cps: Vec<u32> = text.chars().map(|c| c as u32).collect();
+    quote_cps(&cps, out);
+}
+
+/// Writes code points as a JSON string, like Python json.dumps with ensure_ascii. A code point
+/// may be a lone surrogate (Python str can hold one): it is written as its own \uXXXX escape.
+pub fn quote_cps(cps: &[u32], out: &mut String) {
     out.push('"');
-    for c in text.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\u{8}' => out.push_str("\\b"),
-            '\u{c}' => out.push_str("\\f"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            ' '..='~' => out.push(c),
-            _ => {
-                // UTF-16 units: one for a BMP character, a surrogate pair for an astral one.
-                let mut units = [0u16; 2];
-                for unit in c.encode_utf16(&mut units) {
-                    out.push_str(&format!("\\u{:04x}", unit));
-                }
+    for &cp in cps {
+        match cp {
+            0x22 => out.push_str("\\\""),
+            0x5c => out.push_str("\\\\"),
+            0x08 => out.push_str("\\b"),
+            0x0c => out.push_str("\\f"),
+            0x0a => out.push_str("\\n"),
+            0x0d => out.push_str("\\r"),
+            0x09 => out.push_str("\\t"),
+            0x20..=0x7e => out.push(cp as u8 as char),
+            0x10000.. => {
+                let c = cp - 0x10000;
+                let (high, low) = (0xd800 + (c >> 10), 0xdc00 + (c & 0x3ff));
+                out.push_str(&format!("\\u{high:04x}\\u{low:04x}"));
             }
+            _ => out.push_str(&format!("\\u{cp:04x}")),
         }
     }
     out.push('"');
