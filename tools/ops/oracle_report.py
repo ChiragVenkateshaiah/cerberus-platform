@@ -6,8 +6,13 @@ for the given seeds and a total time budget, and prints one JSON report: cases p
 the number of differences, the versions and the git commit. It writes a file only with --write,
 and only to observability/runs/rust-oracle-<date>.json.
 
-A "case" is one request that the Rust binary answered and the Python model checked. The masking
-fuzz sends each text through three ops, so it counts three cases per text.
+A "case" is one request answered by Rust and checked against Python. The masking fuzz sends each
+text through three ops, so it counts three cases per text. The report breaks the total down per
+phase (echo, mask, money, hostile) and gives cases_without_echo, because echo requests are cheap
+and most numerous.
+
+Stage 1 is NOT done while a finding is open (ADR 0049 D8). case_target_met only says that the case
+count was reached; stage1_done stays false while OPEN_FINDINGS is not empty.
 
 Needs cargo (the pinned toolchain), pytest (the harness imports it) and Python 3.12 for the Unicode
 tables. No network, no AWS. Exit: 0 no differences, 1 a difference or a Python raise, 2 usage or a
@@ -37,6 +42,10 @@ RUNS = Path("observability") / "runs"
 CRATE = ROOT / "rust" / "cerberus-core"
 STAGE1_TARGET = 1_000_000
 DEFAULT_SEEDS = (101, 202, 303, 404)
+# Open findings of stage 1. Remove an entry only when the owner closes it. See
+# docs/plans/2026-12-27-ledger-header-float-schema.md (F1: a ledger header with schema 3.0).
+OPEN_FINDINGS = ["F1"]
+HOSTILE_RSS_KB = 512 * 1024  # the same bound as the harness
 PHASES = ("echo", "mask", "money", "hostile")
 # The share of the budget for each phase. Hostile cases are slow to check and few; they test
 # robustness, not volume.
@@ -101,15 +110,22 @@ def build_report(
         own_home = tempfile.TemporaryDirectory(prefix="oracle_home_")
         home = Path(own_home.name)
     total = harness.FuzzResult()
+    by_phase: dict[str, int] = dict.fromkeys(PHASES, 0)
+    mask_texts = 0
     started = time.monotonic()
     for seed in seeds:
         for phase in PHASES:
-            total.merge(
-                harness.FUZZ_RUNNERS[phase](binary, home, seed, slice_seconds(budget, seeds, phase))
+            part = harness.FUZZ_RUNNERS[phase](
+                binary, home, seed, slice_seconds(budget, seeds, phase)
             )
+            by_phase[phase] += part.total
+            if phase == "mask":
+                mask_texts += part.cases.get("mask", 0)
+            total.merge(part)
     elapsed = time.monotonic() - started
     if own_home is not None:
         own_home.cleanup()
+    case_target_met = total.total >= STAGE1_TARGET and not total.diffs
     return {
         "report": "rust-oracle",
         "date": datetime.datetime.now(datetime.UTC).date().isoformat(),
@@ -117,7 +133,12 @@ def build_report(
         "seeds": seeds,
         "budget_seconds": budget,
         "elapsed_seconds": round(elapsed, 1),
+        "case_definition": "one request answered by Rust and checked against Python",
         "cases_total": total.total,
+        "cases_by_phase": by_phase,
+        "cases_without_echo": total.total - by_phase["echo"],
+        "mask_texts": mask_texts,
+        "mask_requests_per_text": 3,
         "cases_by_op": dict(sorted(total.cases.items())),
         "hostile_cases_by_kind": dict(sorted(total.kinds.items())),
         "differences": len(total.diffs),
@@ -125,7 +146,14 @@ def build_report(
         "python_raises": dict(sorted(total.raises.items())),
         "peak_rss_kb": total.peak_rss_kb,
         "stage1_target_cases": STAGE1_TARGET,
-        "stage1_target_met": total.total >= STAGE1_TARGET and not total.diffs,
+        "case_target_met": case_target_met,
+        "open_findings": list(OPEN_FINDINGS),
+        "stage1_done": case_target_met and not OPEN_FINDINGS,
+        "stage1_done_reason": (
+            "open findings: " + ", ".join(OPEN_FINDINGS) + "; the case target alone is not enough"
+            if OPEN_FINDINGS
+            else "no open finding"
+        ),
         **versions(binary),
     }
 
@@ -162,7 +190,12 @@ def main(argv: list[str] | None = None) -> int:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
         print(f"oracle_report: wrote {path.relative_to(ROOT)}", file=sys.stderr)
-    return 1 if report["differences"] or report["python_raises"] else 0
+    if report["differences"] or report["python_raises"]:
+        return 1
+    if report["peak_rss_kb"] >= HOSTILE_RSS_KB:
+        print("oracle_report: peak child memory is at or over 512 MB", file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

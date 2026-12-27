@@ -2079,8 +2079,11 @@ def run_hostile(
     )
     assert proc.stdin is not None and proc.stdout is not None and proc.stderr is not None
     expired = threading.Event()
+    done = threading.Event()  # set right after wait4: the pid may be reused after that
 
     def expire() -> None:
+        if done.is_set():
+            return
         expired.set()
         with contextlib.suppress(OSError):
             proc.kill()
@@ -2105,6 +2108,7 @@ def run_hostile(
     for worker in workers:
         worker.join()
     _, status, usage = os.wait4(proc.pid, 0)
+    done.set()
     timer.cancel()
     proc.returncode = os.waitstatus_to_exitcode(status)
     proc.stdout.close()
