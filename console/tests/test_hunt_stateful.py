@@ -348,6 +348,9 @@ def run_sequence(seed, tmp_path, data, options, steps=STEPS, budget=4.0):
             if path.exists() and sid not in m.inv._sessions:
                 continue
         if rng.random() < 0.2:
+            # A turn in flight may still be appending a line: a reader can see a half line.
+            # Settle first, so the file is read only when no writer is running.
+            settle(m)
             for p in (state / "sessions").glob("*.jsonl"):
                 assert (
                     store.parse(p.read_bytes()) is not None
