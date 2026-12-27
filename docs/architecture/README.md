@@ -1,7 +1,9 @@
 # Console architecture: page and GIF
 
+![Console request flow, 12 steps](console-architecture.gif)
+
 Last checked: 2026-12-27, on `main` at commit `7bbf3b4` (PR #516). Everything here describes merged work only.
-The model is a scripted fake. No real model call has been made.
+The model is a scripted fake. The console has made no real model call.
 
 ## What is here
 

@@ -77,9 +77,9 @@ body.frame *{transition:none!important;animation:none!important}
 <div class="wrap" id="page">
 <header>
 <h1>Cerberus console: how the front end and the back end work together</h1>
-<p class="lead">Last checked 2026-12-27, on <code>main</code> at commit <code>7bbf3b4</code>. This page describes merged work only. The model is a scripted fake. No real model call has been made.</p>
+<p class="lead">Last checked 2026-12-27, on <code>main</code> at commit <code>7bbf3b4</code>. This page describes merged work only. The model is a scripted fake. The console has made no real model call.</p>
 <noscript><p class="note">JavaScript is off. Every section shows below as plain text. The tabs, the diagram, the step player and the table filter need JavaScript.</p></noscript>
-<p class="note">Idea source only for the OpenCode column: the code, the text and the names are ours. We copied no code, text, names, logos or assets from OpenCode (<a href="../plans/2026-12-19-console-opencode-parity.md">clean-room rule</a>, <a href="../adr/0043-console-feature-scope-clean-room.md">ADR 0043</a>). Anything I could not check is marked <span class="unv">unverified</span>.</p>
+<p class="note">Idea source only for the OpenCode column: the code, the text and the names are ours. We copied no code, text, names, logos or assets from OpenCode (<a href="../plans/2026-12-19-console-opencode-parity.md">clean-room rule</a>, <a href="../adr/0043-console-feature-scope-clean-room.md">ADR 0043</a>). Anything not checked for this page is marked <span class="unv">unverified</span>.</p>
 </header>
 
 <nav aria-label="Sections">
@@ -105,7 +105,7 @@ body.frame *{transition:none!important;animation:none!important}
 <ul>
 <li>Solid app in <code>console/web</code>, served by the local server on <code>127.0.0.1</code>.</li>
 <li>300 unit tests pass (<code>bun run test</code> in <code>console/web</code>, run 2026-12-27).</li>
-<li>440 browser tests are listed (<code>bun run playwright test --list</code>). I did not run them: <span class="unv">unverified pass count</span>.</li>
+<li>440 browser tests are listed (<code>bun run playwright test --list</code>). Not run for this page: <span class="unv">unverified pass count</span>.</li>
 <li>Bundle: JS 93.67 KB gzip of a 94 KB budget. CSS 5.82 KB of 6.5 KB (<code>bun run check-bundle</code>, run 2026-12-27).</li>
 <li>The web JS budget has 0.33 KB left. A new web screen needs a budget decision first (<a href="../plans/2026-12-23-console-milestones.md">milestones</a>).</li>
 </ul></div>
@@ -113,13 +113,14 @@ body.frame *{transition:none!important;animation:none!important}
 <ul>
 <li>OpenTUI app in <code>console/tui</code>. It runs in a second terminal next to the server.</li>
 <li>499 unit tests pass (<code>bun run test</code> in <code>console/tui</code>, run 2026-12-27).</li>
-<li>Terminal-only: leader key and which-key hint, a multi-line composer, <code>/draft</code> (ADR 0047).</li>
+<li>Terminal-only: a multi-line composer and <code>/draft</code> (ADR 0047).</li>
 </ul></div>
 <div class="card"><h4>Shared client-core <span class="badge done">Done</span></h4>
 <ul>
 <li>TypeScript package <code>console/client-core</code>: typed API, SSE decoding, reducer, text cleaning, 23 slash commands.</li>
 <li>525 pass, 2 skipped, 0 fail, 527 tests in 42 files (<code>bun run test</code> in <code>console/client-core</code>, run 2026-12-27).</li>
 <li>Both clients use it, so logic is written once.</li>
+<li>Findings and reviews list (21.20v): one read-only list. A server route and a screen in each client (#440, #441, #443).</li>
 </ul></div>
 </div>
 
@@ -129,7 +130,7 @@ body.frame *{transition:none!important;animation:none!important}
 <ul>
 <li><code>console/cerberus_investigator</code> inside <code>console/cerberus_app</code>. 14 routes under <code>/api/inv/</code> (<a href="../console-api.md">API reference</a>).</li>
 <li>Loop limits: 12 model calls a session, 3 tool calls a turn, 1024 output tokens a call, 4096-byte message.</li>
-<li>4277 Python tests are collected in <code>console/tests</code> (<code>pytest --collect-only</code>, 2026-12-27). I did not run them all here: <span class="unv">unverified pass count</span>. CI is the gate.</li>
+<li>4277 Python tests are collected in <code>console/tests</code> (<code>pytest --collect-only</code>, 2026-12-27). Not all run for this page: <span class="unv">unverified pass count</span>. CI is the gate.</li>
 </ul></div>
 <div class="card"><h4>Money gate <code>cerberus_core</code> <span class="badge gated">Built but gated</span></h4>
 <ul>
@@ -143,17 +144,17 @@ body.frame *{transition:none!important;animation:none!important}
 <li>Offline Bedrock adapter (#479) and the runtime package <code>console/cerberus_bedrock_runtime</code> exist, tested with stubs. Unused.</li>
 <li>Prices and profile id are <code>null</code>. No money-OK window. No model on the allowlist. The first live call is <span class="badge notbuilt">Not built</span>.</li>
 </ul></div>
-<div class="card"><h4>Tests and CI <span class="badge done">Done</span></h4>
+<div class="card"><h4>Tests and CI <span class="badge done">Done (local)</span></h4>
 <ul>
-<li><code>make verify</code> passed, 45 steps, on 2026-12-26 (recorded in the milestones file; I did not re-run it).</li>
+<li>Run locally for this page on 2026-12-27: the three <code>bun run test</code> suites, the bundle check, the core pytest list and <code>pytest --collect-only</code>. <code>make verify</code> passed, 45 steps, on 2026-12-26 (recorded in the milestones file; not re-run for this page).</li>
 <li>Threat model: 61 numbered rows in <code>docs/security/console-threat-model.md</code>. <code>make threat-model-check</code> ties rows to tests.</li>
 <li>CI on <code>main</code> today: <span class="unv">unverified</span>. A failing CI apply of <code>dev-standing</code> was recorded as an owner item.</li>
 </ul></div>
 <div class="card"><h4>Rust oracle (ADR 0049) <span class="badge notbuilt">Not built</span></h4>
 <ul>
 <li>ADR 0049 Accepted 2026-12-27. Step 20.11a (the ADR) is done (#516).</li>
-<li>20.11b to 20.11e have no code on this commit. A report that 20.11b is in progress is <span class="unv">unverified</span>.</li>
-<li>It checks the money core. It is never shipped and gates no milestone.</li>
+<li>At this commit no Rust code is on <code>main</code>; slice 20.11b is in review as a separate pull request.</li>
+<li>It will check the money core. It is never shipped and gates no milestone.</li>
 </ul></div>
 </div>
 
@@ -213,11 +214,11 @@ body.frame *{transition:none!important;animation:none!important}
 <li><strong>POST with the token.</strong> client-core sends <code>POST /api/inv/sessions/{id}/turns</code> with the header <code>X-Cerberus-Token</code>, to <code>127.0.0.1</code> only. The Guard checks Host and Origin. The server checks the token. A good request gets 202.</li>
 <li><strong>The loop starts.</strong> The server writes the user line to the session file and emits <code>turn_started</code>. A worker thread runs the loop. The loop masks text and keeps the model input under 12,000 tokens (an estimate). The client opens <code>GET /api/inv/sessions/{id}/events</code>.</li>
 <li><strong>The model gate.</strong> Every model call goes through the gate. The fake model passes unchanged and costs nothing. A real model would pass the kill switch, the eval lock, a reserve of the worst case, the call, and a settle.</li>
-<li><strong>The model answers.</strong> The scripted fake model returns text and may ask for a tool. Limits: 12 model calls a session, 3 tool calls a turn, 1024 output tokens a call.</li>
+<li><strong>The model answers.</strong> The scripted fake model asks for two tools, then answers. Limits: 12 model calls a session, 3 tool calls a turn, 1024 output tokens a call.</li>
 <li><strong>A read-only tool runs.</strong> The loop runs the tool the model asked for and emits <code>tool_call</code>. The nine tools read recorded data and return aggregates only.</li>
 <li><strong>The result is masked.</strong> The tool result is cleaned, masked and cut at 16 KiB. It is saved in the session file and sent as <code>tool_result</code>.</li>
 <li><strong>The final answer.</strong> The loop calls the model again with the result. The model returns the final text. The event <code>turn_done</code> ends the turn.</li>
-<li><strong>Events stream back.</strong> Each event is one SSE frame with an id. client-core checks the frame name, the id and the body against the generated schema. A bad frame is reported and not applied.</li>
+<li><strong>Events stream back.</strong> Events stream back as they happen, from <code>turn_started</code> on: each event is one SSE frame with an id. client-core checks the frame name, the id and the body against the generated schema. A bad frame is reported and not applied.</li>
 <li><strong>Reduce and render.</strong> The reducer folds events into state. The web client shows text through <code>SafeText</code> with Trusted Types. The terminal client shows text through its own <code>SafeText</code>, which turns control and bidi characters into <code>?</code>.</li>
 <li><strong>Rules that hold.</strong> See the list below.</li>
 </ol>
@@ -300,14 +301,13 @@ body.frame *{transition:none!important;animation:none!important}
 <tr data-s="done"><th scope="row">Tabs for several sessions</th><td>Keep up to 8 sessions open.</td><td><code>client-core/src/tabs.ts</code></td><td><span class="badge done">Done</span></td><td>21.20k (row 14)</td><td>At most 3 running turns, on the fake model. Confirm before closing a running tab.</td></tr>
 <tr data-s="done"><th scope="row">Run view (timeline)</th><td>See each model and tool call of a session, with status and stop reason.</td><td><code>GET /api/inv/sessions/{id}/run</code></td><td><span class="badge done">Done</span></td><td>21.20n (row 6, 8)</td><td>Aggregates only, no tool output. Per-call latency is not recorded by the server (the view shows <code>timed: false</code>).</td></tr>
 <tr data-s="done"><th scope="row">Cost and context meters</th><td>Tokens, model calls and model cost in the status line.</td><td><code>client-core/src/meters.ts</code></td><td><span class="badge done">Done</span></td><td>21.20o</td><td>Read from the server, never computed in the client. A marker shows when old context was shortened.</td></tr>
-<tr data-s="done"><th scope="row">Saved prompt templates</th><td>Run <code>/&lt;name&gt;</code> to fill the draft with a fixed investigator prompt.</td><td><code>client-core</code>, both clients</td><td><span class="badge done">Done</span></td><td>21.20p (row 8)</td><td>A built-in fixed list. No save command, because a file write is a gated function. It never sends by itself.</td></tr>
-<tr data-s="done"><th scope="row">Headless run</th><td><code>cerberus run "&lt;question&gt;"</code> from a script, text or <code>--json</code>.</td><td><code>client-core/src/cli</code></td><td><span class="badge done">Done</span></td><td>21.20q</td><td>Same token and read-only rules, against the same local server.</td></tr>
+<tr data-s="done"><th scope="row">Saved prompt templates</th><td>Run <code>/&lt;name&gt;</code> to fill the draft with a fixed investigator prompt.</td><td><code>client-core</code>, both clients</td><td><span class="badge done">Done</span></td><td>21.20p (custom commands idea)</td><td>A built-in fixed list. No save command, because a file write is a gated function. It never sends by itself.</td></tr>
+<tr data-s="done"><th scope="row">Headless run</th><td><code>cerberus-run [--session &lt;id&gt; | --last] [--tools] [--json] ... -- "&lt;question&gt;"</code> from a script, as text or <code>--json</code>. Or <code>make run Q="..."</code>.</td><td><code>console/client-core/src/cli/run-cli.ts</code>, <code>console/client-core/bin/cerberus-run.ts</code></td><td><span class="badge done">Done</span></td><td>21.20q</td><td>Same token and read-only rules, against the same local server.</td></tr>
 <tr data-s="done"><th scope="row">Session import</th><td>Read a masked export file back as a read-only transcript.</td><td><code>client-core/src/import.ts</code>, both clients</td><td><span class="badge done">Done</span></td><td>21.20r</td><td>Masked files only. The transcript is read only and can be replayed.</td></tr>
 <tr data-s="done"><th scope="row">Permissions view</th><td><code>/policy</code> lists each tool, its limits and the gated functions that are off.</td><td><code>console/cerberus_investigator/policy.py</code></td><td><span class="badge done">Done</span></td><td>21.20s</td><td>A read-only table. It describes the code and is not a runtime prompt. Tools are read-only, so no allow or reject choice exists.</td></tr>
-<tr data-s="done"><th scope="row">Leader key and hints</th><td>Ctrl+L, then one letter. A hint lists the next keys.</td><td><code>console/tui</code></td><td><span class="badge done">Done</span></td><td>21.20t slice A</td><td>Terminal only. The web uses palette and help chords.</td></tr>
+<tr data-s="done"><th scope="row">Leader key and hints</th><td>Ctrl+L, then one letter. A hint lists the next keys.</td><td><code>console/tui</code>, <code>console/web/src/leader.tsx</code></td><td><span class="badge done">Done</span></td><td>21.20t slice A</td><td>Ctrl+L, then one letter, in both clients. The web added it within the 94 KB JS budget (#485).</td></tr>
 <tr data-s="done"><th scope="row">Multi-line composer and <code>/draft</code></th><td>Write a long message in the terminal.</td><td><code>client-core/src/draft.ts</code>, <code>console/tui</code></td><td><span class="badge done">Done</span></td><td>21.20t slice C (ADR 0047)</td><td>Still within the 4096-byte limit. A longer file is refused, never cut.</td></tr>
 <tr data-s="gated"><th scope="row">Owner decision marks</th><td>Mark a finding approved, rejected or withdrawn.</td><td><code>console/cerberus_investigator/decisions.py</code></td><td><span class="badge gated">Built, off by default</span></td><td>21.20u (ADR 0045)</td><td>Idea from permission and approval flows. Ours is a record only: no code reads a mark to act. Needs <code>--decisions</code>.</td></tr>
-<tr data-s="done"><th scope="row">Findings and reviews list</th><td>One read-only list of triage answers and run reviews.</td><td><code>GET /api/inv/findings</code></td><td><span class="badge done">Done</span></td><td>21.20v (OpenCode row not recorded)</td><td>Read only. The plan did not record an OpenCode row for it: <span class="unv">unverified</span> whether it is an OpenCode idea.</td></tr>
 <tr data-s="gated"><th scope="row">Rules file (AGENTS-style)</th><td>Owner guidance added to the model prompt.</td><td><code>console/cerberus_investigator/house_rules.py</code></td><td><span class="badge gated">Built, off by default</span></td><td>21.20m (row 15, ADR 0046)</td><td>Guidance only. It cannot change tools, caps or masking. Off by default. A live model gets it only with a passing eval row for its hash.</td></tr>
 <tr data-s="notbuilt"><th scope="row">Prompt modes and <code>/btw</code></th><td>Fixed "triage" and "explain" modes. A side question that is not stored.</td><td>none</td><td><span class="badge notbuilt">Not built</span></td><td>21.20l (row 5, 20)</td><td>Waits for a model eval for each mode. No user-defined agents.</td></tr>
 <tr data-s="notbuilt"><th scope="row">External editor</th><td>Open a long draft in your own editor.</td><td>none</td><td><span class="badge notbuilt">Deferred</span></td><td>21.20t slice B (row 19)</td><td>Deferred by ADR 0047. It runs another program, so it needs its own record.</td></tr>
@@ -366,7 +366,7 @@ body.frame *{transition:none!important;animation:none!important}
 
 <section id="next" role="tabpanel" aria-labelledby="tab-next" tabindex="-1">
 <h2>What is next, and owner items</h2>
-<p>Dates and gates come from <a href="../plans/2026-12-23-console-milestones.md">the milestones file</a> and <a href="../guides/first-live-call.md">the first-live-call guide</a>. They were written on 2026-12-23 to 2026-12-26. I did not re-check the owner's side today.</p>
+<p>Dates and gates come from <a href="../plans/2026-12-23-console-milestones.md">the milestones file</a> and <a href="../guides/first-live-call.md">the first-live-call guide</a>. They were written on 2026-12-23 to 2026-12-26. The owner's side was not re-checked today.</p>
 <h3>Owner items for the first real call (Milestone 2 gates)</h3>
 <ul>
 <li>Send the profile id, the Regions and the prices with the price-page date. The agent commits them by PR.</li>
@@ -413,7 +413,7 @@ body.frame *{transition:none!important;animation:none!important}
 <tr><th scope="row">Security</th><td><a href="../security/console-threat-model.md">console-threat-model.md</a></td></tr>
 <tr><th scope="row">Progress</th><td><a href="../../Phases.md">Phases.md</a>, <a href="../../checkpoint.md">checkpoint.md</a>, <a href="../../CHANGELOG.md">CHANGELOG.md</a>, <a href="../guides/first-live-call.md">first-live-call.md</a></td></tr>
 </tbody></table></div>
-<p>Measured on 2026-12-27 at commit <code>7bbf3b4</code>, offline: the bundle check, the three <code>bun run test</code> runs, the core pytest list, and <code>pytest --collect-only</code> for <code>console/tests</code>. Not measured by me: the browser tests, the Python app tests, <code>make verify</code>, CI.</p>
+<p>Measured on 2026-12-27 at commit <code>7bbf3b4</code>, offline: the bundle check, the three <code>bun run test</code> runs, the core pytest list, and <code>pytest --collect-only</code> for <code>console/tests</code>. Not measured for this page: the browser tests, the Python app tests, <code>make verify</code>, CI.</p>
 </section>
 
 </main>
@@ -423,6 +423,7 @@ body.frame *{transition:none!important;animation:none!important}
 (function () {
   "use strict";
   var SVGNS = "http://www.w3.org/2000/svg";
+  var FRAME_MODE = /^#frame=\d{1,2}$/.test(location.hash);
 
   // ---- diagram data -------------------------------------------------------
   var NODES = {
@@ -435,7 +436,7 @@ body.frame *{transition:none!important;animation:none!important}
     model: { x: 424, y: 302, w: 250, h: 98,  t: "Model adapter", s: ["fake model only today", "Bedrock adapter: offline, unused"] },
     tools: { x: 716, y: 60,  w: 224, h: 100, t: "Tools: 9, read only", s: ["aggregates of recorded data", "16 KiB a result"] },
     stores:{ x: 716, y: 184, w: 224, h: 130, t: "Stores (~/.cerberus)", s: ["sessions/*.jsonl", "decisions log (opt-in)", "house_rules.txt (opt-in)", "spend ledger + seal"] },
-    rules: { x: 716, y: 338, w: 224, h: 62,  t: "Rules that hold", s: ["click to read the 7 rules"] }
+    rules: { x: 716, y: 338, w: 224, h: 62,  t: "Rules that hold", s: [FRAME_MODE ? "7 rules, see step 12" : "click to read the 7 rules"] }
   };
   var EDGES = {
     "web-core":   [60, 116, 60, 150],
@@ -449,22 +450,22 @@ body.frame *{transition:none!important;animation:none!important}
     "gate-stores":[674, 223, 716, 223]
   };
   var STEPS = [
-    { t: "The layer map", c: ["Two clients share client-core. It talks to one local server over loopback HTTP.", "The server holds the turn loop, read-only tools and a money gate. Only the fake model runs today."], n: [], e: [] },
-    { t: "1. You type a question", c: ["A client hands it to client-core. client-core refuses a message over 4096 bytes.", "An @run:<id> ref names one recorded run (at most 3 refs)."], n: ["web", "tui", "core"], e: ["web-core", "tui-core"] },
-    { t: "2. POST with the token", c: ["POST /api/inv/sessions/{id}/turns with header X-Cerberus-Token, to 127.0.0.1 only.", "The Guard checks Host and Origin. The server checks the token. A good request gets 202."], n: ["core", "api"], e: ["core-api"] },
-    { t: "3. The loop starts", c: ["The user line goes to the session file. The event turn_started is emitted. A worker runs the loop.", "The loop masks text and keeps the input under 12,000 tokens. The client opens the event stream."], n: ["api", "loop", "stores"], e: ["api-loop", "loop-stores"] },
-    { t: "4. The model gate", c: ["Every model call passes the gate. The fake model passes unchanged and costs nothing.", "A real model would pass: kill switch, eval lock, reserve, call, settle. None is offered today."], n: ["loop", "gate"], e: ["loop-gate", "gate-stores"] },
-    { t: "5. The model answers", c: ["The scripted fake model returns text, and may ask for a tool.", "Limits: 12 model calls a session, 3 tool calls a turn, 1024 output tokens a call."], n: ["gate", "model"], e: ["gate-model"] },
-    { t: "6. A read-only tool runs", c: ["The loop runs the tool the model asked for and emits tool_call.", "Tools read recorded data and return aggregates only. No write, no shell, no URL fetch."], n: ["loop", "tools"], e: ["loop-tools"] },
-    { t: "7. The result is masked", c: ["The tool result is cleaned, masked and cut at 16 KiB.", "It is saved in the session file and sent as the event tool_result."], n: ["tools", "loop", "stores"], e: ["loop-tools", "loop-stores"] },
-    { t: "8. The final answer", c: ["The loop calls the model again with the result. The model returns the final text.", "The event turn_done ends the turn."], n: ["loop", "gate", "model"], e: ["loop-gate", "gate-model"] },
-    { t: "9. Events stream back", c: ["GET /api/inv/sessions/{id}/events sends each event as an SSE frame with an id.", "client-core checks each frame against the generated schema. A bad frame is not applied."], n: ["loop", "api", "core"], e: ["api-loop", "core-api"] },
-    { t: "10. Reduce and render", c: ["The reducer folds the events into state. Both clients show the text as plain text.", "Web: SafeText and Trusted Types. Terminal: SafeText turns control codes into ?."], n: ["core", "web", "tui"], e: ["web-core", "tui-core"] },
+    { t: "The layer map", c: ["Runs on one laptop. The tools read recorded run records of the Cerberus AWS platform.", "Only the fake model runs today."], n: [], e: [] },
+    { t: "You type a question", c: ["A client hands it to client-core. client-core refuses a message over 4096 bytes.", "An @run:<id> ref names one recorded run (at most 3 refs)."], n: ["web", "tui", "core"], e: ["web-core", "tui-core"] },
+    { t: "POST with the token", c: ["POST /api/inv/sessions/{id}/turns with header X-Cerberus-Token, to 127.0.0.1 only.", "The Guard checks Host and Origin. The server checks the token. A good request gets 202."], n: ["core", "api"], e: ["core-api"] },
+    { t: "The loop starts", c: ["The user line goes to the session file. The event turn_started is emitted. A worker runs the loop.", "The loop masks text and keeps the input under 12,000 tokens. The client opens the event stream."], n: ["api", "loop", "stores"], e: ["api-loop", "loop-stores"] },
+    { t: "The model gate", c: ["Every model call passes the gate. The fake model passes unchanged and costs nothing.", "A real model would pass: kill switch, eval lock, reserve, call, settle. None is offered today."], n: ["loop", "gate"], e: ["loop-gate", "gate-stores"] },
+    { t: "The model answers", c: ["The scripted fake model asks for two tools, then answers.", "Limits: 12 model calls a session, 3 tool calls a turn, 1024 output tokens a call."], n: ["gate", "model"], e: ["gate-model"] },
+    { t: "A read-only tool runs", c: ["The loop runs the tool the model asked for and emits tool_call.", "Tools read recorded data and return aggregates only. No write, no shell, no URL fetch."], n: ["loop", "tools"], e: ["loop-tools"] },
+    { t: "The result is masked", c: ["The tool result is cleaned, masked and cut at 16 KiB.", "It is saved in the session file and sent as the event tool_result."], n: ["tools", "loop", "stores"], e: ["loop-tools", "loop-stores"] },
+    { t: "The final answer", c: ["The loop calls the model again with the result. The model returns the final text.", "The event turn_done ends the turn."], n: ["loop", "gate", "model"], e: ["loop-gate", "gate-model"] },
+    { t: "Events stream back", c: ["Events stream back as they happen, from turn_started on: each event is one SSE frame with an id.", "client-core checks each frame against the generated schema. A bad frame is not applied."], n: ["loop", "api", "core"], e: ["api-loop", "core-api"] },
+    { t: "Reduce and render", c: ["The reducer folds the events into state. Both clients show the text as plain text.", "Web: SafeText and Trusted Types. Terminal: SafeText turns control codes into ?."], n: ["core", "web", "tui"], e: ["web-core", "tui-core"] },
     { t: "Rules that hold", c: ["Loopback only. Token in memory. Read-only, aggregates only. One local write: owner marks (off by default).", "Hostile text stays text. Trusted Types on the web. No AWS credentials in the clients."], n: ["rules", "api"], e: [] }
   ];
   var DETAIL = {
     web:   ["Web client", "Solid app in console/web. Served by the local server. Keeps the token in memory only. Shows server text through SafeText (text nodes). Trusted Types policy accepts only compiled template strings. JS bundle 93.67 KB gzip of 94 KB.", "../../console/web/README.md"],
-    tui:   ["Terminal client", "OpenTUI app in console/tui. Reads the token file (mode 0600, own user). Shows text through SafeText, which turns control and bidi characters into ?. Has the leader key and the multi-line composer.", "../../console/tui/README.md"],
+    tui:   ["Terminal client", "OpenTUI app in console/tui. Reads the token file (mode 0600, own user). Shows text through SafeText, which turns control and bidi characters into ?. Has the multi-line composer and /draft.", "../../console/tui/README.md"],
     core:  ["client-core", "Shared TypeScript package. Typed API with the X-Cerberus-Token header, SSE decoding against the generated schema, the reducer, text cleaning, 23 slash commands, tabs, export, import, evidence refs, ask-first live policy. Accepts only http on 127.0.0.1.", "../../console/client-core/src/api.ts"],
     api:   ["Loopback HTTP API", "14 routes under /api/inv/. The Guard checks Host (127.0.0.1:PORT) and Origin first. Then the token (one header, constant-time compare). JSON only, 32 KiB body cap, 4096-byte message. No CORS.", "../console-api.md"],
     loop:  ["Turn loop", "One user turn: model calls and read-only tool calls until a text answer. 12 model calls a session, 3 tool calls a turn, 1024 output tokens, 16 KiB a tool result. Everything the model or a tool returns is untrusted: cleaned, masked and bounded.", "../../console/cerberus_investigator/loop.py"],
@@ -497,7 +498,9 @@ body.frame *{transition:none!important;animation:none!important}
     var k, e, id;
     for (id in EDGES) {
       e = EDGES[id];
-      edgeEls[id] = el("line", { x1: e[0], y1: e[1], x2: e[2], y2: e[3], "class": "edge", "marker-end": "url(#arr)" });
+      var ea = { x1: e[0], y1: e[1], x2: e[2], y2: e[3], "class": "edge", "marker-end": "url(#arr)" };
+      if (id === "core-api") ea["marker-start"] = "url(#arr)";
+      edgeEls[id] = el("line", ea);
       svg.appendChild(edgeEls[id]);
     }
     for (id in NODES) {
@@ -518,7 +521,7 @@ body.frame *{transition:none!important;animation:none!important}
       }
       nodeEls[id] = g; svg.appendChild(g);
     }
-    svg.appendChild(el("text", { x: 20, y: 330, "class": "legend" }, "Box = click or press Enter for detail."));
+    if (!FRAME_MODE) svg.appendChild(el("text", { x: 20, y: 330, "class": "legend" }, "Box = click or press Enter for detail."));
     svg.appendChild(el("text", { x: 20, y: 348, "class": "legend" }, "Blue = active in this step."));
     svg.appendChild(el("text", { x: 20, y: 366, "class": "legend" }, "Fake model only. No real call."));
     svg.appendChild(el("line", { x1: 20, y1: 418, x2: 940, y2: 418, stroke: "var(--line)", "stroke-width": 1 }));
