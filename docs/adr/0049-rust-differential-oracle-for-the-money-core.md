@@ -237,7 +237,7 @@ Status: **Proposed** (2026-12-27), design stage. Nothing is built. The owner has
 | Sonnet review of this record | review of the written record | done 2026-12-27 (CHANGES; nine findings applied in the same PR) |
 | Phases.md and README entry for step 20.11 (added when the owner accepts the record) | `Phases.md`; README | done 2026-12-27 (this PR) |
 | Owner says "I accept" | owner word | done 2026-12-27 |
-| Slice 20.11b, skeleton: CI run URL, case count, open differences = 0, finding PRs; `check_test_wiring.py` knows the harness (cargo marker or explicit exception with a reason) | CI run of the `rust-oracle` job; harness output; the wiring check | pending |
+| Slice 20.11b, skeleton: CI run URL, case count, open differences = 0, finding PRs; `check_test_wiring.py` knows the harness (cargo marker or explicit exception with a reason) | CI run of the `rust-oracle` job; harness output; the wiring check | done 2026-12-27: PR #517, the `rust-oracle` job passed ([run](https://github.com/ChiragVenkateshaiah/cerberus-platform/actions/runs/52064847006/job/160985984107)); the echo harness ran about 900,000 fuzz cases per run with zero differences; the Sonnet security review found no blocking issue and its findings were applied; the wiring check knows the harness |
 | Slice 20.11c, masking: CI run URL, case count, open differences = 0, finding PRs | CI run; harness output | pending |
 | Slice 20.11d, money and rows: CI run URL, case count, open differences = 0, finding PRs | CI run; harness output | pending |
 | Slice 20.11e, hostile generators and threat-model rows: CI run URL, case count, open differences = 0, finding PRs | CI run; `make threat-model-check` | pending |

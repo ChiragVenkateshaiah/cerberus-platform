@@ -602,7 +602,7 @@ Accepted by the owner ("I accept", 2026-12-27). Nothing is built yet: no Rust co
 | Opus plan | [the plan](../plans/2026-12-27-rust-core-differential-oracle.md) | done 2026-12-27 |
 | 0042 D2 amendment line | `docs/adr/0042-console-desktop-and-rust.md`, Status | done 2026-12-27 (this PR) |
 | Rattle facts (research preview, sources) | ADR 0049 Context, F14 | not checked; the source URLs were not checked (U) |
-| Rust stable version and rustup on `ubuntu-latest` | a CI run in 20.11b | not checked (U) |
+| Rust stable version and rustup on `ubuntu-latest` | a CI run in 20.11b | done 2026-12-27: rustup is preinstalled and the pinned toolchain 1.101.0 installs (the `rust-oracle` job passed, #517) |
 | Sonnet review of ADR 0049 | review of the written record | done 2026-12-27 (CHANGES; nine findings applied) |
 | Owner acceptance of ADR 0049 | owner word | done 2026-12-27 |
 | Stage 1 evidence: 1,000,000 cases, zero open differences | CI runs of 20.11b to 20.11e | pending |
