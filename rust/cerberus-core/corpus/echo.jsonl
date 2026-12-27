@@ -1,0 +1,33 @@
+{"id":1,"op":"echo","in":null}
+{"id":2,"op":"echo","in":true}
+{"id":3,"op":"echo","in":false}
+{"id":4,"op":"echo","in":0}
+{"id":5,"op":"echo","in":-17}
+{"id":6,"op":"echo","in":123456789012345678901234567890}
+{"id":7,"op":"echo","in":-123456789012345678901234567890}
+{"id":8,"op":"echo","in":-0}
+{"id":9,"op":"echo","in":"plain ascii"}
+{"id":10,"op":"echo","in":""}
+{"id":11,"op":"echo","in":"café"}
+{"id":12,"op":"echo","in":"café"}
+{"id":13,"op":"echo","in":"😀"}
+{"id":14,"op":"echo","in":"😀"}
+{"id":15,"op":"echo","in":"tab\there\nnew\r\"quote\" back\\slash \/solidus"}
+{"id":16,"op":"echo","in":"\u0000\u0001\u001f\u007f"}
+{"id":17,"op":"echo","in":"\b\f"}
+{"id":18,"op":"echo","in":[]}
+{"id":19,"op":"echo","in":{}}
+{"id":20,"op":"echo","in":{"b":2,"a":1,"c":{"z":[1,2,{"y":null}],"x":"x"}}}
+{"id":21,"op":"echo","in":[[[[[]]]]]}
+{"id":22,"op":"echo","in":{"é":1,"e":2,"😀":3,"~":4}}
+{"id":23,"op":"echo","in":[true,false,null,"x",1,-1]}
+{"id":24,"op":"echo","in":"é中𝄞"}
+{"id":25,"op":"echo","in":{"nested":{"deeper":{"deepest":[0,1,2,"three"]}}}}
+{"id":26,"op":"echo","in":"    spaces    "}
+{"id":27,"op":"echo", "in" : [ 1 , 2 ] }
+{"id":28,"op":"echo","in":"€  "}
+{"id":29,"op":"echo","in":{"":""}}
+{"id":30,"op":"echo","in":9007199254740993}
+{"id":31,"op":"echo","in":"퟿"}
+{"id":32,"op":"echo","in":"￿\u0080"}
+{"id":33,"op":"echo","in":{"k":"v","list":[{"a":[]},{"b":{}}],"text":"x\\y"}}

@@ -98,6 +98,8 @@ The corpus lives in `rust/cerberus-core/corpus/*.jsonl`. It holds fixed cases, w
 - `tools/ops/check_rust_deps.py` fails if `Cargo.lock` holds any package with a `source` line.
 - A grep check fails if `src/` uses `std::fs`, `std::net`, `std::env`, `std::process` or `unsafe`.
 
+Two exact exceptions to the std ban live in `src/main.rs`: `std::env::args_os(` (argv only, not the environment) and `use std::process::ExitCode;` (an exit code; it cannot spawn). The checker also rejects `std::os`, `include!`, `#[path`, `extern crate` and grouped `std::{}` imports; it is a tripwire, not a sandbox.
+
 While the crate count is zero, `check_rust_deps.py` stands in for `cargo-deny`, `cargo-audit` and Dependabot `cargo`. The first crate restores those tools and gets its own ADR 0044 review.
 
 This is a reasoned variation from the list in ADR 0042 D2: while the crate count is zero, a Cargo.lock check stands in for cargo-deny or cargo-audit and for Dependabot cargo; the first crate restores them.
@@ -116,7 +118,7 @@ The job runs these steps in order:
 2. `cargo clippy --locked -- -D warnings`;
 3. `cargo test --locked`;
 4. `cargo build --locked --release`;
-5. the Python harness `agents/tests/test_diff_core_rs.py`. It runs all fixed seeds and random cases, with a 60 second budget and a logged seed.
+5. the Python harness `agents/tests/test_diff_core_rs.py`. It runs all fixed seeds and random cases, with a 20 second budget and a logged seed.
 
 After the toolchain install, the job runs offline, with `CARGO_NET_OFFLINE=true` set for the build steps.
 

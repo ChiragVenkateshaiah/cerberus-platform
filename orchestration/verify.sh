@@ -190,6 +190,18 @@ check "ops tests" uv run --no-project --python 3.12 \
 
 # The demo video tooling's own tests (stdlib unittest scripts, no venv). Offline.
 check "demo tests" bash -c 'python3 demo/test_masking.py && python3 demo/test_scenes.py'
+# 20.11b (ADR 0049 D5): the Rust differential oracle skeleton. It needs cargo with the pinned
+# toolchain (rust/cerberus-core/rust-toolchain.toml). Without cargo the step is a skip_ci: it fails
+# the run unless VERIFY_ALLOW_SKIP=1 (plan F8). CI job rust-oracle runs the same commands.
+if command -v cargo >/dev/null 2>&1; then
+  check "rust oracle" bash -c 'cd rust/cerberus-core && cargo fmt --check &&
+    cargo clippy --locked -- -D warnings && cargo test --locked && cargo build --locked --release &&
+    cd ../.. && python3 tools/ops/check_rust_deps.py &&
+    CERBERUS_RUST_ORACLE=1 CERBERUS_REQUIRE_RUST=1 PYTHONPATH=agents:console uv run --no-project --python 3.12 \
+      --with pytest==9.2.0 python -m pytest -q agents/tests/test_diff_core_rs.py'
+else
+  skip_ci "rust oracle" "cargo not installed (CI job rust-oracle runs it)"
+fi
 check "test wiring" python3 tools/ops/check_test_wiring.py
 
 # E1 report drafts (18.10/18.11): every number needs a (src:) or a [[LIVE:]] mark.

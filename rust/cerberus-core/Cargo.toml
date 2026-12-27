@@ -1,0 +1,8 @@
+[package]
+name = "cerberus-core-rs"
+version = "0.0.1"
+edition = "2024"
+publish = false
+description = "A std-only differential test oracle for agents/cerberus_core (ADR 0049). Never shipped."
+
+[profile.release]
