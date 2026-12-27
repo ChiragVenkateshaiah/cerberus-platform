@@ -1,0 +1,215 @@
+//! cerberus-core-rs: the std-only differential oracle of agents/cerberus_core (ADR 0049).
+//! It is a test tool. Shipped code never runs it.
+//!
+//! Protocol: one JSON request per input line, one JSON reply per output line.
+//!   request  {"id": N, "op": "echo", "in": <any value>}
+//!   reply    {"id": N, "ok": <the same value>}
+//!   refused  {"id": N, "refused": "unknown_op"}       an op this build does not have
+//!   refused  {"id": null, "refused": "bad_request"}   a line that is not a valid request
+//!   refused  {"id": null, "refused": "line_too_long"} a line over 1 MiB
+//!
+//! The only argument is --version. The tool reads no environment variable and does no file
+//! or network I/O. Its exit code is 0 on success and 2 for any other argument.
+
+mod json;
+
+use std::collections::BTreeMap;
+use std::io::{self, BufRead, Read, Write};
+use std::process::ExitCode;
+
+use json::{MAX_LINE_BYTES, Value};
+
+const VERSION: &str = "0.0.1";
+
+enum Line {
+    End,
+    TooLong,
+    Text,
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.as_slice() {
+        [] => match serve(io::stdin().lock(), io::stdout().lock()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(_) => {
+                eprintln!("cerberus-core-rs: I/O error");
+                ExitCode::from(1)
+            }
+        },
+        [arg] if arg == "--version" => {
+            println!("cerberus-core-rs {VERSION}");
+            ExitCode::SUCCESS
+        }
+        _ => {
+            eprintln!("usage: cerberus-core-rs [--version]");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// Answers each request line with one reply line. It takes any streams, so the tests use memory.
+fn serve<R: BufRead, W: Write>(mut input: R, mut output: W) -> io::Result<()> {
+    let mut line = Vec::new();
+    loop {
+        let reply = match read_line(&mut input, &mut line)? {
+            Line::End => return Ok(()),
+            Line::TooLong => envelope(Value::Null, "refused", Value::Str("line_too_long".into())),
+            Line::Text => answer(&line),
+        };
+        writeln!(output, "{}", json::encode(&reply))?;
+        output.flush()?;
+    }
+}
+
+/// Reads one line of at most MAX_LINE_BYTES bytes (the newline is not counted). A longer line is
+/// read up to its newline and dropped, so the next line is still answered.
+fn read_line<R: BufRead>(input: &mut R, buf: &mut Vec<u8>) -> io::Result<Line> {
+    buf.clear();
+    let limit = MAX_LINE_BYTES as u64 + 2;
+    let read = (&mut *input).take(limit).read_until(b'\n', buf)?;
+    if read == 0 {
+        return Ok(Line::End);
+    }
+    if buf.last() == Some(&b'\n') {
+        buf.pop();
+    } else if read as u64 == limit {
+        input.skip_until(b'\n')?;
+        return Ok(Line::TooLong);
+    }
+    Ok(if buf.len() > MAX_LINE_BYTES {
+        Line::TooLong
+    } else {
+        Line::Text
+    })
+}
+
+/// The reply to one request line. A line that is not a valid request is refused as bad_request.
+fn answer(line: &[u8]) -> Value {
+    let bad = || envelope(Value::Null, "refused", Value::Str("bad_request".into()));
+    let Ok(text) = std::str::from_utf8(line) else {
+        return bad();
+    };
+    let Ok(Value::Obj(request)) = json::parse(text) else {
+        return bad();
+    };
+    if request
+        .keys()
+        .any(|key| !matches!(key.as_str(), "id" | "op" | "in"))
+    {
+        return bad();
+    }
+    let (Some(Value::Int(id)), Some(Value::Str(op))) = (request.get("id"), request.get("op"))
+    else {
+        return bad();
+    };
+    let id = Value::Int(id.clone());
+    match op.as_str() {
+        "echo" => match request.get("in") {
+            Some(value) => envelope(id, "ok", value.clone()),
+            None => bad(),
+        },
+        _ => envelope(id, "refused", Value::Str("unknown_op".into())),
+    }
+}
+
+/// {"id": id, "<key>": body}. The writer sorts the keys.
+fn envelope(id: Value, key: &str, body: Value) -> Value {
+    let mut map = BTreeMap::new();
+    map.insert("id".to_string(), id);
+    map.insert(key.to_string(), body);
+    Value::Obj(map)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    fn run(input: &[u8]) -> String {
+        let mut out = Vec::new();
+        serve(Cursor::new(input), &mut out).unwrap();
+        String::from_utf8(out).unwrap()
+    }
+
+    #[test]
+    fn echo_round_trip_sorts_keys() {
+        let out = run(br#"{"id":1,"op":"echo","in":{"b":[1,"\u00e9"],"a":null}}"#);
+        assert_eq!(
+            out,
+            "{\"id\": 1, \"ok\": {\"a\": null, \"b\": [1, \"\\u00e9\"]}}\n"
+        );
+    }
+
+    #[test]
+    fn echo_keeps_big_integers_and_astral_text() {
+        let out =
+            run(br#"{"id":2,"op":"echo","in":[123456789012345678901234567890,"\ud83d\ude00"]}"#);
+        assert_eq!(
+            out,
+            "{\"id\": 2, \"ok\": [123456789012345678901234567890, \"\\ud83d\\ude00\"]}\n"
+        );
+    }
+
+    #[test]
+    fn bad_lines_are_refused_without_the_input() {
+        let bad = "{\"id\": null, \"refused\": \"bad_request\"}\n";
+        assert_eq!(run(b"not json\n"), bad);
+        assert_eq!(run(b"\n"), bad);
+        assert_eq!(run(br#"{"id":1,"op":"echo"}"#), bad);
+        assert_eq!(run(br#"{"id":1,"op":"echo","in":1,"x":2}"#), bad);
+        assert_eq!(run(br#"{"id":"1","op":"echo","in":1}"#), bad);
+        assert_eq!(run(br#"{"id":1,"op":7,"in":1}"#), bad);
+        assert_eq!(run(br#"{"id":1,"op":"echo","in":1.5}"#), bad);
+    }
+
+    #[test]
+    fn unknown_op_keeps_the_id() {
+        assert_eq!(
+            run(br#"{"id":7,"op":"mask","in":"x"}"#),
+            "{\"id\": 7, \"refused\": \"unknown_op\"}\n"
+        );
+    }
+
+    #[test]
+    fn each_line_gets_one_reply() {
+        let out =
+            run(b"{\"id\":1,\"op\":\"echo\",\"in\":\"a\"}\r\n{\"id\":2,\"op\":\"echo\",\"in\":1}");
+        assert_eq!(out, "{\"id\": 1, \"ok\": \"a\"}\n{\"id\": 2, \"ok\": 1}\n");
+    }
+
+    #[test]
+    fn a_line_over_one_mib_is_refused_and_the_next_line_is_answered() {
+        let long = format!(
+            "{{\"id\":1,\"op\":\"echo\",\"in\":\"{}\"}}\n",
+            "a".repeat(MAX_LINE_BYTES)
+        );
+        let out = run(format!("{long}{{\"id\":2,\"op\":\"echo\",\"in\":1}}\n").as_bytes());
+        assert_eq!(
+            out,
+            "{\"id\": null, \"refused\": \"line_too_long\"}\n{\"id\": 2, \"ok\": 1}\n"
+        );
+    }
+
+    #[test]
+    fn an_unterminated_line_over_one_mib_is_refused() {
+        let long = "a".repeat(MAX_LINE_BYTES + 5);
+        assert_eq!(
+            run(long.as_bytes()),
+            "{\"id\": null, \"refused\": \"line_too_long\"}\n"
+        );
+    }
+
+    #[test]
+    fn a_line_of_exactly_one_mib_is_answered() {
+        let head = r#"{"id":3,"op":"echo","in":""#;
+        let tail = r#""}"#;
+        let pad = "a".repeat(MAX_LINE_BYTES - head.len() - tail.len());
+        let out = run(format!("{head}{pad}{tail}\n").as_bytes());
+        assert!(
+            out.starts_with("{\"id\": 3, \"ok\": \""),
+            "got: {}",
+            out.chars().take(60).collect::<String>()
+        );
+    }
+}

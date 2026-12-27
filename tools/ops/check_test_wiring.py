@@ -240,6 +240,59 @@ def strict_problems(root: Path) -> list[str]:
     return problems
 
 
+# 20.11b (ADR 0049 D5): the Rust oracle harness needs cargo. Two steps run it with
+# CERBERUS_RUST_ORACLE=1 and CERBERUS_REQUIRE_RUST=1 on one pytest line: the rust-oracle job of
+# code-ci.yml and the rust step of verify.sh. A missing cargo fails those steps, so it never skips.
+# conftest.py keeps the file out of the generic agents run, so no other step runs it.
+RUST_HARNESS = "agents/tests/test_diff_core_rs.py"
+RUST_CONFTEST = "agents/tests/conftest.py"
+RUST_ENV = ("CERBERUS_RUST_ORACLE", "CERBERUS_REQUIRE_RUST")
+# (file, job name): the job's lines only. An empty job name means the whole file.
+RUST_RUNS = ((".github/workflows/code-ci.yml", "rust-oracle"), ("orchestration/verify.sh", ""))
+JOB_HEADER_RE = re.compile(r"^  [A-Za-z0-9_-]+:\s*$")
+
+
+def job_text(text: str, job: str) -> str:
+    """The lines of one workflow job: from its `  name:` line to the next job header."""
+    lines = text.splitlines()
+    start = next((i for i, line in enumerate(lines) if line == f"  {job}:"), None)
+    if start is None:
+        return ""
+    end = next(
+        (i for i in range(start + 1, len(lines)) if JOB_HEADER_RE.match(lines[i])), len(lines)
+    )
+    return "\n".join(lines[start:end])
+
+
+def rust_oracle_problems(root: Path) -> list[str]:
+    """The harness runs with both variables in the rust-oracle job and in verify.sh (ADR 0049)."""
+    harness = root / RUST_HARNESS
+    if not harness.is_file():
+        return []
+    problems = []
+    if "CERBERUS_REQUIRE_RUST" not in harness.read_text(encoding="utf-8", errors="replace"):
+        problems.append(
+            f"{RUST_HARNESS} has no CERBERUS_REQUIRE_RUST marker (a missing cargo must fail)"
+        )
+    for rel, job in RUST_RUNS:
+        path = root / rel
+        text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+        if job:
+            text = job_text(text, job)
+        wired = any(
+            RUST_HARNESS in line and "pytest" in line and all(var in line for var in RUST_ENV)
+            for line in joined_lines(text)
+        )
+        if not wired:
+            where = f"job {job} of {rel}" if job else rel
+            problems.append(f"{where} does not run {RUST_HARNESS} with {' and '.join(RUST_ENV)}")
+    conftest = root / RUST_CONFTEST
+    text = conftest.read_text(encoding="utf-8", errors="replace") if conftest.is_file() else ""
+    if "test_diff_core_rs.py" not in text or "CERBERUS_RUST_ORACLE" not in text:
+        problems.append(f"{RUST_CONFTEST} does not leave {RUST_HARNESS} out of the generic run")
+    return problems
+
+
 def check(root: Path, allowlist: dict[str, str] | None = None) -> list[str]:
     allow = ALLOWLIST if allowlist is None else allowlist
     tests = find_tests(root)
@@ -255,7 +308,7 @@ def check(root: Path, allowlist: dict[str, str] | None = None) -> list[str]:
             problems.append(f"stale allowlist entry (file missing): {path}")
         elif cov[path]:
             problems.append(f"stale allowlist entry (file is run by {cov[path][0]}): {path}")
-    return problems + strict_problems(root)
+    return problems + strict_problems(root) + rust_oracle_problems(root)
 
 
 def main(argv: list[str] | None = None) -> int:

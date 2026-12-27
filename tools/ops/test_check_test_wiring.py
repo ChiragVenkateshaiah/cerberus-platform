@@ -136,7 +136,12 @@ def test_hostile_file_names_do_not_crash(tmp_path: Path) -> None:
 
 
 def mirror(tmp_path: Path) -> Path:
-    for rel in ("Makefile", "orchestration/verify.sh", ".github/workflows/code-ci.yml"):
+    for rel in (
+        "Makefile",
+        "orchestration/verify.sh",
+        ".github/workflows/code-ci.yml",
+        "agents/tests/conftest.py",
+    ):
         dest = tmp_path / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / rel, dest)
@@ -207,3 +212,64 @@ def test_mutation_plain_ignore_without_strict_entry(tmp_path: Path) -> None:
     )
     problems = ctw.check(root)
     assert any("test_nope.py" in p for p in problems)
+
+
+# 20.11b (ADR 0049 D5): the Rust oracle harness runs with both variables in the rust-oracle job and
+# in the verify.sh rust step, and conftest.py keeps it out of the generic run.
+
+
+RUST_LINE = (
+    "CERBERUS_RUST_ORACLE=1 CERBERUS_REQUIRE_RUST=1 python -m pytest -q "
+    "agents/tests/test_diff_core_rs.py"
+)
+
+
+def test_rust_oracle_is_wired_in_the_repo() -> None:
+    assert ctw.rust_oracle_problems(ROOT) == []
+
+
+def test_mutation_rust_job_no_longer_runs_the_harness(tmp_path: Path) -> None:
+    root = mirror(tmp_path)
+    ci = root / ".github" / "workflows" / "code-ci.yml"
+    text = ci.read_text()
+    assert RUST_LINE in text
+    ci.write_text(text.replace(RUST_LINE, "python -m pytest -q agents/tests/test_other.py"))
+    assert any("job rust-oracle" in p for p in ctw.check(root))
+
+
+def test_mutation_rust_job_renamed(tmp_path: Path) -> None:
+    root = mirror(tmp_path)
+    ci = root / ".github" / "workflows" / "code-ci.yml"
+    text = ci.read_text()
+    assert "\n  rust-oracle:\n" in text
+    ci.write_text(text.replace("\n  rust-oracle:\n", "\n  rust-other:\n", 1))
+    assert any("job rust-oracle" in p for p in ctw.check(root))
+
+
+def test_mutation_verify_rust_step_drops_the_flags(tmp_path: Path) -> None:
+    root = mirror(tmp_path)
+    v = root / "orchestration" / "verify.sh"
+    text = v.read_text()
+    assert "CERBERUS_RUST_ORACLE=1 CERBERUS_REQUIRE_RUST=1 PYTHONPATH" in text
+    v.write_text(
+        text.replace("CERBERUS_RUST_ORACLE=1 CERBERUS_REQUIRE_RUST=1 PYTHONPATH", "PYTHONPATH", 1)
+    )
+    assert any("orchestration/verify.sh does not run" in p for p in ctw.check(root))
+
+
+def test_mutation_harness_without_the_marker(tmp_path: Path) -> None:
+    root = mirror(tmp_path)
+    harness = root / "agents" / "tests" / "test_diff_core_rs.py"
+    harness.write_text(harness.read_text().replace("CERBERUS_REQUIRE_RUST", "NO_MARKER"))
+    assert any("CERBERUS_REQUIRE_RUST marker" in p for p in ctw.check(root))
+
+
+def test_mutation_conftest_without_the_gate(tmp_path: Path) -> None:
+    root = mirror(tmp_path)
+    conftest = root / "agents" / "tests" / "conftest.py"
+    conftest.write_text("import pytest\n")
+    assert any("out of the generic run" in p for p in ctw.check(root))
+
+
+def test_rust_check_skips_a_tree_without_the_harness(tmp_path: Path) -> None:
+    assert ctw.rust_oracle_problems(tmp_path) == []

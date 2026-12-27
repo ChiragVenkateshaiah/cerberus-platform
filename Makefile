@@ -231,6 +231,14 @@ triage-tools-test: ## OFFLINE, no AWS, no boto3: the 18.8 PR B tests (tool SQL a
 core-test: ## OFFLINE, no AWS, no boto3, no model: the 20.2a tests of agents/cerberus_core (kill switch, ledger, masking, validate, freeze, gate, closure, parity); also run inside make verify
 	PYTHONPATH=agents:console uv run --no-project --python 3.12 --with pytest==9.2.0 python -m pytest -q agents/tests/test_core_killswitch.py agents/tests/test_core_ledger.py agents/tests/test_core_ledger_reset.py agents/tests/test_core_masking.py agents/tests/test_core_validate.py agents/tests/test_core_freeze.py agents/tests/test_core_gate.py agents/tests/test_core_closure.py agents/tests/test_core_parity.py
 
+# 20.11b (ADR 0049 D5): the Rust differential oracle skeleton, the same commands as the verify.sh rust
+# step and CI job rust-oracle. Needs cargo with the pinned toolchain (rust/cerberus-core/rust-toolchain.toml).
+.PHONY: rust-oracle-test
+rust-oracle-test: ## OFFLINE, no AWS, no model: the ADR 0049 Rust oracle (fmt, clippy, tests, build, zero-crate check, the differential harness); needs cargo; the verify.sh rust step runs the same commands
+	cd rust/cerberus-core && cargo fmt --check && cargo clippy --locked -- -D warnings && cargo test --locked && cargo build --locked --release
+	python3 tools/ops/check_rust_deps.py
+	CERBERUS_RUST_ORACLE=1 CERBERUS_REQUIRE_RUST=1 PYTHONPATH=agents:console uv run --no-project --python 3.12 --with pytest==9.2.0 python -m pytest -q agents/tests/test_diff_core_rs.py
+
 .PHONY: console-ledger-reset
 console-ledger-reset: ## OWNER-RUN, OFFLINE, no AWS: reset a deleted or renamed spend ledger with MONTH=<YYYY-MM> REASON=<code> and FROM=<old file> and/or CARRY_USD=<USD>; the month total of FROM carries over and the old file is kept; MONTH must be the current month unless ALLOW_OTHER_MONTH=1; refuses when the ledger exists or there is no seal
 	@test -n "$$MONTH" -a -n "$$REASON" || { echo "console-ledger-reset: set MONTH=<YYYY-MM> REASON=<code> and FROM=<old file> or CARRY_USD=<USD> (or both)"; exit 1; }

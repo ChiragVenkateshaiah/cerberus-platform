@@ -5,12 +5,19 @@ run work too. 18.8 PR B: the triage tools share transform/rtr/rtr_athena.py, and
 uses generate_rtr and tests/rtr_reference.py, so transform/rtr (and its tests dir) join the path.
 """
 
+import os
 import sys
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+
+# 20.11b (ADR 0049 D5): the Rust oracle harness needs cargo. It is collected only when
+# CERBERUS_RUST_ORACLE=1 (the rust-oracle CI job and the verify.sh rust step set it), so the
+# generic agents run never builds Rust.
+collect_ignore = [] if os.environ.get("CERBERUS_RUST_ORACLE") == "1" else ["test_diff_core_rs.py"]
+
 for sub in ("console", "agents"):
     path = str(ROOT / sub)
     if path not in sys.path:
