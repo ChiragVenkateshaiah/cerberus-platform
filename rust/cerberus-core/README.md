@@ -51,7 +51,7 @@ toolchain is in `rust-toolchain.toml`.
 
 - No environment variable read, no file I/O, no network I/O, no `unsafe`, no `std::os`.
 - The one argument is `--version`. Any other argument exits 2 with one fixed line.
-- The only uses allowed in `src/main.rs` are `std::env::args(` (to read the arguments) and
+- The only uses allowed in `src/main.rs` are `std::env::args_os(` (to read the arguments) and
   `use std::process::ExitCode;` (to set exit code 2). Neither spawns a process or reads a file.
 - The Rust crate name never appears under `agents/` or `console/`, outside `agents/tests/`
   (ADR 0049 D10).

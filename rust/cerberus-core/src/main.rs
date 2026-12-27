@@ -14,6 +14,7 @@
 mod json;
 
 use std::collections::BTreeMap;
+use std::ffi::{OsStr, OsString};
 use std::io::{self, BufRead, Read, Write};
 use std::process::ExitCode;
 
@@ -28,7 +29,8 @@ enum Line {
 }
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    // args_os does not panic on a non-UTF-8 argument; such an argument takes the usage path.
+    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     match args.as_slice() {
         [] => match serve(io::stdin().lock(), io::stdout().lock()) {
             Ok(()) => ExitCode::SUCCESS,
@@ -37,7 +39,7 @@ fn main() -> ExitCode {
                 ExitCode::from(1)
             }
         },
-        [arg] if arg == "--version" => {
+        [arg] if arg.as_os_str() == OsStr::new("--version") => {
             println!("cerberus-core-rs {VERSION}");
             ExitCode::SUCCESS
         }

@@ -43,7 +43,7 @@ MAIN_RS = """mod json;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     if args.is_empty() {
         ExitCode::SUCCESS
     } else {
@@ -201,6 +201,118 @@ MUTATIONS = [
         "names cerberus-core-rs",
     ),
     ("console_names_crate", "console/app.py", 'Y = "cerberus-core-rs"\n', "names cerberus-core-rs"),
+    (
+        "agents_target_names_crate",
+        "agents/target/a.py",
+        'NAME = "cerberus-core-rs"\n',
+        "names cerberus-core-rs",
+    ),
+    # Bypasses of the grep rules: spaces, a path attribute, a renamed std, a bare std, extern.
+    (
+        "src_spaced_std_fs",
+        f"{CRATE}/src/json.rs",
+        JSON_RS + 'fn f() { std :: fs :: read("x"); }\n',
+        "std::fs",
+    ),
+    (
+        "src_std_split_over_lines",
+        f"{CRATE}/src/json.rs",
+        JSON_RS + 'fn f() { std\n    ::fs::read("x"); }\n',
+        "std::fs",
+    ),
+    (
+        "src_spaced_include",
+        f"{CRATE}/src/json.rs",
+        JSON_RS + 'const S: &str = include ! ("x");\n',
+        "include!",
+    ),
+    (
+        "src_path_attr",
+        f"{CRATE}/src/json.rs",
+        JSON_RS + '#[path = "../build.rs"] mod b;\n',
+        "#[path]",
+    ),
+    (
+        "src_use_std_as",
+        f"{CRATE}/src/json.rs",
+        JSON_RS + 'use std as s; fn f() { s::fs::read("y"); }\n',
+        "renamed or bare",
+    ),
+    ("src_use_std_bare", f"{CRATE}/src/json.rs", JSON_RS + "use std;\n", "renamed or bare"),
+    (
+        "src_extern_crate",
+        f"{CRATE}/src/json.rs",
+        JSON_RS + "extern crate std as s;\n",
+        "extern crate",
+    ),
+    (
+        "src_env_args_os_outside_main",
+        f"{CRATE}/src/json.rs",
+        JSON_RS + "fn f() { let _ = std::env::args_os(); }\n",
+        "environment",
+    ),
+    (
+        "main_spaced_args_os",
+        f"{CRATE}/src/main.rs",
+        MAIN_RS.replace("std::env::args_os()", "std :: env :: args_os()"),
+        "environment",
+    ),
+    # Manifest: build script, native link, replaced source, proc macro, custom paths, features.
+    (
+        "pkg_build_key",
+        f"{CRATE}/Cargo.toml",
+        CARGO_TOML.replace("publish = false\n", 'publish = false\nbuild = "build.rs"\n'),
+        "sets build",
+    ),
+    (
+        "pkg_links_key",
+        f"{CRATE}/Cargo.toml",
+        CARGO_TOML.replace("publish = false\n", 'publish = false\nlinks = "x"\n'),
+        "sets links",
+    ),
+    (
+        "replace_table",
+        f"{CRATE}/Cargo.toml",
+        CARGO_TOML + '\n[replace]\n"x:1.0.0" = { path = "../x" }\n',
+        "replace",
+    ),
+    (
+        "lib_proc_macro",
+        f"{CRATE}/Cargo.toml",
+        CARGO_TOML + "\n[lib]\nproc-macro = true\n",
+        "proc-macro",
+    ),
+    (
+        "bin_path_outside_src",
+        f"{CRATE}/Cargo.toml",
+        CARGO_TOML + '\n[[bin]]\nname = "x"\npath = "../../agents/x.rs"\n',
+        "sets path",
+    ),
+    (
+        "features_table",
+        f"{CRATE}/Cargo.toml",
+        CARGO_TOML + "\n[features]\ndefault = []\n",
+        "features",
+    ),
+    ("workspace_table", f"{CRATE}/Cargo.toml", CARGO_TOML + "\n[workspace]\n", "workspace"),
+    (
+        "build_dependencies_table",
+        f"{CRATE}/Cargo.toml",
+        CARGO_TOML + '\n[build-dependencies]\nx = "1"\n',
+        "build-dependencies",
+    ),
+    (
+        "target_build_dependencies",
+        f"{CRATE}/Cargo.toml",
+        CARGO_TOML + "\n[target.x.build-dependencies]\n",
+        "target.x.build-dependencies",
+    ),
+    # Layout: a build script, a cargo config, a second workspace, Rust outside src/.
+    ("build_rs_in_crate", f"{CRATE}/build.rs", "fn main() {}\n", "build.rs exists"),
+    ("cargo_dir_in_crate", f"{CRATE}/.cargo/config.toml", "[build]\n", ".cargo exists"),
+    ("cargo_dir_under_rust", "rust/.cargo/config.toml", "[build]\n", ".cargo exists"),
+    ("rust_root_cargo_toml", "rust/Cargo.toml", CARGO_TOML, "rust/Cargo.toml exists"),
+    ("rs_outside_src", f"{CRATE}/tests/t.rs", "fn t() {}\n", "outside src/"),
 ]
 
 
@@ -216,6 +328,14 @@ def test_each_rule_fails_on_its_mutation(tmp_path: Path, case: tuple[str, str, s
 def test_agents_tests_may_name_the_crate(tmp_path: Path) -> None:
     root = valid_tree(tmp_path)
     write(root / "agents" / "tests" / "test_more.py", 'NAME = "cerberus-core-rs"\n')
+    assert crd.check(root) == []
+
+
+def test_lints_table_is_allowed(tmp_path: Path) -> None:
+    # [lints] only sets lint levels. It runs no code and names no file, so the check allows it.
+    root = mutate(
+        tmp_path, f"{CRATE}/Cargo.toml", CARGO_TOML + '\n[lints.rust]\nunsafe_code = "forbid"\n'
+    )
     assert crd.check(root) == []
 
 

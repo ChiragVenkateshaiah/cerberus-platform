@@ -216,7 +216,8 @@ def reference_reply(line: str) -> str:
             return _envelope(None, "refused", "line_too_long")
         try:
             request = strict_load(line)
-        except ValueError:
+        except (ValueError, RecursionError):
+            # json.loads raises RecursionError on very deep nesting. The Rust parser refuses it too.
             return _envelope(None, "refused", "bad_request")
         if not isinstance(request, dict) or not set(request) <= {"id", "op", "in"}:
             return _envelope(None, "refused", "bad_request")
@@ -313,6 +314,29 @@ def test_a_line_over_one_mib_is_refused_and_the_next_line_is_answered(
     too_long = '{"id": 1, "op": "echo", "in": "' + "a" * MAX_LINE + '"}'
     lines = [too_long, '{"id": 2, "op": "echo", "in": 1}']
     assert run_lines(binary, rust_home, lines) == [TOO_LONG, '{"id": 2, "ok": 1}']
+
+
+DEEP_LINE = '{"id": 1, "op": "echo", "in": ' + "[" * 500_000 + "]" * 500_000 + "}"
+
+
+def test_the_python_model_refuses_a_deep_line_as_bad_request() -> None:
+    # Corpus-independent. json.loads raises RecursionError here, and the model must refuse it.
+    assert reference_reply(DEEP_LINE) == BAD
+
+
+def test_a_deep_line_is_refused_as_bad_request(binary: Path, rust_home: Path) -> None:
+    assert len(DEEP_LINE.encode("utf-8")) < MAX_LINE
+    assert run_lines(binary, rust_home, [DEEP_LINE]) == [BAD]
+
+
+def test_a_non_utf8_argument_exits_two_with_the_usage_line(binary: Path, rust_home: Path) -> None:
+    # A non-UTF-8 argument must take the usage path, not panic (main.rs uses args_os).
+    proc = subprocess.run(
+        [str(binary), b"\xff"], capture_output=True, env={"HOME": str(rust_home)}, check=False
+    )
+    assert proc.returncode == 2
+    assert proc.stdout == b""
+    assert proc.stderr == b"usage: cerberus-core-rs [--version]\n"
 
 
 def test_a_line_of_exactly_one_mib_is_answered(binary: Path, rust_home: Path) -> None:

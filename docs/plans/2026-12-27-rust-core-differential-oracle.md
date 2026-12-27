@@ -123,7 +123,7 @@ F6, F8 and F12. Explain why an oracle is not a hotspot.
   `rust-toolchain.toml` and checks the downloads against the published SHA-256 hashes (U; if rustup is not
   preinstalled, the rustup script with a pinned checksum from the same host is an accepted CI-only exception to the ADR 0044 no-install-script rule. It is not independent verification. The 20.11b PR decides it, with a Sonnet security review). The job runs, in order: `cargo fmt
   --check`; `cargo clippy --locked -- -D warnings`; `cargo test --locked`; `cargo build --locked --release`; the
-  Python harness `agents/tests/test_diff_core_rs.py`, which runs all fixed seeds plus random cases with a 60 s
+  Python harness `agents/tests/test_diff_core_rs.py`, which runs all fixed seeds plus random cases with a 20 s
   budget and a logged seed. The job runs offline after the toolchain install, with `CARGO_NET_OFFLINE=true` from
   the build steps on. In `verify.sh` it is a `skip_ci` step when `cargo` is missing, so it fails locally unless
   `VERIFY_ALLOW_SKIP=1` (F8). The job fails closed (no skip) if rustup is missing and the pinned toolchain cannot be installed. The harness test `agents/tests/test_diff_core_rs.py` needs cargo, so it is excluded from the generic agents pytest run and from `make core-test`; it runs only in the `rust-oracle` job and the verify.sh cargo step. Slice 20.11b teaches `check_test_wiring.py` about it (cargo marker or explicit exception with a reason).

@@ -16,7 +16,6 @@ on:
       - "console/**"
       - "agents/**"
       - "rust/**"
-      - "agents/tests/test_diff_core_rs.py"
       - "orchestration/test_launch_exercise.py"
       - "orchestration/test_triage_freeze_shell.py"
       - "orchestration/check_freeze_tag.sh"
