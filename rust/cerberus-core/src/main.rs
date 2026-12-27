@@ -12,6 +12,7 @@
 //! or network I/O. Its exit code is 0 on success and 2 for any other argument.
 
 mod json;
+mod ledger;
 mod mask;
 mod unicode_tables;
 
@@ -94,7 +95,7 @@ fn answer(line: &[u8]) -> Value {
     let Ok(text) = std::str::from_utf8(line) else {
         return bad();
     };
-    let Ok(Value::Obj(request)) = json::parse(text) else {
+    let Ok(Value::Obj(request)) = json::parse_with_floats(text) else {
         return bad();
     };
     if request
@@ -108,7 +109,24 @@ fn answer(line: &[u8]) -> Value {
         return bad();
     };
     let id = Value::Int(id.clone());
+    // A float is in the subset only as the whole `in` of a parse_money request.
+    let float_ok = op == "parse_money";
+    if request
+        .iter()
+        .any(|(key, value)| has_float(value) && !(float_ok && key == "in" && is_float(value)))
+    {
+        return bad();
+    }
     match op.as_str() {
+        "to_micro" | "format" | "parse_money" | "parse_row" | "parse" | "row_line" => {
+            let Some(input) = request.get("in") else {
+                return bad();
+            };
+            match ledger_op(op, input) {
+                Ok(value) => envelope(id, "ok", value),
+                Err(code) => envelope(id, "refused", Value::Str(code.into())),
+            }
+        }
         "echo" => match request.get("in") {
             Some(value) => envelope(id, "ok", value.clone()),
             None => bad(),
@@ -126,6 +144,35 @@ fn answer(line: &[u8]) -> Value {
             }
         }
         _ => envelope(id, "refused", Value::Str("unknown_op".into())),
+    }
+}
+
+fn is_float(value: &Value) -> bool {
+    matches!(value, Value::Float(_))
+}
+
+fn has_float(value: &Value) -> bool {
+    match value {
+        Value::Float(_) => true,
+        Value::Arr(items) => items.iter().any(has_float),
+        Value::Obj(map) => map.values().any(has_float),
+        _ => false,
+    }
+}
+
+/// The ledger ops (slice 20.11d). A wrong type of `in` is refused as bad_input.
+fn ledger_op(op: &str, input: &Value) -> ledger::Reply {
+    match (op, input) {
+        ("to_micro", Value::Str(text)) => ledger::to_micro(text),
+        ("format", Value::Int(text)) => ledger::format_micro(text),
+        ("parse_money", value) => ledger::parse_money(value),
+        ("parse_row", Value::Str(text)) => ledger::parse_row(text),
+        ("parse", Value::Str(text)) => match ledger::base64_decode(text) {
+            Some(bytes) => ledger::parse(&bytes),
+            None => Err("bad_input"),
+        },
+        ("row_line", Value::Obj(map)) => ledger::row_line(map),
+        _ => Err("bad_input"),
     }
 }
 
@@ -182,7 +229,7 @@ mod tests {
     #[test]
     fn unknown_op_keeps_the_id() {
         assert_eq!(
-            run(br#"{"id":7,"op":"to_micro","in":"x"}"#),
+            run(br#"{"id":7,"op":"seal","in":"x"}"#),
             "{\"id\": 7, \"refused\": \"unknown_op\"}\n"
         );
     }

@@ -8,8 +8,10 @@ A std-only differential test oracle for `agents/cerberus_core`. Decision record:
 - It is a test tool. Shipped code never imports, spawns or packages it (ADR 0049 D2).
 - Python stays the shipped code. On any difference, the Python behaviour wins (D7).
 - Stage 1, slice 20.11b: the `--version` flag, an `echo` op and the strict JSON subset.
-- Stage 1, slice 20.11c (this slice): the masking ops `mask`, `mask_step_one` and `mask_step_two`,
-  and their differential test. The money ops come in slice 20.11d.
+- Stage 1, slice 20.11c: the masking ops `mask`, `mask_step_one` and `mask_step_two`, and their
+  differential test.
+- Stage 1, slice 20.11d (this slice): the money and row ops `to_micro`, `format`, `parse_money`,
+  `parse_row`, `parse` and `row_line`, and their differential test.
 - It has zero crates. `tools/ops/check_rust_deps.py` checks this.
 
 ## Protocol
@@ -23,6 +25,9 @@ reply     {"id": N, "ok": <the same value>}
 request   {"id": N, "op": "mask" | "mask_step_one" | "mask_step_two", "in": "<text>"}
 reply     {"id": N, "ok": "<masked text>"}
 refused   {"id": N, "refused": "bad_input"}            "in" is not a string
+request   {"id": N, "op": "to_micro" | "format" | "parse_money" | "parse_row" | "parse" | "row_line", "in": ...}
+reply     {"id": N, "ok": <value>}                     see "Money and rows" below
+refused   {"id": N, "refused": "ledger_error"}         the refusal code of the Python CallRefused
 refused   {"id": N, "refused": "unknown_op"}
 refused   {"id": null, "refused": "bad_request"}
 refused   {"id": null, "refused": "line_too_long"}     a line over 1 MiB
@@ -100,3 +105,55 @@ to 70 KB. Each text goes through all three masking ops. The budget is 30 s a run
 `corpus/echo.jsonl` holds valid echo requests. The harness reads it and sends each line to the
 binary, then compares every reply with the Python model. The mutation fuzz in the harness starts
 from the same corpus. The fuzz seed is logged. Set `CERBERUS_RUST_SEED` to repeat a run.
+
+## Money and rows (slice 20.11d)
+
+`src/ledger.rs` ports the money and row rules of `agents/cerberus_core/ledger.py`. A refusal is the one
+code `ledger_error`, which is the `CallRefused` reason of every one of these rules. Money that can pass
+64 bits travels as exact decimal text, so the crate needs no bignum.
+
+| op | `in` | `ok` |
+|---|---|---|
+| `to_micro` | the exact `repr` text of a Python float or int (`"1e-07"`, `"-0.0"`, `"inf"`, `"7"`) | integer micro-dollars, the ceiling of the exact decimal value times one million; `inf`, `-inf` and `nan` refuse |
+| `format` | an integer | the six place string (`"0.019000"`); more than 12 whole digits refuses |
+| `parse_money` | a string, or a JSON number with a fraction or an exponent (the exact number text) | integer micro-dollars; a bool, null, int, list or object refuses |
+| `parse_row` | one row line as a string | `{"date", "kind", "micro", "session", "turn"}` |
+| `parse` | the bytes of a ledger file, base64 | a list of those row objects |
+| `row_line` | the object of the eight arguments of `_row_line` (`kind`, `micro`, `day`, `session`, `turn`, `model`, `source_region`, `region_reason`) | the row line as text, with the newline |
+
+Rules, each pinned by the corpus and the fuzz:
+
+- A float is a JSON number text. The request reader keeps its exact text (`Value::Float`) only as the
+  whole `in` of a `parse_money` request. Anywhere else a float is `bad_request`, as before.
+- `parse_money` of a float follows Python: IEEE-754 double multiplication by 1,000,000, then
+  `f64::round_ties_even`; a non-finite value, an overflow or a result of 13 whole digits refuses.
+  The text is read by `str::parse::<f64>`, which rounds correctly like Python `float()`.
+- `to_micro` reads the repr text with a hand-written decimal parser (mantissa, fraction, exponent),
+  shifts the decimal point by six places and rounds toward plus infinity on the exact digits.
+- Rows and ledgers use a second JSON reader in `ledger.rs` with the rules of Python `json.loads`:
+  strings are code points (a lone surrogate escape stays), `NaN` and `Infinity` are not numbers here,
+  duplicate keys refuse, and an int literal of more than 4,300 digits refuses (the CPython default limit;
+  a Python run with `PYTHONINTMAXSTRDIGITS` changed would differ).
+- A ledger file is UTF-8, ends with a newline (a torn tail refuses), has the header first, and then
+  one valid row per line (an empty line refuses).
+- The header is compared like Python `==`: `"schema": 3.0` equals 3 and is accepted (finding F1).
+- The oracle cannot be asked about a ledger over about 768 KB: a request line is at most 1 MiB.
+
+The port was written from the docstrings and the tests first. The first run of the harness found the
+gaps the spec left (the trailing newline of `row_line`, the refusal of a negative `reserve`, the
+header comparison and the digit limit). The code of `ledger.py` was read only after that run.
+
+### Differences and findings of slice 20.11d
+
+| Id | Class (ADR 0049 D6) | Case | State |
+|---|---|---|---|
+| F1 | Python looseness, Rust pinned to Python | header `"schema": 3.0` (or `3e0`, `30e-1`) is accepted by `_parse`; the docstring says the header must equal HEADER exactly | xfail(strict) tests in `agents/tests/test_hunt_money_oracle.py`; a decision for the owner and a reviewer |
+| F2 | Version or config difference, Rust pinned to Python | an int literal of more than 4,300 digits refuses in Python 3.12 (default limit) | pinned; harness runs Python with the default limit |
+| F4 | Observation, Rust matches Python | `_parse_row` does not apply the write side id check (`0 < len <= 64`), so a stored row with an empty or 65 character `session`, a negative `turn` or a float `cost_usd` such as `4e-7` (counted as 0, half to even) is accepted | none; a reviewer may want the read side to match the write side |
+| F3 | Model rule, not a bug | `_parse_row` called alone raises `ValueError` and its kin on bad JSON; its only caller `_parse` turns them into `ledger_error`, so the harness maps them the same way | none |
+
+The harness compares the Python function and the Rust op byte for byte on a fixed corpus
+(`corpus/money.jsonl`, 350 cases with named seeds), on seeded random and hostile generators and on a
+timed fuzz (`CERBERUS_RUST_MONEY_SECONDS`, default 30 s; the seed is logged; `CERBERUS_RUST_SEED` repeats it).
+Run record (2026-12-27): 3 fixed seeds of 6,000 cases, then timed fuzz of 100 s on seeds 101, 202, 303 and 404 with 2.12 to 2.14 million cases each (8.5 million in all), and one 30 s run of 646,000 cases: zero differences. A Python raise that is not a `CallRefused` is a Python bug: the harness fails on it unless it is listed in
+`KNOWN_PYTHON_RAISES`, and the list is empty.

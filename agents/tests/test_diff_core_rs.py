@@ -25,23 +25,29 @@ the verify.sh rust step set both variables.
 
 from __future__ import annotations
 
+import base64
 import contextlib
+import dataclasses
 import json
+import math
 import os
 import random
 import shutil
+import struct
 import subprocess
 import sys
 import time
 import unicodedata
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any, NamedTuple
 
 import pytest
 from test_core_masking import ALL_SAMPLES
 from test_hunt_masking import ADVERSARIAL
 
-from cerberus_core import masking
+from cerberus_core import ledger, masking
+from cerberus_core.errors import CallRefused
 
 ROOT = Path(__file__).resolve().parents[2]
 CRATE = ROOT / "rust" / "cerberus-core"
@@ -99,8 +105,8 @@ BAD_LINES = [
     '{"id": 1, "op": "echo", "in": ' + "[" * 65 + "]" * 65 + "}",
 ]
 UNKNOWN_OP_LINES = [
-    '{"id": 9, "op": "format", "in": "x"}',
-    '{"id": 10, "op": "to_micro", "in": "1.5"}',
+    '{"id": 9, "op": "seal", "in": "x"}',
+    '{"id": 10, "op": "gate", "in": "1.5"}',
 ]
 
 
@@ -1119,3 +1125,875 @@ def test_mask_every_sensitive_code_point_in_context(binary: Path, rust_home: Pat
     checked += len(batch)
     print(f"code point test: {len(points)} code points, {checked} texts, {len(bad)} differences")
     assert not bad, bad[:10]
+
+
+# ---- ledger money and rows (ADR 0049 D1, slice 20.11d) -----------------------------------------
+# The Python side is the real cerberus_core.ledger. Python wins (D7). A Python raise that is not a
+# CallRefused is a Python bug: the harness records it as "pybug" and does not compare that case.
+# Each known Python bug has an xfail(strict) test in test_hunt_money_oracle.py.
+
+MONEY_CORPUS = CRATE / "corpus" / "money.jsonl"
+MONEY_OPS = ("to_micro", "format", "parse_money", "parse_row", "parse", "row_line")
+MONEY_SECONDS = 30.0
+MONEY_BATCH = 2000
+MONEY_FIXED_CASES = 6000
+# Python raises that are known (each has an xfail test in test_hunt_money_oracle.py). A new kind
+# of raise fails the harness.
+KNOWN_PYTHON_RAISES: frozenset[str] = frozenset()
+
+
+class Case(NamedTuple):
+    op: str
+    arg: Any  # to_micro: float|int; format: int; parse_money: (kind, value); parse_row: str;
+    # parse: bytes; row_line: tuple of eight
+
+
+def _dumps(value: object) -> str:
+    with _unlimited_ints():
+        return json.dumps(value, sort_keys=True, ensure_ascii=True)
+
+
+def request_line(case: Case, rid: int) -> str:
+    op, arg = case
+    if op == "to_micro":
+        body: object = repr(arg)
+    elif op == "parse_money":
+        kind, value = arg
+        if kind == "f":
+            return f'{{"id": {rid}, "in": {value}, "op": "parse_money"}}'
+        body = value
+    elif op == "parse":
+        body = base64.b64encode(arg).decode("ascii")
+    elif op == "row_line":
+        names = (
+            "kind",
+            "micro",
+            "day",
+            "session",
+            "turn",
+            "model",
+            "source_region",
+            "region_reason",
+        )
+        body = dict(zip(names, arg, strict=True))
+    else:
+        body = arg
+    return _dumps({"id": rid, "op": op, "in": body})
+
+
+def python_outcome(case: Case) -> tuple[str, object]:
+    """('ok', value) | ('refused', code) | ('pybug', exception name).
+
+    The call runs with the default int digit limit (4300): that is the shipped behaviour.
+    """
+    op, arg = case
+    try:
+        if op == "to_micro":
+            return "ok", ledger.to_micro(arg)
+        if op == "format":
+            return "ok", ledger._format(arg)
+        if op == "parse_money":
+            kind, value = arg
+            return "ok", ledger._parse_money(float(value) if kind == "f" else value)
+        if op == "parse_row":
+            try:
+                return "ok", dataclasses.asdict(ledger._parse_row(arg))
+            except (ValueError, TypeError, IndexError, RecursionError):
+                # _parse_row has one caller, _parse, which turns these into ledger_error.
+                return "refused", "ledger_error"
+        if op == "parse":
+            return "ok", [dataclasses.asdict(r) for r in ledger._parse(arg)]
+        return "ok", ledger._row_line(*arg).decode("ascii")
+    except CallRefused as refused:
+        return "refused", refused.reason
+    except BaseException as exc:  # a Python bug: record it, never hide it
+        return "pybug", type(exc).__name__
+
+
+def expected_reply(rid: int, outcome: tuple[str, object]) -> str:
+    kind, value = outcome
+    return _envelope(rid, "ok", value) if kind == "ok" else _envelope(rid, "refused", value)
+
+
+def money_diffs(
+    binary: Path, home: Path, cases: list[Case], label: str
+) -> tuple[list[str], dict[str, int]]:
+    """Run the cases; return the differences and a count of Python raises by name."""
+    lines = [request_line(case, index) for index, case in enumerate(cases)]
+    replies = run_lines(binary, home, lines)
+    diffs: list[str] = []
+    raises: dict[str, int] = {}
+    for index, (case, reply) in enumerate(zip(cases, replies, strict=True)):
+        outcome = python_outcome(case)
+        if outcome[0] == "pybug":
+            name = f"{case.op}:{outcome[1]}"
+            raises[name] = raises.get(name, 0) + 1
+            if name not in KNOWN_PYTHON_RAISES:
+                diffs.append(f"{label}: PYTHON RAISED {name} for {_brief(repr(case.arg))}")
+            continue
+        with _unlimited_ints():
+            expected = expected_reply(index, outcome)
+        if reply != expected:
+            diffs.append(
+                f"{label}: {case.op} {_brief(repr(case.arg))}: rust {_brief(reply)} "
+                f"!= python {_brief(expected)}"
+            )
+    return diffs, raises
+
+
+# -- generators
+
+
+def _bits_float(rng: random.Random) -> float:
+    return struct.unpack("<d", rng.getrandbits(64).to_bytes(8, "little"))[0]
+
+
+_FLOAT_SPECIALS = [
+    0.0,
+    -0.0,
+    1.0,
+    -1.0,
+    1e-7,
+    1e-6,
+    5e-7,
+    4e-7,
+    2.5e-06,
+    1.5e-06,
+    0.5e-6,
+    0.0000005,
+    0.0000001,
+    0.018832,
+    1e12,
+    1e11,
+    999999999999.9999,
+    999999999999.999999,
+    1e13,
+    1e15,
+    1e16,
+    1.5e16,
+    1e17,
+    1e18,
+    1e22,
+    1e23,
+    1e100,
+    1e308,
+    -1e308,
+    1.7976931348623157e308,
+    5e-324,
+    2.2250738585072014e-308,
+    1e-300,
+    1e-323,
+    0.1,
+    0.2,
+    0.3,
+    0.07,
+    1.1,
+    2.675,
+    0.015,
+    0.045,
+    math.inf,
+    -math.inf,
+    math.nan,
+    9007199254740993.0,
+    4503599627370496.5,
+    0.4 / 1e6,
+    4e-7,
+]
+
+
+def gen_float(rng: random.Random) -> float:
+    pick = rng.random()
+    if pick < 0.25:
+        return _bits_float(rng)
+    if pick < 0.35:
+        return rng.choice(_FLOAT_SPECIALS)
+    if pick < 0.5:
+        return rng.random() * 10 ** rng.randint(-9, 4)
+    if pick < 0.65:
+        digits = rng.randint(1, 17)
+        return float(f"{rng.randint(0, 10**digits)}e{rng.randint(-30, 30)}")
+    if pick < 0.8:
+        k = rng.randint(0, 10 ** rng.randint(1, 13))
+        return (k + rng.choice([0, 0.5, 0.25, 0.75, 0.4999999, 0.5000001])) / 1e6
+    if pick < 0.9:
+        base = rng.choice([1e12, 1e18 / 1e6, 999999999999.9999, 1e-6, 5e-7, 1.5e-6, 2.5e-6, 1e-7])
+        value = base
+        for _ in range(rng.randint(0, 4)):
+            value = math.nextafter(value, rng.choice([math.inf, -math.inf]))
+        return value * rng.choice([1, 1, -1])
+    return float(f"{rng.randint(1, 9)}.{rng.randint(0, 10**8)}e{rng.randint(-330, 310)}")
+
+
+def gen_int(rng: random.Random) -> int:
+    pick = rng.random()
+    if pick < 0.3:
+        return rng.randint(-5, 10**6)
+    if pick < 0.6:
+        return rng.randint(0, 10 ** rng.randint(1, 40)) * rng.choice([1, 1, -1])
+    edge = rng.choice([10**17, 10**18, 10**12, 10**24, 10**30, 999999999999999999])
+    return edge + rng.randint(-2, 2)
+
+
+def gen_to_micro(rng: random.Random) -> Case:
+    return Case("to_micro", gen_int(rng) if rng.random() < 0.2 else gen_float(rng))
+
+
+def gen_format(rng: random.Random) -> Case:
+    value = gen_int(rng)
+    if rng.random() < 0.3:
+        value = rng.choice([10**18, 10**18 - 1, 10**17, 10**6, 10**6 - 1, 0, 1]) * rng.choice(
+            [1, -1]
+        )
+        value += rng.randint(-1, 1)
+    return Case("format", value)
+
+
+def gen_money_text(rng: random.Random) -> str:
+    pick = rng.random()
+    sign = rng.choice(["", "", "", "-"])
+    if pick < 0.5:
+        whole = "".join(rng.choice("0123456789") for _ in range(rng.randint(1, 12)))
+        frac = (
+            ""
+            if rng.random() < 0.3
+            else "." + "".join(rng.choice("0123456789") for _ in range(rng.randint(1, 6)))
+        )
+        return sign + whole + frac
+    near = [
+        "1" * 13,
+        "1" * 12 + ".5",
+        "0.1234567",
+        "1.",
+        ".5",
+        "-",
+        "",
+        "+1",
+        " 1",
+        "1 ",
+        "1\n",
+        "\n1",
+        "1\n\n",
+        "1e3",
+        "1E3",
+        "1_0",
+        "0x10",
+        "١٢٣",
+        "1.٥",
+        "１２３",
+        "-0",
+        "-0.000000",
+        "00001.5",
+        "0" * 12,
+        "0" * 13,
+        "999999999999.999999",
+        "999999999999.9999999",
+        "1000000000000",
+        "-999999999999.999999",
+        "--1",
+        "1.2.3",
+        "1,5",
+        "NaN",
+        "Infinity",
+        "inf",
+        "1.0e0",
+        "9" * 12 + "." + "9" * 6,
+        "\t1",
+        "1\r",
+        "1\x00",
+        "1 ",
+    ]
+    return rng.choice(near)
+
+
+def _long_number(rng: random.Random) -> str:
+    """A float text with a very long mantissa or a very long exponent."""
+    whole = str(rng.randint(0, 9)) + "".join(
+        rng.choice("0123456789") for _ in range(rng.randint(0, 600))
+    )
+    whole = whole.lstrip("0") or "0"
+    frac = "".join(rng.choice("0123456789") for _ in range(rng.randint(1, 600)))
+    mantissa = whole + "." + frac if rng.random() < 0.7 else whole
+    if rng.random() < 0.5:
+        exp = rng.choice(["", "+", "-"]) + "0" * rng.randint(0, 400) + str(rng.randint(0, 400))
+        mantissa += rng.choice(["e", "E"]) + exp
+    elif "." not in mantissa:
+        mantissa += ".0"
+    return rng.choice(["", "-"]) + mantissa
+
+
+def float_text(rng: random.Random) -> str:
+    """The text of a JSON number with a fraction or an exponent."""
+    pick = rng.random()
+    if pick < 0.08:
+        return _long_number(rng)
+    if pick < 0.5:
+        value = gen_float(rng)
+        if not math.isfinite(value):
+            return rng.choice(["1e999", "-1e999", "1E400", "1e+4000"])
+        return repr(value)
+    forms = [
+        "1.0",
+        "-0.0",
+        "0e0",
+        "0E0",
+        "1E5",
+        "1e+5",
+        "1e-5",
+        "1.5E+3",
+        "0.0000005",
+        "2.5e-6",
+        "5e-7",
+        "1e999",
+        "-1e999",
+        "1e-999",
+        "1e+0012",
+        "0e999999",
+        "1e-0000007",
+        "123456789.123456789",
+        "999999999999.9999994",
+        "999999999999.9999995",
+        "999999999999.9999996",
+        "1e12",
+        "1.0e12",
+        "999999999999.999999",
+        "1e18",
+        "9.99999999999e11",
+        "0.000000499999999999",
+        "0.00000050000000001",
+        "123456789012345678901234567890.5",
+        "4.9e-324",
+        "1.7976931348623157e308",
+        "1.7976931348623159e308",
+        "1e309",
+        "2.5e-324",
+        "-5e-7",
+        "-1.5e-6",
+        "-2.5e-6",
+        "0.5e-6",
+    ]
+    return rng.choice(forms)
+
+
+def gen_parse_money(rng: random.Random) -> Case:
+    pick = rng.random()
+    if pick < 0.35:
+        return Case("parse_money", ("s", gen_money_text(rng)))
+    if pick < 0.8:
+        return Case("parse_money", ("f", float_text(rng)))
+    value = rng.choice(
+        [True, False, None, 0, 1, -1, 5, 10**30, [], {}, [1], {"a": 1}, "", "0", 7, 10**18]
+    )
+    return Case("parse_money", ("j", value))
+
+
+_STR_POOL = [
+    "s",
+    "",
+    "session-1",
+    "a" * 63,
+    "a" * 64,
+    "a" * 65,
+    "a" * 200,
+    "café",
+    "١٢",
+    "\U0001f600",
+    "x y",
+    "x\x85y",
+    "x\x0by",
+    "x\x0cy",
+    "x\x1cy",
+    "tab\there",
+    'q"uote',
+    "back\\slash",
+    "\x7f",
+    " ",
+    "﻿",
+    "a/b",
+    "ab\x00c",
+]
+
+
+def _json_str_text(rng: random.Random, value: str) -> str:
+    """One JSON string literal; may use escapes, raw non-ASCII or a lone surrogate escape."""
+    pick = rng.random()
+    if pick < 0.08:
+        return rng.choice(
+            [
+                '"\\ud800"',
+                '"\\udc00"',
+                '"a\\ud800b"',
+                '"\\ud83d\\ude00"',
+                '"\\ude00\\ud83d"',
+                '"\\ud83d"',
+                '"\\ud83d\\u0041"',
+                '"\\u00e9"',
+                '"\\u00E9"',
+                '"\\/"',
+                '"\\x41"',
+                '"\\u12"',
+                '"\\uzzzz"',
+                '"\\U0041"',
+                '"\\ud800\\ud800"',
+                '"\\ud83d\\ude00\\ude00"',
+            ]
+        )
+    if pick < 0.5:
+        return json.dumps(value, ensure_ascii=True)
+    if pick < 0.7:
+        return json.dumps(value, ensure_ascii=False)
+    # raw control character, which JSON refuses
+    if pick < 0.74:
+        return '"' + value + rng.choice(["\x01", "\n", "\t", "\x1f", "\x00"]) + '"'
+    return json.dumps(value, ensure_ascii=rng.random() < 0.5)
+
+
+def _any_value_text(rng: random.Random) -> str:
+    return rng.choice(
+        [
+            "null",
+            "true",
+            "false",
+            "0",
+            "1",
+            "-1",
+            "1.5",
+            "[]",
+            "{}",
+            '"x"',
+            "[1]",
+            '{"a":1}',
+            "NaN",
+            "Infinity",
+            "-Infinity",
+            "1e400",
+            "-0",
+            "-0.0",
+            '""',
+        ]
+    )
+
+
+def _turn_text(rng: random.Random) -> str:
+    pick = rng.random()
+    if pick < 0.4:
+        return str(rng.randint(0, 50))
+    if pick < 0.6:
+        return rng.choice(["0", "-0", "-1", "00", "01", "+1", "1.0", "1e2", "1E0", "-0.0", "0e0"])
+    if pick < 0.75:
+        return str(rng.randint(10**18, 10 ** rng.randint(19, 60)))
+    if pick < 0.8:
+        return "1" + "0" * (rng.choice([4298, 4299, 4300, 4301, 5000, 20000]) - 1)
+    if pick < 0.9:
+        return rng.choice(["true", "false", "null", '"1"', "[]", "{}", "NaN"])
+    return str(-rng.randint(1, 10 ** rng.randint(1, 30)))
+
+
+def _cost_text(rng: random.Random) -> str:
+    pick = rng.random()
+    if pick < 0.45:
+        return json.dumps(f"{rng.randint(0, 99999)}.{rng.randint(0, 999999):06d}")
+    if pick < 0.6:
+        return json.dumps(gen_money_text(rng), ensure_ascii=rng.random() < 0.5)
+    if pick < 0.8:
+        return float_text(rng)
+    return rng.choice(["null", "true", "5", "0", '""', "[]", "-0", "1e999", "NaN", "Infinity"])
+
+
+_DATES = [
+    "2026-12-10",
+    "2026-12-31",
+    "0000-00-00",
+    "9999-99-99",
+    "2026-1-1",
+    "2026-12-100",
+    "2026-12-1",
+    "26-12-10",
+    "2026/12/10",
+    " 2026-12-10",
+    "2026-12-10 ",
+    "2026-12-10\n",
+    "٢٠٢٦-12-10",
+    "2026-12-１0",
+    "",
+    "2026-02-30",
+    "x",
+]
+
+
+def _date_text(rng: random.Random) -> str:
+    if rng.random() < 0.6:
+        return '"2026-12-10"'
+    if rng.random() < 0.15:
+        return _any_value_text(rng)
+    return json.dumps(rng.choice(_DATES), ensure_ascii=rng.random() < 0.5)
+
+
+def row_text(rng: random.Random, newline_ok: bool = False) -> str:
+    """A ledger row text; mostly valid, with random wrong types, keys and spacing."""
+    fields: dict[str, str] = {
+        "kind": json.dumps(rng.choice(["reserve", "settle"])),
+        "cost_usd": _cost_text(rng),
+        "date": _date_text(rng),
+        "session": _json_str_text(rng, rng.choice(_STR_POOL)),
+        "turn": _turn_text(rng),
+        "model": _json_str_text(rng, rng.choice(_STR_POOL)),
+        "source_region": _json_str_text(rng, rng.choice(_STR_POOL)),
+        "region_reason": _json_str_text(rng, rng.choice(_STR_POOL)),
+    }
+    if rng.random() < 0.15:
+        fields["kind"] = (
+            rng.choice(
+                [
+                    '"Reserve"',
+                    '"RESERVE"',
+                    '"other"',
+                    '""',
+                    "null",
+                    "1",
+                    '"reserve "',
+                    '"re\\u0073erve"',
+                ]
+            )
+            if rng.random() < 0.7
+            else _any_value_text(rng)
+        )
+    for key in list(fields):
+        if rng.random() < 0.04:
+            fields[key] = _any_value_text(rng)
+    items = list(fields.items())
+    if rng.random() < 0.06:
+        items.pop(rng.randrange(len(items)))
+    if rng.random() < 0.05:
+        items.append(
+            rng.choice(
+                [
+                    ("region", '"r"'),
+                    ("extra", "0"),
+                    ("kind", '"settle"'),
+                    ("cost_usd", '"0.000001"'),
+                    ("turn", "1"),
+                    ("\\u006bind", '"x"'),
+                ]
+            )
+        )
+    if rng.random() < 0.05:
+        i = rng.randrange(len(items))
+        items[i] = (rng.choice(["Kind", "kind ", "", "turn\x00", "tUrn", "region"]), items[i][1])
+    if rng.random() < 0.4:
+        rng.shuffle(items)
+    ws = rng.choice(["", "", " ", "  ", "\t", "\r", "\n" if newline_ok else " ", " \r"])
+    sep = rng.choice([", ", ", ", ",", " , ", ",\t"])
+    colon = rng.choice([": ", ": ", ":", " : "])
+    body = sep.join(
+        f'"{k}"{colon}{v}' if not k.startswith("\\") else f'"{k}"{colon}{v}' for k, v in items
+    )
+    text = ws + "{" + ws + body + ws + "}" + ws
+    if rng.random() < 0.06:
+        text = (
+            rng.choice(["[", "", "null", "[]", "1", '"x"', "{}", "NaN", "{,}"])
+            if rng.random() < 0.5
+            else text + rng.choice([" x", "}", "{}", ",", "0"])
+        )
+    return text
+
+
+_EDIT_CHARS = list(',:"\\{}[]0123456789eE.-+ntfNI \t\r\x00\x01\x7f') + [
+    "é",
+    " ",
+    "\x85",
+    "\x0b",
+    "\x0c",
+    "\U0001f600",
+    "١",
+    "﻿",
+    " ",
+]
+
+
+def edit_text(rng: random.Random, text: str, newline_ok: bool = False) -> str:
+    for _ in range(rng.randint(1, 3)):
+        pos = rng.randint(0, len(text))
+        kind = rng.randrange(3)
+        char = rng.choice(_EDIT_CHARS)
+        if kind == 0:
+            text = text[:pos] + char + text[pos:]
+        elif kind == 1:
+            text = text[:pos] + text[pos + 1 :]
+        else:
+            text = text[:pos] + char + text[pos + 1 :]
+    return text
+
+
+def gen_parse_row(rng: random.Random) -> Case:
+    text = row_text(rng, newline_ok=True)
+    if rng.random() < 0.25:
+        text = edit_text(rng, text)
+    return Case("parse_row", text)
+
+
+_HEADER_TEXTS = [
+    '{"ledger_header": "cerberus-ai-spend", "schema": 3}',
+    '{"schema": 3, "ledger_header": "cerberus-ai-spend"}',
+    '{"ledger_header":"cerberus-ai-spend","schema":3}',
+    '{"ledger_header": "cerberus-ai-spend", "schema": 3.0}',
+    '{"ledger_header": "cerberus-ai-spend", "schema": 3e0}',
+    '{"ledger_header": "cerberus-ai-spend", "schema": 30e-1}',
+    '{"ledger_header": "cerberus-ai-spend", "schema": true}',
+    '{"ledger_header": "cerberus-ai-spend", "schema": "3"}',
+    '{"ledger_header": "cerberus-ai-spend", "schema": 2}',
+    '{"ledger_header": "cerberus-ai-spend", "schema": 4}',
+    '{"ledger_header": "cerberus-ai-spend", "schema": -3}',
+    '{"ledger_header": "cerberus-ai-spend"}',
+    '{"schema": 3}',
+    '{"ledger_header": "other", "schema": 3}',
+    '{"ledger_header": "cerberus-ai-spend", "schema": 3, "extra": 1}',
+    '{"ledger_header": "cerberus-ai-spend", "schema": 3, "schema": 3}',
+    '{"ledger_header": "cerberus-ai-spend", "schema": 03}',
+    '{"ledger_header": "cerberus\\u002dai-spend", "schema": 3}',
+    ' {"ledger_header": "cerberus-ai-spend", "schema": 3} ',
+    "[]",
+    "",
+    "null",
+    "not json",
+    '{"ledger_header": "cerberus-ai-spend", "schema": NaN}',
+    '{"ledger_header": "cerberus-ai-spend", "schema": 3',
+    '﻿{"ledger_header": "cerberus-ai-spend", "schema": 3}',
+]
+
+
+def ledger_bytes(rng: random.Random) -> bytes:
+    pick = rng.random()
+    header = _HEADER_TEXTS[0] if pick < 0.7 else rng.choice(_HEADER_TEXTS)
+    rows = []
+    for _ in range(rng.choice([0, 0, 1, 1, 2, 3, 5])):
+        text = row_text(rng)
+        if rng.random() < 0.6:
+            # Make a clean row now and then so valid files are common.
+            text = json.dumps(
+                {
+                    "kind": rng.choice(["reserve", "settle"]),
+                    "cost_usd": f"{rng.randint(0, 99):d}.{rng.randint(0, 999999):06d}",
+                    "date": "2026-12-10",
+                    "session": rng.choice(_STR_POOL[:12]),
+                    "turn": rng.randint(0, 9),
+                    "model": "m",
+                    "source_region": "ca-central-1",
+                    "region_reason": "ok",
+                },
+                sort_keys=True,
+            )
+        rows.append(text)
+    lines = [header, *rows]
+    eol = rng.choice(["\n"] * 12 + ["\r\n", "\n\n", "\r"])
+    data = eol.join(lines).encode("utf-8")
+    tail = rng.choice(
+        ["\n"] * 14 + ["", "\n\n", "\r\n", " ", "\n ", '\n{"kind": "reserve", "cost_', "\n\n\n"]
+    )
+    data += tail.encode("utf-8")
+    mut = rng.random()
+    if mut < 0.15 and data:
+        pos = rng.randrange(len(data))
+        data = (
+            data[:pos]
+            + bytes([rng.choice([0, 1, 0x80, 0xC0, 0xC3, 0xED, 0xEF, 0xF0, 0xFF, 0x0A, 0x22])])
+            + data[pos + 1 :]
+        )
+    elif mut < 0.22:
+        data = data[: rng.randint(0, len(data))]
+    elif mut < 0.27:
+        data = (
+            rng.choice([b"\xef\xbb\xbf", b"\xed\xa0\x80", b"\xf4\x90\x80\x80", b"\xc0\x80"]) + data
+        )
+    elif mut < 0.32:
+        text = data.decode("utf-8", "replace")
+        data = edit_text(rng, text).encode("utf-8", "surrogatepass")
+    return data
+
+
+def gen_parse(rng: random.Random) -> Case:
+    return Case("parse", ledger_bytes(rng))
+
+
+def gen_row_line(rng: random.Random) -> Case:
+    def text() -> str:
+        return rng.choice(_STR_POOL)
+
+    micro = gen_int(rng) if rng.random() < 0.8 else rng.randint(0, 10**9)
+    if rng.random() < 0.1:
+        micro = rng.choice([10**18 - 1, -(10**18 - 1), 10**18, -(10**18), 0])
+    turn: object = rng.choice([0, 1, 7, -1, 10**30, rng.randint(0, 10**6)])
+    if rng.random() < 0.1:
+        turn = rng.choice(["1", "", None, True, [1, 2], {"a": 1}, "xé"])
+    kind = rng.choice(["reserve", "settle", "carry", "", "xé", "\U0001f600"])
+    return Case(
+        "row_line",
+        (
+            kind,
+            micro,
+            text() if rng.random() < 0.3 else "2026-12-10",
+            text(),
+            turn,
+            text(),
+            text(),
+            text(),
+        ),
+    )
+
+
+GENERATORS: dict[str, Callable[[random.Random], Case]] = {
+    "to_micro": gen_to_micro,
+    "format": gen_format,
+    "parse_money": gen_parse_money,
+    "parse_row": gen_parse_row,
+    "parse": gen_parse,
+    "row_line": gen_row_line,
+}
+
+
+def money_cases(rng: random.Random, count: int) -> list[Case]:
+    ops = list(GENERATORS)
+    return [GENERATORS[ops[i % len(ops)]](rng) for i in range(count)]
+
+
+# -- the corpus and the named hunt seeds
+
+
+def corpus_case(entry: dict[str, Any]) -> Case:
+    op = entry["op"]
+    if op == "to_micro":
+        return Case(op, float(entry["float"]) if "float" in entry else entry["int"])
+    if op == "parse_money":
+        if "float_text" in entry:
+            return Case(op, ("f", entry["float_text"]))
+        return Case(op, ("j" if "json" in entry else "s", entry.get("json", entry.get("str"))))
+    if op == "parse":
+        return Case(
+            op, entry["text"].encode("utf-8") if "text" in entry else base64.b64decode(entry["b64"])
+        )
+    if op == "row_line":
+        return Case(op, tuple(entry["args"]))
+    return Case(op, entry["in"])
+
+
+def corpus_cases() -> list[tuple[str, Case]]:
+    out = []
+    for line in MONEY_CORPUS.read_text("utf-8").splitlines():
+        if line.strip():
+            entry = json.loads(line)
+            out.append((entry["name"], corpus_case(entry)))
+    return out
+
+
+def _fail_money(diffs: list[str], raises: dict[str, int]) -> None:
+    detail = [f"{len(diffs)} difference(s); Python raises {raises}"] + diffs[:8]
+    pytest.fail("\n".join(detail))
+
+
+def test_money_ops_refuse_a_wrong_type_of_input(binary: Path, rust_home: Path) -> None:
+    lines = [
+        '{"id": 1, "op": "to_micro", "in": 5}',
+        '{"id": 2, "op": "format", "in": "5"}',
+        '{"id": 3, "op": "format", "in": 5.5}',
+        '{"id": 4, "op": "parse_row", "in": 5}',
+        '{"id": 5, "op": "parse", "in": "not base64!"}',
+        '{"id": 6, "op": "row_line", "in": {"kind": "x"}}',
+        '{"id": 7, "op": "echo", "in": 1.5}',
+        '{"id": 8, "op": "to_micro", "in": 1.5}',
+        '{"id": 9, "op": "parse_money", "in": [1.5]}',
+        '{"id": 10, "op": "parse_money", "in": {"a": 1.5}}',
+        '{"id": 11, "op": "mask", "in": 1.5}',
+        '{"id": 12, "in": 1.5, "op": "parse_money", "x": 1}',
+        '{"id": 13, "op": "parse_money"}',
+        '{"id": 14, "op": "parse_money", "in": NaN}',
+        '{"id": 15, "op": "parse_money", "in": 1.}',
+        '{"id": 16, "op": "parse_money", "in": 1e}',
+        '{"id": 17, "op": "parse_money", "in": .5}',
+        '{"id": 18, "op": "parse_money", "in": 01.5}',
+    ]
+    replies = run_lines(binary, rust_home, lines)
+    assert replies[0] == '{"id": 1, "refused": "bad_input"}'
+    assert replies[1] == '{"id": 2, "refused": "bad_input"}'
+    assert replies[2] == BAD
+    assert replies[3] == '{"id": 4, "refused": "bad_input"}'
+    assert replies[4] == '{"id": 5, "refused": "bad_input"}'
+    assert replies[5] == '{"id": 6, "refused": "bad_input"}'
+    assert replies[6:12] == [BAD] * 6
+    assert replies[12] == BAD
+    assert replies[13:] == [BAD] * 5
+
+
+def test_the_money_corpus_matches_python(binary: Path, rust_home: Path) -> None:
+    named = corpus_cases()
+    assert len(named) >= 150, "the money corpus holds 150 or more cases"
+    diffs, raises = money_diffs(binary, rust_home, [case for _, case in named], "corpus")
+    if diffs:
+        _fail_money(diffs, raises)
+
+
+def test_the_named_hunt_seeds_are_in_the_money_corpus() -> None:
+    names = {name for name, _ in corpus_cases()}
+    needed = {
+        "T1 BUG-1 float 1e308 overflow",
+        "T1 BUG-1 float -1e308 overflow",
+        "1e12 edge, 13 whole digits",
+        "half to even 0.0000005",
+        "half to even 2.5e-06",
+        "to_micro 1e-07",
+        "to_micro ceiling 0.0000001",
+        "duplicate key in a row",
+        "NaN constant in a row",
+        "Infinity constant in a row",
+        "-Infinity constant in a row",
+        "big int for turn",
+        "torn tail",
+        "negative zero float",
+        "string with 12 whole digits",
+        "string with 13 whole digits",
+        "exponent form 1.5e+16",
+        "header only ledger",
+        "empty file",
+        "schema 2 header",
+        "old region field",
+    }
+    assert needed <= names, f"the corpus lacks: {sorted(needed - names)}"
+
+
+def test_money_fixed_seeds_match_python(binary: Path, rust_home: Path) -> None:
+    total: dict[str, int] = {}
+    for seed in FIXED_SEEDS:
+        rng = random.Random(seed)
+        cases = money_cases(rng, MONEY_FIXED_CASES)
+        diffs, raises = money_diffs(binary, rust_home, cases, f"money fixed seed {seed}")
+        for name, count in raises.items():
+            total[name] = total.get(name, 0) + count
+        if diffs:
+            _fail_money(diffs, raises)
+
+
+def test_money_fuzz_within_the_budget(
+    binary: Path, rust_home: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    seed = _fuzz_seed(capsys)
+    rng = random.Random(seed)
+    seconds = float(os.environ.get("CERBERUS_RUST_MONEY_SECONDS", MONEY_SECONDS))
+    with capsys.disabled():
+        print(
+            f"\nrust money fuzz: seed {seed} (set CERBERUS_RUST_SEED={seed} to repeat), "
+            f"budget {seconds:.0f} s"
+        )
+    started = time.monotonic()
+    cases = 0
+    raises: dict[str, int] = {}
+    while time.monotonic() - started < seconds:
+        batch = money_cases(rng, MONEY_BATCH)
+        diffs, found = money_diffs(binary, rust_home, batch, f"money fuzz seed {seed}")
+        for name, count in found.items():
+            raises[name] = raises.get(name, 0) + count
+        if diffs:
+            _fail_money(diffs, raises)
+        cases += len(batch)
+    with capsys.disabled():
+        print(
+            f"rust money fuzz: {cases} cases, zero differences, seed {seed}, python raises {raises}"
+        )
+    assert cases > 0
