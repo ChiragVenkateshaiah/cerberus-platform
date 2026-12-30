@@ -514,3 +514,53 @@ test("hostile tool blocks: a hostile name, a 5000-character line, glyph-like tex
     await setup.dispose();
   }
 });
+
+// The start screen and the help overlay (ADR 0050 D4 and D5, slice 21.22e T4, row 66). Hostile titles and a hostile
+// connection problem reach the start screen as printable text. The overlay text is fixed data from client-core.
+test("hostile titles and a hostile connection problem on the start screen reach the screen as printable ASCII (ADR 0050 D4)", async () => {
+  const session = { running: false, send: async () => {}, cancel: async () => {}, setModel: () => {} };
+  const store = createConsoleStore();
+  const setup = await testRender(
+    () => <App session={session as ConsoleSession} store={store} api={{} as Api} onQuit={() => {}} />,
+    { width: 160, height: 40, exitOnCtrlC: false },
+  );
+  try {
+    const title = "\u0007" + cp("1B") + "[31m[ok] recent " + "b".repeat(5000) + cp("202E") + " end\nsecond";
+    store.dispatch({
+      type: "sessions/loaded",
+      sessions: [{ session_id: "f".repeat(32), model: HOSTILE, created: 1, turns: 1, busy: false, title, preview: HOSTILE }],
+    });
+    store.dispatch({ type: "api/error", code: "network", text: HOSTILE });
+    await setup.renderOnce();
+    const frame = setup.captureCharFrame();
+    expect(frame).toContain("[ok] recent");
+    expect(frame).not.toContain("b".repeat(40));
+    expect(frame).not.toMatch(FORBIDDEN);
+    for (const text of textNodes(setup.renderer.root).map(textOf)) {
+      expect(text).toMatch(PRINTABLE);
+    }
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("the help overlay text reaches the screen as printable ASCII, and it holds no server text (ADR 0050 D5)", async () => {
+  const session = { running: false, send: async () => {}, cancel: async () => {}, setModel: () => {} };
+  const store = createConsoleStore();
+  const setup = await testRender(
+    () => <App session={session as ConsoleSession} store={store} api={{} as Api} onQuit={() => {}} />,
+    { width: 120, height: 40, exitOnCtrlC: false },
+  );
+  try {
+    await setup.mockInput.pressKeys(["\u001bOP"]);
+    await setup.renderOnce();
+    const frame = setup.captureCharFrame();
+    expect(frame).toContain("Chords");
+    expect(frame).not.toMatch(FORBIDDEN);
+    for (const text of textNodes(setup.renderer.root).map(textOf)) {
+      expect(text).toMatch(PRINTABLE);
+    }
+  } finally {
+    await setup.dispose();
+  }
+});

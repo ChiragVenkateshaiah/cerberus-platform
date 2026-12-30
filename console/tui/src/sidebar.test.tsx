@@ -13,6 +13,9 @@ const ESCAPE = "\u001B";
 const ID1 = "a".repeat(32);
 const ID2 = "b".repeat(32);
 const HINT_SIDEBAR = "b  show or hide the sidebar";
+// A leader-hint row that the start screen never shows. The start screen repeats the sidebar row, so the hint is gone
+// only when this row is gone (ADR 0050 D4).
+const HINT_ONLY = "c  show the focused tool block to copy by hand";
 const RECORDED = "Recorded data";
 
 function summary(id: string, title: string): SessionSummary {
@@ -180,7 +183,7 @@ test("Escape after the leader closes the hint and keeps the sidebar as it was", 
     expect(await frameOf(setup)).toContain(HINT_SIDEBAR);
     await escape(setup);
     const frame = await frameOf(setup);
-    expect(frame).not.toContain(HINT_SIDEBAR);
+    expect(frame).not.toContain(HINT_ONLY);
     expect(frame).toContain(RECORDED);
     expect(sent).toEqual([]);
   } finally {

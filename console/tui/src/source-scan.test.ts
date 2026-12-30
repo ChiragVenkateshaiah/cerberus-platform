@@ -164,3 +164,13 @@ test("the sidebar and the status line files are in the scan, and use SafeText fo
     expect(scanSource(name, text)).toEqual([]);
   }
 });
+
+test("the start screen and the help overlay are in the scan, and use SafeText for their text (ADR 0050 D4 and D5)", () => {
+  const files = sourceFiles(SRC).map((f) => relative(SRC, f));
+  for (const name of ["start-screen.tsx", "help-overlay.tsx"]) {
+    expect(files).toContain(name);
+    const text = readFileSync(join(SRC, name), "latin1");
+    expect(text).toContain("SafeText");
+    expect(scanSource(name, text)).toEqual([]);
+  }
+});

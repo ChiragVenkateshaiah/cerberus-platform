@@ -164,6 +164,15 @@ A tool call and its result form one block. The head line shows the focus mark (`
 - Leader `[` moves the focus to the previous block, and leader `]` to the next block. They stop at the first and the last block. Leader j and k stay tabs (checked 2026-12-30).
 - A focus on the newest block follows the newest block, so a new block takes the focus.
 
+## Start screen and help overlay (ADR 0050 D2, D4 and D5, slice T4)
+
+- The start screen shows at the top of the transcript on an empty tab. It has the version line, the fake-model notice, the line `Type a question and press Enter`, up to five recent sessions (numbered 1 to 5, the same numbers as leader 1 to 9), and seven key hints. The hints are built from the keymap in client-core, so they cannot drift.
+- The recent list is cut first: it shows only when the terminal has 30 rows or more. At 80 by 24 the start line and the key hints still show.
+- The start screen goes away when the first turn starts. It also stays away while a panel, a list, the `@` menu or the leader hint is open, or while the draft has text, so no row pushes a layer out of the frame.
+- A connection problem on an empty tab (code `network`, `stream` or `unauthorized`) replaces the start line with its one line of text, and a second line gives the next key: `Ctrl+G  start a new session` (the default chord).
+- F1 and leader h open the help overlay. It lists the chords, the leader keys (every leader key and the digits 1 to 9) and the slash commands, generated from client-core. PageDown and PageUp, or j and k, scroll it. Escape or Ctrl+C closes it, and focus goes back to the composer. The overlay is read only.
+- `/help` still opens its own dialog, with the text in `HELP_BODY`. It is not the overlay. Unifying the two is a follow-up.
+
 ## Keys
 
 - Enter sends the draft, or presses the focused button.

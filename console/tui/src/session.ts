@@ -126,6 +126,8 @@ export function createConsoleSession(options: SessionOptions): ConsoleSession {
     if (current !== null) return current;
     const created = await api.createSession(model);
     batch.dispatch({ type: "session/created", id: created.session_id, model: created.model });
+    // The create worked, so an old connection problem of this tab is no longer current (ADR 0050 D4).
+    batch.dispatch({ type: "errors/cleared" });
     return created.session_id;
   }
 
@@ -192,6 +194,8 @@ export function createConsoleSession(options: SessionOptions): ConsoleSession {
       activeTurn = { sessionId, turn: turn.turn };
       // The refs are the ones the server accepted with the turn. They show as chips under the user text (card 21.20f).
       batch.dispatch({ type: "turn/submitted", turn: turn.turn, text, sessionId, refs: turn.refs });
+      // The turn started, so an old connection problem of this tab is no longer current (ADR 0050 D4).
+      batch.dispatch({ type: "errors/cleared" });
       onAccept?.();
       mayRun = await follow(sessionId, turn.turn);
     } catch (error) {

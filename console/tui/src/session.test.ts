@@ -75,6 +75,35 @@ test("the happy path creates a session, runs one turn and ends done", async () =
   expect(session.running).toBe(false);
 });
 
+test("a turn that starts clears an old connection problem of the tab (ADR 0050 D4)", async () => {
+  const api = fakeApi({
+    createTurn: async () => ({ ok: true, turn: 1 }),
+    streamEvents: async (_id, handlers: StreamHandlers) => {
+      handlers.onEvent(started(1, 101));
+      handlers.onEvent(done(1, 102));
+    },
+  });
+  const { store, session } = setup(api);
+  store.dispatch({ type: "api/error", code: "network", text: "The server did not answer." });
+  await session.send("hello");
+  expect(store.state.errors.length).toBe(0);
+});
+
+test("a session created after an old connection problem drops it; a failed turn shows only its own problem", async () => {
+  const api = fakeApi({
+    createTurn: async () => {
+      throw new NetworkError();
+    },
+  });
+  const { store, session } = setup(api);
+  store.dispatch({ type: "api/error", code: "network", text: "The server did not answer." });
+  await session.send("hello");
+  expect(store.state.session.id).toBe(SESSION);
+  expect(store.state.errors.some((e) => e.text === "The server did not answer.")).toBe(false);
+  expect(store.state.errors.length).toBe(1);
+  expect(store.state.errors[0].code).toBe("network");
+});
+
 test("a stream that closes early is reopened from the last event id", async () => {
   const seen: (number | undefined)[] = [];
   let streams = 0;

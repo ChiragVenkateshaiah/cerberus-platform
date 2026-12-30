@@ -20,6 +20,8 @@ import { BlockPanel } from "./block-panel";
 import { TabsBar, tabRow } from "./tabs-bar";
 import { Sidebar, SIDEBAR_SESSIONS } from "./sidebar";
 import { LeaderHint } from "./leader-hint";
+import { CONNECTION_CODES, StartScreen } from "./start-screen";
+import { HelpOverlay } from "./help-overlay";
 import type { ConsoleSession, ConsoleStore } from "./session";
 import {
   AWS_BUSY_TEXT,
@@ -75,7 +77,7 @@ export const RELOAD_DELAY_MS = 250;
 export const CLOSE_TAB_BODY = "The turn in this tab is running. Closing the tab cancels it.";
 
 /** The menus and dialogs. Only one is open at a time. */
-type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "status" | "aws" | "run" | "compare" | "import" | "tabs" | "closeTab" | "templates" | "findings" | "policy" | "rules" | "block";
+type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "keys" | "status" | "aws" | "run" | "compare" | "import" | "tabs" | "closeTab" | "templates" | "findings" | "policy" | "rules" | "block";
 
 export interface AppProps {
   session: ConsoleSession;
@@ -182,6 +184,15 @@ export function App(props: AppProps) {
   const wide = () => dimensions().width >= WIDE_COLUMNS;
   // The sidebar shows at the side panel's width rule, and when it is not hidden (ADR 0050 D2).
   const sidebarShown = () => wide() && sidebarOpen();
+  // The start screen shows only on an empty tab with nothing else on the screen: no turn, no dialog, no list, no armed
+  // leader, no `@` menu and an empty draft. Otherwise its rows would push the layers out of the frame (ADR 0050 D4).
+  const startShown = () =>
+    props.store.state.timeline.length === 0 && !focus.isOpen() && panel() === null && leader().armedAt === null && !refOpen() && !importReading() && draft() === "";
+  // The last connection problem of the shown tab, for the start screen (ADR 0050 D4). Null when there is none.
+  const startProblem = (): string | null => {
+    const last = props.store.state.errors.at(-1);
+    return last !== undefined && CONNECTION_CODES.includes(last.code) ? last.text : null;
+  };
 
   // Insert cleaned text at the caret. The draft stays within MAX_MESSAGE_BYTES.
   function insert(text: string): void {
@@ -484,6 +495,8 @@ export function App(props: AppProps) {
   /** Run the action of a chord. The tab actions change the tabs; the others run their command. */
   function runAction(action: KeyAction): void {
     if (action === "tabNew") openTab();
+    // F1 and leader h open the help overlay (ADR 0050 D5). The /help command keeps its own dialog.
+    else if (action === "help") setPanel("keys");
     else if (action === "fold") foldFocused();
     else if (action === "copy") showFocused();
     else if (action === "blockPrev") moveBlockFocus(-1);
@@ -814,6 +827,9 @@ export function App(props: AppProps) {
             <Sidebar sessions={props.store.state.sessions} current={props.store.state.session.id} tabs={tabs.tabs()} active={tabs.activeIndex()} />
           </Show>
           <box flexDirection="column" flexGrow={1}>
+            <Show when={startShown()}>
+              <StartScreen notice={TOP_LINE} keys={props.keys ?? DEFAULT_KEYMAP} leader={props.leader ?? DEFAULT_LEADER} sessions={props.store.state.sessions} problem={startProblem()} />
+            </Show>
             <Timeline entries={props.store.state.timeline} scrollRef={(el) => (scroller = el)} blocks={blockUi()} focusKey={focusedKey()} />
           </box>
           <Show when={wide()}>
@@ -941,6 +957,9 @@ export function App(props: AppProps) {
           </Match>
           <Match when={panel() === "help"}>
             <Dialog title="Help" body={HELP_BODY} bodyLines={HELP_LINES} onClose={closePanel} />
+          </Match>
+          <Match when={panel() === "keys"}>
+            <HelpOverlay keys={props.keys ?? DEFAULT_KEYMAP} leader={props.leader ?? DEFAULT_LEADER} onClose={closePanel} />
           </Match>
           <Match when={panel() === "status"}>
             <Dialog
