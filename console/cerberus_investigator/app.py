@@ -612,9 +612,17 @@ class Investigator:
                 del self._sessions[sid]
 
     def _state(self, session_id: str) -> tuple[_Session, list[dict]]:
-        """The session and its records, or a 404. Call with the lock held."""
+        """The session and its records, or a 404. Call with the lock held.
+
+        A busy session gets one more read when the first fails. The store lock keeps a read from
+        meeting a half-written record (store.py, `_FILE_LOCK`), so a second failure is real damage.
+        An idle session gets no second read: a damaged idle file is a 404.
+        """
         self._purge()
         records = self.store.records(session_id)
+        state = self._sessions.get(session_id)
+        if records is None and state is not None and state.busy:
+            records = self.store.records(session_id)
         if records is None:
             raise Refuse("not_found")
         return self._sessions.setdefault(session_id, _Session()), records

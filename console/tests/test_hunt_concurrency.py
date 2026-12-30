@@ -178,17 +178,14 @@ def test_a_retry_storm_keeps_the_file_valid_and_ends_at_the_session_cap(tmp_path
         assert call(srv, "GET", "/api/inv/models")[0] == 200
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="product bug: a read that meets an in-flight append (torn last line) answers 404",
-)
 def test_a_read_that_meets_an_append_in_flight_is_not_a_404(tmp_path, data, monkeypatch):
     """The flake of the retry storm, made deterministic.
 
-    The turn thread appends to the session file without the server lock. A request that reads the
-    file in the middle of an append sees a torn last line, `parse` returns None and the route
-    answers 404 for a session that exists. Here the first read while the turn is busy is cut short.
-    Remove the xfail when `_state` rereads (or ignores an unfinished last line) while busy.
+    The turn thread appends to the session file. A request that reads the file in the middle of an
+    append would see a torn last line, `parse` would return None and the route would answer 404 for
+    a session that exists. The store lock stops that in the real code (store.py, `append` and
+    `raw`). Here the first read while the turn is busy is cut short, so `_state` must reread a busy
+    session once (app.py, `_state`). An idle session is not reread.
     """
     gate = Gate()
     real = store.Store.raw
