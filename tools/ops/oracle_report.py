@@ -3,8 +3,9 @@
 ADR 0049 D8: stage 1 is done at 1,000,000 cases with zero open differences. This tool runs the
 fuzz entry points of agents/tests/test_diff_core_rs.py (echo, masking, money and rows, hostile,
 and the stage 2 phases seal, caps, heal and sha256) for the given seeds and a total time budget,
-and prints one JSON report: cases per op, the seeds, the number of differences, the versions and the git commit. It writes a file only with --write,
-and only to observability/runs/rust-oracle-<date>.json.
+and prints one JSON report: cases per op, the seeds, the number of differences, the versions
+and the git commit. It writes a file only with --write, and only to
+observability/runs/rust-oracle-<date>.json.
 
 A "case" is one request answered by Rust and checked against Python. The masking fuzz sends each
 text through three ops, so it counts three cases per text. The report breaks the total down per
