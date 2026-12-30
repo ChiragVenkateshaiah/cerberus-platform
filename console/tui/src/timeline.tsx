@@ -139,16 +139,22 @@ function Block(props: { entry: TimelineEntry }) {
   }
 }
 
+/** Two rows are the same block when their key and their call and result entries are the same objects (P11). */
+function sameBlock(a: BlockRow | undefined, b: BlockRow | undefined): boolean {
+  if (a === b) return true;
+  return a !== undefined && b !== undefined && a.key === b.key && a.call === b.call && a.result === b.result;
+}
+
 export function Timeline(props: TimelineProps) {
   // The blocks follow the entries. A result that has a call before it is inside the call's block, so it has no block.
-  // A memo per entry (below) stops a block from running again when a new event gives the same block.
   const byKey = createMemo(() => new Map(blockRows(props.entries).map((row) => [row.key, row])));
   return (
     <scrollbox ref={props.scrollRef} stickyScroll={true} stickyStart="bottom" flexGrow={1}>
       <For each={props.entries}>
         {(entry) => {
           const isTool = entry.kind === "tool_call" || entry.kind === "tool_result";
-          const row = createMemo(() => byKey().get(entry.key));
+          // A row memo keeps the old block while it is the same block, so one new event does not re-run every block (P11).
+          const row = createMemo<BlockRow | undefined>(() => byKey().get(entry.key), undefined, { equals: sameBlock });
           const visible = createMemo(() => !isTool || row() !== undefined);
           return (
             <Show when={visible()}>

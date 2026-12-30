@@ -47,7 +47,7 @@ Ctrl+E export, Ctrl+Y retry and F1 help.
 
 The leader key (card 21.20t) arms a second key. Press Ctrl+L, then one letter within 2 seconds. A hint
 shows the letters: `s` sessions, `n` new, `x` cancel, `e` export, `r` retry, `h` help, `t` new tab,
-`w` close tab, `j` next tab, `k` previous tab and `p` palette. Escape closes the hint and does not cancel
+`w` close tab, `j` next tab, `k` previous tab, `p` palette, `f` fold the focused tool block and `c` show the focused tool block to copy by hand. Escape closes the hint and does not cancel
 a running turn. Any other key closes the hint and is not typed. The `keys.leader` value sets another
 chord, for example `{ "keys": { "leader": "Alt+G" } }`. A chord that an action uses, a reserved chord or
 a bad value gives Ctrl+L. The second letters are fixed in code. The web console has the same leader key, from the same tables (see `console/web/README.md`).
@@ -80,7 +80,7 @@ Type `/` and press Enter to open the command menu.
 | `/status` | live AWS status. A confirm asks "Live read, costs cents. Run?" (default No) |
 | `/runs` | recorded AWS runs |
 | `/cost` | recorded AWS cost |
-| `/tools` | open or fold every tool block. A failed block opens by default and an ok block folds. The header shows the name, the status and "seen in 12 ms" (the time this client saw) |
+| `/tools` | open or fold every tool block. A failed block opens by default and an ok block folds. The head line shows the glyph, the name and "seen in 12 ms" at the right (the time this client saw) |
 | `/export` | saves this session as a text file in `~/.cerberus/exports` (card 21.20c). It reads the history route only, and the text is the server's masked text. The file is new each time (suffixes -2 to -9 for a taken name), mode 0600, in a folder mode 0700. The folder holds at most 100 files; the notice says so. Nothing deletes a file: you delete old exports yourself. Tool arguments and tool results are never written |
 | `/retry` | sends the last message of the session again as a new turn. For an opened session, the text is the last user message of the server history; a text the server cut is refused. Refused during a turn |
 | `/findings` | lists the findings and reviews, read only. Each row shows the status as recorded. Enter opens the detail; Escape closes the detail, then the list. With the server flag `--decisions`, the key `m` opens the owner mark dialog for the shown row (see below) |
@@ -130,6 +130,18 @@ The commands come from the shared registry in `console/client-core/src/commands.
 - The menu lists the sessions of the shown tab. The list loads once when the menu opens with no session loaded.
 - A turn with refs shows a chip such as `@run:<first 8 characters>#2` and the server's line under the user text.
 - A refused turn (`bad_ref`) keeps the draft. `@finding:` refs are not supported.
+
+## Tool blocks (ADR 0050 D4 and D5)
+
+A tool call and its result form one block. The head line shows the focus mark (`>`), the fold marker (`+` folded, `-` open), the glyph (`[..]` running, `[ok]` done, `[!!]` failed, `[--]` cancelled), the name, and the time at the right. A failed block opens by default, and an ok block folds.
+
+- Leader f folds or unfolds the focused block. The newest block is the focused one by default.
+- `/tools` opens every block when one is folded, and folds every block when all are open.
+- Leader c shows the focused block as text in a read-only panel, so you can copy it by hand. The terminal has no clipboard and writes no OSC 52 (ADR 0041 D5). Escape closes the panel.
+- An open block shows the arguments and the result. A diff-like result (every text line starts with + or -) shows its lines in the ok and error colours. A table-like result (lines with the same number of `|`) shows a grid. Any other result is plain text.
+- Each line is cut at 200 characters. A block shows at most 200 lines; a longer block ends with `[..] N more lines`.
+- The fold and focus state is in memory only. It is not saved, and a new session resets it.
+- Leader j and k are not bound to block focus, because they already move between tabs. The focus moves exist in client-core (`blocks.ts`) with no key yet.
 
 ## Keys
 
