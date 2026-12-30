@@ -14,6 +14,12 @@ ACCOUNT = "9" * 12  # a 12-digit placeholder, built in code so no account number
 
 REAL_MAIN = ROOT / "terraform" / "envs" / "dev-standing" / "main.tf"
 REAL_TEST = ROOT / "console" / "tests" / "test_ops_agent_role.py"
+# The role_pr tests run on fixed copies of the module in its DISABLED shape (the base the script is
+# written for), so they do not depend on the state of the real tree: once the owner enables the
+# module, the real main.tf is no longer in that shape (the first PR that enabled it broke these).
+FIXTURES = ROOT / "tools" / "ops" / "fixtures"
+MAIN_FIXTURE = FIXTURES / "main_disabled.tf.txt"
+TEST_FIXTURE = FIXTURES / "test_ops_agent_role_disabled.py.txt"
 PROFILE = "us.anthropic.example-haiku-v1:0"
 REGIONS = ("us-east-1", "us-east-2")
 
@@ -24,9 +30,9 @@ def module_of(text):
 
 
 def test_the_edit_enables_the_module_and_changes_nothing_else():
-    original = REAL_MAIN.read_text(encoding="utf-8")
+    original = MAIN_FIXTURE.read_text(encoding="utf-8")
     new_main, _, regions = role_pr.plan(
-        PROFILE, "us-east-1,us-east-2", original, REAL_TEST.read_text(encoding="utf-8")
+        PROFILE, "us-east-1,us-east-2", original, TEST_FIXTURE.read_text(encoding="utf-8")
     )
     body = module_of(new_main)
     assert regions == REGIONS
@@ -43,14 +49,14 @@ def test_the_edit_enables_the_module_and_changes_nothing_else():
 
 
 def test_the_comment_above_the_module_is_replaced_not_kept():
-    new_main = role_pr.edit_main(REAL_MAIN.read_text(encoding="utf-8"), PROFILE, REGIONS)
+    new_main = role_pr.edit_main(MAIN_FIXTURE.read_text(encoding="utf-8"), PROFILE, REGIONS)
     assert "Off until the owner sets" not in new_main
     assert role_pr.NEW_COMMENT in new_main
     assert re.search(r"[0-9]{12}", module_of(new_main)) is None
 
 
 def test_the_new_test_text_compiles_and_replaces_the_disabled_test():
-    new_test = role_pr.edit_test(REAL_TEST.read_text(encoding="utf-8"))
+    new_test = role_pr.edit_test(TEST_FIXTURE.read_text(encoding="utf-8"))
     ast.parse(new_test)
     assert role_pr.OLD_TEST_NAME not in new_test
     assert "def test_dev_standing_enables_the_module_with_one_profile_and_no_wildcard" in new_test
@@ -72,7 +78,7 @@ def test_the_new_test_text_compiles_and_replaces_the_disabled_test():
 )
 def test_an_invalid_profile_is_refused(profile):
     with pytest.raises(role_pr.Refused):
-        role_pr.plan(profile, "us-east-1", REAL_MAIN.read_text(encoding="utf-8"), "")
+        role_pr.plan(profile, "us-east-1", MAIN_FIXTURE.read_text(encoding="utf-8"), "")
 
 
 @pytest.mark.parametrize(
@@ -81,11 +87,11 @@ def test_an_invalid_profile_is_refused(profile):
 )
 def test_invalid_regions_are_refused(regions):
     with pytest.raises(role_pr.Refused):
-        role_pr.plan(PROFILE, regions, REAL_MAIN.read_text(encoding="utf-8"), "")
+        role_pr.plan(PROFILE, regions, MAIN_FIXTURE.read_text(encoding="utf-8"), "")
 
 
 def test_a_module_that_is_already_enabled_is_refused():
-    enabled = REAL_MAIN.read_text(encoding="utf-8").replace(
+    enabled = MAIN_FIXTURE.read_text(encoding="utf-8").replace(
         "  enabled = false\n", "  enabled = true\n", 1
     )
     with pytest.raises(role_pr.Refused, match="disabled shape"):
@@ -105,8 +111,8 @@ def test_a_test_file_without_the_anchor_is_refused():
 def test_the_main_entry_point_writes_both_copies_and_never_runs_terraform(tmp_path, capsys):
     main_copy = tmp_path / "main.tf"
     test_copy = tmp_path / "test_ops_agent_role.py"
-    shutil.copy(REAL_MAIN, main_copy)
-    shutil.copy(REAL_TEST, test_copy)
+    shutil.copy(MAIN_FIXTURE, main_copy)
+    shutil.copy(TEST_FIXTURE, test_copy)
     rc = role_pr.main(
         ["--profile-id", PROFILE, "--regions", "us-east-1,us-east-2", "--write"],
         main_tf=main_copy,
@@ -126,8 +132,8 @@ def test_the_main_entry_point_writes_both_copies_and_never_runs_terraform(tmp_pa
 def test_check_mode_changes_no_file(tmp_path, capsys):
     main_copy = tmp_path / "main.tf"
     test_copy = tmp_path / "test_ops_agent_role.py"
-    shutil.copy(REAL_MAIN, main_copy)
-    shutil.copy(REAL_TEST, test_copy)
+    shutil.copy(MAIN_FIXTURE, main_copy)
+    shutil.copy(TEST_FIXTURE, test_copy)
     before = (main_copy.read_bytes(), test_copy.read_bytes())
     rc = role_pr.main(
         ["--profile-id", PROFILE, "--regions", "us-east-1", "--check"],
@@ -154,6 +160,9 @@ def test_the_edited_test_file_passes_on_the_edited_terraform_text(tmp_path):
     shutil.copy(ROOT / "docs" / "lab" / "README.md", root / "docs" / "lab" / "README.md")
     for name in ("test_edge_config.py", "test_ops_agent_role.py"):
         shutil.copy(ROOT / "console" / "tests" / name, root / "console" / "tests" / name)
+    # Start from the disabled shape, whatever the real tree holds now.
+    shutil.copy(MAIN_FIXTURE, root / "terraform" / "envs" / "dev-standing" / "main.tf")
+    shutil.copy(TEST_FIXTURE, root / "console" / "tests" / "test_ops_agent_role.py")
     rc = role_pr.main(
         ["--profile-id", PROFILE, "--regions", "us-east-1,us-east-2", "--write"],
         main_tf=root / "terraform" / "envs" / "dev-standing" / "main.tf",
@@ -184,7 +193,7 @@ def test_terraform_fmt_accepts_the_edited_main_tf(tmp_path):
     terraform = shutil.which("terraform")
     if terraform is None:
         pytest.skip("terraform is not installed here; the fmt check is not run (not a pass)")
-    edited = role_pr.edit_main(REAL_MAIN.read_text(encoding="utf-8"), PROFILE, REGIONS)
+    edited = role_pr.edit_main(MAIN_FIXTURE.read_text(encoding="utf-8"), PROFILE, REGIONS)
     (tmp_path / "main.tf").write_text(edited, encoding="utf-8")
     result = subprocess.run(
         [terraform, "fmt", "-check", "-no-color", str(tmp_path)],
@@ -193,3 +202,13 @@ def test_terraform_fmt_accepts_the_edited_main_tf(tmp_path):
         timeout=120,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_the_real_tree_is_refused_once_the_module_is_enabled():
+    """When the real main.tf already enables the module, role_pr refuses (it only enables)."""
+    real = REAL_MAIN.read_text(encoding="utf-8")
+    start, end = role_pr.module_span(real)
+    if "  enabled = true\n" not in real[start:end]:
+        pytest.skip("the real module is still disabled: nothing to refuse")
+    with pytest.raises(role_pr.Refused, match="disabled shape"):
+        role_pr.plan(PROFILE, "us-east-1", real, REAL_TEST.read_text(encoding="utf-8"))
