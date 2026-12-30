@@ -7,7 +7,7 @@ turn 1 started on fake
 
 estimate: 1257 of 12000 input tokens
 
-│   + [ok] runs                                                                         seen in 1 ms
+│   + [ok] runs                                                                         seen in 0 ms
 
 estimate: 2071 of 12000 input tokens
 

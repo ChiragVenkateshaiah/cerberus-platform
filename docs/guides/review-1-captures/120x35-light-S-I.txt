@@ -2,16 +2,16 @@ FAKE MODEL - synthetic text only
 > 1 why was the run
  Sessions                  ││ 2026-10-08 12:12 UTC  6,094        340.3      │ CONTEXT
  > 1 why was the run slow  ││ $0.0668  yes                                  │ tokens: 2216 of 12000 tokens (estimate) [
- Tabs                      ││ exercise-20261008T095905Z       SUCCEEDED     │ ##--------] 18%
+ Tabs                      ││     exercise-20261008T095905Z       SUCCEEDED │ ##--------] 18%
  > 1 why was the run       ││ 2026-10-08 10:14 UTC  6,097        351.0      │ model calls: 3 of 12
  Recorded data             ││ $0.0685  yes                                  │ model cost: none (fake model)
- [--] Replay (web only)    ││ exercise-20261008T085728Z       FAILED        │ session id:
- Runs (use /run)           ││ 2026-10-08 09:13 UTC  1,051,434    571.6      │ e9a05a40feae8c25bc93cad51b559f91
+ [--] Replay (web only)    ││     exercise-20261008T085728Z       FAILED    │ session id:
+ Runs (use /run)           ││ 2026-10-08 09:13 UTC  1,051,434    571.6      │ 250e3fbceb1a6804fa6df80ddd5fe54a
  [--] Security (web only)  ││ $0.1098  no                                   │
-                           ││ exercise-20261007T145442Z       SUCCEEDED     │
+                           ││     exercise-20261007T145442Z       SUCCEEDED │
                            ││ 2026-10-07 15:13 UTC  45,304       411.4      │
                            ││ $0.0868  yes                                  │
-                           ││ demo-7-8-take1-20261006T075445  SUCCEEDED     │
+                           ││     demo-7-8-take1-20261006T075445  SUCCEEDED │
                            ││ 2026-10-06 07:54 UTC  39,222       363.4      │
                            ││ $0.0420  -                                    │
                            │                                                │
@@ -27,7 +27,7 @@ FAKE MODEL - synthetic text only
                            │run data.                                      █│
                            │                                               █│
 Filter:
-> why was the run slow  fake  1 turn  e9a05a40
+> why was the run slow  fake  1 turn  250e3fbc
 │ > |
 │ Enter sends. Escape cancels a running turn. Ctrl+C clears or quits.
 Cerberus 0.1.0-dev Acheron (alpha)

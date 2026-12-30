@@ -1,12 +1,12 @@
 FAKE MODEL - synthetic text only
 > 1 why was the run
- Sessions                  ││ exercise-20261007T145442Z       SUCCEEDED     │ CONTEXT
+ Sessions                  ││     exercise-20261007T145442Z       SUCCEEDED │ CONTEXT
  > 1 why was the run slow  ││ 2026-10-07 15:13 UTC  45,304       411.4      │ tokens: 2216 of 12000 tokens (estimate) [
  Tabs                      ││ $0.0868  yes                                  │ ##--------] 18%
- > 1 why was the run       ││ demo-7-8-take1-20261006T075445  SUCCEEDED     │ model calls: 3 of 12
+ > 1 why was the run       ││     demo-7-8-take1-20261006T075445  SUCCEEDED │ model calls: 3 of 12
  Recorded data             ││ 2026-10-06 07:54 UTC  39,222       363.4      │ model cost: none (fake model)
  [--] Replay (web only)    ││ $0.0420  -                                    │ session id:
- Runs (use /run)           │                                                │ 8b1b1ee216a1c3c0ef0cf90c8c2e3399
+ Runs (use /run)           │                                                │ 54126146e92c9c6860eb51e5bd3be109
  [--] Security (web only)  │estimate: 2071 of 12000 input tokens            │
                            │                                                │
                            ││   + [ok] review                  seen in 0 ms │
