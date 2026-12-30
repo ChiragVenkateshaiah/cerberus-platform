@@ -187,7 +187,7 @@ Rows with status `open` or `partly`:
 - Row 54, partly. The 5 s and 30 s values are not checked against the real service (fake HTTP answers and Stubber only).
 - Row 60, partly. The owner check is tested with an injected owner id, not a second user (row 56 table cell). The owner makes the folder with `mkdir -m 700`.
 - Row 61, partly. The scan checks two folders by name, not every dependency (row 57 table cell).
-- Row 62, partly. The mention check is a text search. One Python difference class (F1, a ledger header with `"schema": 3.0` is accepted) is open and waits for an owner decision.
+- Row 62, partly. The mention check is a text search. One Python difference class (F1, a ledger header with `"schema": 3.0` was accepted) was found by the oracle and is fixed by the type-strict header check `agents/cerberus_core/ledger.py::_header_ok`.
 - Row 63, partly. The rustup hashes come from the same host as the toolchain. The toolchain is trusted.
 - Row 64, partly. The source scan is a tripwire, not a sandbox.
 - Row 65, accepted. No bit-for-bit build claim. The oracle is never shipped.
