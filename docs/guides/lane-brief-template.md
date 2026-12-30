@@ -4,8 +4,8 @@ Use: the main session fills each `<<FILL ...>>` slot and sends the brief to one 
 
 ## STANDING RULES (copy as is)
 
-1. Work only in your own isolated worktree. Commit there with hooks on. Never use `--no-verify` or any flag that skips a hook.
-2. Never push. Never change the branch. Stage only the paths this brief names: `git add <path>`. Never `git add -A` or `git add .`.
+1. Work only in your own isolated worktree. Never run git writes. Leave the changes uncommitted and list the paths in the report. The main session (or `cerberus-git`) commits. Hooks are never bypassed: never use `--no-verify` or any flag that skips a hook, by anyone who commits.
+2. Never push. Never change the branch. Never run git writes; see rule 1. Never `git add -A` or `git add .`.
 3. No AWS call of any kind. No network, except `bun install --frozen-lockfile` from the cache.
 4. Never change `uv.lock`.
 5. Clean room: ideas only. Copy no code, text, names, icons, themes or assets from any open-source project. Put `Idea source: none; the code is ours` in the report, or name the idea source.
@@ -61,7 +61,7 @@ Run one at a time, each alone. Set `PYTHONDONTWRITEBYTECODE=1` for Python. A ski
 
 ## REPORT (at most 25 lines)
 
-- Files: each file, with its line count. Commit hash and subject.
+- Files: each file, with its line count and its path. Say that the changes are uncommitted.
 - Tests: names, count and mutation proof result.
 - Checks: each command and its summary line. Mark a skip as "skipped".
 - Deviations, and unverified items (each marked "unverified").

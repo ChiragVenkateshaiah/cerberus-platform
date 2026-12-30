@@ -43,7 +43,8 @@ Plan: `docs/plans/2026-12-30-console-product-shell.md` ("Phases and reviews
    - a numbered change list. Each item goes to the fix buffer of that phase.
 7. Stop. Tell the owner exactly what to run. For Review 1, the commands are
    `make app-investigator` (terminal 1) and `make tui` (terminal 2), as in the pack.
-   Give the pack path. Do not start any other lane.
+   Give the pack path. Do not start any other lane. Do not call `/dev-session`
+   again: this step is a gate, and the owner answers it.
 
 ## Owner gates
 

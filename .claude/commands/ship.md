@@ -1,10 +1,9 @@
 ---
 description: Wait for CI on open PRs, rerun a first flake once, merge green PRs under the owner's standing merge word, and stop at IAM, Terraform, release and ADR gates
-argument-hint: "<PR number, or empty for all open PRs>"
+argument-hint: "<PR number (required when chained); empty lists open PRs only>"
 ---
 
 Take PRs from green CI to merge, or to a clear gate. Target: $ARGUMENTS
-(empty means every open PR).
 
 Rules: `docs/guides/build-and-test-rules.md`, section 3 (rule 7, the flaky test rule).
 
@@ -13,8 +12,10 @@ test needs a root-cause fix.
 
 ## Steps
 
-1. List the PRs. With a number, use that PR only. Without one, run
-   `gh pr list --state open --json number,title,isDraft,headRefName,labels`.
+1. Choose the PRs. With a PR number, use that PR only. With no argument, only
+   list and report: run `gh pr list --state open --json number,title,isDraft,headRefName,labels`,
+   report the list, and stop. Do not merge in that case. When this command is
+   chained, a PR number is required. If it is missing, stop.
 2. For each PR, wait for CI. Run `gh pr checks <N> --watch` with
    `run_in_background: true`. Do not poll by hand. Wait for each PR's run to exit.
 3. When the check exits, read `gh pr checks <N>`. If a job failed, read its log:
@@ -26,18 +27,28 @@ test needs a root-cause fix.
      Start a root-cause lane (`cerberus-executor`, `model: haiku`, or
      `cerberus-tester`, `model: sonnet`) with the log excerpt. The lane finds
      the race in the test or the bug in the server. It does not widen an assertion.
-5. Decide the merge. Merge with `gh pr merge <N> --merge` only when ALL are true:
-   - CI is green and clean, and the PR is not a draft (run `gh pr ready <N>` first).
-   - The owner's standing merge word applies: green PRs, given on 2026-12-26.
-   - The PR is not IAM or Terraform.
-   - The PR is not a release (#464).
-   - The PR is not an ADR that waits for "I accept".
+5. Decide the merge. Merge only when the owner's standing merge word of
+   2026-12-26 is quoted in this session or in the PR conversation and has not
+   expired (it is recorded in the owner's memory notes and expires 2027-01-04);
+   otherwise ask with AskUserQuestion. The owner can record it durably as one
+   line in CLAUDE.md, Safety: Standing merge word: green non-IAM, non-ADR,
+   non-release PRs, given 2026-12-26, expires 2027-01-04.
 
-   For an IAM or Terraform PR, wait for the owner's explicit "merge #N". For an
-   ADR, wait for "I accept". Do not merge either without it.
-6. Merge with a regular merge only. Never squash, never rebase. The main session
-   runs the merge, because `cerberus-git` accepts only "merge #N" and this rule
-   is the standing word.
+   Auto-merge only a PR that this run created, that is not a draft, whose CI is
+   green and clean, and that matches none of the gates below. Never run
+   `gh pr ready` in this command.
+
+   Check the changed paths with `gh pr diff <N> --name-only`:
+   - IAM or Terraform: any changed path under `terraform/`, or any IAM or policy
+     file (`iam/`, `*.tf`, a policy JSON file). Wait for the owner's explicit "merge #N".
+   - ADR: any changed path under `docs/adr/`. Wait for the owner's "I accept".
+   - Release: PR #464, or a title that contains "release". Wait for the owner.
+
+   Ask the owner first, with AskUserQuestion, and do not merge:
+   - any draft PR;
+   - any PR that touches `docs/guides/review-*`.
+6. Merge with a regular merge only: `gh pr merge <N> --merge`. Never squash,
+   never rebase. The main session runs the merge under the step 5 rule.
 7. After a merge: `git fetch origin main`, then report the new head with
    `git rev-parse --short origin/main`. Remove nothing. Offer
    `git worktree remove <path>` one path at a time, and only when the owner asks.
@@ -49,12 +60,15 @@ test needs a root-cause fix.
 - An IAM or Terraform PR: wait for "merge #N".
 - An ADR: wait for "I accept".
 - A release (#464): wait for the owner.
+- A draft PR, or a PR that touches `docs/guides/review-*`: ask first.
+- No standing merge word quoted in this session or the PR conversation, or it has expired: ask.
 - A second failure of a test: the root-cause lane runs first.
 - A billed cloud run: a fresh "Go" first.
 
 ## Never
 
 - Never use `--admin`, never bypass a check, never force-push.
+- Never run `gh pr ready`.
 - Never delete worktrees in bulk. Remove one path at a time, and only on request.
 - Never merge a PR whose CI is red, pending or skipped.
 - Never write a secret, token, ARN or 12-digit account number in a comment or report.

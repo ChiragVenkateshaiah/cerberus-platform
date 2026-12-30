@@ -2,7 +2,7 @@
 
 Date: 2026-12-30. These project commands run one development session after `/start-day`. Rules: [build and test rules](build-and-test-rules.md). Plan: [console product shell](../plans/2026-12-30-console-product-shell.md).
 
-Agents cannot start agents. So the commands run in the main session. They start lanes with the Agent tool and call each other with the Skill tool.
+Agents cannot start agents. So the commands run in the main session. They start lanes with the Agent tool and call each other with the Skill tool. Unverified: the Skill tool may not resolve project commands. If it does not, the command prints the exact next command for the owner to type.
 
 ## What each command does
 
@@ -10,9 +10,9 @@ Agents cannot start agents. So the commands run in the main session. They start 
 |---|---|
 | `/dev-session` | Entry point. Reads the state, picks one stage, asks "Go", then runs stages until a gate. |
 | `/build-slice <id>` | Builds one slice: a Haiku build lane, a Sonnet test lane if needed, a review, a draft PR. |
-| `/test-phase <A, B or C>` | Runs the test phase: whole-client tests, real captures, fix lanes. |
+| `/test-phase <A, B or C>` | Runs the test phase: whole-client tests, real captures, fix lanes, then the review pack. |
 | `/review-pack <1, 2 or 3>` | Prepares the owner review pack, then stops. |
-| `/ship [PR]` | Waits for CI, applies the flaky test rule, merges under the standing merge word. |
+| `/ship <PR>` | Waits for CI, applies the flaky test rule, merges only under the standing merge word. With no PR, it only lists. |
 
 The lane brief is in [lane brief template](lane-brief-template.md).
 
@@ -20,8 +20,11 @@ The lane brief is in [lane brief template](lane-brief-template.md).
 
 1. `/start-day` reads the checkpoint and the repo.
 2. `/dev-session` picks the stage and asks once.
-3. The stage runs. `/dev-session` calls itself once more, and so on.
-4. The run stops at a gate. The owner answers, then the next run starts.
+3. The stage runs. `/dev-session` calls itself again through the Skill tool, with `calls=` and `sig=` in the args.
+4. A gate ends the chain. A stage that ends at `/review-pack` also ends the chain.
+5. The owner answers the gate. The next `/dev-session` run starts.
+
+The stage table order cannot skip a gate. A row above a gate row runs first.
 
 ## Gates
 
@@ -30,13 +33,12 @@ The run stops and waits at: an owner review, a decision record, a billed cloud r
 ## Example transcript
 
 ```
-You:  /start-day
-Main: Phase 21.22, phase A: T1 to T5 merged. No open PR.
 You:  /dev-session
-Main: Stage: /test-phase A. Go with /test-phase A? (Go / Change / Stop)
+Main: Stage: Skill(skill="build-slice", args="21.22h"). Go? (Go / Change / Stop)
 You:  Go
-Main: Test phase A done. PR #<N> open. Next: /review-pack 1.
-Main: Review 1 pack ready. Stop. Run: make app-investigator, then make tui.
+Main: build-slice ended, draft PR #<N> open. Chain: Skill(skill="dev-session", args="calls=1 sig=build-slice:<N>")
+Main: calls=1. Stage: Skill(skill="ship", args="<N>"). Draft PR: ship asks the owner. Gate.
+Main: Owner marks the PR ready or answers. Then run /dev-session again.
 ```
 
 ## How to change a command

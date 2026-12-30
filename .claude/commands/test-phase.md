@@ -11,6 +11,8 @@ Agents cannot start agents. Never call Opus from here.
 
 ## Steps
 
+0. Memory gate. Before any lane, run `free -m` and note the "available" value.
+   Stop under 2 GB available, and report it. Run at most 2 lanes when under 4 GB.
 1. Read the test row for the phase in the Amendment 1 table:
    - A: hostile and failure cases; real tmux captures at 80, 120 and 140 columns; full cloud `make verify` (billed, see step 6).
    - B: browser tests; axe in both themes; screenshots S1 and S2, made on CI.
@@ -26,22 +28,29 @@ Agents cannot start agents. Never call Opus from here.
      and the evidence.
    Captures go to `docs/guides/review-<N>-captures/`, where N is 1, 2 or 3.
 3. Open a PR with the tests. Use the commit, push and draft PR steps of
-   `/build-slice` (steps 7 to 9).
+   `/build-slice` (steps 7 to 9), run through `cerberus-git`. Do not merge the
+   PR here. The merge waits for the billed verify result and the owner's
+   decision on it.
 4. Start fix lanes for each plain bug (blocker or major, not an owner decision).
    Use `cerberus-executor` with `model: haiku`. Each fix writes its regression
-   test first and shows it fails on the old code. At most 3 lanes at once.
+   test first and shows it fails on the old code. At most 3 lanes at once, and
+   at most 2 under 4 GB available. Fix lanes leave their changes uncommitted.
 5. When a finding is an OWNER DECISION (a masking rule, a theme rule or a
    security rule), stop that item. Ask with AskUserQuestion. Offer the
    options with the recommended one first. Never decide it for the owner.
 6. Before any cloud `make verify` run (billed), ask the owner for a fresh "Go"
-   with AskUserQuestion. Run it only after that "Go".
-7. When the test phase is done, call `/review-pack <N>` with the Skill tool.
-   N is 1 for A, 2 for B and 3 for C.
+   with AskUserQuestion. Run it only after that "Go". Report its result to the
+   owner. Do not merge anything before the result and the owner's decision on it.
+7. When the test phase is done, call `Skill(skill="review-pack", args="<N>")`.
+   N is 1 for A, 2 for B and 3 for C. Unverified: the Skill tool may not resolve
+   project commands. If it does not, print the exact command for the owner to
+   type. After review-pack, this command ends. It does not call `/dev-session`.
 
 ## Owner gates
 
 - An OWNER DECISION found by the tests.
 - Each cloud `make verify` run needs a fresh "Go".
+- The merge of the test PR waits for the billed verify result and the owner's decision.
 - A finding that changes the plan.
 - A lane stopped at 150 percent of its hours.
 - An action the auto-mode check denied. Report it. Do not retry it another way.

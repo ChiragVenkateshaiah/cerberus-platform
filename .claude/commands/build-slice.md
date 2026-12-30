@@ -13,6 +13,8 @@ Brief template: `docs/guides/lane-brief-template.md`. Start every lane fresh.
 
 ## Steps
 
+0. Memory gate. Before any lane, run `free -m` and note the "available" value.
+   Stop under 2 GB available, and report it. Run at most 2 lanes when under 4 GB.
 1. Read the slice row. Read the line for the id in `Phases.md` (step 21.22),
    and the row in plan section 7 and the Amendment 1 table. If the id is not
    there, stop and report it.
@@ -28,14 +30,18 @@ Brief template: `docs/guides/lane-brief-template.md`. Start every lane fresh.
    and the list of changed files. Do not run two lanes on the same files.
 6. When a lane reports, read its report. If it stopped (150 percent, or a
    wrong step), stop this command and report the gate.
-7. Bring the commit to a branch. Name the branch `console-<slice id>`, for
-   example `console-21-22h`. A lane that could not commit leaves its changes
-   in its worktree. Copy the named files into the shared worktree, create the
-   branch with `git switch -c`, and commit with `git commit -F <message file>`.
-   Stage only the named paths. Never use `--no-verify`.
-8. Push the branch with `git push -u origin <branch>`. Never force-push.
-9. Open a draft PR with `gh pr create --draft --base main --head <branch>
-   --title "<title>" --body-file <file>`. The body has four parts: What,
+7. Commit. Use `cerberus-git` to bring the lane's files onto a branch named
+   `console-<slice id>`, for example `console-21-22h`, and to commit them with
+   hooks on. Stage only the paths the lane listed in its report. The main
+   session does these small git steps itself only when `cerberus-git` is not
+   available, or when the step is a rebase or an overlay of a lane's
+   uncommitted files (as in the 2026-12-30 session). Never bypass hooks.
+   Never use `--no-verify`. A tester lane does not commit: `cerberus-tester.md`
+   says it runs no git writes. Its files are committed with the build lane's files.
+8. Push the branch with `cerberus-git`: `git push -u origin <branch>`.
+   Never force-push.
+9. Open a draft PR with `cerberus-git`: `gh pr create --draft --base main
+   --head <branch> --title "<title>" --body-file <file>`. The body has four parts: What,
    Evidence (the check summary lines), Honest notes (each deviation and each
    unverified item), and the idea source line (`Idea source: none; the code
    is ours`, or the named source). Add no secret, account number or ARN. End
@@ -47,10 +53,13 @@ Brief template: `docs/guides/lane-brief-template.md`. Start every lane fresh.
     permissions, hostile text and snapshots. Use `model: sonnet` only.
 11. Apply the findings. Fix every `blocking` finding. Fix a `minor` finding
     unless it conflicts with the plan, and name each skipped one. Start a
-    fresh `cerberus-executor` lane with the findings list. Commit and push the fix.
+    fresh `cerberus-executor` lane with the findings list. The lane leaves its
+    changes uncommitted. Step 7 applies: `cerberus-git` commits and pushes the fix.
 12. Wait for CI. Run `gh pr checks <N> --watch` with `run_in_background: true`.
     Do not poll by hand. When it exits, read `gh pr checks <N>`.
-13. Call `/ship <N>` with the Skill tool.
+13. Chain to ship. Call `Skill(skill="ship", args="<N>")`. Unverified: the
+    Skill tool may not resolve project commands. If it does not, print
+    `/ship <N>` for the owner to type, and stop.
 
 ## Owner gates
 
