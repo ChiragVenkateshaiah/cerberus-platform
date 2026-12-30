@@ -402,3 +402,31 @@ test("hostile text in an import file reaches the import panel as printable ASCII
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("a hostile session title in the sidebar reaches the screen as clipped printable text (ADR 0050 D2, row 66)", async () => {
+  const session = { running: false, send: async () => {}, cancel: async () => {}, setModel: () => {} };
+  const store = createConsoleStore();
+  const setup = await testRender(
+    () => <App session={session as ConsoleSession} store={store} api={{} as Api} onQuit={() => {}} />,
+    { width: 160, height: 40, exitOnCtrlC: false },
+  );
+  try {
+    // A bell, an escape sequence, a bidi override, then a title of 5000 characters, then a glyph-like "[ok]".
+    const title = "\u0007" + cp("1B") + "[31m[ok] done " + "a".repeat(5000) + cp("202E") + " end";
+    store.dispatch({
+      type: "sessions/loaded",
+      sessions: [{ session_id: "e".repeat(32), model: HOSTILE, created: 1, turns: 1, busy: false, title, preview: HOSTILE }],
+    });
+    await setup.renderOnce();
+    const frame = setup.captureCharFrame();
+    // The title is plain text, cut to the pane: the glyph-like text shows as text, and the long run does not.
+    expect(frame).toContain("[ok] done");
+    expect(frame).not.toContain("a".repeat(40));
+    expect(frame).not.toMatch(FORBIDDEN);
+    for (const text of textNodes(setup.renderer.root).map(textOf)) {
+      expect(text).toMatch(PRINTABLE);
+    }
+  } finally {
+    await setup.dispose();
+  }
+});

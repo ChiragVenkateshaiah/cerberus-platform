@@ -8,10 +8,15 @@
 export const KEY_ACTIONS = ["palette", "sessions", "new", "cancel", "export", "retry", "help", "tabNew", "tabClose", "tabNext", "tabPrev"] as const;
 export type ChordAction = (typeof KEY_ACTIONS)[number];
 /** The actions that only the leader key runs. They have no chord, no help line and no footer text (ADR 0047 D3). */
-export const LEADER_ONLY_ACTIONS = ["draft"] as const;
+export const LEADER_ONLY_ACTIONS = ["draft", "sidebar"] as const;
 export type LeaderOnlyAction = (typeof LEADER_ONLY_ACTIONS)[number];
-/** Every action the leader key can run: the chord actions, then the leader-only actions. */
-export type KeyAction = ChordAction | LeaderOnlyAction;
+/**
+ * The leader digit action (ADR 0050 D5): the leader, then a digit 1 to 9, jumps to that session. It has no single
+ * letter, so it is not in LEADER_KEYS. The digit is read from the key by the client.
+ */
+export const LEADER_DIGIT_ACTION = "jump" as const;
+/** Every action the leader key can run: the chord actions, then the leader-only actions, then the digit action. */
+export type KeyAction = ChordAction | LeaderOnlyAction | typeof LEADER_DIGIT_ACTION;
 
 /** One key chord. key is a lower-case letter, a digit, or a function key name such as "f1". */
 export interface Chord {
@@ -176,7 +181,8 @@ export function keymapSummary(keys: Keymap): string {
 export const DEFAULT_LEADER: Chord = { key: "l", ctrl: true, alt: false };
 
 /** The second key of each action: one lower-case letter. Every action has its own letter. */
-export const LEADER_KEYS: Readonly<Record<KeyAction, string>> = {
+export const LEADER_KEYS: Readonly<Record<ChordAction | LeaderOnlyAction, string>> = {
+  sidebar: "b",
   draft: "d",
   palette: "p",
   sessions: "s",
@@ -194,13 +200,18 @@ export const LEADER_KEYS: Readonly<Record<KeyAction, string>> = {
 /** The text of each leader-only action in the hint. Plain words only. */
 export const LEADER_ONLY_TEXT: Readonly<Record<LeaderOnlyAction, string>> = {
   draft: "show how to load a draft file",
+  sidebar: "show or hide the sidebar",
 };
 
+/** The hint key and text of the digit action. The key shows as a range; it is not a single letter. */
+export const LEADER_DIGIT_KEYS = "1-9";
+export const LEADER_DIGIT_TEXT = "jump to the session with that number";
+
 /** The text of every action the leader runs, in the hint. */
-const LEADER_ACTION_TEXT: Readonly<Record<KeyAction, string>> = { ...KEY_ACTION_TEXT, ...LEADER_ONLY_TEXT };
+const LEADER_ACTION_TEXT: Readonly<Record<ChordAction | LeaderOnlyAction, string>> = { ...KEY_ACTION_TEXT, ...LEADER_ONLY_TEXT };
 
 /** The leader actions in hint order: the chord actions, then the leader-only actions. */
-const LEADER_ORDER: readonly KeyAction[] = [...KEY_ACTIONS, ...LEADER_ONLY_ACTIONS];
+const LEADER_ORDER: readonly (ChordAction | LeaderOnlyAction)[] = [...KEY_ACTIONS, ...LEADER_ONLY_ACTIONS];
 
 /** How long an armed leader waits for its second key, in milliseconds. At this time the leader is idle. */
 export const LEADER_TIMEOUT_MS = 2000;
@@ -241,6 +252,7 @@ function isChord(chord: Chord, input: KeyInput): boolean {
 function leaderAction(input: KeyInput): KeyAction | null {
   if (input.shift || input.ctrl || input.alt) return null;
   const key = input.key.toLowerCase();
+  if (/^[1-9]$/.test(key)) return LEADER_DIGIT_ACTION;
   for (const action of LEADER_ORDER) {
     if (LEADER_KEYS[action] === key) return action;
   }
@@ -264,5 +276,5 @@ export function leaderStep(state: LeaderState, input: KeyInput, now: number, lea
 
 /** The hint rows, one per action: "s  open a stored session". Built only from the fixed tables. */
 export function leaderLines(): string[] {
-  return LEADER_ORDER.map((action) => `${LEADER_KEYS[action]}  ${LEADER_ACTION_TEXT[action]}`);
+  return [...LEADER_ORDER.map((action) => `${LEADER_KEYS[action]}  ${LEADER_ACTION_TEXT[action]}`), `${LEADER_DIGIT_KEYS}  ${LEADER_DIGIT_TEXT}`];
 }

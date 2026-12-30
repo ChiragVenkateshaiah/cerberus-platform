@@ -3,7 +3,7 @@
 import { createEffect, createMemo, createSignal, Match, on, onCleanup, Show, Switch, type Accessor } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, expandTemplate, findTemplate, LEADER_IDLE, LEADER_TIMEOUT_MS, leaderStep, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, pasteText, refAtCaret, refRows, shownSource, slashArgument, templateRows, toolHeader, toolPairs, type Api, type Chord, type CompareResult, type ImportView, type KeyAction, type Keymap, type LeaderState, type RunView, type SessionSummary, type TabSet, type TimelineEntry } from "console-client-core";
+import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, expandTemplate, findTemplate, LEADER_DIGIT_ACTION, LEADER_IDLE, LEADER_TIMEOUT_MS, leaderStep, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, pasteText, refAtCaret, refRows, shownSource, slashArgument, templateRows, toolHeader, toolPairs, type Api, type Chord, type CompareResult, type ImportView, type KeyAction, type Keymap, type LeaderState, type RunView, type SessionSummary, type TabSet, type TimelineEntry } from "console-client-core";
 import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { RefMenu } from "./ref-menu";
@@ -17,6 +17,7 @@ import { FindingsPanel, type FindingsShown } from "./findings-panel";
 import { PolicyPanel, type PolicyShown } from "./policy-panel";
 import { RulesPanel, type RulesShown } from "./rules-panel";
 import { TabsBar, tabRow } from "./tabs-bar";
+import { Sidebar, SIDEBAR_SESSIONS } from "./sidebar";
 import { LeaderHint } from "./leader-hint";
 import type { ConsoleSession, ConsoleStore } from "./session";
 import {
@@ -86,6 +87,8 @@ export interface AppProps {
   focus?: FocusStack;
   /** The --last option: open the newest session once, at start (card 21.20a). */
   resumeLast?: boolean;
+  /** Ask for the session list once, at start, for the sidebar (ADR 0050 D2). The start-up path sets it; a test does not. */
+  sidebarList?: boolean;
   /** Saves an export (card 21.20c). Without one, /export shows the failed notice. */
   writeExport?: ExportWriter;
   /**
@@ -117,9 +120,12 @@ export function App(props: AppProps) {
   const [liveAsk, setLiveAsk] = createSignal<AwsCommand>("status");
   // /tools: true opens every tool block, false folds them, null keeps each block at its default (card 21.20d).
   const [toolsOpen, setToolsOpen] = createSignal<boolean | null>(null);
+  // The sidebar is shown (leader b hides it). In memory only: pane state is never saved (ADR 0050 D8).
+  const [sidebarOpen, setSidebarOpen] = createSignal(true);
   // The commands read the shown tab's store and session at each use (card 21.20k).
   const commands = createCommands({ api: props.api, store: () => props.store, session: () => props.session, readDraft: props.readDraft });
   if (props.resumeLast) void commands.resumeLast();
+  if (props.sidebarList) void commands.loadSessions();
   const closePanel = () => setPanel(null);
   const [aws, setAws] = createSignal<AwsShown | null>(null);
   // The id of the newest AWS read. The reply of an older or discarded read is dropped.
@@ -143,6 +149,8 @@ export function App(props: AppProps) {
   let scroller: ScrollBoxRenderable | undefined;
   const dimensions = useTerminalDimensions();
   const wide = () => dimensions().width >= WIDE_COLUMNS;
+  // The sidebar shows at the side panel's width rule, and when it is not hidden (ADR 0050 D2).
+  const sidebarShown = () => wide() && sidebarOpen();
 
   // Insert cleaned text at the caret. The draft stays within MAX_MESSAGE_BYTES.
   function insert(text: string): void {
@@ -358,6 +366,24 @@ export function App(props: AppProps) {
     else commands.notice(NO_SUCH_TAB_TEXT);
   }
 
+  /**
+   * Open the session with this number in the sidebar (ADR 0050 D5). It opens in a tab, and no panel opens, so the
+   * composer keeps the focus. A number with no session shows a note.
+   */
+  function jumpSession(number: number): void {
+    const summary = number >= 1 && number <= SIDEBAR_SESSIONS ? props.store.state.sessions[number - 1] : undefined;
+    if (summary === undefined) {
+      commands.note(`no session ${number}`);
+      return;
+    }
+    const opened = tabs.openSession(summary.session_id);
+    if ("notice" in opened) {
+      commands.notice(opened.notice);
+      return;
+    }
+    if (opened.created) void commands.openSession(summary);
+  }
+
   /** The /tab command: new, close or a tab number. */
   function runTab(argument: string): void {
     if (argument === "new") openTab();
@@ -405,6 +431,8 @@ export function App(props: AppProps) {
     else if (action === "tabPrev") tabs.prev();
     // The leader key d (ADR 0047 D3). It has no file name, so it shows how to load a draft.
     else if (action === "draft") commands.note(DRAFT_HINT_TEXT);
+    // The leader b (ADR 0050 D2). The state is in memory only.
+    else if (action === "sidebar") setSidebarOpen(!sidebarOpen());
     else runCommand(action === "palette" ? "" : action);
   }
 
@@ -645,7 +673,9 @@ export function App(props: AppProps) {
     const step = leaderStep(before, { key: key.name, ctrl: key.ctrl, alt: key.meta, shift: key.shift }, Date.now(), props.leader ?? DEFAULT_LEADER);
     if (step.state !== before) setLeaderState(step.state);
     if (step.action !== null) {
-      runAction(step.action);
+      // The digit action jumps to the session with that number (ADR 0050 D5). The others run their action.
+      if (step.action === LEADER_DIGIT_ACTION) jumpSession(Number(key.name));
+      else runAction(step.action);
       return;
     }
     if (step.swallowed) return;
@@ -718,6 +748,9 @@ export function App(props: AppProps) {
         </box>
         <TabsBar tabs={tabs.tabs()} active={tabs.activeIndex()} />
         <box flexDirection="row" flexGrow={1}>
+          <Show when={sidebarShown()}>
+            <Sidebar sessions={props.store.state.sessions} current={props.store.state.session.id} tabs={tabs.tabs()} active={tabs.activeIndex()} />
+          </Show>
           <box flexDirection="column" flexGrow={1}>
             <Timeline entries={props.store.state.timeline} scrollRef={(el) => (scroller = el)} toolsOpen={toolsOpen()} />
           </box>

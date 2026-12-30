@@ -84,6 +84,7 @@ async function main(): Promise<void> {
           api={api}
           onQuit={() => renderer.destroy()}
           resumeLast={resumeLast}
+          sidebarList
           writeExport={writeExport}
           keys={settings.keys}
           leader={settings.leader}

@@ -107,7 +107,7 @@ export const HELP_BODY = [
   "Enter sends. Escape cancels a running turn. Ctrl+C clears the draft or quits.",
   "Alt+Enter adds a line break to the draft. A paste keeps its line breaks.",
   "Type / and press Enter to open the command menu.",
-  "Ctrl+L, then one letter: the leader key. A hint lists the letters.",
+  "Ctrl+L, then a key: the leader key. The hint lists b and 1 to 9 too.",
   ...COMMAND_SPECS.map((spec) => commandLine(spec)),
   HELP_TEMPLATE_HEADER,
   ...templateRows("").map((row) => templateLine(row)),

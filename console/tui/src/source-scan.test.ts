@@ -148,3 +148,14 @@ test("the scan allows safe.tsx to use text tags and ignores look-alike names", (
     expect(scanSource(name, text)).toEqual([]);
   }
 });
+
+test("the sidebar and the status line files are in the scan, and use SafeText for their text (ADR 0050 D2, row 66)", () => {
+  const files = sourceFiles(SRC).map((f) => relative(SRC, f));
+  expect(files).toContain("sidebar.tsx");
+  expect(files).toContain("status.tsx");
+  for (const name of ["sidebar.tsx", "status.tsx"]) {
+    const text = readFileSync(join(SRC, name), "latin1");
+    expect(text).toContain("SafeText");
+    expect(scanSource(name, text)).toEqual([]);
+  }
+});

@@ -36,19 +36,32 @@ function evalStatusOf(state: ConsoleState): string {
   return model?.eval_status ?? "-";
 }
 
+/** The connection text of the status line. The client accepts only a loopback server (config.ts), so this names the target, not a live probe. */
+export const CONNECTION_TEXT = "conn: loopback";
+/** The mode text of the status line. The fake model is the only model (ADR 0039 D8). */
+export const MODE_TEXT = "mode: fake";
+
+/**
+ * The bottom status line (ADR 0050 D2, slice T2): one line, cut to the width, never wrapped. The cut is a plain
+ * slice with no "..." mark, so the last items go first. The version row above it shows at the side panel's width
+ * (21.21 S2). The error line below it is unchanged.
+ */
 export function Footer(props: { state: ConsoleState }) {
   const dimensions = useTerminalDimensions();
   const showVersion = () => dimensions().width >= VERSION_COLUMNS;
   const line = () => {
     const s = props.state;
-    return [
+    const items = [
       `status: ${s.session.status}`,
-      `model: ${modelLabel(s)}`,
-      `eval_status: ${evalStatusOf(s)}`,
-      tokensText(s),
       callMeterText(s.context.modelCalls, MAX_MODEL_CALLS),
+      `model: ${modelLabel(s)}`,
+      MODE_TEXT,
       costMeterText(modelOf(s)?.cost),
-    ].join(" | ");
+      tokensText(s),
+      `eval_status: ${evalStatusOf(s)}`,
+      CONNECTION_TEXT,
+    ];
+    return items.join(" | ").slice(0, Math.max(0, dimensions().width));
   };
   const lastError = () => props.state.errors.at(-1)?.text ?? "";
   // A note (code "note") is not an error, so it shows its text with no "error:" label.
@@ -60,7 +73,7 @@ export function Footer(props: { state: ConsoleState }) {
       <Show when={showVersion()}>
         <SafeText value={FOOTER_VERSION} fg={DIM} />
       </Show>
-      <SafeText value={line()} fg={DIM} />
+      <SafeText value={line()} fg={DIM} maxLines={1} />
       <SafeText value={errorLine()} fg={errorColor()} />
     </box>
   );

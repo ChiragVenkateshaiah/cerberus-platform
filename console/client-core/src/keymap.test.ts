@@ -249,7 +249,7 @@ test("every action has exactly one unique leader key, a single letter", () => {
 
 test("the leader-only draft action has the leader letter d and no chord (ADR 0047 D3)", () => {
   expect(LEADER_KEYS.draft).toBe("d");
-  expect(LEADER_ONLY_ACTIONS).toEqual(["draft"]);
+  expect(LEADER_ONLY_ACTIONS).toEqual(["draft", "sidebar"]);
   expect(KEY_ACTIONS).not.toContain("draft" as never);
   expect(leaderStep({ armedAt: 0 }, letter("d"), 1)).toEqual({ state: LEADER_IDLE, action: "draft", swallowed: true });
   expect(matchAction(DEFAULT_KEYMAP, { key: "d", ctrl: false, alt: false, shift: false })).toBeNull();
@@ -259,13 +259,15 @@ test("the leader-only draft action has the leader letter d and no chord (ADR 004
 
 test("leaderLines is built from the tables and holds no file text", () => {
   const lines = leaderLines();
-  expect(lines).toHaveLength(KEY_ACTIONS.length + LEADER_ONLY_ACTIONS.length);
+  // The digit line (ADR 0050 D5) comes last: the leader digit has no single letter.
+  expect(lines).toHaveLength(KEY_ACTIONS.length + LEADER_ONLY_ACTIONS.length + 1);
   expect(lines[0]).toBe("p  open the command menu");
   KEY_ACTIONS.forEach((action, index) => {
     expect(lines[index]).toBe(`${LEADER_KEYS[action]}  ${KEY_ACTION_TEXT[action]}`);
   });
   expect(lines[KEY_ACTIONS.length]).toBe("d  show how to load a draft file");
-  for (const line of lines) expect(/^[a-z]  [\x20-\x7e]+$/.test(line)).toBe(true);
+  for (const line of lines) expect(/^([a-z]|1-9)  [\x20-\x7e]+$/.test(line)).toBe(true);
+  expect(lines[lines.length - 1]).toBe("1-9  jump to the session with that number");
 });
 
 test("parseLeader refuses a reserved chord, a chord of an action, a long text, a non-string, an object, a prototype key and falls back to Ctrl+L", () => {
@@ -310,4 +312,31 @@ test("the timeout at 2000 ms cancels; 1999 ms still runs", () => {
   expect(LEADER_TIMEOUT_MS).toBe(2000);
   expect(leaderStep({ armedAt: 1000 }, letter("s"), 2999).action).toBe("sessions");
   expect(leaderStep({ armedAt: 1000 }, letter("s"), 3000)).toEqual({ state: LEADER_IDLE, action: null, swallowed: false });
+});
+
+test("the sidebar action has the leader letter b and no chord (ADR 0050 D2)", () => {
+  expect(LEADER_KEYS.sidebar).toBe("b");
+  expect(leaderStep({ armedAt: 0 }, letter("b"), 1)).toEqual({ state: LEADER_IDLE, action: "sidebar", swallowed: true });
+  expect(matchAction(DEFAULT_KEYMAP, letter("b"))).toBeNull();
+  expect(keymapLines(DEFAULT_KEYMAP).join("\n")).not.toContain("sidebar");
+  expect(leaderLines()).toContain("b  show or hide the sidebar");
+});
+
+test("the leader digits 1 to 9 each give the jump action, and 0 gives nothing (ADR 0050 D5)", () => {
+  for (const digit of ["1", "5", "9"]) {
+    expect(leaderStep({ armedAt: 0 }, letter(digit), 1)).toEqual({ state: LEADER_IDLE, action: "jump", swallowed: true });
+  }
+  expect(leaderStep({ armedAt: 0 }, letter("0"), 1)).toEqual({ state: LEADER_IDLE, action: null, swallowed: true });
+  // A digit with Ctrl or Alt is not the leader digit. A digit with no leader is not swallowed.
+  expect(leaderStep({ armedAt: 0 }, { key: "1", ctrl: false, alt: true, shift: false }, 1).action).toBeNull();
+  expect(leaderStep({ armedAt: 0 }, { key: "1", ctrl: true, alt: false, shift: false }, 1).action).toBeNull();
+  expect(leaderStep(LEADER_IDLE, letter("1"), 0)).toEqual({ state: LEADER_IDLE, action: null, swallowed: false });
+});
+
+test("no leader key or digit is a chord of an action, so no key clashes (ADR 0050 D5 check)", () => {
+  const chords = KEY_ACTIONS.map((action) => chordId(DEFAULT_KEYMAP[action]));
+  for (const letterKey of ["b", "1", "2", "9"]) expect(chords).not.toContain(letterKey);
+  // The leader keys j and k are already tabNext and tabPrev (leader). Block focus (T3) must pick other letters.
+  expect(LEADER_KEYS.tabNext).toBe("j");
+  expect(LEADER_KEYS.tabPrev).toBe("k");
 });
