@@ -8,7 +8,7 @@ ADR 0050 Amendment 1 splits the work into three phases. Each phase ends with an 
 
 You look at the terminal client with `make tui`, judge 7 of the 9 look-checklist items, read the known gaps, and answer. Items 2 and 7 are not judged yet, because the web face is not built.
 
-The test phase added 41 whole-client tests (`console/tui/src/whole-client-*.test.tsx`) and the captures linked below. They found 9 points. They are listed under "Known gaps". Nothing in this review changes AWS, and the model is the fake model.
+The test phase added the whole-client tests (`console/tui/src/whole-client-*.test.tsx`) and the captures linked below. They found 9 points (F-1 to F-9). F-1 to F-8 are fixed (PR #541). Nothing in this review changes AWS, and the model is the fake model. See "What I tested" for the numbers.
 
 ## Commands
 
@@ -52,7 +52,7 @@ make tui
 
 ## Captures
 
-All captures use the fake model and the recorded run data of the repository. They are plain text from `tmux capture-pane`, taken on 2026-12-30 with a temporary home folder. Links: `d` is the dark theme and `l` is the light theme. The sidebar shows from 120 columns, so Ctrl+L then b changes nothing at 80 and 100 columns.
+All captures use the fake model and the recorded run data of the repository. They are plain text from `tmux capture-pane`, taken on 2026-12-30, after the fixes F-1 to F-8, with a temporary home folder and the fake model. Links: `d` is the dark theme and `l` is the light theme. The sidebar shows from 120 columns, so Ctrl+L then b changes nothing at 80 and 100 columns.
 
 | State | What it shows | 80x24 | 100x30 | 120x35 | 140x40 |
 |---|---|---|---|---|---|
@@ -72,7 +72,11 @@ All captures use the fake model and the recorded run data of the repository. The
 | S-J | leader 1 (the one session opens) | [d](review-1-captures/80x24-dark-S-J-1.txt) [l](review-1-captures/80x24-light-S-J-1.txt) | [d](review-1-captures/100x30-dark-S-J-1.txt) [l](review-1-captures/100x30-light-S-J-1.txt) | [d](review-1-captures/120x35-dark-S-J-1.txt) [l](review-1-captures/120x35-light-S-J-1.txt) | [d](review-1-captures/140x40-dark-S-J-1.txt) [l](review-1-captures/140x40-light-S-J-1.txt) |
 | S-J | leader 2 (`no session 2`) | [d](review-1-captures/80x24-dark-S-J-2.txt) [l](review-1-captures/80x24-light-S-J-2.txt) | [d](review-1-captures/100x30-dark-S-J-2.txt) [l](review-1-captures/100x30-light-S-J-2.txt) | [d](review-1-captures/120x35-dark-S-J-2.txt) [l](review-1-captures/120x35-light-S-J-2.txt) | [d](review-1-captures/140x40-dark-S-J-2.txt) [l](review-1-captures/140x40-light-S-J-2.txt) |
 
-The captures hold no colour. The light and dark files differ only in the colours, so the plain text is the same for both themes. Judge colours in your own terminal.
+The plain captures hold no colour. The light and dark files differ only in the colours, so the plain text is the same for both themes. Judge colours in your own terminal.
+
+To see the painted background, open the ANSI captures in `review-1-captures/ansi/` (140x40, states S-A, S-B and S-C, both themes). They keep the colour escape codes. View them with `cat`, for example `cat docs/guides/review-1-captures/ansi/140x40-light-S-B.ans`, in a terminal.
+
+The S-C captures show a block unfolded with its body indented four spaces (F-1) and the focus moved with `[`. At 140x40 the head row of that block has scrolled above the top of the pane, so the body is the part you see. The result of the recorded `runs` tool is aligned text, not a `|` table, so it is not cut with `...`. The `...` cut of F-7 applies to a `|` table; the unit and whole-client tests cover that case.
 
 ## Known gaps and decisions needed
 
@@ -85,9 +89,10 @@ Gaps from the slice PRs (#532 to #540):
 5. The session list in the sidebar loads once at start and again 250 ms after a turn ends. A session made by another program shows only after the next turn ends.
 6. The copy panel (Ctrl+L then c) is read only. The terminal has no clipboard. You copy by hand. Each body line of a block starts with a four-space indent (F-1). The text you copy keeps that indent.
 7. Nothing is saved to disk: the fold state, the focus, the sidebar state and the tabs are in memory only. The only file the client writes is an export you ask for.
-8. The bundle total is 99.02 of 100 KB. This is a web matter for Review 2. It does not touch the terminal.
+8. The bundle total is 99.03 of 100 KB. This is a web matter for Review 2. It does not touch the terminal.
+9. A text line (not a `|` table) is cut at 200 characters, not at the pane width. At 120 columns or more, with both side panes shown, a long text line can wrap onto the next row.
 
-Points found by the test phase (each has a test; a test marked `test.failing` passes while the bug stays, and fails when the bug is fixed):
+Points found by the test phase (each has a test; F-1 to F-8 are fixed):
 
 | Id | Severity | What | Proposed fix |
 |---|---|---|---|
@@ -97,13 +102,13 @@ Points found by the test phase (each has a test; a test marked `test.failing` pa
 | F-4 | low | A sidebar jump says `That session is gone` for a network failure too. | Say `The request did not complete.` unless the server answered not found (`app.tsx`, `jumpSession`). |
 | F-5 | low | The copy panel, the lists and the dialogs show 10 rows. Below about 20 terminal rows they push the composer off the screen. | Size the layer from the height, as the help overlay does. |
 | F-6 | low | `leaderAction` refuses a shifted `[` or `]`. | Let Shift pass for these two keys only (`keymap.ts`). |
-| F-7 | low | A wide table result is cut at 200 characters but the pane is narrower, so the rows wrap and the table looks broken (see S-C). | Cut a table row to the pane width. |
-| F-8 | medium | The client paints no background. The light theme on a dark terminal is near-black text on black. The AA test uses the token colours, not your terminal. | Paint the theme background (owner decision, 2026-12-30). Fixed: see the fix buffer status. |
-| F-9 | info | The client hides 12 or more digits only inside an `arn:aws` string (ADR 0024 rule 4). A bare 12-digit number or a `tok_` string from the server shows as plain text. The server holds the rest of the masking. | Accept, or mask a bare 12-digit run in `clean`, with the same change in the Python sanitiser. |
+| F-7 | low | A wide table result is cut at 200 characters but the pane is narrower, so the rows wrap and the table looks broken. | Cut a table row to the pane width. |
+| F-8 | medium | The client paints no background. The light theme on a dark terminal is near-black text on black. The AA test uses the token colours, not your terminal. | Paint the theme background (owner decision, 2026-12-30). Fixed (PR #541). |
+| F-9 | info | The client hides 12 or more digits only inside an `arn:aws` string (ADR 0024 rule 4). A bare 12-digit number or a `tok_` string from the server shows as plain text. The server holds the rest of the masking. | Owner decided: mask bare 12-digit numbers. The amendment of ADR 0024 is Proposed. Masking is not built yet. |
 
-### Fix buffer status (2026-12-30)
+### Fix status (PR #541, 2026-12-30)
 
-F-1 to F-8 are fixed. Each `test.failing` marker is now a normal test, and each fix has one more test for the fixed behaviour. F-9 is not changed: it is an owner decision.
+F-1 to F-8 are fixed (PR #541). Each `test.failing` marker is now a normal test, and each fix has one more test for the fixed behaviour. F-9: the owner decided to mask bare 12-digit numbers. The amendment of ADR 0024 is Proposed, and the masking is not built yet.
 
 | Id | Fix | Tests |
 |---|---|---|
@@ -118,7 +123,20 @@ F-1 to F-8 are fixed. Each `test.failing` marker is now a normal test, and each 
 
 Checks run on the fix buffer: `make console-bun-check` three times, `make threat-model-check`, `make console-api-doc-check`, `uvx ruff@0.17.7 check` and `format --check`, and `tools/traceability/generate.py --check`. The results are in the report of the fix buffer.
 
-Stale capture: S-C (all eight files, four sizes in each theme) shows the old body without the four-space indent. It was not regenerated. S-C is the only capture the fix buffer changes; the panel rows are the same at 24 rows and more.
+## Checks to do in a real terminal
+
+Do these two checks with your own eyes. A capture cannot show them fully.
+
+1. Light theme on a dark terminal. Write `{ "theme": "light" }` in `~/.cerberus/console.json`, start the client, and read the screen. The client now paints a white background, so the text is readable. This was near-black on black before F-8.
+2. A table at 120 columns. Make the terminal 120 columns wide. The recorded `runs` result is aligned text, not a `|` table, so its long rows wrap (gap 9). A `|` table result is cut to the pane width with `...`; the tests `whole-client-size.test.tsx` prove it, and the recorded data has no such table. Press Ctrl+L then `b` to hide the sidebar and see the pane change.
+
+## What I tested
+
+- The test phase added 41 whole-client tests, then more in the fix buffer. The files are `console/tui/src/whole-client-*.test.tsx` and `theme-paint.test.tsx`.
+- The suites now hold: client-core 584 tests, web 309 tests, tui 615 tests.
+- 120 captures: 4 sizes (80x24, 100x30, 120x35, 140x40), 2 themes, 15 states. They were made again on 2026-12-30 after F-1 to F-8, with the method above. Six more files (ANSI, 140x40) show the painted background.
+- Each capture was checked for secrets: no 12-digit run, no 40-hex string, no home path, no temp path, no token, no `Bearer`, no ARN.
+- The pack commands were run in a temporary home: the server start and `make tui` both work.
 
 ## Your answer
 

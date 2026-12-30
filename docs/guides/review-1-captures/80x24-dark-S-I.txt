@@ -1,10 +1,10 @@
 FAKE MODEL - synthetic text only
 > 1 why was the run
-│ exercise-20261008T085728Z       FAILED     2026-10-08 09:13 UTC  1,051,434
-│ 571.6    $0.1098  no
-│ exercise-20261007T145442Z       SUCCEEDED  2026-10-07 15:13 UTC  45,304
+│     exercise-20261008T085728Z       FAILED     2026-10-08 09:13 UTC  1,051,
+│ 434    571.6    $0.1098  no
+│     exercise-20261007T145442Z       SUCCEEDED  2026-10-07 15:13 UTC  45,304
 │ 411.4    $0.0868  yes
-│ demo-7-8-take1-20261006T075445  SUCCEEDED  2026-10-06 07:54 UTC  39,222
+│     demo-7-8-take1-20261006T075445  SUCCEEDED  2026-10-06 07:54 UTC  39,222
 │ 363.4    $0.0420  -
 
 estimate: 2071 of 12000 input tokens
@@ -17,7 +17,7 @@ This is a scripted reply from the fake model. No model was called and nothing  �
 was analysed. The tool results above come from the recorded run data.          █
                                                                                █
 Filter:
-> why was the run slow  fake  1 turn  47a3b344
+> why was the run slow  fake  1 turn  6ee81761
 │ > |
 │ Enter sends. Escape cancels a running turn. Ctrl+C clears or quits.
 status: done | model calls 3 of 12 | model: Fake model (scripted, no cost) | mod

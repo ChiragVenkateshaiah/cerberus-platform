@@ -6,7 +6,7 @@ FAKE MODEL - synthetic text only
  > 1 why was the run       │turn 1 started on fake                          │ model calls: 3 of 12
  Recorded data             │                                                │ model cost: none (fake model)
  [--] Replay (web only)    │estimate: 1257 of 12000 input tokens            │ session id:
- Runs (use /run)           │                                                │ e9a05a40feae8c25bc93cad51b559f91
+ Runs (use /run)           │                                                │ 250e3fbceb1a6804fa6df80ddd5fe54a
  [--] Security (web only)  ││   + [ok] runs                     seen in 0 ms│
                            │                                                │
                            │estimate: 2071 of 12000 input tokens            │
