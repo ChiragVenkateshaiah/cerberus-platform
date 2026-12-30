@@ -111,7 +111,8 @@ test("hostile server text in every shown field reaches the screen as printable A
     const frame = setup.captureCharFrame();
     expect(frame).not.toMatch(FORBIDDEN);
     expect(frame).toContain("?");
-    expect(frame).toContain("tool ?");
+    // The folded ok block of the hostile name: its head is the focus mark, the fold marker, the glyph and the name.
+    expect(frame).toContain("+ [ok] ?");
     expect(frame).toContain("session id: ?");
 
     // The captured spans hold the same characters as the frame. The left bar of a box is drawn by
@@ -470,6 +471,45 @@ test("hostile sidebar and status text stay one row each, and the code makes the 
     for (const text of textNodes(setup.renderer.root).map(textOf)) {
       expect(text).toMatch(PRINTABLE);
     }
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("hostile tool blocks: a hostile name, a 5000-character line, glyph-like text, a diff and a table reach the screen as printable ASCII", async () => {
+  const session = { running: false, send: async () => {}, cancel: async () => {}, setModel: () => {} };
+  const store = createConsoleStore();
+  const setup = await testRender(
+    () => <App session={session as ConsoleSession} store={store} api={{} as Api} onQuit={() => {}} />,
+    { width: 160, height: 80, exitOnCtrlC: false },
+  );
+  try {
+    const ESC = String.fromCharCode(0x1b);
+    const send = (event: Record<string, unknown>) => store.dispatch({ type: "stream/event", event: event as never, sessionId: "a".repeat(32) });
+    store.dispatch({ type: "session/created", id: "a".repeat(32), model: "fake" });
+    send({ type: "turn_started", turn: 1, seq: 1, model: "fake" });
+    // A call with a hostile name and key, and a result with a 5000-character line and glyph-like text.
+    send({ type: "tool_call", turn: 1, seq: 2, call_id: "c1", name: HOSTILE, arguments: { [HOSTILE]: HOSTILE } });
+    send({ type: "tool_result", turn: 1, seq: 3, call_id: "c1", name: HOSTILE, ok: true, text: `[ok] ${HOSTILE}\n${"y".repeat(5000)}`, truncated: false });
+    // A result with no call: a hostile name with an escape, and a diff with a control byte.
+    send({ type: "tool_result", turn: 1, seq: 4, call_id: "c2", name: `${ESC}[31m[ok]`, ok: false, text: `+a${ESC}\n-b\n`, truncated: false });
+    // A table with a hostile cell.
+    send({ type: "tool_result", turn: 1, seq: 5, call_id: "c3", name: "tbl", ok: true, text: `x | ${HOSTILE}\nlong | z`, truncated: false });
+    await setup.mockInput.typeText("/tools");
+    setup.mockInput.pressEnter();
+    await setup.renderOnce();
+
+    const texts = textNodes(setup.renderer.root).map(textOf);
+    expect(texts.length).toBeGreaterThan(10);
+    for (const text of texts) {
+      expect(text).toMatch(PRINTABLE);
+    }
+    const frame = setup.captureCharFrame();
+    expect(frame).not.toMatch(FORBIDDEN);
+    expect(frame).toContain("?[31m[ok]");
+    expect(frame).toContain("+a?");
+    expect(frame).toContain("-b");
+    expect(frame).toContain("[ok] ?");
   } finally {
     await setup.dispose();
   }

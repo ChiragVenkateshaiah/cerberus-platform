@@ -92,7 +92,7 @@ Settled points:
    (sessions with filter and numbers 1-9, open tabs, a "Recorded data" section with Replay, Runs, Security); a central
    transcript; one composer fixed at the bottom; a one-line status bar (connection, model, mode, cost meter, context
    meter, version). The page does not scroll; only the transcript and sidebar lists scroll. The sidebar collapses
-   (leader `b`) and has 3 fixed widths (leader `[` and `]`); no drag resize in v1. The palette is an overlay at the top
+   (leader `b`) and has one fixed width of 28 cells (no resize in v1; the plan's three widths were dropped on 2026-12-30). The palette is an overlay at the top
    centre (Ctrl+K). Showcase pages open in the central pane with their 21.5 design kept; palette commands `/replay`,
    `/runs`, `/security` open them. Connect is a small centred prompt inside the workspace frame. Token handover
    (ADR 0041 D2, ADR 0040 D6, threat rows 3 and 12): allowed: the owner pastes the token (memory only); the terminal
@@ -112,7 +112,7 @@ Settled points:
    it off; the terminal has none.
 4. **Interaction model.** One keymap (`keymap.ts`) and one command list for both clients; the help overlay (F1, leader
    `h`) prints `keymapLines`. New actions: jump to session N (leader `1`-`9`); fold or unfold the focused block (leader
-   `f`; all blocks `/tools`); move block focus (leader `j`, `k`); copy the focused block as text (leader `c`; web:
+   `f`; all blocks `/tools`); move block focus (leader `[` previous, `]` next; j and k are tabs, checked 2026-12-30); copy the focused block as text (leader `c`; web:
    Clipboard API write, user-started only; terminal: no OSC 52 per ADR 0041 D5, it shows the block for a manual copy).
    PageUp and PageDown scroll the transcript. The mouse is secondary: every mouse action has a key and a palette row.
 5. **Terminal (stage 1), 12 h (U):** slices T1 to T5 (section 7).
@@ -175,7 +175,7 @@ Proposed, 2026-12-30.
 | 21.22a | ADR 0050 PR (Proposed) | 2 | Sonnet review |
 | 21.22b T1 | `design-tokens.ts` in client-core; terminal `colors.ts` reads it; token-contrast test | 2 | `make core-test`; a test that design-tokens.ts imports no DOM or Solid module (client-core is shared by web, terminal and run-cli); terminal tests |
 | 21.22c T2 | Terminal layout: left sidebar (sessions 1-9, tabs), leader `b`, bottom status line | 3 | sidebar keyboard tests; `hostile.test.tsx` new slots |
-| 21.22d T3 | Terminal tool blocks: glyphs, durations, leader `f`/`j`/`k` | 3 | `timeline.test.tsx`; ASCII assertion |
+| 21.22d T3 | Terminal tool blocks: glyphs, durations, leader `f`, `[` and `]` | 3 | `timeline.test.tsx`; ASCII assertion |
 | 21.22e T4 | Start screen (empty state, key hints, recent sessions) and help overlay | 2.5 | help lists `keymapLines`; keyboard tests |
 | 21.22f T5 | Theme roles polish, dark and light | 1.5 | contrast test |
 | Gate 1 | Owner looks at `make tui` against the checklist | | owner word |

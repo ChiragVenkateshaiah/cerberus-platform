@@ -31,6 +31,9 @@ const GLOBAL_RULES: { rule: string; re: RegExp }[] = [
   { rule: "console.", re: /\bconsole\.(?!token\b|json\b)/ },
   { rule: "non-ASCII byte", re: /[^\x00-\x7f]/ },
   { rule: "TextRenderable", re: /\bTextRenderable\b/ },
+  // An OSC 52 clipboard write, as an escape string in a source file (ADR 0041 D5): the terminal never writes the clipboard.
+  { rule: "OSC 52 sequence", re: /\\x1b\]52|\\u001b\]52|\\e\]52/ },
+  { rule: "clipboard API", re: /navigator\.clipboard|clipboard\.writeText/ },
 ];
 // Only the --version line in main.tsx may write to stdout: it prints before the renderer starts (21.21 S2).
 const STDOUT_RULE = { rule: "process.stdout.write", re: /process\.stdout\.write\b/ };
@@ -120,6 +123,8 @@ test("the scan catches each banned pattern in a bad sample", () => {
     ["safe.tsx", `process.stdout.write("x");`, "process.stdout.write"],
     ["app.tsx", `process.stderr.write("x");`, "process.stderr.write"],
     ["session.ts", `process.stderr.write("x");`, "process.stderr.write"],
+    ["timeline.tsx", `const seq = "\\x1b]52;c;QUJD";`, "OSC 52 sequence"],
+    ["block-panel.tsx", `navigator.clipboard.writeText(text);`, "clipboard API"],
     ["safe.tsx", `process.stderr.write("x");`, "process.stderr.write"],
   ];
   for (const [name, text, rule] of bad) {

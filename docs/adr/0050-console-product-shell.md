@@ -75,7 +75,7 @@ The layout has these parts:
 
 The page does not scroll. Only the transcript and the sidebar lists scroll.
 
-The sidebar collapses with leader `b`. It has 3 fixed widths, set with leader `[` and `]`. There is no drag resize in version 1.
+The sidebar collapses with leader `b`. It has 3 fixed widths. There is no drag resize in version 1.
 
 The palette is an overlay at the top centre (Ctrl+K). The showcase pages (Replay, Runs, Security) open in the central pane, with their step 21.5 design kept. The palette commands `/replay`, `/runs` and `/security` open them. The landing page is kept as a showcase page. It is not deleted.
 
@@ -151,7 +151,7 @@ New actions:
 
 - jump to session N with leader `1` to `9`;
 - fold or unfold the focused block with leader `f`, and all blocks with `/tools`;
-- move the block focus with leader `j` and `k`;
+- move the block focus with leader `[` (previous block) and `]` (next block). j and k are tabs (checked 2026-12-30);
 - copy the focused block as text with leader `c`. The web uses the Clipboard API, started by the user only. The terminal does not use OSC 52 (ADR 0041 D5). It shows the block for a manual copy.
 
 PageUp and PageDown scroll the transcript. The mouse is secondary: every mouse action has a key and a palette row.
@@ -180,7 +180,7 @@ The work has two stages. Hours are estimates (U). Each slice stops at 150 percen
 | 21.22a | This record | 2 |
 | 21.22b T1 | `design-tokens.ts`; terminal `colors.ts` reads it; token-contrast test | 2 |
 | 21.22c T2 | Terminal left sidebar (sessions 1 to 9, tabs), leader `b`, bottom status line | 3 |
-| 21.22d T3 | Terminal tool blocks: glyphs, durations, leader `f`, `j` and `k` | 3 |
+| 21.22d T3 | Terminal tool blocks: glyphs, durations, leader `f`, `[` and `]` | 3 |
 | 21.22e T4 | Start screen (empty state, key hints, recent sessions) and help overlay | 2.5 |
 | 21.22f T5 | Theme roles polish, dark and light | 1.5 |
 | Gate 1 | The owner looks at `make tui` against the look checklist | |
