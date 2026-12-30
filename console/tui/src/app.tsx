@@ -3,7 +3,7 @@
 import { createEffect, createMemo, createSignal, Match, on, onCleanup, Show, Switch, type Accessor } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, expandTemplate, findTemplate, LEADER_IDLE, LEADER_TIMEOUT_MS, leaderStep, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, pasteText, refAtCaret, refRows, shownSource, slashArgument, templateRows, BLOCK_UI_START, blockRows, blockText, focusedRow, NO_BLOCK_TEXT, toggleAll, toggleFocused, type Api, type BlockUi, type Chord, type CompareResult, type ImportView, type KeyAction, type Keymap, type LeaderState, type RunView, type SessionSummary, type TabSet } from "console-client-core";
+import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, expandTemplate, findTemplate, LEADER_IDLE, LEADER_TIMEOUT_MS, leaderStep, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, pasteText, refAtCaret, refRows, shownSource, slashArgument, templateRows, BLOCK_UI_START, blockRows, blockText, focusedRow, moveFocus, NO_BLOCK_TEXT, pruneBlockUi, toggleAll, toggleFocused, type Api, type BlockUi, type Chord, type CompareResult, type ImportView, type KeyAction, type Keymap, type LeaderState, type RunView, type SessionSummary, type TabSet } from "console-client-core";
 import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { RefMenu } from "./ref-menu";
@@ -235,10 +235,17 @@ export function App(props: AppProps) {
 
   // A new, opened or deleted session changes the id. The block choices of the old session are not carried over.
   createEffect(on(() => props.store.state.session.id, () => setBlockUi(BLOCK_UI_START), { defer: true }));
+  // The open choices of blocks that are gone are dropped when the blocks change (ADR 0050 D5).
+  createEffect(on(blockRowsNow, (rows) => setBlockUi(pruneBlockUi(blockUi(), rows)), { defer: true }));
 
   /** Fold or unfold the focused block (leader f). With no block, nothing changes. */
   function foldFocused(): void {
     setBlockUi(toggleFocused(blockUi(), blockRowsNow()));
+  }
+
+  /** Move the focus to the previous block (leader [, step -1) or the next block (leader ], step 1). With no block, nothing changes. */
+  function moveBlockFocus(step: 1 | -1): void {
+    setBlockUi(moveFocus(blockUi(), blockRowsNow(), step));
   }
 
   /** Show the focused block as text, for a copy by hand (leader c). The terminal has no clipboard (ADR 0041 D5). */
@@ -410,6 +417,8 @@ export function App(props: AppProps) {
     if (action === "tabNew") openTab();
     else if (action === "fold") foldFocused();
     else if (action === "copy") showFocused();
+    else if (action === "blockPrev") moveBlockFocus(-1);
+    else if (action === "blockNext") moveBlockFocus(1);
     else if (action === "tabClose") closeTab();
     else if (action === "tabNext") tabs.next();
     else if (action === "tabPrev") tabs.prev();

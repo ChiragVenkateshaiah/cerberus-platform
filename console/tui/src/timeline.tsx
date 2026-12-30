@@ -3,7 +3,8 @@
 // A tool call and its result form one block (card 21.20d, ADR 0050 D4). A block shows one head line: the focus
 // mark, the fold marker, the glyph and the name, with the time at the right. Its body (the arguments and the
 // result) shows only when the block is open. A failed block opens by default and an ok block folds. /tools opens or
-// folds every block, and leader f folds the focused block (ADR 0050 D5). The block text comes from client-core blocks.ts.
+// folds every block, leader f folds the focused block, and leader [ and ] move the focus (ADR 0050 D5). The block text
+// comes from client-core blocks.ts.
 import { createMemo, For, Show } from "solid-js";
 import type { JSX } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";

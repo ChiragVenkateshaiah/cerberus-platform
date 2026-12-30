@@ -252,3 +252,95 @@ test("a glyph-like text in a result is plain text, and no control byte reaches t
     await setup.dispose();
   }
 });
+
+type Setup = Awaited<ReturnType<typeof mount>>["setup"];
+
+/** One leader press: the leader chord, then the second key. */
+async function leaderKey(setup: Setup, key: string): Promise<void> {
+  await setup.mockInput.pressKeys([CTRL_L]);
+  await setup.mockInput.pressKeys([key]);
+  await setup.renderOnce();
+}
+
+/** A tool call with no result yet, in a new turn: the newest block after the two of turnWithTwoTools. */
+function newTurnWithOneTool(store: ReturnType<typeof createConsoleStore>): void {
+  send(store, { type: "turn_started", turn: 2, seq: 7, model: "fake" });
+  send(store, { type: "tool_call", turn: 2, seq: 8, call_id: "c3", name: "next", arguments: {} });
+}
+
+test("leader f on the newest block, then a new block arrives: the focus is the new block", async () => {
+  const { setup, store } = await mount();
+  try {
+    turnWithTwoTools(store, "lookup");
+    await setup.renderOnce();
+    await leaderKey(setup, "f");
+    expect(setup.captureCharFrame()).toContain("> + [!!] cost");
+    newTurnWithOneTool(store);
+    await setup.renderOnce();
+    const frame = setup.captureCharFrame();
+    expect(frame).toContain("> + [..] next");
+    expect(frame).toContain("  + [!!] cost");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("leader [ and ] move the focus one block at a time and stop at both ends", async () => {
+  const { setup, store } = await mount();
+  try {
+    turnWithTwoTools(store, "lookup");
+    await setup.renderOnce();
+    // The newest block, cost, has the focus by default.
+    expect(setup.captureCharFrame()).toContain("> - [!!] cost");
+    await setup.mockInput.pressKeys([CTRL_L]);
+    await setup.renderOnce();
+    expect(setup.captureCharFrame()).toContain("[  move the focus to the previous tool block");
+    await setup.mockInput.pressKeys(["["]);
+    await setup.renderOnce();
+    let frame = setup.captureCharFrame();
+    expect(frame).toContain("> + [ok] lookup");
+    expect(frame).toContain("  - [!!] cost");
+    // Leader [ again stops at the first block.
+    await leaderKey(setup, "[");
+    expect(setup.captureCharFrame()).toContain("> + [ok] lookup");
+    // Leader ] moves to the next block, the newest, which is the default focus again.
+    await leaderKey(setup, "]");
+    frame = setup.captureCharFrame();
+    expect(frame).toContain("> - [!!] cost");
+    expect(frame).toContain("  + [ok] lookup");
+    // Leader ] again stops at the newest block.
+    await leaderKey(setup, "]");
+    expect(setup.captureCharFrame()).toContain("> - [!!] cost");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a focus moved off the newest block stays on its block when a new block arrives", async () => {
+  const { setup, store } = await mount();
+  try {
+    turnWithTwoTools(store, "lookup");
+    await setup.renderOnce();
+    await leaderKey(setup, "[");
+    newTurnWithOneTool(store);
+    await setup.renderOnce();
+    const frame = setup.captureCharFrame();
+    expect(frame).toContain("> + [ok] lookup");
+    expect(frame).toContain("  + [..] next");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("leader [ and ] with no block change nothing and show no notice", async () => {
+  const { setup } = await mount();
+  try {
+    await leaderKey(setup, "[");
+    await leaderKey(setup, "]");
+    const frame = setup.captureCharFrame();
+    expect(frame).not.toContain(NO_BLOCK_TEXT);
+    expect(frame).not.toContain("Tool block");
+  } finally {
+    await setup.dispose();
+  }
+});

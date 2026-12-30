@@ -47,7 +47,7 @@ Ctrl+E export, Ctrl+Y retry and F1 help.
 
 The leader key (card 21.20t) arms a second key. Press Ctrl+L, then one letter within 2 seconds. A hint
 shows the letters: `s` sessions, `n` new, `x` cancel, `e` export, `r` retry, `h` help, `t` new tab,
-`w` close tab, `j` next tab, `k` previous tab, `p` palette, `f` fold the focused tool block and `c` show the focused tool block to copy by hand. Escape closes the hint and does not cancel
+`w` close tab, `j` next tab, `k` previous tab, `p` palette, `f` fold the focused tool block, `[` and `]` move the focus to the previous and the next tool block, and `c` show the focused tool block to copy by hand. Escape closes the hint and does not cancel
 a running turn. Any other key closes the hint and is not typed. The `keys.leader` value sets another
 chord, for example `{ "keys": { "leader": "Alt+G" } }`. A chord that an action uses, a reserved chord or
 a bad value gives Ctrl+L. The second letters are fixed in code. The web console has the same leader key, from the same tables (see `console/web/README.md`).
@@ -139,9 +139,10 @@ A tool call and its result form one block. The head line shows the focus mark (`
 - `/tools` opens every block when one is folded, and folds every block when all are open.
 - Leader c shows the focused block as text in a read-only panel, so you can copy it by hand. The terminal has no clipboard and writes no OSC 52 (ADR 0041 D5). Escape closes the panel.
 - An open block shows the arguments and the result. A diff-like result (every text line starts with + or -) shows its lines in the ok and error colours. A table-like result (lines with the same number of `|`) shows a grid. Any other result is plain text.
-- Each line is cut at 200 characters. A block shows at most 200 lines; a longer block ends with `[..] N more lines`.
+- Each line is cut at 200 characters. A table shows at most 12 columns. A block shows at most 200 lines; a longer block ends with `[..] N more lines`.
 - The fold and focus state is in memory only. It is not saved, and a new session resets it.
-- Leader j and k are not bound to block focus, because they already move between tabs. The focus moves exist in client-core (`blocks.ts`) with no key yet.
+- Leader `[` moves the focus to the previous block, and leader `]` to the next block. They stop at the first and the last block. Leader j and k stay tabs (checked 2026-12-30).
+- A focus on the newest block follows the newest block, so a new block takes the focus.
 
 ## Keys
 

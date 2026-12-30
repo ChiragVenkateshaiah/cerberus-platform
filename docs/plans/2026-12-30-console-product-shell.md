@@ -112,7 +112,7 @@ Settled points:
    it off; the terminal has none.
 4. **Interaction model.** One keymap (`keymap.ts`) and one command list for both clients; the help overlay (F1, leader
    `h`) prints `keymapLines`. New actions: jump to session N (leader `1`-`9`); fold or unfold the focused block (leader
-   `f`; all blocks `/tools`); move block focus (leader `j`, `k`); copy the focused block as text (leader `c`; web:
+   `f`; all blocks `/tools`); move block focus (leader `[` previous, `]` next; j and k are tabs, checked 2026-12-30); copy the focused block as text (leader `c`; web:
    Clipboard API write, user-started only; terminal: no OSC 52 per ADR 0041 D5, it shows the block for a manual copy).
    PageUp and PageDown scroll the transcript. The mouse is secondary: every mouse action has a key and a palette row.
 5. **Terminal (stage 1), 12 h (U):** slices T1 to T5 (section 7).

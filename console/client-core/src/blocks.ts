@@ -12,6 +12,14 @@ import { toolHeader, toolPairs, type ToolHeader } from "./tools";
 export const BLOCK_MAX_LINES = 200;
 /** The longest cell of a table block, in characters. A longer cell is cut. Chosen here, not sourced. */
 export const TABLE_CELL_CHARS = 24;
+/** The most columns of a table block. A wider table shows its first columns only. Chosen here, not sourced. */
+const TABLE_MAX_COLUMNS = 12;
+/** The most lines of a result that are read and shaped: one more than a block shows, so the cut is known. */
+const READ_LINES = BLOCK_MAX_LINES + 1;
+/** The most characters of one result line that are read: two lines' worth, so a cut line still shows its cut. */
+const READ_CHARS = 2 * LINE_CHARS;
+/** The most characters of one argument value that are read: the whole head of a block, before clean. */
+const READ_ARGUMENT_CHARS = BLOCK_MAX_LINES * 2 * LINE_CHARS;
 /** The line of a block with no result yet. */
 export const NO_RESULT_TEXT = "no result yet";
 /** The text when leader f or leader c finds no block in the session. */
@@ -88,10 +96,10 @@ export function blockTime(row: BlockRow): string {
   return row.header.time ?? "";
 }
 
-/** The arguments as "key=value" pairs, cleaned. */
+/** The arguments as "key=value" pairs. Each value is cut to its head before clean, so a huge value costs little. */
 function argumentsText(entry: TimelineEntry): string {
   return Object.entries(entry.arguments ?? {})
-    .map(([key, value]) => `${key}=${value}`)
+    .map(([key, value]) => `${key}=${String(value).slice(0, READ_ARGUMENT_CHARS)}`)
     .join(" ");
 }
 
@@ -113,29 +121,56 @@ function cutCell(cell: string, max: number): string {
   return cell.length > max ? `${cell.slice(0, Math.max(0, max - 3))}...` : cell;
 }
 
-/** A table as a monospace grid: each column is as wide as its longest cell, up to TABLE_CELL_CHARS. */
+/** A table as a monospace grid: each column is as wide as its longest cell, up to TABLE_CELL_CHARS, and at most TABLE_MAX_COLUMNS. */
 function tableLines(lines: readonly string[]): string[] {
-  const rows = lines.map((line) => line.split("|").map((cell) => cell.trim()));
+  const rows = lines.map((line) => line.split("|").slice(0, TABLE_MAX_COLUMNS).map((cell) => cell.trim()));
   const widths = rows[0].map((_, col) =>
     Math.min(TABLE_CELL_CHARS, rows.reduce((most, row) => Math.max(most, (row[col] ?? "").length), 0)),
   );
   return rows.map((row) => row.map((cell, col) => cutCell(cell, widths[col]).padEnd(widths[col])).join(" | "));
 }
 
-/** The arguments and the result of a block, as lines. Capped at BLOCK_MAX_LINES; a cut block ends with "[..] N more lines". */
+/**
+ * The head of a result text: its first READ_LINES lines, each cleaned and cut to READ_CHARS, and the exact number of
+ * lines of the whole text. The text is scanned for line breaks, but only the head is cleaned, so a 10 MB text costs
+ * a scan and a few hundred characters of work.
+ */
+function headOf(text: string): { lines: string[]; count: number } {
+  const lines: string[] = [];
+  let count = 0;
+  let start = 0;
+  for (;;) {
+    const newline = text.indexOf("\n", start);
+    const stop = newline === -1 ? text.length : newline;
+    if (lines.length < READ_LINES) lines.push(clean(text.slice(start, Math.min(stop, start + READ_CHARS))));
+    count += 1;
+    if (newline === -1) return { lines, count };
+    start = newline + 1;
+  }
+}
+
+/**
+ * The arguments and the result of a block, as lines. Capped at BLOCK_MAX_LINES; a cut block ends with "[..] N more lines".
+ * The count of lines is exact for the whole result, and the shape of a result is read from its first lines only.
+ */
 export function blockBody(row: BlockRow): BlockLine[] {
   const lines: BlockLine[] = [];
+  let total = 0;
   if (row.call !== undefined) {
     lines.push({ text: cutLine(oneLine(`arguments: ${argumentsText(row.call)}`)), role: "dim" });
+    total += 1;
   }
   if (row.result === undefined) {
     lines.push({ text: NO_RESULT_TEXT, role: "dim" });
+    total += 1;
   } else {
     const failed = row.result.ok !== true;
     const label = failed ? "failed" : "result";
     const role = failed ? "error" : "text";
-    const all = clean(row.result.text).split("\n");
+    const { lines: all, count } = headOf(row.result.text);
     const shape = shapeOf(all);
+    // A diff or a table has one label line before its lines; a text has none (its label joins its first line).
+    total += count + (shape === "text" ? 0 : 1);
     if (shape === "diff") {
       lines.push({ text: `${label}:`, role: "dim" });
       for (const line of all) {
@@ -151,7 +186,6 @@ export function blockBody(row: BlockRow): BlockLine[] {
       });
     }
   }
-  const total = lines.length;
   if (total <= BLOCK_MAX_LINES) return lines;
   const shown = BLOCK_MAX_LINES - 1;
   const more = total - shown;
@@ -200,12 +234,17 @@ export function focusedRow(ui: BlockUi, rows: readonly BlockRow[]): BlockRow | u
   return index === null ? undefined : rows[index];
 }
 
+/** The focus as state: null when the block at index is the newest, so a new block takes the focus; else the index. */
+function focusState(index: number, count: number): number | null {
+  return index === count - 1 ? null : index;
+}
+
 /** Move the focus one block up (step -1) or down (step 1). It stops at the first and the last block. */
 export function moveFocus(ui: BlockUi, rows: readonly BlockRow[], step: 1 | -1): BlockUi {
   const count = rows.length;
   if (count === 0) return { ...ui, focus: null };
   const current = focusIndex(ui, count) ?? 0;
-  return { ...ui, focus: Math.min(Math.max(current + step, 0), count - 1) };
+  return { ...ui, focus: focusState(Math.min(Math.max(current + step, 0), count - 1), count) };
 }
 
 /** Fold or unfold the focused block (leader f). It also sets the focus to that block. With no block, nothing changes. */
@@ -215,7 +254,15 @@ export function toggleFocused(ui: BlockUi, rows: readonly BlockRow[]): BlockUi {
   const row = rows[index];
   const open = new Map(ui.open);
   open.set(row.key, !isBlockOpen(ui, row));
-  return { ...ui, focus: index, open };
+  return { ...ui, focus: focusState(index, rows.length), open };
+}
+
+/** The state without the open choices of blocks that are gone. The same object is returned when none is gone (ADR 0050 D5). */
+export function pruneBlockUi(ui: BlockUi, rows: readonly BlockRow[]): BlockUi {
+  if (ui.open.size === 0) return ui;
+  const keys = new Set(rows.map((row) => row.key));
+  if ([...ui.open.keys()].every((key) => keys.has(key))) return ui;
+  return { ...ui, open: new Map([...ui.open].filter(([key]) => keys.has(key))) };
 }
 
 /** Fold or unfold every block (/tools): open all when any block is folded or none is shown; otherwise fold all. */

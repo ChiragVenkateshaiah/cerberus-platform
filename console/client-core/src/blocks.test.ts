@@ -16,6 +16,7 @@ import {
   isBlockOpen,
   moveFocus,
   NO_BLOCK_TEXT,
+  pruneBlockUi,
   toggleAll,
   toggleFocused,
   type BlockRow,
@@ -225,6 +226,98 @@ test("focus moves one block at a time and stops at both ends", () => {
   expect(focusIndex(ui, rows.length)).toBe(2);
   ui = moveFocus(ui, rows, 1);
   expect(focusIndex(ui, rows.length)).toBe(2);
+});
+
+test("leader f on the newest block keeps the focus on the newest, so a new block takes it", () => {
+  const timeline = [call(1, "c1"), result(2, "c1", "a"), call(3, "c2"), result(4, "c2", "b")];
+  const rows = blockRows(timeline);
+  const once = toggleFocused(BLOCK_UI_START, rows);
+  expect(once.focus).toBeNull();
+  const grown = blockRows([...timeline, call(5, "c3")]);
+  expect(focusIndex(once, grown.length)).toBe(2);
+  expect(focusedRow(once, grown)?.key).toBe("1:5");
+});
+
+test("a focus moved off the newest block stays on its block when a new block arrives", () => {
+  const timeline = [call(1, "c1"), result(2, "c1", "a"), call(3, "c2"), result(4, "c2", "b")];
+  const rows = blockRows(timeline);
+  const moved = moveFocus(BLOCK_UI_START, rows, -1);
+  expect(moved.focus).toBe(0);
+  const grown = blockRows([...timeline, call(5, "c3")]);
+  expect(focusIndex(moved, grown.length)).toBe(0);
+  // Leader f on that block keeps its index, because it is not the newest.
+  expect(toggleFocused(moved, grown).focus).toBe(0);
+});
+
+test("a move onto the newest block sets the focus back to the newest", () => {
+  const rows = blockRows([call(1, "c1"), result(2, "c1", "a"), call(3, "c2")]);
+  const back = moveFocus({ ...BLOCK_UI_START, focus: 0 }, rows, 1);
+  expect(back.focus).toBeNull();
+  expect(focusIndex(back, rows.length)).toBe(rows.length - 1);
+});
+
+test("a block of exactly BLOCK_MAX_LINES lines is shown whole, with no more-lines line", () => {
+  const text = Array.from({ length: BLOCK_MAX_LINES - 1 }, (_, index) => `line ${index + 1}`).join("\n");
+  const lines = bodyText(oneBlock(text));
+  expect(lines).toHaveLength(BLOCK_MAX_LINES);
+  expect(lines[BLOCK_MAX_LINES - 1]).toBe(`line ${BLOCK_MAX_LINES - 1}`);
+  expect(lines.some((line) => line.includes("more line"))).toBe(false);
+});
+
+test("a block of BLOCK_MAX_LINES + 1 lines shows BLOCK_MAX_LINES lines, and the last one counts the 2 lines left", () => {
+  const text = Array.from({ length: BLOCK_MAX_LINES }, (_, index) => `line ${index + 1}`).join("\n");
+  const lines = bodyText(oneBlock(text));
+  expect(lines).toHaveLength(BLOCK_MAX_LINES);
+  expect(lines[BLOCK_MAX_LINES - 2]).toBe(`line ${BLOCK_MAX_LINES - 2}`);
+  expect(lines[BLOCK_MAX_LINES - 1]).toBe("[..] 2 more lines");
+});
+
+test("a 10 MB result line is read in a bounded time and cut to LINE_CHARS", () => {
+  const started = Date.now();
+  const lines = bodyText(oneBlock("y".repeat(10 * 1024 * 1024)));
+  expect(Date.now() - started).toBeLessThan(2000);
+  expect(lines[1]).toHaveLength(LINE_CHARS);
+  expect(lines[1].endsWith("...")).toBe(true);
+});
+
+test("a 10 MB argument value is read in a bounded time and cut to LINE_CHARS", () => {
+  const started = Date.now();
+  const rows = blockRows([call(1, "c1", "lookup", { q: "z".repeat(10 * 1024 * 1024) }), result(2, "c1", "ok")]);
+  const lines = bodyText(rows[0]);
+  expect(Date.now() - started).toBeLessThan(2000);
+  expect(lines[0]).toHaveLength(LINE_CHARS);
+  expect(lines[0].endsWith("...")).toBe(true);
+});
+
+test("a 100000-row table is read in a bounded time and capped at BLOCK_MAX_LINES", () => {
+  const text = Array.from({ length: 100000 }, () => "a | b").join("\n");
+  const started = Date.now();
+  const lines = bodyText(blockRows([result(1, "t1", text)])[0]);
+  expect(Date.now() - started).toBeLessThan(2000);
+  expect(lines).toHaveLength(BLOCK_MAX_LINES);
+  expect(lines[0]).toBe("result:");
+  // The table label is one line, so the text has 100001 lines in all: 199 shown, 99802 left.
+  expect(lines[BLOCK_MAX_LINES - 1]).toBe("[..] 99802 more lines");
+});
+
+test("a 10000-column row is read in a bounded time and shows at most 12 columns", () => {
+  const text = `${"a | ".repeat(10000)}a\n${"b | ".repeat(10000)}b`;
+  const started = Date.now();
+  const lines = bodyText(blockRows([result(1, "w1", text)])[0]);
+  expect(Date.now() - started).toBeLessThan(2000);
+  expect(lines.length).toBeLessThanOrEqual(BLOCK_MAX_LINES);
+  expect(lines[2].split(" | ").length).toBeLessThanOrEqual(12);
+});
+
+test("the open choice of a block that is gone is dropped when the blocks change, and kept when they are not", () => {
+  const rows = blockRows([call(1, "c1"), result(2, "c1", "a"), call(3, "c2"), result(4, "c2", "b")]);
+  let ui = toggleFocused(BLOCK_UI_START, rows);
+  ui = toggleFocused(moveFocus(ui, rows, -1), rows);
+  expect([...ui.open.keys()].sort()).toEqual(["1:1", "1:3"]);
+  expect(pruneBlockUi(ui, rows)).toBe(ui);
+  const pruned = pruneBlockUi(ui, rows.slice(0, 1));
+  expect([...pruned.open.keys()]).toEqual(["1:1"]);
+  expect(pruneBlockUi(pruned, []).open.size).toBe(0);
 });
 
 test("the no-block text is plain ASCII", () => {
