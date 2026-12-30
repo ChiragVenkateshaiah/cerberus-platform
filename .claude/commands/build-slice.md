@@ -1,0 +1,71 @@
+---
+description: Build one slice of the console phased plan - a Haiku build lane, a Sonnet test lane when needed, a Sonnet review, then a draft PR and /ship
+argument-hint: "<slice id like 21.22h, or a short name>"
+---
+
+Build one slice from `docs/plans/2026-12-30-console-product-shell.md`. Slice:
+$ARGUMENTS
+
+This command runs in the main session. It starts each lane with the Agent
+tool. Agents cannot start agents. Never call Opus from here.
+
+Brief template: `docs/guides/lane-brief-template.md`. Start every lane fresh.
+
+## Steps
+
+1. Read the slice row. Read the line for the id in `Phases.md` (step 21.22),
+   and the row in plan section 7 and the Amendment 1 table. If the id is not
+   there, stop and report it.
+2. Note the stop. The slice hours are in the row. The lane stops at 150
+   percent of them. Write that number in the brief.
+3. Fill the brief. Copy `docs/guides/lane-brief-template.md`. Fill every
+   `<<FILL>>` slot with the slice facts. Take the READ FIRST files from the row.
+4. Start the build lane. Use the Agent tool with `subagent_type:
+   cerberus-executor`, `model: haiku`, `isolation: worktree` and
+   `run_in_background: true`. Give it the filled brief.
+5. When the code needs tests written or hardened, start a `cerberus-tester`
+   lane after the build lane. Use `model: sonnet`. Give it the TESTS section
+   and the list of changed files. Do not run two lanes on the same files.
+6. When a lane reports, read its report. If it stopped (150 percent, or a
+   wrong step), stop this command and report the gate.
+7. Bring the commit to a branch. Name the branch `console-<slice id>`, for
+   example `console-21-22h`. A lane that could not commit leaves its changes
+   in its worktree. Copy the named files into the shared worktree, create the
+   branch with `git switch -c`, and commit with `git commit -F <message file>`.
+   Stage only the named paths. Never use `--no-verify`.
+8. Push the branch with `git push -u origin <branch>`. Never force-push.
+9. Open a draft PR with `gh pr create --draft --base main --head <branch>
+   --title "<title>" --body-file <file>`. The body has four parts: What,
+   Evidence (the check summary lines), Honest notes (each deviation and each
+   unverified item), and the idea source line (`Idea source: none; the code
+   is ours`, or the named source). Add no secret, account number or ARN. End
+   the body with the attribution lines the session gives.
+10. Start the review. Use `cerberus-reviewer` with `model: sonnet`, read-only.
+    Give it the plan path, the base `origin/main`, and a snapshot of the commit:
+    `git archive <branch> | tar -x -C <temp dir>` (the temp dir from `mktemp -d`).
+    Add the security checklist for server code, routes, writes, tokens,
+    permissions, hostile text and snapshots. Use `model: sonnet` only.
+11. Apply the findings. Fix every `blocking` finding. Fix a `minor` finding
+    unless it conflicts with the plan, and name each skipped one. Start a
+    fresh `cerberus-executor` lane with the findings list. Commit and push the fix.
+12. Wait for CI. Run `gh pr checks <N> --watch` with `run_in_background: true`.
+    Do not poll by hand. When it exits, read `gh pr checks <N>`.
+13. Call `/ship <N>` with the Skill tool.
+
+## Owner gates
+
+- A finding that changes the plan.
+- A decision is needed (point to `/decision`).
+- A lane stopped at 150 percent of its hours.
+- The review finds a security issue that changes a design.
+- An action the auto-mode check denied. Report it. Do not retry it another way.
+
+## Never
+
+- Never call Opus (`cerberus-decision`).
+- Never merge here. Merges belong to `/ship`.
+- Never use `--admin`, `--no-verify`, a force push, or `git add -A`.
+- Never run `make verify` locally in a lane.
+- Never run a billed cloud run.
+- Never write a secret, token, ARN or 12-digit account number in a commit, PR body or report.
+- Never edit `checkpoint.md`, and never set an ADR to Accepted.
