@@ -4,11 +4,11 @@ Date: 2026-12-30
 
 ## Status
 
-Proposed (2026-12-30), design stage. Amends ADR 0040 (its bundle-budget note of 2026-12-23, D2 for the new shell components, and D3) by name, and adds the terminal layout and glyph set within ADR 0041 D5 (its rule is kept); nothing is built.
+Accepted (2026-12-30), design stage. The owner answered "I accept ADR 0050" on 2026-12-30 after the Opus plan and a Sonnet review of the record (CHANGES; six findings applied). Amends ADR 0040 (its bundle-budget note of 2026-12-23, D2 for the new shell components, and D3) by name, and adds the terminal layout and glyph set within ADR 0041 D5 (its rule is kept); nothing is built.
 
 Plan: [the plan](../plans/2026-12-30-console-product-shell.md) (an Opus plan of 2026-12-30, with the owner's answers in its section 9). Marks: (V) verified from a file on 2026-12-30; (U) unverified.
 
-This record is not accepted. The owner decides acceptance. Until then, no Phases.md step is added (plan section 7).
+Accepted by the owner on 2026-12-30. Step 21.22 is added to `Phases.md` on this acceptance (plan section 7). The first slices, T1 (design tokens) and W0 (lazy showcase chunks), change nothing the owner sees.
 
 The threat-model rows in this record (66 to 69, and the row 12 update) are planned here only. They are not in `docs/security/console-threat-model.md`. The slice PR that creates each file adds its row, because `make threat-model-check` fails on a path that does not exist yet.
 
@@ -308,7 +308,7 @@ In short: answer 1 is the owner's choice of one sign. Answers 3, 4 and 5 were di
 
 ## Acceptance evidence
 
-Status: **Proposed** (2026-12-30), design stage. Nothing is built. The owner decides acceptance.
+Status: **Accepted** (2026-12-30), design stage. Nothing is built yet: the slices T1 and W0 follow.
 
 | Claim | Evidence | State on 2026-12-30 |
 |---|---|---|
@@ -317,10 +317,10 @@ Status: **Proposed** (2026-12-30), design stage. Nothing is built. The owner dec
 | Owner answers 1 to 6 | "Owner answers" in this record, from plan section 9 | done 2026-12-30 (answer 1 is the owner's choice. Answers 3, 4 and 5 were dialog answers: the owner picked the recommended option. Answers 2 and 6 were not asked as dialog questions. They were taken as recommended and the owner did not object.) |
 | Status lines in 0040 and 0041 | `docs/adr/0040-console-frontend-stack.md` and `docs/adr/0041-console-terminal-client.md`, Status (one line each) | done 2026-12-30 (this PR) |
 | Row in the status table, and a Proposed record block | `docs/adr-status.md` | done 2026-12-30 (this PR) |
-| Target of the 0040 amendment (D2 is "Components" in the file; the bundle budget is a Status note) | the Sonnet review of this record | pending |
-| Sonnet review of this record | review of the written record | pending |
-| Owner says "I accept" | owner word | pending |
-| Phase 21.22 in `Phases.md` (added when the owner accepts) | `Phases.md` | pending, owner acceptance |
+| Target of the 0040 amendment (D2 is "Components" in the file; the bundle budget is a Status note) | the Sonnet review of this record | done 2026-12-30 (the targets were corrected: the bundle-budget note, D2 for new components, D3) |
+| Sonnet review of this record | review of the written record | done 2026-12-30 (CHANGES; six findings applied) |
+| Owner says "I accept" | owner word | done 2026-12-30 ("I accept ADR 0050") |
+| Phase 21.22 in `Phases.md` (added when the owner accepts) | `Phases.md` | done 2026-12-30 (this PR) |
 | Slices T1 to T5 and Gate 1 | `design-tokens.ts` and a token-contrast test (`make core-test`); a test that design-tokens.ts imports no DOM or Solid module (client-core is shared by web, terminal and run-cli); terminal tests; sidebar keyboard tests; `hostile.test.tsx` new slots; `timeline.test.tsx` and an ASCII assertion; help lists `keymapLines`; the owner looks at `make tui` against the look checklist | pending |
 | Slices W0 to W2 and Gate 2 | bundle check with the new budgets; `tt-build`, `trusted-types` and `csp` specs over every chunk; `route.test.ts`; the 14 hash specs; keyboard and axe specs in both themes; screenshots S1 and S2; the owner looks at `make app-web` | pending |
 | Slices W3 to W8 | `connect.spec.ts` unchanged and green; `tools.spec.ts`; `hostile.spec.ts`; `keyboard`, `leader` and `keymap` specs; `replay`, `runs` and `security` specs; screenshot S3; the CI screenshot job; docs links | pending |

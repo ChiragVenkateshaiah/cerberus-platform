@@ -29,7 +29,7 @@ tracks what is open and why each newly Accepted ADR was accepted.
 | 0047 | Accepted (2026-12-26): console long drafts: multi-line composer and /draft; external editor deferred; amends nothing; built: multi-line composer (#491) and /draft (#494); external editor not built |
 | 0048 | Accepted (2026-12-26): console eval-window caps. The eval route (`eval_inv --live`) gets its own committed caps (day $2.00, December month $2.00; day amended 2026-12-26 from $0.60 for a one-day eval); console use keeps day $0.30 and month $1.00; one ledger, so the sums count both routes; the session and turn caps and every gate are unchanged. Amends 0039 D6 and D7 for the eval route only. Owner: "Raise caps for one eval window" (2026-12-26). Built in PR #497; no live call yet |
 | 0049 | Accepted (2026-12-27), design stage: Rust differential oracle for the money core; std only, zero crates, never shipped; stage 1 is masking and the ledger money and row rules. Amends 0042 D2 by name; amends nothing else. Owner answers of 2026-12-27 recorded in the ADR. Nothing is built |
-| 0050 | Proposed (2026-12-30), design stage: the console product shell, workspace first, one design language for the terminal and the web; amends 0040 (its bundle-budget note of 2026-12-23, D2 and D3) and adds to 0041 within D5 (its rule is kept); nothing built |
+| 0050 | Accepted (2026-12-30), design stage: the console product shell, workspace first, one design language for the terminal and the web; amends 0040 (its bundle-budget note of 2026-12-23, D2 and D3) and adds to 0041 within D5 (its rule is kept); nothing built |
 
 0030 accepted 2026-11-28 after Run A (s1127100843-a) passed, by owner answer
 of 2026-11-25. 0033 accepted 2026-12-02 in the Phase 17 close-out PR, after the
@@ -609,9 +609,9 @@ Accepted by the owner ("I accept", 2026-12-27). Nothing is built yet: no Rust co
 | Amendment 1 (2026-12-30): stage 2 (the seal, the caps, the torn-tail heal); owner words "Start from 1 and go on" | ADR 0049, "Amendment 1" block | recorded 2026-12-30 on the owner's words as a go-ahead ("Start from 1 and go on", after the option list that said an amendment is needed first); there is no separate acceptance of the amendment text, so the owner may still say "I accept" or amend it; the stage 2 evidence is pending until CI shows it |
 | Stage 1 evidence: 1,000,000 cases, zero open differences | CI runs of 20.11b to 20.11e; local report `observability/runs/rust-oracle-2026-12-27.json` | case count met (2026-12-27) and F1, a Python looseness (ledger header with schema 3.0), fixed in this PR with the Rust oracle changed to match ([note](plans/2026-12-27-ledger-header-float-schema.md)); stage 1 done 2026-12-30 (#525 merged, CI report 0 differences, local record `observability/runs/rust-oracle-2026-12-30.json`) |
 
-## Proposed record: 0050 (Proposed 2026-12-30, design stage)
+## Accepted record: 0050 (Accepted 2026-12-30, design stage)
 
-Not Accepted. The owner decides acceptance. Nothing is built: no code, no Phases.md step and no model call. Amends 0040 (its bundle-budget note of 2026-12-23, D2 and D3) by name and adds to 0041 within D5. The threat-model rows are planned in the ADR, not in the threat model file.
+Accepted by the owner ("I accept ADR 0050", 2026-12-30). Nothing is built yet: no code and no model call; step 21.22 is in Phases.md. Amends 0040 (its bundle-budget note of 2026-12-23, D2 and D3) by name and adds to 0041 within D5. The threat-model rows are planned in the ADR, not in the threat model file.
 
 | Claim | Evidence | State |
 |---|---|---|

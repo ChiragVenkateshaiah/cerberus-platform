@@ -15,7 +15,7 @@ amends [ADR 0035](0035-cerberus-console-v2.md) (Decision 3, the money rule), [AD
 "Amended by ADR 0041 (Accepted, 2026-12-13)" note is in the Status of each. No Decision
 text is rewritten.
 
-Amended by ADR 0050 (Proposed, 2026-12-30): the terminal layout and the ASCII glyph set are added within D5; the printable-ASCII rule stays and no Decision text changes.
+Amended by ADR 0050 (Accepted, 2026-12-30): the terminal layout and the ASCII glyph set are added within D5; the printable-ASCII rule stays and no Decision text changes.
 
 It builds on [ADR 0040](0040-console-frontend-stack.md); see also
 [ADR 0042](0042-console-desktop-and-rust.md). The facts, options and build steps are in

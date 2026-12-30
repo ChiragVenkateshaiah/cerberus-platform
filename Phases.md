@@ -855,6 +855,21 @@ hours._
       - 21.20u Owner decision marks (ADR 0045; gated; 18.5 h in 4 slices S1 server, S2 client-core, S3 terminal, S4 web; the scope switch is part of S1) (ACCEPTED; done: S1 #447, S2 #448, S3 #449, S4 #450, all merged by 2026-12-23)
       - 21.20v Findings and reviews list, read only: server route, terminal and web screens (done, #440, #441, #443)
 - [ ] 21.21 Versioning and releases (VERSION, names table, CHANGELOG, display, release procedure; 3 slices: S1 core, S2 display, S3 docs and CHANGELOG backfill) (S1 done, #458; S2 done: OpenAPI release key, footer and --version in the terminal and run client, README status line; web footer #461 and the README status line are done. S3: the 0.1.0 changelog draft is merged (#459); release PR #464 is a draft and waits for the owner to accept Milestone 1 and set the date and tag)
+- [ ] 21.22 Console product shell: workspace first, one design language for the terminal and the web (ADR 0050, Accepted 2026-12-30; about 39.5 h (U), up to 3 lanes, two owner look gates; the first slices change nothing visible)
+      - [ ] 21.22a ADR 0050 and its plan (2 h): done 2026-12-30 (#531)
+      - [ ] 21.22b T1 design tokens in client-core, terminal colours read them, token-contrast test (2 h)
+      - [ ] 21.22c T2 terminal layout: sidebar, status line (3 h)
+      - [ ] 21.22d T3 terminal tool blocks: glyphs, durations, fold keys (3 h)
+      - [ ] 21.22e T4 start screen and help overlay (2.5 h)
+      - [ ] 21.22f T5 theme roles polish (1.5 h); then Gate 1: the owner's look at `make tui`
+      - [ ] 21.22g W0 showcase screens as lazy chunks, entry and total bundle budgets (3 h; may run before Gate 1)
+      - [ ] 21.22h W1 routes: `#/` workspace, old hash routes kept as aliases (2 h)
+      - [ ] 21.22i W2 workspace layout: sidebar, transcript, composer, status bar (6 h); then Gate 2: the owner's look at `make app-web`
+      - [ ] 21.22j W3 centred connect prompt (1.5 h)
+      - [ ] 21.22k W4 web tool blocks, empty and error states (4 h)
+      - [ ] 21.22l W5 key parity and help overlay (3 h)
+      - [ ] 21.22m W7 Recorded data section, showcase in the main pane (2 h)
+      - [ ] 21.22n W6 and W8 screenshot baselines, README, demo script, architecture page (4 h)
 
 ---
 
