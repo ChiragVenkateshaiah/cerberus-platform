@@ -8,7 +8,7 @@ import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { RefMenu } from "./ref-menu";
 import { Timeline } from "./timeline";
-import { Footer, SidePanel } from "./status";
+import { Footer, SIDE_PANEL_COLUMNS, SidePanel } from "./status";
 import { SessionsPanel } from "./sessions-panel";
 import { RunPanel } from "./run-panel";
 import { ComparePanel } from "./compare-panel";
@@ -18,7 +18,7 @@ import { PolicyPanel, type PolicyShown } from "./policy-panel";
 import { RulesPanel, type RulesShown } from "./rules-panel";
 import { BlockPanel } from "./block-panel";
 import { TabsBar, tabRow } from "./tabs-bar";
-import { Sidebar, SIDEBAR_SESSIONS } from "./sidebar";
+import { Sidebar, SIDEBAR_COLUMNS, SIDEBAR_SESSIONS } from "./sidebar";
 import { LeaderHint } from "./leader-hint";
 import { CONNECTION_CODES, StartScreen } from "./start-screen";
 import { HelpOverlay } from "./help-overlay";
@@ -184,6 +184,8 @@ export function App(props: AppProps) {
   const wide = () => dimensions().width >= WIDE_COLUMNS;
   // The sidebar shows at the side panel's width rule, and when it is not hidden (ADR 0050 D2).
   const sidebarShown = () => wide() && sidebarOpen();
+  // The columns the timeline pane has: the screen less the sidebar and the side panel when each one shows (finding F-7).
+  const paneColumns = () => dimensions().width - (sidebarShown() ? SIDEBAR_COLUMNS : 0) - (wide() ? SIDE_PANEL_COLUMNS : 0);
   // The start screen shows only on an empty tab with nothing else on the screen: no turn, no dialog, no list, no armed
   // leader, no `@` menu and an empty draft. Otherwise its rows would push the layers out of the frame (ADR 0050 D4).
   const startShown = () =>
@@ -302,7 +304,8 @@ export function App(props: AppProps) {
       commands.notice(NO_BLOCK_TEXT);
       return;
     }
-    setShownBlock(blockText(row).split("\n"));
+    // The panel is the full screen width, so a table row is cut to it (finding F-7).
+    setShownBlock(blockText(row, dimensions().width).split("\n"));
     setPanel("block");
   }
 
@@ -832,7 +835,7 @@ export function App(props: AppProps) {
             <Show when={startShown()}>
               <StartScreen notice={TOP_LINE} keys={props.keys ?? DEFAULT_KEYMAP} leader={props.leader ?? DEFAULT_LEADER} sessions={props.store.state.sessions} problem={startProblem()} />
             </Show>
-            <Timeline entries={props.store.state.timeline} scrollRef={(el) => (scroller = el)} blocks={blockUi()} focusKey={focusedKey()} />
+            <Timeline entries={props.store.state.timeline} scrollRef={(el) => (scroller = el)} blocks={blockUi()} focusKey={focusedKey()} paneColumns={paneColumns()} />
           </box>
           <Show when={wide()}>
             <SidePanel state={props.store.state} />

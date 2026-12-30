@@ -3,14 +3,13 @@
 // row, PageUp and PageDown move a page, Home and End go to the ends. Enter or Escape closes it. The text
 // is cut into rows of ROW_CHARS, so no row wraps and the panel keeps the same height at 80x24.
 import { createMemo, createSignal, For, onCleanup } from "solid-js";
-import { useKeyboard } from "@opentui/solid";
+import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import { clean } from "console-client-core";
 import { SafeText } from "../safe";
 import { ACCENT, DIM, TEXT } from "../colors";
 import { useFocus } from "./focus";
+import { panelRows } from "./list";
 
-/** The text rows the panel shows at once. Sized to fit the panel and its button in 24 rows (see the tests). */
-export const VIEW_ROWS = 10;
 /** Characters in one row. A row is shorter than the panel, so it never wraps. */
 export const ROW_CHARS = 70;
 export const PENDING_TEXT = "Reading. Escape discards it.";
@@ -49,9 +48,11 @@ export function AwsPanel(props: AwsPanelProps) {
   const focus = useFocus();
   const layer = focus.open();
   onCleanup(() => focus.close(layer));
+  const dimensions = useTerminalDimensions();
+  const viewRows = () => panelRows(dimensions().height);
   const [top, setTop] = createSignal(0);
   const rows = createMemo(() => wrapRows(props.shown.text));
-  const maxTop = () => Math.max(0, rows().length - VIEW_ROWS);
+  const maxTop = () => Math.max(0, rows().length - viewRows());
 
   function scrollTo(index: number): void {
     setTop(Math.max(0, Math.min(index, maxTop())));
@@ -61,8 +62,8 @@ export function AwsPanel(props: AwsPanelProps) {
     if (!focus.isTop(layer)) return;
     if (key.name === "up") scrollTo(top() - 1);
     else if (key.name === "down") scrollTo(top() + 1);
-    else if (key.name === "pageup") scrollTo(top() - VIEW_ROWS);
-    else if (key.name === "pagedown") scrollTo(top() + VIEW_ROWS);
+    else if (key.name === "pageup") scrollTo(top() - viewRows());
+    else if (key.name === "pagedown") scrollTo(top() + viewRows());
     else if (key.name === "home") scrollTo(0);
     else if (key.name === "end") scrollTo(maxTop());
     else if (key.name === "return" || key.name === "kpenter" || key.name === "escape" || (key.ctrl && key.name === "c")) {
@@ -75,12 +76,12 @@ export function AwsPanel(props: AwsPanelProps) {
   const body = (): string[] => {
     if (props.shown.pending) return [PENDING_TEXT];
     if (rows().length === 0) return [EMPTY_TEXT];
-    return rows().slice(top(), top() + VIEW_ROWS);
+    return rows().slice(top(), top() + viewRows());
   };
   const hint = () => {
     if (props.shown.pending) return "Escape discards the read.";
     const first = rows().length === 0 ? 0 : top() + 1;
-    const last = Math.min(top() + VIEW_ROWS, rows().length);
+    const last = Math.min(top() + viewRows(), rows().length);
     return `rows ${first}-${last} of ${rows().length}. Up and Down scroll. Escape closes.`;
   };
 

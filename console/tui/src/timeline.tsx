@@ -13,6 +13,7 @@ import {
   blockHead,
   blockRows,
   blockTime,
+  DEFAULT_BLOCK_COLUMNS,
   isBlockOpen,
   LINE_CHARS,
   MAX_MESSAGE_BYTES,
@@ -26,6 +27,8 @@ import {
 import { SafeText } from "./safe";
 import { ACCENT, DIM, ERROR, OK, TEXT } from "./colors";
 
+// The columns a Barred block takes at its left edge: the border and the padding (finding F-7).
+const BARRED_COLUMNS = 2;
 // Source: MAX_ANSWER_CHARS = 4 * MAX_OUTPUT_TOKENS (1024) in console/cerberus_investigator/loop.py.
 const MAX_ANSWER_CHARS = 4 * 1024;
 // A text of n characters has at most n + 1 lines, so this line limit never cuts a full answer.
@@ -38,6 +41,8 @@ export interface TimelineProps {
   blocks: BlockUi;
   /** The key of the focused block, or undefined when the session has no block. */
   focusKey?: string;
+  /** The columns of the pane: the screen less the sidebar and the side panel when each one shows. Default: DEFAULT_BLOCK_COLUMNS. */
+  paneColumns?: number;
 }
 
 function Barred(props: { children: JSX.Element }) {
@@ -70,7 +75,7 @@ function lineColour(role: BlockLine["role"]): string {
 }
 
 /** One tool block: the head line always; the body lines only when the block is open. */
-function ToolBlock(props: { row: () => BlockRow | undefined; blocks: () => BlockUi; focusKey: () => string | undefined }) {
+function ToolBlock(props: { row: () => BlockRow | undefined; blocks: () => BlockUi; focusKey: () => string | undefined; columns: () => number }) {
   const open = () => {
     const row = props.row();
     return row !== undefined && isBlockOpen(props.blocks(), row);
@@ -94,7 +99,7 @@ function ToolBlock(props: { row: () => BlockRow | undefined; blocks: () => Block
   // The body is built only while the block is open, so a folded block costs one line.
   const body = createMemo<BlockLine[]>(() => {
     const row = props.row();
-    return open() && row !== undefined ? blockBody(row) : [];
+    return open() && row !== undefined ? blockBody(row, props.columns()) : [];
   });
   return (
     <Barred>
@@ -149,6 +154,8 @@ function sameBlock(a: BlockRow | undefined, b: BlockRow | undefined): boolean {
 export function Timeline(props: TimelineProps) {
   // The blocks follow the entries. A result that has a call before it is inside the call's block, so it has no block.
   const byKey = createMemo(() => new Map(blockRows(props.entries).map((row) => [row.key, row])));
+  // A table row fills the pane less the Barred edge (finding F-7). Without a pane width, the default columns are used.
+  const columns = () => (props.paneColumns === undefined ? DEFAULT_BLOCK_COLUMNS : Math.max(1, props.paneColumns - BARRED_COLUMNS));
   return (
     <scrollbox ref={props.scrollRef} stickyScroll={true} stickyStart="bottom" flexGrow={1}>
       <For each={props.entries}>
@@ -161,7 +168,7 @@ export function Timeline(props: TimelineProps) {
             <Show when={visible()}>
               <box flexDirection="column" marginBottom={1}>
                 <Show when={isTool} fallback={<Block entry={entry} />}>
-                  <ToolBlock row={row} blocks={() => props.blocks} focusKey={() => props.focusKey} />
+                  <ToolBlock row={row} blocks={() => props.blocks} focusKey={() => props.focusKey} columns={columns} />
                 </Show>
               </box>
             </Show>

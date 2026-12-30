@@ -17,7 +17,7 @@ import {
   moveFocus,
   NO_BLOCK_TEXT,
   pruneBlockUi,
-  TABLE_LINE_CHARS,
+  DEFAULT_BLOCK_COLUMNS,
   toggleAll,
   toggleFocused,
   type BlockRow,
@@ -323,14 +323,30 @@ test("the open choice of a block that is gone is dropped when the blocks change,
   expect(pruneBlockUi(pruned, []).open.size).toBe(0);
 });
 
-// Finding F-7: a wide table row is cut to the pane (TABLE_LINE_CHARS), with an ASCII "..." when cut.
-test("finding F-7: a wide table row is cut to TABLE_LINE_CHARS with an ASCII marker, and a narrow row is not cut", () => {
+// Finding F-7: a wide table row is cut to the pane (the columns argument), with an ASCII "..." when cut.
+test("finding F-7: a wide table row is cut to the columns argument (default DEFAULT_BLOCK_COLUMNS) with an ASCII marker, and a narrow row is not cut", () => {
   const wideRow = Array.from({ length: 12 }, (_, col) => `column${col}${"x".repeat(20)}`).join(" | ");
   const lines = bodyText(oneBlock(`${wideRow}\n${wideRow}`));
   for (const line of lines.slice(2)) {
-    expect(line.length).toBe(TABLE_LINE_CHARS);
+    expect(line.length).toBe(DEFAULT_BLOCK_COLUMNS);
     expect(line.endsWith("...")).toBe(true);
     expect(line).toMatch(PRINTABLE_OR_NEWLINE);
+  }
+  expect(bodyText(oneBlock("a | bb\nccc | d"))[2]).toBe("    a   | bb");
+});
+
+// Finding F-7 (A1): the columns argument sets the cut of a table row; a row narrower than it is not cut, and blockText follows it.
+test("finding F-7: blockBody and blockText cut a table row to the columns they are given", () => {
+  const wideRow = Array.from({ length: 12 }, (_, col) => `column${col}${"x".repeat(20)}`).join(" | ");
+  const row = oneBlock(`${wideRow}\n${wideRow}`);
+  for (const columns of [46, 68, 200]) {
+    for (const line of blockBody(row, columns).slice(2).map((body) => body.text)) {
+      expect(line.length).toBe(columns);
+      expect(line.endsWith("...")).toBe(true);
+    }
+    const shown = blockText(row, columns).split("\n").filter((line) => line.includes(" | "));
+    expect(shown.length).toBe(2);
+    for (const line of shown) expect(line.length).toBe(columns);
   }
   expect(bodyText(oneBlock("a | bb\nccc | d"))[2]).toBe("    a   | bb");
 });

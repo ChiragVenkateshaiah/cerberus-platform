@@ -83,7 +83,7 @@ Gaps from the slice PRs (#532 to #540):
 3. The leader keys `[` and `]` are refused when a terminal reports Shift for them (F-6, below). On most terminals they work.
 4. The dark muted colour is fixed: 5.12 to 1 on the background (was 3.98 to 1).
 5. The session list in the sidebar loads once at start and again 250 ms after a turn ends. A session made by another program shows only after the next turn ends.
-6. The copy panel (Ctrl+L then c) is read only. The terminal has no clipboard. You copy by hand.
+6. The copy panel (Ctrl+L then c) is read only. The terminal has no clipboard. You copy by hand. Each body line of a block starts with a four-space indent (F-1). The text you copy keeps that indent.
 7. Nothing is saved to disk: the fold state, the focus, the sidebar state and the tabs are in memory only. The only file the client writes is an export you ask for.
 8. The bundle total is 99.02 of 100 KB. This is a web matter for Review 2. It does not touch the terminal.
 
@@ -113,7 +113,7 @@ F-1 to F-7 are fixed. Each `test.failing` marker is now a normal test, and each 
 | F-4 | `jumpSession` in `console/tui/src/app.tsx` says the session is gone only for `not_found`; another failure shows its own text. | `whole-client-failure.test.tsx`: network (flipped), `not_found` (new). `sidebar.test.tsx` fake now throws `not_found`. |
 | F-5 | `panelRows` in `console/tui/src/ui/list.tsx`: 10 rows at 20 or more rows, then the screen less 10 rows. Eight panels and `List` use it; the default dialog body uses it (`ui/dialog.tsx`). | `whole-client-size.test.tsx`: copy panel and delete dialog floors 20 to 10 |
 | F-6 | `leaderAction` in `console/client-core/src/keymap.ts` lets Shift pass for `[` and `]` only. | `whole-client-leader.test.tsx` (flipped, 2); `keymap.test.ts` updated |
-| F-7 | `TABLE_LINE_CHARS` (76) in `blocks.ts` clips each table row, with `...`. | `blocks.test.ts` (new); `whole-client-size.test.tsx` at 80 and 140 columns (new) |
+| F-7 | `blockBody` and `blockText` in `blocks.ts` cut each table row to the `columns` they get (default `DEFAULT_BLOCK_COLUMNS`, 44), with `...`. The timeline passes the pane width: the screen less the sidebar (28) and the side panel (44) when each shows, less the 2-column block edge. The copy panel passes the screen width. | `blocks.test.ts` (new: F-7 and the columns argument); `whole-client-size.test.tsx` (new: 80 to 200 columns, and leader b at 120) |
 
 Checks run on the fix buffer: `make console-bun-check` three times, `make threat-model-check`, `make console-api-doc-check`, `uvx ruff@0.17.7 check` and `format --check`, and `tools/traceability/generate.py --check`. The results are in the report of the fix buffer.
 
