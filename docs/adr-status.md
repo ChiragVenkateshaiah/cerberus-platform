@@ -600,7 +600,7 @@ Accepted by the owner ("I accept", 2026-12-27). Nothing is built yet: no Rust co
 |---|---|---|
 | Owner words of 2026-12-27: Rust for Cerberus Console, or Rattle; answer "Start 1" | the plan, section 1; quoted in ADR 0049 Context | done 2026-12-27 |
 | Owner answers 1 to 4 (amend 0042 D2; strict local verify; zero crates; stage 1 at 1,000,000 cases) | the plan, section 10; ADR 0049 "Owner answers" | done 2026-12-27 |
-| Opus plan | [the plan](../plans/2026-12-27-rust-core-differential-oracle.md) | done 2026-12-27 |
+| Opus plan | [the plan](plans/2026-12-27-rust-core-differential-oracle.md) | done 2026-12-27 |
 | 0042 D2 amendment line | `docs/adr/0042-console-desktop-and-rust.md`, Status | done 2026-12-27 (this PR) |
 | Rattle facts (research preview, sources) | ADR 0049 Context, F14 | not checked; the source URLs were not checked (U) |
 | Rust stable version and rustup on `ubuntu-latest` | a CI run in 20.11b | done 2026-12-27: rustup is preinstalled and the pinned toolchain 1.101.0 installs (the `rust-oracle` job passed, #517) |
