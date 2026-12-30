@@ -30,6 +30,7 @@ tracks what is open and why each newly Accepted ADR was accepted.
 | 0048 | Accepted (2026-12-26): console eval-window caps. The eval route (`eval_inv --live`) gets its own committed caps (day $2.00, December month $2.00; day amended 2026-12-26 from $0.60 for a one-day eval); console use keeps day $0.30 and month $1.00; one ledger, so the sums count both routes; the session and turn caps and every gate are unchanged. Amends 0039 D6 and D7 for the eval route only. Owner: "Raise caps for one eval window" (2026-12-26). Built in PR #497; no live call yet |
 | 0049 | Accepted (2026-12-27), design stage: Rust differential oracle for the money core; std only, zero crates, never shipped; stage 1 is masking and the ledger money and row rules. Amends 0042 D2 by name; amends nothing else. Owner answers of 2026-12-27 recorded in the ADR. Nothing is built |
 | 0050 | Accepted (2026-12-30), design stage: the console product shell, workspace first, one design language for the terminal and the web; amends 0040 (its bundle-budget note of 2026-12-23, D2 and D3) and adds to 0041 within D5 (its rule is kept); nothing built. Amendment 1 of 2026-12-30: three phases and three owner reviews |
+| 0024 amendment 1 | Proposed (2026-12-30), design stage: rule 4 also masks a bare run of 12 digits (finding F-9 from ADR 0050's Phase A); inside ADR 0024, no new number. Owner's dialog answer recorded; the owner has not said "I accept". Nothing is built |
 
 0030 accepted 2026-11-28 after Run A (s1127100843-a) passed, by owner answer
 of 2026-11-25. 0033 accepted 2026-12-02 in the Phase 17 close-out PR, after the
@@ -624,3 +625,17 @@ Accepted by the owner ("I accept ADR 0050", 2026-12-30). Nothing is built yet: n
 | Owner says "I accept" | owner word | done 2026-12-30 ("I accept ADR 0050") |
 | Slices T1 to T5 with Review 1; W0 to W2 with Review 2; W3 to W8, and Review 3 | evidence per slice in ADR 0050, "Acceptance evidence" | pending |
 | Owner words of 2026-12-30: three phases and three owner reviews (Amendment 1) | the plan, section 7 "Phases and reviews (Amendment 1)"; ADR 0050 D7 "Amendment 1" | done 2026-12-30 |
+
+## Proposed record: 0024 amendment 1 (Proposed 2026-12-30)
+
+Not Accepted. The owner decides acceptance ("I accept" for this text). Nothing is built. The amendment is inside ADR 0024 (no new ADR number), so ADR 0024's Status carries the one line and no "Amended by" line. The plan stub is [the plan](plans/2026-12-30-mask-bare-account-numbers.md). Finding F-9 comes from the Phase A test phase of ADR 0050.
+
+| Claim | Evidence | State |
+|---|---|---|
+| Owner dialog answer of 2026-12-30: "Mask bare 12-digit numbers only (recommended)" | ADR 0024 "Amendment 1 (2026-12-30)", Context | recorded 2026-12-30 |
+| Rule 4 masks a bare run of exactly 12 digits (no digit on either side); ARN rule unchanged | ADR 0024 "Amendment 1 (2026-12-30)", Decision | proposed |
+| The Rust oracle and its corpus do not change (the `account` rule already matches) | `rust/cerberus-core/src/mask.rs`; the amendment, "Where it applies" | recorded (no code change) |
+| Sonnet security review of the amendment text | review record | pending |
+| Owner says "I accept" for the amendment text | owner word | pending |
+| Slices S1 to S3 (Python, client-core, TUI and web tests) | per-slice evidence | pending |
+| Threat model rows 47 and the sanitiser rows updated | `docs/security/console-threat-model.md` | pending |
