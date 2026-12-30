@@ -655,8 +655,9 @@ class Investigator:
         """The refs of one message, each with its line frozen now (21.20f). Call without the lock.
 
         Any ref that does not resolve refuses the whole message. Only the other sessions' files are
-        read, each distinct id once per call; nothing is written. `store.records` takes no lock, so
-        the event loop does not wait on a file read. Call this before the lock and the turn slot.
+        read, each distinct id once per call; nothing is written. `store.records` takes only the
+        file lock, so the event loop waits at most for one append or one read of a file. Call this
+        before the lock and the turn slot.
         """
         found = refs.find(message)
         if len(found) > refs.MAX_REFS:

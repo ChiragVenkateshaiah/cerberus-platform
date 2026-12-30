@@ -19,6 +19,7 @@ def test_a_read_during_appends_never_sees_a_damaged_session(tmp_path):
     done = threading.Event()
     bad = []
     reads = []
+    writes = []
 
     def writer():
         deadline = time.monotonic() + 2
@@ -27,6 +28,7 @@ def test_a_read_during_appends_never_sees_a_damaged_session(tmp_path):
                 if time.monotonic() > deadline:
                     break
                 st.append(sid, {"t": "tool_result", "id": str(n), "text": RECORD_TEXT})
+                writes.append(1)
         finally:
             done.set()
 
@@ -46,6 +48,7 @@ def test_a_read_during_appends_never_sees_a_damaged_session(tmp_path):
         t.join(30)
     assert not any(t.is_alive() for t in threads), "a thread did not finish"
     assert reads, "the readers never ran"
+    assert len(writes) >= 100, "the writer was starved: the test did not overlap reads and writes"
     assert bad == [], f"{len(bad)} of {len(reads)} reads saw a damaged healthy session"
 
 
