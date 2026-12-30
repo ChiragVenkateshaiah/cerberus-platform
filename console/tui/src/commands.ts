@@ -250,6 +250,19 @@ export function createCommands(deps: CommandDeps) {
     }
   }
 
+  /**
+   * The background reload of the sidebar list (ADR 0050 D2). It reads only. A failed call keeps the list shown and
+   * shows nothing, so a reload never shows an error line the user did not ask for.
+   */
+  async function reloadSessions(): Promise<void> {
+    try {
+      const list = await api.listSessions();
+      store().dispatch({ type: "sessions/loaded", sessions: list.sessions });
+    } catch {
+      // The old list stays on screen.
+    }
+  }
+
   /** The run of one session (card 21.20n). Returns the view, or null with the failure shown in the footer. */
   async function loadRun(sessionId: string): Promise<RunView | null> {
     try {
@@ -538,6 +551,7 @@ export function createCommands(deps: CommandDeps) {
     notice,
     note,
     loadSessions,
+    reloadSessions,
     loadRun,
     loadFindings,
     loadPolicy,

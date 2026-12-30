@@ -2,7 +2,7 @@
 // token numbers are estimates from the server (ADR 0039 D4).
 import { useTerminalDimensions } from "@opentui/solid";
 import { Show } from "solid-js";
-import { callMeterText, costMeterText, FOOTER_VERSION, tokenMeterText, type ConsoleState } from "console-client-core";
+import { callMeterText, clean, costMeterText, FOOTER_VERSION, tokenMeterText, type ConsoleState } from "console-client-core";
 import { SafeText } from "./safe";
 import { modelOf } from "./model-of";
 import { ACCENT, DIM, ERROR, TEXT } from "./colors";
@@ -61,7 +61,9 @@ export function Footer(props: { state: ConsoleState }) {
       `eval_status: ${evalStatusOf(s)}`,
       CONNECTION_TEXT,
     ];
-    return items.join(" | ").slice(0, Math.max(0, dimensions().width));
+    // Clean first, so a control byte or a newline in a label cannot add a row or a cut before the width is applied.
+    // A newline becomes a space, so the line stays one row (SafeText cuts a second row with "...").
+    return clean(items.join(" | ")).replace(/\n/g, " ").slice(0, Math.max(0, dimensions().width));
   };
   const lastError = () => props.state.errors.at(-1)?.text ?? "";
   // A note (code "note") is not an error, so it shows its text with no "error:" label.

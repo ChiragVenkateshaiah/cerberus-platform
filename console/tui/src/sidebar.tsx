@@ -2,7 +2,7 @@
 // the open tabs, and the recorded-data rows. It is read only. The leader keys act on it (leader b hides it, leader 1
 // to 9 jump to a session). Every title goes through SafeText, and each row is clipped to the pane width.
 import { For, Show } from "solid-js";
-import { chordText, DEFAULT_KEYMAP, GLYPHS, sessionTitle, type SessionSummary, type TabHandle } from "console-client-core";
+import { chordText, clean, DEFAULT_KEYMAP, GLYPHS, sessionTitle, type SessionSummary, type TabHandle } from "console-client-core";
 import { SafeText } from "./safe";
 import { ACCENT, DIM, TEXT } from "./colors";
 import { fitRow } from "./ui/list";
@@ -37,9 +37,14 @@ export interface SidebarProps {
   active: number;
 }
 
-/** One session row: "> 1 Why was the run slow", clipped to the pane. The title is cleaned by SafeText. */
+/** One cleaned line: a newline becomes a space, so a row is one row (ADR 0050 D2). */
+export function oneLine(text: string): string {
+  return clean(text).replace(/\n/g, " ");
+}
+
+/** One session row: "> 1 Why was the run slow", clipped to the pane. The title is cleaned to one line first. */
 export function sessionCell(session: SessionSummary, index: number, current: string | null): string {
-  return fitRow(`${session.session_id === current ? MARK : NO_MARK}${index + 1} ${sessionTitle(session)}`, SIDEBAR_TEXT_COLUMNS);
+  return fitRow(oneLine(`${session.session_id === current ? MARK : NO_MARK}${index + 1} ${sessionTitle(session)}`), SIDEBAR_TEXT_COLUMNS);
 }
 
 export function Sidebar(props: SidebarProps) {
@@ -47,7 +52,7 @@ export function Sidebar(props: SidebarProps) {
   const tabRows = () =>
     props.tabs.map((tab, index) => ({
       index,
-      text: fitRow(`${index === props.active ? MARK : NO_MARK}${tabRow(tab, index, props.active)}`, SIDEBAR_TEXT_COLUMNS),
+      text: fitRow(oneLine(`${index === props.active ? MARK : NO_MARK}${tabRow(tab, index, props.active)}`), SIDEBAR_TEXT_COLUMNS),
     }));
   return (
     <box flexDirection="column" width={SIDEBAR_COLUMNS} flexShrink={0} border={["right"]} borderColor={ACCENT} paddingLeft={1}>

@@ -101,7 +101,9 @@ export type Action =
   | { type: "api/error"; code: string; text: string }
   | { type: "sessions/loaded"; sessions: SessionSummary[] }
   | { type: "history/loaded"; page: HistoryPage }
-  | { type: "session/deleted"; id: string };
+  | { type: "session/deleted"; id: string }
+  // Drops the error and note rows of the store. A successful sidebar jump uses it, so no old row stays (ADR 0050 D5).
+  | { type: "errors/cleared" };
 
 /** Bounds for a server that sends without end. The oldest entry is dropped first. */
 export const MAX_TIMELINE = 1000;
@@ -361,5 +363,7 @@ export function reduce(state: ConsoleState, action: Action, clock: () => number 
         context: current ? initialState().context : state.context,
       };
     }
+    case "errors/cleared":
+      return { ...state, errors: [] };
   }
 }

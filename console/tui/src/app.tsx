@@ -67,6 +67,10 @@ const HELP_LINES = HELP_BODY.split("\n").length;
 const JUMP_KEY = /^[1-8]$/;
 export const TAB_USAGE_TEXT = "Use /tab new, /tab close or /tab <n>.";
 export const NO_SUCH_TAB_TEXT = "No tab has that number.";
+/** The notice of a sidebar jump to a session the server no longer has. Its new tab is closed (ADR 0050 D5). */
+export const SESSION_GONE_TEXT = "That session is gone. Its tab is closed.";
+/** The wait before the sidebar list reloads, in milliseconds. A burst of turn ends makes one call (ADR 0050 D2). */
+export const RELOAD_DELAY_MS = 250;
 export const CLOSE_TAB_BODY = "The turn in this tab is running. Closing the tab cancels it.";
 
 /** The menus and dialogs. Only one is open at a time. */
@@ -126,6 +130,30 @@ export function App(props: AppProps) {
   const commands = createCommands({ api: props.api, store: () => props.store, session: () => props.session, readDraft: props.readDraft });
   if (props.resumeLast) void commands.resumeLast();
   if (props.sidebarList) void commands.loadSessions();
+  // The sidebar list reloads after a turn ends in any tab and after a jump to a new session (ADR 0050 D2). One timer
+  // holds the reload, so a burst of requests makes one call. Only the start-up path (sidebarList) reloads.
+  let reloadTimer: ReturnType<typeof setTimeout> | null = null;
+  function scheduleReload(): void {
+    if (!props.sidebarList) return;
+    if (reloadTimer !== null) clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(() => {
+      reloadTimer = null;
+      void commands.reloadSessions();
+    }, RELOAD_DELAY_MS);
+  }
+  onCleanup(() => {
+    if (reloadTimer !== null) clearTimeout(reloadTimer);
+  });
+  // A tab whose turn goes from running to done or failed is a turn end. The map keeps the last status of each tab.
+  const lastStatus = new Map<number, string>();
+  createEffect(() => {
+    for (const tab of tabs.tabs()) {
+      const status = tab.store.state.session.status;
+      const before = lastStatus.get(tab.id);
+      lastStatus.set(tab.id, status);
+      if (before === "running" && (status === "done" || status === "failed")) scheduleReload();
+    }
+  });
   const closePanel = () => setPanel(null);
   const [aws, setAws] = createSignal<AwsShown | null>(null);
   // The id of the newest AWS read. The reply of an older or discarded read is dropped.
@@ -381,7 +409,22 @@ export function App(props: AppProps) {
       commands.notice(opened.notice);
       return;
     }
-    if (opened.created) void commands.openSession(summary);
+    const tab = opened.tab;
+    if (!opened.created) {
+      // The tab was open already: it shows with no stale row.
+      tab.store.dispatch({ type: "errors/cleared" });
+      return;
+    }
+    void commands.openSession(summary).then((shown) => {
+      if (shown) {
+        tab.store.dispatch({ type: "errors/cleared" });
+      } else {
+        // The server no longer has the session. Its new tab closes, and the notice shows in the tab that is shown now.
+        tabs.close(tab.id);
+        commands.notice(SESSION_GONE_TEXT);
+      }
+      scheduleReload();
+    });
   }
 
   /** The /tab command: new, close or a tab number. */
