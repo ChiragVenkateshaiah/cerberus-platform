@@ -245,6 +245,8 @@ export function createCommands(deps: CommandDeps) {
     try {
       const list = await api.listSessions();
       current.dispatch({ type: "sessions/loaded", sessions: list.sessions });
+      // The list worked, so an old connection problem of this tab is no longer current (ADR 0050 D4).
+      current.dispatch({ type: "errors/cleared" });
     } catch (error) {
       failed(error);
     }
@@ -347,6 +349,8 @@ export function createCommands(deps: CommandDeps) {
       return false;
     }
     current.dispatch({ type: "session/opened", id: summary.session_id, model: summary.model, turn: summary.turns });
+    // The open worked, so an old connection problem of this tab is no longer current (ADR 0050 D4).
+    current.dispatch({ type: "errors/cleared" });
     try {
       const page = await api.getHistory(summary.session_id, { limit: PAGE_LIMIT });
       // A page of a session that is no longer open is dropped.

@@ -12,6 +12,8 @@ import {
   DEFAULT_LEADER,
   KEY_ACTION_TEXT,
   KEY_ACTIONS,
+  LEADER_DIGIT_KEYS,
+  LEADER_DIGIT_TEXT,
   LEADER_KEYS,
   LEADER_ONLY_TEXT,
   type Api,
@@ -70,11 +72,18 @@ test("every key action of the keymap has a line in the overlay (a new key withou
   for (const action of KEY_ACTIONS) {
     expect(lines).toContain(`${chordText(DEFAULT_KEYMAP[action])}  ${KEY_ACTION_TEXT[action]}`);
   }
+  // The leader lines use the same text as the hint: the chord actions, then the leader-only actions.
+  const leaderText: Record<string, string> = { ...KEY_ACTION_TEXT, ...LEADER_ONLY_TEXT };
   for (const action of Object.keys(LEADER_KEYS)) {
     const key = LEADER_KEYS[action as keyof typeof LEADER_KEYS];
-    expect(lines.some((line) => line.startsWith(`${key}  `))).toBe(true);
+    expect(lines).toContain(`${key}  ${leaderText[action]}`);
   }
-  expect(lines.some((line) => line.startsWith("1-9  "))).toBe(true);
+  expect(lines).toContain(`${LEADER_DIGIT_KEYS}  ${LEADER_DIGIT_TEXT}`);
+});
+
+test("no two actions share a leader key, and the digit keys do not clash with them", () => {
+  const keys = [...Object.values(LEADER_KEYS), LEADER_DIGIT_KEYS];
+  expect(new Set(keys).size).toBe(keys.length);
 });
 
 test("the overlay lists the leader-only keys, the digits, and every command", () => {

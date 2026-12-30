@@ -3,7 +3,7 @@
 // one next key. A fake session records the sends, and the store is the one the test holds.
 import { expect, test } from "bun:test";
 import { testRender } from "@opentui/solid";
-import { createConsoleStore, DEFAULT_KEYMAP, DEFAULT_LEADER, FOOTER_VERSION, KEY_ACTION_TEXT, type Api, type SessionSummary } from "console-client-core";
+import { createConsoleStore, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, FOOTER_VERSION, KEY_ACTION_TEXT, type Api, type SessionSummary } from "console-client-core";
 import { App } from "./app";
 import { recentHint, RECENT_MIN_ROWS, START_RECENT, START_TEXT, startKeyLines, recentLine } from "./start-screen";
 import type { ConsoleSession } from "./session";
@@ -147,6 +147,28 @@ test("a command notice is not a connection problem, so the start line stays", as
   try {
     store.dispatch({ type: "api/error", code: "command", text: "Unknown command." });
     expect(await frameOf(setup)).toContain(START_TEXT);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a new tab does not show the connection problem of an old tab (each tab has its own store)", async () => {
+  const tabs = createTabSet({ makeTab: () => ({ store: createConsoleStore(), session: session() }) });
+  const first = tabs.tabs()[0];
+  first.store.dispatch({ type: "api/error", code: "network", text: "The server did not answer." });
+  expect(tabs.open()).toBeNull();
+  const next = tabs.active();
+  expect(next.id).not.toBe(first.id);
+  const api = { getHistory: async () => ({ ok: true }), listSessions: async () => ({ ok: true, sessions: [] }) } as unknown as Api;
+  const setup = await testRender(() => <App session={next.session} store={next.store} api={api} onQuit={() => {}} tabs={tabs} />, {
+    width: 100,
+    height: 30,
+    exitOnCtrlC: false,
+  });
+  try {
+    const frame = await frameOf(setup);
+    expect(frame).toContain(START_TEXT);
+    expect(frame).not.toContain("The server did not answer.");
   } finally {
     await setup.dispose();
   }
