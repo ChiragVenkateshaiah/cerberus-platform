@@ -563,9 +563,8 @@ pub fn parse(data: &[u8]) -> Reply {
                     .iter()
                     .all(|(k, v)| match (v, cps_ascii(k).as_deref()) {
                         (Node::Str(s), Some("ledger_header")) => cps_is(s, "cerberus-ai-spend"),
-                        // Python compares the parsed header with ==, so 3.0 equals 3.
+                        // Type strict, like Python _header_ok: 3.0, 3e0 and true are refused.
                         (Node::Int(n), Some("schema")) => n == "3",
-                        (Node::Float(t), Some("schema")) => t.parse::<f64>() == Ok(3.0),
                         _ => false,
                     })
         }
@@ -731,6 +730,15 @@ mod tests {
         assert!(matches!(parse(file.as_bytes()), Ok(Value::Arr(r)) if r.len() == 1));
         assert_eq!(parse(format!("{header}\n{row}").as_bytes()), Err(REFUSED));
         assert_eq!(parse(b""), Err(REFUSED));
+        // F1: a float schema equal to 3 is not the header (ADR 0049 finding F1).
+        for schema in ["3.0", "3e0", "30e-1", "0.3e1", "3.00000000000000000001"] {
+            let float_header =
+                format!("{{\"ledger_header\": \"cerberus-ai-spend\", \"schema\": {schema}}}");
+            assert_eq!(
+                parse(format!("{float_header}\n{row}\n").as_bytes()),
+                Err(REFUSED)
+            );
+        }
     }
 
     #[test]
