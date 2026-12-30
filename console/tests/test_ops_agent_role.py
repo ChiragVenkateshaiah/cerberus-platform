@@ -9,6 +9,10 @@ helpers of test_edge_config.py. What is pinned:
 - the trust policy names only the trusted principal variable, and dev-standing
   passes cerberus-admin for it; the session lasts at most one hour;
 - the module is `enabled = false` in dev-standing (CI creates nothing yet);
+- `additional_profiles` (a second profile, for example Amazon Ergo): empty by default and unset in
+  dev-standing (the Haiku-only plan is unchanged); each extra profile adds two statements with only
+  bedrock:InvokeModel, the second tied to its own profile ARN; the profile id, Region and
+  duplicate rules are checked as text, and each rule has a mutation proof;
 - the github_oidc grant names exactly this role, with no wildcard.
 """
 
@@ -21,6 +25,7 @@ from test_edge_config import (
     attr,
     block,
     blocks,
+    close_of,
     hcl_text,
     module_text,
     one_string,
@@ -164,3 +169,253 @@ def test_ci_may_manage_exactly_this_role_and_no_wildcard_role_name():
     # the role name appears once (the ManageConsoleIamRoles list): no PassRole for it
     assert policy.count(f"role/{ROLE_NAME}") == 1
     assert "iam:UpdateAssumeRolePolicy" not in policy
+
+
+# --- additional_profiles (ADR 0032 amendment 2026-12-07, Amazon Ergo) -----------------------
+
+GOOD_IDS = ["us.anthropic.claude-haiku-4-5-20251001-v1:0", "us.amazon.ergo-1.0", "us.a"]
+BAD_IDS = [
+    "us.*",
+    "us.a/b",
+    "us.a?",
+    "us.a b",
+    "us.",
+    "global.amazon.ergo-1.0",
+    "eu.amazon.ergo-1.0",
+    "*",
+    "us.A",
+    "us.-a",
+    "arn:aws:bedrock:us-east-1::inference-profile/us.a",
+]
+GOOD_REGIONS = ["us-east-1", "us-west-2", "ca-central-1", "us-gov-west-1"]
+BAD_REGIONS = [
+    "*",
+    "us-*-1",
+    "us/east-1",
+    "us-east-1 ",
+    " us-east-1",
+    "",
+    "us-east",
+    "../x",
+    "us-east-1/*",
+]
+
+
+def _unescape(hcl_pattern):
+    return hcl_pattern.replace("\\\\", "\\")
+
+
+def validations(module, name):
+    """The condition text of each validation block of variable `name`."""
+    body = block(module, rf'variable\s+"{name}"')
+    return [attr(v, "condition") for v in blocks(body, "validation")]
+
+
+def patterns_of(condition):
+    return [re.compile(_unescape(p)) for p in re.findall(r'regex\("((?:[^"\\]|\\.)*)"', condition)]
+
+
+def check_variable_rules(module):
+    """Every rule of the profile id, Region and duplicate checks. Raises AssertionError."""
+    top = validations(module, "inference_profile_id")
+    assert len(top) == 1 and '== ""' in top[0], (
+        "inference_profile_id: empty allowed, else the pattern"
+    )
+    extra = validations(module, "additional_profiles")
+    assert len(extra) == 3, "additional_profiles: three validations"
+    routed = validations(module, "routed_regions")
+    assert len(routed) == 1
+    id_pats = patterns_of(top[0]) + patterns_of(extra[0])
+    region_pats = patterns_of(routed[0]) + patterns_of(extra[1])
+    assert len(id_pats) == 2 and len(region_pats) == 2
+    for pat in id_pats:
+        assert all(pat.match(i) for i in GOOD_IDS), pat.pattern
+        assert not any(pat.match(i) for i in BAD_IDS), pat.pattern
+    for pat in region_pats:
+        assert all(pat.match(r) for r in GOOD_REGIONS), pat.pattern
+        assert not any(pat.match(r) for r in BAD_REGIONS), pat.pattern
+    assert "alltrue" in extra[0] and "alltrue" in extra[1]
+    # every profile needs at least one Region and the requesting Region
+    assert "length(p.routed_regions) > 0" in extra[2]
+    assert 'contains(p.routed_regions, "us-east-1")' in extra[2]
+    # no duplicate profile id and none equal to the first: a precondition on the role
+    role_body = resource(module, "aws_iam_role", "ops_agent")
+    assert "distinct(local.all_profile_ids)" in role_body
+    assert "var.inference_profile_id" in block(module, r"locals")
+    assert "p.profile_id" in attr(block(module, r"locals"), "all_profile_ids")
+
+
+def extra_statements(module):
+    value = attr(block(module, r"locals"), "extra_statements")
+    m = re.search(r":\s*\[", value)
+    assert m, "no extra statement list"
+    inner = value[m.end() : close_of(value, m.end() - 1)]
+    return statements(f"policy = jsonencode({{ Statement = [{inner}] }})")
+
+
+def check_extra_statements(module):
+    """Two statements per extra profile: one action, no wildcard, tied to its own profile."""
+    stmts = extra_statements(module)
+    assert len(stmts) == 2
+    first, second = stmts
+    for s in stmts:
+        assert strings(s["Action"]) == ["bedrock:InvokeModel"]
+        assert one_string(s["Effect"]) == "Allow"
+        assert "NotAction" not in s and "NotResource" not in s
+        assert "*" not in s["Resource"] and "*" not in s["Action"]
+    assert strings(first["Sid"]) == ["InvokeProfile${p.n}"]
+    assert first["Resource"] == "p.profile_arn" and "Condition" not in first
+    assert strings(second["Sid"]) == ["InvokeFoundationModelViaProfile${p.n}"]
+    assert second["Resource"] == "p.model_arns"
+    cond = second["Condition"]
+    assert strings(cond) == ["bedrock:InferenceProfileArn"]
+    assert "p.profile_arn" in cond and "local.inference_profile_arn" not in cond
+    assert "StringLike" not in cond and "ForAnyValue" not in cond
+    locals_body = block(module, r"locals")
+    assert "i + 2" in attr(locals_body, "extra_profiles") or "i + 2" in locals_body
+    assert 'trimprefix(p.profile_id, "us.")' in locals_body
+    assert "inference-profile/${p.profile_id}" in locals_body
+    arns = re.findall(r"arn:aws:bedrock:[^\n]*", locals_body)
+    assert arns and not any("*" in a for a in arns)
+
+
+def check_standing_call(call):
+    assert not re.search(r"^\s*additional_profiles\s*=", call, flags=re.M)
+
+
+def _mutated(tmp_path, name, old, new, nth=None):
+    """A temp copy of the module with one text change. nth: only that occurrence (0-based)."""
+    for f in MODULE_DIR.glob("*.tf"):
+        (tmp_path / f.name).write_text(f.read_text(encoding="utf-8"), encoding="utf-8")
+    path = tmp_path / name
+    text = path.read_text(encoding="utf-8")
+    assert old in text, old
+    if nth is None:
+        text = text.replace(old, new)
+    else:
+        parts = text.split(old)
+        text = old.join(parts[: nth + 1]) + new + old.join(parts[nth + 1 :])
+    path.write_text(text, encoding="utf-8")
+    return module_text(tmp_path)
+
+
+ID_RULE = 'can(regex("^us\\\\.[a-z0-9][a-z0-9._:-]*$", p.profile_id))'
+REGION_RE = "^[a-z]{2}(-[a-z]+)+-[0-9]+$"
+
+
+def test_additional_profiles_is_declared_with_an_empty_default(module):
+    body = block(module, r'variable\s+"additional_profiles"')
+    assert attr(body, "default") == "[]"
+    typ = body[body.index("type") :]
+    assert "list(object(" in typ and "profile_id" in typ and "routed_regions" in typ
+
+
+def test_the_variable_rules_hold_and_the_patterns_are_read_from_the_file(module):
+    check_variable_rules(module)
+
+
+def test_the_committed_haiku_values_pass_the_patterns(module):
+    call = block(hcl_text(STANDING), r'module\s+"ops_agent_role"')
+    pid = one_string(attr(call, "inference_profile_id"))
+    pats = patterns_of(validations(module, "inference_profile_id")[0])
+    assert all(p.match(pid) for p in pats)
+    rpats = patterns_of(validations(module, "routed_regions")[0])
+    assert all(p.match(r) for p in rpats for r in strings(attr(call, "routed_regions")))
+
+
+def test_the_policy_joins_the_first_profile_and_the_extra_statements_with_concat(policy):
+    value = attr(policy, "policy")
+    assert re.search(r"Statement\s*=\s*concat\(\s*\[", value)
+    assert re.search(r"\],\s*local\.extra_statements\s*\)", value)
+    sids = [one_string(s["Sid"]) for s in statements(policy)]
+    assert sids == ["InvokeProfile", "InvokeFoundationModelViaProfile"]
+
+
+def test_each_extra_profile_adds_two_statements_with_one_action_tied_to_its_own_profile(module):
+    check_extra_statements(module)
+
+
+def test_dev_standing_leaves_additional_profiles_unset_so_the_haiku_plan_is_unchanged():
+    call = block(hcl_text(STANDING), r'module\s+"ops_agent_role"')
+    check_standing_call(call)
+    raw = STANDING.read_text(encoding="utf-8")
+    assert "additional_profiles: add the Ergo profile (ADR 0032 amendment 2026-12-07)" in raw
+
+
+# one negative test for each rule: remove or weaken it in a temp copy and the check must fail
+
+
+def test_mutation_the_profile_id_rule_of_additional_profiles_is_needed(tmp_path):
+    mod = _mutated(tmp_path, "variables.tf", ID_RULE, "true")
+    with pytest.raises(AssertionError):
+        check_variable_rules(mod)
+
+
+def test_mutation_a_loose_profile_id_pattern_is_caught(tmp_path):
+    mod = _mutated(tmp_path, "variables.tf", "^us\\\\.[a-z0-9][a-z0-9._:-]*$", "^us\\\\..*$", nth=0)
+    with pytest.raises(AssertionError):
+        check_variable_rules(mod)
+
+
+@pytest.mark.parametrize("nth", [0, 1])
+def test_mutation_a_loose_region_pattern_is_caught(tmp_path, nth):
+    mod = _mutated(tmp_path, "variables.tf", REGION_RE, "^.*$", nth=nth)
+    with pytest.raises(AssertionError):
+        check_variable_rules(mod)
+
+
+def test_mutation_the_requesting_region_rule_is_needed(tmp_path):
+    mod = _mutated(tmp_path, "variables.tf", ' && contains(p.routed_regions, "us-east-1")', "")
+    with pytest.raises(AssertionError):
+        check_variable_rules(mod)
+
+
+def test_mutation_the_duplicate_profile_precondition_is_needed(tmp_path):
+    mod = _mutated(tmp_path, "main.tf", "distinct(local.all_profile_ids)", "local.all_profile_ids")
+    with pytest.raises(AssertionError):
+        check_variable_rules(mod)
+
+
+def test_mutation_the_empty_or_pattern_rule_of_the_first_profile_is_needed(tmp_path):
+    mod = _mutated(tmp_path, "variables.tf", 'var.inference_profile_id == "" || ', "")
+    with pytest.raises(AssertionError):
+        check_variable_rules(mod)
+
+
+def test_mutation_a_second_action_in_an_extra_statement_is_caught(tmp_path):
+    mod = _mutated(
+        tmp_path,
+        "main.tf",
+        'Action   = ["bedrock:InvokeModel"]\n        Resource = p.profile_arn',
+        'Action   = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"]'
+        "\n        Resource = p.profile_arn",
+    )
+    with pytest.raises(AssertionError):
+        check_extra_statements(mod)
+
+
+def test_mutation_a_condition_on_another_profile_is_caught(tmp_path):
+    mod = _mutated(
+        tmp_path,
+        "main.tf",
+        '{ "bedrock:InferenceProfileArn" = p.profile_arn }',
+        '{ "bedrock:InferenceProfileArn" = local.inference_profile_arn }',
+    )
+    with pytest.raises(AssertionError):
+        check_extra_statements(mod)
+
+
+def test_mutation_a_wildcard_resource_in_an_extra_statement_is_caught(tmp_path):
+    mod = _mutated(tmp_path, "main.tf", "Resource = p.model_arns", 'Resource = ["*"]')
+    with pytest.raises(AssertionError):
+        check_extra_statements(mod)
+
+
+def test_mutation_a_dev_standing_call_that_sets_additional_profiles_is_caught():
+    call = block(hcl_text(STANDING), r'module\s+"ops_agent_role"')
+    with pytest.raises(AssertionError):
+        check_standing_call(
+            call
+            + '\n  additional_profiles = [{ profile_id = "us.x", '
+            + 'routed_regions = ["us-east-1"] }]\n'
+        )
