@@ -855,17 +855,18 @@ hours._
       - 21.20u Owner decision marks (ADR 0045; gated; 18.5 h in 4 slices S1 server, S2 client-core, S3 terminal, S4 web; the scope switch is part of S1) (ACCEPTED; done: S1 #447, S2 #448, S3 #449, S4 #450, all merged by 2026-12-23)
       - 21.20v Findings and reviews list, read only: server route, terminal and web screens (done, #440, #441, #443)
 - [ ] 21.21 Versioning and releases (VERSION, names table, CHANGELOG, display, release procedure; 3 slices: S1 core, S2 display, S3 docs and CHANGELOG backfill) (S1 done, #458; S2 done: OpenAPI release key, footer and --version in the terminal and run client, README status line; web footer #461 and the README status line are done. S3: the 0.1.0 changelog draft is merged (#459); release PR #464 is a draft and waits for the owner to accept Milestone 1 and set the date and tag)
-- [ ] 21.22 Console product shell: workspace first, one design language for the terminal and the web (ADR 0050, Accepted 2026-12-30; about 39.5 h (U) of slices, up to 3 lanes, three owner reviews (ADR 0050 Amendment 1 of 2026-12-30); the first slices change nothing visible)
+- [ ] 21.22 Console product shell: workspace first, one design language for the terminal and the web (ADR 0050, Accepted 2026-12-30; about 39.5 h (U) of slices, up to 3 lanes, three owner reviews (ADR 0050 Amendment 1 of 2026-12-30); Phase A (terminal) built and tested, Review 1 pending the owner)
       - 21.22a ADR 0050 and its plan (2 h): done 2026-12-30 (#531)
       - Phase A, terminal: build, test, Review 1, fix buffer
       - 21.22b T1 design tokens in client-core, terminal colours read them, token-contrast test (2 h): done (#532)
-      - 21.22c T2 terminal layout: sidebar, status line (3 h): in merge (#535)
+      - 21.22c T2 terminal layout: sidebar, status line (3 h): done (#535)
       - 21.22d T3 terminal tool blocks: glyphs, durations, fold keys (3 h): done (#534)
-      - 21.22e T4 start screen and help overlay (2.5 h)
-      - 21.22f T5 theme roles polish, with a lighter dark-muted colour that passes AA 4.5:1 (1.5 h)
-      - Test phase A: hostile and failure cases; real tmux captures at 80, 120 and 140 columns; full cloud `make verify` (2 h)
-      - Review 1 (owner): `make tui`; checklist items 1, 3, 4, 5, 6, 8, 9
-      - Fix buffer A (3 h)
+      - 21.22e T4 start screen and help overlay (2.5 h): done (#540)
+      - 21.22f T5 theme roles polish, with a lighter dark-muted colour that passes AA 4.5:1 (1.5 h): done (#539)
+      - Test phase A: hostile and failure cases; real tmux captures at 80, 120 and 140 columns; full cloud `make verify` (2 h): done (#541, #544); the cloud `make verify` is not run yet
+      - Review 1 (owner): `make tui`; checklist items 1, 3, 4, 5, 6, 8, 9: pending the owner
+      - Fix buffer A (3 h): not used yet
+      - Side fixes: torn-read server fix (#537), build and test rules (#538), dev-session commands (#543)
       - Phase B, web workspace: build, test, Review 2, fix buffer
       - 21.22g W0 showcase screens as lazy chunks, entry and total bundle budgets (3 h): done (#533)
       - 21.22h W1 routes: `#/` workspace, old hash routes kept as aliases (2 h)

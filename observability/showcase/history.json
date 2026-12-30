@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-30T16:14:23Z",
+  "generated_at": "2026-12-30T19:02:47Z",
   "phases": [
     {
       "number": 0,
@@ -3904,6 +3904,48 @@
             "title": "21.22c T2: terminal sidebar (sessions, tabs, recorded data) and status line",
             "date": "2026-12-30",
             "merge": "1998a92"
+          },
+          {
+            "number": 537,
+            "title": "Fix a torn-read 404 in the investigator store (lock append and read); retry_storm flake root cause",
+            "date": "2026-12-30",
+            "merge": "d57dfd4"
+          },
+          {
+            "number": 538,
+            "title": "docs: the build and test rules guide",
+            "date": "2026-12-30",
+            "merge": "afb1a71"
+          },
+          {
+            "number": 539,
+            "title": "21.22f T5: terminal theme polish (dark muted passes AA, warn role, contrast table test)",
+            "date": "2026-12-30",
+            "merge": "5d50516"
+          },
+          {
+            "number": 540,
+            "title": "21.22e T4: terminal start screen and help overlay",
+            "date": "2026-12-30",
+            "merge": "2a1a5c9"
+          },
+          {
+            "number": 541,
+            "title": "Phase A test phase: 41 whole-client tests, 120 captures, Review 1 pack, 9 findings",
+            "date": "2026-12-30",
+            "merge": "857d1d7"
+          },
+          {
+            "number": 543,
+            "title": "Dev-session commands: /dev-session, /build-slice, /test-phase, /review-pack, /ship",
+            "date": "2026-12-30",
+            "merge": "874a94b"
+          },
+          {
+            "number": 544,
+            "title": "Phase A: Review 1 captures regenerated (120 + 6 ANSI) and the pack finalised",
+            "date": "2026-12-30",
+            "merge": "a71d95a"
           }
         ],
         "runs": []
@@ -5437,6 +5479,48 @@
       "title": "21.22c T2: terminal sidebar (sessions, tabs, recorded data) and status line",
       "date": "2026-12-30",
       "merge": "1998a92"
+    },
+    {
+      "number": 537,
+      "title": "Fix a torn-read 404 in the investigator store (lock append and read); retry_storm flake root cause",
+      "date": "2026-12-30",
+      "merge": "d57dfd4"
+    },
+    {
+      "number": 538,
+      "title": "docs: the build and test rules guide",
+      "date": "2026-12-30",
+      "merge": "afb1a71"
+    },
+    {
+      "number": 539,
+      "title": "21.22f T5: terminal theme polish (dark muted passes AA, warn role, contrast table test)",
+      "date": "2026-12-30",
+      "merge": "5d50516"
+    },
+    {
+      "number": 540,
+      "title": "21.22e T4: terminal start screen and help overlay",
+      "date": "2026-12-30",
+      "merge": "2a1a5c9"
+    },
+    {
+      "number": 541,
+      "title": "Phase A test phase: 41 whole-client tests, 120 captures, Review 1 pack, 9 findings",
+      "date": "2026-12-30",
+      "merge": "857d1d7"
+    },
+    {
+      "number": 543,
+      "title": "Dev-session commands: /dev-session, /build-slice, /test-phase, /review-pack, /ship",
+      "date": "2026-12-30",
+      "merge": "874a94b"
+    },
+    {
+      "number": 544,
+      "title": "Phase A: Review 1 captures regenerated (120 + 6 ANSI) and the pack finalised",
+      "date": "2026-12-30",
+      "merge": "a71d95a"
     }
   ]
 }
