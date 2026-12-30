@@ -13,6 +13,11 @@ The Rust Unicode tables are generated from this Python by tools/ops/gen_unicode_
 masking tests need the same Unicode version (CI runs Python 3.12). Set CERBERUS_RUST_MASK_SECONDS
 to change the budget of the masking fuzz (default 30).
 
+Stage 2 (ADR 0049 amendment 1) adds the ops sha256, seal_check, caps_check and heal. The Python
+side calls the real ledger functions (_check_seal, _check_caps, _heal_torn_tail) on files in a
+temp directory; the Rust side gets bytes. Corpora: corpus/seal.jsonl and corpus/caps.jsonl. Set
+CERBERUS_RUST_STAGE2_SECONDS to change the budget of the stage 2 fuzz (default 30).
+
 conftest.py skips this file unless CERBERUS_RUST_ORACLE=1. Without cargo the file skips with the
 reason. With CERBERUS_REQUIRE_RUST=1 a missing cargo fails the run. The rust-oracle CI job and
 the verify.sh rust step set both variables.
@@ -41,6 +46,7 @@ import time
 import unicodedata
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, NamedTuple
 
 import pytest
@@ -1993,6 +1999,526 @@ def test_money_fuzz_within_the_budget(
     assert cases > 0
 
 
+# ---- stage 2: the seal, the caps check and the torn-tail heal (ADR 0049 amendment 1) ----------
+#
+# Four ops: sha256, seal_check, caps_check and heal. The Rust side is pure: bytes in, a decision
+# out. The Python side runs the REAL functions of cerberus_core.ledger on files in a temp
+# directory (mode 0700, never the owner's ~/.cerberus; HOME is a temp directory too):
+#   sha256      hashlib.sha256 (what _line_hash calls)
+#   seal_check  ledger._check_seal (and ledger._locked for the missing ledger rules)
+#   caps_check  ledger._parse and ledger._check_caps
+#   heal        ledger._heal_torn_tail on a file; the file size after must equal the reply size
+# File locks, fsync, modes, owners, links and rename are not modelled by a pure oracle. A Python
+# raise other than CallRefused is a Python bug and fails the run.
+
+SEAL_CORPUS = CRATE / "corpus" / "seal.jsonl"
+CAPS_CORPUS = CRATE / "corpus" / "caps.jsonl"
+STAGE2_OPS = ("sha256", "seal_check", "caps_check", "heal")
+STAGE2_SECONDS = 30.0
+STAGE2_BATCH = 1000
+STAGE2_FIXED_CASES = 4000
+STAGE2_WEIGHTS = {"seal_check": 0.4, "caps_check": 0.3, "heal": 0.25, "sha256": 0.05}
+HEADER_LINE = json.dumps(ledger.HEADER, sort_keys=True).encode("utf-8")
+KNOWN_STAGE2_RAISES: frozenset[str] = frozenset()
+
+
+class S2Case(NamedTuple):
+    op: str
+    arg: Any
+    # sha256: (data, repeat); seal_check: (ledger|None, seal|None, day);
+    # caps_check: (ledger, session, turn, micro, day, month, (session, turn, day, {month: cap}));
+    # heal: (ledger, seal|None)
+
+
+def _b64(data: bytes) -> str:
+    return base64.b64encode(data).decode("ascii")
+
+
+def _opt64(data: bytes | None) -> str | None:
+    return None if data is None else _b64(data)
+
+
+def s2_request_line(case: S2Case, rid: int) -> str:
+    op, arg = case
+    if op == "sha256":
+        data, repeat = arg
+        body: object = _b64(data) if repeat == 1 else {"b64": _b64(data), "repeat": repeat}
+    elif op == "seal_check":
+        body = {"ledger": _opt64(arg[0]), "seal": _opt64(arg[1]), "day": arg[2]}
+    elif op == "heal":
+        body = {"ledger": _b64(arg[0]), "seal": _opt64(arg[1])}
+    else:
+        data, session, turn, micro, day, month, caps = arg
+        body = {
+            "ledger": _b64(data),
+            "session": session,
+            "turn": turn,
+            "micro": micro,
+            "day": day,
+            "month": month,
+            "caps": {"session": caps[0], "turn": caps[1], "day": caps[2], "month": dict(caps[3])},
+        }
+    return _dumps({"id": rid, "op": op, "in": body})
+
+
+def _put_file(path: Path, data: bytes | None) -> None:
+    if data is None:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(path)
+        return
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.fchmod(fd, 0o600)
+        view = memoryview(data)
+        while view:
+            view = view[os.write(fd, view) :]
+    finally:
+        os.close(fd)
+
+
+def _put_ledger_and_seal(work: Path, data: bytes | None, seal: bytes | None) -> None:
+    _put_file(work / ledger.LEDGER_NAME, data)
+    _put_file(work / ledger.SEAL_NAME, seal)
+
+
+def s2_python_outcome(case: S2Case, work: Path) -> tuple[str, object]:
+    """('ok', value) | ('refused', code) | ('pybug', name). The REAL ledger code runs on files."""
+    op, arg = case
+    try:
+        if op == "sha256":
+            data, repeat = arg
+            import hashlib  # noqa: PLC0415 - the hash of _line_hash
+
+            return "ok", hashlib.sha256(data * repeat).hexdigest()
+        if op == "seal_check":
+            data, seal, day = arg
+            _put_ledger_and_seal(work, data, seal)
+            if data is None:
+                with ledger._locked(work):  # the ledger_missing rule and the first start
+                    pass
+                return "ok", {"action": "first_start"}
+            ledger._check_seal(work, data, day)
+            after = (work / ledger.SEAL_NAME).read_bytes()
+            if after == seal:
+                return "ok", {"action": "keep"}
+            return "ok", {"action": "write", "seal": after.decode("ascii")}
+        if op == "heal":
+            data, seal = arg
+            _put_ledger_and_seal(work, data, seal)
+            fd = os.open(work / ledger.LEDGER_NAME, os.O_RDWR)
+            try:
+                healed = ledger._heal_torn_tail(fd, work, data)
+                size = os.fstat(fd).st_size
+            finally:
+                os.close(fd)
+            if size != len(healed):
+                return "pybug", "heal_size_mismatch"
+            return "ok", _b64(healed)
+        data, session, turn, micro, day, month, caps = arg
+        rows = ledger._parse(data)
+        table = MappingProxyType(dict(caps[3]))
+        ledger._check_caps(
+            rows, session, turn, micro, day, month, ledger.Caps(caps[0], caps[1], caps[2], table)
+        )
+        return "ok", {
+            "session": sum(r.micro for r in rows if r.session == session) + micro,
+            "turn": sum(r.micro for r in rows if r.session == session and r.turn == turn) + micro,
+            "day": sum(r.micro for r in rows if r.date == day) + micro,
+            "month": sum(r.micro for r in rows if r.date[:7] == month) + micro,
+        }
+    except CallRefused as refused:
+        return "refused", refused.reason
+    except BaseException as exc:  # a Python bug: record it, never hide it
+        return "pybug", type(exc).__name__
+
+
+def s2_diffs(
+    binary: Path, home: Path, work: Path, cases: list[S2Case], label: str
+) -> tuple[list[str], dict[str, int]]:
+    """Run the cases on Rust and on the real Python; return the differences and Python raises."""
+    lines = [s2_request_line(case, index) for index, case in enumerate(cases)]
+    assert all(len(line) < MAX_LINE for line in lines), "a stage 2 request is over the line limit"
+    replies = run_lines(binary, home, lines)
+    diffs: list[str] = []
+    raises: dict[str, int] = {}
+    for index, (case, reply) in enumerate(zip(cases, replies, strict=True)):
+        outcome = s2_python_outcome(case, work)
+        if outcome[0] == "pybug":
+            name = f"{case.op}:{outcome[1]}"
+            raises[name] = raises.get(name, 0) + 1
+            if name not in KNOWN_STAGE2_RAISES:
+                diffs.append(f"{label}: PYTHON RAISED {name} for {_brief(repr(case.arg))}")
+            continue
+        with _unlimited_ints():
+            expected = expected_reply(index, outcome)
+        if reply != expected:
+            diffs.append(
+                f"{label}: {case.op} {_brief(repr(case.arg))}: rust {_brief(reply)} "
+                f"!= python {_brief(expected)}"
+            )
+    return diffs, raises
+
+
+# -- stage 2 generators
+
+S2_SESSIONS = ["s1", "s2", "a", "b", "session-three", "é", "日本", "x" * 64, 'q"q']
+S2_DAYS = [
+    "2026-11-30",
+    "2026-12-01",
+    "2026-12-15",
+    "2026-12-30",
+    "2026-12-31",
+    "2027-01-01",
+    "2027-02-28",
+]
+S2_ODD_DAYS = ["", "x", "2026-12-0", "2026-12-30 ", "é", '2026-12-"1', "2026-12-30\n", "\x7f"]
+S2_EDIT_CHARS = list('0123456789abcdef{}[]:," \t\r\\') + ["é", "€", "\U0001f600", "\x00"]
+
+
+def s2_row_line(rng: random.Random, kind: str | None = None, day: str | None = None) -> bytes:
+    kind = kind or rng.choice(["reserve", "reserve", "settle"])
+    if kind == "reserve":
+        micro = rng.choice([0, 1, 1000, 6000, 60_000, rng.randint(0, 120_000)])
+    else:
+        micro = rng.choice([0, -1, -500, 700, rng.randint(-60_000, 60_000)])
+    line = ledger._row_line(
+        kind,
+        micro,
+        day or rng.choice(S2_DAYS),
+        rng.choice(S2_SESSIONS),
+        rng.choice([0, 1, 2, 3, 7, rng.randint(0, 10**6)]),
+        rng.choice(["m", "anthropic.claude", "é"]),
+        rng.choice(["ca-central-1", "us-east-1"]),
+        rng.choice(["r", "ok", "fallback"]),
+    )
+    return line[:-1]
+
+
+def s2_lines(rng: random.Random, rows: int | None = None) -> list[bytes]:
+    """The header and `rows` valid row lines, each without its newline."""
+    count = rng.choice([0, 1, 1, 2, 3, 4, 6, 10, 25]) if rows is None else rows
+    return [HEADER_LINE, *(s2_row_line(rng) for _ in range(count))]
+
+
+def s2_join(lines: list[bytes], eol: bytes = b"\n") -> bytes:
+    return eol.join(lines) + eol
+
+
+def s2_line_hash(line: bytes) -> str:
+    return ledger._line_hash(line)
+
+
+def s2_seal_bytes(rows: object, tail: object, opened: object = "2026-12-01", **extra: Any) -> bytes:
+    body = {"seal": 1, "rows": rows, "tail_sha256": tail, "opened": opened, **extra}
+    return (json.dumps(body, sort_keys=True) + "\n").encode("utf-8")
+
+
+def _hex64(rng: random.Random) -> str:
+    return "".join(rng.choice("0123456789abcdef") for _ in range(64))
+
+
+def s2_mutate_seal(rng: random.Random, seal: bytes) -> bytes:
+    """A flipped bit, a cut, a duplicate key, an extra key, a wrong type, spacing or an escape."""
+    kind = rng.randrange(14)
+    if kind == 0 and seal:
+        pos = rng.randrange(len(seal))
+        return seal[:pos] + bytes([seal[pos] ^ (1 << rng.randrange(8))]) + seal[pos + 1 :]
+    if kind == 1:
+        return seal[: rng.randint(0, len(seal))]
+    if kind == 2:
+        return seal.replace(b'"rows"', b'"rows": 0, "rows"', 1)
+    if kind == 3:
+        return seal.rstrip()[:-1] + b', "extra": 0}\n'
+    if kind == 4:
+        return seal.replace(
+            b'"seal": 1', rng.choice([b'"seal": true', b'"seal": 1.0', b'"seal": 2'])
+        )
+    if kind == 5:
+        return seal.replace(
+            b'"rows": ',
+            rng.choice([b'"rows": true, "x": ', b'"rows": -', b'"rows": 1e0, "x": ']),
+            1,
+        )
+    if kind == 6:
+        return rng.choice([b" ", b"\t", b"\r\n", b"\n\n", b"\xef\xbb\xbf"]) + seal
+    if kind == 7:
+        return seal.replace(b"\n", rng.choice([b"\r\n", b"  \n", b"\n\n", b""]))
+    if kind == 8:
+        return seal.replace(b'"opened"', b'"\\u006fpened"')
+    if kind == 9:
+        return seal.replace(b"0", b"\\u0030", 1) if b"0" in seal else seal
+    if kind == 10:
+        return seal.rstrip() + b" garbage\n"
+    if kind == 11:
+        return seal.replace(b"-12-", rng.choice([b"-1-", b"-12/", b"-123-"]), 1)
+    if kind == 12:
+        text = seal.decode("utf-8", "replace")
+        pos = rng.randrange(len(text) + 1)
+        return (text[:pos] + rng.choice(S2_EDIT_CHARS) + text[pos:]).encode("utf-8")
+    return seal.upper() if rng.random() < 0.5 else seal + b"\x00"
+
+
+def s2_seal_for(rng: random.Random, lines: list[bytes]) -> bytes | None:
+    """A seal for the ledger: mostly true, often off by one, sometimes hostile."""
+    count = len(lines) - 1
+    opened = rng.choice(S2_DAYS)
+    pick = rng.random()
+    if pick < 0.10:
+        return None
+    if pick < 0.40:
+        return s2_seal_bytes(count, s2_line_hash(lines[count]), opened)
+    if pick < 0.52 and count >= 1:  # a crash between the append and the seal write
+        return s2_seal_bytes(count - 1, s2_line_hash(lines[count - 1]), opened)
+    if pick < 0.57 and count >= 2:
+        back = rng.randint(2, count)
+        return s2_seal_bytes(count - back, s2_line_hash(lines[count - back]), opened)
+    if pick < 0.65:  # a rolled back ledger: the seal counts more rows
+        return s2_seal_bytes(count + rng.randint(1, 4), s2_line_hash(rng.choice(lines)), opened)
+    if pick < 0.73:  # the right count with another tail
+        other = rng.choice([_hex64(rng), s2_line_hash(rng.choice(lines)), s2_line_hash(b"")])
+        return s2_seal_bytes(count, other, opened)
+    if pick < 0.76:
+        return s2_seal_bytes(count, s2_line_hash(lines[count] + b"\r"), opened)
+    if pick < 0.80:
+        return s2_seal_bytes(rng.choice([10**30, 2**64, 2**63, 4_300 * 10**5]), _hex64(rng), opened)
+    if pick < 0.83:
+        return rng.choice([b"", b"{}\n", b"[]\n", b"null", b"\xff\xfe", b" " * 4097, b"x" * 5000])
+    base = s2_seal_bytes(count, s2_line_hash(lines[count]), opened)
+    return s2_mutate_seal(rng, base)
+
+
+def s2_mutate_ledger(rng: random.Random, data: bytes) -> bytes:
+    """An edit that keeps the bytes valid UTF-8 and ending with a newline."""
+    text = data.decode("utf-8")[:-1]
+    pos = rng.randrange(len(text) + 1)
+    kind = rng.randrange(5)
+    if kind == 0:
+        text = text[:pos] + rng.choice(S2_EDIT_CHARS) + text[pos:]
+    elif kind == 1 and text:
+        text = text[:pos] + text[pos + 1 :]
+    elif kind == 2:
+        text = text + "\n"  # a blank last line
+    elif kind == 3:
+        text = text.replace("\n", "\r\n")
+    else:
+        parts = text.split("\n")
+        if len(parts) > 2:
+            del parts[rng.randrange(1, len(parts))]
+        text = "\n".join(parts)
+    return (text + "\n").encode("utf-8")
+
+
+def gen_seal_check(rng: random.Random) -> S2Case:
+    day = rng.choice(S2_DAYS) if rng.random() < 0.95 else rng.choice(S2_ODD_DAYS)
+    if rng.random() < 0.04:  # the ledger file is missing
+        seal = rng.choice([None, s2_seal_bytes(0, _hex64(rng)), b"junk"])
+        return S2Case("seal_check", (None, seal, day))
+    lines = s2_lines(rng)
+    seal = s2_seal_for(rng, lines)
+    data = s2_join(lines)
+    if rng.random() < 0.12:
+        data = s2_mutate_ledger(rng, data)
+    return S2Case("seal_check", (data, seal, day))
+
+
+def gen_torn(rng: random.Random) -> tuple[bytes, bytes | None]:
+    lines = s2_lines(rng)
+    nxt = s2_row_line(rng) if rng.random() < 0.8 else _hex64(rng).encode()
+    complete = s2_join(lines)
+    cut = rng.choice([0, 1, len(nxt) // 2, len(nxt) - 1, rng.randrange(len(nxt))])
+    torn = nxt[:cut]
+    if rng.random() < 0.1:
+        torn = rng.choice([b"\xc3", b"\xe2\x82", b"\xf0\x9f\x98", b"\xff", b"\x00", b" ", b"\r"])
+    data = complete + torn
+    seal = s2_seal_for(rng, lines)
+    return data, seal
+
+
+def gen_heal(rng: random.Random) -> S2Case:
+    pick = rng.random()
+    if pick < 0.06:  # not a ledger at all
+        data = bytes(rng.randrange(256) for _ in range(rng.randrange(0, 40)))
+        seal = rng.choice([None, s2_seal_bytes(0, _hex64(rng)), b"junk"])
+        return S2Case("heal", (data, seal))
+    data, seal = gen_torn(rng)
+    if rng.random() < 0.08 and data:
+        pos = rng.randrange(len(data))
+        data = data[:pos] + bytes([rng.choice([0xFF, 0x80, 0xC0, 0x0A, 0x22])]) + data[pos + 1 :]
+    return S2Case("heal", (data, seal))
+
+
+def _caps_set(rng: random.Random) -> tuple[int, int, int, dict[str, int]]:
+    pick = rng.random()
+    if pick < 0.3:
+        c = ledger.CONSOLE_CAPS
+        return c.session, c.turn, c.day, dict(c.month)
+    if pick < 0.5:
+        c = ledger.EVAL_CAPS
+        return c.session, c.turn, c.day, dict(c.month)
+    months = {
+        m: rng.choice([0, 1, 10_000, 300_000, 1_000_000, 2_000_000])
+        for m in ("2026-11", "2026-12", "2027-01", "2027-02")
+        if rng.random() < 0.6
+    }
+    return (
+        rng.choice([0, 1, 50_000, 100_000, 100_001, 10**9]),
+        rng.choice([0, 1, 30_000, 60_000, 10**9]),
+        rng.choice([0, 1, 100_000, 300_000, 2_000_000, 10**9]),
+        months,
+    )
+
+
+def gen_caps_check(rng: random.Random) -> S2Case:
+    lines = s2_lines(rng)
+    data = s2_join(lines)
+    if rng.random() < 0.05:
+        data = s2_mutate_ledger(rng, data)
+    rows = []
+    with contextlib.suppress(CallRefused):
+        rows = ledger._parse(data)
+    caps = _caps_set(rng)
+    day = rng.choice(S2_DAYS)
+    month = day[:7] if rng.random() < 0.9 else rng.choice(["2026-12", "2027-03", "", "2026-1"])
+    session = rng.choice(S2_SESSIONS)
+    turn = rng.choice([0, 1, 2, 3, 7])
+    sums = {
+        "session": sum(r.micro for r in rows if r.session == session),
+        "turn": sum(r.micro for r in rows if r.session == session and r.turn == turn),
+        "day": sum(r.micro for r in rows if r.date == day),
+        "month": sum(r.micro for r in rows if r.date[:7] == month),
+    }
+    target = rng.choice(list(sums))
+    if rng.random() < 0.55:  # only the target cap is tight: the edge of one cap, not of the first
+        loose = 10**9
+        months = dict(caps[3])
+        if target != "month" and month in months:
+            months[month] = loose
+        caps = (
+            caps[0] if target == "session" else loose,
+            caps[1] if target == "turn" else loose,
+            caps[2] if target == "day" else loose,
+            months,
+        )
+    cap_of = {"session": caps[0], "turn": caps[1], "day": caps[2], "month": caps[3].get(month, 0)}
+    micro = cap_of[target] - sums[target] + rng.choice([-1, 0, 0, 1, 1, 2, -1000])
+    if rng.random() < 0.15:
+        micro = rng.choice([0, 1, 6000, 60_000, 60_001, 100_000, 300_000, rng.randint(0, 10**6)])
+    return S2Case("caps_check", (data, session, turn, micro, day, month, caps))
+
+
+_SHA_EDGES = [0, 1, 3, 54, 55, 56, 57, 63, 64, 65, 111, 112, 119, 120, 127, 128, 129, 191, 192]
+
+
+def gen_sha256(rng: random.Random) -> S2Case:
+    pick = rng.random()
+    if pick < 0.002:  # up to about 1.3 MiB in all, in one request line under 1 MiB
+        chunk = rng.randbytes(rng.randint(50_000, 100_000))
+        return S2Case("sha256", (chunk, rng.randint(1, 14)))
+    if pick < 0.01:
+        return S2Case("sha256", (rng.randbytes(rng.randint(1000, 700_000)), 1))
+    if pick < 0.03:
+        return S2Case("sha256", (rng.randbytes(rng.randint(1, 8)), rng.randint(2, 40_000)))
+    size = rng.choice(_SHA_EDGES) if rng.random() < 0.4 else rng.randint(0, 300)
+    return S2Case("sha256", (rng.randbytes(size), 1))
+
+
+GEN_STAGE2 = {
+    "seal_check": gen_seal_check,
+    "caps_check": gen_caps_check,
+    "heal": gen_heal,
+    "sha256": gen_sha256,
+}
+
+
+def stage2_cases(rng: random.Random, op: str, count: int) -> list[S2Case]:
+    return [GEN_STAGE2[op](rng) for _ in range(count)]
+
+
+def _s2_text(entry: dict[str, Any], key: str) -> bytes | None:
+    value = entry[key]
+    if value is None:
+        return None
+    return value["text"].encode("utf-8") if "text" in value else base64.b64decode(value["b64"])
+
+
+def s2_corpus_case(entry: dict[str, Any]) -> S2Case:
+    op = entry["op"]
+    if op == "sha256":
+        data = entry["text"].encode("utf-8") if "text" in entry else base64.b64decode(entry["b64"])
+        return S2Case(op, (data, entry.get("repeat", 1)))
+    if op == "seal_check":
+        return S2Case(op, (_s2_text(entry, "ledger"), _s2_text(entry, "seal"), entry["day"]))
+    if op == "heal":
+        data = _s2_text(entry, "ledger")
+        assert data is not None
+        return S2Case(op, (data, _s2_text(entry, "seal")))
+    data = _s2_text(entry, "ledger")
+    assert data is not None
+    if entry["caps"] in ("console", "eval"):
+        c = ledger.CONSOLE_CAPS if entry["caps"] == "console" else ledger.EVAL_CAPS
+        caps = (c.session, c.turn, c.day, dict(c.month))
+    else:
+        raw = entry["caps"]
+        caps = (raw["session"], raw["turn"], raw["day"], dict(raw["month"]))
+    return S2Case(
+        op,
+        (data, entry["session"], entry["turn"], entry["micro"], entry["day"], entry["month"], caps),
+    )
+
+
+def s2_corpus(path: Path) -> list[tuple[str, S2Case]]:
+    out = []
+    for line in path.read_text("utf-8").splitlines():
+        if line.strip():
+            entry = json.loads(line)
+            out.append((entry["name"], s2_corpus_case(entry)))
+    return out
+
+
+@contextlib.contextmanager
+def s2_work_dir() -> Iterator[Path]:
+    """A temp AI home (mode 0700) and a temp HOME. The real ~/.cerberus is never touched."""
+    import tempfile  # noqa: PLC0415
+
+    old_home = os.environ.get("HOME")
+    with tempfile.TemporaryDirectory(prefix="oracle_s2_") as base:
+        work = Path(base) / "ai_home"
+        work.mkdir(mode=0o700)
+        os.chmod(work, 0o700)
+        os.environ["HOME"] = base
+        try:
+            yield work
+        finally:
+            if old_home is None:
+                os.environ.pop("HOME", None)
+            else:
+                os.environ["HOME"] = old_home
+
+
+def _fail_stage2(diffs: list[str], raises: dict[str, int]) -> None:
+    pytest.fail("\n".join([f"{len(diffs)} difference(s); Python raises {raises}", *diffs[:8]]))
+
+
+def run_stage2_fuzz(op: str) -> Callable[[Path, Path, int, float], FuzzResult]:
+    def runner(binary: Path, home: Path, seed: int, seconds: float) -> FuzzResult:
+        rng = random.Random(seed)
+        result = FuzzResult()
+        started = time.monotonic()
+        with s2_work_dir() as work:
+            while time.monotonic() - started < seconds:
+                batch = stage2_cases(rng, op, STAGE2_BATCH if op != "sha256" else 200)
+                diffs, found = s2_diffs(binary, home, work, batch, f"{op} fuzz seed {seed}")
+                result.diffs += diffs
+                for name, how_many in found.items():
+                    result.raises[name] = result.raises.get(name, 0) + how_many
+                result.count(op, len(batch))
+                if len(result.diffs) > 20:
+                    break
+        return result
+
+    return runner
+
+
 # ---- plain fuzz entry points and hostile mode (ADR 0049 D6, slice 20.11e) ---------------------
 #
 # The entry points below take a seed and a time budget and return a FuzzResult. They never call
@@ -2851,6 +3377,10 @@ FUZZ_RUNNERS: dict[str, Callable[[Path, Path, int, float], FuzzResult]] = {
     "mask": run_mask_fuzz,
     "money": run_money_fuzz,
     "hostile": run_hostile_fuzz,
+    "seal": run_stage2_fuzz("seal_check"),
+    "caps": run_stage2_fuzz("caps_check"),
+    "heal": run_stage2_fuzz("heal"),
+    "sha256": run_stage2_fuzz("sha256"),
 }
 
 
@@ -2981,5 +3511,219 @@ def test_the_oracle_report_runs_with_a_short_budget(binary: Path, rust_home: Pat
     assert report["differences"] == 0, report["difference_samples"]
     assert report["cases_total"] > 0
     assert set(report["cases_by_op"]) >= {"echo", "mask", "to_micro", "parse", "row_line"}
+    assert set(report["cases_by_op"]) >= {"sha256", "seal_check", "caps_check", "heal"}
+    assert all(report["cases_by_phase"][phase] > 0 for phase in oracle_report.PHASES)
+    assert report["stage2_cases"] == sum(
+        report["cases_by_phase"][phase] for phase in oracle_report.STAGE2_PHASES
+    )
     assert report["seeds"] == [11]
     assert report["peak_rss_kb"] < HOSTILE_RSS_KB
+
+
+# ---- stage 2 tests (ADR 0049 amendment 1) -------------------------------------------------------
+
+
+def _s2_check(binary: Path, home: Path, cases: list[S2Case], label: str) -> None:
+    with s2_work_dir() as work:
+        diffs, raises = s2_diffs(binary, home, work, cases, label)
+    if diffs:
+        _fail_stage2(diffs, raises)
+
+
+def test_the_python_stage2_model_never_raises() -> None:
+    rng = random.Random(3)
+    with s2_work_dir() as work:
+        for op in STAGE2_OPS:
+            for case in stage2_cases(rng, op, 400):
+                outcome = s2_python_outcome(case, work)
+                assert outcome[0] != "pybug", f"{op}: Python raised {outcome[1]}"
+
+
+def test_the_python_stage2_model_uses_the_real_ledger_functions_and_a_temp_home() -> None:
+    with s2_work_dir() as work:
+        assert work.parent == Path(os.environ["HOME"])  # HOME is the temp directory
+        assert work.is_dir()
+        assert (work.stat().st_mode & 0o777) == 0o700
+        case = S2Case("seal_check", (s2_join([HEADER_LINE]), None, "2026-12-30"))
+        outcome = s2_python_outcome(case, work)
+        assert outcome[0] == "ok" and outcome[1]["action"] == "write"  # type: ignore[index]
+        assert (work / ledger.SEAL_NAME).is_file()
+    assert not work.exists()
+
+
+def test_sha256_matches_the_standard_vectors_and_hashlib(binary: Path, rust_home: Path) -> None:
+    import hashlib  # noqa: PLC0415
+
+    vectors = {
+        b"": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        b"abc": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq": (
+            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+        ),
+    }
+    cases = [S2Case("sha256", (message, 1)) for message in vectors]
+    cases.append(S2Case("sha256", (b"a" * 1000, 1000)))  # one million a
+    lines = [s2_request_line(case, index) for index, case in enumerate(cases)]
+    replies = run_lines(binary, rust_home, lines)
+    want = [*vectors.values(), "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0"]
+    for index, digest in enumerate(want):
+        assert replies[index] == f'{{"id": {index}, "ok": "{digest}"}}'
+    assert hashlib.sha256(b"a" * 1_000_000).hexdigest() == want[-1]
+    rng = random.Random(11)
+    cases = [S2Case("sha256", (rng.randbytes(n), 1)) for n in (*_SHA_EDGES, 1000, 65_536, 700_000)]
+    cases.append(S2Case("sha256", (rng.randbytes(100_000), 11)))  # more than 1 MiB of message
+    _s2_check(binary, rust_home, cases, "sha256 sizes")
+
+
+def test_stage2_ops_refuse_a_wrong_shape_of_input(binary: Path, rust_home: Path) -> None:
+    lines = [
+        '{"id": 1, "op": "sha256", "in": 5}',
+        '{"id": 2, "op": "sha256", "in": "not base64!"}',
+        '{"id": 3, "op": "sha256", "in": {"b64": "", "repeat": -1}}',
+        '{"id": 4, "op": "sha256", "in": {"b64": "QQ==", "repeat": 99999999999}}',
+        '{"id": 5, "op": "seal_check", "in": {"ledger": "", "seal": null}}',
+        '{"id": 6, "op": "seal_check", "in": {"ledger": "QQ==", "seal": null, "day": "d"}}',
+        '{"id": 7, "op": "heal", "in": {"ledger": null, "seal": null}}',
+        '{"id": 8, "op": "caps_check", "in": {"ledger": ""}}',
+        '{"id": 9, "op": "caps_check", "in": "x"}',
+        '{"id": 10, "op": "heal", "in": {"ledger": "", "seal": null, "x": 1}}',
+    ]
+    replies = run_lines(binary, rust_home, lines)
+    for index, reply in enumerate(replies, start=1):
+        assert reply == f'{{"id": {index}, "refused": "bad_input"}}', reply
+
+
+def test_the_seal_corpus_matches_python(binary: Path, rust_home: Path) -> None:
+    named = s2_corpus(SEAL_CORPUS)
+    assert len(named) >= 300, "the seal corpus holds 300 or more cases"
+    _s2_check(binary, rust_home, [case for _, case in named], "seal corpus")
+
+
+def test_the_caps_corpus_matches_python(binary: Path, rust_home: Path) -> None:
+    named = s2_corpus(CAPS_CORPUS)
+    assert len(named) >= 50, "the caps corpus holds 50 or more cases"
+    _s2_check(binary, rust_home, [case for _, case in named], "caps corpus")
+
+
+def test_the_named_seeds_are_in_the_stage2_corpora() -> None:
+    seal_names = {name for name, _ in s2_corpus(SEAL_CORPUS)}
+    caps_names = {name for name, _ in s2_corpus(CAPS_CORPUS)}
+    seal_needed = {
+        "seal: first start, no ledger and no seal",
+        "seal: a seal with no ledger refuses ledger_missing",
+        "seal: missing seal is rebuilt from the ledger",
+        "seal: seal one row behind is accepted and rewritten",
+        "seal: seal two rows behind refuses",
+        "seal: rolled back ledger refuses (fewer rows than the seal)",
+        "seal: ledger cut to the header only refuses",
+        "seal: edited last row refuses",
+        "hunt BUG-2: an edited earlier row passes (the seal covers the last line only)",
+        "seal shape: duplicate rows key",
+        "seal shape: seal is true",
+        "seal shape: rows is true",
+        "seal shape: rows is 4.0",
+        "seal shape: exactly 4096 bytes",
+        "seal shape: 4097 bytes",
+        "heal: a torn last line after sealed rows is cut",
+        "heal: a torn line without a seal is kept",
+        "heal: the complete rows are one behind the seal",
+        "heal: a bad seal with a torn tail refuses",
+        "heal: torn at byte 0 of the last line",
+        "sha256: the empty message",
+        "sha256: abc",
+        "sha256: the 448 bit message",
+        "sha256: one million a",
+    }
+    caps_needed = {
+        "caps: a session exactly at the session cap",
+        "caps: one micro-dollar over the session cap",
+        "caps: empty ledger, a turn exactly at the turn cap",
+        "caps: empty ledger, one micro-dollar over the turn cap",
+        "caps: the day exactly at the day cap (three sessions of 0.10)",
+        "caps: the day at the day cap, a new session, one micro-dollar",
+        "caps: the month exactly full, zero micro-dollars",
+        "caps: the month exactly full, one micro-dollar",
+        "caps: 2026-12 is the only month in the table, 2027-01 has no room",
+        "caps: an unlisted month has no room even for zero",
+        "caps: eval caps, one over the 2.00 day cap",
+        "caps: console caps stop the same ledger at 0.30",
+        "caps: eval caps allow the same ledger",
+    }
+    assert seal_needed <= seal_names, f"missing: {sorted(seal_needed - seal_names)}"
+    assert caps_needed <= caps_names, f"missing: {sorted(caps_needed - caps_names)}"
+
+
+def test_the_stage2_corpora_hit_every_outcome() -> None:
+    with s2_work_dir() as work:
+        kinds: set[tuple[str, str]] = set()
+        for path in (SEAL_CORPUS, CAPS_CORPUS):
+            for _, case in s2_corpus(path):
+                kind, value = s2_python_outcome(case, work)
+                if kind == "ok" and isinstance(value, dict) and "action" in value:
+                    value = value["action"]
+                elif kind == "ok":
+                    value = "ok"
+                kinds.add((case.op, str(value)))
+    assert {
+        ("seal_check", "keep"),
+        ("seal_check", "write"),
+        ("seal_check", "first_start"),
+        ("seal_check", "ledger_error"),
+        ("seal_check", "ledger_missing"),
+        ("caps_check", "ok"),
+        ("caps_check", "cap_session"),
+        ("caps_check", "cap_turn"),
+        ("caps_check", "cap_day"),
+        ("caps_check", "cap_month"),
+        ("caps_check", "ledger_error"),
+        ("heal", "ledger_error"),
+    } <= kinds
+
+
+def test_a_torn_tail_at_every_byte_offset_of_a_valid_last_line(
+    binary: Path, rust_home: Path
+) -> None:
+    rng = random.Random(21)
+    cases: list[S2Case] = []
+    for _ in range(12):
+        lines = s2_lines(rng, rng.choice([0, 1, 3]))
+        last = s2_row_line(rng, day=rng.choice(S2_DAYS))
+        if rng.random() < 0.5:  # a multibyte row, so offsets fall inside characters
+            last = ledger._row_line("reserve", 5, S2_DAYS[0], "日本\U0001f600", 1, "é", "r", "r")[
+                :-1
+            ]
+        sealed = s2_seal_bytes(len(lines) - 1, s2_line_hash(lines[-1]))
+        for offset in range(len(last) + 1):
+            data = s2_join(lines) + last[:offset]
+            cases.append(S2Case("heal", (data, sealed)))
+            cases.append(S2Case("heal", (data, None)))
+        cases.append(S2Case("heal", (s2_join(lines) + last + b"\n", sealed)))
+    _s2_check(binary, rust_home, cases, "torn sweep")
+
+
+def test_stage2_fixed_seeds_match_python(binary: Path, rust_home: Path) -> None:
+    for seed in FIXED_SEEDS:
+        rng = random.Random(seed)
+        for op in STAGE2_OPS:
+            count = STAGE2_FIXED_CASES if op != "sha256" else 300
+            _s2_check(binary, rust_home, stage2_cases(rng, op, count), f"{op} fixed seed {seed}")
+
+
+def test_stage2_fuzz_within_the_budget(
+    binary: Path, rust_home: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    seed = _fuzz_seed(capsys)
+    seconds = float(os.environ.get("CERBERUS_RUST_STAGE2_SECONDS", STAGE2_SECONDS))
+    with capsys.disabled():
+        print(
+            f"\nrust stage 2 fuzz: seed {seed} (set CERBERUS_RUST_SEED={seed} to repeat), "
+            f"budget {seconds:.0f} s"
+        )
+    total = FuzzResult()
+    for op, weight in STAGE2_WEIGHTS.items():
+        total.merge(run_stage2_fuzz(op)(binary, rust_home, seed, seconds * weight))
+    with capsys.disabled():
+        print(f"rust stage 2 fuzz: {total.cases}, {len(total.diffs)} differences, seed {seed}")
+    if total.diffs:
+        _fail_stage2(total.diffs, total.raises)
+    assert total.total > 0
