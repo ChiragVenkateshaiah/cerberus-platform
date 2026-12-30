@@ -4,7 +4,7 @@ Date: 2026-12-30. Status: done. This note is not a decision record.
 
 Question: is `agents/cerberus_core` ever a hotspot, so that a faster language is justified for shipped code?
 
-Tool: `tools/ops/bench_core.py` (stdlib only, offline, temp HOME, never `~/.cerberus`). Record: `observability/runs/core-bench-2026-12-30.json` (Python 3.12.14, 4 CPUs, ext4 disk, commit `f0efd44`, tree clean except the new files). Re-run: `PYTHONPATH=agents:console python3 tools/ops/bench_core.py --rust --write`.
+Tool: `tools/ops/bench_core.py` (stdlib only, offline, temp HOME, never `~/.cerberus`). Record: `observability/runs/core-bench-2026-12-30.json` (Python 3.12.14, 4 CPUs, ext4 disk (`stat` reports it as ext2/ext3), commit `f0efd44`, tree clean except the new files). Re-run: `PYTHONPATH=agents:console python3 tools/ops/bench_core.py --rust --write`.
 
 ## Numbers (p50 / p95 in microseconds)
 
@@ -36,13 +36,13 @@ The real investigator loop, fake model, its default script: 2 tool calls and 3 m
 | core total (mask + gate) | 105.4 ms |
 | core share of the fake-model turn plus gate | 92 percent |
 | core share if each model call takes 1 s | 3.4 percent |
-| core share if each model call takes 3 s | about 1.1 percent |
+| core share if each model call takes 3 s | about 1.2 percent |
 
 The fake model answers in microseconds, so the 92 percent says only that the core is most of our own code's time. It does not say users wait on it. A real model call takes seconds. That is a known property of such calls, not a measurement made here. The 1 s and 3 s rows are what-if values with that assumption.
 
 ## Where the time goes
 
-- The ledger cost is mostly `fsync`. The tmpfs run, with no real disk sync, needs 6.0 ms for a pair. The disk run needs 34.1 ms. The seal write alone needs 6.5 ms on disk and 65 us on tmpfs. A durable ledger needs these syncs by design (ADR 0035). A faster language does not make an `fsync` shorter.
+- The ledger cost is mostly `fsync`. The tmpfs run, with no real disk sync, needs 6.0 ms for a pair. The disk run needs 34.1 ms. The seal write alone needs 6.5 ms on disk and 65 us on tmpfs. A durable ledger needs these syncs by the ledger's own design (`agents/cerberus_core/ledger.py`). A faster language does not make an `fsync` shorter.
 - The CPU part of one model call is the tmpfs pair (6.0 ms with a 600-row ledger) plus about 1 ms of masking. For three calls at 1 s each this is about 0.7 percent of the turn. Rust would cut part of that, not all.
 - Masking a typical input takes 0.19 ms. Masking a 70 KB hostile input takes up to 73 ms. Tool output is cut to 16 KB before it is masked (`loop.bounded`), and a user message is at most 4 KB, so the 70 KB case is a bound test, not a normal load.
 
@@ -66,7 +66,7 @@ ADR 0049 D2 (b), the ADR 0042 D2 "measured hotspot" condition, is **NOT met**.
 
 - No CPU hotspot exists in the money core. The CPU part is a few milliseconds per model call, against a call that takes seconds. A 2x speed-up of that part saves about 0.3 percent of a turn at 1 s per call.
 - The total core cost per model call is 34 ms on disk. At 1 s per call it is 3.4 percent, which is above 1 percent. That cost is `fsync` and lock waits, and Rust does not reduce them. It is a durability cost the ADRs chose on purpose.
-- The 8-process case (p50 0.4 s per pair) is lock queuing on one ledger file. The console server runs one ledger user per machine in normal use, so this is a stress figure, not a normal load.
+- The 8-process case (p50 0.4 s per pair) is lock queuing on one ledger file. The console is a local, owner-only, loopback app (ADR 0037), so one ledger user per machine is the expected use. This is a stress figure, not a normal load.
 
 Recommendation: do not start a shipped-Rust ADR for performance. Keep Rust as a test oracle (ADR 0049 D2). Condition (a), the three weekly runs, is still pending (`.github/workflows/rust-oracle-weekly.yml`), and condition (c) is an owner decision. Run the benchmark again if a live eval or a real model changes the load, or if a ledger design change adds more syncs per call.
 

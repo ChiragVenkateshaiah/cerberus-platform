@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-27T07:14:40Z",
+  "generated_at": "2026-12-30T07:25:38Z",
   "phases": [
     {
       "number": 0,
@@ -3065,7 +3065,9 @@
           },
           {
             "number": 525,
-            "pending": true
+            "title": "Fix F1: the ledger header check is type-strict (ADR 0049 finding), Rust oracle matched",
+            "date": "2026-12-30",
+            "merge": "8139f93"
           }
         ],
         "runs": []
@@ -5332,6 +5334,12 @@
       "title": "20.11d: Rust ledger money and row rules oracle (ADR 0049): 9.1M cases, 0 differences, 1 low Python finding",
       "date": "2026-12-27",
       "merge": "6fcc9ea"
+    },
+    {
+      "number": 525,
+      "title": "Fix F1: the ledger header check is type-strict (ADR 0049 finding), Rust oracle matched",
+      "date": "2026-12-30",
+      "merge": "8139f93"
     }
   ]
 }
