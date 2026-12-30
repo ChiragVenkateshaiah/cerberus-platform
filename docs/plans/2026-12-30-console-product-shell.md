@@ -61,7 +61,7 @@ showcase, step 21.5) was good and was planned to be iterated: it stays as a show
 - No credentials in the clients. The web token stays in memory and never goes in the URL.
 - The data flow stays: loopback `/api/inv/*`, client-core stores, no server rewrite.
 - ADR 0039 D9: a step that passes 150 percent of its hours stops for an owner decision.
-- ADRs amended by name: ADR 0040 D2 (bundle policy; the default screen in the notes on D7 and D9) and D3 (client-core
+- ADRs amended by name: the ADR 0040 bundle-budget note of 2026-12-23 (bundle policy), D2 (new shell components; the default screen in the notes on D7 and D9) and D3 (client-core
   gains a design-token module that holds data, not components). ADR 0041 gets an "Amended by" note (the real target is D5; D1 is the terminal runtime) for the
   layout and the ASCII glyph set; D5 is not weakened.
 
@@ -142,8 +142,8 @@ Proposed, 2026-12-30.
 - Decision: D1 product definition; D2 information architecture and routes, with the token-handover allowed and not
   allowed lists; D3 design tokens in client-core as data (amends ADR 0040 D3: clients share logic and tokens, not
   components); D4 visual language and the ASCII glyph set (within ADR 0041 D5: layout and glyphs only;
-  the printable-ASCII rule stays); D5 interaction model and the shared keymap additions; D6 bundle policy (amends ADR
-  0040 D2: an entry-chunk budget plus a total-JS budget with the numbers from the owner answer, showcase screens loaded
+  the printable-ASCII rule stays); D5 interaction model and the shared keymap additions; D6 bundle policy (amends the ADR
+  0040 bundle-budget note of 2026-12-23: an entry-chunk budget plus a total-JS budget with the numbers from the owner answer, showcase screens loaded
   on demand); D7 stages, hours (U) and the two owner look gates, with ADR 0039 D9 per slice; D8 what is not decided; D9
   clean room: ideas only from OpenCode (a session sidebar, a status line, folded tool blocks, a leader key); no names,
   text, theme files, icons or code; each PR records its idea source (ADR 0043 D2).
@@ -173,13 +173,13 @@ Proposed, 2026-12-30.
 | # | Slice | h (U) | Verify |
 |---|---|---|---|
 | 21.22a | ADR 0050 PR (Proposed) | 2 | Sonnet review |
-| 21.22b T1 | `design-tokens.ts` in client-core; terminal `colors.ts` reads it; token-contrast test | 2 | `make core-test`; terminal tests |
+| 21.22b T1 | `design-tokens.ts` in client-core; terminal `colors.ts` reads it; token-contrast test | 2 | `make core-test`; a test that design-tokens.ts imports no DOM or Solid module (client-core is shared by web, terminal and run-cli); terminal tests |
 | 21.22c T2 | Terminal layout: left sidebar (sessions 1-9, tabs), leader `b`, bottom status line | 3 | sidebar keyboard tests; `hostile.test.tsx` new slots |
 | 21.22d T3 | Terminal tool blocks: glyphs, durations, leader `f`/`j`/`k` | 3 | `timeline.test.tsx`; ASCII assertion |
 | 21.22e T4 | Start screen (empty state, key hints, recent sessions) and help overlay | 2.5 | help lists `keymapLines`; keyboard tests |
 | 21.22f T5 | Theme roles polish, dark and light | 1.5 | contrast test |
 | Gate 1 | Owner looks at `make tui` against the checklist | | owner word |
-| 21.22g W0 | Showcase screens as lazy chunks; entry and total budgets in the bundle script | 3 | bundle check; `tt-build`, `trusted-types`, `csp` specs over all chunks |
+| 21.22g W0 | Showcase screens as lazy chunks; entry and total budgets in the bundle script | 3 | bundle check (the script finds the entry chunk from `dist/index.html`; a missing entry is a failure, not a skip); `tt-build`, `trusted-types`, `csp` specs over all chunks |
 | 21.22h W1 | Routes: `#/` workspace, aliases kept | 2 | `route.test.ts`; all 14 hash specs green |
 | 21.22i W2 | Workspace layout: sidebar, transcript, composer, status bar, no page scroll | 6 | keyboard and axe specs; S1, S2 screenshots |
 | Gate 2 | Owner looks at `make app-web` (S1, S2) | | owner word |
@@ -189,7 +189,7 @@ Proposed, 2026-12-30.
 | 21.22m W7 | Recorded data section; showcase opens in the main pane | 2 | `replay`, `runs`, `security` specs; S3 screenshot |
 | 21.22n W6+W8 | Screenshot baselines; README, demo script, architecture page | 4 | CI screenshot job; docs links |
 
-Total 39.5 h (U). Lanes (max 3): 2026-12-30 21.22a and T1; with the owner's order choice (section 9): T1 and W0 in
+Total: 37.5 h plus 2 h for this record = 39.5 h (U). W0 may run before Gate 1; it touches no layout. Lanes (max 3): 2026-12-30 21.22a and T1; with the owner's order choice (section 9): T1 and W0 in
 parallel first, then T2 and T3 in parallel (different files), then T4 and T5, then Gate 1; W1 and W2, then Gate 2;
 2027-01-03 to 2027-01-04 W3, W4, W5, W7 in lanes; W6+W8 last (may slip past 2027-01-04). Each slice stops at 150
 percent of its hours.

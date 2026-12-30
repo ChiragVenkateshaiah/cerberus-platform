@@ -4,7 +4,7 @@ Date: 2026-12-30
 
 ## Status
 
-Proposed (2026-12-30), design stage. Amends ADR 0040 D2 and D3 by name, and adds the terminal layout and glyph set within ADR 0041 D5 (its rule is kept); nothing is built.
+Proposed (2026-12-30), design stage. Amends ADR 0040 (its bundle-budget note of 2026-12-23, D2 for the new shell components, and D3) by name, and adds the terminal layout and glyph set within ADR 0041 D5 (its rule is kept); nothing is built.
 
 Plan: [the plan](../plans/2026-12-30-console-product-shell.md) (an Opus plan of 2026-12-30, with the owner's answers in its section 9). Marks: (V) verified from a file on 2026-12-30; (U) unverified.
 
@@ -22,7 +22,7 @@ Then the owner wrote:
 
 > "Go with C, start the design plan"
 
-Option C was: polish the terminal client first, then build a new web shell. The owner also said the Replay design from step 21.5 was good. That design stays, as a showcase part of the product.
+Option C was: polish the terminal client first, then build a new web shell (the letter C is from the owner's earlier option list; plan section 4 labels the same choice B). The owner also said the Replay design from step 21.5 was good. That design stays, as a showcase part of the product.
 
 Facts this record relies on (plan section 2, with the marks):
 
@@ -40,7 +40,7 @@ Facts this record relies on (plan section 2, with the marks):
 - (V) `make tui` and `make app-web` are Makefile targets.
 - (V) ADR 0043 D2 is the clean-room rule: ideas only, with no code, text, names, logos, icons, themes or assets. It replaces the no-copy wording of ADR 0040 D2 (plan F12).
 - (V) ADR 0042 D1 is titled "Desktop" (plan F13). Its content was not re-read on 2026-12-30.
-- (V) In the file, ADR 0040 D2 is titled "Components", and ADR 0041 D1 is titled "Terminal runtime". The bundle budget is a note of 2026-12-23 in the Status block of ADR 0040, not in D2. The plan named D2 and D3 of 0040, and D1 and D5 of 0041. The main session corrected the targets on 2026-12-30: this record amends ADR 0040 D2 (the components, and the bundle-budget note) and D3 by name, and it adds the terminal layout and the glyph set within ADR 0041 D5 (D1 is the terminal runtime and sets no layout). The Sonnet review checks that these targets are right.
+- (V) In the file, ADR 0040 D2 is titled "Components", and ADR 0041 D1 is titled "Terminal runtime". The bundle budget is a note of 2026-12-23 in the Status block of ADR 0040, not in D2. The plan named D2 and D3 of 0040, and D1 and D5 of 0041. The main session corrected the targets on 2026-12-30: this record amends the ADR 0040 bundle-budget note of 2026-12-23, D2 (the new shell components) and D3 by name, and it adds the terminal layout and the glyph set within ADR 0041 D5 (D1 is the terminal runtime and sets no layout). The Sonnet review checks that these targets are right.
 
 Constraints (plan section 3):
 
@@ -158,16 +158,16 @@ PageUp and PageDown scroll the transcript. The mouse is secondary: every mouse a
 
 The leader keys above are the plan's choice. A clash check against `keymap.ts` belongs to slice T2.
 
-### D6. Bundle policy (amends ADR 0040 D2)
+### D6. Bundle policy (amends the ADR 0040 bundle-budget note of 2026-12-23)
 
-Each showcase screen (Replay, Runs, Security) loads with a dynamic `import()`, with fixed literal paths. The fixed paths keep the Trusted Types and CSP checks valid.
+Each showcase screen (Replay, Runs, Security) loads with a dynamic `import()`, with fixed literal paths. The fixed paths keep the Trusted Types and CSP checks valid. The lazy chunks follow ADR 0040 D6 (the Trusted Types and CSP allow list).
 
 The budgets are two numbers, set by the owner (answer 3 in the owner answers):
 
 - an entry chunk of 92 KB gzip (U, owner choice);
 - a total of 100 KB of JS (U, owner choice).
 
-The current JS budget is 94 KB (V). The current build size is (U) (see Context). Slice W0 measures a build first, and confirms these numbers before any raise. A raise needs an owner decision, recorded in the pull request and in the history note of `check-bundle-size.mjs` (ADR 0040 Status note, 2026-12-23).
+The current JS budget is 94 KB (V). The current build size is (U) (see Context). Slice W0 measures a build first, and confirms these numbers before any raise. The bundle script finds the entry chunk from `dist/index.html`; a missing entry is a failure, not a skip. A raise needs an owner decision, recorded in the pull request and in the history note of `check-bundle-size.mjs` (ADR 0040 Status note, 2026-12-23).
 
 The `tt-build`, `trusted-types` and `csp` specs run over every chunk.
 
@@ -194,7 +194,9 @@ The work has two stages. Hours are estimates (U). Each slice stops at 150 percen
 | 21.22m W7 | Recorded data section; showcase opens in the main pane | 2 |
 | 21.22n W6 and W8 | Screenshot baselines; README, demo script, architecture page | 4 |
 
-The terminal stage (T1 to T5) is 12 h (U). The web stage (W0 to W8) is 25.5 h (U). The total is 39.5 h (U).
+(W0 may run before Gate 1; it touches no layout.)
+
+The terminal stage (T1 to T5) is 12 h (U). The web stage (W0 to W8) is 25.5 h (U). The slices total 37.5 h, plus 2 h for this record, which is 39.5 h (U).
 
 Order (owner answer 5): T1 and W0 run first, in parallel. Then T2 and T3, in parallel, since they touch different files. Then T4 and T5. Then Gate 1. Then W1 and W2. Then Gate 2. Then W3, W4, W5 and W7 in lanes. W6 and W8 come last, and may slip past 2027-01-04 (the end of the doubled agent limits, U, owner statement). At most 3 lanes run at once.
 
@@ -252,6 +254,7 @@ Given up:
 Risks:
 
 - The 16-colour question in D3 may change the token values.
+- System monospace fonts differ between a laptop and the CI Chromium, so the S1 to S3 baselines are made on CI only; a font change on the CI image breaks them.
 - Screenshots are made on the CI Linux image only. Local runs skip the compare. A skipped compare is not a pass, so CI must run it.
 - The hours are estimates (U). A slice that passes 150 percent stops for an owner decision.
 
@@ -284,7 +287,7 @@ The plan does not set an Exit. This follows from the slices: each slice is one P
 | Pillar | Question it asks | Answer |
 |---|---|---|
 | Security | Does the new shell widen the attack surface? | No new route answers without the token. Fixed literal chunk paths. Text nodes only. Fixture screenshots only (threat rows 66 to 69, planned) |
-| Cost Optimization | What does it cost to build and keep? | $0. About 39.5 h of build (estimate, U) |
+| Cost Optimization | What does it cost to build and keep? | $0. About 37.5 h plus 2 h for this record = 39.5 h of build (estimate, U) |
 | Reliability | Can the two clients drift apart? | One keymap, one command list and one token module (D3, D5) |
 | Operational Excellence | Can one person keep it? | Six screenshots and one bundle script to keep; slices are small PRs |
 | Performance Efficiency | Is the bundle still small? | Entry chunk and total budgets (D6); sizes are (U) until W0 measures |
@@ -301,7 +304,7 @@ Owner answers of 2026-12-30, from section 9 of the plan:
 5. Order: T1 and W0 first, in parallel, then the rest. This is the recommended option (ii). Gate 1 still comes before any web layout.
 6. Token handover: paste-only now. The one-time pairing code stays undecided. This is the recommended answer, and the owner did not object.
 
-In short: answer 1 is the owner's choice of one sign. Answers 2 to 6 are the recommended options. The owner selected them or did not object to them, as section 9 of the plan records.
+In short: answer 1 is the owner's choice of one sign. Answers 3, 4 and 5 were dialog answers: the owner picked the recommended option. Answers 2 and 6 were not asked as dialog questions. They were taken as recommended and the owner did not object.
 
 ## Acceptance evidence
 
@@ -311,17 +314,18 @@ Status: **Proposed** (2026-12-30), design stage. Nothing is built. The owner dec
 |---|---|---|
 | Owner words, verbatim (the rejection, and "Go with C, start the design plan") | the plan, section 1; quoted in Context | done 2026-12-30 (quoted) |
 | Opus plan | [the plan](../plans/2026-12-30-console-product-shell.md), 2026-12-30 | done 2026-12-30 |
-| Owner answers 1 to 6 | "Owner answers" in this record, from plan section 9 | done 2026-12-30 (answer 1 is the owner's choice; answers 2 to 6 are the recommended options, selected or not objected to) |
+| Owner answers 1 to 6 | "Owner answers" in this record, from plan section 9 | done 2026-12-30 (answer 1 is the owner's choice. Answers 3, 4 and 5 were dialog answers: the owner picked the recommended option. Answers 2 and 6 were not asked as dialog questions. They were taken as recommended and the owner did not object.) |
 | Status lines in 0040 and 0041 | `docs/adr/0040-console-frontend-stack.md` and `docs/adr/0041-console-terminal-client.md`, Status (one line each) | done 2026-12-30 (this PR) |
 | Row in the status table, and a Proposed record block | `docs/adr-status.md` | done 2026-12-30 (this PR) |
 | Target of the 0040 amendment (D2 is "Components" in the file; the bundle budget is a Status note) | the Sonnet review of this record | pending |
 | Sonnet review of this record | review of the written record | pending |
 | Owner says "I accept" | owner word | pending |
 | Phase 21.22 in `Phases.md` (added when the owner accepts) | `Phases.md` | pending, owner acceptance |
-| Slices T1 to T5 and Gate 1 | `design-tokens.ts` and a token-contrast test (`make core-test`); terminal tests; sidebar keyboard tests; `hostile.test.tsx` new slots; `timeline.test.tsx` and an ASCII assertion; help lists `keymapLines`; the owner looks at `make tui` against the look checklist | pending |
+| Slices T1 to T5 and Gate 1 | `design-tokens.ts` and a token-contrast test (`make core-test`); a test that design-tokens.ts imports no DOM or Solid module (client-core is shared by web, terminal and run-cli); terminal tests; sidebar keyboard tests; `hostile.test.tsx` new slots; `timeline.test.tsx` and an ASCII assertion; help lists `keymapLines`; the owner looks at `make tui` against the look checklist | pending |
 | Slices W0 to W2 and Gate 2 | bundle check with the new budgets; `tt-build`, `trusted-types` and `csp` specs over every chunk; `route.test.ts`; the 14 hash specs; keyboard and axe specs in both themes; screenshots S1 and S2; the owner looks at `make app-web` | pending |
 | Slices W3 to W8 | `connect.spec.ts` unchanged and green; `tools.spec.ts`; `hostile.spec.ts`; `keyboard`, `leader` and `keymap` specs; `replay`, `runs` and `security` specs; screenshot S3; the CI screenshot job; docs links | pending |
 | Threat rows 66 to 69 and the row 12 update | `docs/security/console-threat-model.md`; `make threat-model-check` (in the slice PR that creates each file) | pending |
 | Hours (39.5 h, U) and the 150 percent stop per slice | the slice PRs; ADR 0039 D9 | pending |
 | Bundle budgets (92 KB entry, 100 KB total, U) | W0 measured build; `check-bundle-size.mjs` history note | pending |
+| Terminal colour depth (16-colour or hex) decided before T1 | owner or Sonnet review | pending |
 | Idea source and clean-room statement in each PR | the PR description (ADR 0043 D2) | pending |
