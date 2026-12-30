@@ -249,7 +249,7 @@ test("every action has exactly one unique leader key, a single letter", () => {
 
 test("the leader-only draft action has the leader letter d and no chord (ADR 0047 D3)", () => {
   expect(LEADER_KEYS.draft).toBe("d");
-  expect(LEADER_ONLY_ACTIONS).toEqual(["draft"]);
+  expect(LEADER_ONLY_ACTIONS).toEqual(["draft", "fold", "copy"]);
   expect(KEY_ACTIONS).not.toContain("draft" as never);
   expect(leaderStep({ armedAt: 0 }, letter("d"), 1)).toEqual({ state: LEADER_IDLE, action: "draft", swallowed: true });
   expect(matchAction(DEFAULT_KEYMAP, { key: "d", ctrl: false, alt: false, shift: false })).toBeNull();

@@ -8,7 +8,7 @@
 export const KEY_ACTIONS = ["palette", "sessions", "new", "cancel", "export", "retry", "help", "tabNew", "tabClose", "tabNext", "tabPrev"] as const;
 export type ChordAction = (typeof KEY_ACTIONS)[number];
 /** The actions that only the leader key runs. They have no chord, no help line and no footer text (ADR 0047 D3). */
-export const LEADER_ONLY_ACTIONS = ["draft"] as const;
+export const LEADER_ONLY_ACTIONS = ["draft", "fold", "copy"] as const;
 export type LeaderOnlyAction = (typeof LEADER_ONLY_ACTIONS)[number];
 /** Every action the leader key can run: the chord actions, then the leader-only actions. */
 export type KeyAction = ChordAction | LeaderOnlyAction;
@@ -178,6 +178,8 @@ export const DEFAULT_LEADER: Chord = { key: "l", ctrl: true, alt: false };
 /** The second key of each action: one lower-case letter. Every action has its own letter. */
 export const LEADER_KEYS: Readonly<Record<KeyAction, string>> = {
   draft: "d",
+  fold: "f",
+  copy: "c",
   palette: "p",
   sessions: "s",
   new: "n",
@@ -194,6 +196,8 @@ export const LEADER_KEYS: Readonly<Record<KeyAction, string>> = {
 /** The text of each leader-only action in the hint. Plain words only. */
 export const LEADER_ONLY_TEXT: Readonly<Record<LeaderOnlyAction, string>> = {
   draft: "show how to load a draft file",
+  fold: "fold or unfold the focused tool block",
+  copy: "show the focused tool block to copy by hand (no clipboard)",
 };
 
 /** The text of every action the leader runs, in the hint. */
