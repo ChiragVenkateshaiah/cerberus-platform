@@ -10,11 +10,11 @@ export type ColourRole = (typeof ROLES)[number];
 export type Palette = Readonly<Record<ColourRole, string>>;
 
 /**
- * The colours of each built-in theme, as six-digit hex strings. The terminal's four colours keep their values:
- * dark text, muted, accent and error are the look the screen had before this file; light is the same roles.
+ * The colours of each built-in theme, as six-digit hex strings. Slice 21.22f (T5, 2026-12-30) lightened the dark muted
+ * role from #6b7280 to #7e8491, so it passes WCAG AA 4.5 to 1 on bg and on surface. The other values are unchanged.
  */
 export const TOKENS: Readonly<Record<ThemeName, Palette>> = {
-  dark: { bg: "#0b0f14", surface: "#161b22", border: "#374151", text: "#e5e7eb", muted: "#6b7280", accent: "#60a5fa", ok: "#4ade80", warn: "#fbbf24", error: "#f87171", focus: "#60a5fa" },
+  dark: { bg: "#0b0f14", surface: "#161b22", border: "#374151", text: "#e5e7eb", muted: "#7e8491", accent: "#60a5fa", ok: "#4ade80", warn: "#fbbf24", error: "#f87171", focus: "#60a5fa" },
   light: { bg: "#ffffff", surface: "#f3f4f6", border: "#9ca3af", text: "#111827", muted: "#4b5563", accent: "#1d4ed8", ok: "#15803d", warn: "#b45309", error: "#b91c1c", focus: "#1d4ed8" },
 };
 

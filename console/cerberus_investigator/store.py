@@ -13,6 +13,7 @@ import os
 import re
 import secrets
 import stat
+import threading
 import time
 from pathlib import Path
 
@@ -31,6 +32,11 @@ LIST_REQUEST_BYTES = 4 * 1024 * 1024  # all files read for one list request, in 
 TOKEN_FILE = "console.token"  # noqa: S105 - a file name, not a secret
 LOCK_FILE = "console.lock"
 SESSIONS_DIR = "sessions"
+# One lock for every session file in this process. `append` and `raw` take it, so a read never
+# sees a record half written. The server is one process (`hold_lock`). The lock is held only for
+# one file write or one file read, never across a model call. Lock order: the app lock first,
+# then this one. Nothing takes the app lock while it is held.
+_FILE_LOCK = threading.Lock()
 
 
 class StoreError(Exception):
@@ -133,15 +139,16 @@ class Store:
         """The file bytes, or None for a missing, linked, non-regular or bigger-than-`cap` file.
 
         The size is checked on the open descriptor before any byte is read, so an oversize file
-        costs one stat, not a read.
+        costs one stat, not a read. The read holds `_FILE_LOCK`, so it never meets an append.
         """
         try:
-            fd = os.open(self._path(session_id), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-            with os.fdopen(fd, "rb") as handle:
-                info = os.fstat(handle.fileno())
-                if not stat.S_ISREG(info.st_mode) or info.st_size > cap:
-                    return None
-                raw = handle.read(cap + 1)  # a file that grew since the stat is still refused
+            with _FILE_LOCK:
+                fd = os.open(self._path(session_id), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+                with os.fdopen(fd, "rb") as handle:
+                    info = os.fstat(handle.fileno())
+                    if not stat.S_ISREG(info.st_mode) or info.st_size > cap:
+                        return None
+                    raw = handle.read(cap + 1)  # a file that grew since the stat is still refused
         except OSError:
             return None
         return raw if len(raw) <= cap else None
@@ -224,5 +231,6 @@ class Store:
         return session_id
 
     def append(self, session_id: str, record: dict) -> None:
-        # No O_CREAT: a session file that is gone does not come back.
-        _write_private(self._path(session_id), _line(record), os.O_APPEND)
+        # No O_CREAT: a session file that is gone does not come back. The write holds `_FILE_LOCK`.
+        with _FILE_LOCK:
+            _write_private(self._path(session_id), _line(record), os.O_APPEND)
