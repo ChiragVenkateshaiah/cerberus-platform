@@ -22,6 +22,8 @@ theme for this page only. It is kept in memory, not in storage, so a reload foll
 The web client does not read `~/.cerberus/console.json`: a browser cannot read the home folder. The
 settings file is for the terminal client (`console/tui/README.md`).
 
+The design tokens for both clients are in `console/client-core/src/design-tokens.ts` (ADR 0050 D3). The web page does not use them yet; a later slice adopts them.
+
 ## Design rules
 
 - All server text is shown through `SafeText` (`src/safe.tsx`). It is a text node, so markup in

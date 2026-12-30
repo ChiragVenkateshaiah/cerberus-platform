@@ -36,6 +36,8 @@ the group or others can write give the defaults, with no message. The settings a
 { "theme": "light" }
 ```
 
+The colours of the terminal come from the design tokens in `console/client-core/src/design-tokens.ts` (ADR 0050 D3).
+
 The `keys` object (card 21.20i) sets the chord of an action. The actions are `palette`, `sessions`, `new`,
 `cancel`, `export`, `retry` and `help`. A chord is Ctrl or Alt, or both, with one letter or digit, or a
 function key (F1 to F12). Example: `{ "keys": { "sessions": "Alt+S" } }`. A bad chord, a clash, or a

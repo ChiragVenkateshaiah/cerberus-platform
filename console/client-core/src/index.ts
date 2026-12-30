@@ -11,6 +11,8 @@ export { COMMAND_SPECS, commandLine, commandSpec, filterCommands, isBlockedWhile
 export type { CommandSpec } from "./commands";
 export { DEFAULT_THEME, defaultConfig, isThemeName, MAX_CONFIG_BYTES, parseConsoleConfig, THEMES } from "./console-config";
 export type { ConsoleConfig, ThemeName } from "./console-config";
+export { AA_LARGE, AA_NORMAL, contrastRatio, GLYPHS, luminance, meetsAA, PADDING_STEPS_PX, ROLES, ROW_PX, TOKENS, TYPE_SCALE_PX } from "./design-tokens";
+export type { ColourRole, Palette } from "./design-tokens";
 export { chordId, chordText, DEFAULT_KEYMAP, DEFAULT_LEADER, KEY_ACTION_TEXT, KEY_ACTIONS, keymapLines, keymapSummary, LEADER_IDLE, LEADER_KEYS, LEADER_ONLY_ACTIONS, LEADER_ONLY_TEXT, LEADER_TIMEOUT_MS, leaderLines, leaderStep, MAX_CHORD_CHARS, matchAction, parseChord, parseKeymap, parseLeader } from "./keymap";
 export type { Chord, ChordAction, KeyAction, KeyInput, Keymap, LeaderOnlyAction, LeaderState, LeaderStep } from "./keymap";
 export { DRAFT_EXTENSION, DRAFT_MAX_BYTES, DRAFT_NAME, parseDraftName } from "./draft";
