@@ -28,6 +28,8 @@ Amended by [ADR 0037](0037-console-local-product-app.md) (Accepted 2026-12-10): 
 
 Amended by [ADR 0039](0039-console-investigator.md) (Accepted, 2026-12-13): token-checked POST routes on the local surface, where rules 1, 2, 8 and 9 are restated for one free-text message field. The Decision text is unchanged.
 
+Amendment 1 of 2026-12-30 (Proposed): rule 4 also masks a bare run of 12 digits. See "Amendment 1 (2026-12-30)" at the end of this record.
+
 ## Context
 
 Phase 9's goal is to show Cerberus in a browser to someone who will not read
@@ -487,3 +489,178 @@ the original text stay as written.
   accept and document it, about 1 hour, or wait for managed login with
   `prompt=login`); or the provider is on 6.x (managed login, as in the
   2026-11-02 amendment).
+
+## Amendment 1 (2026-12-30): rule 4 masks a bare 12-digit run
+
+Status: Proposed (2026-12-30). The owner has not accepted this text. Rule 4 is not rewritten; this amendment adds to it. Owner choice O1 (Summary) is open.
+
+### Summary for the PR
+
+- Adds a bare-run mask (exactly 12 ASCII digits, no digit on either side) in both sanitisers. The ARN rule does not change.
+- Changes the shared fixture case `digits_outside_arn` (`sanitize_parity.json`, lines 84 to 85) to `run <ACCOUNT_ID> is not an ARN`.
+- States the limits in "Scope of the guarantee".
+- Open owner choice O1: also mask the dashed form `1234-5678-9012`?
+  - (a) Bare 12 digits only. The owner's 2026-12-30 answer and the current text.
+  - (b) Bare plus dashed 4-4-4. The Sonnet review recommends (b). Cost: the regex `_DASHED_ID` (`agents/cerberus_core/masking.py`, line 106) in `sanitize.py` and `sanitize.ts`, plus fixture cases. Low false-positive cost: run ids, ISBN-13 with uneven groups, 16-digit card numbers and 3-3-4 phone numbers do not match.
+  - Space and dot groups stay unmasked under both options. The owner decides.
+
+### Context
+
+Finding F-9. The Phase A test phase of [ADR 0050](0050-console-product-shell.md) found that the terminal client hides a run of 12 or more digits only inside an `arn:aws` string. A bare 12-digit number, such as an AWS account ID on its own, reaches the screen as plain text. The Python sanitiser behaves the same way.
+
+Rule 4's text mentions xterm.js. It is outdated (plain DOM terminal since the 2026-11-12 amendment) and is not changed here.
+
+Facts, with the file paths (V = checked in the repo on 2026-12-30):
+
+- Rule 4 in the Decision covers control characters only. It does not name the account mask. The sanitiser code cites rule 4 for the ARN mask (V: `console/client-core/src/sanitize.ts` header; `console/cerberus_console/sanitize.py` docstring).
+- The TypeScript sanitiser `clean()` hides `\d{12,}` only inside `arn:aws[a-z-]*:\S*`. The constants are `ARN` and `LONG_DIGITS` (V: `console/client-core/src/sanitize.ts`).
+- The Python sanitiser `_chars()` does the same with `_ARN` and `_LONG_DIGITS` (V: `console/cerberus_console/sanitize.py`).
+- The replacement text is `<ACCOUNT_ID>` in both (V).
+- Two other masks already hide a bare 12-digit run with digit boundaries, `(?<!\d)\d{12}(?!\d)`: `agents/cerberus_core/masking.py` (`_ACCOUNT`) and the Rust oracle `rust/cerberus-core/src/mask.rs` (fn `account`) (V).
+- The export file mask `maskExport` in `console/client-core/src/export.ts` already hides every run of 12 or more digits as `[ACCOUNT_ID]` (V). It is outside this amendment.
+- CLAUDE.md states: "Mask 12-digit numbers in pasted output." (V)
+- The owner's answer of 2026-12-30, given as a dialog answer, was "Mask bare 12-digit numbers only (recommended)". The owner chose the recommended option. It widens the mask in both sanitisers to a bare 12-digit run. A token-looking string stays as text.
+
+### Decision
+
+Rule 4 also masks a bare run of 12 digits: exactly 12 ASCII digits with no digit directly before or after them. Each such run in the text the sanitiser returns becomes `<ACCOUNT_ID>`.
+
+The ARN rule does not change. Inside an `arn:aws` string, any run of 12 or more digits stays hidden (ADR 0026 gap 7, as the code comments say).
+
+Why exactly 12 for a bare run, and not 12 or more:
+
+1. It is the rule that `agents/cerberus_core/masking.py` and the Rust oracle already use. They share the same length and boundary rule. The core masking (`agents/cerberus_core/masking.py`) and the Rust oracle also mask Unicode digits; the sanitisers cannot see them, because they turn every non-ASCII character into `?` before the bare rule runs.
+2. CLAUDE.md says "12-digit numbers", not "12 or more".
+3. A longer digit run is not one account ID. A 13-digit epoch-millisecond value (a general fact, not from this repo) stays readable. The existing test `console/client-core/src/sanitize.test.ts` expects `12345678901234` (14 digits) to stay as text, and that test still passes.
+
+Order: the ARN rule runs first, then the bare rule runs on the rest. The bare rule runs after the control-character step, which turns every non-ASCII character into `?`. So a non-ASCII digit never reaches it. Neither sanitiser does this order yet; slices S1 and S2 implement it.
+
+### Scope of the guarantee
+
+The bare rule is a safety net for accidental display. It is not a defence against an adversary. These split forms stay visible, and the tests pin them as known limits:
+
+- a newline between digit groups, for example `123456` newline `789012`;
+- a zero-width character, which becomes `?`; the digits on both sides stay visible;
+- a space, for example `123 456 789 012` (documented not masked);
+- a dot, for example `123.456.789.012` (documented not masked);
+- a hyphen, for example `123456-789012` (the dashed 4-4-4 form is open choice O1);
+- a letter between digit groups, for example `1234a56789012`.
+
+What protects the account ID otherwise:
+
+- CLAUDE.md (Safety): no account IDs in data or files. This governs what we write.
+- The core mask before the model call: `mask` in `console/cerberus_investigator/context.py` (line 43).
+- The sanitiser is display-side. It cleans output: `clean()` in the client-core API path (`console/client-core/src/api.ts`), and `clean_text` and `clean_data` in `console/cerberus_console/api.py` (lines 51 to 52). It is not the control for stored data or for model input.
+
+### False-positive analysis
+
+| Input | Masked by the new rule? | Reason |
+|---|---|---|
+| `123456789012` alone | yes | exactly 12 digits |
+| `12345678901` (11 digits) | no | under 12 |
+| `1234567890123` (13 digits) | no | a longer run |
+| `12345678901234` (14 digits) | no | a longer run; `sanitize.test.ts` pins it |
+| 13-digit epoch milliseconds (general fact) | no | a longer run |
+| 10-digit epoch seconds (general fact) | no | under 12 |
+| run id `demo-100m-20261108T135119Z` | no | digit groups of 3, 8 and 6, split by `-` and `T` |
+| `arn:aws:iam::123456789012:role/x` | yes, by the ARN rule | unchanged rule |
+| `arn:aws:s3:::123456789012-data` | yes, by the ARN rule | unchanged rule |
+| `ab123456789012cd` | yes | letters are not digits (a decision: fail closed) |
+| a run of twelve fullwidth digits (written out, not pasted here) | no digit reaches the rule | each becomes `?` first |
+| `123456` newline `789012` | no | a newline ends the run; the digits stay visible (R2) |
+| `1234` zero-width space `56789012` | no | the space becomes `?` first; the digits stay visible (R2) |
+| 12-digit byte count in a run record | yes, if printed as text | run records hold such counts (V: ADR 0027); the terminal does not print them (unverified); see R3 |
+
+### Numbers printed to the screen
+
+Decision: client meters get no exemption, and no thousands separators are added to them.
+
+- The status line runs `clean()` over its items (V: `console/tui/src/status.tsx` line 66), so a meter with a bare 12-digit number is masked. Separators are not added to avoid the mask.
+- Cost meters stay under 12 digits: the caps are $20 a month (CLAUDE.md) and the $3 E1 ceiling (V: `docs/adr-status.md`). The ledger's `MAX_WHOLE_DIGITS = 12` is a storage bound, not a cap.
+- Token limits were not read (unverified). A 12-digit token count shows as `<ACCOUNT_ID>`, a visible fail-closed result that S3 tests and reports.
+
+### Where it applies
+
+| Surface | Change | Files |
+|---|---|---|
+| Client sanitiser (TUI and web) | yes | `console/client-core/src/sanitize.ts`, `clean()` |
+| TUI | no code change; uses `clean()` and `pasteText()` | `console/tui/src/app.tsx`, `console/tui/src/draft-file.ts`, `console/tui/src/status.tsx` |
+| Web | no code change; uses `clean()`; S3 adds a test | `console/web/src/composer.tsx`, `console/web/src/bound.ts` |
+| Python sanitiser (server) | yes | `console/cerberus_console/sanitize.py`, `_chars()` |
+| Export file mask | no | `console/client-core/src/export.ts`, `maskExport` (already 12 or more) |
+| Investigator masking | no | `agents/cerberus_core/masking.py` (already exact 12) |
+| Rust oracle (ADR 0049) | no | `rust/cerberus-core/src/mask.rs`, fn `account`; `rust/cerberus-core/corpus/mask.jsonl` |
+
+The Rust oracle's `account` rule already equals the new bare rule for ASCII digits. Its tests (`account_is_twelve_unicode_digits_alone`, and the corpus lines) pin the money-core behaviour, which does not change. The oracle and its corpus do not change.
+
+### What stays unchanged
+
+- The ARN rule: 12 or more digits inside `arn:aws`.
+- No token rule is added. A bare 12-digit run inside a token-looking string is masked at the digits only. The control-character rule, the `<ACCOUNT_ID>` text, the export mask, the marks note check and the ledger do not change.
+
+### Consequences
+
+- A paste in the TUI (`pasteText`) shows `<ACCOUNT_ID>` for a bare 12-digit run. The draft text that reaches the server changes. The owner should know this. It is the intent of "mask pasted output".
+- The test `console/tui/src/app.test.tsx` (lines 511 to 514) pins the old paste text. It must change in slice S3.
+- The shared parity fixture `console/tests/fixtures/sanitize_parity.json` gains new cases. Both languages run it. The existing case `digits_outside_arn` changes: `run 123456789012 is not an ARN` becomes `run <ACCOUNT_ID> is not an ARN` in Python and TypeScript (S1 and S2).
+- Threat model row 47 and the terminal sanitiser rows need the new test names after the slices.
+- The Python rule covers strings only. `clean_data` keeps an `int` as it is (R3).
+
+### Risks
+
+- R1. A 12-digit account ID glued to more digits is not masked, for example `1234567890123`. A longer number is not one account ID, and an ARN string is still hidden in full.
+- R2. A control character or a newline inside an account ID splits the run. The digits stay visible. The tests pin this, so it is a known limit and not a silent one. Decision: digits on both sides of a removed character do not join. The `?` that replaces a removed non-ASCII character would act as a wildcard, so hostile text such as `12?34...` would be masked. The limit stays documented (see "Scope of the guarantee").
+- R3. Accepted. `clean_data` keeps a Python `int` unchanged, so a 12-digit `int` in server data is not masked there. A client must print server numbers through `clean()`. Whether each client does this is unverified. S3 checks the runs, replay and security screens for byte counts, as a checked item (run records hold such counts, ADR 0027).
+- R4. A 12-digit whole-dollar cost or token count shows as `<ACCOUNT_ID>` (fail closed). The caps make a 12-digit cost unlikely; the token limits are unverified.
+
+### Tests needed
+
+1. A bare 12-digit run becomes `<ACCOUNT_ID>`, in `clean()` (TypeScript) and `_chars()` (Python).
+2. An 11-digit run stays.
+3. A 13-digit run stays (`1234567890123`).
+4. A 14-digit run stays (`12345678901234`; the existing `sanitize.test.ts` case).
+5. Digits inside words: `ab123456789012cd` becomes `ab<ACCOUNT_ID>cd`.
+6. A run id, `demo-100m-20261108T135119Z`, stays.
+7. A 13-digit epoch-millisecond value stays.
+8. An ARN keeps the full-run mask (`console/tests/test_sanitize.py`, the 13-digit ARN test).
+9. A 12-digit number split by a newline stays as digits (R2).
+10. A 12-digit number split by a zero-width character stays as digits, with `?` in place of the character (R2).
+11. A fullwidth digit run leaves no digit in the output.
+12. A token-looking string (for example `AKIAIOSFODNN7EXAMPLE`) stays as text.
+13. The parity fixture cases pass in both languages, including the changed case `digits_outside_arn`.
+14. The TUI paste test expects `<ACCOUNT_ID>` (`console/tui/src/app.test.tsx`).
+15. A 12-digit Python `int` stays an `int` in `clean_data` (R3).
+16. A status-line meter with a 12-digit count shows `<ACCOUNT_ID>` (R4).
+17. A space split (`123 456 789 012`) and a dot split (`123.456.789.012`) stay as text. Documented not masked.
+18. A hyphen split (`123456-789012`) and a letter split (`1234a56789012`) stay as text. Documented not masked.
+19. A web test through `clean()` shows a bare 12-digit run as `<ACCOUNT_ID>` (S3).
+
+### Slices
+
+| Slice | Files | Hours |
+|---|---|---|
+| S1 Python sanitiser | `console/cerberus_console/sanitize.py`; `console/tests/test_sanitize.py`; `console/tests/fixtures/sanitize_parity.json` | 1 (U) |
+| S2 Client sanitiser | `console/client-core/src/sanitize.ts`; `console/client-core/src/sanitize.test.ts` | 1 (U) |
+| S3 TUI and web tests | `console/tui/src/app.test.tsx`; `console/tui/src/hostile.test.tsx` if it pins the old text; web tests if they pin it | 1 (U) |
+| S4 Rust oracle | none | 0 |
+| S5 Threat model rows | `docs/security/console-threat-model.md` | 0.5 (U) |
+
+(U) means unverified: an estimate, not a figure from a source.
+
+- S1 and S2 both change the shared fixture case `digits_outside_arn` (`sanitize_parity.json`, lines 84 to 85) to `run <ACCOUNT_ID> is not an ARN`. Both test suites must pass with it.
+- S3 adds a web test through `clean()` in `console/web/src/composer.tsx` and `console/web/src/bound.ts`. It is a required test, not a test that only pins old text. Exports are already covered: `maskExport` (`console/client-core/src/export.ts`) masks 12 or more digits after `clean()`. The marks note check (`checkNote`, `console/client-core/src/marks.ts`) stays "not verified".
+- S3 also checks byte counts on the runs, replay and security screens (R3).
+
+Sonnet security review needed: yes. The rule is part of rule 4. R2 and R3 carry the decisions above; the review checks them and R1, and O1 stays with the owner.
+
+### Acceptance evidence
+
+| Claim | Evidence | State |
+|---|---|---|
+| The owner's dialog answer of 2026-12-30 | this record, Context | done 2026-12-30 |
+| The owner says "I accept" for this text | owner word | pending |
+| Owner choice O1 (bare only, or also dashed 4-4-4) | this record, "Summary for the PR" | open |
+| Slices S1 to S3 with their tests | per-slice evidence | pending |
+| S4: the Rust oracle is unchanged and stays green | `make rust-oracle-test` output | pending |
+| Sonnet security review | review record | pending |
+| Threat model rows updated | `docs/security/console-threat-model.md` | pending |
