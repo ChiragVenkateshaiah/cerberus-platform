@@ -11,9 +11,13 @@
 //! The only argument is --version. The tool reads no environment variable and does no file
 //! or network I/O. Its exit code is 0 on success and 2 for any other argument.
 
+mod caps;
+mod heal;
 mod json;
 mod ledger;
 mod mask;
+mod seal;
+mod sha256;
 mod unicode_tables;
 
 use std::collections::BTreeMap;
@@ -127,6 +131,15 @@ fn answer(line: &[u8]) -> Value {
                 Err(code) => envelope(id, "refused", Value::Str(code.into())),
             }
         }
+        "sha256" | "seal_check" | "caps_check" | "heal" => {
+            let Some(input) = request.get("in") else {
+                return bad();
+            };
+            match stage2_op(op, input) {
+                Ok(value) => envelope(id, "ok", value),
+                Err(code) => envelope(id, "refused", Value::Str(code.into())),
+            }
+        }
         "echo" => match request.get("in") {
             Some(value) => envelope(id, "ok", value.clone()),
             None => bad(),
@@ -174,6 +187,93 @@ fn ledger_op(op: &str, input: &Value) -> ledger::Reply {
         ("row_line", Value::Obj(map)) => ledger::row_line(map),
         _ => Err("bad_input"),
     }
+}
+
+/// The stage 2 ops (ADR 0049 amendment 1). A wrong shape of `in` is refused as bad_input.
+fn stage2_op(op: &str, input: &Value) -> ledger::Reply {
+    match (op, input) {
+        ("sha256", value) => sha256_op(value),
+        ("seal_check", Value::Obj(map)) => seal_check_op(map),
+        ("caps_check", Value::Obj(map)) => caps::run(map),
+        ("heal", Value::Obj(map)) => heal_op(map),
+        _ => Err("bad_input"),
+    }
+}
+
+/// The most message bytes the sha256 op hashes in one request (a repeat can ask for more).
+const SHA256_MAX_BYTES: u128 = 64 * 1024 * 1024;
+
+/// `in` is base64 text, or {"b64": text, "repeat": n}: the hex digest of the bytes, repeated n times.
+fn sha256_op(input: &Value) -> ledger::Reply {
+    let (text, repeat) = match input {
+        Value::Str(text) => (text, 1u128),
+        Value::Obj(map) if map.len() == 2 => match (map.get("b64"), map.get("repeat")) {
+            (Some(Value::Str(text)), Some(Value::Int(n))) => {
+                (text, n.parse::<u128>().map_err(|_| "bad_input")?)
+            }
+            _ => return Err("bad_input"),
+        },
+        _ => return Err("bad_input"),
+    };
+    let bytes = ledger::base64_decode(text).ok_or("bad_input")?;
+    if (bytes.len() as u128).saturating_mul(repeat) > SHA256_MAX_BYTES {
+        return Err("bad_input");
+    }
+    let mut hasher = sha256::Sha256::new();
+    for _ in 0..repeat {
+        hasher.update(&bytes);
+    }
+    Ok(Value::Str(sha256::hex(&hasher.finish())))
+}
+
+/// A field that is base64 text, or null for "no such file".
+fn optional_bytes(
+    map: &BTreeMap<String, Value>,
+    name: &str,
+) -> Result<Option<Vec<u8>>, &'static str> {
+    match map.get(name) {
+        Some(Value::Null) => Ok(None),
+        Some(Value::Str(text)) => ledger::base64_decode(text).map(Some).ok_or("bad_input"),
+        _ => Err("bad_input"),
+    }
+}
+
+/// `in` is {"ledger": base64 or null, "seal": base64 or null, "day": text}.
+fn seal_check_op(map: &BTreeMap<String, Value>) -> ledger::Reply {
+    if map.len() != 3 {
+        return Err("bad_input");
+    }
+    let (ledger_file, seal_file) = (optional_bytes(map, "ledger")?, optional_bytes(map, "seal")?);
+    let Some(Value::Str(day)) = map.get("day") else {
+        return Err("bad_input");
+    };
+    let action = seal::seal_check(ledger_file.as_deref(), seal_file.as_deref(), day)?;
+    let mut out = BTreeMap::new();
+    match action {
+        seal::Action::Keep => out.insert("action".to_string(), Value::Str("keep".into())),
+        seal::Action::FirstStart => {
+            out.insert("action".to_string(), Value::Str("first_start".into()))
+        }
+        seal::Action::Write(text) => {
+            out.insert("seal".to_string(), Value::Str(text));
+            out.insert("action".to_string(), Value::Str("write".into()))
+        }
+    };
+    Ok(Value::Obj(out))
+}
+
+/// `in` is {"ledger": base64, "seal": base64 or null}: the reply is the base64 of the bytes left.
+fn heal_op(map: &BTreeMap<String, Value>) -> ledger::Reply {
+    if map.len() != 2 {
+        return Err("bad_input");
+    }
+    let Some(Value::Str(text)) = map.get("ledger") else {
+        return Err("bad_input");
+    };
+    let data = ledger::base64_decode(text).ok_or("bad_input")?;
+    let seal_file = optional_bytes(map, "seal")?;
+    let healed = heal::heal(&data, seal_file.as_deref())?;
+    Ok(Value::Str(ledger::base64_encode(&healed)))
 }
 
 /// {"id": id, "<key>": body}. The writer sorts the keys.
