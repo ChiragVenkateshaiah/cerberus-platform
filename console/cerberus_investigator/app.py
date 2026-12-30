@@ -612,9 +612,17 @@ class Investigator:
                 del self._sessions[sid]
 
     def _state(self, session_id: str) -> tuple[_Session, list[dict]]:
-        """The session and its records, or a 404. Call with the lock held."""
+        """The session and its records, or a 404. Call with the lock held.
+
+        A busy session gets one more read when the first fails. The store lock keeps a read from
+        meeting a half-written record (store.py, `_FILE_LOCK`), so a second failure is real damage.
+        An idle session gets no second read: a damaged idle file is a 404.
+        """
         self._purge()
         records = self.store.records(session_id)
+        state = self._sessions.get(session_id)
+        if records is None and state is not None and state.busy:
+            records = self.store.records(session_id)
         if records is None:
             raise Refuse("not_found")
         return self._sessions.setdefault(session_id, _Session()), records
@@ -647,8 +655,9 @@ class Investigator:
         """The refs of one message, each with its line frozen now (21.20f). Call without the lock.
 
         Any ref that does not resolve refuses the whole message. Only the other sessions' files are
-        read, each distinct id once per call; nothing is written. `store.records` takes no lock, so
-        the event loop does not wait on a file read. Call this before the lock and the turn slot.
+        read, each distinct id once per call; nothing is written. `store.records` takes only the
+        file lock, so the event loop waits at most for one append or one read of a file. Call this
+        before the lock and the turn slot.
         """
         found = refs.find(message)
         if len(found) > refs.MAX_REFS:

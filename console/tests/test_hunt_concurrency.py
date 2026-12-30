@@ -178,6 +178,41 @@ def test_a_retry_storm_keeps_the_file_valid_and_ends_at_the_session_cap(tmp_path
         assert call(srv, "GET", "/api/inv/models")[0] == 200
 
 
+def test_a_read_that_meets_an_append_in_flight_is_not_a_404(tmp_path, data, monkeypatch):
+    """The flake of the retry storm, made deterministic.
+
+    The turn thread appends to the session file. A request that reads the file in the middle of an
+    append would see a torn last line, `parse` would return None and the route would answer 404 for
+    a session that exists. The store lock stops that in the real code (store.py, `append` and
+    `raw`). Here the first read while the turn is busy is cut short, so `_state` must reread a busy
+    session once (app.py, `_state`). An idle session is not reread.
+    """
+    gate = Gate()
+    real = store.Store.raw
+    torn = []
+
+    def raw(self, session_id, cap=store.MAX_FILE_BYTES):
+        data_ = real(self, session_id, cap)
+        if data_ is not None and gate.entered.is_set() and not torn:
+            torn.append(1)
+            return data_[:-5]  # the last record is half written
+        return data_
+
+    with RealServer(
+        data, tmp_path, adapter=FakeAdapter(script=HOLD_SCRIPT), registry_factory=gate.factory
+    ) as srv:
+        sid = new_session(srv)
+        assert turn(srv, sid)[0] == 202
+        assert gate.entered.wait(10)
+        monkeypatch.setattr(store.Store, "raw", raw)
+        status, _ = call(srv, "GET", f"/api/inv/sessions/{sid}/history?limit=1")
+        gate.release.set()
+        assert torn
+        assert status == 200  # now 404
+        monkeypatch.undo()
+        wait_idle(srv, sid)
+
+
 def test_a_serial_adapter_runs_one_turn_on_the_whole_server(tmp_path, data, monkeypatch):
     monkeypatch.setattr(inv_app, "gate", lambda adapter, *a, **k: fakes.passed_gate(adapter))
     gate = Gate()
