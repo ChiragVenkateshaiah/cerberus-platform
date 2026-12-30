@@ -85,6 +85,17 @@ test("the module has no UI, platform or package import (only a type-only relativ
   const imports = text.match(/^\s*import\b.*$/gm) ?? [];
   for (const line of imports) expect(line).toMatch(/^import type \{[^}]*\} from "\.\/[a-z-]+";$/);
   expect(text).not.toMatch(/solid-js|@solidjs|\bdocument\b|\bwindow\b|\bbun:|\bnode:|\brequire\(/);
+  // No re-export from any module and no dynamic import: a bare package name must not slip past the line check.
+  expect(text).not.toMatch(/^\s*export\b[^\n]*\bfrom\b/m);
+  expect(text).not.toMatch(/\bimport\s*\(/);
+});
+
+test("the border roles are recorded as decorative: below 3 to 1 on purpose (WCAG 1.4.11), never the only boundary", () => {
+  expect(contrastRatio(TOKENS.dark.border, TOKENS.dark.bg)).toBeLessThan(3);
+  expect(contrastRatio(TOKENS.light.border, TOKENS.light.bg)).toBeLessThan(3);
+  // Recorded ratios (review of 2026-12-30): dark 1.86 on bg, light 2.54 on bg. T5 may tighten them.
+  expect(contrastRatio(TOKENS.dark.border, TOKENS.dark.bg)).toBeCloseTo(1.86, 1);
+  expect(contrastRatio(TOKENS.light.border, TOKENS.light.bg)).toBeCloseTo(2.54, 1);
 });
 
 test("the luminance and the ratio refuse anything that is not a six-digit hex string", () => {
