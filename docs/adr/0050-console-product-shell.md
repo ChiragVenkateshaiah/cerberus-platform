@@ -180,7 +180,7 @@ The work has two stages. Hours are estimates (U). Each slice stops at 150 percen
 | 21.22a | This record | 2 |
 | 21.22b T1 | `design-tokens.ts`; terminal `colors.ts` reads it; token-contrast test | 2 |
 | 21.22c T2 | Terminal left sidebar (sessions 1 to 9, tabs), leader `b`, bottom status line | 3 |
-| 21.22d T3 | Terminal tool blocks: glyphs, durations, leader `f`, `j` and `k` | 3 |
+| 21.22d T3 | Terminal tool blocks: glyphs, durations, leader `f`, `[` and `]` | 3 |
 | 21.22e T4 | Start screen (empty state, key hints, recent sessions) and help overlay | 2.5 |
 | 21.22f T5 | Theme roles polish, dark and light | 1.5 |
 | Gate 1 | The owner looks at `make tui` against the look checklist | |

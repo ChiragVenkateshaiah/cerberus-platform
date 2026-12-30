@@ -92,7 +92,7 @@ Settled points:
    (sessions with filter and numbers 1-9, open tabs, a "Recorded data" section with Replay, Runs, Security); a central
    transcript; one composer fixed at the bottom; a one-line status bar (connection, model, mode, cost meter, context
    meter, version). The page does not scroll; only the transcript and sidebar lists scroll. The sidebar collapses
-   (leader `b`) and has 3 fixed widths (leader `[` and `]`); no drag resize in v1. The palette is an overlay at the top
+   (leader `b`) and has one fixed width of 28 cells (no resize in v1; the plan's three widths were dropped on 2026-12-30). The palette is an overlay at the top
    centre (Ctrl+K). Showcase pages open in the central pane with their 21.5 design kept; palette commands `/replay`,
    `/runs`, `/security` open them. Connect is a small centred prompt inside the workspace frame. Token handover
    (ADR 0041 D2, ADR 0040 D6, threat rows 3 and 12): allowed: the owner pastes the token (memory only); the terminal
@@ -175,7 +175,7 @@ Proposed, 2026-12-30.
 | 21.22a | ADR 0050 PR (Proposed) | 2 | Sonnet review |
 | 21.22b T1 | `design-tokens.ts` in client-core; terminal `colors.ts` reads it; token-contrast test | 2 | `make core-test`; a test that design-tokens.ts imports no DOM or Solid module (client-core is shared by web, terminal and run-cli); terminal tests |
 | 21.22c T2 | Terminal layout: left sidebar (sessions 1-9, tabs), leader `b`, bottom status line | 3 | sidebar keyboard tests; `hostile.test.tsx` new slots |
-| 21.22d T3 | Terminal tool blocks: glyphs, durations, leader `f`/`j`/`k` | 3 | `timeline.test.tsx`; ASCII assertion |
+| 21.22d T3 | Terminal tool blocks: glyphs, durations, leader `f`, `[` and `]` | 3 | `timeline.test.tsx`; ASCII assertion |
 | 21.22e T4 | Start screen (empty state, key hints, recent sessions) and help overlay | 2.5 | help lists `keymapLines`; keyboard tests |
 | 21.22f T5 | Theme roles polish, dark and light | 1.5 | contrast test |
 | Gate 1 | Owner looks at `make tui` against the checklist | | owner word |
