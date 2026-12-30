@@ -93,6 +93,18 @@ function tempDist(index: string | null, files: Record<string, string> = {}): str
   return dir;
 }
 
+test("the entry search ignores a commented script and accepts single quotes and src before type", () => {
+  const dir = tempDist(
+    `<head><!-- <script type="module" src="/assets/old.js"></script> --><script src='/assets/index-Q.js' type='module'></script></head>`,
+    { "assets/index-Q.js": "y", "assets/old.js": "z" },
+  );
+  try {
+    expect(findEntry(dir)).toBe("assets/index-Q.js");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("the entry is found from index.html and tt-allow.js is skipped", () => {
   const dir = tempDist(
     '<head><script type="module" src="/tt-allow.js"></script><script type="module" crossorigin src="/assets/index-AbC.js"></script></head>',

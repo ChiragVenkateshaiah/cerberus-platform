@@ -71,6 +71,7 @@ export function findEntry(distDir) {
   } catch {
     return null;
   }
+  html = html.replace(/<!--[\s\S]*?-->/g, ""); // a commented-out script is not the entry
   for (const tag of html.match(/<script\b[^>]*>/gi) ?? []) {
     if (!/\btype\s*=\s*["']module["']/i.test(tag)) continue;
     const src = /\bsrc\s*=\s*["']([^"']+)["']/i.exec(tag);
