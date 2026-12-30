@@ -29,7 +29,7 @@ tracks what is open and why each newly Accepted ADR was accepted.
 | 0047 | Accepted (2026-12-26): console long drafts: multi-line composer and /draft; external editor deferred; amends nothing; built: multi-line composer (#491) and /draft (#494); external editor not built |
 | 0048 | Accepted (2026-12-26): console eval-window caps. The eval route (`eval_inv --live`) gets its own committed caps (day $2.00, December month $2.00; day amended 2026-12-26 from $0.60 for a one-day eval); console use keeps day $0.30 and month $1.00; one ledger, so the sums count both routes; the session and turn caps and every gate are unchanged. Amends 0039 D6 and D7 for the eval route only. Owner: "Raise caps for one eval window" (2026-12-26). Built in PR #497; no live call yet |
 | 0049 | Accepted (2026-12-27), design stage: Rust differential oracle for the money core; std only, zero crates, never shipped; stage 1 is masking and the ledger money and row rules. Amends 0042 D2 by name; amends nothing else. Owner answers of 2026-12-27 recorded in the ADR. Nothing is built |
-| 0050 | Accepted (2026-12-30), design stage: the console product shell, workspace first, one design language for the terminal and the web; amends 0040 (its bundle-budget note of 2026-12-23, D2 and D3) and adds to 0041 within D5 (its rule is kept); nothing built |
+| 0050 | Accepted (2026-12-30), design stage: the console product shell, workspace first, one design language for the terminal and the web; amends 0040 (its bundle-budget note of 2026-12-23, D2 and D3) and adds to 0041 within D5 (its rule is kept); nothing built. Amendment 1 of 2026-12-30: three phases and three owner reviews |
 
 0030 accepted 2026-11-28 after Run A (s1127100843-a) passed, by owner answer
 of 2026-11-25. 0033 accepted 2026-12-02 in the Phase 17 close-out PR, after the
@@ -621,5 +621,6 @@ Accepted by the owner ("I accept ADR 0050", 2026-12-30). Nothing is built yet: n
 | Status lines in 0040 and 0041 | `docs/adr/0040-console-frontend-stack.md`, `docs/adr/0041-console-terminal-client.md` | done 2026-12-30 (this PR) |
 | Target of the 0040 amendment (D2 is "Components" in the file; the bundle budget is a Status note) | the Sonnet review of the record | pending |
 | Sonnet review of this record | review of the written record | pending |
-| Owner says "I accept" | owner word | pending |
-| Slices T1 to T5 with Gate 1; W0 to W2 with Gate 2; W3 to W8 | evidence per slice in ADR 0050, "Acceptance evidence" | pending |
+| Owner says "I accept" | owner word | done 2026-12-30 ("I accept ADR 0050") |
+| Slices T1 to T5 with Review 1; W0 to W2 with Review 2; W3 to W8, and Review 3 | evidence per slice in ADR 0050, "Acceptance evidence" | pending |
+| Owner words of 2026-12-30: three phases and three owner reviews (Amendment 1) | the plan, section 7 "Phases and reviews (Amendment 1)"; ADR 0050 D7 "Amendment 1" | done 2026-12-30 |
