@@ -37,6 +37,14 @@ the group or others can write give the defaults, with no message. The settings a
 ```
 
 The colours of the terminal come from the design tokens in `console/client-core/src/design-tokens.ts` (ADR 0050 D3).
+The terminal uses six roles: text, muted (DIM in the code), accent, ok, error and warn. The FAKE MODEL banner uses warn.
+Every role passes WCAG AA 4.5 to 1 on the background and on the surface, in dark and light. The contrast table test in
+`design-tokens.test.ts` checks each pair. The dark muted colour is `#7e8491`: 5.12 to 1 on bg, 4.61 to 1 on surface.
+Text on bg is 15.52 to 1, so muted stays the secondary colour.
+
+Borders: the terminal draws its pane and dialog borders in accent, which passes AA. The `border` role is not drawn by the
+terminal. It stays decorative (dark 1.86 to 1, light 2.54 to 1 on bg; below 3 to 1 on purpose). WCAG 1.4.11 needs 3 to 1
+only for a boundary a user needs to see; this role is never the only boundary.
 
 The `keys` object (card 21.20i) sets the chord of an action. The actions are `palette`, `sessions`, `new`,
 `cancel`, `export`, `retry` and `help`. A chord is Ctrl or Alt, or both, with one letter or digit, or a

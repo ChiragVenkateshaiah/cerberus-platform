@@ -6,13 +6,13 @@ import { AA_LARGE, AA_NORMAL, GLYPHS, PADDING_STEPS_PX, ROW_PX, ROLES, TOKENS, T
 
 // The exact ratios, computed from the WCAG formula and rounded to two decimals.
 const EXACT: Record<string, Record<string, number>> = {
-  dark: { "text/bg": 15.52, "text/surface": 13.97, "muted/bg": 3.98, "muted/surface": 3.58, "accent/bg": 7.56, "accent/surface": 6.8, "error/bg": 6.95, "error/surface": 6.25, "ok/bg": 11.03, "ok/surface": 9.93, "warn/bg": 11.51, "warn/surface": 10.36, "focus/bg": 7.56, "focus/surface": 6.8 },
+  dark: { "text/bg": 15.52, "text/surface": 13.97, "muted/bg": 5.12, "muted/surface": 4.61, "accent/bg": 7.56, "accent/surface": 6.8, "error/bg": 6.95, "error/surface": 6.25, "ok/bg": 11.03, "ok/surface": 9.93, "warn/bg": 11.51, "warn/surface": 10.36, "focus/bg": 7.56, "focus/surface": 6.8 },
   light: { "text/bg": 17.74, "text/surface": 16.12, "muted/bg": 7.56, "muted/surface": 6.87, "accent/bg": 6.7, "accent/surface": 6.09, "error/bg": 6.47, "error/surface": 5.88, "ok/bg": 5.02, "ok/surface": 4.56, "warn/bg": 5.02, "warn/surface": 4.56, "focus/bg": 6.7, "focus/surface": 6.09 },
 };
 
-const TEXT_ROLES = ["text", "accent", "error", "ok", "warn"] as const;
+const TEXT_ROLES = ["text", "muted", "accent", "error", "ok", "warn"] as const;
 
-test("every text role reaches WCAG AA (4.5 to 1) on bg and on surface, in dark and light", () => {
+test("every text role, the muted role included, reaches WCAG AA (4.5 to 1) on bg and on surface, in dark and light", () => {
   for (const theme of ["dark", "light"] as const) {
     for (const role of TEXT_ROLES) {
       for (const background of ["bg", "surface"] as const) {
@@ -22,14 +22,13 @@ test("every text role reaches WCAG AA (4.5 to 1) on bg and on surface, in dark a
   }
 });
 
-test("the muted role reaches AA in light; in dark it reaches 3 to 1 (the terminal's existing DIM is kept)", () => {
-  expect(meetsAA(TOKENS.light.muted, TOKENS.light.bg)).toBe(true);
-  expect(meetsAA(TOKENS.light.muted, TOKENS.light.surface)).toBe(true);
-  // Honest record: the dark muted colour #6b7280 is 3.98 to 1 on bg and 3.58 to 1 on surface. It is below AA for
-  // normal text. It is kept unchanged, because the terminal's DIM must not change (slice T1 rule).
-  expect(meetsAA(TOKENS.dark.muted, TOKENS.dark.bg)).toBe(false);
-  expect(meetsAA(TOKENS.dark.muted, TOKENS.dark.bg, true)).toBe(true);
-  expect(meetsAA(TOKENS.dark.muted, TOKENS.dark.surface, true)).toBe(true);
+test("the muted role reaches AA (4.5 to 1) on bg and on surface, in dark and light, and stays dimmer than text", () => {
+  for (const theme of ["dark", "light"] as const) {
+    expect(meetsAA(TOKENS[theme].muted, TOKENS[theme].bg)).toBe(true);
+    expect(meetsAA(TOKENS[theme].muted, TOKENS[theme].surface)).toBe(true);
+    // Muted must stay visibly secondary: its ratio on bg is lower than the ratio of text on bg.
+    expect(contrastRatio(TOKENS[theme].muted, TOKENS[theme].bg)).toBeLessThan(contrastRatio(TOKENS[theme].text, TOKENS[theme].bg));
+  }
 });
 
 test("the exact contrast ratios of each text pair match the table", () => {
@@ -52,8 +51,10 @@ test("the focus ring and the large-text threshold pass 3 to 1 on bg and surface"
   expect(AA_LARGE).toBe(3);
 });
 
-test("the terminal's four colours are unchanged (dark and light)", () => {
-  expect([TOKENS.dark.text, TOKENS.dark.muted, TOKENS.dark.accent, TOKENS.dark.error]).toEqual(["#e5e7eb", "#6b7280", "#60a5fa", "#f87171"]);
+test("the terminal's four colours are pinned (dark and light)", () => {
+  // Deliberate change, slice 21.22f (T5, 2026-12-30): the dark muted was #6b7280 (3.98 to 1 on bg, 3.58 to 1 on
+  // surface, below AA). It is now #7e8491 (5.12 to 1 on bg, 4.61 to 1 on surface). The other values did not change.
+  expect([TOKENS.dark.text, TOKENS.dark.muted, TOKENS.dark.accent, TOKENS.dark.error]).toEqual(["#e5e7eb", "#7e8491", "#60a5fa", "#f87171"]);
   expect([TOKENS.light.text, TOKENS.light.muted, TOKENS.light.accent, TOKENS.light.error]).toEqual(["#111827", "#4b5563", "#1d4ed8", "#b91c1c"]);
 });
 
@@ -93,9 +94,30 @@ test("the module has no UI, platform or package import (only a type-only relativ
 test("the border roles are recorded as decorative: below 3 to 1 on purpose (WCAG 1.4.11), never the only boundary", () => {
   expect(contrastRatio(TOKENS.dark.border, TOKENS.dark.bg)).toBeLessThan(3);
   expect(contrastRatio(TOKENS.light.border, TOKENS.light.bg)).toBeLessThan(3);
-  // Recorded ratios (review of 2026-12-30): dark 1.86 on bg, light 2.54 on bg. T5 may tighten them.
+  // Recorded ratios (review of 2026-12-30): dark 1.86 on bg, light 2.54 on bg. Decision of slice T5 (2026-12-30): the
+  // border role stays decorative. The terminal draws its pane and dialog borders in ACCENT (console/tui/src/colors.ts),
+  // so the border role is not on the terminal screen. The web client may use it only with other separation.
   expect(contrastRatio(TOKENS.dark.border, TOKENS.dark.bg)).toBeCloseTo(1.86, 1);
   expect(contrastRatio(TOKENS.light.border, TOKENS.light.bg)).toBeCloseTo(2.54, 1);
+});
+
+// The minimum of each role, on bg and on surface (ADR 0050 D3, look checklist item 8). A null minimum is a decorative
+// role: it is below 3 to 1 on purpose, and it is never the only boundary. A colour edit that breaks a minimum fails here.
+const MINIMUM: Record<string, number | null> = { text: AA_NORMAL, muted: AA_NORMAL, accent: AA_NORMAL, ok: AA_NORMAL, warn: AA_NORMAL, error: AA_NORMAL, focus: AA_NORMAL, border: null };
+
+test("the contrast table: every role of both themes meets its documented minimum on bg and on surface", () => {
+  for (const theme of ["dark", "light"] as const) {
+    for (const role of ROLES) {
+      if (role === "bg" || role === "surface") continue;
+      expect(role in MINIMUM).toBe(true);
+      for (const background of ["bg", "surface"] as const) {
+        const ratio = contrastRatio(TOKENS[theme][role], TOKENS[theme][background]);
+        const minimum = MINIMUM[role];
+        const row = { theme, pair: `${role}/${background}`, ok: minimum === null ? ratio < AA_LARGE : ratio >= minimum };
+        expect(row).toEqual({ theme, pair: `${role}/${background}`, ok: true });
+      }
+    }
+  }
 });
 
 test("the luminance and the ratio refuse anything that is not a six-digit hex string", () => {

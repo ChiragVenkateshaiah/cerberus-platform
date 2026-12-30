@@ -9,13 +9,15 @@ interface Palette {
   ACCENT: string;
   OK: string;
   ERROR: string;
+  WARN: string;
 }
 
-// The five colours come from the design tokens (client-core design-tokens.ts, ADR 0050 D3): text, muted, accent, ok and
-// error. dark is the look the screen had before card 21.20e. light is the same roles on a white background.
+// The six colours come from the design tokens (client-core design-tokens.ts, ADR 0050 D3): text, muted, accent, ok, error
+// and warn. dark is the look the screen had before card 21.20e, except muted (slice 21.22f, T5: now AA). light is the same
+// roles on a white background.
 function paletteOf(name: ThemeName): Palette {
   const tokens = TOKENS[name];
-  return { TEXT: tokens.text, DIM: tokens.muted, ACCENT: tokens.accent, OK: tokens.ok, ERROR: tokens.error };
+  return { TEXT: tokens.text, DIM: tokens.muted, ACCENT: tokens.accent, OK: tokens.ok, ERROR: tokens.error, WARN: tokens.warn };
 }
 
 const PALETTES: Record<ThemeName, Palette> = { dark: paletteOf("dark"), light: paletteOf("light") };
@@ -26,6 +28,7 @@ export let DIM = PALETTES[DEFAULT_THEME].DIM;
 export let ACCENT = PALETTES[DEFAULT_THEME].ACCENT;
 export let OK = PALETTES[DEFAULT_THEME].OK;
 export let ERROR = PALETTES[DEFAULT_THEME].ERROR;
+export let WARN = PALETTES[DEFAULT_THEME].WARN;
 
 /** Set the colours of one built-in theme. Call it once, before the first render. */
 export function applyTheme(name: ThemeName): void {
@@ -35,4 +38,5 @@ export function applyTheme(name: ThemeName): void {
   ACCENT = palette.ACCENT;
   OK = palette.OK;
   ERROR = palette.ERROR;
+  WARN = palette.WARN;
 }
