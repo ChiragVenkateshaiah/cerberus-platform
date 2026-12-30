@@ -4,7 +4,7 @@ Date: 2026-12-30
 
 ## Status
 
-Accepted (2026-12-30), design stage. The owner answered "I accept ADR 0050" on 2026-12-30 after the Opus plan and a Sonnet review of the record (CHANGES; six findings applied). Amends ADR 0040 (its bundle-budget note of 2026-12-23, D2 for the new shell components, and D3) by name, and adds the terminal layout and glyph set within ADR 0041 D5 (its rule is kept); nothing is built.
+Accepted (2026-12-30), design stage. The owner answered "I accept ADR 0050" on 2026-12-30 after the Opus plan and a Sonnet review of the record (CHANGES; six findings applied). Amends ADR 0040 (its bundle-budget note of 2026-12-23, D2 for the new shell components, and D3) by name, and adds the terminal layout and glyph set within ADR 0041 D5 (its rule is kept). Phase A built and tested 2026-12-30; Review 1 pending.
 
 Amendment 1 of 2026-12-30 changes the stages into three phases with three owner reviews (D7).
 
@@ -345,7 +345,7 @@ In short: answer 1 is the owner's choice of one sign. Answers 3, 4 and 5 were di
 
 ## Acceptance evidence
 
-Status: **Accepted** (2026-12-30), design stage. Built so far: T1 (#532), W0 (#533) and T3 (#534); T2 (#535) is in merge. Amendment 1 of 2026-12-30 sets three phases with three owner reviews (D7).
+Status: **Accepted** (2026-12-30), design stage. Phase A built and tested 2026-12-30; Review 1 pending. Built so far: T1 (#532), T2 (#535), T3 (#534), T4 (#540), T5 (#539) and W0 (#533); test phase A (#541, #544). Amendment 1 of 2026-12-30 sets three phases with three owner reviews (D7).
 
 | Claim | Evidence | State on 2026-12-30 |
 |---|---|---|
@@ -359,15 +359,15 @@ Status: **Accepted** (2026-12-30), design stage. Built so far: T1 (#532), W0 (#5
 | Owner says "I accept" | owner word | done 2026-12-30 ("I accept ADR 0050") |
 | Amendment 1: three phases and three owner reviews | owner words of 2026-12-30; the plan, section 7 "Phases and reviews (Amendment 1)"; D7 "Amendment 1" of this record | done 2026-12-30 (owner words) |
 | Phase 21.22 in `Phases.md` (added when the owner accepts) | `Phases.md` | done 2026-12-30 (#533) |
-| Slices T1 to T5 and Review 1 | `design-tokens.ts` and a token-contrast test (`make core-test`); a test that design-tokens.ts imports no DOM or Solid module (client-core is shared by web, terminal and run-cli); terminal tests; sidebar keyboard tests; `hostile.test.tsx` new slots; `timeline.test.tsx` and an ASCII assertion; help lists `keymapLines`; the owner looks at `make tui` against the look checklist | pending |
-| Slices W0 to W2 and Review 2 | bundle check with the new budgets; `tt-build`, `trusted-types` and `csp` specs over every chunk; `route.test.ts`; the 14 hash specs; keyboard and axe specs in both themes; screenshots S1 and S2; the owner looks at `make app-web` | pending |
+| Slices T1 to T5 and Review 1 | `design-tokens.ts` and a token-contrast test (`make core-test`); a test that design-tokens.ts imports no DOM or Solid module (client-core is shared by web, terminal and run-cli); terminal tests; sidebar keyboard tests; `hostile.test.tsx` new slots; `timeline.test.tsx` and an ASCII assertion; help lists `keymapLines`; the owner looks at `make tui` against the look checklist | T1 (#532), T2 (#535), T3 (#534), T4 (#540) and T5 (#539) done. Review 1 pending the owner; pack: [Review 1, the terminal](../guides/review-1-terminal.md) |
+| Slices W0 to W2 and Review 2 | bundle check with the new budgets; `tt-build`, `trusted-types` and `csp` specs over every chunk; `route.test.ts`; the 14 hash specs; keyboard and axe specs in both themes; screenshots S1 and S2; the owner looks at `make app-web` | W0 (#533) done. W1, W2 and Review 2 pending |
 | Slices W3 to W8 | `connect.spec.ts` unchanged and green; `tools.spec.ts`; `hostile.spec.ts`; `keyboard`, `leader` and `keymap` specs; `replay`, `runs` and `security` specs; screenshot S3; the CI screenshot job; docs links | pending |
-| Test phase A (Amendment 1) | hostile and failure cases; real tmux captures at 80, 120 and 140 columns; full cloud `make verify` | pending |
+| Test phase A (Amendment 1) | hostile and failure cases; real tmux captures at 80, 120 and 140 columns; full cloud `make verify` | done (#541, #544: 41 whole-client tests, findings F-1 to F-9, F-1 to F-8 fixed; captures). The full cloud `make verify` is not run yet (the owner has not said go) |
 | Test phase B (Amendment 1) | browser tests; axe in both themes; screenshots S1 and S2 made on CI | pending |
 | Test phase C (Amendment 1) | full browser suite; bundle check; demo-script walk; cloud `make verify` | pending |
 | Review 3, final (Amendment 1) | the look checklist, all 9 items, with items 5, 6, 7 new; screenshot S3; Milestone 1 sign-off by the owner | pending |
 | Threat rows 66 to 69 and the row 12 update | `docs/security/console-threat-model.md`; `make threat-model-check` (in the slice PR that creates each file) | pending |
 | Hours (39.5 h, U) and the 150 percent stop per slice | the slice PRs; ADR 0039 D9 | pending |
-| Bundle budgets (92 KB entry, 100 KB total, U) | W0 measured build; `check-bundle-size.mjs` history note | W0 measured 2026-12-30: entry 82.36 KB, total 98.82 KB, CSS 5.82 KB (#533) |
+| Bundle budgets (92 KB entry, 100 KB total, U) | W0 measured build; `check-bundle-size.mjs` history note | W0 measured 2026-12-30: entry 82.36 KB, total 98.82 KB, CSS 5.82 KB (#533). After the terminal slices (Phase A, 2026-12-30) the web JS total is 99.03 KB of the 100 KB budget, so the headroom is 0.97 KB. The cause of the 0.21 KB rise is not checked. A budget decision is needed before Review 2 (plan, Phases and reviews) |
 | Terminal colour depth (16-colour or hex) decided before T1 | owner or Sonnet review | done 2026-12-30: hex as today (colors.ts already uses hex); no 16-colour fallback; the Sonnet review of this slice confirms |
 | Idea source and clean-room statement in each PR | the PR description (ADR 0043 D2) | pending |

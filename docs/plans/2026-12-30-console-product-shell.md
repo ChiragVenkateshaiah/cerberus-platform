@@ -224,6 +224,14 @@ Review packs. Each review gives the owner these items:
 
 The answer forms are "accept" and a numbered change list. A numbered change list goes to the fix buffer of that phase. A rejected phase stops the plan: the next phase does not start.
 
+Status of phase A (2026-12-30). Build is done: T1 to T5 (#532, #535, #534, #540, #539). Test phase A is done (#541, #544). Review 1 is pending the owner. Fix buffer A is not used yet. The full cloud `make verify` is not run yet.
+
+Open decisions:
+
+- Web bundle budget: the web JS total is 99.03 KB of the 100 KB budget. The owner must decide before Review 2 (phase B). The cause of the rise from 98.82 KB is not checked.
+- O1 of the ADR 0024 amendment 1: also mask the dashed 4-4-4 form, or bare 12-digit numbers only. The owner chose bare numbers on 2026-12-30. O1 is still open, and the amendment stays Proposed.
+- Dev-session commands (#543): merged. No owner decision on their use for phase B is recorded here (unverified).
+
 ## 8. Open questions
 
 (Asked on 2026-12-30; answers in section 9.)

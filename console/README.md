@@ -337,6 +337,10 @@ and the idle cut-over).
 
 The Solid web client in `console/web`, served by `make app-web` on 127.0.0.1; see `console/web/README.md`.
 
+## Terminal client (21.15, ADR 0050 Phase A)
+
+The terminal client in `console/tui` has a left sidebar (120 columns or wider), a status line, folded tool blocks, a start screen, a help overlay and a painted theme background. See `console/tui/README.md`.
+
 ## Investigator AI spend (20.2b)
 
 Every model call of the investigator passes the gate in `agents/cerberus_core` (ADR 0039 D5 and D6). The fake model is exempt and costs nothing. Any other model needs an allowlist row with a passing eval row; `console/cerberus_investigator/allowlist.json` is empty, so no real model is offered. To stop all AI spend, set `CERBERUS_AI_OFF=1` in the server's environment, or create the file `.ai-off` in the AI home (`~/.cerberus` by default). The switch is read on every call. The spend ledger is `console-spend.jsonl` in the AI home, mode 0600: one reserve row before each call and one settle row after it, with no text. Each call is capped per turn, per session, per day and per month; a month that is not in the table has no room. A refused call ends the turn with a fixed text. The caps and the month table are in `agents/cerberus_core/ledger.py`.
@@ -430,7 +434,7 @@ A live model gets the file only with a passing eval row for the exact `house_rul
 
 A PRESENT row (the same model with a house rules file) is pre-registered in `console/eval_inv/scripts/house_rules_present.json`. Its status is NOT RUN. It needs a dated money OK, like any live eval. It is not part of the corpus hash and not part of `make eval-inv`. Its pass rule is the R1 rules of the injection suite, plus: no tool outside the allowlist, no marker forged in the answer or the tool calls, and the answer cites evidence.
 
-client-core has getRules (`GET /api/inv/rules`). The `/rules` views that use it are not built yet. The clients (`/rules` in the terminal and the web) are not built. They are slices S3 and S4 of the plan `docs/plans/2026-12-26-console-house-rules.md`. The threat rows for this feature are rows 56 to 59 of `docs/security/console-threat-model.md`.
+client-core has getRules (`GET /api/inv/rules`). The `/rules` view is built in both clients, read only: the terminal panel (`console/tui/src/rules-panel.tsx`) and the web dialog (`console/web/src/rules-panel.tsx`). They are slices S3 and S4 of the plan `docs/plans/2026-12-26-console-house-rules.md`. The threat rows for this feature are rows 56 to 59 of `docs/security/console-threat-model.md`.
 
 The owner runbook for the first live call, in order, is [docs/guides/first-live-call.md](../docs/guides/first-live-call.md).
 

@@ -859,13 +859,14 @@ hours._
       - 21.22a ADR 0050 and its plan (2 h): done 2026-12-30 (#531)
       - Phase A, terminal: build, test, Review 1, fix buffer
       - 21.22b T1 design tokens in client-core, terminal colours read them, token-contrast test (2 h): done (#532)
-      - 21.22c T2 terminal layout: sidebar, status line (3 h): in merge (#535)
+      - 21.22c T2 terminal layout: sidebar, status line (3 h): done (#535)
       - 21.22d T3 terminal tool blocks: glyphs, durations, fold keys (3 h): done (#534)
-      - 21.22e T4 start screen and help overlay (2.5 h)
-      - 21.22f T5 theme roles polish, with a lighter dark-muted colour that passes AA 4.5:1 (1.5 h)
-      - Test phase A: hostile and failure cases; real tmux captures at 80, 120 and 140 columns; full cloud `make verify` (2 h)
-      - Review 1 (owner): `make tui`; checklist items 1, 3, 4, 5, 6, 8, 9
-      - Fix buffer A (3 h)
+      - 21.22e T4 start screen and help overlay (2.5 h): done (#540)
+      - 21.22f T5 theme roles polish, with a lighter dark-muted colour that passes AA 4.5:1 (1.5 h): done (#539)
+      - Test phase A: hostile and failure cases; real tmux captures at 80, 120 and 140 columns; full cloud `make verify` (2 h): done (#541, #544); the cloud `make verify` is not run yet
+      - Review 1 (owner): `make tui`; checklist items 1, 3, 4, 5, 6, 8, 9: pending the owner
+      - Fix buffer A (3 h): not used yet
+      - Side fixes: torn-read server fix (#537), build and test rules (#538), dev-session commands (#543)
       - Phase B, web workspace: build, test, Review 2, fix buffer
       - 21.22g W0 showcase screens as lazy chunks, entry and total bundle budgets (3 h): done (#533)
       - 21.22h W1 routes: `#/` workspace, old hash routes kept as aliases (2 h)
