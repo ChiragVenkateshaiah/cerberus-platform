@@ -1,6 +1,11 @@
 # Triage note: the ledger header accepts a float schema (finding F1)
 
-Date: 2026-12-27. Status: a note for the owner. Nothing is fixed. This note is not a decision record.
+Date: 2026-12-27. Status: fixed in this PR (2026-12-30; the owner closed the open items on 2026-12-30). This note is not a decision record.
+
+Fix: `_header_ok` in `agents/cerberus_core/ledger.py` checks the type of each header value, so
+`3.0`, `3e0`, `30e-1`, `0.3e1`, `3.00000000000000000001` and `true` are refused as `ledger_error`.
+The Rust `parse` op in `rust/cerberus-core/src/ledger.rs` refuses a float schema the same way.
+`ledger_reset.py` already checks `type(schema) is int`, so it needed no change.
 
 Found by: the Rust differential oracle, slice 20.11d (ADR 0049). Class under ADR 0049 D6: a Python
 looseness. Python wins (D7), so the oracle is pinned to the Python behaviour and passes.

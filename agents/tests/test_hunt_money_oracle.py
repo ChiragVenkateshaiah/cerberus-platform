@@ -1,10 +1,8 @@
 """Findings of the Rust differential oracle on the ledger money and row rules (ADR 0049, 20.11d).
 
 Each test names a case the oracle (agents/tests/test_diff_core_rs.py) found where the shipped
-Python differs from its own docstring or from a strict reading of it. Python wins (ADR 0049 D7):
-the oracle is pinned to the Python behaviour, and the test here is xfail(strict) until the owner
-and a reviewer decide a fix. When the fix lands, the xfail turns into a pass and strict mode
-fails the run, so the mark gets removed in the same PR.
+Python differed from its own docstring or from a strict reading of it. Each test here now passes:
+the fix landed in the same PR, and the xfail mark was removed. F1 (2026-12-27) is the header case.
 """
 
 import json
@@ -38,12 +36,6 @@ def test_the_schema_3_header_parses():
     assert len(ledger._parse(_file(json.dumps(ledger.HEADER)))) == 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="oracle finding F1 (2026-12-27): _parse compares the parsed header with ==, so "
-    '"schema": 3.0 equals 3 and is accepted. The module docstring says the header must equal '
-    "HEADER exactly. Low severity: the same user can write a valid header anyway.",
-)
 @pytest.mark.parametrize(
     "schema",
     ["3.0", "3e0", "30e-1", "0.3e1", "3.00000000000000000001"],

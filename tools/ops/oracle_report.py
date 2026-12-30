@@ -42,9 +42,9 @@ RUNS = Path("observability") / "runs"
 CRATE = ROOT / "rust" / "cerberus-core"
 STAGE1_TARGET = 1_000_000
 DEFAULT_SEEDS = (101, 202, 303, 404)
-# Open findings of stage 1. Remove an entry only when the owner closes it. See
-# docs/plans/2026-12-27-ledger-header-float-schema.md (F1: a ledger header with schema 3.0).
-OPEN_FINDINGS = ["F1"]
+# Open findings of stage 1. Remove an entry only when the owner closes it. F1 (a ledger header
+# with schema 3.0) was fixed in its PR; see docs/plans/2026-12-27-ledger-header-float-schema.md.
+OPEN_FINDINGS: list[str] = []
 HOSTILE_RSS_KB = 512 * 1024  # the same bound as the harness
 PHASES = ("echo", "mask", "money", "hostile")
 # The share of the budget for each phase. Hostile cases are slow to check and few; they test

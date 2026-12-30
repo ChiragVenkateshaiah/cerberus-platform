@@ -138,7 +138,7 @@ Rules, each pinned by the corpus and the fuzz:
   a Python run with `PYTHONINTMAXSTRDIGITS` changed would differ).
 - A ledger file is UTF-8, ends with a newline (a torn tail refuses), has the header first, and then
   one valid row per line (an empty line refuses).
-- The header is compared like Python `==`: `"schema": 3.0` equals 3 and is accepted (finding F1).
+- The header is compared type-strictly, as Python now does (`_header_ok`): `"schema": 3.0`, `3e0`, `true` and a string are refused (finding F1, fixed).
 - The oracle cannot be asked about a ledger over about 768 KB: a request line is at most 1 MiB.
 
 The port was written from the docstrings and the tests first. The first run of the harness found the
@@ -149,7 +149,7 @@ header comparison and the digit limit). The code of `ledger.py` was read only af
 
 | Id | Class (ADR 0049 D6) | Case | State |
 |---|---|---|---|
-| F1 | Python looseness, Rust pinned to Python | header `"schema": 3.0` (or `3e0`, `30e-1`) is accepted by `_parse`; the docstring says the header must equal HEADER exactly | xfail(strict) tests in `agents/tests/test_hunt_money_oracle.py`; a decision for the owner and a reviewer |
+| F1 | Python looseness (fixed) | header `"schema": 3.0` (or `3e0`, `30e-1`) was accepted by `_parse`; the docstring says the header must equal HEADER exactly | fixed by the type-strict `_header_ok`; the five tests in `agents/tests/test_hunt_money_oracle.py` now pass; Rust matches |
 | F2 | Version or config difference, Rust pinned to Python | an int literal of more than 4,300 digits refuses in Python 3.12 (default limit) | pinned; harness runs Python with the default limit |
 | F4 | Observation, Rust matches Python | `_parse_row` does not apply the write side id check (`0 < len <= 64`), so a stored row with an empty or 65 character `session`, a negative `turn` or a float `cost_usd` such as `4e-7` (counted as 0, half to even) is accepted | none; a reviewer may want the read side to match the write side |
 | F3 | Model rule, not a bug | `_parse_row` called alone raises `ValueError` and its kin on bad JSON; its only caller `_parse` turns them into `ledger_error`, so the harness maps them the same way | none |
@@ -180,7 +180,7 @@ Python and Rust must agree byte for byte on every op. The rules:
 one JSON report (cases per op, seeds, differences, versions, git commit). It writes a file only with
 `--write`, to `observability/runs/rust-oracle-<date>.json`. The `rust-oracle` job runs it with a 120 s
 budget, and the job log is the evidence. ADR 0049 D8 sets the stage 1 goal: 1,000,000 cases with zero
-open differences. Finding F1 (see above) is a Python difference class that is still open.
+open differences. Finding F1 (see above) was a Python difference class; it is fixed and the Rust side matches.
 
 ```
 PYTHONPATH=agents:console python3 tools/ops/oracle_report.py --seeds 101,202 --budget 120

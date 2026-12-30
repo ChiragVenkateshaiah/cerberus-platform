@@ -525,6 +525,16 @@ def _parse_row(line: str) -> _Row:
     return _Row(kind, micro, date, session, turn)
 
 
+def _header_ok(parsed) -> bool:
+    """True when a parsed header is HEADER: the same keys, and each value has the same JSON type.
+
+    Equality alone is not enough: 3.0 == 3 and True == 1 in Python, so the type is checked too.
+    """
+    if not isinstance(parsed, dict) or parsed.keys() != HEADER.keys():
+        return False
+    return all(type(parsed[k]) is type(HEADER[k]) and parsed[k] == HEADER[k] for k in HEADER)
+
+
 def _parse(data: bytes) -> list[_Row]:
     """The rows of a ledger file. Every line must parse; a bad file refuses the call."""
     try:
@@ -532,7 +542,7 @@ def _parse(data: bytes) -> list[_Row]:
         if not text.endswith("\n"):
             raise _refuse()  # a partial last line, or an empty file
         lines = text[:-1].split("\n")
-        if json.loads(lines[0], object_pairs_hook=_no_duplicate_keys) != HEADER:
+        if not _header_ok(json.loads(lines[0], object_pairs_hook=_no_duplicate_keys)):
             raise _refuse()
         return [_parse_row(line) for line in lines[1:]]
     except (UnicodeDecodeError, ValueError, TypeError, IndexError, RecursionError) as exc:

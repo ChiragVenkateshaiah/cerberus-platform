@@ -316,6 +316,36 @@ def test_a_bad_ledger_file_refuses_the_call(home, text):
     assert caught.value.reason == "ledger_error"
 
 
+@pytest.mark.parametrize(
+    "header",
+    [
+        '{"ledger_header": "cerberus-ai-spend", "schema": 3.0}',  # a float equal to 3 (F1)
+        '{"ledger_header": "cerberus-ai-spend", "schema": 3e0}',
+        '{"ledger_header": "cerberus-ai-spend", "schema": 30e-1}',
+        '{"ledger_header": "cerberus-ai-spend", "schema": 0.3e1}',
+        '{"ledger_header": "cerberus-ai-spend", "schema": 3.00000000000000000001}',
+        '{"ledger_header": "cerberus-ai-spend", "schema": true}',  # True == 1, not 3
+        '{"ledger_header": "cerberus-ai-spend", "schema": "3"}',  # a string, not an int
+        '{"ledger_header": "cerberus-ai-spend"}',  # a missing key
+        '{"ledger_header": "cerberus-ai-spend", "schema": 3, "extra": 1}',  # an extra key
+        '{"ledger_header": "cerberus-ai-spend", "schema": {"x": 3}}',  # a nested object
+    ],
+)
+def test_a_header_that_is_not_exactly_the_header_type_refuses(home, header):
+    """A header that equals HEADER only under Python ==, or has another shape, refuses."""
+    _ledger_file(home, header + "\n")
+    with pytest.raises(CallRefused) as caught:
+        _reserve(0.01, home_path=home)
+    assert caught.value.reason == "ledger_error"
+
+
+def test_a_valid_header_with_spaces_and_key_order_parses(home):
+    """Whitespace and key order are not the header's shape: the same values parse."""
+    _ledger_file(home, '{ "schema" : 3 ,  "ledger_header" : "cerberus-ai-spend" }\n')
+    _reserve(0.01, home_path=home)
+    assert _total_usd(home) == Decimal("0.010000")
+
+
 def test_a_file_with_the_wrong_mode_refuses(home):
     """A ledger that is not mode 0600 refuses the call."""
     _ledger_file(home, json.dumps(ledger.HEADER) + "\n", mode="644")

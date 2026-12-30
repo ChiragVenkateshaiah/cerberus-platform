@@ -1124,14 +1124,14 @@ def test_mask_every_sensitive_code_point_in_context(binary: Path, rust_home: Pat
 # ---- ledger money and rows (ADR 0049 D1, slice 20.11d) -----------------------------------------
 # The Python side is the real cerberus_core.ledger. Python wins (D7). A Python raise that is not a
 # CallRefused is a Python bug: the harness records it as "pybug" and does not compare that case.
-# Each known Python bug has an xfail(strict) test in test_hunt_money_oracle.py.
+# Each Python bug the oracle found has a test in test_hunt_money_oracle.py (F1 is fixed).
 
 MONEY_CORPUS = CRATE / "corpus" / "money.jsonl"
 MONEY_OPS = ("to_micro", "format", "parse_money", "parse_row", "parse", "row_line")
 MONEY_SECONDS = 30.0
 MONEY_BATCH = 2000
 MONEY_FIXED_CASES = 6000
-# Python raises that are known (each has an xfail test in test_hunt_money_oracle.py). A new kind
+# Python raises that are known (each would have a test in test_hunt_money_oracle.py). A new kind
 # of raise fails the harness.
 KNOWN_PYTHON_RAISES: frozenset[str] = frozenset()
 
