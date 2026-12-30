@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-30T15:42:12Z",
+  "generated_at": "2026-12-30T16:14:23Z",
   "phases": [
     {
       "number": 0,
@@ -3901,7 +3901,9 @@
           },
           {
             "number": 535,
-            "pending": true
+            "title": "21.22c T2: terminal sidebar (sessions, tabs, recorded data) and status line",
+            "date": "2026-12-30",
+            "merge": "1998a92"
           }
         ],
         "runs": []
@@ -5429,6 +5431,12 @@
       "title": "21.22d T3: terminal tool blocks, fold keys, read-only copy panel",
       "date": "2026-12-30",
       "merge": "e30ef89"
+    },
+    {
+      "number": 535,
+      "title": "21.22c T2: terminal sidebar (sessions, tabs, recorded data) and status line",
+      "date": "2026-12-30",
+      "merge": "1998a92"
     }
   ]
 }
