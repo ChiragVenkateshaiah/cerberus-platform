@@ -130,11 +130,25 @@ def test_the_inputs_have_no_invented_defaults_and_enabled_is_off_by_default(modu
     assert attr(block(module, r'variable\s+"enabled"'), "default") == "false"
 
 
-def test_dev_standing_keeps_the_module_disabled_with_no_profile():
+def test_dev_standing_enables_the_module_with_one_profile_and_no_wildcard():
     call = block(hcl_text(STANDING), r'module\s+"ops_agent_role"')
-    assert attr(call, "enabled") == "false"
-    assert attr(call, "inference_profile_id") == '""'
-    assert attr(call, "routed_regions") == "[]"
+    assert attr(call, "enabled") == "true"
+    profile = one_string(attr(call, "inference_profile_id"))
+    assert profile.startswith("us.") and "*" not in profile
+    assert not re.search(r"[0-9]{12}", profile)
+    regions = strings(attr(call, "routed_regions"))
+    assert regions and "us-east-1" in regions and "*" not in regions
+    assert not re.search(r"[0-9]{12}", call)
+
+
+def test_an_enabled_role_needs_the_employment_check_and_the_anthropic_profile():
+    call = block(hcl_text(STANDING), r'module\s+"ops_agent_role"')
+    if attr(call, "enabled") != "true":
+        return
+    lines = (ROOT / "docs" / "lab" / "README.md").read_text(encoding="utf-8").splitlines()
+    employment = [line for line in lines if "Employment-agreement check" in line]
+    assert employment and all("pending" not in line for line in employment)
+    assert one_string(attr(call, "inference_profile_id")).startswith("us.anthropic.")
 
 
 def test_ci_may_manage_exactly_this_role_and_no_wildcard_role_name():
