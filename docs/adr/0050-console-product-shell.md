@@ -315,17 +315,17 @@ Status: **Accepted** (2026-12-30), design stage. Nothing is built yet: the slice
 | Owner words, verbatim (the rejection, and "Go with C, start the design plan") | the plan, section 1; quoted in Context | done 2026-12-30 (quoted) |
 | Opus plan | [the plan](../plans/2026-12-30-console-product-shell.md), 2026-12-30 | done 2026-12-30 |
 | Owner answers 1 to 6 | "Owner answers" in this record, from plan section 9 | done 2026-12-30 (answer 1 is the owner's choice. Answers 3, 4 and 5 were dialog answers: the owner picked the recommended option. Answers 2 and 6 were not asked as dialog questions. They were taken as recommended and the owner did not object.) |
-| Status lines in 0040 and 0041 | `docs/adr/0040-console-frontend-stack.md` and `docs/adr/0041-console-terminal-client.md`, Status (one line each) | done 2026-12-30 (this PR) |
-| Row in the status table, and a Proposed record block | `docs/adr-status.md` | done 2026-12-30 (this PR) |
+| Status lines in 0040 and 0041 | `docs/adr/0040-console-frontend-stack.md` and `docs/adr/0041-console-terminal-client.md`, Status (one line each) | done 2026-12-30 (#533) |
+| Row in the status table, and a Proposed record block | `docs/adr-status.md` | done 2026-12-30 (#533) |
 | Target of the 0040 amendment (D2 is "Components" in the file; the bundle budget is a Status note) | the Sonnet review of this record | done 2026-12-30 (the targets were corrected: the bundle-budget note, D2 for new components, D3) |
 | Sonnet review of this record | review of the written record | done 2026-12-30 (CHANGES; six findings applied) |
 | Owner says "I accept" | owner word | done 2026-12-30 ("I accept ADR 0050") |
-| Phase 21.22 in `Phases.md` (added when the owner accepts) | `Phases.md` | done 2026-12-30 (this PR) |
+| Phase 21.22 in `Phases.md` (added when the owner accepts) | `Phases.md` | done 2026-12-30 (#533) |
 | Slices T1 to T5 and Gate 1 | `design-tokens.ts` and a token-contrast test (`make core-test`); a test that design-tokens.ts imports no DOM or Solid module (client-core is shared by web, terminal and run-cli); terminal tests; sidebar keyboard tests; `hostile.test.tsx` new slots; `timeline.test.tsx` and an ASCII assertion; help lists `keymapLines`; the owner looks at `make tui` against the look checklist | pending |
 | Slices W0 to W2 and Gate 2 | bundle check with the new budgets; `tt-build`, `trusted-types` and `csp` specs over every chunk; `route.test.ts`; the 14 hash specs; keyboard and axe specs in both themes; screenshots S1 and S2; the owner looks at `make app-web` | pending |
 | Slices W3 to W8 | `connect.spec.ts` unchanged and green; `tools.spec.ts`; `hostile.spec.ts`; `keyboard`, `leader` and `keymap` specs; `replay`, `runs` and `security` specs; screenshot S3; the CI screenshot job; docs links | pending |
 | Threat rows 66 to 69 and the row 12 update | `docs/security/console-threat-model.md`; `make threat-model-check` (in the slice PR that creates each file) | pending |
 | Hours (39.5 h, U) and the 150 percent stop per slice | the slice PRs; ADR 0039 D9 | pending |
-| Bundle budgets (92 KB entry, 100 KB total, U) | W0 measured build; `check-bundle-size.mjs` history note | pending |
+| Bundle budgets (92 KB entry, 100 KB total, U) | W0 measured build; `check-bundle-size.mjs` history note | W0 measured 2026-12-30: entry 82.36 KB, total 98.82 KB, CSS 5.82 KB (#533) |
 | Terminal colour depth (16-colour or hex) decided before T1 | owner or Sonnet review | done 2026-12-30: hex as today (colors.ts already uses hex); no 16-colour fallback; the Sonnet review of this slice confirms |
 | Idea source and clean-room statement in each PR | the PR description (ADR 0043 D2) | pending |

@@ -81,6 +81,18 @@ test("the build writes the default policy and loads it before the main module", 
   expect(html).not.toMatch(/<script(?![^>]*\bsrc=)/);
 });
 
+test("the build splits the three showcase screens into their own chunks, and the scan below reads every one", () => {
+  const scanned = files(out).filter((f) => f.endsWith(".js") && !f.endsWith("tt-allow.js"));
+  const names = scanned.map((f) => f.slice(out.length + 1));
+  for (const screen of ["replay-screen", "runs-screen", "security-screen"]) {
+    expect(names.some((n) => new RegExp(`^assets/${screen}-[\\w-]+\\.js$`).test(n))).toBe(true);
+  }
+  // index.html names only the entry script (and the policy script): a chunk is never a script tag.
+  const html = readFileSync(join(out, "index.html"), "utf8");
+  const scripts = [...html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
+  expect(scripts.filter((s) => s !== "/tt-allow.js")).toHaveLength(1);
+});
+
 test("every markup string in the build output is accepted by the shipped policy", () => {
   const accepts = shippedCreateHTML();
   const found: string[] = [];
