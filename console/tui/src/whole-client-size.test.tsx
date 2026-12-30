@@ -21,9 +21,9 @@ const SIZES: readonly (readonly [number, number])[] = [
 type Prepare = (m: Mounted) => Promise<void>;
 
 /**
- * The states. minRows is the smallest height at which the composer must show. A list, a dialog and the copy panel
- * hold 10 rows of text, so they need about 20 rows. This is a known limit of the layout (see the report): below it
- * the layer pushes the composer off the screen. The test records the limit, and fails when the limit gets worse.
+ * The states. minRows is the smallest height at which the composer must show. Finding F-5 (fixed): the copy panel, the
+ * lists and the default dialog body size their rows from the height (panelRows). The copy panel and the delete dialog
+ * now keep the composer at 10 rows (they were 20). The heights between 10 and 20 are not in SIZES, so they are not checked.
  */
 const STATES: { name: string; minRows: number; prepare: Prepare }[] = [
   { name: "empty start screen", minRows: 5, prepare: async () => {} },
@@ -60,7 +60,7 @@ const STATES: { name: string; minRows: number; prepare: Prepare }[] = [
   },
   {
     name: "copy panel open",
-    minRows: 20,
+    minRows: 10,
     prepare: async (m) => {
       loadTurn(m.store, THREE_TOOLS);
       await leader(m.setup, "c");
@@ -111,6 +111,24 @@ test("size sweep: a resize of a live screen keeps the frame clean (every size, o
     expect(hasComposer(await frameOf(m.setup))).toBe(true);
   } finally {
     await m.setup.dispose();
+  }
+});
+
+// Finding F-7 (fixed): a wide table result is cut to the pane, so its rows do not wrap at 80 or 140 columns.
+test("finding F-7: a wide table result keeps every row inside the screen at 80 and 140 columns", async () => {
+  const wide = Array.from({ length: 3 }, (_, row) => Array.from({ length: 12 }, (_, col) => `r${row}c${col}${"x".repeat(20)}`).join(" | ")).join("\n");
+  for (const width of [80, 140]) {
+    const m = await mount({ width, height: 60 });
+    try {
+      loadTurn(m.store, [{ name: "wide", args: { a: "1" }, text: wide }]);
+      await typeLine(m.setup, "/tools");
+      await press(m.setup, "enter");
+      const frame = await frameOf(m.setup);
+      expect({ width, problems: frameProblems(frame, width) }).toEqual({ width, problems: [] });
+      expect(frame).toContain("...");
+    } finally {
+      await m.setup.dispose();
+    }
   }
 });
 

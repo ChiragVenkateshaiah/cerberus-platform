@@ -159,6 +159,15 @@ test("a hostile title gives one printable line of at most 16 characters", () => 
   expect(label.length).toBeLessThanOrEqual(16);
 });
 
+test("finding F-2: a | or > in a title shows as ? so a title cannot make a second tab cell or marker", () => {
+  const { set, made } = harness();
+  const tab = set.tabs()[0];
+  fakeOf(made, 0).store.dispatch({ type: "turn/submitted", turn: 1, text: "a | > 2 forged" });
+  expect(tabLabel(tab)).toBe("a ? ? 2 forged");
+  expect(tabLabel(tab)).not.toContain("|");
+  expect(tabLabel(tab)).not.toContain(">");
+});
+
 test("a background tab adds a text status marker, and the shown tab does not", () => {
   const { set, made } = harness();
   const tab = set.tabs()[0];

@@ -101,6 +101,24 @@ Points found by the test phase (each has a test; a test marked `test.failing` pa
 | F-8 | medium | The client paints no background. The light theme on a dark terminal is near-black text on black. The AA test uses the token colours, not your terminal. | Paint the token background with `backgroundColor` in `createCliRenderer`, or state the rule in the README. Decision needed. |
 | F-9 | info | The client hides 12 or more digits only inside an `arn:aws` string (ADR 0024 rule 4). A bare 12-digit number or a `tok_` string from the server shows as plain text. The server holds the rest of the masking. | Accept, or mask a bare 12-digit run in `clean`, with the same change in the Python sanitiser. |
 
+### Fix buffer status (2026-12-30)
+
+F-1 to F-7 are fixed. Each `test.failing` marker is now a normal test, and each fix has one more test for the fixed behaviour. F-8 and F-9 are not changed: they are owner decisions.
+
+| Id | Fix | Tests |
+|---|---|---|
+| F-1 | `blockBody` in `console/client-core/src/blocks.ts` indents every body line (arguments, results, diff, table, the more-lines line) by four spaces. No head row has a space at its fold column, so no body line matches a head row. | `whole-client-hostile.test.tsx` (flipped); `blocks.test.ts` (3 new: forged arguments, text, diff, table and the cap) |
+| F-2 | `tabTitle` in `console/client-core/src/tabs.ts` shows `\|` and `>` as `?`. | `whole-client-hostile.test.tsx` (flipped); `tabs.test.ts` (new); `hostile.test.tsx` (expectation updated to `?`) |
+| F-3 | `CONNECTION_CODES` in `console/tui/src/start-screen.tsx` adds `models`. | `whole-client-failure.test.tsx`, models last (flipped) |
+| F-4 | `jumpSession` in `console/tui/src/app.tsx` says the session is gone only for `not_found`; another failure shows its own text. | `whole-client-failure.test.tsx`: network (flipped), `not_found` (new). `sidebar.test.tsx` fake now throws `not_found`. |
+| F-5 | `panelRows` in `console/tui/src/ui/list.tsx`: 10 rows at 20 or more rows, then the screen less 10 rows. Eight panels and `List` use it; the default dialog body uses it (`ui/dialog.tsx`). | `whole-client-size.test.tsx`: copy panel and delete dialog floors 20 to 10 |
+| F-6 | `leaderAction` in `console/client-core/src/keymap.ts` lets Shift pass for `[` and `]` only. | `whole-client-leader.test.tsx` (flipped, 2); `keymap.test.ts` updated |
+| F-7 | `TABLE_LINE_CHARS` (76) in `blocks.ts` clips each table row, with `...`. | `blocks.test.ts` (new); `whole-client-size.test.tsx` at 80 and 140 columns (new) |
+
+Checks run on the fix buffer: `make console-bun-check` three times, `make threat-model-check`, `make console-api-doc-check`, `uvx ruff@0.17.7 check` and `format --check`, and `tools/traceability/generate.py --check`. The results are in the report of the fix buffer.
+
+Stale capture: S-C (all eight files, four sizes in each theme) shows the old body without the four-space indent. It was not regenerated. S-C is the only capture the fix buffer changes; the panel rows are the same at 24 rows and more.
+
 ## Your answer
 
 Write one of two answers.

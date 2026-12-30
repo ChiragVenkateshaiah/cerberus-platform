@@ -27,8 +27,8 @@ export const START_RECENT = 5;
 export const RECENT_MIN_ROWS = 30;
 /** The start line of an empty tab. */
 export const START_TEXT = "Type a question and press Enter";
-/** The error codes of the connection path (client-core api errors and the event stream). The start screen shows them. */
-export const CONNECTION_CODES: readonly string[] = ["network", "stream", "unauthorized"];
+/** The error codes of the connection path (client-core api errors and the event stream). The start screen shows them. "models" is a failed model list (finding F-3). */
+export const CONNECTION_CODES: readonly string[] = ["network", "stream", "unauthorized", "models"];
 /** The label of the recent list. */
 export const RECENT_HEAD = "Recent";
 /** The label of the key hints. */

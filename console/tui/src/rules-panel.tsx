@@ -16,7 +16,7 @@ import {
 import { SafeText } from "./safe";
 import { DIM, TEXT } from "./colors";
 import { useFocus } from "./ui/focus";
-import { DEFAULT_ROWS, fitRow, keepVisible } from "./ui/list";
+import { panelRows, fitRow, keepVisible } from "./ui/list";
 
 const SELECTED = "> ";
 const UNSELECTED = "  ";
@@ -36,6 +36,7 @@ export function RulesPanel(props: RulesPanelProps) {
   const layer = focus.open();
   onCleanup(() => focus.close(layer));
   const dimensions = useTerminalDimensions();
+  const pageRows = () => panelRows(dimensions().height);
   const width = () => dimensions().width;
   const lines = (): string[] => {
     const shown = props.shown;
@@ -44,16 +45,16 @@ export function RulesPanel(props: RulesPanelProps) {
   const [selected, setSelected] = createSignal(0);
   const [top, setTop] = createSignal(0);
   const at = () => Math.min(selected(), Math.max(0, lines().length - 1));
-  const start = () => keepVisible(top(), at(), DEFAULT_ROWS);
+  const start = () => keepVisible(top(), at(), pageRows());
   const visible = () =>
     lines()
-      .slice(start(), start() + DEFAULT_ROWS)
+      .slice(start(), start() + pageRows())
       .map((text, i) => ({ index: start() + i, text }));
 
   function moveTo(index: number): void {
     const next = Math.max(0, Math.min(index, lines().length - 1));
     setSelected(next);
-    setTop(keepVisible(top(), next, DEFAULT_ROWS));
+    setTop(keepVisible(top(), next, pageRows()));
   }
 
   function close(): void {
@@ -67,8 +68,8 @@ export function RulesPanel(props: RulesPanelProps) {
     else if (key.name === "down") moveTo(at() + 1);
     else if (key.name === "home") moveTo(0);
     else if (key.name === "end") moveTo(lines().length - 1);
-    else if (key.name === "pageup") moveTo(at() - DEFAULT_ROWS);
-    else if (key.name === "pagedown") moveTo(at() + DEFAULT_ROWS);
+    else if (key.name === "pageup") moveTo(at() - pageRows());
+    else if (key.name === "pagedown") moveTo(at() + pageRows());
     else if (key.name === "escape" || (key.ctrl && key.name === "c")) close();
   });
 

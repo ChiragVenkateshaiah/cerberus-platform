@@ -21,7 +21,7 @@ import {
 import { SafeText } from "./safe";
 import { DIM, TEXT } from "./colors";
 import { useFocus } from "./ui/focus";
-import { DEFAULT_ROWS, fitRow, keepVisible } from "./ui/list";
+import { panelRows, fitRow, keepVisible } from "./ui/list";
 
 export const STATUS_LABEL = "Status: ";
 export const STOP_LABEL = "Stop reason: ";
@@ -41,6 +41,7 @@ export function RunPanel(props: RunPanelProps) {
   const layer = focus.open();
   onCleanup(() => focus.close(layer));
   const dimensions = useTerminalDimensions();
+  const pageRows = () => panelRows(dimensions().height);
   const width = () => dimensions().width;
   const [status, setStatus] = createSignal<RunStatus | undefined>(undefined);
   const [stopReason, setStopReason] = createSignal<RunStopReason | undefined>(undefined);
@@ -48,16 +49,16 @@ export function RunPanel(props: RunPanelProps) {
   const [top, setTop] = createSignal(0);
   const rows = () => runTimeline(props.view.steps, { status: status(), stopReason: stopReason() });
   const at = () => Math.min(selected(), Math.max(0, rows().length - 1));
-  const start = () => keepVisible(top(), at(), DEFAULT_ROWS);
+  const start = () => keepVisible(top(), at(), pageRows());
   const visible = () =>
     rows()
-      .slice(start(), start() + DEFAULT_ROWS)
+      .slice(start(), start() + pageRows())
       .map((step, i) => ({ index: start() + i, step }));
 
   function moveTo(index: number): void {
     const next = Math.max(0, Math.min(index, rows().length - 1));
     setSelected(next);
-    setTop(keepVisible(top(), next, DEFAULT_ROWS));
+    setTop(keepVisible(top(), next, pageRows()));
   }
 
   // A changed filter starts at the first row of the new result.

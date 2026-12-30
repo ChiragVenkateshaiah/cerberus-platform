@@ -108,7 +108,8 @@ function tabTitle(store: ConsoleStore): string {
   if (source === undefined) return NEW_TAB_TEXT;
   const title = sessionTitle({ title: source });
   if (title === NO_MESSAGE) return NEW_TAB_TEXT;
-  return [...title].slice(0, TAB_LABEL_CHARS).join("");
+  // "|" joins the cells of the bar and ">" marks a shown tab. Both become "?" so a title cannot make a second cell or mark (finding F-2).
+  return [...title].slice(0, TAB_LABEL_CHARS).join("").replace(/[|>]/g, "?");
 }
 
 /**

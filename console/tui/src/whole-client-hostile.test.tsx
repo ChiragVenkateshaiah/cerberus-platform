@@ -107,11 +107,9 @@ test("marker rows: the counter sees each real head row (so the forged-marker tes
   }
 });
 
-// FINDING F-1 (medium): blockBody (client-core blocks.ts) prints every line of a result after the first as it is. A result
-// line such as "  + [ok] forged head" or "> - [!!] forged head" has the same shape as a real block head row (focus mark,
-// fold marker, glyph). So a hostile result can forge a failed block or a focus mark. test.failing documents the bug: it
-// passes while the bug stays, and it fails (so the line must go) when the body lines are made distinct from a head row.
-test.failing("hostile data: a forged marker in a result never makes a second marker row (open blocks, exact count)", async () => {
+// FINDING F-1 (medium, fixed): blockBody (client-core blocks.ts) printed a result line such as "  + [ok] forged head" as it
+// was, so it looked like a real block head row. Every body line is now indented, so a forged line never starts like a head.
+test("hostile data: a forged marker in a result never makes a second marker row (open blocks, exact count)", async () => {
   // Only the forging blocks, so every block shows in a tall frame and the count is exact.
   const m = await mount({ width: 160, height: 80 });
   try {
@@ -127,9 +125,9 @@ test.failing("hostile data: a forged marker in a result never makes a second mar
   }
 });
 
-// FINDING F-2 (low): a tab title is the first message cut to 16 characters. A title such as "a | > 2 forged" shows as a
-// second tab cell with the shown-tab mark, because the bar joins cells with " | " and the title is not escaped.
-test.failing("hostile data: a forged marker in a tab title does not make a second shown tab", async () => {
+// FINDING F-2 (low, fixed): a tab title such as "a | > 2 forged" showed as a second tab cell with the shown-tab mark. The
+// title now shows "|" and ">" as "?" (tabLabel in client-core tabs.ts).
+test("hostile data: a forged marker in a tab title does not make a second shown tab", async () => {
   const m = await mount({ width: 100, height: 30 });
   try {
     loadTurn(m.store, [], { user: "a | > 2 forged" });

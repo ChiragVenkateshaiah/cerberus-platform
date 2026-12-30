@@ -445,9 +445,11 @@ export function App(props: AppProps) {
       if (shown) {
         tab.store.dispatch({ type: "errors/cleared" });
       } else {
-        // The server no longer has the session. Its new tab closes, and the notice shows in the tab that is shown now.
+        // The server no longer has the session, or the history did not load (finding F-4). Only not_found says gone; any other
+        // failure shows its own fixed text. Its new tab closes, and the notice shows in the tab that is shown now.
+        const failure = tab.store.state.errors.at(-1);
         tabs.close(tab.id);
-        commands.notice(SESSION_GONE_TEXT);
+        commands.notice(failure === undefined || failure.code === "not_found" ? SESSION_GONE_TEXT : failure.text);
       }
       scheduleReload();
     });

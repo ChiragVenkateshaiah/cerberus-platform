@@ -8,7 +8,7 @@ import type { CompareResult } from "console-client-core";
 import { SafeText } from "./safe";
 import { DIM, TEXT } from "./colors";
 import { useFocus } from "./ui/focus";
-import { DEFAULT_ROWS, EMPTY_TEXT, fitRow, keepVisible } from "./ui/list";
+import { panelRows, EMPTY_TEXT, fitRow, keepVisible } from "./ui/list";
 
 export const CHANGES_LABEL = "Changes only: ";
 export const CHANGES_KEY_TEXT = "d to change";
@@ -47,22 +47,23 @@ export function ComparePanel(props: ComparePanelProps) {
   const layer = focus.open();
   onCleanup(() => focus.close(layer));
   const dimensions = useTerminalDimensions();
+  const pageRows = () => panelRows(dimensions().height);
   const width = () => dimensions().width;
   const [changesOnly, setChangesOnly] = createSignal(false);
   const [selected, setSelected] = createSignal(0);
   const [top, setTop] = createSignal(0);
   const rows = () => (changesOnly() ? props.result.rows.filter(hasChange) : props.result.rows);
   const at = () => Math.min(selected(), Math.max(0, rows().length - 1));
-  const start = () => keepVisible(top(), at(), DEFAULT_ROWS);
+  const start = () => keepVisible(top(), at(), pageRows());
   const visible = () =>
     rows()
-      .slice(start(), start() + DEFAULT_ROWS)
+      .slice(start(), start() + pageRows())
       .map((row, i) => ({ index: start() + i, row }));
 
   function moveTo(index: number): void {
     const next = Math.max(0, Math.min(index, rows().length - 1));
     setSelected(next);
-    setTop(keepVisible(top(), next, DEFAULT_ROWS));
+    setTop(keepVisible(top(), next, pageRows()));
   }
 
   // A changed filter starts at the first row of the new result.
@@ -82,8 +83,8 @@ export function ComparePanel(props: ComparePanelProps) {
     else if (key.name === "down") moveTo(at() + 1);
     else if (key.name === "home") moveTo(0);
     else if (key.name === "end") moveTo(rows().length - 1);
-    else if (key.name === "pageup") moveTo(at() - DEFAULT_ROWS);
-    else if (key.name === "pagedown") moveTo(at() + DEFAULT_ROWS);
+    else if (key.name === "pageup") moveTo(at() - pageRows());
+    else if (key.name === "pagedown") moveTo(at() + pageRows());
     else if (key.name === "escape" || (key.ctrl && key.name === "c")) close();
     else if (!key.ctrl && !key.meta && key.name === "d") {
       setChangesOnly(!changesOnly());

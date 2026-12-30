@@ -62,12 +62,10 @@ test("leader [ and ] move the block focus in kitty mode with no shift flag", asy
   }
 });
 
-// FINDING F-6 (low): leaderAction in client-core keymap.ts refuses any key with Shift (`if (input.shift ...) return null`). A
-// terminal that reports the Shift state of "[" (the kitty protocol with all keys as escape codes, on a layout where
-// "[" needs Shift) sends name "[" with shift true, and the leader ends with no action and swallows the key. The default
-// OpenTUI flags report text keys as plain text, so most terminals send shift false; the risk is for a terminal or a setting
-// that reports the modifier. Proposed fix: in leaderAction, let shift pass for "[" and "]" only.
-test.failing("leader accepts a shifted '[' and ']' on a layout that needs Shift (kitty mode)", async () => {
+// FINDING F-6 (low, fixed): leaderAction refused any key with Shift. A terminal that reports Shift with "[" (the kitty protocol
+// on a layout where "[" needs Shift) sent name "[" with shift true, and the leader gave no action. Shift now passes for
+// "[" and "]" only (keymap.ts leaderAction).
+test("leader accepts a shifted '[' and ']' on a layout that needs Shift (kitty mode)", async () => {
   const m = await mount({ width: 100, height: 40, kitty: true });
   try {
     loadTurn(m.store, THREE_TOOLS);
@@ -93,7 +91,11 @@ test("leaderStep: an unshifted '[' and ']' give an action; a shifted letter is r
   expect(leaderStep(LEADER_IDLE, { key: "x", ctrl: false, alt: false, shift: false }, 0).swallowed).toBe(false);
 });
 
-test.failing("leaderStep: a shifted '[' and ']' give an action (finding F-6)", () => {
+test("leaderStep: a shifted '[' and ']' give an action (finding F-6)", () => {
   expect(step("[", true)).toBe("blockPrev");
   expect(step("]", true)).toBe("blockNext");
+  // Shift still refuses every other leader key, a digit and a letter (only "[" and "]" changed).
+  expect(step("1", true)).toBeNull();
+  expect(step("c", true)).toBeNull();
+  expect(leaderStep(armed, { key: "[", ctrl: true, alt: false, shift: true }, 1100).action).toBeNull();
 });

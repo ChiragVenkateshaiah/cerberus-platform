@@ -252,8 +252,9 @@ test("leader [ is the previous block and leader ] is the next block, and both ar
   expect(LEADER_KEYS.blockNext).toBe("]");
   expect(leaderStep({ armedAt: 0 }, letter("["), 1)).toEqual({ state: LEADER_IDLE, action: "blockPrev", swallowed: true });
   expect(leaderStep({ armedAt: 0 }, letter("]"), 1)).toEqual({ state: LEADER_IDLE, action: "blockNext", swallowed: true });
-  // With Shift, Ctrl or Alt the key is not the second key, so nothing runs.
-  expect(leaderStep({ armedAt: 0 }, { key: "[", ctrl: false, alt: false, shift: true }, 1).action).toBeNull();
+  // Shift passes for "[" and "]" only (finding F-6); with Ctrl or Alt the key is not the second key, so nothing runs.
+  expect(leaderStep({ armedAt: 0 }, { key: "[", ctrl: false, alt: false, shift: true }, 1).action).toBe("blockPrev");
+  expect(leaderStep({ armedAt: 0 }, { key: "]", ctrl: false, alt: false, shift: true }, 1).action).toBe("blockNext");
   expect(leaderStep({ armedAt: 0 }, { key: "]", ctrl: true, alt: false, shift: false }, 1).action).toBeNull();
   // Idle, a bracket is not swallowed, so it is typed as before.
   expect(leaderStep(LEADER_IDLE, letter("["), 0)).toEqual({ state: LEADER_IDLE, action: null, swallowed: false });

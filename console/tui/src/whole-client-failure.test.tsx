@@ -69,11 +69,9 @@ test("server unreachable at start: the start screen shows one clear line and the
   }
 });
 
-// FINDING F-3 (low): main.tsx reports a failed model list with code "models" and the fixed text "The request failed.".
-// The start screen shows only the codes network, stream and unauthorized (CONNECTION_CODES). When the server is down,
-// the model list and the session list both fail, and the error that arrives last decides the screen. If the model
-// list failure arrives last, the start screen shows the normal start line and no next key; only the footer shows an error.
-test.failing("server unreachable at start: the models failure arriving last still shows the next key", async () => {
+// FINDING F-3 (low, fixed): main.tsx reports a failed model list with code "models" and the fixed text "The request failed.".
+// CONNECTION_CODES now holds "models", so the start screen keeps the problem line and the next key when that error arrives last.
+test("server unreachable at start: the models failure arriving last still shows the next key", async () => {
   const r = await run({ listSessions: async () => { throw new NetworkError(); } }, { sidebarList: true });
   try {
     await settle(r.setup);
@@ -255,7 +253,9 @@ test("a sidebar jump (leader 1) with a failing history load: one fixed line, the
     await leader(r.setup, "1");
     await settle(r.setup, 60);
     let frame = await frameOf(r.setup);
-    expect(frame).toContain("That session is gone. Its tab is closed.");
+    // A network failure is not "gone" (finding F-4): it shows the connection line.
+    expect(frame).toContain("The request did not complete.");
+    expect(frame).not.toContain("That session is gone");
     fail = false;
     await leader(r.setup, "2");
     await settle(r.setup, 60);
@@ -267,10 +267,9 @@ test("a sidebar jump (leader 1) with a failing history load: one fixed line, the
   }
 });
 
-// FINDING F-4 (low): the sidebar jump reports every failed history load as "That session is gone. Its tab is closed.".
-// A network failure (the server is still there) gets the same text as a deleted session. The text is wrong for a
-// network drop. The fixed text should name the failure ("The request did not complete.") when the error is not not_found.
-test.failing("a sidebar jump with a network failure does not say that the session is gone", async () => {
+// FINDING F-4 (low, fixed): the sidebar jump said "That session is gone. Its tab is closed." for every failed history load.
+// Now only not_found gets that text; a network failure shows its own fixed text.
+test("a sidebar jump with a network failure does not say that the session is gone", async () => {
   const list = summaries(["alpha"]);
   const r = await run(
     { listSessions: async () => ({ ok: true, sessions: list }), getHistory: async () => { throw new NetworkError(); } },
@@ -281,6 +280,23 @@ test.failing("a sidebar jump with a network failure does not say that the sessio
     await leader(r.setup, "1");
     await settle(r.setup, 60);
     expect(await frameOf(r.setup)).not.toContain("That session is gone");
+    expect(await frameOf(r.setup)).toContain("The request did not complete.");
+  } finally {
+    await r.setup.dispose();
+  }
+});
+
+test("a sidebar jump to a session the server does not have (not_found) says that the session is gone", async () => {
+  const list = summaries(["alpha"]);
+  const r = await run(
+    { listSessions: async () => ({ ok: true, sessions: list }), getHistory: async () => { throw new ApiError(404, "not_found", SERVER_TEXT); } },
+    { width: 140, height: 40, sidebarList: true },
+  );
+  try {
+    await settle(r.setup);
+    await leader(r.setup, "1");
+    await settle(r.setup, 60);
+    expect(await frameOf(r.setup)).toContain("That session is gone. Its tab is closed.");
   } finally {
     await r.setup.dispose();
   }

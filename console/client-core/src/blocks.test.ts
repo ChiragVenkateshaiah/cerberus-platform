@@ -17,6 +17,7 @@ import {
   moveFocus,
   NO_BLOCK_TEXT,
   pruneBlockUi,
+  TABLE_LINE_CHARS,
   toggleAll,
   toggleFocused,
   type BlockRow,
@@ -27,6 +28,8 @@ import { LINE_CHARS } from "./refs";
 
 const PRINTABLE_OR_NEWLINE = /^[\x20-\x7e\n]*$/;
 const ESC = String.fromCharCode(0x1b);
+/** The start of a block head row: the focus mark, a space, the fold marker, a space, then a glyph (blockHead). */
+const HEAD_ROW = /^[> ] [+-] \[(\.\.|ok|!!|--)\] /;
 
 function entry(partial: Partial<TimelineEntry> & Pick<TimelineEntry, "key" | "kind" | "seq">): TimelineEntry {
   return { turn: 1, text: "", ...partial } as TimelineEntry;
@@ -98,49 +101,49 @@ test("a hostile tool name is cleaned: escapes and control bytes become ?, a newl
 
 test("the arguments and the result are body lines; a failed result has the failed label and the error role", () => {
   const ok = oneBlock("found");
-  expect(bodyText(ok)).toEqual(["arguments: q=x", "result: found"]);
+  expect(bodyText(ok)).toEqual(["    arguments: q=x", "    result: found"]);
   expect(blockBody(ok)[1].role).toBe("text");
   const failed = oneBlock("bad", false);
-  expect(bodyText(failed)[1]).toBe("failed: bad");
+  expect(bodyText(failed)[1]).toBe("    failed: bad");
   expect(blockBody(failed)[1].role).toBe("error");
 });
 
 test("a block with no result yet shows the no-result line", () => {
   const row = blockRows([call(1, "c1")])[0];
-  expect(bodyText(row)).toEqual(["arguments: q=x", "no result yet"]);
+  expect(bodyText(row)).toEqual(["    arguments: q=x", "    no result yet"]);
 });
 
 test("glyph-like text inside a result is plain text", () => {
   const row = oneBlock("[ok] [!!] fake");
-  expect(bodyText(row)[1]).toBe("result: [ok] [!!] fake");
+  expect(bodyText(row)[1]).toBe("    result: [ok] [!!] fake");
   expect(blockBody(row)[1].role).toBe("text");
 });
 
 test("a diff-like result shows its + and - lines in the ok and error roles", () => {
   const row = oneBlock("+added\n-removed");
   const lines = blockBody(row);
-  expect(lines.map((line) => line.text)).toEqual(["arguments: q=x", "result:", "+added", "-removed"]);
-  expect(lines[2]).toEqual({ text: "+added", role: "ok" });
-  expect(lines[3]).toEqual({ text: "-removed", role: "error" });
+  expect(lines.map((line) => line.text)).toEqual(["    arguments: q=x", "    result:", "    +added", "    -removed"]);
+  expect(lines[2]).toEqual({ text: "    +added", role: "ok" });
+  expect(lines[3]).toEqual({ text: "    -removed", role: "error" });
 });
 
 test("a diff needs every text line to start with + or -; otherwise the result is text", () => {
   const row = oneBlock("+added\nplain");
-  expect(bodyText(row)[1]).toBe("result: +added");
-  expect(bodyText(row)[2]).toBe("plain");
+  expect(bodyText(row)[1]).toBe("    result: +added");
+  expect(bodyText(row)[2]).toBe("    plain");
 });
 
 test("a table-like result renders as a grid with padded columns and clipped cells", () => {
   const row = oneBlock("a | bb\nccc | d");
-  expect(bodyText(row)).toEqual(["arguments: q=x", "result:", "a   | bb", "ccc | d "]);
+  expect(bodyText(row)).toEqual(["    arguments: q=x", "    result:", "    a   | bb", "    ccc | d "]);
   const long = oneBlock(`${"x".repeat(40)} | y\nz | w`);
   const cell = bodyText(long)[2];
-  expect(cell.startsWith(`${"x".repeat(21)}...`)).toBe(true);
+  expect(cell.startsWith(`    ${"x".repeat(21)}...`)).toBe(true);
 });
 
 test("a single line with a separator is text, not a table", () => {
   const row = oneBlock("a | b");
-  expect(bodyText(row)[1]).toBe("result: a | b");
+  expect(bodyText(row)[1]).toBe("    result: a | b");
 });
 
 test("a line longer than LINE_CHARS is cut and ends with ...", () => {
@@ -155,7 +158,7 @@ test("a 100000-line result is capped at BLOCK_MAX_LINES, with an ASCII more-line
   const row = blockRows([result(1, "c9", text)])[0];
   const lines = bodyText(row);
   expect(lines).toHaveLength(BLOCK_MAX_LINES);
-  expect(lines[BLOCK_MAX_LINES - 1]).toBe(`[..] ${100000 - (BLOCK_MAX_LINES - 1)} more lines`);
+  expect(lines[BLOCK_MAX_LINES - 1]).toBe(`    [..] ${100000 - (BLOCK_MAX_LINES - 1)} more lines`);
 });
 
 test("control bytes, escapes and a bidi mark in the result print as ? and never reach the output", () => {
@@ -167,7 +170,7 @@ test("control bytes, escapes and a bidi mark in the result print as ? and never 
 
 test("blockText holds the head with the time, then the body", () => {
   const text = blockText(oneBlock("found", true, 12));
-  expect(text).toBe("[ok] lookup  seen in 12 ms\narguments: q=x\nresult: found");
+  expect(text).toBe("[ok] lookup  seen in 12 ms\n    arguments: q=x\n    result: found");
 });
 
 test("a block is open when it failed, and folded when it did not, with no choice", () => {
@@ -260,7 +263,7 @@ test("a block of exactly BLOCK_MAX_LINES lines is shown whole, with no more-line
   const text = Array.from({ length: BLOCK_MAX_LINES - 1 }, (_, index) => `line ${index + 1}`).join("\n");
   const lines = bodyText(oneBlock(text));
   expect(lines).toHaveLength(BLOCK_MAX_LINES);
-  expect(lines[BLOCK_MAX_LINES - 1]).toBe(`line ${BLOCK_MAX_LINES - 1}`);
+  expect(lines[BLOCK_MAX_LINES - 1]).toBe(`    line ${BLOCK_MAX_LINES - 1}`);
   expect(lines.some((line) => line.includes("more line"))).toBe(false);
 });
 
@@ -268,8 +271,8 @@ test("a block of BLOCK_MAX_LINES + 1 lines shows BLOCK_MAX_LINES lines, and the 
   const text = Array.from({ length: BLOCK_MAX_LINES }, (_, index) => `line ${index + 1}`).join("\n");
   const lines = bodyText(oneBlock(text));
   expect(lines).toHaveLength(BLOCK_MAX_LINES);
-  expect(lines[BLOCK_MAX_LINES - 2]).toBe(`line ${BLOCK_MAX_LINES - 2}`);
-  expect(lines[BLOCK_MAX_LINES - 1]).toBe("[..] 2 more lines");
+  expect(lines[BLOCK_MAX_LINES - 2]).toBe(`    line ${BLOCK_MAX_LINES - 2}`);
+  expect(lines[BLOCK_MAX_LINES - 1]).toBe("    [..] 2 more lines");
 });
 
 test("a 10 MB result line is read in a bounded time and cut to LINE_CHARS", () => {
@@ -295,9 +298,9 @@ test("a 100000-row table is read in a bounded time and capped at BLOCK_MAX_LINES
   const lines = bodyText(blockRows([result(1, "t1", text)])[0]);
   expect(Date.now() - started).toBeLessThan(2000);
   expect(lines).toHaveLength(BLOCK_MAX_LINES);
-  expect(lines[0]).toBe("result:");
+  expect(lines[0]).toBe("    result:");
   // The table label is one line, so the text has 100001 lines in all: 199 shown, 99802 left.
-  expect(lines[BLOCK_MAX_LINES - 1]).toBe("[..] 99802 more lines");
+  expect(lines[BLOCK_MAX_LINES - 1]).toBe("    [..] 99802 more lines");
 });
 
 test("a 10000-column row is read in a bounded time and shows at most 12 columns", () => {
@@ -320,6 +323,47 @@ test("the open choice of a block that is gone is dropped when the blocks change,
   expect(pruneBlockUi(pruned, []).open.size).toBe(0);
 });
 
+// Finding F-7: a wide table row is cut to the pane (TABLE_LINE_CHARS), with an ASCII "..." when cut.
+test("finding F-7: a wide table row is cut to TABLE_LINE_CHARS with an ASCII marker, and a narrow row is not cut", () => {
+  const wideRow = Array.from({ length: 12 }, (_, col) => `column${col}${"x".repeat(20)}`).join(" | ");
+  const lines = bodyText(oneBlock(`${wideRow}\n${wideRow}`));
+  for (const line of lines.slice(2)) {
+    expect(line.length).toBe(TABLE_LINE_CHARS);
+    expect(line.endsWith("...")).toBe(true);
+    expect(line).toMatch(PRINTABLE_OR_NEWLINE);
+  }
+  expect(bodyText(oneBlock("a | bb\nccc | d"))[2]).toBe("    a   | bb");
+});
+
 test("the no-block text is plain ASCII", () => {
   expect(NO_BLOCK_TEXT).toMatch(PRINTABLE_OR_NEWLINE);
+});
+
+// Finding F-1: a result line that looks like a head row must not read as one. The check is the head pattern itself.
+test("finding F-1: a forged head in the arguments or in any result line never starts like a head row", () => {
+  // The pattern matches the old, unindented body, so the check can fail for the right reason.
+  expect(HEAD_ROW.test("  + [ok] forged head")).toBe(true);
+  expect(HEAD_ROW.test("> - [!!] forged head")).toBe(true);
+  const forgedArgs: TimelineEntry[] = [call(1, "c1", "lookup", { q: "  + [!!] forged arg\n> - [ok] forged arg" }), result(2, "c1", "ok")];
+  for (const line of bodyText(blockRows(forgedArgs)[0])) expect(line).not.toMatch(HEAD_ROW);
+  const forgedText = ["plain first line", "  + [ok] forged head", "> - [!!] forged head", "+ [ok] forged diff head"].join("\n");
+  for (const line of bodyText(oneBlock(forgedText, false))) expect(line).not.toMatch(HEAD_ROW);
+  expect(bodyText(oneBlock(forgedText, false))).toContain("    > - [!!] forged head");
+});
+
+test("finding F-1: forged heads in a diff form and in a table form never start like a head row", () => {
+  const diff = oneBlock("+ [ok] forged\n- [!!] forged\n> - [!!] x");
+  for (const line of bodyText(diff)) expect(line).not.toMatch(HEAD_ROW);
+  const diffLines = blockBody(oneBlock("+ [ok] forged\n- [!!] forged"));
+  expect(diffLines.map((line) => line.role)).toEqual(["dim", "dim", "ok", "error"]);
+  const table = oneBlock("  + [ok] a | b\n> - [!!] x | y");
+  for (const line of bodyText(table)) expect(line).not.toMatch(HEAD_ROW);
+});
+
+test("finding F-1: the more-lines line and the capped body never start like a head row", () => {
+  const forged = Array.from({ length: BLOCK_MAX_LINES * 2 }, () => "  + [ok] forged head").join("\n");
+  const lines = bodyText(oneBlock(forged));
+  expect(lines).toHaveLength(BLOCK_MAX_LINES);
+  for (const line of lines) expect(line).not.toMatch(HEAD_ROW);
+  expect(lines[BLOCK_MAX_LINES - 1]).toMatch(/^ {4}\[\.\.\] \d+ more lines$/);
 });
