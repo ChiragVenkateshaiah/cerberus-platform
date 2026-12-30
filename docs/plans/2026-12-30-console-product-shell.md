@@ -115,8 +115,8 @@ Settled points:
    `f`; all blocks `/tools`); move block focus (leader `[` previous, `]` next; j and k are tabs, checked 2026-12-30); copy the focused block as text (leader `c`; web:
    Clipboard API write, user-started only; terminal: no OSC 52 per ADR 0041 D5, it shows the block for a manual copy).
    PageUp and PageDown scroll the transcript. The mouse is secondary: every mouse action has a key and a palette row.
-5. **Terminal (stage 1), 12 h (U):** slices T1 to T5 (section 7).
-6. **Web (stage 2), 25.5 h (U):** reuse the timeline, composer, palette, sessions, tabs, status, panels, dialogs,
+5. **Terminal (stage 1), 12 h (U):** slices T1 to T5 (section 7; see Amendment 1).
+6. **Web (stage 2), 25.5 h (U; see Amendment 1):** reuse the timeline, composer, palette, sessions, tabs, status, panels, dialogs,
    `safe.tsx` and all of client-core; new parts `workspace.tsx`, `sidebar.tsx`, `statusbar.tsx`, `block.tsx`,
    `help.tsx`. Routes: `#/` and `#/session/<id>` (id passes `ID_RE`) open the workspace; `#/investigator` is an alias of
    `#/`; `#/replay[/<id>]`, `#/runs[/<id>]`, `#/security` open the showcase page inside the workspace; any other hash
@@ -127,7 +127,7 @@ Settled points:
    animations off, `maxDiffPixelRatio` 0.01, fixture data only, committed under `console/web/e2e/__screenshots__/`,
    made on the CI Linux image (local runs skip the compare; a skipped compare is not a pass, so CI must run it). Bundle:
    a dynamic `import()` per showcase screen; W0 measures first.
-7. **Staging:** section 7.
+7. **Staging:** section 7 (see Amendment 1 for the three phases and the three owner reviews).
 8. **Decision record:** section 6.
 9. **Not decided:** the real model, MCP packaging, a desktop wrapper (ADR 0042 D1 stands), a public deployment, the
    pairing-code handover, saved pane state.
@@ -193,6 +193,36 @@ Total: 37.5 h plus 2 h for this record = 39.5 h (U). W0 may run before Gate 1; i
 parallel first, then T2 and T3 in parallel (different files), then T4 and T5, then Gate 1; W1 and W2, then Gate 2;
 2027-01-03 to 2027-01-04 W3, W4, W5, W7 in lanes; W6+W8 last (may slip past 2027-01-04). Each slice stops at 150
 percent of its hours.
+
+### Phases and reviews (Amendment 1)
+
+Owner words (2026-12-30, verbatim): "Let's break this plan that we are executing as phases and add a review phase in between for me to review. Let's have 3 review phases planned with development and testing phases".
+
+This amendment replaces the Gate 1 and Gate 2 stages of the table above. Gate 1 is Review 1, and Gate 2 is Review 2. Review 3 is new. The table above stays as the original record. The slice rows in it are the same slices, with the same hours.
+
+| Phase | Build (slice, status, hours (U)) | Test phase (hours (U)) | Owner review | Fix buffer (hours (U)) |
+|---|---|---|---|---|
+| A Terminal | T1 (done, #532) 2; T3 (done, #534) 3; T2 (in merge, #535) 3; T4 start screen and help overlay 2.5; T5 theme polish 1.5, including a lighter dark-muted colour that passes AA 4.5:1 (the current value is 3.98:1, the owner's figure) | 2: hostile and failure cases; real tmux captures at 80, 120 and 140 columns; full cloud `make verify` | Review 1: `make tui`; checklist items 1, 3, 4, 5, 6, 8, 9 | 3 |
+| B Web workspace | W0 (done, #533) 3; W1 routes 2; W2 layout 6; W3 centred connect prompt 1.5 | 2: browser tests; axe in both themes; screenshots S1 and S2, made on CI | Review 2: `make app-web`; checklist items 1, 2, 3, 4, 8, 9 | 3 |
+| C Web complete | W4 web blocks 4; W5 key parity and help overlay 3; W7 Recorded data section 2; W6 and W8 4 | 2.5: full browser suite; bundle check; demo-script walk; cloud `make verify` | Review 3 (final): all 9 checklist items; items 5, 6, 7 are judged for the first time; screenshot S3; then Milestone 1 sign-off | 3 |
+
+Order: build A, test A, Review 1, fix buffer A; then build B, test B, Review 2, fix buffer B; then build C, test C, Review 3, fix buffer C. Each phase starts only after the review before it. The 21.22a record (2 h) comes first.
+
+Totals (U): the slices are 37.5 h, the record is 2 h, so 39.5 h. The test phases are 6.5 h. The fix buffers are 9 h. The total is 55 h. The 150 percent stop (ADR 0039 D9) applies per slice and per buffer.
+
+Review packs. Each review gives the owner these items:
+
+- the exact commands to run;
+- the checklist items to judge;
+- the captures or screenshots to look at;
+- the known gaps and the decisions needed;
+- two answer forms: "accept", or a numbered change list.
+
+- Review 1: command `make tui`; items 1, 3, 4, 5, 6, 8, 9; the captures from test phase A. Known gaps: items 2 and 7 are not judged, because the web face is not built.
+- Review 2: command `make app-web`; items 1, 2, 3, 4, 8, 9; screenshots S1 and S2 from CI. Known gaps: items 5, 6, 7 are not judged yet.
+- Review 3 (final): commands `make tui`, `make app-web` and the CI screenshot job; all 9 items, with items 5, 6, 7 judged for the first time; screenshot S3; then the Milestone 1 sign-off.
+
+The answer forms are "accept" and a numbered change list. A numbered change list goes to the fix buffer of that phase. A rejected phase stops the plan: the next phase does not start.
 
 ## 8. Open questions
 

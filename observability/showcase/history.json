@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-30T07:25:38Z",
+  "generated_at": "2026-12-30T15:42:12Z",
   "phases": [
     {
       "number": 0,
@@ -3877,6 +3877,30 @@
         "pr": [
           {
             "number": 531,
+            "title": "ADR 0050 (Proposed): the console product shell, workspace first, one design language",
+            "date": "2026-12-30",
+            "merge": "58db5e1"
+          },
+          {
+            "number": 532,
+            "title": "21.22b T1: shared design tokens in client-core (no visible change)",
+            "date": "2026-12-30",
+            "merge": "9092d2a"
+          },
+          {
+            "number": 533,
+            "title": "21.22g W0: showcase screens as lazy chunks; entry 92 KB + total 100 KB budgets (no visible change)",
+            "date": "2026-12-30",
+            "merge": "4672ae4"
+          },
+          {
+            "number": 534,
+            "title": "21.22d T3: terminal tool blocks, fold keys, read-only copy panel",
+            "date": "2026-12-30",
+            "merge": "e30ef89"
+          },
+          {
+            "number": 535,
             "pending": true
           }
         ],
@@ -5381,6 +5405,30 @@
       "title": "Fix F1: the ledger header check is type-strict (ADR 0049 finding), Rust oracle matched",
       "date": "2026-12-30",
       "merge": "8139f93"
+    },
+    {
+      "number": 531,
+      "title": "ADR 0050 (Proposed): the console product shell, workspace first, one design language",
+      "date": "2026-12-30",
+      "merge": "58db5e1"
+    },
+    {
+      "number": 532,
+      "title": "21.22b T1: shared design tokens in client-core (no visible change)",
+      "date": "2026-12-30",
+      "merge": "9092d2a"
+    },
+    {
+      "number": 533,
+      "title": "21.22g W0: showcase screens as lazy chunks; entry 92 KB + total 100 KB budgets (no visible change)",
+      "date": "2026-12-30",
+      "merge": "4672ae4"
+    },
+    {
+      "number": 534,
+      "title": "21.22d T3: terminal tool blocks, fold keys, read-only copy panel",
+      "date": "2026-12-30",
+      "merge": "e30ef89"
     }
   ]
 }

@@ -6,6 +6,8 @@ Date: 2026-12-30
 
 Accepted (2026-12-30), design stage. The owner answered "I accept ADR 0050" on 2026-12-30 after the Opus plan and a Sonnet review of the record (CHANGES; six findings applied). Amends ADR 0040 (its bundle-budget note of 2026-12-23, D2 for the new shell components, and D3) by name, and adds the terminal layout and glyph set within ADR 0041 D5 (its rule is kept); nothing is built.
 
+Amendment 1 of 2026-12-30 changes the stages into three phases with three owner reviews (D7).
+
 Plan: [the plan](../plans/2026-12-30-console-product-shell.md) (an Opus plan of 2026-12-30, with the owner's answers in its section 9). Marks: (V) verified from a file on 2026-12-30; (U) unverified.
 
 Accepted by the owner on 2026-12-30. Step 21.22 is added to `Phases.md` on this acceptance (plan section 7). The first slices, T1 (design tokens) and W0 (lazy showcase chunks), change nothing the owner sees.
@@ -202,6 +204,41 @@ Order (owner answer 5): T1 and W0 run first, in parallel. Then T2 and T3, in par
 
 Gate 1 comes before any web layout. The owner ticks the look checklist at Gate 1 and at Gate 2.
 
+#### Amendment 1 (2026-12-30, the owner's word)
+
+Owner words (2026-12-30, verbatim): "Let's break this plan that we are executing as phases and add a review phase in between for me to review. Let's have 3 review phases planned with development and testing phases".
+
+This amendment replaces the two stages of the table above with three phases. Each phase has a build, a test phase, an owner review and a fix buffer. The table, the order paragraph and the Gate 1 and Gate 2 wording above stay as written. Where they say "Gate 1" read "Review 1", and where they say "Gate 2" read "Review 2". Review 3 is new. The owner may reject a phase. The next phase then does not start.
+
+| Phase | Build (slice, status, hours (U)) | Test phase (hours (U)) | Owner review | Fix buffer (hours (U)) |
+|---|---|---|---|---|
+| A Terminal | T1 (done, #532) 2; T3 (done, #534) 3; T2 (in merge, #535) 3; T4 start screen and help overlay 2.5; T5 theme polish 1.5, including a lighter dark-muted colour that passes AA 4.5:1 (the current value is 3.98:1, the owner's figure) | 2: hostile and failure cases; real tmux captures at 80, 120 and 140 columns; full cloud `make verify` | Review 1: `make tui`; checklist items 1, 3, 4, 5, 6, 8, 9 | 3 |
+| B Web workspace | W0 (done, #533) 3; W1 routes 2; W2 layout 6; W3 centred connect prompt 1.5 | 2: browser tests; axe in both themes; screenshots S1 and S2, made on CI | Review 2: `make app-web`; checklist items 1, 2, 3, 4, 8, 9 | 3 |
+| C Web complete | W4 web blocks 4; W5 key parity and help overlay 3; W7 Recorded data section 2; W6 and W8 4 | 2.5: full browser suite; bundle check; demo-script walk; cloud `make verify` | Review 3 (final): all 9 checklist items; items 5, 6, 7 are judged for the first time; screenshot S3; then Milestone 1 sign-off | 3 |
+
+Totals (U): the slices are 37.5 h, and 21.22a (this record) is 2 h, so 39.5 h. The test phases are 6.5 h (A 2, B 2, C 2.5). The fix buffers are 9 h. The total is 55 h. Each slice and each buffer stops at 150 percent of its hours (ADR 0039 D9).
+
+Each review gives the owner these items:
+
+- the exact commands to run;
+- the checklist items to judge;
+- the captures or screenshots to look at;
+- the known gaps and the decisions needed;
+- two answer forms: "accept", or a numbered change list.
+
+Review contents:
+
+- Review 1 (`make tui`): items 1, 3, 4, 5, 6, 8, 9. The captures from test phase A. Items 2 and 7 are not judged yet, because the web face is not built.
+- Review 2 (`make app-web`): items 1, 2, 3, 4, 8, 9. Screenshots S1 and S2, made on CI. Items 5, 6, 7 are not judged yet.
+- Review 3 (final): all 9 items, with items 5, 6, 7 judged for the first time. Screenshot S3 (the Replay showcase in the workspace, dark and light). The commands are `make tui`, `make app-web`, and the CI screenshot job. Then the Milestone 1 sign-off.
+
+Answer forms, for each review:
+
+- "accept": the owner accepts the phase.
+- A numbered change list: the fix buffer (3 h) works through the listed changes.
+
+A rejected phase stops the plan. The next phase does not start.
+
 ### D8. Not decided here
 
 - The real model.
@@ -320,10 +357,15 @@ Status: **Accepted** (2026-12-30), design stage. Nothing is built yet: the slice
 | Target of the 0040 amendment (D2 is "Components" in the file; the bundle budget is a Status note) | the Sonnet review of this record | done 2026-12-30 (the targets were corrected: the bundle-budget note, D2 for new components, D3) |
 | Sonnet review of this record | review of the written record | done 2026-12-30 (CHANGES; six findings applied) |
 | Owner says "I accept" | owner word | done 2026-12-30 ("I accept ADR 0050") |
+| Amendment 1: three phases and three owner reviews | owner words of 2026-12-30; the plan, section 7 "Phases and reviews (Amendment 1)"; D7 "Amendment 1" of this record | done 2026-12-30 (owner words) |
 | Phase 21.22 in `Phases.md` (added when the owner accepts) | `Phases.md` | done 2026-12-30 (#533) |
-| Slices T1 to T5 and Gate 1 | `design-tokens.ts` and a token-contrast test (`make core-test`); a test that design-tokens.ts imports no DOM or Solid module (client-core is shared by web, terminal and run-cli); terminal tests; sidebar keyboard tests; `hostile.test.tsx` new slots; `timeline.test.tsx` and an ASCII assertion; help lists `keymapLines`; the owner looks at `make tui` against the look checklist | pending |
-| Slices W0 to W2 and Gate 2 | bundle check with the new budgets; `tt-build`, `trusted-types` and `csp` specs over every chunk; `route.test.ts`; the 14 hash specs; keyboard and axe specs in both themes; screenshots S1 and S2; the owner looks at `make app-web` | pending |
+| Slices T1 to T5 and Review 1 | `design-tokens.ts` and a token-contrast test (`make core-test`); a test that design-tokens.ts imports no DOM or Solid module (client-core is shared by web, terminal and run-cli); terminal tests; sidebar keyboard tests; `hostile.test.tsx` new slots; `timeline.test.tsx` and an ASCII assertion; help lists `keymapLines`; the owner looks at `make tui` against the look checklist | pending |
+| Slices W0 to W2 and Review 2 | bundle check with the new budgets; `tt-build`, `trusted-types` and `csp` specs over every chunk; `route.test.ts`; the 14 hash specs; keyboard and axe specs in both themes; screenshots S1 and S2; the owner looks at `make app-web` | pending |
 | Slices W3 to W8 | `connect.spec.ts` unchanged and green; `tools.spec.ts`; `hostile.spec.ts`; `keyboard`, `leader` and `keymap` specs; `replay`, `runs` and `security` specs; screenshot S3; the CI screenshot job; docs links | pending |
+| Test phase A (Amendment 1) | hostile and failure cases; real tmux captures at 80, 120 and 140 columns; full cloud `make verify` | pending |
+| Test phase B (Amendment 1) | browser tests; axe in both themes; screenshots S1 and S2 made on CI | pending |
+| Test phase C (Amendment 1) | full browser suite; bundle check; demo-script walk; cloud `make verify` | pending |
+| Review 3, final (Amendment 1) | the look checklist, all 9 items, with items 5, 6, 7 new; screenshot S3; Milestone 1 sign-off by the owner | pending |
 | Threat rows 66 to 69 and the row 12 update | `docs/security/console-threat-model.md`; `make threat-model-check` (in the slice PR that creates each file) | pending |
 | Hours (39.5 h, U) and the 150 percent stop per slice | the slice PRs; ADR 0039 D9 | pending |
 | Bundle budgets (92 KB entry, 100 KB total, U) | W0 measured build; `check-bundle-size.mjs` history note | W0 measured 2026-12-30: entry 82.36 KB, total 98.82 KB, CSS 5.82 KB (#533) |
