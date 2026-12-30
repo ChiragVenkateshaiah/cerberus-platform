@@ -4,7 +4,7 @@
 import { For, Show } from "solid-js";
 import { chordText, clean, DEFAULT_KEYMAP, GLYPHS, sessionTitle, type SessionSummary, type TabHandle } from "console-client-core";
 import { SafeText } from "./safe";
-import { ACCENT, DIM, TEXT } from "./colors";
+import { ACCENT, DIM, TEXT, SURFACE } from "./colors";
 import { fitRow } from "./ui/list";
 import { tabRow } from "./tabs-bar";
 
@@ -55,7 +55,7 @@ export function Sidebar(props: SidebarProps) {
       text: fitRow(oneLine(`${index === props.active ? MARK : NO_MARK}${tabRow(tab, index, props.active)}`), SIDEBAR_TEXT_COLUMNS),
     }));
   return (
-    <box flexDirection="column" width={SIDEBAR_COLUMNS} flexShrink={0} border={["right"]} borderColor={ACCENT} paddingLeft={1}>
+    <box backgroundColor={SURFACE} flexDirection="column" width={SIDEBAR_COLUMNS} flexShrink={0} border={["right"]} borderColor={ACCENT} paddingLeft={1}>
       <SafeText value="Sessions" fg={ACCENT} maxLines={1} />
       <Show when={numbered().length > 0} fallback={<SafeText value={NO_SESSIONS_TEXT} fg={DIM} />}>
         <For each={numbered()}>

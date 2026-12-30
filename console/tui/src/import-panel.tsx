@@ -6,9 +6,9 @@ import { createMemo, createSignal, For, onCleanup, Show, type Accessor } from "s
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import { IMPORT_BANNER, type ImportItem, type ImportView } from "console-client-core";
 import { SafeText } from "./safe";
-import { DIM, TEXT } from "./colors";
+import { DIM, TEXT, SURFACE } from "./colors";
 import { useFocus } from "./ui/focus";
-import { DEFAULT_ROWS, fitRow } from "./ui/list";
+import { panelRows, fitRow } from "./ui/list";
 
 export const IMPORT_EMPTY_TEXT = "The file has no items.";
 /** The text shown while the file is read and parsed. The screen shows it only during the read. */
@@ -70,14 +70,15 @@ export function ImportPanel(props: ImportPanelProps) {
   const layer = focus.open();
   onCleanup(() => focus.close(layer));
   const dimensions = useTerminalDimensions();
+  const pageRows = () => panelRows(dimensions().height);
   const width = () => dimensions().width;
   const rows = createMemo(() => importRows(props.view.items));
   const [top, setTop] = createSignal(0);
-  const last = () => Math.max(0, rows().length - DEFAULT_ROWS);
+  const last = () => Math.max(0, rows().length - pageRows());
   const at = () => Math.min(top(), last());
-  const visible = () => rows().slice(at(), at() + DEFAULT_ROWS);
+  const visible = () => rows().slice(at(), at() + pageRows());
   const position = () => {
-    const end = Math.min(at() + DEFAULT_ROWS, rows().length);
+    const end = Math.min(at() + pageRows(), rows().length);
     return `Lines ${at() + 1}-${end} of ${rows().length}. ${SCROLL_HINT}`;
   };
 
@@ -94,15 +95,15 @@ export function ImportPanel(props: ImportPanelProps) {
     if (!focus.isTop(layer)) return;
     if (key.name === "up") scrollTo(at() - 1);
     else if (key.name === "down") scrollTo(at() + 1);
-    else if (key.name === "pageup") scrollTo(at() - DEFAULT_ROWS);
-    else if (key.name === "pagedown") scrollTo(at() + DEFAULT_ROWS);
+    else if (key.name === "pageup") scrollTo(at() - pageRows());
+    else if (key.name === "pagedown") scrollTo(at() + pageRows());
     else if (key.name === "home") scrollTo(0);
     else if (key.name === "end") scrollTo(last());
     else if (key.name === "escape" || (key.ctrl && key.name === "c")) close();
   });
 
   return (
-    <box flexDirection="column" flexShrink={0}>
+    <box backgroundColor={SURFACE} flexDirection="column" flexShrink={0}>
       <SafeText value={IMPORT_BANNER} fg={TEXT} maxLines={1} />
       <SafeText value={props.view.header.title} fg={DIM} maxLines={1} />
       <For each={importHeaderRows(props.view)}>

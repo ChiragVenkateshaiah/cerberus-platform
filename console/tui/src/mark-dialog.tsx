@@ -22,7 +22,7 @@ import {
 } from "console-client-core";
 import type { MarkOutcome } from "./commands";
 import { SafeText } from "./safe";
-import { ACCENT, DIM, TEXT } from "./colors";
+import { ACCENT, DIM, TEXT, SURFACE } from "./colors";
 import { useFocus } from "./ui/focus";
 import { cycle } from "./ui/dialog";
 
@@ -117,7 +117,7 @@ export function MarkDialog(props: MarkDialogProps) {
   });
 
   return (
-    <box flexDirection="column" flexShrink={0} border borderColor={ACCENT} paddingLeft={1} paddingRight={1}>
+    <box backgroundColor={SURFACE} flexDirection="column" flexShrink={0} border borderColor={ACCENT} paddingLeft={1} paddingRight={1}>
       <SafeText value={MARK_DIALOG_TITLE} fg={TEXT} />
       <SafeText value={MARK_FIXED_LINE} fg={TEXT} />
       <SafeText value={`${MARK_NOTE_LABEL}: ${note()}`} fg={TEXT} maxLines={1} />

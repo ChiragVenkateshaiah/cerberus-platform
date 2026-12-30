@@ -6,9 +6,9 @@ import { createSignal, For, onCleanup } from "solid-js";
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import { COPY_BY_HAND_TEXT, LINE_CHARS } from "console-client-core";
 import { SafeText } from "./safe";
-import { DIM, TEXT } from "./colors";
+import { DIM, TEXT, SURFACE } from "./colors";
 import { useFocus } from "./ui/focus";
-import { DEFAULT_ROWS, fitRow, keepVisible } from "./ui/list";
+import { panelRows, fitRow, keepVisible } from "./ui/list";
 
 export interface BlockPanelProps {
   /** The lines of the block text. The panel shows them and does not read again. */
@@ -22,20 +22,21 @@ export function BlockPanel(props: BlockPanelProps) {
   const layer = focus.open();
   onCleanup(() => focus.close(layer));
   const dimensions = useTerminalDimensions();
+  const pageRows = () => panelRows(dimensions().height);
   const width = () => dimensions().width;
   const [selected, setSelected] = createSignal(0);
   const [top, setTop] = createSignal(0);
   const at = () => Math.min(selected(), Math.max(0, props.lines.length - 1));
-  const start = () => keepVisible(top(), at(), DEFAULT_ROWS);
+  const start = () => keepVisible(top(), at(), pageRows());
   const visible = () =>
     props.lines
-      .slice(start(), start() + DEFAULT_ROWS)
+      .slice(start(), start() + pageRows())
       .map((text, i) => ({ index: start() + i, text }));
 
   function moveTo(index: number): void {
     const next = Math.max(0, Math.min(index, props.lines.length - 1));
     setSelected(next);
-    setTop(keepVisible(top(), next, DEFAULT_ROWS));
+    setTop(keepVisible(top(), next, pageRows()));
   }
 
   function close(): void {
@@ -49,13 +50,13 @@ export function BlockPanel(props: BlockPanelProps) {
     else if (key.name === "down") moveTo(at() + 1);
     else if (key.name === "home") moveTo(0);
     else if (key.name === "end") moveTo(props.lines.length - 1);
-    else if (key.name === "pageup") moveTo(at() - DEFAULT_ROWS);
-    else if (key.name === "pagedown") moveTo(at() + DEFAULT_ROWS);
+    else if (key.name === "pageup") moveTo(at() - pageRows());
+    else if (key.name === "pagedown") moveTo(at() + pageRows());
     else if (key.name === "escape" || (key.ctrl && key.name === "c")) close();
   });
 
   return (
-    <box flexDirection="column" flexShrink={0}>
+    <box backgroundColor={SURFACE} flexDirection="column" flexShrink={0}>
       <SafeText value="Tool block" fg={TEXT} maxLines={1} />
       <SafeText value={COPY_BY_HAND_TEXT} fg={DIM} maxLines={1} maxChars={LINE_CHARS} />
       <For each={visible()}>

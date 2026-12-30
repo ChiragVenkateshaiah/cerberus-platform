@@ -459,7 +459,8 @@ test("hostile sidebar and status text stay one row each, and the code makes the 
     // The code makes two marker rows for the shown tab: the tab bar (row 0) and the sidebar tab row. The forged "> 1" and
     // "> 2" are text inside those rows, never a row of their own.
     const markers = pane.filter((row) => row.startsWith("> "));
-    expect(markers).toEqual(["> 1 tab > 2 forged", "> 1 tab > 2 forged"]);
+    // The tab title shows ">" and "|" as "?" (finding F-2), so the forged "> 2" is text in the title.
+    expect(markers).toEqual(["> 1 tab ? 2 forged", "> 1 tab ? 2 forged"]);
     expect(pane.some((row) => row.startsWith("1 line one"))).toBe(true);
     expect(frame).toContain("line one");
     // The status line is one row, cut to the width with no "..." of a second row.

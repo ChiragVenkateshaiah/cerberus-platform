@@ -6,7 +6,7 @@ import { createSignal, For, onCleanup } from "solid-js";
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import { COMMAND_SPECS, commandLine, keymapLines, leaderLines, type Chord, type Keymap } from "console-client-core";
 import { SafeText } from "./safe";
-import { ACCENT, DIM, TEXT } from "./colors";
+import { ACCENT, DIM, TEXT, SURFACE } from "./colors";
 import { useFocus } from "./ui/focus";
 import { fitRow } from "./ui/list";
 
@@ -94,7 +94,7 @@ export function HelpOverlay(props: HelpOverlayProps) {
   });
 
   return (
-    <box flexDirection="column" flexShrink={0} border borderColor={ACCENT} paddingLeft={1} paddingRight={1}>
+    <box backgroundColor={SURFACE} flexDirection="column" flexShrink={0} border borderColor={ACCENT} paddingLeft={1} paddingRight={1}>
       <SafeText value={padRow(HELP_TITLE, width())} fg={TEXT} maxLines={1} />
       <For each={visible()}>{(line) => <SafeText value={padRow(line, width())} fg={HEADINGS.includes(line) ? ACCENT : TEXT} maxLines={1} />}</For>
       <SafeText value={padRow(helpFooter(lines().length, at(), rows()), width())} fg={DIM} maxLines={1} />

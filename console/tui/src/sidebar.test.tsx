@@ -2,7 +2,7 @@
 // jump, the empty and narrow states, and the status line at several widths. A fake session records the sends.
 import { expect, test } from "bun:test";
 import { testRender } from "@opentui/solid";
-import { createConsoleStore, createTabSet, type Api, type HistoryPage, type SessionSummary } from "console-client-core";
+import { ApiError, createConsoleStore, createTabSet, type Api, type HistoryPage, type SessionSummary } from "console-client-core";
 import { App, RELOAD_DELAY_MS, SESSION_GONE_TEXT } from "./app";
 import { SIDEBAR_COLUMNS, SIDEBAR_TEXT_COLUMNS } from "./sidebar";
 import { Footer } from "./status";
@@ -247,9 +247,10 @@ function endTurn(store: ReturnType<typeof createConsoleStore>, turn: number, seq
 }
 
 test("a jump to a session the server deleted closes its new tab and shows the session gone notice", async () => {
+  // The server answers not_found for a deleted session (finding F-4: only not_found says gone).
   const { setup, tabs } = await mount(120, [summary(ID1, "Gone soon")], {
     history: async () => {
-      throw new Error("gone");
+      throw new ApiError(404, "not_found", "server text");
     },
   });
   try {

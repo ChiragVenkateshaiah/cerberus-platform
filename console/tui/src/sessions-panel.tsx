@@ -5,9 +5,9 @@ import { createSignal, For, onCleanup, Show } from "solid-js";
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import { clean, filterSessions, MAX_QUERY, type SessionSummary } from "console-client-core";
 import { SafeText } from "./safe";
-import { DIM, TEXT } from "./colors";
+import { DIM, TEXT, SURFACE } from "./colors";
 import { useFocus } from "./ui/focus";
-import { DEFAULT_ROWS, EMPTY_TEXT, fitRow, keepVisible } from "./ui/list";
+import { panelRows, EMPTY_TEXT, fitRow, keepVisible } from "./ui/list";
 import { sessionRow } from "./commands";
 
 export const FILTER_LABEL = "Filter: ";
@@ -30,22 +30,23 @@ export function SessionsPanel(props: SessionsPanelProps) {
   const layer = focus.open();
   onCleanup(() => focus.close(layer));
   const dimensions = useTerminalDimensions();
+  const pageRows = () => panelRows(dimensions().height);
   const width = () => dimensions().width;
   const [query, setQuery] = createSignal("");
   const [selected, setSelected] = createSignal(0);
   const [top, setTop] = createSignal(0);
   const rows = () => filterSessions(props.sessions, query());
   const at = () => Math.min(selected(), Math.max(0, rows().length - 1));
-  const start = () => keepVisible(top(), at(), DEFAULT_ROWS);
+  const start = () => keepVisible(top(), at(), pageRows());
   const visible = () =>
     rows()
-      .slice(start(), start() + DEFAULT_ROWS)
+      .slice(start(), start() + pageRows())
       .map((session, i) => ({ index: start() + i, session }));
 
   function moveTo(index: number): void {
     const next = Math.max(0, Math.min(index, rows().length - 1));
     setSelected(next);
-    setTop(keepVisible(top(), next, DEFAULT_ROWS));
+    setTop(keepVisible(top(), next, pageRows()));
   }
 
   // A new filter starts at the first row of the result.
@@ -84,7 +85,7 @@ export function SessionsPanel(props: SessionsPanelProps) {
   });
 
   return (
-    <box flexDirection="column" flexShrink={0}>
+    <box backgroundColor={SURFACE} flexDirection="column" flexShrink={0}>
       <SafeText value={`${FILTER_LABEL}${query()}`} fg={TEXT} maxLines={1} />
       <Show when={props.sessions.length > 0} fallback={<SafeText value={EMPTY_TEXT} fg={DIM} />}>
         <Show when={rows().length > 0} fallback={<SafeText value={NO_MATCH_TEXT} fg={DIM} />}>

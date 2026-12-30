@@ -14,6 +14,11 @@ export const BLOCK_MAX_LINES = 200;
 export const TABLE_CELL_CHARS = 24;
 /** The most columns of a table block. A wider table shows its first columns only. Chosen here, not sourced. */
 const TABLE_MAX_COLUMNS = 12;
+/**
+ * The columns a table row may fill when the caller gives no width (finding F-7). The narrowest timeline pane the TUI
+ * draws is 48 columns (120 columns with the sidebar and the side panel), so 44 fits there with a margin. Chosen here.
+ */
+export const DEFAULT_BLOCK_COLUMNS = 44;
 /** The most lines of a result that are read and shaped: one more than a block shows, so the cut is known. */
 const READ_LINES = BLOCK_MAX_LINES + 1;
 /** The most characters of one result line that are read: two lines' worth, so a cut line still shows its cut. */
@@ -80,6 +85,17 @@ function oneLine(value: string): string {
 /** A line cut to LINE_CHARS characters. A cut line ends with "...". */
 function cutLine(text: string, max: number = LINE_CHARS): string {
   return text.length > max ? `${text.slice(0, Math.max(0, max - 3))}...` : text;
+}
+
+/**
+ * The indent of every body line (finding F-1). A head row has its fold marker at column 2, and an indented body line
+ * is a space there, so no body line, result text included, can look like a head row or a focus mark.
+ */
+const BODY_INDENT = "    ";
+
+/** One body line: indented, cut to max characters (LINE_CHARS by default), with its colour role. */
+function bodyLine(text: string, role: BlockLine["role"], max: number = LINE_CHARS): BlockLine {
+  return { text: cutLine(`${BODY_INDENT}${text}`, max), role };
 }
 
 /**
@@ -150,18 +166,20 @@ function headOf(text: string): { lines: string[]; count: number } {
 }
 
 /**
- * The arguments and the result of a block, as lines. Capped at BLOCK_MAX_LINES; a cut block ends with "[..] N more lines".
- * The count of lines is exact for the whole result, and the shape of a result is read from its first lines only.
+ * The arguments and the result of a block, as lines. Every line is indented (BODY_INDENT). Capped at BLOCK_MAX_LINES; a
+ * cut block ends with "[..] N more lines". The count of lines is exact for the whole result, and the shape of a result
+ * is read from its first lines only. A table row is cut to columns characters, the indent included (finding F-7); the
+ * caller passes the usable width of its pane, and the default is DEFAULT_BLOCK_COLUMNS.
  */
-export function blockBody(row: BlockRow): BlockLine[] {
+export function blockBody(row: BlockRow, columns: number = DEFAULT_BLOCK_COLUMNS): BlockLine[] {
   const lines: BlockLine[] = [];
   let total = 0;
   if (row.call !== undefined) {
-    lines.push({ text: cutLine(oneLine(`arguments: ${argumentsText(row.call)}`)), role: "dim" });
+    lines.push(bodyLine(oneLine(`arguments: ${argumentsText(row.call)}`), "dim"));
     total += 1;
   }
   if (row.result === undefined) {
-    lines.push({ text: NO_RESULT_TEXT, role: "dim" });
+    lines.push(bodyLine(NO_RESULT_TEXT, "dim"));
     total += 1;
   } else {
     const failed = row.result.ok !== true;
@@ -172,32 +190,32 @@ export function blockBody(row: BlockRow): BlockLine[] {
     // A diff or a table has one label line before its lines; a text has none (its label joins its first line).
     total += count + (shape === "text" ? 0 : 1);
     if (shape === "diff") {
-      lines.push({ text: `${label}:`, role: "dim" });
+      lines.push(bodyLine(`${label}:`, "dim"));
       for (const line of all) {
         const diffRole = line.startsWith("+") ? "ok" : line.startsWith("-") ? "error" : "text";
-        lines.push({ text: cutLine(line), role: diffRole });
+        lines.push(bodyLine(line, diffRole));
       }
     } else if (shape === "table") {
-      lines.push({ text: `${label}:`, role: "dim" });
-      for (const line of tableLines(all)) lines.push({ text: cutLine(line), role });
+      lines.push(bodyLine(`${label}:`, "dim"));
+      for (const line of tableLines(all)) lines.push(bodyLine(line, role, columns));
     } else {
       all.forEach((line, index) => {
-        lines.push({ text: cutLine(index === 0 ? `${label}: ${line}` : line), role });
+        lines.push(bodyLine(index === 0 ? `${label}: ${line}` : line, role));
       });
     }
   }
   if (total <= BLOCK_MAX_LINES) return lines;
   const shown = BLOCK_MAX_LINES - 1;
   const more = total - shown;
-  return [...lines.slice(0, shown), { text: `[..] ${more} more ${more === 1 ? "line" : "lines"}`, role: "dim" }];
+  return [...lines.slice(0, shown), bodyLine(`[..] ${more} more ${more === 1 ? "line" : "lines"}`, "dim")];
 }
 
-/** The whole block as plain text, one line per row, for a copy by hand (ADR 0041 D5). */
-export function blockText(row: BlockRow): string {
+/** The whole block as plain text, one line per row, for a copy by hand (ADR 0041 D5). columns is as in blockBody. */
+export function blockText(row: BlockRow, columns: number = DEFAULT_BLOCK_COLUMNS): string {
   const head = `${blockGlyph(row.header.status)} ${oneLine(row.header.name)}`;
   const time = blockTime(row);
   const first = time === "" ? head : `${head}  ${time}`;
-  return [first, ...blockBody(row).map((line) => line.text)].join("\n");
+  return [first, ...blockBody(row, columns).map((line) => line.text)].join("\n");
 }
 
 /**

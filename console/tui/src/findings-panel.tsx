@@ -27,9 +27,9 @@ import {
 import type { MarkOutcome } from "./commands";
 import { MarkDialog } from "./mark-dialog";
 import { SafeText } from "./safe";
-import { DIM, TEXT } from "./colors";
+import { DIM, TEXT, SURFACE } from "./colors";
 import { useFocus } from "./ui/focus";
-import { DEFAULT_ROWS, fitRow, keepVisible } from "./ui/list";
+import { panelRows, fitRow, keepVisible } from "./ui/list";
 
 const SELECTED = "> ";
 const UNSELECTED = "  ";
@@ -56,6 +56,7 @@ export function FindingsPanel(props: FindingsPanelProps) {
   const layer = focus.open();
   onCleanup(() => focus.close(layer));
   const dimensions = useTerminalDimensions();
+  const pageRows = () => panelRows(dimensions().height);
   const width = () => dimensions().width;
   const list = (): FindingsList | null => (props.shown.state === "ready" ? props.shown.list : null);
   const items = (): FindingItem[] => list()?.items ?? [];
@@ -70,10 +71,10 @@ export function FindingsPanel(props: FindingsPanelProps) {
   // The item whose mark dialog is open, or null. It is kept as it was when the dialog opened.
   const [marking, setMarking] = createSignal<FindingItem | null>(null);
   const at = () => Math.min(selected(), Math.max(0, items().length - 1));
-  const start = () => keepVisible(top(), at(), DEFAULT_ROWS);
+  const start = () => keepVisible(top(), at(), pageRows());
   const visible = () =>
     items()
-      .slice(start(), start() + DEFAULT_ROWS)
+      .slice(start(), start() + pageRows())
       .map((item, i) => ({ index: start() + i, item }));
   // The item as shown: the list item, with a mark saved in this panel put in its place.
   const shownItem = (item: FindingItem): FindingItem => {
@@ -111,7 +112,7 @@ export function FindingsPanel(props: FindingsPanelProps) {
   function moveTo(index: number): void {
     const next = Math.max(0, Math.min(index, items().length - 1));
     setSelected(next);
-    setTop(keepVisible(top(), next, DEFAULT_ROWS));
+    setTop(keepVisible(top(), next, pageRows()));
     setNotice(null);
   }
 
@@ -170,7 +171,7 @@ export function FindingsPanel(props: FindingsPanelProps) {
   });
 
   return (
-    <box flexDirection="column" flexShrink={0}>
+    <box backgroundColor={SURFACE} flexDirection="column" flexShrink={0}>
       <SafeText value={FINDINGS_HEADER} fg={DIM} maxLines={1} />
       <Switch>
         <Match when={props.shown.state === "loading"}>

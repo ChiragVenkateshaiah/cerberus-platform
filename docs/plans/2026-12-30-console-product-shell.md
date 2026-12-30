@@ -218,7 +218,7 @@ Review packs. Each review gives the owner these items:
 - the known gaps and the decisions needed;
 - two answer forms: "accept", or a numbered change list.
 
-- Review 1: command `make tui`; items 1, 3, 4, 5, 6, 8, 9; the captures from test phase A. Known gaps: items 2 and 7 are not judged, because the web face is not built.
+- Review 1: command `make tui`; items 1, 3, 4, 5, 6, 8, 9; the captures from test phase A. Known gaps: items 2 and 7 are not judged, because the web face is not built. The pack: [Review 1, the terminal](../guides/review-1-terminal.md).
 - Review 2: command `make app-web`; items 1, 2, 3, 4, 8, 9; screenshots S1 and S2 from CI. Known gaps: items 5, 6, 7 are not judged yet.
 - Review 3 (final): commands `make tui`, `make app-web` and the CI screenshot job; all 9 items, with items 5, 6, 7 judged for the first time; screenshot S3; then the Milestone 1 sign-off.
 

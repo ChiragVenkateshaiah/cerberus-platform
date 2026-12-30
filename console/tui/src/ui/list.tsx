@@ -4,11 +4,21 @@ import { createSignal, For, onCleanup, Show } from "solid-js";
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import { clean } from "console-client-core";
 import { SafeText } from "../safe";
-import { DIM, TEXT } from "../colors";
+import { DIM, TEXT, SURFACE } from "../colors";
 import { useFocus } from "./focus";
 
 export const EMPTY_TEXT = "No items.";
 export const DEFAULT_ROWS = 10;
+/**
+ * The rows a list or a panel shows at a terminal height: DEFAULT_ROWS at most, and the screen less PANEL_RESERVED_ROWS
+ * (the status line, the composer, the footer and the panel's own title and border). At 20 rows and more the list keeps
+ * DEFAULT_ROWS; below that it shrinks, so the composer stays on the screen (finding F-5). The reserve is measured:
+ * the copy panel fits 20 rows with DEFAULT_ROWS, and at 10 rows it fits with one row (whole-client-size test).
+ */
+export const PANEL_RESERVED_ROWS = 10;
+export function panelRows(height: number): number {
+  return Math.max(1, Math.min(DEFAULT_ROWS, height - PANEL_RESERVED_ROWS));
+}
 const SELECTED = "> ";
 const UNSELECTED = "  ";
 const CUT = "...";
@@ -46,7 +56,7 @@ export function List(props: ListProps) {
   onCleanup(() => focus.close(layer));
   const dimensions = useTerminalDimensions();
   const width = () => dimensions().width;
-  const rows = () => props.rows ?? DEFAULT_ROWS;
+  const rows = () => props.rows ?? panelRows(dimensions().height);
   const [selected, setSelected] = createSignal(0);
   const [top, setTop] = createSignal(0);
   // The selected index, kept inside the list if the items got shorter.
@@ -77,7 +87,7 @@ export function List(props: ListProps) {
   });
 
   return (
-    <box flexDirection="column" flexShrink={0}>
+    <box backgroundColor={SURFACE} flexDirection="column" flexShrink={0}>
       <Show when={props.items.length > 0} fallback={<SafeText value={props.emptyText ?? EMPTY_TEXT} fg={DIM} />}>
         <For each={visible()}>
           {(row) => (

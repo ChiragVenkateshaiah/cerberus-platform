@@ -1,0 +1,40 @@
+FAKE MODEL - synthetic text only
+> 1 why was the run
+ Sessions                  ││ exercise-20261008T160759Z       SUCCEEDED  2026-10-08 16:20 UTC   │ CONTEXT
+ > 1 why was the run slow  ││ 6,086        349.8    $0.0686  yes                                │ tokens: 2216 of 12000 tokens (estimate) [
+ Tabs                      ││ exercise-20261008T115807Z       SUCCEEDED  2026-10-08 12:12 UTC   │ ##--------] 18%
+ > 1 why was the run       ││ 6,094        340.3    $0.0668  yes                                │ model calls: 3 of 12
+ Recorded data             ││ exercise-20261008T095905Z       SUCCEEDED  2026-10-08 10:14 UTC   │ model cost: none (fake model)
+ [--] Replay (web only)    ││ 6,097        351.0    $0.0685  yes                                │ session id:
+ Runs (use /run)           ││ exercise-20261008T085728Z       FAILED     2026-10-08 09:13 UTC   │ ca99ced893f2ec93f507d1571aad6e71
+ [--] Security (web only)  ││ 1,051,434    571.6    $0.1098  no                                 │
+                           ││ exercise-20261007T145442Z       SUCCEEDED  2026-10-07 15:13 UTC   │
+                           ││ 45,304       411.4    $0.0868  yes                                │
+                           ││ demo-7-8-take1-20261006T075445  SUCCEEDED  2026-10-06 07:54 UTC   │
+                           ││ 39,222       363.4    $0.0420  -                                  │
+                           │                                                                    │
+                           │estimate: 2071 of 12000 input tokens                                │
+                           │                                                                   █│
+                           ││   + [ok] review                                      seen in 0 ms█│
+                           │                                                                   █│
+                           │estimate: 2216 of 12000 input tokens                               █│
+                           │                                                                   █│
+                           │This is a scripted reply from the fake model. No model was called  █│
+                           │and nothing was analysed. The tool results above come from the     █│
+                           │recorded run data.                                                 █│
+                           │                                                                   █│
+> /model <name>  choose the model for the next turn
+  /sessions  open a stored session
+  /new  start a new session
+  /delete  delete this session
+  /cancel  cancel the running turn
+  /help  show the keys and the commands
+  /quit  quit the terminal client
+  /status  live AWS status, asks first
+  /runs  recorded AWS runs
+  /cost  recorded AWS cost
+│ > |
+│ Enter sends. Escape cancels a running turn. Ctrl+C clears or quits.
+Cerberus 0.1.0-dev Acheron (alpha)
+status: done | model calls 3 of 12 | model: Fake model (scripted, no cost) | mode: fake | model cost: none (fake model) | 2216 of 12000 toke
+error: none

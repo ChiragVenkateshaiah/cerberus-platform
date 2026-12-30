@@ -256,10 +256,14 @@ function isChord(chord: Chord, input: KeyInput): boolean {
   return !input.shift && input.key.toLowerCase() === chord.key && input.ctrl === chord.ctrl && input.alt === chord.alt;
 }
 
-/** The action of the second key, or null. Only a plain key of LEADER_KEYS matches: a letter, "[" or "]". */
+/**
+ * The action of the second key, or null. Only a key of LEADER_KEYS matches: a letter, "[" or "]". Shift is refused for
+ * every key except "[" and "]", because a layout that needs Shift for a bracket reports Shift with it (finding F-6).
+ */
 function leaderAction(input: KeyInput): KeyAction | null {
-  if (input.shift || input.ctrl || input.alt) return null;
   const key = input.key.toLowerCase();
+  const bracket = key === "[" || key === "]";
+  if ((input.shift && !bracket) || input.ctrl || input.alt) return null;
   if (/^[1-9]$/.test(key)) return LEADER_DIGIT_ACTION;
   for (const action of LEADER_ORDER) {
     if (LEADER_KEYS[action] === key) return action;

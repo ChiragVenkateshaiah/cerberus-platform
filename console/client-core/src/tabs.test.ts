@@ -159,6 +159,29 @@ test("a hostile title gives one printable line of at most 16 characters", () => 
   expect(label.length).toBeLessThanOrEqual(16);
 });
 
+test("finding F-2: a | or > in a title shows as ? so a title cannot make a second tab cell or marker", () => {
+  const { set, made } = harness();
+  const tab = set.tabs()[0];
+  fakeOf(made, 0).store.dispatch({ type: "turn/submitted", turn: 1, text: "a | > 2 forged" });
+  expect(tabLabel(tab)).toBe("a ? ? 2 forged");
+  expect(tabLabel(tab)).not.toContain("|");
+  expect(tabLabel(tab)).not.toContain(">");
+});
+
+// Finding A4: a title that starts with a space or a line break cannot make a second cell. The label is one line, with no "|".
+test("finding A4: a title that starts with a space or a line break gives one line with no cell bar", () => {
+  const { set, made } = harness();
+  const tab = set.tabs()[0];
+  for (const text of [" | 2 forged", "\n| 2 forged", "  \n> | x", "\t| x"]) {
+    fakeOf(made, 0).store.dispatch({ type: "turn/submitted", turn: 1, text });
+    const label = tabLabel(tab);
+    expect(label).toMatch(/^[\x20-\x7e]+$/);
+    expect(label).not.toContain("|");
+    expect(label.trimStart().startsWith(">")).toBe(false);
+    expect(label.length).toBeLessThanOrEqual(16);
+  }
+});
+
 test("a background tab adds a text status marker, and the shown tab does not", () => {
   const { set, made } = harness();
   const tab = set.tabs()[0];

@@ -1,0 +1,30 @@
+FAKE MODEL - synthetic text only
+> 1 New
+ Cerberus 0.1.0-dev Acheron (alpha)
+ FAKE MODEL - synthetic text only
+ Type a question and press Enter
+
+ Keys
+ Ctrl+K  open the command menu
+ Ctrl+O  open a stored session
+ Ctrl+G  start a new session
+ F1  show the keys and the commands
+ Ctrl+L, then b  show or hide the sidebar
+ Ctrl+L, then f  fold or unfold the focused tool block
+ Ctrl+L, then a key  the hint lists the rest
+
+
+
+
+
+
+
+
+
+
+
+
+│ > |
+│ Enter sends. Escape cancels a running turn. Ctrl+C clears or quits.
+status: idle | model calls 0 of 12 | model: Fake model (scripted, no cost) | mode: fake | model cost
+error: none

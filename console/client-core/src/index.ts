@@ -46,7 +46,7 @@ export { callMeterText, compactionText, costMeterText, countOf, METER_CELLS, tok
 export { initialState, MAX_ERRORS, MAX_TIMELINE, reduce } from "./reducer";
 export type { Action, ConsoleState, ErrorEntry, Status, TimelineEntry, ToolEntry } from "./reducer";
 export { toolHeader, toolPairs, TOOL_NAME_CHARS } from "./tools";
-export { BLOCK_MAX_LINES, BLOCK_UI_START, blockBody, blockFoldMark, blockGlyph, blockHead, blockRows, blockText, blockTime, COPY_BY_HAND_TEXT, focusedRow, focusIndex, isBlockOpen, moveFocus, NO_BLOCK_TEXT, NO_RESULT_TEXT, pruneBlockUi, TABLE_CELL_CHARS, toggleAll, toggleFocused } from "./blocks";
+export { BLOCK_MAX_LINES, BLOCK_UI_START, blockBody, blockFoldMark, blockGlyph, blockHead, blockRows, blockText, blockTime, COPY_BY_HAND_TEXT, DEFAULT_BLOCK_COLUMNS, focusedRow, focusIndex, isBlockOpen, moveFocus, NO_BLOCK_TEXT, NO_RESULT_TEXT, pruneBlockUi, TABLE_CELL_CHARS, toggleAll, toggleFocused } from "./blocks";
 export type { BlockLine, BlockRow, BlockStatus, BlockUi } from "./blocks";
 export type { ToolHeader, ToolPairs } from "./tools";
 export { createConsoleStore } from "./store";

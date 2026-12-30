@@ -2,14 +2,17 @@
 // keys only while it is the top layer. Tab and Shift+Tab move between the buttons and stay inside.
 // Escape closes it, and focus goes back to the layer below.
 import { createSignal, For, onCleanup } from "solid-js";
-import { useKeyboard } from "@opentui/solid";
+import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import { SafeText } from "../safe";
-import { ACCENT, DIM, TEXT } from "../colors";
+import { ACCENT, DIM, TEXT, SURFACE } from "../colors";
 import { useFocus } from "./focus";
+import { panelRows } from "./list";
 
 const FOCUSED = "> ";
 const UNFOCUSED = "  ";
 const HINT = "Tab moves. Enter presses. Escape closes.";
+/** The body lines a dialog shows when the caller does not say. The body is cut further on a short screen (finding F-5). */
+const DEFAULT_BODY_LINES = 8;
 
 export interface DialogButton {
   label: string;
@@ -39,7 +42,11 @@ export function Dialog(props: DialogProps) {
   const focus = useFocus();
   const layer = focus.open();
   onCleanup(() => focus.close(layer));
+  const dimensions = useTerminalDimensions();
   const buttons = () => props.buttons ?? [];
+  // A caller's bodyLines is kept as the caller set it. The default body takes at most the rows a list takes at this
+  // height, so the composer stays on a short screen (finding F-5).
+  const bodyLines = () => props.bodyLines ?? Math.min(DEFAULT_BODY_LINES, panelRows(dimensions().height));
   const [focused, setFocused] = createSignal(0);
 
   useKeyboard((key) => {
@@ -56,9 +63,9 @@ export function Dialog(props: DialogProps) {
   });
 
   return (
-    <box flexDirection="column" flexShrink={0} border borderColor={ACCENT} paddingLeft={1} paddingRight={1}>
+    <box backgroundColor={SURFACE} flexDirection="column" flexShrink={0} border borderColor={ACCENT} paddingLeft={1} paddingRight={1}>
       <SafeText value={props.title} fg={TEXT} />
-      <SafeText value={props.body} fg={TEXT} maxLines={props.bodyLines} />
+      <SafeText value={props.body} fg={TEXT} maxLines={bodyLines()} />
       <For each={buttons()}>
         {(button, index) => (
           <SafeText value={(index() === focused() ? FOCUSED : UNFOCUSED) + button.label} fg={TEXT} maxLines={1} />
