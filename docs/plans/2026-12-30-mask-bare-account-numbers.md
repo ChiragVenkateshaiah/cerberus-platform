@@ -6,7 +6,11 @@ Finding: F-9 from the Phase A test phase of [ADR 0050](../adr/0050-console-produ
 
 ## Rule
 
-Exactly 12 ASCII digits with no digit on either side become `<ACCOUNT_ID>` in the client sanitiser and in the Python sanitiser. The ARN rule (12 or more digits inside `arn:aws`) does not change. Regex: `(?<!\d)\d{12}(?!\d)`, the same as `agents/cerberus_core/masking.py`.
+Exactly 12 ASCII digits with no digit on either side become `<ACCOUNT_ID>` in the client sanitiser and in the Python sanitiser. The ARN rule (12 or more digits inside `arn:aws`) does not change. Regex: `(?<!\d)\d{12}(?!\d)`, the same as `agents/cerberus_core/masking.py`. The ARN rule runs first; neither sanitiser does this order yet.
+
+Open owner choice O1 (ADR 0024 Amendment 1, "Summary for the PR"): also mask the dashed 4-4-4 form. Not decided. Build option (a), bare digits only, until the owner chooses (b).
+
+Scope and limits: ADR 0024 Amendment 1, "Scope of the guarantee".
 
 ## Slices
 
@@ -19,6 +23,9 @@ Exactly 12 ASCII digits with no digit on either side become `<ACCOUNT_ID>` in th
 | S5 Threat model | `docs/security/console-threat-model.md` (row 47 and the sanitiser rows) | 0.5 (U) |
 
 (U) means unverified: an estimate, not a figure from a source.
+
+- S1 and S2: the shared fixture case `digits_outside_arn` changes to `run <ACCOUNT_ID> is not an ARN` in both suites.
+- S3: a required web test through `clean()` (`console/web/src/composer.tsx`, `console/web/src/bound.ts`), and a check of byte counts on the runs, replay and security screens.
 
 ## Checks
 
