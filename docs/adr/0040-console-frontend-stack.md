@@ -19,6 +19,8 @@ Decision text is rewritten.
 
 Amended by [ADR 0043](0043-console-feature-scope-clean-room.md) (Proposed 2026-12-19, Accepted 2026-12-23): the no-copy wording of Decision 2 is replaced by the stricter clean-room rule of ADR 0043 D2, and the `@opencode/ui` allowance of Decision 2 is withdrawn. The Decision text is unchanged.
 
+Amended by ADR 0050 (Proposed, 2026-12-30): D2 (the components, and the bundle-budget note of 2026-12-23) and D3 (design tokens in client-core).
+
 It is one of three records: [0041](0041-console-terminal-client.md) (terminal client) and
 [0042](0042-console-desktop-and-rust.md) (desktop and Rust). The facts, options and build
 steps are in [the plan](../plans/2026-12-13-frontend-solid-tui.md) (an Opus plan of
