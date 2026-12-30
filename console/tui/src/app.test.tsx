@@ -355,8 +355,10 @@ test("the F1 chord opens the help dialog", async () => {
   try {
     await setup.mockInput.pressKeys(["\u001bOP"]);
     const frame = await frameOf(setup);
+    // F1 opens the help overlay (ADR 0050 D5). Its first screen shows the chords; the commands are below it.
     expect(frame).toContain("Help");
-    expect(frame).toContain("/model <name>  choose the model for the next turn");
+    expect(frame).toContain("Chords");
+    expect(frame).toContain("more lines. PageDown or j shows them.");
   } finally {
     await setup.dispose();
   }
