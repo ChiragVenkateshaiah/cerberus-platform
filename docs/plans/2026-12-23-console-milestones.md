@@ -40,7 +40,7 @@ the scripted fake model. No real model answer is claimed. The demo is about 10 m
 | One Cerberus version, names table and `make version-check` (S1) | 21.21 | done (#458); display (S2) in progress; changelog and release notes draft (S3) in review |
 
 Not in Milestone 1: the external editor (21.20t slice B, a gated function that needs its own decision record), prompt modes (21.20l, waits for the eval), the house
-rules file (21.20m, needs its own decision record).
+rules file (21.20m: ADR 0046 accepted 2026-12-26; built later on the fake model, #492, #493, #511).
 
 ### Done when (ticks for the owner's look)
 
