@@ -7,19 +7,14 @@ The runbook is [first live call](first-live-call.md). The scripts are in `tools/
 Do not paste a profile id, a price, an ARN, a token or an account id into chat.
 Use the scripts. Paste only the PR number, the date and the counts (section g).
 
-## Timeline (counted back from 2026-12-30)
+## Where things stand (updated 2026-12-30)
 
-```
-T-4  2026-12-26  Today. Start items d, a and b.
-T-3  2026-12-27  Finish item d. Merge the facts PR (a). Write the money OK (b).
-T-2  2026-12-28  Merge the role PR (c). Apply it. Run the smoke checks.
-T-1  2026-12-29  Run make eval-inv (free). Read the last line.
-T-0  2026-12-30  DEADLINE. The first live eval must start on this UTC day or earlier.
-+1   2026-12-31  The December exception ends. After this, a new dated money OK and a
-                 month table entry are needed.
-```
+The first live eval could not start by 2026-12-30: items a to d are not done, so no live call was possible.
+That is safe. The console stays on the fake model and costs nothing.
 
-Run the items in this order: d, a, b, c, e. Item c needs the facts from item a.
+- **December exception.** The December month tables end with 2026-12 (`ledger.py`: `MONTH_CAPS`, `EVAL_MONTH_CAPS`). From 2027-01-01 a month not in the table has **no room**.
+- **What a January eval needs** (the agent prepares it when you give the window and the budget): a dated money OK for the new window (`tools/ops/money_ok.py`), a month-table entry for 2027-01 in `agents/cerberus_core/ledger.py` with a Sonnet security review, and an amendment of ADR 0048 (through `/decision`). The $20 a month budget (ADR 0037) still applies.
+- **Order.** Do items d, a, b, c, e in this order. Item c needs the facts from item a.
 
 ## Items
 
@@ -37,10 +32,31 @@ Run the items in this order: d, a, b, c, e. Item c needs the facts from item a.
 |---|---|---|
 | ADR 0046 | House rules file for the console (off by default). | `console/README.md` "House rules (ADR 0046)"; `docs/console-api.md` |
 | ADR 0047 | A longer draft is written in a file under `~/.cerberus/drafts` (terminal client). | `console/tui/README.md` "Long drafts (ADR 0047)" |
-| Milestone 1 | Milestone 2 waits until the owner accepts Milestone 1. The acceptance itself is not in the repo (unverified). | `docs/plans/2026-12-24-milestone-2-owner-steps.md` lines 5 and 359 (the rule) |
-| The api.ts edit | A one-line edit of the web client API types. | Lane brief only. No repo source found on 2026-12-26. Unverified. |
-| The one-day eval cap | The eval route has a day cap of $0.60 and a December month cap of $2.00. | ADR 0048; `agents/cerberus_core/ledger.py` (`EVAL_DAY_CAP`, `EVAL_MONTH_CAPS`). PR #497 is on `main`. |
+| Milestone 1 | Accepted by the owner on 2026-12-26. | `docs/plans/2026-12-23-console-milestones.md` (the acceptance line, #505) |
+| The api.ts edit | `getRules` in client-core, approved by the owner on 2026-12-26. | `console/client-core/src/api.ts`; PR #504 |
+| The one-day eval cap | The eval route has a day cap of $2.00 (one UTC day) and a December month cap of $2.00. | ADR 0048; `agents/cerberus_core/ledger.py` (`EVAL_DAY_CAP`, `EVAL_MONTH_CAPS`). PRs #497 and #501. |
 | Option A seal | The ledger seal and the owner reset (month close for a renamed or deleted ledger). | `docs/plans/2026-12-24-milestone-2-build-plans.md` section 2, item 3 |
+
+## Item a, step by step: check the Bedrock facts (read-only)
+
+You read four facts. They are public facts, not secrets, but the repo rule is: do not paste an ARN, a token or an account id into chat or a PR. The commands below print only what you need.
+Every command is read-only. The agent never runs them. Use your own AWS login (`export AWS_PROFILE=<aws-cli-profile>`).
+
+1. **Find the Haiku 4.5 inference profile id (Region `us-east-1`).**
+   `aws bedrock list-inference-profiles --region us-east-1 --query "inferenceProfileSummaries[?contains(inferenceProfileId, 'haiku-4-5')].[inferenceProfileId,status]" --output text`
+   Pick the id that starts with `us.` (a United States cross-region profile). Not `global.`, not an ARN. The script refuses anything else. If the list is empty, open the Bedrock console in `us-east-1`, then **Cross-region inference**, and check that the Region and the model exist for your account.
+2. **Find the Regions the profile routes to.**
+   `aws bedrock get-inference-profile --inference-profile-identifier <PROFILE_ID> --region us-east-1 --query "models[].modelArn" --output text | tr '\t' '\n' | cut -d: -f4 | sort -u`
+   This prints only Region names. The list must include `us-east-1`. Mark it unverified in the PR until you confirm it in the console.
+3. **Check access and limits (unverified commands: the console is the source).** In the Bedrock console, open **Model access** and confirm Claude Haiku 4.5 is available to your account. In **Service Quotas** (Amazon Bedrock, `us-east-1`) look for the Haiku 4.5 requests-per-minute and tokens-per-minute values. Note them. They are not committed.
+4. **Read the prices.** Open the AWS Bedrock pricing page (`https://aws.amazon.com/bedrock/pricing/`), find Anthropic, Claude Haiku 4.5, on-demand. Copy the **input** price and the **output** price in USD **per million tokens** exactly as printed. If a cross-region (US) profile has a price premium, write it as a fraction (0.1 means 10 percent); if the page shows none, write 0. **Write down today's date.** The script refuses a missing or stale date (more than 90 days) or a future date.
+5. **Check the values with the script (nothing is written).**
+   `python3 tools/ops/model_facts.py --model claude-haiku-4-5 --profile-id us.<PROFILE_ID> --regions us-east-1,<OTHER_REGION> --price-in <PRICE_IN> --price-out <PRICE_OUT> --premium <PREMIUM> --price-page-date <YYYY-MM-DD> --check`
+   It prints the exact change to `console/cerberus_investigator/model_catalog.json` and every rule that passed. A refusal names the rule (for example a 12-digit chain in the id, a price of 0, a date in the future).
+6. **Write them on a branch and open the PR.** Run the same line with `--write` in place of `--check`, then `make eval-inv`, then open a pull request. Keep `offered` false. Tell the agent only the PR number and the price-page date (never the id itself). The agent runs the checks and a Sonnet review. Merge only on your word.
+7. **Sanity check before you move on.** A fact is **unverified** if you did not read it yourself today. Do not guess a price. If a value is missing, stop: the console stays on the fake model, which is safe.
+
+Next items: b (dated money OK), c (the role PR), e (the first live eval). A January start also needs the month-table entry described above.
 
 ## What to send back after each step
 
