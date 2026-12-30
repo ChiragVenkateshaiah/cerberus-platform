@@ -1,0 +1,89 @@
+name: rust oracle weekly
+
+# ADR 0049 D2 condition (a): zero open differences over 1,000,000 fuzz cases across 3 consecutive
+# weekly CI runs. This workflow is that weekly run. The job fails on a difference, a Python raise,
+# child memory over the bound, or fewer than 1,000,000 requests. Its last log line is
+#   WEEKLY ORACLE: week=<ISO week> requests=<n> differences=<n>
+# and the owner counts three green weeks in a row from those lines (the job log is the evidence).
+#
+# Notes:
+# - A scheduled workflow runs only from the default branch. This file does nothing until it is
+#   merged to main. The first scheduled run is the first Monday 03:17 UTC after the merge.
+# - GitHub disables scheduled workflows on a public repository after 60 days without repository
+#   activity. If the schedule stops, run it by hand (workflow_dispatch) and re-enable it.
+# - D2 (a) needs 3 CONSECUTIVE weekly runs. A red or a skipped week resets the count.
+# - Offline after the toolchain step. It uploads no artifact, writes nothing to the repo, uses no
+#   secret and no third-party action. The report file is in the runner temp folder only.
+
+on:
+  schedule:
+    - cron: "17 3 * * 1" # Monday 03:17 UTC, an off-minute
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust-oracle-weekly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      # The build steps after the toolchain install run offline. The crate has no dependencies.
+      CARGO_NET_OFFLINE: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: rustup present
+        run: command -v rustup || { echo 'rustup missing'; exit 1; }
+
+      # Installs the pinned toolchain with clippy and rustfmt. This is the only network step.
+      - name: pinned toolchain
+        working-directory: rust/cerberus-core
+        run: rustup show
+
+      - name: cargo build (release)
+        working-directory: rust/cerberus-core
+        run: cargo build --locked --release
+
+      - name: Install pytest
+        run: pip install --quiet pytest==9.2.0
+
+      # Four fixed seeds plus the ISO week number, so each week fuzzes a different stream.
+      - name: weekly oracle report (600 s budget)
+        env:
+          PYTHONPATH: agents:console
+          CERBERUS_RUST_ORACLE: "1"
+          CERBERUS_REQUIRE_RUST: "1"
+        run: |
+          week=$((10#$(date +%V)))
+          report="$RUNNER_TEMP/rust-oracle-weekly.json"
+          rc=0
+          python tools/ops/oracle_report.py --budget 600 --seeds "1101,1102,1103,1104,${week}" \
+            > "$report" || rc=$?
+          cat "$report"
+          python3 - "$report" "$week" "$rc" <<'PY'
+          import json
+          import sys
+
+          path, week, rc = sys.argv[1], sys.argv[2], int(sys.argv[3])
+          try:
+              report = json.load(open(path))
+          except ValueError:
+              print(f"WEEKLY ORACLE: week={week} requests=0 differences=unknown")
+              sys.exit(1)
+          requests = report["cases_total"]
+          differences = report["differences"]
+          print(f"WEEKLY ORACLE: week={week} requests={requests} differences={differences}")
+          if rc != 0:
+              print(f"oracle_report exited {rc}")
+              sys.exit(1)
+          if requests < report["stage1_target_cases"]:
+              print("fewer than 1,000,000 requests: this week does not count for ADR 0049 D2 (a)")
+              sys.exit(1)
+          PY

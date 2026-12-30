@@ -1,0 +1,157 @@
+{
+  "adr": "docs/adr/0049-rust-differential-oracle-for-the-money-core.md",
+  "cpu_count": 4,
+  "date": "2026-12-30",
+  "gate_checks_us_p50": 22.4,
+  "git_commit": "f0efd444dccaaadc4f990fbd99726162251f417a",
+  "ledger_8_processes": {
+    "n": 480,
+    "note": "ops_per_second is calls (a pair) per second over the wall time, all processes",
+    "ops_per_second": 21.5,
+    "p50_us": 398011.4,
+    "p95_us": 486534.5,
+    "processes": 8,
+    "wall_seconds": 22.283
+  },
+  "ledger_parse_and_seal": {
+    "parse_4000_rows": {
+      "bytes": 652542,
+      "n": 30,
+      "ops_per_second": 29.8,
+      "p50_us": 33020.6,
+      "p95_us": 35828.2
+    },
+    "seal_write": {
+      "n": 200,
+      "note": "temp file, fsync, rename, fsync of the folder",
+      "ops_per_second": 146.4,
+      "p50_us": 6520.5,
+      "p95_us": 9711.6
+    }
+  },
+  "ledger_single_process": {
+    "note": "the ledger grows to 600 rows during the run; each call parses it all",
+    "pair": {
+      "n": 300,
+      "ops_per_second": 29.4,
+      "p50_us": 34100.0,
+      "p95_us": 44214.2
+    },
+    "reserve": {
+      "n": 300,
+      "ops_per_second": 57.9,
+      "p50_us": 17229.9,
+      "p95_us": 23210.9
+    },
+    "settle": {
+      "n": 300,
+      "ops_per_second": 59.9,
+      "p50_us": 16822.0,
+      "p95_us": 21911.8
+    },
+    "wall_seconds": 10.213
+  },
+  "mask": {
+    "hostile_alnum_run_70KB": {
+      "bytes": 70000,
+      "n": 12,
+      "ops_per_second": 38.2,
+      "p50_us": 25964.9,
+      "p95_us": 26737.5
+    },
+    "hostile_bearer_repeat_70KB": {
+      "bytes": 70000,
+      "n": 12,
+      "ops_per_second": 13.7,
+      "p50_us": 72980.9,
+      "p95_us": 73635.8
+    },
+    "hostile_digits_dashes_70KB": {
+      "bytes": 70000,
+      "n": 12,
+      "ops_per_second": 39.1,
+      "p50_us": 25511.2,
+      "p95_us": 25952.3
+    },
+    "hostile_label_repeat_70KB": {
+      "bytes": 70000,
+      "n": 12,
+      "ops_per_second": 85.5,
+      "p50_us": 11700.5,
+      "p95_us": 11842.9
+    },
+    "large_70KB": {
+      "bytes": 70000,
+      "n": 12,
+      "ops_per_second": 15.6,
+      "p50_us": 64187.0,
+      "p95_us": 64883.1
+    },
+    "typical_200B": {
+      "bytes": 200,
+      "n": 2000,
+      "ops_per_second": 5025.4,
+      "p50_us": 187.8,
+      "p95_us": 241.4
+    }
+  },
+  "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+  "python": "3.12.14",
+  "report": "money-core-benchmark",
+  "rust_mask_informational": {
+    "hostile_alnum_run_70KB": {
+      "mean_us": 15889.9,
+      "n": 12,
+      "ok": true,
+      "ops_per_second": 62.9
+    },
+    "hostile_bearer_repeat_70KB": {
+      "mean_us": 32021.6,
+      "n": 12,
+      "ok": true,
+      "ops_per_second": 31.2
+    },
+    "hostile_digits_dashes_70KB": {
+      "mean_us": 15126.5,
+      "n": 12,
+      "ok": true,
+      "ops_per_second": 66.1
+    },
+    "hostile_label_repeat_70KB": {
+      "mean_us": 8818.8,
+      "n": 12,
+      "ok": true,
+      "ops_per_second": 113.4
+    },
+    "large_70KB": {
+      "mean_us": 29005.0,
+      "n": 12,
+      "ok": true,
+      "ops_per_second": 34.5
+    },
+    "note": "one process, a batch per input, over a pipe; includes JSON in and out",
+    "typical_200B": {
+      "mean_us": 92.5,
+      "n": 2000,
+      "ok": true,
+      "ops_per_second": 10812.7
+    }
+  },
+  "scale": 1.0,
+  "temp_filesystem": "ext2/ext3",
+  "turn": {
+    "assumption_model_call_seconds": 1.0,
+    "core_share_of_fake_turn_percent": 92.01,
+    "core_share_of_turn_with_1s_model_call_percent": 3.384,
+    "core_us_per_turn": 105395.4,
+    "gate_us_per_model_call": 34122.4,
+    "gate_us_per_turn_modeled": 102367.1,
+    "mask_calls_per_turn": 16,
+    "mask_us_in_turn_p50": 3028.3,
+    "model_calls": 3,
+    "note": "the fake model answers in microseconds, so the first share only says how the core compares with the rest of our code. A real model call takes seconds (a known property, not measured here); the second share assumes 1 s per call, the low end",
+    "turn_definition": "the real investigator loop on the fake model and its default script: 2 tool calls (runs, review) and 3 model completions (each tool call and the final answer need one); a store in a temp folder; no network",
+    "turn_us_p50_fake_model": 12185.5,
+    "turns": 40
+  }
+}
