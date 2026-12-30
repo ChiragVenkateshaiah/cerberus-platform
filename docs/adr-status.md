@@ -621,6 +621,6 @@ Accepted by the owner ("I accept ADR 0050", 2026-12-30). Nothing is built yet: n
 | Status lines in 0040 and 0041 | `docs/adr/0040-console-frontend-stack.md`, `docs/adr/0041-console-terminal-client.md` | done 2026-12-30 (this PR) |
 | Target of the 0040 amendment (D2 is "Components" in the file; the bundle budget is a Status note) | the Sonnet review of the record | pending |
 | Sonnet review of this record | review of the written record | pending |
-| Owner says "I accept" | owner word | pending |
+| Owner says "I accept" | owner word | done 2026-12-30 ("I accept ADR 0050") |
 | Slices T1 to T5 with Review 1; W0 to W2 with Review 2; W3 to W8, and Review 3 | evidence per slice in ADR 0050, "Acceptance evidence" | pending |
 | Owner words of 2026-12-30: three phases and three owner reviews (Amendment 1) | the plan, section 7 "Phases and reviews (Amendment 1)"; ADR 0050 D7 "Amendment 1" | done 2026-12-30 |

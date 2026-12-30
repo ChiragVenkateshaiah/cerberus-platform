@@ -345,7 +345,7 @@ In short: answer 1 is the owner's choice of one sign. Answers 3, 4 and 5 were di
 
 ## Acceptance evidence
 
-Status: **Accepted** (2026-12-30), design stage. Nothing is built yet: the slices T1 and W0 follow.
+Status: **Accepted** (2026-12-30), design stage. Built so far: T1 (#532), W0 (#533) and T3 (#534); T2 (#535) is in merge. Amendment 1 of 2026-12-30 sets three phases with three owner reviews (D7).
 
 | Claim | Evidence | State on 2026-12-30 |
 |---|---|---|
