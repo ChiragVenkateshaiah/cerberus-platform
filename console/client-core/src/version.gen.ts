@@ -2,6 +2,6 @@
 // Do not edit. Regenerate with `make version-sync`. A check fails when this is stale.
 /* eslint-disable */
 
-export const CERBERUS_VERSION = "0.1.0-dev";
+export const CERBERUS_VERSION = "0.1.0";
 export const CERBERUS_CODENAME = "Acheron";
 export const CERBERUS_STABILITY = "alpha";

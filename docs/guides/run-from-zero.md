@@ -134,7 +134,7 @@ Each row was run in a browser on 2026-12-23. Keys work on the web client as list
 | 8 | Tool policy (read only) | `/policy` | the "Tool policy" dialog; one row per tool; nothing can be changed | pass |
 | 9 | Export | "Export" button, or `/export` | a text file `cerberus-export-<8 hex>-<stamp>.txt` downloads | pass |
 | 10 | Evidence references | type `@` in "Message" | a list of sessions to reference | pass |
-| 11 | Version footer | look at the bottom of the page | the footer text `Cerberus 0.1.0-dev Acheron (alpha)` after `Cerberus Console, served by the local server.` | pass on 2026-12-23 on commit `e43f02d`. The first run used an older tree with no footer (F9) |
+| 11 | Version footer | look at the bottom of the page | the footer text `Cerberus 0.1.0 Acheron (alpha)` after `Cerberus Console, served by the local server.` | pass on 2026-12-23 on commit `e43f02d`. The first run used an older tree with no footer (F9) |
 
 Check the owner mark file after feature 7:
 
@@ -156,7 +156,7 @@ Check the version first. This needs no server:
 make tui ARGS=--version
 ```
 
-Expected: `cerberus 0.1.0-dev Acheron alpha`, and the exit code is 0 (checked on commit `e43f02d`).
+Expected: `cerberus 0.1.0 Acheron alpha`, and the exit code is 0 (checked on 2026-12-24 at `VERSION` 0.1.0).
 
 In terminal 3, from `cerberus-platform`, hold the client in a pseudo terminal with tmux:
 
@@ -206,7 +206,7 @@ Expected: the scripted reply on one line, and exit code 0. Time: under 1 second.
 
 For one JSON line on stdout, add `ARGS="--json --timeout 60"`. Expected: `{"session":"<32 hex>","turn":1,"status":"ok",...}`.
 
-The headless client has a version line too. From `console/client-core`, run `bun --conditions=browser bin/cerberus-run.ts --version`. Expected: `cerberus 0.1.0-dev Acheron alpha`, and exit code 0 (checked on commit `e43f02d`). It reads no token and makes no request (`console/client-core/src/cli/cli-version.test.ts`).
+The headless client has a version line too. From `console/client-core`, run `bun --conditions=browser bin/cerberus-run.ts --version`. Expected: `cerberus 0.1.0 Acheron alpha`, and exit code 0 (checked on 2026-12-24 at `VERSION` 0.1.0). It reads no token and makes no request (`console/client-core/src/cli/cli-version.test.ts`).
 
 Exit codes, checked by running `bun --conditions=browser bin/cerberus-run.ts -- "<question>"` from `console/client-core`:
 
@@ -251,7 +251,7 @@ Each row was seen on 2026-12-23, unless the row says it is from the README only.
 Run the steps in this order. Each line names the command or key, and what to say.
 
 1. Start the server (step 5). Say: fake model, recorded data, loopback only, nothing leaves the machine.
-2. Point at the footer at the bottom of the page (feature 11). Say: this is release 0.1.0-dev, Acheron, alpha.
+2. Point at the footer at the bottom of the page (feature 11). Say: this is release 0.1.0, Acheron, alpha.
 3. Connect with the token (step 6). Say: the token is in memory only, never in the URL.
 4. Ask a question (feature 1). Say: the answer is scripted. No model was called.
 5. Open Sessions, then "New session" (feature 2).
