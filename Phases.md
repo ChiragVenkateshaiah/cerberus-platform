@@ -697,8 +697,8 @@ estimate at 20.1._
       - 20.11a ADR 0049 and the ADR 0042 D2 amendment (2 h): done 2026-12-27 (#516)
       - 20.11b skeleton: workspace, toolchain pin, JSON-lines framing, dependency and grep checks, the `rust-oracle` CI job, the verify step (4 h): done 2026-12-27 (#517)
       - 20.11c masking oracle and harness (6 h): done 2026-12-27 (#521)
-      - 20.11d money and row rules (6 h): done 2026-12-27 (#522); finding F1, a Python looseness, open for an owner decision
-      - 20.11e hostile generators and threat-model rows (3 h): done 2026-12-27 (this PR; PR number added at merge); stage 1 NOT done: F1 open; case target reached (6,221,672 requests; echo 3,113,000, mask 144,400 texts x 3 ops, money 2,670,000, hostile 5,472; about 3.1 million without echo); run record `observability/runs/rust-oracle-2026-12-27.json`
+      - 20.11d money and row rules (6 h): done 2026-12-27 (#522); finding F1, a Python looseness, F1 fixed (this PR); stage 1 is done when the PR merges and the CI report shows 0 differences
+      - 20.11e hostile generators and threat-model rows (3 h): done 2026-12-27 (this PR; PR number added at merge); F1 fixed (this PR); stage 1 is done when the PR merges and the CI report shows 0 differences; case target reached (6,221,672 requests; echo 3,113,000, mask 144,400 texts x 3 ops, money 2,670,000, hostile 5,472; about 3.1 million without echo); run record `observability/runs/rust-oracle-2026-12-27.json`
 
 ---
 

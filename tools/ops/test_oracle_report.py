@@ -99,5 +99,6 @@ def test_a_run_with_write_creates_the_record(
     assert (tmp_path / "observability/runs/rust-oracle-2026-12-27.json").is_file()
 
 
-def test_stage_one_is_not_done_while_a_finding_is_open() -> None:
-    assert oracle_report.OPEN_FINDINGS == ["F1"]
+def test_no_stage_one_finding_is_open_after_f1() -> None:
+    """F1 is fixed in its PR, so stage1_done depends on the case count alone."""
+    assert oracle_report.OPEN_FINDINGS == []

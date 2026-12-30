@@ -332,7 +332,7 @@ def test_a_bad_ledger_file_refuses_the_call(home, text):
     ],
 )
 def test_a_header_that_is_not_exactly_the_header_type_refuses(home, header):
-    """A header equal to HEADER only under Python ==, or with another shape, refuses ledger_error."""
+    """A header that equals HEADER only under Python ==, or has another shape, refuses."""
     _ledger_file(home, header + "\n")
     with pytest.raises(CallRefused) as caught:
         _reserve(0.01, home_path=home)
