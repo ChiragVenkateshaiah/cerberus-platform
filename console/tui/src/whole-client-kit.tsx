@@ -253,3 +253,13 @@ export function composerLine(frame: string): string | undefined {
 export function hasComposer(frame: string): boolean {
   return composerLine(frame) !== undefined;
 }
+
+// A marker row is a tool-block head: the bar, the focus mark, the fold marker and a glyph. The row is not anchored at the
+// left, because the sidebar shows to the left of it at 120 columns or more.
+const HEAD = new RegExp(`${BAR} ([> ]) [+-] \\[(\\.\\.|ok|!!|--)\\] `);
+
+/** The marker rows of a frame: how many, and how many of them hold the focus mark. */
+export function headRows(frame: string): { count: number; focused: number } {
+  const found = frame.split("\n").map((line) => HEAD.exec(line)).filter((m): m is RegExpExecArray => m !== null);
+  return { count: found.length, focused: found.filter((m) => m[1] === ">").length };
+}

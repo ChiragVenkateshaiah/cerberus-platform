@@ -4,7 +4,7 @@
 // pure block state (client-core) with random counts and steps.
 import { expect, test } from "bun:test";
 import { blockRows, BLOCK_UI_START, focusIndex, isBlockOpen, moveFocus, pruneBlockUi, toggleAll, toggleFocused, type BlockUi } from "console-client-core";
-import { composerLine, frameOf, frameProblems, hasComposer, loadTurn, mount, press, summaries, THREE_TOOLS, CTRL_L, type Key, type Mounted } from "./whole-client-kit";
+import { composerLine, frameOf, headRows, frameProblems, hasComposer, loadTurn, mount, press, summaries, THREE_TOOLS, CTRL_L, type Key, type Mounted } from "./whole-client-kit";
 
 /** A small seeded generator (mulberry32). The same seed gives the same run. */
 export function seeded(seed: number): () => number {
@@ -34,14 +34,6 @@ function nextStep(rand: () => number): Key[] {
   if (roll < 0.8) return [{ key: pick(ALT_KEYS), meta: true }];
   if (roll < 0.97) return [CTRL_L, { key: pick(LEADER_SECOND) }];
   return [CTRL_L, { key: pick(["b", "f", "c", "[", "]", "1"]), shift: true }];
-}
-
-const BAR = String.fromCharCode(0x2502);
-const HEAD = new RegExp(`^${BAR} ([> ]) [+-] \\[(\\.\\.|ok|!!|--)\\] `);
-
-function headRows(frame: string): { count: number; focused: number } {
-  const heads = frame.split("\n").map((line) => HEAD.exec(line)).filter((m): m is RegExpExecArray => m !== null);
-  return { count: heads.length, focused: heads.filter((m) => m[1] === ">").length };
 }
 
 /** Escape up to four times, then the focus must be the composer: no layer, and a typed key shows in the composer row. */
