@@ -2120,6 +2120,8 @@ def s2_python_outcome(case: S2Case, work: Path) -> tuple[str, object]:
         ledger._check_caps(
             rows, session, turn, micro, day, month, ledger.Caps(caps[0], caps[1], caps[2], table)
         )
+        # Only the refusal above comes from the real code. These totals are the harness's own
+        # reading of the spec (the rows are real parsed rows): they test Rust against that reading.
         return "ok", {
             "session": sum(r.micro for r in rows if r.session == session) + micro,
             "turn": sum(r.micro for r in rows if r.session == session and r.turn == turn) + micro,
@@ -3549,6 +3551,20 @@ def test_the_python_stage2_model_uses_the_real_ledger_functions_and_a_temp_home(
         assert outcome[0] == "ok" and outcome[1]["action"] == "write"  # type: ignore[index]
         assert (work / ledger.SEAL_NAME).is_file()
     assert not work.exists()
+
+
+def test_sha256_repeat_is_bounded_for_hostile_requests(binary: Path, rust_home: Path) -> None:
+    """An empty body with a huge repeat used to loop for ever (stage 2 review, HIGH): each request
+    must answer bad_input at once, and the run must not hang (the hostile runner kills at 10 s)."""
+    requests = [
+        b'{"id":1,"op":"sha256","in":{"b64":"","repeat":1000000000000}}',
+        b'{"id":2,"op":"sha256","in":{"b64":"","repeat":18446744073709551616}}',
+        b'{"id":3,"op":"sha256","in":{"b64":"QQ==","repeat":67108865}}',
+        b'{"id":4,"op":"sha256","in":{"b64":"","repeat":340282366920938463463374607431768211455}}',
+    ]
+    replies = run_hostile([str(binary)], rust_home, requests, timeout=10.0)
+    assert len(replies) == 4
+    assert all('"refused": "bad_input"' in r for r in replies), replies
 
 
 def test_sha256_matches_the_standard_vectors_and_hashlib(binary: Path, rust_home: Path) -> None:

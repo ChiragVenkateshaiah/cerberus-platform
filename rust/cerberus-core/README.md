@@ -240,3 +240,10 @@ last line) and `corpus/caps.jsonl` (the cap boundaries: exact, one micro-dollar 
 month, console caps against eval caps). The generators and the timed fuzz are in the harness
 (`CERBERUS_RUST_STAGE2_SECONDS`, default 30 s; the seed is logged; `CERBERUS_RUST_SEED` repeats it).
 The evidence report counts the phases `seal`, `caps`, `heal` and `sha256` like the others.
+
+Known limits of stage 2 (stated plainly):
+
+- `caps_check`: only the refusal code is produced by the real Python (`ledger._check_caps`). The expected totals are summed by the harness from the real parsed rows, so the totals check Rust against the harness's reading of the spec, not against Python code.
+- `caps_check` answers `bad_input` for a `micro`, a cap or a row value outside the 128-bit range; Python would answer a cap refusal or continue. This cannot happen in practice (`to_micro` caps at 1e18) and the harness does not generate it.
+- `sha256` bounds `repeat` by itself (at most 64 MiB of input): an empty body with a huge `repeat` is refused with `bad_input` instead of looping (found by the stage 2 review).
+- `base64_decode` accepts non-canonical trailing bits, like Python's non-strict `b64decode`; the harness sends only canonical base64.

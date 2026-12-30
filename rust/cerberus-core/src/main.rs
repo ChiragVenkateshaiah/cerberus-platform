@@ -216,12 +216,17 @@ fn sha256_op(input: &Value) -> ledger::Reply {
         _ => return Err("bad_input"),
     };
     let bytes = ledger::base64_decode(text).ok_or("bad_input")?;
-    if (bytes.len() as u128).saturating_mul(repeat) > SHA256_MAX_BYTES {
+    // `repeat` is bounded on its own: an empty body makes the byte product 0 for any repeat, and the
+    // loop below would then run up to u128 times (found by the stage 2 review).
+    if repeat > SHA256_MAX_BYTES || (bytes.len() as u128).saturating_mul(repeat) > SHA256_MAX_BYTES
+    {
         return Err("bad_input");
     }
     let mut hasher = sha256::Sha256::new();
-    for _ in 0..repeat {
-        hasher.update(&bytes);
+    if !bytes.is_empty() {
+        for _ in 0..repeat {
+            hasher.update(&bytes);
+        }
     }
     Ok(Value::Str(sha256::hex(&hasher.finish())))
 }
@@ -288,6 +293,24 @@ fn envelope(id: Value, key: &str, body: Value) -> Value {
 mod tests {
     use super::*;
     use std::io::Cursor;
+
+    #[test]
+    fn sha256_repeat_is_bounded_even_for_an_empty_body() {
+        // An empty body used to make the byte product 0, so a huge repeat looped for ever.
+        for repeat in ["1000000000000", "18446744073709551616", "67108865"] {
+            let line = format!(
+                "{{\"id\":1,\"op\":\"sha256\",\"in\":{{\"b64\":\"\",\"repeat\":{repeat}}}}}\n"
+            );
+            assert!(run(line.as_bytes()).contains("bad_input"), "{repeat}");
+        }
+        let one = "{\"id\":2,\"op\":\"sha256\",\"in\":{\"b64\":\"QQ==\",\"repeat\":67108865}}\n";
+        assert!(run(one.as_bytes()).contains("bad_input"));
+        let empty = "{\"id\":3,\"op\":\"sha256\",\"in\":{\"b64\":\"\",\"repeat\":5}}\n";
+        assert!(
+            run(empty.as_bytes())
+                .contains("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+        );
+    }
 
     fn run(input: &[u8]) -> String {
         let mut out = Vec::new();
