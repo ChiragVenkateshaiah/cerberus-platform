@@ -212,6 +212,10 @@ module "ops_agent_role" {
 
   inference_profile_id = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
   routed_regions       = ["us-east-1", "us-east-2", "us-west-2"]
+
+  # additional_profiles: add the Ergo profile (ADR 0032 amendment 2026-12-07)
+  # when the owner has read its id and routed Regions in the Bedrock console.
+  # Left unset (default empty): the Haiku-only plan stays unchanged.
 }
 
 module "console_edge" {

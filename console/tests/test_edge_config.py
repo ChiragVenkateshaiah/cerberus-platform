@@ -214,7 +214,7 @@ def one_string(value):
 def statements(policy_body):
     """The Statement objects of a jsonencode({...}) policy, as dicts of raw attributes."""
     policy = attr(policy_body, "policy")
-    m = re.search(r"Statement\s*=\s*\[", policy)
+    m = re.search(r"Statement\s*=\s*(?:concat\(\s*)?\[", policy)
     assert m, "no Statement list"
     open_at = m.end() - 1
     inner = policy[open_at + 1 : close_of(policy, open_at)]

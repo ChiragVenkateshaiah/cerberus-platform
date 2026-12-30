@@ -58,6 +58,16 @@ Every command is read-only. The agent never runs them. Use your own AWS login (`
 
 Next items: b (dated money OK), c (the role PR), e (the first live eval). A January start also needs the month-table entry described above.
 
+## Ergo integration smoke (read-only first)
+
+Added 2026-12-30. Claude Haiku 4.5 returns a service-side ValidationException for now. The owner chose Amazon Ergo (ADR 0032 amendment 2026-12-07) for the Bedrock integration smoke. Nothing here has run.
+
+1. **Read in the Bedrock console (region `us-east-1`).** Open Cross-region inference. Find the `us.` Ergo profile (expected `us.amazon.ergo-1.0`, unverified). Copy its id and its destination Regions. Do not use a `global.` profile: the module refuses it.
+2. **Read the price on the public pricing page.** ADR 0032 records US cross-region at $1.10 per million input tokens and $3.30 per million output tokens. Re-read both yourself today. Do not guess.
+3. **Playground test first.** In the Bedrock console playground pick the Ergo `us.` profile and send one short message. Stop if it fails. This costs a fraction of a cent.
+4. **Add the profile to the role.** Put the id and the Regions in `additional_profiles` in `terraform/envs/dev-standing/main.tf` (see `terraform/modules/ops_agent_role/README.md`, "Add a profile"). The Regions must include `us-east-1`. Run `make standing-plan` and read it: only the one inline policy changes. You run the apply.
+5. **Role test with the Ergo profile id.** Assume the role (README step 5) and run one `converse` call with the Ergo profile id. Then run the direct-model call that must return `AccessDeniedException`. The first call confirms the routed Regions: if it is denied, read the Region in the error and add it.
+
 ## What to send back after each step
 
 Never send keys, tokens, ARNs or account ids. Mask every 12-digit number.

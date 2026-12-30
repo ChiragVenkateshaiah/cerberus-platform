@@ -11,6 +11,15 @@ decisions 6 and 7; plan 2026-11-29-agent-eval-sweep-and-wiring, section 4).
   models in the regions the profile routes to, with the condition
   `bedrock:InferenceProfileArn` equal to the profile ARN. No streaming action,
   no `bedrock:*`, no Marketplace action, no wildcard.
+- Extra profiles: the variable `additional_profiles` (default `[]`) adds more
+  inference profiles, for example Amazon Ergo (ADR 0032 amendment 2026-12-07).
+  Each extra profile adds exactly two statements, with the same single action
+  `bedrock:InvokeModel`: `InvokeProfile<N>` on its profile ARN, and
+  `InvokeFoundationModelViaProfile<N>` on its foundation models in its routed
+  Regions, with the condition `bedrock:InferenceProfileArn` equal to that
+  profile's own ARN. N is 2, 3 and so on. The first profile keeps its two
+  Sids. With the default `[]` the policy JSON is the same as before (checked
+  with Terraform on the module's locals, no provider needed).
 - Trust: only the `cerberus-admin` IAM user may assume the role. Sessions last
   at most 1 hour. The existing console roles use no MFA condition, so this role
   uses none. CI never assumes this role.
@@ -85,3 +94,38 @@ decisions 6 and 7; plan 2026-11-29-agent-eval-sweep-and-wiring, section 4).
    Expect `AccessDeniedException` on the second call. Each call costs a
    fraction of a cent; both count against the $20 gross budget.
 6. Unset the three variables when done. The session ends after 1 hour.
+
+## Add a profile (additional_profiles)
+
+1. Read the `us.` profile id and its destination Regions in the Bedrock
+   console (region `us-east-1`).
+2. Add to the module call in `terraform/envs/dev-standing/main.tf`:
+
+   ```
+   additional_profiles = [
+     { profile_id = "<PROFILE_ID>", routed_regions = ["us-east-1", "<REGION>"] }
+   ]
+   ```
+
+3. Run `make standing-plan`. Expect only a change of the one inline policy:
+   two new statements per extra profile, no new resource. Stop if anything
+   else changes.
+
+Rules, checked by Terraform at plan time (variable validation) and offline by
+`console/tests/test_ops_agent_role.py`:
+
+- `profile_id` starts with `us.` and matches `^us\.[a-z0-9][a-z0-9._:-]*$`. So `*`, `/`,
+  `?`, spaces and `global.` profiles are refused. The same pattern now applies to
+  `inference_profile_id` (an empty string stays valid while `enabled = false`).
+- Each Region matches `^[a-z]{2}(-[a-z]+)+-[0-9]+$`. This applies to `routed_regions` too.
+- Each extra profile has a non-empty Region list that includes `us-east-1`.
+- No duplicate profile id, and none equal to `inference_profile_id` (a
+  precondition on the role, so it fails at plan time when `enabled = true`).
+
+Amazon Ergo (ADR 0032 amendment 2026-12-07): the id is expected to be
+`us.amazon.ergo-1.0`. UNVERIFIED until the owner reads it in the Bedrock
+console. The routed Regions are UNVERIFIED too. The ADR names us-east-1,
+us-east-2, us-west-1 and us-west-2 as valid source Regions, and the smoke
+confirms the routed Regions. The `global.` profile stays refused (the `us.`
+rule). The residual risk is unchanged: each extra profile adds one more model
+that the role can call, and CI can still create and delete the role.
