@@ -1,15 +1,16 @@
 """Run the Rust oracle fuzz for a time budget and print a small JSON evidence report.
 
 ADR 0049 D8: stage 1 is done at 1,000,000 cases with zero open differences. This tool runs the
-fuzz entry points of agents/tests/test_diff_core_rs.py (echo, masking, money and rows, hostile)
-for the given seeds and a total time budget, and prints one JSON report: cases per op, the seeds,
-the number of differences, the versions and the git commit. It writes a file only with --write,
-and only to observability/runs/rust-oracle-<date>.json.
+fuzz entry points of agents/tests/test_diff_core_rs.py (echo, masking, money and rows, hostile,
+and the stage 2 phases seal, caps, heal and sha256) for the given seeds and a total time budget,
+and prints one JSON report: cases per op, the seeds, the number of differences, the versions
+and the git commit. It writes a file only with --write, and only to
+observability/runs/rust-oracle-<date>.json.
 
 A "case" is one request answered by Rust and checked against Python. The masking fuzz sends each
 text through three ops, so it counts three cases per text. The report breaks the total down per
-phase (echo, mask, money, hostile) and gives cases_without_echo, because echo requests are cheap
-and most numerous.
+phase (echo, mask, money, hostile, seal, caps, heal, sha256), gives stage2_cases (the sum of the
+four stage 2 phases) and cases_without_echo, because echo requests are cheap and most numerous.
 
 Stage 1 is NOT done while a finding is open (ADR 0049 D8). case_target_met only says that the case
 count was reached; stage1_done stays false while OPEN_FINDINGS is not empty.
@@ -46,10 +47,20 @@ DEFAULT_SEEDS = (101, 202, 303, 404)
 # with schema 3.0) was fixed in its PR; see docs/plans/2026-12-27-ledger-header-float-schema.md.
 OPEN_FINDINGS: list[str] = []
 HOSTILE_RSS_KB = 512 * 1024  # the same bound as the harness
-PHASES = ("echo", "mask", "money", "hostile")
+PHASES = ("echo", "mask", "money", "hostile", "seal", "caps", "heal", "sha256")
+STAGE2_PHASES = ("seal", "caps", "heal", "sha256")  # ADR 0049 amendment 1 (2026-12-30)
 # The share of the budget for each phase. Hostile cases are slow to check and few; they test
-# robustness, not volume.
-PHASE_WEIGHTS = {"echo": 0.2, "mask": 0.3, "money": 0.35, "hostile": 0.15}
+# robustness, not volume. The four stage 2 phases share 0.24.
+PHASE_WEIGHTS = {
+    "echo": 0.14,
+    "mask": 0.24,
+    "money": 0.28,
+    "hostile": 0.10,
+    "seal": 0.10,
+    "caps": 0.07,
+    "heal": 0.06,
+    "sha256": 0.01,
+}
 
 
 def parse_seeds(text: str) -> list[int]:
@@ -137,6 +148,7 @@ def build_report(
         "cases_total": total.total,
         "cases_by_phase": by_phase,
         "cases_without_echo": total.total - by_phase["echo"],
+        "stage2_cases": sum(by_phase[phase] for phase in STAGE2_PHASES),
         "mask_texts": mask_texts,
         "mask_requests_per_text": 3,
         "cases_by_op": dict(sorted(total.cases.items())),

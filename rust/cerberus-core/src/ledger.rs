@@ -202,10 +202,10 @@ pub fn parse_money(value: &Value) -> Reply {
 // ---------------------------------------------------------------------------------------------
 // A JSON reader for ledger rows: Python json.loads rules, with code points for strings
 
-type Cps = Vec<u32>;
+pub(crate) type Cps = Vec<u32>;
 
 #[derive(Debug)]
-enum Node {
+pub(crate) enum Node {
     Null,
     Bool,
     Int(String),
@@ -221,7 +221,7 @@ struct Reader<'a> {
     pos: usize,
 }
 
-type Parsed<T> = Result<T, ()>;
+pub(crate) type Parsed<T> = Result<T, ()>;
 
 impl Reader<'_> {
     fn peek(&self) -> Option<u8> {
@@ -419,7 +419,7 @@ impl Reader<'_> {
     }
 }
 
-fn read_json(text: &str) -> Parsed<Node> {
+pub(crate) fn read_json(text: &str) -> Parsed<Node> {
     let mut reader = Reader {
         bytes: text.as_bytes(),
         text,
@@ -449,19 +449,19 @@ const ROW_KEYS: [&str; 8] = [
     "region_reason",
 ];
 
-struct Row {
-    kind: String,
-    micro: String,
-    date: String,
-    session: Cps,
-    turn: String,
+pub(crate) struct Row {
+    pub(crate) kind: String,
+    pub(crate) micro: String,
+    pub(crate) date: String,
+    pub(crate) session: Cps,
+    pub(crate) turn: String,
 }
 
-fn cps_is(cps: &[u32], word: &str) -> bool {
+pub(crate) fn cps_is(cps: &[u32], word: &str) -> bool {
     cps.iter().copied().eq(word.chars().map(|c| c as u32))
 }
 
-fn cps_ascii(cps: &[u32]) -> Option<String> {
+pub(crate) fn cps_ascii(cps: &[u32]) -> Option<String> {
     cps.iter()
         .map(|&c| char::from_u32(c).filter(char::is_ascii))
         .collect()
@@ -550,8 +550,8 @@ pub fn parse_row(line: &str) -> Reply {
         .map_err(|()| REFUSED)
 }
 
-/// A whole ledger file: a header line, then row lines. Every line ends with a newline.
-pub fn parse(data: &[u8]) -> Reply {
+/// The rows of a whole ledger file: a header line, then row lines. Every line ends with a newline.
+pub(crate) fn parse_rows(data: &[u8]) -> Result<Vec<Row>, &'static str> {
     let text = std::str::from_utf8(data).map_err(|_| REFUSED)?;
     let body = text.strip_suffix('\n').ok_or(REFUSED)?;
     let mut lines = body.split('\n');
@@ -575,9 +575,16 @@ pub fn parse(data: &[u8]) -> Reply {
     }
     let mut rows = Vec::new();
     for line in lines {
-        rows.push(parse_row(line)?);
+        rows.push(row_from(line).map_err(|()| REFUSED)?);
     }
-    Ok(Value::Arr(rows))
+    Ok(rows)
+}
+
+/// A whole ledger file, as the list of its row objects.
+pub fn parse(data: &[u8]) -> Reply {
+    Ok(Value::Arr(
+        parse_rows(data)?.iter().map(row_value).collect(),
+    ))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -654,6 +661,33 @@ pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
         out.extend_from_slice(&triple[..3 - pad]);
     }
     Some(out)
+}
+
+/// Standard padded base64.
+pub fn base64_encode(bytes: &[u8]) -> String {
+    const DIGITS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
+        let acc = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        out.push(DIGITS[(acc >> 18) as usize & 63] as char);
+        out.push(DIGITS[(acc >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 {
+            DIGITS[(acc >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            DIGITS[acc as usize & 63] as char
+        } else {
+            '='
+        });
+    }
+    out
 }
 
 #[cfg(test)]

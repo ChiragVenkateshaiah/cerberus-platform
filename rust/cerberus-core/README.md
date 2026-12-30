@@ -12,8 +12,10 @@ A std-only differential test oracle for `agents/cerberus_core`. Decision record:
   differential test.
 - Stage 1, slice 20.11d: the money and row ops `to_micro`, `format`, `parse_money`,
   `parse_row`, `parse` and `row_line`, and their differential test.
-- Stage 1, slice 20.11e (this slice): hostile generators, the evidence report and the threat-model rows
+- Stage 1, slice 20.11e: hostile generators, the evidence report and the threat-model rows
   62 to 65 (`docs/security/console-threat-model.md`).
+- Stage 2 (ADR 0049 Amendment 1, 2026-12-30): the ops `sha256`, `seal_check`, `caps_check` and `heal`
+  (the seal, the caps check and the torn-tail heal), and their differential test.
 - It has zero crates. `tools/ops/check_rust_deps.py` checks this.
 
 ## Protocol
@@ -30,6 +32,9 @@ refused   {"id": N, "refused": "bad_input"}            "in" is not a string
 request   {"id": N, "op": "to_micro" | "format" | "parse_money" | "parse_row" | "parse" | "row_line", "in": ...}
 reply     {"id": N, "ok": <value>}                     see "Money and rows" below
 refused   {"id": N, "refused": "ledger_error"}         the refusal code of the Python CallRefused
+request   {"id": N, "op": "sha256" | "seal_check" | "caps_check" | "heal", "in": ...}
+reply     {"id": N, "ok": <value>}                     see "Seal, caps and heal (stage 2)" below
+refused   {"id": N, "refused": "bad_input"}            "in" has the wrong shape
 refused   {"id": N, "refused": "unknown_op"}
 refused   {"id": null, "refused": "bad_request"}
 refused   {"id": null, "refused": "line_too_long"}     a line over 1 MiB
@@ -191,3 +196,54 @@ PYTHONPATH=agents:console python3 tools/ops/oracle_report.py --seeds 101,202 --b
 CERBERUS_RUST_HOSTILE_SECONDS=60 CERBERUS_RUST_ORACLE=1 CERBERUS_REQUIRE_RUST=1 \
   python -m pytest -q agents/tests/test_diff_core_rs.py -k hostile
 ```
+
+## Seal, caps and heal (stage 2)
+
+ADR 0049 Amendment 1 (2026-12-30) adds four ops. They are pure: bytes in, a decision out. The Rust
+code does no file I/O. The Python harness writes the ledger and the seal to a temp directory (mode
+0700, `HOME` set to a temp directory, never `~/.cerberus`), calls the REAL function of
+`cerberus_core.ledger` on those files, and compares the result with the Rust reply byte for byte.
+Bytes travel as padded base64; a missing file is JSON `null`.
+
+| op | `in` | `ok` | Python side |
+|---|---|---|---|
+| `sha256` | base64 text, or `{"b64": text, "repeat": n}` (the bytes repeated n times, up to 64 MiB, so a message over the 1 MiB line limit can be sent) | 64 lower-case hex digits | `hashlib.sha256(...).hexdigest()` (what `_line_hash` calls) |
+| `seal_check` | `{"ledger": base64 or null, "seal": base64 or null, "day": text}` | `{"action": "keep"}` (the seal is right), `{"action": "write", "seal": "<seal text>"}` (a rebuild, or a catch-up of one row) or `{"action": "first_start"}` (no ledger and no seal) | `_locked` (the `ledger_missing` rule and the first start) and `_check_seal` |
+| `caps_check` | `{"ledger", "session", "turn", "micro", "day", "month", "caps": {"session", "turn", "day", "month": {YYYY-MM: cap}}}`; the ledger is base64, the numbers are integer micro-dollars | `{"session", "turn", "day", "month"}`: the totals with the request added | `_parse` and `_check_caps` |
+| `heal` | `{"ledger": base64, "seal": base64 or null}` | the base64 of the bytes that remain (the healed bytes, or the input unchanged) | `_heal_torn_tail` on a file; the harness also checks the file size after the call equals the reply size |
+
+Refusals: `ledger_error` (a bad seal, a rollback, a cut or an edited last row, two or more rows ahead,
+a ledger that does not parse), `ledger_missing` (a seal and no ledger), `cap_session`, `cap_turn`,
+`cap_day` and `cap_month` (checked in that order; a month not in the table has no room), and
+`bad_input` (the wrong shape: for `seal_check`, a ledger that is not UTF-8 text ending with a
+newline, which `_check_seal` assumes after `_parse`).
+
+Rules, each pinned by the corpus and the fuzz:
+
+- `src/sha256.rs` is a hand-written SHA-256 (FIPS 180-4) with the standard vectors as unit tests
+  (empty, `abc`, the 448 bit and 896 bit messages, one million `a`).
+- `src/seal.rs` reads the seal like `_read_seal`: at most 4096 bytes, UTF-8, a JSON object with exactly the keys
+  `seal` (the int 1), `rows` (an int of zero or more; a float, a bool or a negative refuses),
+  `tail_sha256` (64 hex digits, lower case) and `opened` (`YYYY-MM-DD`), duplicate keys and
+  `NaN` or `Infinity` refuse, and a BOM refuses. It writes the seal text like `_stage_seal`
+  (sorted keys, `", "` and `": "`, one newline). A seal one row behind is rewritten with its old `opened` day; a missing seal
+  is written with the given day.
+- `src/caps.rs` does integer micro-dollar sums on `i128`. The check order is session, turn, day, month.
+  A turn is compared as an int text (`-0` is `0`), so a turn above 64 bits needs no bignum.
+- `src/heal.rs` cuts a torn last line only when the complete lines are exactly the sealed rows
+  (the count and the tail hash). An unreadable seal refuses only when the data has a torn tail.
+- Not tested by a pure oracle, and so no Rust evidence is claimed: `flock`, `fsync`, file modes and owners, symlinks, FIFOs, atomic rename and a
+  failed write. The Python tests cover these. Out of scope here: the gate and `ledger_reset` (stage 3).
+
+Corpus: `corpus/seal.jsonl` (seal check, heal and sha256 cases, with a torn tail at every byte of a
+last line) and `corpus/caps.jsonl` (the cap boundaries: exact, one micro-dollar over, an unlisted
+month, console caps against eval caps). The generators and the timed fuzz are in the harness
+(`CERBERUS_RUST_STAGE2_SECONDS`, default 30 s; the seed is logged; `CERBERUS_RUST_SEED` repeats it).
+The evidence report counts the phases `seal`, `caps`, `heal` and `sha256` like the others.
+
+Known limits of stage 2 (stated plainly):
+
+- `caps_check`: only the refusal code is produced by the real Python (`ledger._check_caps`). The expected totals are summed by the harness from the real parsed rows, so the totals check Rust against the harness's reading of the spec, not against Python code.
+- `caps_check` answers `bad_input` for a `micro`, a cap or a row value outside the 128-bit range; Python would answer a cap refusal or continue. This cannot happen in practice (`to_micro` caps at 1e18) and the harness does not generate it.
+- `sha256` bounds `repeat` by itself (at most 64 MiB of input): an empty body with a huge `repeat` is refused with `bad_input` instead of looping (found by the stage 2 review).
+- `base64_decode` accepts non-canonical trailing bits, like Python's non-strict `b64decode`; the harness sends only canonical base64.

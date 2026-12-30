@@ -181,6 +181,30 @@ These controls come from section 8 of the plan. Sonnet checks them in each build
 
 The threat-model rows land in slice 20.11e, in the PR that creates their files. `make threat-model-check` fails on a missing path (plan F13).
 
+## Amendment 1 (2026-12-30): stage 2
+
+The owner chose stage 2 on 2026-12-30. The agent listed the options and said stage 2 needs a short amendment to D1 first. The owner's words, verbatim:
+
+> "Start from 1 and go on"
+
+Option 1 of that list was "Rust oracle stage 2: the seal, the caps and the torn-tail heal". This block is that amendment. It changes D1 only and keeps D2 to D10 as they are.
+
+Scope of stage 2:
+
+- The seal. A hand-written SHA-256 in Rust, compared with Python `hashlib.sha256`. The seal text format and the seal check (`_read_seal` and `_check_seal`): the Rust side gets the ledger bytes, the seal bytes (or none) and the day, and returns a refusal or the seal text to write.
+- The caps check (`_check_caps`). The Rust side gets a ledger, a reserve request (session, turn, micro-dollars), a day, a month and a caps tuple (the console set `CONSOLE_CAPS` and the eval set `EVAL_CAPS` are two cases of it). It returns a refusal code (`cap_session`, `cap_turn`, `cap_day`, `cap_month`, `ledger_error`) or the new totals. Integer micro-dollar arithmetic only.
+- The torn-tail heal (`_heal_torn_tail`) as a pure function. The ledger bytes and the seal bytes go in. The healed bytes, or the unchanged bytes, come out. The Python harness calls the real function on a temp file in a temp home and compares the returned bytes.
+- The `ledger_missing` refusal (a seal with no ledger file). The harness reports to the Rust side only whether the ledger file exists. The Rust side then decides `ledger_missing`, a first start, or the seal check. The harness compares this with the real `_locked` call on a temp home.
+
+Out of scope for this amendment:
+
+- The gate arithmetic and `ledger_reset`. They are stage 3 and need another amendment.
+- File locking (`flock`), `fsync`, file modes, owners, symlinks, FIFOs and atomic rename. A pure oracle cannot test these. The existing Python tests cover them. This record claims no Rust evidence for them.
+
+Rules that do not change: the equality rule is D6, Python wins (D7), the interface is D3 with new ops (`sha256`, `seal_check`, `caps_check`, `heal`; bytes travel as base64), and the layout, zero-crate and std-only rules of D4 and D10 hold. The Rust code does no file I/O: the Python harness does it in a temp directory, with `HOME` set to a temp directory, and never touches `~/.cerberus`. A Python raise other than `CallRefused` is a Python bug (D6). Python code is not edited by this slice; a difference is classed as in D6 first.
+
+Done for stage 2 means: the hand-written SHA-256 equals `hashlib.sha256` on the standard vectors and on random bytes, and the three ops show zero open differences over a long run on several seeds, with named seeds for each hunt bug about the seal, the torn tail, a missing or rolled-back ledger, and the cap edges. The case count for stage 2 is reported by the same evidence report as stage 1, per phase (`seal`, `caps`, `heal`, `sha256`).
+
 ## Consequences
 
 Good:
@@ -226,7 +250,7 @@ Owner answers of 2026-12-27, recorded from section 10 of the plan:
 
 ## Acceptance evidence
 
-Status: **Accepted** (2026-12-27), design stage. Stage 1 is built. Stage 1 evidence: F1 fixed (this PR); stage 1 is done when the PR merges and the CI report shows 0 differences (D8: zero open differences).
+Status: **Accepted** (2026-12-27), design stage. Stage 1 is built. Stage 1 is done (2026-12-30): F1 was fixed in #525 and the CI report and the local record show 0 differences (D8: zero open differences). Stage 2 is built in this PR (Amendment 1).
 
 | Claim | Evidence | State on 2026-12-27 |
 |---|---|---|
@@ -241,6 +265,8 @@ Status: **Accepted** (2026-12-27), design stage. Stage 1 is built. Stage 1 evide
 | Slice 20.11c, masking: CI run URL, case count, open differences = 0, finding PRs | CI run; harness output | done 2026-12-27: PR #521; 943,200 fuzz cases (masking texts through 3 ops each; one case is one request answered by Rust and checked against Python); further lane-run counts (code-point texts) were reported in the PR, no record committed; 0 Rust or masking differences; no finding PR. The CI run URL is on PR #521 (not copied here) |
 | Slice 20.11d, money and rows: CI run URL, case count, open differences = 0, finding PRs | CI run; harness output | done 2026-12-27: PR #522; lane-run case counts were reported in the PR, no record committed; 0 Rust differences; one Python looseness, F1 (a ledger header with schema 3.0 was accepted; five tests in `agents/tests/test_hunt_money_oracle.py`; fixed by a type-strict header check after the owner's decision of 2026-12-30 and a Sonnet security review, see [the triage note](../plans/2026-12-27-ledger-header-float-schema.md)). The CI run URL is on PR #522 (not copied here) |
 | Slice 20.11e, hostile generators and threat-model rows: CI run URL, case count, open differences = 0, finding PRs | CI run; `make threat-model-check` | done 2026-12-27 (this PR): hostile mode in the harness (surrogates, NUL, 70 KB lines, nesting to 100,000, 100,000-key objects, 1 MiB boundary lines, invalid UTF-8, BOM, CRLF, mutated corpus, masking with hostile separators); 0 hostile differences, panics or hangs; peak child memory under 512 MB; threat-model rows 62 to 65; `make threat-model-check` ok; local report `observability/runs/rust-oracle-2026-12-27.json`, produced at the parent commit of the record commit (a record cannot name its own commit; its `git_commit` is c87ea6a, `git_tree` clean). A case is one request answered by Rust and checked by Python. Of 6,221,672 requests over seeds 101, 202, 303, 404 in 363 s, echo is 3,113,000; mask is 144,400 texts sent through 3 ops (433,200 requests); money and rows are 2,670,000; hostile cases are 5,472. Without echo the total is about 3.1 million (3,108,672). 0 differences, no Python raise, peak child memory 104 MB. The record sets `case_target_met` true (1,000,000 reached) and `stage1_done` false, with `open_findings` F1: stage 1 is not done until the owner decides F1. The CI run URL (the `rust-oracle` job log, with the 120 s report) is added when the PR's run finishes |
-| Stage 1 evidence, D8 (1,000,000 cases, zero open differences) | the local report above; the CI report in the job log | F1 fixed (this PR); stage 1 is done when the PR merges and the CI report shows 0 differences |
+| Stage 1 evidence, D8 (1,000,000 cases, zero open differences) | the local report above; the CI report in the job log | done 2026-12-30: F1 fixed (#525); the CI report of #525 showed 0 differences; the manual weekly run of 2026-12-30 showed 13,884,964 requests and 0 differences; the local record `observability/runs/rust-oracle-2026-12-30.json`: 4,076,952 requests in 305 s over seeds 101, 202, 303 and 404 (echo 1,764,000; money 1,738,000; mask 280,800 requests; seal 122,000; heal 77,000; caps 72,000; sha256 20,200; hostile 2,952; about 2.3 million without echo), 0 differences, no Python raise, peak child memory 104 MB, clean tree |
 | Weekly oracle runs (D2 a) | `.github/workflows/rust-oracle-weekly.yml`: Mondays 03:17 UTC, 600 s budget, last log line `WEEKLY ORACLE: week=<ISO week> requests=<n> differences=<n>` | pending: the first scheduled run is the first Monday after the workflow merges to main; 3 consecutive green runs with 1,000,000 requests or more and 0 differences are needed |
 | Benchmark (D2 b) | [the benchmark note](../plans/2026-12-30-money-core-benchmark.md); `observability/runs/core-bench-2026-12-30.json`; `tools/ops/bench_core.py` | done 2026-12-30: the benchmark ran and shows no hotspot, so condition (b) is NOT met. No CPU hotspot in the money core. The ledger cost per model call is mostly fsync, which Rust does not speed up (see the note) |
+| Amendment 1: stage 2 (the seal, the caps, the torn-tail heal) | the owner's words of 2026-12-30 ("Start from 1 and go on"); the "Amendment 1" block in this record | recorded 2026-12-30 on the owner's words as a go-ahead; the owner gave no separate acceptance of the amendment text, so the owner may still accept or amend it |
+| Stage 2 slice, SHA-256, seal check, caps check and heal: CI run URL, case count per phase, open differences = 0, finding PRs | CI run of the `rust-oracle` job; harness output; the evidence report (`seal`, `caps`, `heal`, `sha256` phases) | built 2026-12-30 (this PR): sha256, seal_check, caps_check and heal ops, 65 Rust tests, harness with corpora `seal.jsonl` (342 cases) and `caps.jsonl` (55 cases), two deliberately planted bugs (a day cap off by one, a wrong SHA-256 constant) were each caught by the harness; the local record `observability/runs/rust-oracle-2026-12-30.json` counts the new phases with 0 differences; the CI run URL is added when this PR runs |

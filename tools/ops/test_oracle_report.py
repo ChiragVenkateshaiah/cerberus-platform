@@ -34,6 +34,12 @@ def test_the_phase_weights_add_up_to_the_whole_budget() -> None:
     assert total == pytest.approx(120.0)
 
 
+def test_the_stage_two_phases_are_counted_like_the_others() -> None:
+    assert oracle_report.STAGE2_PHASES == ("seal", "caps", "heal", "sha256")
+    assert set(oracle_report.STAGE2_PHASES) <= set(oracle_report.PHASES)
+    assert all(oracle_report.PHASE_WEIGHTS[phase] > 0 for phase in oracle_report.PHASES)
+
+
 def test_the_report_path_is_under_observability_runs() -> None:
     path = oracle_report.report_path({"date": "2026-12-27"})
     assert path == oracle_report.ROOT / "observability/runs/rust-oracle-2026-12-27.json"
