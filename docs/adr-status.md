@@ -605,4 +605,5 @@ Accepted by the owner ("I accept", 2026-12-27). Nothing is built yet: no Rust co
 | Rust stable version and rustup on `ubuntu-latest` | a CI run in 20.11b | done 2026-12-27: rustup is preinstalled and the pinned toolchain 1.101.0 installs (the `rust-oracle` job passed, #517) |
 | Sonnet review of ADR 0049 | review of the written record | done 2026-12-27 (CHANGES; nine findings applied) |
 | Owner acceptance of ADR 0049 | owner word | done 2026-12-27 |
+| Amendment 1 (2026-12-30): stage 2 (the seal, the caps, the torn-tail heal); owner words "Start from 1 and go on" | ADR 0049, "Amendment 1" block | done 2026-12-30; the stage 2 evidence is pending until CI shows it |
 | Stage 1 evidence: 1,000,000 cases, zero open differences | CI runs of 20.11b to 20.11e; local report `observability/runs/rust-oracle-2026-12-27.json` | case count met (2026-12-27) and F1, a Python looseness (ledger header with schema 3.0), fixed in this PR with the Rust oracle changed to match ([note](plans/2026-12-27-ledger-header-float-schema.md)); stage 1 is done when this PR merges and the CI report shows 0 differences |

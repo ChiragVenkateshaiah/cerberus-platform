@@ -181,6 +181,30 @@ These controls come from section 8 of the plan. Sonnet checks them in each build
 
 The threat-model rows land in slice 20.11e, in the PR that creates their files. `make threat-model-check` fails on a missing path (plan F13).
 
+## Amendment 1 (2026-12-30): stage 2
+
+The owner chose stage 2 on 2026-12-30. The agent listed the options and said stage 2 needs a short amendment to D1 first. The owner's words, verbatim:
+
+> "Start from 1 and go on"
+
+Option 1 of that list was "Rust oracle stage 2: the seal, the caps and the torn-tail heal". This block is that amendment. It changes D1 only and keeps D2 to D10 as they are.
+
+Scope of stage 2:
+
+- The seal. A hand-written SHA-256 in Rust, compared with Python `hashlib.sha256`. The seal text format and the seal check (`_read_seal` and `_check_seal`): the Rust side gets the ledger bytes, the seal bytes (or none) and the day, and returns a refusal or the seal text to write.
+- The caps check (`_check_caps`). The Rust side gets a ledger, a reserve request (session, turn, micro-dollars), a day, a month and a caps tuple (the console set `CONSOLE_CAPS` and the eval set `EVAL_CAPS` are two cases of it). It returns a refusal code (`cap_session`, `cap_turn`, `cap_day`, `cap_month`, `ledger_error`) or the new totals. Integer micro-dollar arithmetic only.
+- The torn-tail heal (`_heal_torn_tail`) as a pure function. The ledger bytes and the seal bytes go in. The healed bytes, or the unchanged bytes, come out. The Python harness calls the real function on a temp file in a temp home and compares the returned bytes.
+- The `ledger_missing` refusal (a seal with no ledger file). The harness reports to the Rust side only whether the ledger file exists. The Rust side then decides `ledger_missing`, a first start, or the seal check. The harness compares this with the real `_locked` call on a temp home.
+
+Out of scope for this amendment:
+
+- The gate arithmetic and `ledger_reset`. They are stage 3 and need another amendment.
+- File locking (`flock`), `fsync`, file modes, owners, symlinks, FIFOs and atomic rename. A pure oracle cannot test these. The existing Python tests cover them. This record claims no Rust evidence for them.
+
+Rules that do not change: the equality rule is D6, Python wins (D7), the interface is D3 with new ops (`sha256`, `seal_check`, `caps_check`, `heal`; bytes travel as base64), and the layout, zero-crate and std-only rules of D4 and D10 hold. The Rust code does no file I/O: the Python harness does it in a temp directory, with `HOME` set to a temp directory, and never touches `~/.cerberus`. A Python raise other than `CallRefused` is a Python bug (D6). Python code is not edited by this slice; a difference is classed as in D6 first.
+
+Done for stage 2 means: the hand-written SHA-256 equals `hashlib.sha256` on the standard vectors and on random bytes, and the three ops show zero open differences over a long run on several seeds, with named seeds for each hunt bug about the seal, the torn tail, a missing or rolled-back ledger, and the cap edges. The case count for stage 2 is reported by the same evidence report as stage 1, per phase (`seal`, `caps`, `heal`, `sha256`).
+
 ## Consequences
 
 Good:
@@ -244,3 +268,5 @@ Status: **Accepted** (2026-12-27), design stage. Stage 1 is built. Stage 1 evide
 | Stage 1 evidence, D8 (1,000,000 cases, zero open differences) | the local report above; the CI report in the job log | F1 fixed (this PR); stage 1 is done when the PR merges and the CI report shows 0 differences |
 | Weekly oracle runs (D2 a) | `.github/workflows/rust-oracle-weekly.yml`: Mondays 03:17 UTC, 600 s budget, last log line `WEEKLY ORACLE: week=<ISO week> requests=<n> differences=<n>` | pending: the first scheduled run is the first Monday after the workflow merges to main; 3 consecutive green runs with 1,000,000 requests or more and 0 differences are needed |
 | Benchmark (D2 b) | [the benchmark note](../plans/2026-12-30-money-core-benchmark.md); `observability/runs/core-bench-2026-12-30.json`; `tools/ops/bench_core.py` | done 2026-12-30: the benchmark ran and shows no hotspot, so condition (b) is NOT met. No CPU hotspot in the money core. The ledger cost per model call is mostly fsync, which Rust does not speed up (see the note) |
+| Amendment 1: stage 2 (the seal, the caps, the torn-tail heal) | the owner's words of 2026-12-30 ("Start from 1 and go on"); the "Amendment 1" block in this record | done 2026-12-30 (this record) |
+| Stage 2 slice, SHA-256, seal check, caps check and heal: CI run URL, case count per phase, open differences = 0, finding PRs | CI run of the `rust-oracle` job; harness output; the evidence report (`seal`, `caps`, `heal`, `sha256` phases) | pending until CI shows it |
