@@ -238,18 +238,33 @@ test("the default leader is Ctrl+L and is not an action chord", () => {
   expect(KEY_ACTIONS.map((action) => chordId(DEFAULT_KEYMAP[action]))).not.toContain(chordId(DEFAULT_LEADER));
 });
 
-test("every action has exactly one unique leader key, a single letter", () => {
+test("every action has exactly one unique leader key, a letter, [ or ]", () => {
   const all = [...KEY_ACTIONS, ...LEADER_ONLY_ACTIONS];
   const keysOf = all.map((action) => LEADER_KEYS[action]);
   expect(new Set(keysOf).size).toBe(all.length);
-  for (const key of keysOf) expect(key).toMatch(/^[a-z]$/);
+  for (const key of keysOf) expect(key).toMatch(/^[a-z[\]]$/);
   expect(LEADER_KEYS.sessions).toBe("s");
   expect(LEADER_KEYS.palette).toBe("p");
 });
 
+test("leader [ is the previous block and leader ] is the next block, and both are plain keys", () => {
+  expect(LEADER_KEYS.blockPrev).toBe("[");
+  expect(LEADER_KEYS.blockNext).toBe("]");
+  expect(leaderStep({ armedAt: 0 }, letter("["), 1)).toEqual({ state: LEADER_IDLE, action: "blockPrev", swallowed: true });
+  expect(leaderStep({ armedAt: 0 }, letter("]"), 1)).toEqual({ state: LEADER_IDLE, action: "blockNext", swallowed: true });
+  // With Shift, Ctrl or Alt the key is not the second key, so nothing runs.
+  expect(leaderStep({ armedAt: 0 }, { key: "[", ctrl: false, alt: false, shift: true }, 1).action).toBeNull();
+  expect(leaderStep({ armedAt: 0 }, { key: "]", ctrl: true, alt: false, shift: false }, 1).action).toBeNull();
+  // Idle, a bracket is not swallowed, so it is typed as before.
+  expect(leaderStep(LEADER_IDLE, letter("["), 0)).toEqual({ state: LEADER_IDLE, action: null, swallowed: false });
+  expect(keymapLines(DEFAULT_KEYMAP).join("\n")).not.toContain("previous tool block");
+  expect(leaderLines()).toContain("[  move the focus to the previous tool block");
+  expect(leaderLines()).toContain("]  move the focus to the next tool block");
+});
+
 test("the leader-only draft action has the leader letter d and no chord (ADR 0047 D3)", () => {
   expect(LEADER_KEYS.draft).toBe("d");
-  expect(LEADER_ONLY_ACTIONS).toEqual(["draft"]);
+  expect(LEADER_ONLY_ACTIONS).toEqual(["draft", "fold", "copy", "blockPrev", "blockNext"]);
   expect(KEY_ACTIONS).not.toContain("draft" as never);
   expect(leaderStep({ armedAt: 0 }, letter("d"), 1)).toEqual({ state: LEADER_IDLE, action: "draft", swallowed: true });
   expect(matchAction(DEFAULT_KEYMAP, { key: "d", ctrl: false, alt: false, shift: false })).toBeNull();
@@ -265,7 +280,7 @@ test("leaderLines is built from the tables and holds no file text", () => {
     expect(lines[index]).toBe(`${LEADER_KEYS[action]}  ${KEY_ACTION_TEXT[action]}`);
   });
   expect(lines[KEY_ACTIONS.length]).toBe("d  show how to load a draft file");
-  for (const line of lines) expect(/^[a-z]  [\x20-\x7e]+$/.test(line)).toBe(true);
+  for (const line of lines) expect(/^[a-z[\]]  [\x20-\x7e]+$/.test(line)).toBe(true);
 });
 
 test("parseLeader refuses a reserved chord, a chord of an action, a long text, a non-string, an object, a prototype key and falls back to Ctrl+L", () => {

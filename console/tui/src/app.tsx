@@ -3,7 +3,7 @@
 import { createEffect, createMemo, createSignal, Match, on, onCleanup, Show, Switch, type Accessor } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, expandTemplate, findTemplate, LEADER_IDLE, LEADER_TIMEOUT_MS, leaderStep, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, pasteText, refAtCaret, refRows, shownSource, slashArgument, templateRows, toolHeader, toolPairs, type Api, type Chord, type CompareResult, type ImportView, type KeyAction, type Keymap, type LeaderState, type RunView, type SessionSummary, type TabSet, type TimelineEntry } from "console-client-core";
+import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, expandTemplate, findTemplate, LEADER_IDLE, LEADER_TIMEOUT_MS, leaderStep, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, pasteText, refAtCaret, refRows, shownSource, slashArgument, templateRows, BLOCK_UI_START, blockRows, blockText, focusedRow, moveFocus, NO_BLOCK_TEXT, pruneBlockUi, toggleAll, toggleFocused, type Api, type BlockUi, type Chord, type CompareResult, type ImportView, type KeyAction, type Keymap, type LeaderState, type RunView, type SessionSummary, type TabSet } from "console-client-core";
 import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { RefMenu } from "./ref-menu";
@@ -16,6 +16,7 @@ import { IMPORT_READING_TEXT, ImportPanel } from "./import-panel";
 import { FindingsPanel, type FindingsShown } from "./findings-panel";
 import { PolicyPanel, type PolicyShown } from "./policy-panel";
 import { RulesPanel, type RulesShown } from "./rules-panel";
+import { BlockPanel } from "./block-panel";
 import { TabsBar, tabRow } from "./tabs-bar";
 import { LeaderHint } from "./leader-hint";
 import type { ConsoleSession, ConsoleStore } from "./session";
@@ -69,7 +70,7 @@ export const NO_SUCH_TAB_TEXT = "No tab has that number.";
 export const CLOSE_TAB_BODY = "The turn in this tab is running. Closing the tab cancels it.";
 
 /** The menus and dialogs. Only one is open at a time. */
-type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "status" | "aws" | "run" | "compare" | "import" | "tabs" | "closeTab" | "templates" | "findings" | "policy" | "rules";
+type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "status" | "aws" | "run" | "compare" | "import" | "tabs" | "closeTab" | "templates" | "findings" | "policy" | "rules" | "block";
 
 export interface AppProps {
   session: ConsoleSession;
@@ -115,8 +116,10 @@ export function App(props: AppProps) {
   const [panel, setPanel] = createSignal<Panel | null>(null);
   // The AWS view the "status" dialog asks about. The dialog title and text come from the policy (ADR 0039 D4).
   const [liveAsk, setLiveAsk] = createSignal<AwsCommand>("status");
-  // /tools: true opens every tool block, false folds them, null keeps each block at its default (card 21.20d).
-  const [toolsOpen, setToolsOpen] = createSignal<boolean | null>(null);
+  // The tool blocks (ADR 0050 D5): the open choices, /tools and the focus. In memory only; a new session resets them.
+  const [blockUi, setBlockUi] = createSignal<BlockUi>(BLOCK_UI_START);
+  // The lines of the block that leader c shows (ADR 0050 D5). Read once when the panel opens.
+  const [shownBlock, setShownBlock] = createSignal<string[]>([]);
   // The commands read the shown tab's store and session at each use (card 21.20k).
   const commands = createCommands({ api: props.api, store: () => props.store, session: () => props.session, readDraft: props.readDraft });
   if (props.resumeLast) void commands.resumeLast();
@@ -226,23 +229,35 @@ export function App(props: AppProps) {
     closePanel();
   }
 
-  // The open state of each tool block now shown: true when it is open. A call is failed when its result failed.
-  function blockStates(): boolean[] {
-    const entries: TimelineEntry[] = props.store.state.timeline;
-    const pairs = toolPairs(entries);
-    const states: boolean[] = [];
-    for (const entry of entries) {
-      if (entry.kind === "tool_call") {
-        states.push(toolsOpen() ?? toolHeader(entry, pairs.resultFor(entry)).failed);
-      } else if (entry.kind === "tool_result" && pairs.isStandalone(entry)) {
-        states.push(toolsOpen() ?? toolHeader(undefined, entry).failed);
-      }
-    }
-    return states;
+  // The blocks now shown, and the focused one (ADR 0050 D5). With no focus set, the focus is the newest block.
+  const blockRowsNow = createMemo(() => blockRows(props.store.state.timeline));
+  const focusedKey = createMemo(() => focusedRow(blockUi(), blockRowsNow())?.key);
+
+  // A new, opened or deleted session changes the id. The block choices of the old session are not carried over.
+  createEffect(on(() => props.store.state.session.id, () => setBlockUi(BLOCK_UI_START), { defer: true }));
+  // The open choices of blocks that are gone are dropped when the blocks change (ADR 0050 D5).
+  createEffect(on(blockRowsNow, (rows) => setBlockUi(pruneBlockUi(blockUi(), rows)), { defer: true }));
+
+  /** Fold or unfold the focused block (leader f). With no block, nothing changes. */
+  function foldFocused(): void {
+    setBlockUi(toggleFocused(blockUi(), blockRowsNow()));
   }
 
-  // A new, opened or deleted session changes the id. The /tools choice of the old session is not carried over.
-  createEffect(on(() => props.store.state.session.id, () => setToolsOpen(null), { defer: true }));
+  /** Move the focus to the previous block (leader [, step -1) or the next block (leader ], step 1). With no block, nothing changes. */
+  function moveBlockFocus(step: 1 | -1): void {
+    setBlockUi(moveFocus(blockUi(), blockRowsNow(), step));
+  }
+
+  /** Show the focused block as text, for a copy by hand (leader c). The terminal has no clipboard (ADR 0041 D5). */
+  function showFocused(): void {
+    const row = focusedRow(blockUi(), blockRowsNow());
+    if (row === undefined) {
+      commands.notice(NO_BLOCK_TEXT);
+      return;
+    }
+    setShownBlock(blockText(row).split("\n"));
+    setPanel("block");
+  }
 
   // The run of the open session (card 21.20n). It is read once when the panel opens; the panel never refreshes it.
   const [run, setRun] = createSignal<RunView | null>(null);
@@ -400,6 +415,10 @@ export function App(props: AppProps) {
   /** Run the action of a chord. The tab actions change the tabs; the others run their command. */
   function runAction(action: KeyAction): void {
     if (action === "tabNew") openTab();
+    else if (action === "fold") foldFocused();
+    else if (action === "copy") showFocused();
+    else if (action === "blockPrev") moveBlockFocus(-1);
+    else if (action === "blockNext") moveBlockFocus(1);
     else if (action === "tabClose") closeTab();
     else if (action === "tabNext") tabs.next();
     else if (action === "tabPrev") tabs.prev();
@@ -501,7 +520,7 @@ export function App(props: AppProps) {
         return;
       case "tools":
         // Open every block when any block is folded (or none is shown); otherwise fold every block.
-        setToolsOpen(blockStates().some((open) => !open) || blockStates().length === 0);
+        setBlockUi(toggleAll(blockUi(), blockRowsNow()));
         return;
       case "export":
         void commands.exportSession(props.writeExport);
@@ -719,7 +738,7 @@ export function App(props: AppProps) {
         <TabsBar tabs={tabs.tabs()} active={tabs.activeIndex()} />
         <box flexDirection="row" flexGrow={1}>
           <box flexDirection="column" flexGrow={1}>
-            <Timeline entries={props.store.state.timeline} scrollRef={(el) => (scroller = el)} toolsOpen={toolsOpen()} />
+            <Timeline entries={props.store.state.timeline} scrollRef={(el) => (scroller = el)} blocks={blockUi()} focusKey={focusedKey()} />
           </box>
           <Show when={wide()}>
             <SidePanel state={props.store.state} />
@@ -789,6 +808,9 @@ export function App(props: AppProps) {
           </Match>
           <Match when={panel() === "policy"}>
             <PolicyPanel shown={policy()} onClose={closePanel} />
+          </Match>
+          <Match when={panel() === "block"}>
+            <BlockPanel lines={shownBlock()} onClose={closePanel} />
           </Match>
           <Match when={panel() === "rules"}>
             <RulesPanel shown={rules()} onClose={closePanel} />

@@ -122,7 +122,7 @@ test("hunt C6: /status asks first; Enter on the default and Escape make no live 
 
 test("hunt C4: every leader letter and digit, armed by Ctrl+L, runs at most its action, never types, never sends", async () => {
   const { setup, sent, calls } = await mount();
-  const letters = [..."abcdefghijklmnopqrstuvwxyz0123456789"];
+  const letters = [..."abcdefghijklmnopqrstuvwxyz0123456789[]"];
   try {
     for (const ch of letters) {
       await setup.mockInput.pressKeys(["\x0c", ch]);
@@ -135,7 +135,7 @@ test("hunt C4: every leader letter and digit, armed by Ctrl+L, runs at most its 
     setup.mockInput.pressEnter();
     await Bun.sleep(20);
     expect(sent).toEqual([]);
-    expect(Object.values(LEADER_KEYS).length).toBe(12);
+    expect(Object.values(LEADER_KEYS).length).toBe(16);
     for (const c of calls) expect(["listModels", "listSessions", "cancelTurn"]).toContain(c.name);
   } finally {
     await setup.dispose();

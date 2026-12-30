@@ -122,9 +122,9 @@ test("events from the store render in the timeline", async () => {
     for (const event of events) {
       store.dispatch({ type: "stream/event", event, sessionId: "a".repeat(32) });
     }
-    // The ok block shows its header and folds its body (card 21.20d).
+    // The ok block shows its head line with the ok glyph, and folds its body (card 21.20d, ADR 0050 D4).
     const folded = await frameOf(setup);
-    expect(folded).toContain("tool lookup ok");
+    expect(folded).toContain("+ [ok] lookup");
     expect(folded).not.toContain("result: found it");
     expect(folded).toContain("all done");
     expect(folded).toContain("model calls 2 of 12");

@@ -8,7 +8,7 @@
 export const KEY_ACTIONS = ["palette", "sessions", "new", "cancel", "export", "retry", "help", "tabNew", "tabClose", "tabNext", "tabPrev"] as const;
 export type ChordAction = (typeof KEY_ACTIONS)[number];
 /** The actions that only the leader key runs. They have no chord, no help line and no footer text (ADR 0047 D3). */
-export const LEADER_ONLY_ACTIONS = ["draft"] as const;
+export const LEADER_ONLY_ACTIONS = ["draft", "fold", "copy", "blockPrev", "blockNext"] as const;
 export type LeaderOnlyAction = (typeof LEADER_ONLY_ACTIONS)[number];
 /** Every action the leader key can run: the chord actions, then the leader-only actions. */
 export type KeyAction = ChordAction | LeaderOnlyAction;
@@ -175,9 +175,11 @@ export function keymapSummary(keys: Keymap): string {
 /** The chord that arms the leader. Ctrl+L is not reserved and no action uses it. */
 export const DEFAULT_LEADER: Chord = { key: "l", ctrl: true, alt: false };
 
-/** The second key of each action: one lower-case letter. Every action has its own letter. */
+/** The second key of each action: one lower-case letter, or "[" or "]" for the block focus. Every action has its own key. */
 export const LEADER_KEYS: Readonly<Record<KeyAction, string>> = {
   draft: "d",
+  fold: "f",
+  copy: "c",
   palette: "p",
   sessions: "s",
   new: "n",
@@ -189,11 +191,17 @@ export const LEADER_KEYS: Readonly<Record<KeyAction, string>> = {
   tabClose: "w",
   tabNext: "j",
   tabPrev: "k",
+  blockPrev: "[",
+  blockNext: "]",
 };
 
 /** The text of each leader-only action in the hint. Plain words only. */
 export const LEADER_ONLY_TEXT: Readonly<Record<LeaderOnlyAction, string>> = {
   draft: "show how to load a draft file",
+  fold: "fold or unfold the focused tool block",
+  copy: "show the focused tool block to copy by hand (no clipboard)",
+  blockPrev: "move the focus to the previous tool block",
+  blockNext: "move the focus to the next tool block",
 };
 
 /** The text of every action the leader runs, in the hint. */
@@ -237,7 +245,7 @@ function isChord(chord: Chord, input: KeyInput): boolean {
   return !input.shift && input.key.toLowerCase() === chord.key && input.ctrl === chord.ctrl && input.alt === chord.alt;
 }
 
-/** The action of the second key, or null. Only a plain letter of LEADER_KEYS matches. */
+/** The action of the second key, or null. Only a plain key of LEADER_KEYS matches: a letter, "[" or "]". */
 function leaderAction(input: KeyInput): KeyAction | null {
   if (input.shift || input.ctrl || input.alt) return null;
   const key = input.key.toLowerCase();

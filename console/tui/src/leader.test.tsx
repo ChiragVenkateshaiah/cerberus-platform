@@ -413,3 +413,19 @@ test("an unmount clears the timer", async () => {
     globalThis.clearTimeout = originalClear;
   }
 });
+
+test("leader [ and ] are swallowed and not typed into the draft", async () => {
+  const { setup, session } = await mount();
+  try {
+    await setup.mockInput.typeText("a");
+    await setup.mockInput.pressKeys([CTRL_L]);
+    await setup.mockInput.pressKeys(["["]);
+    await setup.mockInput.pressKeys([CTRL_L]);
+    await setup.mockInput.pressKeys(["]"]);
+    setup.mockInput.pressEnter();
+    await setup.renderOnce();
+    expect(session.sent).toEqual(["a"]);
+  } finally {
+    await setup.dispose();
+  }
+});
