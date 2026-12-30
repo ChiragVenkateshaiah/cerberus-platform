@@ -1,0 +1,35 @@
+FAKE MODEL - synthetic text only
+> 1 why was the run
+ Sessions                  │estimate: 2071 of 12000 input tokens            │ CONTEXT
+ > 1 why was the run slow  │                                                │ tokens: 2216 of 12000 tokens (estimate) [
+ Tabs                      ││   + [ok] review                  seen in 0 ms │ ##--------] 18%
+ > 1 why was the run       │                                                │ model calls: 3 of 12
+ Recorded data             │estimate: 2216 of 12000 input tokens            │ model cost: none (fake model)
+ [--] Replay (web only)    │                                                │ session id:
+ Runs (use /run)           │This is a scripted reply from the fake model.   │ 8b1b1ee216a1c3c0ef0cf90c8c2e3399
+ [--] Security (web only)  │No model was called and nothing was analysed.   │
+                           │The tool results above come from the recorded   │
+                           │run data.                                      ▄│
+                           │                                               █│
+┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ Help                                                                                                                 │
+│                                                                                                                      │
+│ Leader keys: Ctrl+L, then a key                                                                                      │
+│ p  open the command menu                                                                                             │
+│ s  open a stored session                                                                                             │
+│ n  start a new session                                                                                               │
+│ x  cancel the running turn                                                                                           │
+│ e  save this session as text                                                                                         │
+│ r  send the last turn again                                                                                          │
+│ h  show the keys and the commands                                                                                    │
+│ t  open a new tab                                                                                                    │
+│ w  close the tab, after a confirm if it runs                                                                         │
+│ j  show the next tab                                                                                                 │
+│ k  show the previous tab                                                                                             │
+│ 32 more lines. PageDown or j shows them. Escape closes.                                                              │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+│ > |
+│ Enter sends. Escape cancels a running turn. Ctrl+C clears or quits.
+Cerberus 0.1.0-dev Acheron (alpha)
+status: done | model calls 3 of 12 | model: Fake model (scripted, no cost) | mode: fake | model cost: none (fake model)
+error: none

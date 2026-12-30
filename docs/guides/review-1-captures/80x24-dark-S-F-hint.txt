@@ -1,0 +1,24 @@
+FAKE MODEL - synthetic text only
+> 1 why was the run
+p  open the command menu
+s  open a stored session
+n  start a new session
+x  cancel the running turn
+e  save this session as text
+r  send the last turn again
+h  show the keys and the commands
+t  open a new tab
+w  close the tab, after a confirm if it runs
+j  show the next tab
+k  show the previous tab
+d  show how to load a draft file
+f  fold or unfold the focused tool block
+c  show the focused tool block to copy by hand (no clipboard)
+[  move the focus to the previous tool block
+]  move the focus to the next tool block
+b  show or hide the sidebar
+1-9  jump to the session with that number
+│ > |
+│ Enter sends. Escape cancels a running turn. Ctrl+C clears or quits.
+status: done | model calls 3 of 12 | model: Fake model (scripted, no cost) | mod
+error: none

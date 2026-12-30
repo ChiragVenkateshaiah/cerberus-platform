@@ -1,0 +1,35 @@
+FAKE MODEL - synthetic text only
+> 1 why was the run
+ Sessions                  ││ You                                           │ CONTEXT
+ > 1 why was the run slow  ││ why was the run slow                          │ tokens: 2216 of 12000 tokens (estimate) [
+ Tabs                      │                                                │ ##--------] 18%
+ > 1 why was the run       │turn 1 started on fake                          │ model calls: 3 of 12
+ Recorded data             │                                                │ model cost: none (fake model)
+ [--] Replay (web only)    │estimate: 1257 of 12000 input tokens            │ session id:
+ Runs (use /run)           │                                                │ e9a05a40feae8c25bc93cad51b559f91
+ [--] Security (web only)  ││   + [ok] runs                     seen in 0 ms│
+                           │                                                │
+                           │estimate: 2071 of 12000 input tokens            │
+                           │                                                │
+                           ││ > + [ok] review                   seen in 0 ms│
+                           │                                                │
+                           │estimate: 2216 of 12000 input tokens            │
+                           │                                                │
+                           │This is a scripted reply from the fake model. No│
+                           │model was called and nothing was analysed. The  │
+                           │tool results above come from the recorded run   │
+                           │data.                                           │
+                           │                                                │
+                           │                                                │
+                           │                                                │
+                           │                                                │
+                           │                                                │
+                           │                                                │
+                           │                                                │
+                           │                                                │
+                           │                                                │
+│ > |
+│ Enter sends. Escape cancels a running turn. Ctrl+C clears or quits.
+Cerberus 0.1.0-dev Acheron (alpha)
+status: done | model calls 3 of 12 | model: Fake model (scripted, no cost) | mode: fake | model cost: none (fake model)
+no session 2

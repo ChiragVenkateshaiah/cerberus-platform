@@ -1,0 +1,24 @@
+FAKE MODEL - synthetic text only
+> 1 why was the run
+
+│   + [ok] review                                                  seen in 0 ms
+
+estimate: 2216 of 12000 input tokens
+
+This is a scripted reply from the fake model. No model was called and nothing
+was analysed. The tool results above come from the recorded run data.
+                                                                               █
+> /model <name>  choose the model for the next turn
+  /sessions  open a stored session
+  /new  start a new session
+  /delete  delete this session
+  /cancel  cancel the running turn
+  /help  show the keys and the commands
+  /quit  quit the terminal client
+  /status  live AWS status, asks first
+  /runs  recorded AWS runs
+  /cost  recorded AWS cost
+│ > |
+│ Enter sends. Escape cancels a running turn. Ctrl+C clears or quits.
+status: done | model calls 3 of 12 | model: Fake model (scripted, no cost) | mod
+error: none

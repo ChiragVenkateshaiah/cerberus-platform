@@ -1,0 +1,40 @@
+FAKE MODEL - synthetic text only
+> 1 New
+ Sessions                  │ Cerberus 0.1.0-dev Acheron (alpha)                                 │ CONTEXT
+ No sessions. Ctrl+G: new. │ FAKE MODEL - synthetic text only                                   │ context: no turn yet
+ Tabs                      │ Type a question and press Enter                                    │ model calls: 0 of 12
+ > 1 New                   │                                                                    │ model cost: none (fake model)
+ Recorded data             │ Keys                                                               │ session id: none
+ [--] Replay (web only)    │ Ctrl+K  open the command menu                                      │
+ Runs (use /run)           │ Ctrl+O  open a stored session                                      │
+ [--] Security (web only)  │ Ctrl+G  start a new session                                        │
+                           │ F1  show the keys and the commands                                 │
+                           │ Ctrl+L, then b  show or hide the sidebar                           │
+                           │ Ctrl+L, then f  fold or unfold the focused tool block              │
+                           │ Ctrl+L, then a key  the hint lists the rest                        │
+                           │                                                                    │
+                           │                                                                    │
+                           │                                                                    │
+                           │                                                                    │
+                           │                                                                    │
+                           │                                                                    │
+                           │                                                                    │
+                           │                                                                    │
+                           │                                                                    │
+                           │                                                                    │
+                           │                                                                    │
+                           │                                                                    │
+                           │                                                                    │
+                           │                                                                    │
+                           │                                                                    │
+                           │                                                                    │
+                           │                                                                    │
+                           │                                                                    │
+                           │                                                                    │
+                           │                                                                    │
+                           │                                                                    │
+│ > |
+│ Enter sends. Escape cancels a running turn. Ctrl+C clears or quits.
+Cerberus 0.1.0-dev Acheron (alpha)
+status: idle | model calls 0 of 12 | model: Fake model (scripted, no cost) | mode: fake | model cost: none (fake model) | context: no turn y
+error: none

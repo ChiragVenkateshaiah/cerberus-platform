@@ -1,0 +1,35 @@
+FAKE MODEL - synthetic text only
+> 1 why was the run
+ Sessions                  │                                                │ CONTEXT
+ > 1 why was the run slow  ││   + [ok] review                  seen in 0 ms │ tokens: 2216 of 12000 tokens (estimate) [
+ Tabs                      │                                                │ ##--------] 18%
+ > 1 why was the run       │estimate: 2216 of 12000 input tokens            │ model calls: 3 of 12
+ Recorded data             │                                                │ model cost: none (fake model)
+ [--] Replay (web only)    │This is a scripted reply from the fake model.   │ session id:
+ Runs (use /run)           │No model was called and nothing was analysed.   │ e9a05a40feae8c25bc93cad51b559f91
+ [--] Security (web only)  │The tool results above come from the recorded   │
+                           │run data.                                       │
+                           │                                               █│
+p  open the command menu
+s  open a stored session
+n  start a new session
+x  cancel the running turn
+e  save this session as text
+r  send the last turn again
+h  show the keys and the commands
+t  open a new tab
+w  close the tab, after a confirm if it runs
+j  show the next tab
+k  show the previous tab
+d  show how to load a draft file
+f  fold or unfold the focused tool block
+c  show the focused tool block to copy by hand (no clipboard)
+[  move the focus to the previous tool block
+]  move the focus to the next tool block
+b  show or hide the sidebar
+1-9  jump to the session with that number
+│ > |
+│ Enter sends. Escape cancels a running turn. Ctrl+C clears or quits.
+Cerberus 0.1.0-dev Acheron (alpha)
+status: done | model calls 3 of 12 | model: Fake model (scripted, no cost) | mode: fake | model cost: none (fake model)
+error: none

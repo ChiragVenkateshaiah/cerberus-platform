@@ -1,0 +1,24 @@
+FAKE MODEL - synthetic text only
+> 1 why was the run
+
+estimate: 2216 of 12000 input tokens
+
+This is a scripted reply from the fake model. No model was called and nothing
+was analysed. The tool results above come from the recorded run data.
+                                                                               ▄
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ Help                                                                         │
+│ Chords                                                                       │
+│ Ctrl+K  open the command menu                                                │
+│ Ctrl+O  open a stored session                                                │
+│ Ctrl+G  start a new session                                                  │
+│ Ctrl+X  cancel the running turn                                              │
+│ Ctrl+E  save this session as text                                            │
+│ Ctrl+Y  send the last turn again                                             │
+│ F1  show the keys and the commands                                           │
+│ 50 more lines. PageDown or j shows them. Escape closes.                      │
+└──────────────────────────────────────────────────────────────────────────────┘
+│ > |
+│ Enter sends. Escape cancels a running turn. Ctrl+C clears or quits.
+status: done | model calls 3 of 12 | model: Fake model (scripted, no cost) | mod
+error: none

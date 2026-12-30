@@ -1,0 +1,24 @@
+FAKE MODEL - synthetic text only
+> 1 why was the run
+│ You
+│ why was the run slow
+
+turn 1 started on fake
+
+estimate: 1257 of 12000 input tokens
+
+│   + [ok] runs                                                     seen in 0 ms
+
+estimate: 2071 of 12000 input tokens
+
+│ > + [ok] review                                                   seen in 0 ms
+
+estimate: 2216 of 12000 input tokens
+
+This is a scripted reply from the fake model. No model was called and nothing
+was analysed. The tool results above come from the recorded run data.
+
+│ > |
+│ Enter sends. Escape cancels a running turn. Ctrl+C clears or quits.
+status: done | model calls 3 of 12 | model: Fake model (scripted, no cost) | mod
+no session 2
