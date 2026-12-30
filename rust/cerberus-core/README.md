@@ -182,6 +182,10 @@ one JSON report (cases per op, seeds, differences, versions, git commit). It wri
 budget, and the job log is the evidence. ADR 0049 D8 sets the stage 1 goal: 1,000,000 cases with zero
 open differences. Finding F1 (see above) was a Python difference class; it is fixed and the Rust side matches.
 
+The workflow `.github/workflows/rust-oracle-weekly.yml` runs the same report every Monday (03:17 UTC, 600 s
+budget) and prints `WEEKLY ORACLE: week=<ISO week> requests=<n> differences=<n>`. ADR 0049 D2 (a) needs 3
+consecutive green weekly runs. A scheduled run starts only after the file is on `main`.
+
 ```
 PYTHONPATH=agents:console python3 tools/ops/oracle_report.py --seeds 101,202 --budget 120
 CERBERUS_RUST_HOSTILE_SECONDS=60 CERBERUS_RUST_ORACLE=1 CERBERUS_REQUIRE_RUST=1 \
