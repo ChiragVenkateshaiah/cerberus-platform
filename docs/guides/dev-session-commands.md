@@ -9,10 +9,11 @@ Agents cannot start agents. So the commands run in the main session. They start 
 | Command | Does |
 |---|---|
 | `/dev-session` | Entry point. Reads the state, picks one stage, asks "Go", then runs stages until a gate. |
-| `/build-slice <id>` | Builds one slice: a Haiku build lane, a Sonnet test lane if needed, a review, a draft PR. |
+| `/build-slice <id>` | Builds one slice: a Haiku build lane, a Sonnet test lane if needed, a review, a PR. |
 | `/test-phase <A, B or C>` | Runs the test phase: whole-client tests, real captures, fix lanes, then the review pack. |
 | `/review-pack <1, 2 or 3>` | Prepares the owner review pack, then stops. |
 | `/ship <PR>` | Waits for CI, applies the flaky test rule, merges only under the standing merge word. With no PR, it only lists. |
+| `/commands` | Shows a cheat sheet of every project command and what it is for. Read-only. |
 
 The lane brief is in [lane brief template](lane-brief-template.md).
 
@@ -36,9 +37,9 @@ The run stops and waits at: an owner review, a decision record, a billed cloud r
 You:  /dev-session
 Main: Stage: Skill(skill="build-slice", args="21.22h"). Go? (Go / Change / Stop)
 You:  Go
-Main: build-slice ended, draft PR #<N> open. Chain: Skill(skill="dev-session", args="calls=1 sig=build-slice:<N>")
-Main: calls=1. Stage: Skill(skill="ship", args="<N>"). Draft PR: ship asks the owner. Gate.
-Main: Owner marks the PR ready or answers. Then run /dev-session again.
+Main: build-slice ended, PR #<N> open. Chain: Skill(skill="dev-session", args="calls=1 sig=build-slice:<N>")
+Main: calls=1. Stage: Skill(skill="ship", args="<N>"). CI is green: ship merges under the standing word, or asks.
+Main: Chain: Skill(skill="dev-session", args="calls=2 sig=ship:<N>") until a gate stops it.
 ```
 
 ## How to change a command
