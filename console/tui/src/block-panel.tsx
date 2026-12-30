@@ -6,7 +6,7 @@ import { createSignal, For, onCleanup } from "solid-js";
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import { COPY_BY_HAND_TEXT, LINE_CHARS } from "console-client-core";
 import { SafeText } from "./safe";
-import { DIM, TEXT } from "./colors";
+import { DIM, TEXT, SURFACE } from "./colors";
 import { useFocus } from "./ui/focus";
 import { panelRows, fitRow, keepVisible } from "./ui/list";
 
@@ -56,7 +56,7 @@ export function BlockPanel(props: BlockPanelProps) {
   });
 
   return (
-    <box flexDirection="column" flexShrink={0}>
+    <box backgroundColor={SURFACE} flexDirection="column" flexShrink={0}>
       <SafeText value="Tool block" fg={TEXT} maxLines={1} />
       <SafeText value={COPY_BY_HAND_TEXT} fg={DIM} maxLines={1} maxChars={LINE_CHARS} />
       <For each={visible()}>

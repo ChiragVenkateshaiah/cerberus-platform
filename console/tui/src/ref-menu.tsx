@@ -3,7 +3,7 @@
 import { For, Show } from "solid-js";
 import { CHIP_ID_CHARS, type RefRow } from "console-client-core";
 import { SafeText } from "./safe";
-import { DIM, TEXT } from "./colors";
+import { DIM, TEXT, SURFACE } from "./colors";
 
 export const REF_LOADING_TEXT = "Loading sessions.";
 export const REF_NO_SESSION_TEXT = "No session to reference.";
@@ -26,7 +26,7 @@ export interface RefMenuProps {
 export function RefMenu(props: RefMenuProps) {
   const emptyText = () => (props.loading ? REF_LOADING_TEXT : props.noSessions ? REF_NO_SESSION_TEXT : REF_NO_MATCH_TEXT);
   return (
-    <box flexDirection="column" flexShrink={0}>
+    <box backgroundColor={SURFACE} flexDirection="column" flexShrink={0}>
       <Show when={props.rows.length > 0} fallback={<SafeText value={emptyText()} fg={DIM} maxLines={1} />}>
         <For each={props.rows}>
           {(row, index) => (

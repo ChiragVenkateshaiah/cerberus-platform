@@ -42,6 +42,12 @@ Every role passes WCAG AA 4.5 to 1 on the background and on the surface, in dark
 `design-tokens.test.ts` checks each pair. The dark muted colour is `#7e8491`: 5.12 to 1 on bg, 4.61 to 1 on surface.
 Text on bg is 15.52 to 1, so muted stays the secondary colour.
 
+Background (finding F-8, owner decision 2026-12-30). The terminal paints the theme background itself. The root box fills
+every cell with `bg` of the active theme (dark `#0b0f14`, light `#ffffff`), so the light theme is dark text on white in
+any terminal, and no cell keeps the terminal default. The sidebar and the layers (panels, dialogs, the help overlay, the
+block panel and the AWS view) paint `surface` (dark `#161b22`, light `#f3f4f6`). Text draws over these colours; each role
+passes AA on both. The test `theme-paint.test.tsx` checks every cell of a frame in both themes, and a resize.
+
 Borders: the terminal draws its pane and dialog borders in accent, which passes AA. The `border` role is not drawn by the
 terminal. It stays decorative (dark 1.86 to 1, light 2.54 to 1 on bg; below 3 to 1 on purpose). WCAG 1.4.11 needs 3 to 1
 only for a boundary a user needs to see; this role is never the only boundary.

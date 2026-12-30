@@ -4,7 +4,7 @@ import { createSignal, For, onCleanup, Show } from "solid-js";
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import { clean } from "console-client-core";
 import { SafeText } from "../safe";
-import { DIM, TEXT } from "../colors";
+import { DIM, TEXT, SURFACE } from "../colors";
 import { useFocus } from "./focus";
 
 export const EMPTY_TEXT = "No items.";
@@ -87,7 +87,7 @@ export function List(props: ListProps) {
   });
 
   return (
-    <box flexDirection="column" flexShrink={0}>
+    <box backgroundColor={SURFACE} flexDirection="column" flexShrink={0}>
       <Show when={props.items.length > 0} fallback={<SafeText value={props.emptyText ?? EMPTY_TEXT} fg={DIM} />}>
         <For each={visible()}>
           {(row) => (

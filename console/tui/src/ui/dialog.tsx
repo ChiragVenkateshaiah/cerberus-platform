@@ -4,7 +4,7 @@
 import { createSignal, For, onCleanup } from "solid-js";
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import { SafeText } from "../safe";
-import { ACCENT, DIM, TEXT } from "../colors";
+import { ACCENT, DIM, TEXT, SURFACE } from "../colors";
 import { useFocus } from "./focus";
 import { panelRows } from "./list";
 
@@ -63,7 +63,7 @@ export function Dialog(props: DialogProps) {
   });
 
   return (
-    <box flexDirection="column" flexShrink={0} border borderColor={ACCENT} paddingLeft={1} paddingRight={1}>
+    <box backgroundColor={SURFACE} flexDirection="column" flexShrink={0} border borderColor={ACCENT} paddingLeft={1} paddingRight={1}>
       <SafeText value={props.title} fg={TEXT} />
       <SafeText value={props.body} fg={TEXT} maxLines={bodyLines()} />
       <For each={buttons()}>

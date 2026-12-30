@@ -6,7 +6,7 @@ import { createSignal, For, onCleanup, Show } from "solid-js";
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import type { CompareResult } from "console-client-core";
 import { SafeText } from "./safe";
-import { DIM, TEXT } from "./colors";
+import { DIM, TEXT, SURFACE } from "./colors";
 import { useFocus } from "./ui/focus";
 import { panelRows, EMPTY_TEXT, fitRow, keepVisible } from "./ui/list";
 
@@ -93,7 +93,7 @@ export function ComparePanel(props: ComparePanelProps) {
   });
 
   return (
-    <box flexDirection="column" flexShrink={0}>
+    <box backgroundColor={SURFACE} flexDirection="column" flexShrink={0}>
       <SafeText value={props.result.summary} fg={TEXT} maxLines={1} />
       <SafeText value={`${CHANGES_LABEL}${changesOnly() ? "yes" : "no"}  ${CHANGES_KEY_TEXT}`} fg={DIM} maxLines={1} />
       <SafeText value={props.result.timing} fg={DIM} maxLines={1} />

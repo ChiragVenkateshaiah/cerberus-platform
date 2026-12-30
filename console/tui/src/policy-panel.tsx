@@ -15,7 +15,7 @@ import {
   type PolicyView,
 } from "console-client-core";
 import { SafeText } from "./safe";
-import { DIM, TEXT } from "./colors";
+import { DIM, TEXT, SURFACE } from "./colors";
 import { useFocus } from "./ui/focus";
 import { panelRows, fitRow, keepVisible } from "./ui/list";
 
@@ -80,7 +80,7 @@ export function PolicyPanel(props: PolicyPanelProps) {
   });
 
   return (
-    <box flexDirection="column" flexShrink={0}>
+    <box backgroundColor={SURFACE} flexDirection="column" flexShrink={0}>
       <SafeText value={POLICY_TITLE} fg={TEXT} maxLines={1} />
       <SafeText value={POLICY_HEADER} fg={DIM} maxLines={1} />
       <Switch>

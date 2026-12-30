@@ -30,7 +30,7 @@ make tui
 - The server writes its token to `~/.cerberus/console.token`. The client reads it from there. The token is new at each server start, so start the server first.
 - Another port: `PORT=8800 make app-investigator`, then `CERBERUS_INV_URL=http://127.0.0.1:8800 make tui`.
 - Light theme: the client reads the key `theme` from `~/.cerberus/console.json`. This is your real settings file. If it exists, edit the key. If not: `printf '{ "theme": "light" }\n' > ~/.cerberus/console.json && chmod 600 ~/.cerberus/console.json`. Delete the file to go back to dark. Start the client again after a change.
-- The light theme paints no background. Use a terminal with a light background for it (finding F-8).
+- The terminal paints the theme background (finding F-8, fixed). The light theme is light in any terminal.
 - Stop: press Ctrl+C in terminal 2 with an empty draft, then Ctrl+C in terminal 1.
 - Do not use `make app-live` or `make app-investigator-live`. They ask for AWS credentials.
 
@@ -98,12 +98,12 @@ Points found by the test phase (each has a test; a test marked `test.failing` pa
 | F-5 | low | The copy panel, the lists and the dialogs show 10 rows. Below about 20 terminal rows they push the composer off the screen. | Size the layer from the height, as the help overlay does. |
 | F-6 | low | `leaderAction` refuses a shifted `[` or `]`. | Let Shift pass for these two keys only (`keymap.ts`). |
 | F-7 | low | A wide table result is cut at 200 characters but the pane is narrower, so the rows wrap and the table looks broken (see S-C). | Cut a table row to the pane width. |
-| F-8 | medium | The client paints no background. The light theme on a dark terminal is near-black text on black. The AA test uses the token colours, not your terminal. | Paint the token background with `backgroundColor` in `createCliRenderer`, or state the rule in the README. Decision needed. |
+| F-8 | medium | The client paints no background. The light theme on a dark terminal is near-black text on black. The AA test uses the token colours, not your terminal. | Paint the theme background (owner decision, 2026-12-30). Fixed: see the fix buffer status. |
 | F-9 | info | The client hides 12 or more digits only inside an `arn:aws` string (ADR 0024 rule 4). A bare 12-digit number or a `tok_` string from the server shows as plain text. The server holds the rest of the masking. | Accept, or mask a bare 12-digit run in `clean`, with the same change in the Python sanitiser. |
 
 ### Fix buffer status (2026-12-30)
 
-F-1 to F-7 are fixed. Each `test.failing` marker is now a normal test, and each fix has one more test for the fixed behaviour. F-8 and F-9 are not changed: they are owner decisions.
+F-1 to F-8 are fixed. Each `test.failing` marker is now a normal test, and each fix has one more test for the fixed behaviour. F-9 is not changed: it is an owner decision.
 
 | Id | Fix | Tests |
 |---|---|---|
@@ -113,6 +113,7 @@ F-1 to F-7 are fixed. Each `test.failing` marker is now a normal test, and each 
 | F-4 | `jumpSession` in `console/tui/src/app.tsx` says the session is gone only for `not_found`; another failure shows its own text. | `whole-client-failure.test.tsx`: network (flipped), `not_found` (new). `sidebar.test.tsx` fake now throws `not_found`. |
 | F-5 | `panelRows` in `console/tui/src/ui/list.tsx`: 10 rows at 20 or more rows, then the screen less 10 rows. Eight panels and `List` use it; the default dialog body uses it (`ui/dialog.tsx`). | `whole-client-size.test.tsx`: copy panel and delete dialog floors 20 to 10 |
 | F-6 | `leaderAction` in `console/client-core/src/keymap.ts` lets Shift pass for `[` and `]` only. | `whole-client-leader.test.tsx` (flipped, 2); `keymap.test.ts` updated |
+| F-8 | The root box of `app.tsx` paints `BG` (the theme `bg`), and the sidebar and the layers paint `SURFACE` (the theme `surface`). `colors.ts` has the live bindings `BG` and `SURFACE`, set by `applyTheme`. The text draws over them. | `theme-paint.test.tsx` (new): every cell of a frame is `bg` or `surface` in both themes, at 80x24 and 140x40, with a resize; a mutation without the root box fails it. The tmux check of 2026-12-30 (100x30, light and dark) found truecolor backgrounds on every cell of all 30 rows. |
 | F-7 | `blockBody` and `blockText` in `blocks.ts` cut each table row to the `columns` they get (default `DEFAULT_BLOCK_COLUMNS`, 44), with `...`. The timeline passes the pane width: the screen less the sidebar (28) and the side panel (44) when each shows, less the 2-column block edge. The copy panel passes the screen width. | `blocks.test.ts` (new: F-7 and the columns argument); `whole-client-size.test.tsx` (new: 80 to 200 columns, and leader b at 120) |
 
 Checks run on the fix buffer: `make console-bun-check` three times, `make threat-model-check`, `make console-api-doc-check`, `uvx ruff@0.17.7 check` and `format --check`, and `tools/traceability/generate.py --check`. The results are in the report of the fix buffer.

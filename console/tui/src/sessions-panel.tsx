@@ -5,7 +5,7 @@ import { createSignal, For, onCleanup, Show } from "solid-js";
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import { clean, filterSessions, MAX_QUERY, type SessionSummary } from "console-client-core";
 import { SafeText } from "./safe";
-import { DIM, TEXT } from "./colors";
+import { DIM, TEXT, SURFACE } from "./colors";
 import { useFocus } from "./ui/focus";
 import { panelRows, EMPTY_TEXT, fitRow, keepVisible } from "./ui/list";
 import { sessionRow } from "./commands";
@@ -85,7 +85,7 @@ export function SessionsPanel(props: SessionsPanelProps) {
   });
 
   return (
-    <box flexDirection="column" flexShrink={0}>
+    <box backgroundColor={SURFACE} flexDirection="column" flexShrink={0}>
       <SafeText value={`${FILTER_LABEL}${query()}`} fg={TEXT} maxLines={1} />
       <Show when={props.sessions.length > 0} fallback={<SafeText value={EMPTY_TEXT} fg={DIM} />}>
         <Show when={rows().length > 0} fallback={<SafeText value={NO_MATCH_TEXT} fg={DIM} />}>

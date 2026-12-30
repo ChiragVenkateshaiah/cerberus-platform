@@ -6,7 +6,7 @@ import { createMemo, createSignal, For, onCleanup, Show, type Accessor } from "s
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import { IMPORT_BANNER, type ImportItem, type ImportView } from "console-client-core";
 import { SafeText } from "./safe";
-import { DIM, TEXT } from "./colors";
+import { DIM, TEXT, SURFACE } from "./colors";
 import { useFocus } from "./ui/focus";
 import { panelRows, fitRow } from "./ui/list";
 
@@ -103,7 +103,7 @@ export function ImportPanel(props: ImportPanelProps) {
   });
 
   return (
-    <box flexDirection="column" flexShrink={0}>
+    <box backgroundColor={SURFACE} flexDirection="column" flexShrink={0}>
       <SafeText value={IMPORT_BANNER} fg={TEXT} maxLines={1} />
       <SafeText value={props.view.header.title} fg={DIM} maxLines={1} />
       <For each={importHeaderRows(props.view)}>

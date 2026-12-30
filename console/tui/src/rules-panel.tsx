@@ -14,7 +14,7 @@ import {
   type RulesView,
 } from "console-client-core";
 import { SafeText } from "./safe";
-import { DIM, TEXT } from "./colors";
+import { DIM, TEXT, SURFACE } from "./colors";
 import { useFocus } from "./ui/focus";
 import { panelRows, fitRow, keepVisible } from "./ui/list";
 
@@ -74,7 +74,7 @@ export function RulesPanel(props: RulesPanelProps) {
   });
 
   return (
-    <box flexDirection="column" flexShrink={0}>
+    <box backgroundColor={SURFACE} flexDirection="column" flexShrink={0}>
       <SafeText value={RULES_TITLE} fg={TEXT} maxLines={1} />
       <SafeText value={RULES_HEADER} fg={DIM} maxLines={1} />
       <Switch>

@@ -52,7 +52,7 @@ import {
   type DraftReader,
   type ExportWriter,
 } from "./commands";
-import { DIM, WARN } from "./colors";
+import { BG, DIM, WARN } from "./colors";
 import { DRAFT_UNREADABLE_TEXT } from "./draft-file";
 import { createFocusStack, FocusContext, type FocusStack } from "./ui/focus";
 import { EMPTY_TEXT, List } from "./ui/list";
@@ -822,7 +822,7 @@ export function App(props: AppProps) {
 
   return (
     <FocusContext.Provider value={focus}>
-      <box flexDirection="column" width="100%" height="100%">
+      <box backgroundColor={BG} flexDirection="column" width="100%" height="100%">
         <box flexShrink={0}>
           <SafeText value={TOP_LINE} fg={WARN} />
         </box>

@@ -19,7 +19,7 @@ import {
   type RunView,
 } from "console-client-core";
 import { SafeText } from "./safe";
-import { DIM, TEXT } from "./colors";
+import { DIM, TEXT, SURFACE } from "./colors";
 import { useFocus } from "./ui/focus";
 import { panelRows, fitRow, keepVisible } from "./ui/list";
 
@@ -89,7 +89,7 @@ export function RunPanel(props: RunPanelProps) {
   });
 
   return (
-    <box flexDirection="column" flexShrink={0}>
+    <box backgroundColor={SURFACE} flexDirection="column" flexShrink={0}>
       <SafeText value={runHeader(props.view)} fg={TEXT} maxLines={1} />
       <SafeText
         value={`${STATUS_LABEL}${status() ?? RUN_ANY_TEXT}  ${STOP_LABEL}${stopReason() ?? RUN_ANY_TEXT}  ${FILTER_KEYS_TEXT}`}

@@ -6,7 +6,7 @@ import { createMemo, createSignal, For, onCleanup } from "solid-js";
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import { clean } from "console-client-core";
 import { SafeText } from "../safe";
-import { ACCENT, DIM, TEXT } from "../colors";
+import { ACCENT, DIM, TEXT, SURFACE } from "../colors";
 import { useFocus } from "./focus";
 import { panelRows } from "./list";
 
@@ -86,7 +86,7 @@ export function AwsPanel(props: AwsPanelProps) {
   };
 
   return (
-    <box flexDirection="column" flexShrink={0} border borderColor={ACCENT} paddingLeft={1} paddingRight={1}>
+    <box backgroundColor={SURFACE} flexDirection="column" flexShrink={0} border borderColor={ACCENT} paddingLeft={1} paddingRight={1}>
       <SafeText value={props.shown.title} fg={TEXT} maxLines={1} />
       <SafeText value={`source: ${props.shown.source}`} fg={TEXT} maxLines={1} />
       <For each={body()}>{(line) => <SafeText value={line} fg={TEXT} maxLines={1} maxChars={ROW_CHARS} />}</For>

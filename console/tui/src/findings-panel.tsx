@@ -27,7 +27,7 @@ import {
 import type { MarkOutcome } from "./commands";
 import { MarkDialog } from "./mark-dialog";
 import { SafeText } from "./safe";
-import { DIM, TEXT } from "./colors";
+import { DIM, TEXT, SURFACE } from "./colors";
 import { useFocus } from "./ui/focus";
 import { panelRows, fitRow, keepVisible } from "./ui/list";
 
@@ -171,7 +171,7 @@ export function FindingsPanel(props: FindingsPanelProps) {
   });
 
   return (
-    <box flexDirection="column" flexShrink={0}>
+    <box backgroundColor={SURFACE} flexDirection="column" flexShrink={0}>
       <SafeText value={FINDINGS_HEADER} fg={DIM} maxLines={1} />
       <Switch>
         <Match when={props.shown.state === "loading"}>
