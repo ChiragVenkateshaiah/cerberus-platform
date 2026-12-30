@@ -326,6 +326,6 @@ Status: **Accepted** (2026-12-30), design stage. Nothing is built yet: the slice
 | Slices W3 to W8 | `connect.spec.ts` unchanged and green; `tools.spec.ts`; `hostile.spec.ts`; `keyboard`, `leader` and `keymap` specs; `replay`, `runs` and `security` specs; screenshot S3; the CI screenshot job; docs links | pending |
 | Threat rows 66 to 69 and the row 12 update | `docs/security/console-threat-model.md`; `make threat-model-check` (in the slice PR that creates each file) | pending |
 | Hours (39.5 h, U) and the 150 percent stop per slice | the slice PRs; ADR 0039 D9 | pending |
-| Bundle budgets (92 KB entry, 100 KB total, U) | W0 measured build; `check-bundle-size.mjs` history note | pending |
+| Bundle budgets (92 KB entry, 100 KB total, U) | W0 measured build; `check-bundle-size.mjs` history note | W0 measured 2026-12-30: entry 82.36 KB, total 98.82 KB, CSS 5.82 KB (this PR) |
 | Terminal colour depth (16-colour or hex) decided before T1 | owner or Sonnet review | pending |
 | Idea source and clean-room statement in each PR | the PR description (ADR 0043 D2) | pending |

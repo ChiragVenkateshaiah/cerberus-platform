@@ -26,7 +26,9 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 
-export const JS_BUDGET_BYTES = 96256; // 94 KB
+// On 2026-12-30 the single 94 KB JS budget was replaced by an entry budget of 92 KB and a total budget of 100 KB (owner decision, ADR 0050 D6). The Replay, Runs and Security screens load on demand.
+export const ENTRY_BUDGET_BYTES = 94208; // 92 KB, the entry chunk named by dist/index.html
+export const JS_BUDGET_BYTES = 102400; // 100 KB, every shipped JS file in dist/
 export const CSS_BUDGET_BYTES = 6656; // 6.5 KB
 
 /** True when a file under dist/ is part of the shipped app (not the policy script, not a probe page). */
@@ -58,8 +60,31 @@ export function collectSizes(distDir) {
   return out.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
 }
 
-/** The problems with the sizes against the budgets. An empty list passes. */
-export function checkBudget(sizes, budgets = { js: JS_BUDGET_BYTES, css: CSS_BUDGET_BYTES }) {
+/**
+ * The entry chunk path (relative to dist, posix): the first shipped module script of dist/index.html (not tt-allow.js).
+ * Returns null when index.html is missing or unreadable, or holds no module script with a src.
+ */
+export function findEntry(distDir) {
+  let html;
+  try {
+    html = readFileSync(path.join(distDir, "index.html"), "utf8");
+  } catch {
+    return null;
+  }
+  for (const tag of html.match(/<script\b[^>]*>/gi) ?? []) {
+    if (!/\btype\s*=\s*["']module["']/i.test(tag)) continue;
+    const src = /\bsrc\s*=\s*["']([^"']+)["']/i.exec(tag);
+    if (!src) continue;
+    const rel = path.posix.normalize(src[1].replace(/^\/+/, "").replace(/^\.\//, ""));
+    if (rel.startsWith("..") || /^[a-z]+:/i.test(rel)) continue;
+    if (!isShipped(rel)) continue; // dist/tt-allow.js is the policy script, not the entry
+    return rel;
+  }
+  return null;
+}
+
+/** The problems with the sizes against the budgets. An empty list passes. With an entry budget, a missing entry (null) fails. */
+export function checkBudget(sizes, budgets = { js: JS_BUDGET_BYTES, css: CSS_BUDGET_BYTES, entry: ENTRY_BUDGET_BYTES }, entryFile = null) {
   const totals = { js: 0, css: 0 };
   for (const s of sizes) totals[s.kind] += s.bytes;
   const problems = [];
@@ -67,7 +92,16 @@ export function checkBudget(sizes, budgets = { js: JS_BUDGET_BYTES, css: CSS_BUD
   if (!sizes.some((s) => s.kind === "css")) problems.push("no CSS found in dist");
   for (const kind of ["js", "css"]) {
     if (totals[kind] > budgets[kind]) {
-      problems.push(`${kind.toUpperCase()} gzip ${(totals[kind] / 1024).toFixed(1)} KB is over the ${(budgets[kind] / 1024).toFixed(1)} KB budget`);
+      const label = kind === "js" ? "JS total" : "CSS";
+      problems.push(`${label} gzip ${(totals[kind] / 1024).toFixed(1)} KB is over the ${(budgets[kind] / 1024).toFixed(1)} KB budget`);
+    }
+  }
+  if (budgets.entry !== undefined) {
+    const entry = entryFile === null ? undefined : sizes.find((s) => s.kind === "js" && s.file === entryFile);
+    if (entry === undefined) {
+      problems.push("entry chunk not found: dist/index.html names no readable module script");
+    } else if (entry.bytes > budgets.entry) {
+      problems.push(`JS entry gzip ${(entry.bytes / 1024).toFixed(1)} KB is over the ${(budgets.entry / 1024).toFixed(1)} KB budget`);
     }
   }
   return problems;
@@ -76,14 +110,17 @@ export function checkBudget(sizes, budgets = { js: JS_BUDGET_BYTES, css: CSS_BUD
 if (import.meta.main) {
   const dist = path.resolve(import.meta.dirname, "..", "dist");
   const sizes = collectSizes(dist);
+  const entryFile = findEntry(dist);
   for (const s of sizes) console.log(`  ${s.file}  ${(s.bytes / 1024).toFixed(2)} KB gzip`);
   const js = sizes.filter((s) => s.kind === "js").reduce((n, s) => n + s.bytes, 0);
   const css = sizes.filter((s) => s.kind === "css").reduce((n, s) => n + s.bytes, 0);
+  const entry = sizes.find((s) => s.file === entryFile);
   console.log(
-    `JS gzip ${(js / 1024).toFixed(2)} KB, budget ${(JS_BUDGET_BYTES / 1024).toFixed(1)} KB; ` +
+    `JS entry gzip ${entry ? (entry.bytes / 1024).toFixed(2) : "n/a"} KB, budget ${(ENTRY_BUDGET_BYTES / 1024).toFixed(1)} KB; ` +
+      `JS total gzip ${(js / 1024).toFixed(2)} KB, budget ${(JS_BUDGET_BYTES / 1024).toFixed(1)} KB; ` +
       `CSS gzip ${(css / 1024).toFixed(2)} KB, budget ${(CSS_BUDGET_BYTES / 1024).toFixed(1)} KB`,
   );
-  const problems = checkBudget(sizes);
+  const problems = checkBudget(sizes, { js: JS_BUDGET_BYTES, css: CSS_BUDGET_BYTES, entry: ENTRY_BUDGET_BYTES }, entryFile);
   if (problems.length > 0) {
     for (const p of problems) console.error(`bundle budget: ${p}`);
     process.exit(1);

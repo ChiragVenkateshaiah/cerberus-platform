@@ -41,9 +41,13 @@ settings file is for the terminal client (`console/tui/README.md`).
 
 - `bun run typecheck` and `bun run test` run offline. They are part of `make console-bun-check`.
   The tests include the source scan, the Trusted Types build test and the bundle budget logic.
-- `bun run check-bundle` checks the gzip size of the shipped JS and CSS against a budget. It runs in
-  `make web-build` and in the CI job `console-bun.yml`. The budget values and their reason are in
-  `scripts/check-bundle-size.mjs`.
+- `bun run check-bundle` checks the gzip size of the shipped JS and CSS against three budgets: the entry chunk
+  (named by the module script in `dist/index.html`) at most 92 KB, all JS in `dist/` at most 100 KB, and the CSS
+  at most 6.5 KB. A missing or unreadable entry fails the check. It runs in `make web-build` and in the CI job
+  `console-bun.yml`. The budget values and their reason are in `scripts/check-bundle-size.mjs`.
+- The Replay, Runs and Security screens load on demand (`lazy` in `src/shell.tsx`, ADR 0050 D6). The build writes
+  one hashed chunk for each under `dist/assets/`. `index.html` names only the entry script. The Investigator
+  stays in the entry chunk. The server serves each chunk as a `.js` file under `script-src 'self'`.
 - `make web-e2e` runs the browser tests on your machine. The same tests run in CI in the job `web-e2e`
   (`console-bun.yml`, ADR 0040 D7). That job is not a required check yet. Neither runs in `make verify`.
   The tests start the real server on a free port (one per run) with the fake model. It covers the connect view, the chat, the dialogs, the keyboard, the
@@ -127,7 +131,7 @@ here, with the reason. The web has no DOM test library, so component tests are P
 - Opening a stored session that a tab already holds selects that tab. Any other stored session opens in a new tab, so a turn that runs in another tab is not refused.
 - The view of the shown tab is made again on each switch. The text in the composer is not kept when the tab changes.
 - The tab set is made in `src/chat-state.ts` after Connect, because the API client exists only after Connect. `src/main.tsx` is unchanged.
-- The bundle is 92.75 KB gzip against the 94 KB budget (measured 2026-12-26 after the shared keymap gained the leader-only `d`; before it was 92.66 KB) (raised from 93 KB on 2026-12-26 for the web leader key; the budget is in `scripts/check-bundle-size.mjs`).
+- (Superseded 2026-12-30 by the entry and total budgets above.) The bundle was 92.75 KB gzip against the 94 KB budget (measured 2026-12-26 after the shared keymap gained the leader-only `d`; before it was 92.66 KB) (raised from 93 KB on 2026-12-26 for the web leader key; the budget is in `scripts/check-bundle-size.mjs`).
 
 ## Import a session file: /import (21.20r, web side)
 

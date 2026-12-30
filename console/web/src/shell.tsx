@@ -1,15 +1,19 @@
 // The shell of the console (ADR 0040 D2): the header with the section buttons, the one main landmark with the
 // screen of the route, and the footer. The Investigator screen (the Connect view and the chat) stays mounted
 // and is hidden when another screen shows, so its token and chat survive navigation.
-import { createResource, Show } from "solid-js";
+import { createResource, lazy, Show, Suspense } from "solid-js";
 import { ConnectView } from "./connect";
 import { investigatorEnabled } from "./health";
-import { ReplayScreen } from "./replay-screen";
 import { createRoute, goTo, type Route } from "./route";
 import { SafeText } from "./safe";
-import { RunsScreen } from "./runs-screen";
-import { SecurityScreen } from "./security-screen";
-import { Badge } from "./ui";
+import { Badge, StateCard } from "./ui";
+
+// ADR 0050 D6 (slice 21.22g): the three showcase screens load on demand, each from a fixed literal path.
+// The Investigator stays in the entry chunk. While a chunk loads, the screen shows its own loading text
+// (the same words the screen shows while its data loads).
+const ReplayScreen = lazy(() => import("./replay-screen").then((m) => ({ default: m.ReplayScreen })));
+const RunsScreen = lazy(() => import("./runs-screen").then((m) => ({ default: m.RunsScreen })));
+const SecurityScreen = lazy(() => import("./security-screen").then((m) => ({ default: m.SecurityScreen })));
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
 
@@ -60,13 +64,19 @@ export function Shell() {
       </header>
       <main id="main" class="min-h-0 flex-1 overflow-y-auto">
         <Show when={screen() === "replay"}>
-          <ReplayScreen route={route} />
+          <Suspense fallback={<StateCard tone="loading" heading="Loading the replay windows." />}>
+            <ReplayScreen route={route} />
+          </Suspense>
         </Show>
         <Show when={screen() === "runs"}>
-          <RunsScreen route={route} />
+          <Suspense fallback={<StateCard tone="loading" heading="Loading the runs." />}>
+            <RunsScreen route={route} />
+          </Suspense>
         </Show>
         <Show when={screen() === "security"}>
-          <SecurityScreen />
+          <Suspense fallback={<StateCard tone="loading" heading="Loading the security checks." />}>
+            <SecurityScreen />
+          </Suspense>
         </Show>
         <Show when={enabled()}>
           <div class="h-full" hidden={screen() !== "investigator"}>
