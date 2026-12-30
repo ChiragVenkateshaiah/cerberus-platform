@@ -1,5 +1,5 @@
 ---
-description: Build one slice of the console phased plan - a Haiku build lane, a Sonnet test lane when needed, a Sonnet review, then a draft PR and /ship
+description: Build one slice of the console phased plan - a Haiku build lane, a Sonnet test lane when needed, a Sonnet review, then a PR and /ship
 argument-hint: "<slice id like 21.22h, or a short name>"
 ---
 
@@ -40,8 +40,11 @@ Brief template: `docs/guides/lane-brief-template.md`. Start every lane fresh.
    says it runs no git writes. Its files are committed with the build lane's files.
 8. Push the branch with `cerberus-git`: `git push -u origin <branch>`.
    Never force-push.
-9. Open a draft PR with `cerberus-git`: `gh pr create --draft --base main
-   --head <branch> --title "<title>" --body-file <file>`. The body has four parts: What,
+9. Open the PR with `cerberus-git`: `gh pr create --base main --head <branch>
+   --title "<title>" --body-file <file>`. A slice PR is a normal (not draft) PR, so `/ship`
+   can merge it after review and green CI. Add `--draft` only for a decision record, an
+   amendment, a review pack (`docs/guides/review-*`) or a change the owner must read first;
+   `/ship` never merges those without the owner's word. The body has four parts: What,
    Evidence (the check summary lines), Honest notes (each deviation and each
    unverified item), and the idea source line (`Idea source: none; the code
    is ours`, or the named source). Add no secret, account number or ARN. End
