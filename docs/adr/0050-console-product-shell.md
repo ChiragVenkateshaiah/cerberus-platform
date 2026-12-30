@@ -327,5 +327,5 @@ Status: **Accepted** (2026-12-30), design stage. Nothing is built yet: the slice
 | Threat rows 66 to 69 and the row 12 update | `docs/security/console-threat-model.md`; `make threat-model-check` (in the slice PR that creates each file) | pending |
 | Hours (39.5 h, U) and the 150 percent stop per slice | the slice PRs; ADR 0039 D9 | pending |
 | Bundle budgets (92 KB entry, 100 KB total, U) | W0 measured build; `check-bundle-size.mjs` history note | pending |
-| Terminal colour depth (16-colour or hex) decided before T1 | owner or Sonnet review | pending |
+| Terminal colour depth (16-colour or hex) decided before T1 | owner or Sonnet review | done 2026-12-30: hex as today (colors.ts already uses hex); no 16-colour fallback; the Sonnet review of this slice confirms |
 | Idea source and clean-room statement in each PR | the PR description (ADR 0043 D2) | pending |

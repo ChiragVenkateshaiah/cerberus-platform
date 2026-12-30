@@ -1,7 +1,7 @@
 // The colours of the terminal screen. One place, so every screen file uses the same values. The theme is one
 // of the built-in names (client-core THEMES, card 21.20e). applyTheme sets the values once, at start-up, before
 // the screen renders. A colour never comes from the settings file.
-import { DEFAULT_THEME, type ThemeName } from "console-client-core";
+import { DEFAULT_THEME, TOKENS, type ThemeName } from "console-client-core";
 
 interface Palette {
   TEXT: string;
@@ -10,11 +10,14 @@ interface Palette {
   ERROR: string;
 }
 
-// dark is the look the screen had before card 21.20e. light is the same roles on a white background.
-const PALETTES: Record<ThemeName, Palette> = {
-  dark: { TEXT: "#e5e7eb", DIM: "#6b7280", ACCENT: "#60a5fa", ERROR: "#f87171" },
-  light: { TEXT: "#111827", DIM: "#4b5563", ACCENT: "#1d4ed8", ERROR: "#b91c1c" },
-};
+// The four colours come from the design tokens (client-core design-tokens.ts, ADR 0050 D3): text, muted, accent and
+// error. dark is the look the screen had before card 21.20e. light is the same roles on a white background.
+function paletteOf(name: ThemeName): Palette {
+  const tokens = TOKENS[name];
+  return { TEXT: tokens.text, DIM: tokens.muted, ACCENT: tokens.accent, ERROR: tokens.error };
+}
+
+const PALETTES: Record<ThemeName, Palette> = { dark: paletteOf("dark"), light: paletteOf("light") };
 
 // Live bindings: the screen files read these names when they render, so applyTheme changes what they show.
 export let TEXT = PALETTES[DEFAULT_THEME].TEXT;
