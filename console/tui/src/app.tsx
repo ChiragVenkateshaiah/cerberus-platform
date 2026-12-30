@@ -3,7 +3,7 @@
 import { createEffect, createMemo, createSignal, Match, on, onCleanup, Show, Switch, type Accessor } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, expandTemplate, findTemplate, LEADER_IDLE, LEADER_TIMEOUT_MS, leaderStep, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, pasteText, refAtCaret, refRows, shownSource, slashArgument, templateRows, BLOCK_UI_START, blockRows, blockText, focusedRow, moveFocus, NO_BLOCK_TEXT, pruneBlockUi, toggleAll, toggleFocused, type Api, type BlockUi, type Chord, type CompareResult, type ImportView, type KeyAction, type Keymap, type LeaderState, type RunView, type SessionSummary, type TabSet } from "console-client-core";
+import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, expandTemplate, findTemplate, LEADER_DIGIT_ACTION, LEADER_IDLE, LEADER_TIMEOUT_MS, leaderStep, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, pasteText, refAtCaret, refRows, shownSource, slashArgument, templateRows, BLOCK_UI_START, blockRows, blockText, focusedRow, moveFocus, NO_BLOCK_TEXT, pruneBlockUi, toggleAll, toggleFocused, type Api, type BlockUi, type Chord, type CompareResult, type ImportView, type KeyAction, type Keymap, type LeaderState, type RunView, type SessionSummary, type TabSet } from "console-client-core";
 import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { RefMenu } from "./ref-menu";
@@ -18,6 +18,7 @@ import { PolicyPanel, type PolicyShown } from "./policy-panel";
 import { RulesPanel, type RulesShown } from "./rules-panel";
 import { BlockPanel } from "./block-panel";
 import { TabsBar, tabRow } from "./tabs-bar";
+import { Sidebar, SIDEBAR_SESSIONS } from "./sidebar";
 import { LeaderHint } from "./leader-hint";
 import type { ConsoleSession, ConsoleStore } from "./session";
 import {
@@ -67,6 +68,10 @@ const HELP_LINES = HELP_BODY.split("\n").length;
 const JUMP_KEY = /^[1-8]$/;
 export const TAB_USAGE_TEXT = "Use /tab new, /tab close or /tab <n>.";
 export const NO_SUCH_TAB_TEXT = "No tab has that number.";
+/** The notice of a sidebar jump to a session the server no longer has. Its new tab is closed (ADR 0050 D5). */
+export const SESSION_GONE_TEXT = "That session is gone. Its tab is closed.";
+/** The wait before the sidebar list reloads, in milliseconds. A burst of turn ends makes one call (ADR 0050 D2). */
+export const RELOAD_DELAY_MS = 250;
 export const CLOSE_TAB_BODY = "The turn in this tab is running. Closing the tab cancels it.";
 
 /** The menus and dialogs. Only one is open at a time. */
@@ -87,6 +92,8 @@ export interface AppProps {
   focus?: FocusStack;
   /** The --last option: open the newest session once, at start (card 21.20a). */
   resumeLast?: boolean;
+  /** Ask for the session list once, at start, for the sidebar (ADR 0050 D2). The start-up path sets it; a test does not. */
+  sidebarList?: boolean;
   /** Saves an export (card 21.20c). Without one, /export shows the failed notice. */
   writeExport?: ExportWriter;
   /**
@@ -120,9 +127,36 @@ export function App(props: AppProps) {
   const [blockUi, setBlockUi] = createSignal<BlockUi>(BLOCK_UI_START);
   // The lines of the block that leader c shows (ADR 0050 D5). Read once when the panel opens.
   const [shownBlock, setShownBlock] = createSignal<string[]>([]);
+  // The sidebar is shown (leader b hides it). In memory only: pane state is never saved (ADR 0050 D8).
+  const [sidebarOpen, setSidebarOpen] = createSignal(true);
   // The commands read the shown tab's store and session at each use (card 21.20k).
   const commands = createCommands({ api: props.api, store: () => props.store, session: () => props.session, readDraft: props.readDraft });
   if (props.resumeLast) void commands.resumeLast();
+  if (props.sidebarList) void commands.loadSessions();
+  // The sidebar list reloads after a turn ends in any tab and after a jump to a new session (ADR 0050 D2). One timer
+  // holds the reload, so a burst of requests makes one call. Only the start-up path (sidebarList) reloads.
+  let reloadTimer: ReturnType<typeof setTimeout> | null = null;
+  function scheduleReload(): void {
+    if (!props.sidebarList) return;
+    if (reloadTimer !== null) clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(() => {
+      reloadTimer = null;
+      void commands.reloadSessions();
+    }, RELOAD_DELAY_MS);
+  }
+  onCleanup(() => {
+    if (reloadTimer !== null) clearTimeout(reloadTimer);
+  });
+  // A tab whose turn goes from running to done or failed is a turn end. The map keeps the last status of each tab.
+  const lastStatus = new Map<number, string>();
+  createEffect(() => {
+    for (const tab of tabs.tabs()) {
+      const status = tab.store.state.session.status;
+      const before = lastStatus.get(tab.id);
+      lastStatus.set(tab.id, status);
+      if (before === "running" && (status === "done" || status === "failed")) scheduleReload();
+    }
+  });
   const closePanel = () => setPanel(null);
   const [aws, setAws] = createSignal<AwsShown | null>(null);
   // The id of the newest AWS read. The reply of an older or discarded read is dropped.
@@ -146,6 +180,8 @@ export function App(props: AppProps) {
   let scroller: ScrollBoxRenderable | undefined;
   const dimensions = useTerminalDimensions();
   const wide = () => dimensions().width >= WIDE_COLUMNS;
+  // The sidebar shows at the side panel's width rule, and when it is not hidden (ADR 0050 D2).
+  const sidebarShown = () => wide() && sidebarOpen();
 
   // Insert cleaned text at the caret. The draft stays within MAX_MESSAGE_BYTES.
   function insert(text: string): void {
@@ -373,6 +409,39 @@ export function App(props: AppProps) {
     else commands.notice(NO_SUCH_TAB_TEXT);
   }
 
+  /**
+   * Open the session with this number in the sidebar (ADR 0050 D5). It opens in a tab, and no panel opens, so the
+   * composer keeps the focus. A number with no session shows a note.
+   */
+  function jumpSession(number: number): void {
+    const summary = number >= 1 && number <= SIDEBAR_SESSIONS ? props.store.state.sessions[number - 1] : undefined;
+    if (summary === undefined) {
+      commands.note(`no session ${number}`);
+      return;
+    }
+    const opened = tabs.openSession(summary.session_id);
+    if ("notice" in opened) {
+      commands.notice(opened.notice);
+      return;
+    }
+    const tab = opened.tab;
+    if (!opened.created) {
+      // The tab was open already: it shows with no stale row.
+      tab.store.dispatch({ type: "errors/cleared" });
+      return;
+    }
+    void commands.openSession(summary).then((shown) => {
+      if (shown) {
+        tab.store.dispatch({ type: "errors/cleared" });
+      } else {
+        // The server no longer has the session. Its new tab closes, and the notice shows in the tab that is shown now.
+        tabs.close(tab.id);
+        commands.notice(SESSION_GONE_TEXT);
+      }
+      scheduleReload();
+    });
+  }
+
   /** The /tab command: new, close or a tab number. */
   function runTab(argument: string): void {
     if (argument === "new") openTab();
@@ -424,6 +493,8 @@ export function App(props: AppProps) {
     else if (action === "tabPrev") tabs.prev();
     // The leader key d (ADR 0047 D3). It has no file name, so it shows how to load a draft.
     else if (action === "draft") commands.note(DRAFT_HINT_TEXT);
+    // The leader b (ADR 0050 D2). The state is in memory only.
+    else if (action === "sidebar") setSidebarOpen(!sidebarOpen());
     else runCommand(action === "palette" ? "" : action);
   }
 
@@ -664,7 +735,9 @@ export function App(props: AppProps) {
     const step = leaderStep(before, { key: key.name, ctrl: key.ctrl, alt: key.meta, shift: key.shift }, Date.now(), props.leader ?? DEFAULT_LEADER);
     if (step.state !== before) setLeaderState(step.state);
     if (step.action !== null) {
-      runAction(step.action);
+      // The digit action jumps to the session with that number (ADR 0050 D5). The others run their action.
+      if (step.action === LEADER_DIGIT_ACTION) jumpSession(Number(key.name));
+      else runAction(step.action);
       return;
     }
     if (step.swallowed) return;
@@ -737,6 +810,9 @@ export function App(props: AppProps) {
         </box>
         <TabsBar tabs={tabs.tabs()} active={tabs.activeIndex()} />
         <box flexDirection="row" flexGrow={1}>
+          <Show when={sidebarShown()}>
+            <Sidebar sessions={props.store.state.sessions} current={props.store.state.session.id} tabs={tabs.tabs()} active={tabs.activeIndex()} />
+          </Show>
           <box flexDirection="column" flexGrow={1}>
             <Timeline entries={props.store.state.timeline} scrollRef={(el) => (scroller = el)} blocks={blockUi()} focusKey={focusedKey()} />
           </box>

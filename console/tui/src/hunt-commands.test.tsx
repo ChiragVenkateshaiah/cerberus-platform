@@ -135,7 +135,7 @@ test("hunt C4: every leader letter and digit, armed by Ctrl+L, runs at most its 
     setup.mockInput.pressEnter();
     await Bun.sleep(20);
     expect(sent).toEqual([]);
-    expect(Object.values(LEADER_KEYS).length).toBe(16);
+    expect(Object.values(LEADER_KEYS).length).toBe(17);
     for (const c of calls) expect(["listModels", "listSessions", "cancelTurn"]).toContain(c.name);
   } finally {
     await setup.dispose();

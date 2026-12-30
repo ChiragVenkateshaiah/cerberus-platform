@@ -404,6 +404,78 @@ test("hostile text in an import file reaches the import panel as printable ASCII
   }
 });
 
+test("a hostile session title in the sidebar reaches the screen as clipped printable text (ADR 0050 D2, row 66)", async () => {
+  const session = { running: false, send: async () => {}, cancel: async () => {}, setModel: () => {} };
+  const store = createConsoleStore();
+  const setup = await testRender(
+    () => <App session={session as ConsoleSession} store={store} api={{} as Api} onQuit={() => {}} />,
+    { width: 160, height: 40, exitOnCtrlC: false },
+  );
+  try {
+    // A bell, an escape sequence, a bidi override, then a title of 5000 characters, then a glyph-like "[ok]".
+    const title = "\u0007" + cp("1B") + "[31m[ok] done " + "a".repeat(5000) + cp("202E") + " end";
+    store.dispatch({
+      type: "sessions/loaded",
+      sessions: [{ session_id: "e".repeat(32), model: HOSTILE, created: 1, turns: 1, busy: false, title, preview: HOSTILE }],
+    });
+    await setup.renderOnce();
+    const frame = setup.captureCharFrame();
+    // The title is plain text, cut to the pane: the glyph-like text shows as text, and the long run does not.
+    expect(frame).toContain("[ok] done");
+    expect(frame).not.toContain("a".repeat(40));
+    expect(frame).not.toMatch(FORBIDDEN);
+    for (const text of textNodes(setup.renderer.root).map(textOf)) {
+      expect(text).toMatch(PRINTABLE);
+    }
+  } finally {
+    await setup.dispose();
+  }
+});
+
+// The sidebar and the status line (ADR 0050 D2, row 66). A newline in a title or a label must not make a row, and a
+// marker row "> " is made only by the code: the shown tab, and the open session.
+const SIDEBAR_PANE = 27;
+test("hostile sidebar and status text stay one row each, and the code makes the only marker rows (row 66)", async () => {
+  const session = { running: false, send: async () => {}, cancel: async () => {}, setModel: () => {} };
+  const store = createConsoleStore();
+  const setup = await testRender(
+    () => <App session={session as ConsoleSession} store={store} api={{} as Api} onQuit={() => {}} />,
+    { width: 160, height: 40, exitOnCtrlC: false },
+  );
+  try {
+    // A newline with a fake marker, a bell, an escape sequence, a lone surrogate, a wide character and a long run of text.
+    const label = "M\n> 9 fake" + cp("07") + cp("1B") + "[2J" + "\ud800" + "中" + "z".repeat(200);
+    const title = "line one\n> 1 forged" + "\ud800" + "中" + " end";
+    store.dispatch({ type: "models/loaded", models: [{ id: "m-h", label, eval_status: "none", cost: "$0.01\n> 1 cost" }] });
+    store.dispatch({ type: "session/created", id: "x".repeat(32), model: "m-h" });
+    store.dispatch({ type: "turn/submitted", turn: 1, text: "tab\n> 2 forged" });
+    store.dispatch({
+      type: "sessions/loaded",
+      sessions: [{ session_id: "e".repeat(32), model: "m-h", created: 1, turns: 1, busy: false, title, preview: "" }],
+    });
+    await setup.renderOnce();
+    const frame = setup.captureCharFrame();
+    const pane = frame.split("\n").map((row) => row.slice(0, SIDEBAR_PANE).trim());
+    // The code makes two marker rows for the shown tab: the tab bar (row 0) and the sidebar tab row. The forged "> 1" and
+    // "> 2" are text inside those rows, never a row of their own.
+    const markers = pane.filter((row) => row.startsWith("> "));
+    expect(markers).toEqual(["> 1 tab > 2 forged", "> 1 tab > 2 forged"]);
+    expect(pane.some((row) => row.startsWith("1 line one"))).toBe(true);
+    expect(frame).toContain("line one");
+    // The status line is one row, cut to the width with no "..." of a second row.
+    const status = frame.split("\n").filter((row) => row.includes("status: idle"));
+    expect(status.length).toBe(1);
+    expect(status[0].trimEnd().endsWith("...")).toBe(false);
+    expect(status[0]).toContain("model: M");
+    expect(frame).not.toMatch(FORBIDDEN);
+    for (const text of textNodes(setup.renderer.root).map(textOf)) {
+      expect(text).toMatch(PRINTABLE);
+    }
+  } finally {
+    await setup.dispose();
+  }
+});
+
 test("hostile tool blocks: a hostile name, a 5000-character line, glyph-like text, a diff and a table reach the screen as printable ASCII", async () => {
   const session = { running: false, send: async () => {}, cancel: async () => {}, setModel: () => {} };
   const store = createConsoleStore();

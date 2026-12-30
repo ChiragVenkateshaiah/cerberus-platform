@@ -47,7 +47,7 @@ Ctrl+E export, Ctrl+Y retry and F1 help.
 
 The leader key (card 21.20t) arms a second key. Press Ctrl+L, then one letter within 2 seconds. A hint
 shows the letters: `s` sessions, `n` new, `x` cancel, `e` export, `r` retry, `h` help, `t` new tab,
-`w` close tab, `j` next tab, `k` previous tab, `p` palette, `f` fold the focused tool block, `[` and `]` move the focus to the previous and the next tool block, and `c` show the focused tool block to copy by hand. Escape closes the hint and does not cancel
+`w` close tab, `j` next tab, `k` previous tab, `p` palette, `f` fold the focused tool block, `[` and `]` move the focus to the previous and the next tool block, `c` show the focused tool block to copy by hand, `b` sidebar and `1` to `9` (open a session). Escape closes the hint and does not cancel
 a running turn. Any other key closes the hint and is not typed. The `keys.leader` value sets another
 chord, for example `{ "keys": { "leader": "Alt+G" } }`. A chord that an action uses, a reserved chord or
 a bad value gives Ctrl+L. The second letters are fixed in code. The web console has the same leader key, from the same tables (see `console/web/README.md`).
@@ -130,6 +130,18 @@ The commands come from the shared registry in `console/client-core/src/commands.
 - The menu lists the sessions of the shown tab. The list loads once when the menu opens with no session loaded.
 - A turn with refs shows a chip such as `@run:<first 8 characters>#2` and the server's line under the user text.
 - A refused turn (`bad_ref`) keeps the draft. `@finding:` refs are not supported.
+
+## Layout (ADR 0050, slice T2)
+
+At 120 columns or wider, a left sidebar of 28 cells shows three sections:
+
+- `Sessions`: the first 9 sessions, numbered. The open session has the `>` marker. Leader 1 to 9 open that session in a new tab. The list is asked for once, at start.
+- `Tabs`: the open tabs. The shown tab has the `>` marker.
+- `Recorded data`: Replay and Security show as text only, because the web showcase is not in the terminal. Runs names the `/run` command.
+
+Leader `b` hides and shows the sidebar. The state is kept in memory only, and it is not saved. Below 120 columns the sidebar is absent.
+
+The bottom status line holds the status, the model calls, the model, the mode (fake), the cost, the context, the eval status and the connection (loopback). It is one row, cut at the right edge. At 120 columns or wider the version row shows above it. The error row is below it.
 
 ## Tool blocks (ADR 0050 D4 and D5)
 

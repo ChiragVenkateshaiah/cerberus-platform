@@ -885,7 +885,7 @@ describe("help dialog", () => {
       expect(frame).toContain(HELP_MARK);
       expect(frame).toContain("/model <name>  choose the model for the next turn");
       expect(frame).toContain("/quit  quit the terminal client");
-      expect(frame).toContain("Ctrl+L, then one letter: the leader key. A hint lists the letters.");
+      expect(frame).toContain("Ctrl+L, then a key: the leader key. The hint lists b and 1 to 9 too.");
     } finally {
       await setup.dispose();
     }
@@ -1628,7 +1628,7 @@ describe("registry", () => {
       "Enter sends. Escape cancels a running turn. Ctrl+C clears the draft or quits.",
       "Alt+Enter adds a line break to the draft. A paste keeps its line breaks.",
       "Type / and press Enter to open the command menu.",
-      "Ctrl+L, then one letter: the leader key. A hint lists the letters.",
+      "Ctrl+L, then a key: the leader key. The hint lists b and 1 to 9 too.",
       "/model <name>  choose the model for the next turn",
       "/sessions  open a stored session",
       "/new  start a new session",

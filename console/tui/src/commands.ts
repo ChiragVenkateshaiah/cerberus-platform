@@ -107,7 +107,7 @@ export const HELP_BODY = [
   "Enter sends. Escape cancels a running turn. Ctrl+C clears the draft or quits.",
   "Alt+Enter adds a line break to the draft. A paste keeps its line breaks.",
   "Type / and press Enter to open the command menu.",
-  "Ctrl+L, then one letter: the leader key. A hint lists the letters.",
+  "Ctrl+L, then a key: the leader key. The hint lists b and 1 to 9 too.",
   ...COMMAND_SPECS.map((spec) => commandLine(spec)),
   HELP_TEMPLATE_HEADER,
   ...templateRows("").map((row) => templateLine(row)),
@@ -247,6 +247,19 @@ export function createCommands(deps: CommandDeps) {
       current.dispatch({ type: "sessions/loaded", sessions: list.sessions });
     } catch (error) {
       failed(error);
+    }
+  }
+
+  /**
+   * The background reload of the sidebar list (ADR 0050 D2). It reads only. A failed call keeps the list shown and
+   * shows nothing, so a reload never shows an error line the user did not ask for.
+   */
+  async function reloadSessions(): Promise<void> {
+    try {
+      const list = await api.listSessions();
+      store().dispatch({ type: "sessions/loaded", sessions: list.sessions });
+    } catch {
+      // The old list stays on screen.
     }
   }
 
@@ -538,6 +551,7 @@ export function createCommands(deps: CommandDeps) {
     notice,
     note,
     loadSessions,
+    reloadSessions,
     loadRun,
     loadFindings,
     loadPolicy,
