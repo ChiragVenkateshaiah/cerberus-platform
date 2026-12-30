@@ -1,27 +1,27 @@
 FAKE MODEL - synthetic text only
 > 1 why was the run
- Sessions                  ││ exercise-20261012T111304Z       SUCCEEDED  2026-10-12 11:33 UTC   │ CONTEXT
- > 1 why was the run slow  ││ 9,006,333    503.5    $0.1301  yes                                │ tokens: 2216 of 12000 tokens (estimate) [
- Tabs                      ││ exercise-20261012T075045Z       SUCCEEDED  2026-10-12 08:05 UTC   │ ##--------] 18%
- > 1 why was the run       ││ 6,104        787.6    $0.2093  yes                                │ model calls: 3 of 12
- Recorded data             ││ exercise-20261009T101830Z       FAILED     2026-10-09 10:36 UTC   │ model cost: none (fake model)
- [--] Replay (web only)    ││ 9,005,875    626.9    $0.1327  yes                                │ session id:
- Runs (use /run)           ││ exercise-20261009T074853Z       SUCCEEDED  2026-10-09 08:07 UTC   │ 83c96e288e8b92729d67fd6d0cbf4a13
- [--] Security (web only)  ││ 9,005,590    522.8    $0.1012  yes                                │
-                           ││ exercise-20261009T062108Z       SUCCEEDED  2026-10-09 06:35 UTC   │
-                           ││ 6,086        334.8    $0.0623  yes                                │
-                           ││ exercise-20261008T160759Z       SUCCEEDED  2026-10-08 16:20 UTC   │
-                           ││ 6,086        349.8    $0.0686  yes                                │
-                           ││ exercise-20261008T115807Z       SUCCEEDED  2026-10-08 12:12 UTC   │
-                           ││ 6,094        340.3    $0.0668  yes                                │
-                           ││ exercise-20261008T095905Z       SUCCEEDED  2026-10-08 10:14 UTC  █│
-                           ││ 6,097        351.0    $0.0685  yes                               █│
-                           ││ exercise-20261008T085728Z       FAILED     2026-10-08 09:13 UTC  █│
-                           ││ 1,051,434    571.6    $0.1098  no                                █│
-                           ││ exercise-20261007T145442Z       SUCCEEDED  2026-10-07 15:13 UTC  █│
-                           ││ 45,304       411.4    $0.0868  yes                               █│
-                           ││ demo-7-8-take1-20261006T075445  SUCCEEDED  2026-10-06 07:54 UTC  █│
-                           ││ 39,222       363.4    $0.0420  -                                 █│
+ Sessions                  ││     exercise-20261012T111304Z       SUCCEEDED  2026-10-12 11:33   │ CONTEXT
+ > 1 why was the run slow  ││ UTC  9,006,333    503.5    $0.1301  yes                           │ tokens: 2216 of 12000 tokens (estimate) [
+ Tabs                      ││     exercise-20261012T075045Z       SUCCEEDED  2026-10-12 08:05   │ ##--------] 18%
+ > 1 why was the run       ││ UTC  6,104        787.6    $0.2093  yes                           │ model calls: 3 of 12
+ Recorded data             ││     exercise-20261009T101830Z       FAILED     2026-10-09 10:36   │ model cost: none (fake model)
+ [--] Replay (web only)    ││ UTC  9,005,875    626.9    $0.1327  yes                           │ session id:
+ Runs (use /run)           ││     exercise-20261009T074853Z       SUCCEEDED  2026-10-09 08:07   │ f6c922ada6862ecebfd98673b1fc3a5b
+ [--] Security (web only)  ││ UTC  9,005,590    522.8    $0.1012  yes                           │
+                           ││     exercise-20261009T062108Z       SUCCEEDED  2026-10-09 06:35   │
+                           ││ UTC  6,086        334.8    $0.0623  yes                           │
+                           ││     exercise-20261008T160759Z       SUCCEEDED  2026-10-08 16:20   │
+                           ││ UTC  6,086        349.8    $0.0686  yes                           │
+                           ││     exercise-20261008T115807Z       SUCCEEDED  2026-10-08 12:12   │
+                           ││ UTC  6,094        340.3    $0.0668  yes                           │
+                           ││     exercise-20261008T095905Z       SUCCEEDED  2026-10-08 10:14  █│
+                           ││ UTC  6,097        351.0    $0.0685  yes                          █│
+                           ││     exercise-20261008T085728Z       FAILED     2026-10-08 09:13  █│
+                           ││ UTC  1,051,434    571.6    $0.1098  no                           █│
+                           ││     exercise-20261007T145442Z       SUCCEEDED  2026-10-07 15:13  █│
+                           ││ UTC  45,304       411.4    $0.0868  yes                          █│
+                           ││     demo-7-8-take1-20261006T075445  SUCCEEDED  2026-10-06 07:54  █│
+                           ││ UTC  39,222       363.4    $0.0420  -                            █│
                            │                                                                   █│
                            │estimate: 2071 of 12000 input tokens                               █│
                            │                                                                   █│

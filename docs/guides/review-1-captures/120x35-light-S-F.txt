@@ -6,7 +6,7 @@ FAKE MODEL - synthetic text only
  > 1 why was the run       │                                                │ model calls: 3 of 12
  Recorded data             │estimate: 2216 of 12000 input tokens            │ model cost: none (fake model)
  [--] Replay (web only)    │                                                │ session id:
- Runs (use /run)           │This is a scripted reply from the fake model.   │ e9a05a40feae8c25bc93cad51b559f91
+ Runs (use /run)           │This is a scripted reply from the fake model.   │ 250e3fbceb1a6804fa6df80ddd5fe54a
  [--] Security (web only)  │No model was called and nothing was analysed.   │
                            │The tool results above come from the recorded   │
                            │run data.                                      ▄│
