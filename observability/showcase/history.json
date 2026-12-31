@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-31T17:00:21Z",
+  "generated_at": "2026-12-31T18:34:04Z",
   "phases": [
     {
       "number": 0,
@@ -4039,7 +4039,9 @@
           },
           {
             "number": 559,
-            "pending": true
+            "title": "feat(console): ST1 - typed settings catalogue and layout keys (21.23q)",
+            "date": "2026-12-31",
+            "merge": "0c4c578"
           }
         ],
         "runs": []
@@ -5699,6 +5701,12 @@
       "title": "docs: ADR 0052 (Proposed) - client settings panel and the cli.json write path",
       "date": "2026-12-31",
       "merge": "28af2a3"
+    },
+    {
+      "number": 559,
+      "title": "feat(console): ST1 - typed settings catalogue and layout keys (21.23q)",
+      "date": "2026-12-31",
+      "merge": "0c4c578"
     }
   ]
 }
