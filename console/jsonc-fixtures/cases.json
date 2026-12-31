@@ -1,0 +1,214 @@
+{
+ "about": "Shared JSONC cases for the client (TypeScript) and the server (Python) parsers. Both parsers must give ok with the value, or fail. Depth limit (32 levels) is tested separately in each language.",
+ "cases": [
+  {
+   "name": "plain object",
+   "text": "{\"a\":1}",
+   "ok": true,
+   "value": {
+    "a": 1
+   }
+  },
+  {
+   "name": "line comment",
+   "text": "{\"a\":1 // c\n}",
+   "ok": true,
+   "value": {
+    "a": 1
+   }
+  },
+  {
+   "name": "block comment",
+   "text": "{/* c */\"a\":1}",
+   "ok": true,
+   "value": {
+    "a": 1
+   }
+  },
+  {
+   "name": "trailing comma in object",
+   "text": "{\"a\":1,}",
+   "ok": true,
+   "value": {
+    "a": 1
+   }
+  },
+  {
+   "name": "trailing comma in array",
+   "text": "{\"a\":[1,2,]}",
+   "ok": true,
+   "value": {
+    "a": [
+     1,
+     2
+    ]
+   }
+  },
+  {
+   "name": "comment markers inside a string stay text",
+   "text": "{\"a\":\"// not a comment /* x */\"}",
+   "ok": true,
+   "value": {
+    "a": "// not a comment /* x */"
+   }
+  },
+  {
+   "name": "comment after the value, no newline",
+   "text": "{\"a\":1} // c",
+   "ok": true,
+   "value": {
+    "a": 1
+   }
+  },
+  {
+   "name": "unicode escape",
+   "text": "{\"a\":\"\\u00e9\"}",
+   "ok": true,
+   "value": {
+    "a": "\u00e9"
+   }
+  },
+  {
+   "name": "nested object",
+   "text": "{\"a\":{\"b\":[true,false,null]}}",
+   "ok": true,
+   "value": {
+    "a": {
+     "b": [
+      true,
+      false,
+      null
+     ]
+    }
+   }
+  },
+  {
+   "name": "whitespace and newlines",
+   "text": " \n{\n\"a\" : 1\n}\n ",
+   "ok": true,
+   "value": {
+    "a": 1
+   }
+  },
+  {
+   "name": "empty text",
+   "text": "",
+   "ok": false
+  },
+  {
+   "name": "only a comment",
+   "text": "// c",
+   "ok": false
+  },
+  {
+   "name": "unterminated block comment",
+   "text": "{\"a\":1} /* c",
+   "ok": false
+  },
+  {
+   "name": "nested block comment is not allowed",
+   "text": "{\"a\":1 /* /* */ */}",
+   "ok": false
+  },
+  {
+   "name": "double comma",
+   "text": "{\"a\":1,,}",
+   "ok": false
+  },
+  {
+   "name": "lone comma",
+   "text": "{,}",
+   "ok": false
+  },
+  {
+   "name": "leading comma in array",
+   "text": "{\"a\":[,1]}",
+   "ok": false
+  },
+  {
+   "name": "single quotes",
+   "text": "{'a':1}",
+   "ok": false
+  },
+  {
+   "name": "unquoted key",
+   "text": "{a:1}",
+   "ok": false
+  },
+  {
+   "name": "NaN",
+   "text": "{\"a\":NaN}",
+   "ok": false
+  },
+  {
+   "name": "Infinity",
+   "text": "{\"a\":Infinity}",
+   "ok": false
+  },
+  {
+   "name": "number too large to be finite",
+   "text": "{\"a\":1e999}",
+   "ok": false
+  },
+  {
+   "name": "duplicate key",
+   "text": "{\"a\":1,\"a\":2}",
+   "ok": false
+  },
+  {
+   "name": "duplicate key by escape",
+   "text": "{\"a\":1,\"\\u0061\":2}",
+   "ok": false
+  },
+  {
+   "name": "lone surrogate escape",
+   "text": "{\"a\":\"\\ud800\"}",
+   "ok": false
+  },
+  {
+   "name": "control character in a string",
+   "text": "{\"a\":\"x\ty\"}",
+   "ok": false
+  },
+  {
+   "name": "byte order mark first",
+   "text": "\ufeff{\"a\":1}",
+   "ok": false
+  },
+  {
+   "name": "text after the value",
+   "text": "{\"a\":1} x",
+   "ok": false
+  },
+  {
+   "name": "two values",
+   "text": "{\"a\":1}{\"b\":2}",
+   "ok": false
+  },
+  {
+   "name": "__proto__ key",
+   "text": "{\"__proto__\":{\"x\":1}}",
+   "ok": false
+  },
+  {
+   "name": "comment inside a number",
+   "text": "{\"a\":1/*c*/2}",
+   "ok": false
+  },
+  {
+   "name": "hex number",
+   "text": "{\"a\":0x10}",
+   "ok": false
+  },
+  {
+   "name": "leading zero",
+   "text": "{\"a\":01}",
+   "ok": false
+  },
+  {
+   "name": "raw newline in a string",
+   "text": "{\"a\":\"x\ny\"}",
+   "ok": false
+  }
+ ]
+}

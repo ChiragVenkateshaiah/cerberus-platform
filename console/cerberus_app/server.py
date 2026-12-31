@@ -542,6 +542,13 @@ def main(argv: list[str], environ=None) -> int:
             reader = live_mode.Live(sources, store.details, account_id=_account_id(env))
         sock = investigator = None
         if args.investigator:
+            from cerberus_investigator.server_config import ConfigError, load_server_config
+
+            try:  # before the bind: a bad config file binds nothing (ADR 0050 D11.6)
+                server_config = load_server_config(os.getcwd(), env)
+            except ConfigError as exc:  # the path, the reason and the key; never a value
+                print(f"cerberus: config error: {exc}", file=sys.stderr)
+                return 2
             live_models = None
             if args.bedrock:  # before the bind: a refused start binds nothing
                 try:
@@ -584,6 +591,8 @@ def main(argv: list[str], environ=None) -> int:
                     file=sys.stderr,
                 )
                 return 1
+        if investigator is not None:
+            investigator.server_config = server_config  # unused for now (ADR 0050 D11)
         app = create_app(port, data=store, dist=dist, live=reader, investigator=investigator)
     except recorded.DataError as exc:
         print(f"Cannot start: {exc}", file=sys.stderr)
