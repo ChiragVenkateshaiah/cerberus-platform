@@ -10,10 +10,16 @@ The commands come from the workflow file, so no file list is copied here. For ea
   `shell:` (no pipefail). The venv bin directory is first on PATH, PYTHONPATH is removed from the
   inherited environment, and then the job's `env:` and the step's `env:` are applied.
 - a `git fetch` segment is dropped and printed. The script it guards still runs.
+- the names MAKEFLAGS, MFLAGS, PYTEST_ADDOPTS and AWS_* are removed from the inherited environment.
+- with the e1-prompt-freeze tag absent from this clone, a read-only `git ls-remote --tags origin`
+  checks the remote. No tag on the remote: one line, exit 0. Tag on the remote: `NOT verified`
+  and exit 1. ls-remote fails or times out: `NOT verified` and exit 1.
 
 Refused (exit 2, nothing runs): a runnable job with `shell:`, `defaults`, `continue-on-error`,
 `strategy` or a multi-line plain `run:`, an action other than actions/checkout and
-actions/setup-python, or no single setup-python step.
+actions/setup-python, or no single setup-python step. Also refused: an inline `env:` or `with:`
+map, a comment after an env value, a pip command that does not start an && segment, and a
+workflow-level `env:` or `defaults:`.
 
 Failed (exit 1, nothing runs): a run step that cannot run here: `if:`, a GitHub expression, or
 Docker, Terraform, cargo, rustup, dbt or sqlfluff. A skipped run step is never a pass.
@@ -77,10 +83,21 @@ EXCLUDED_JOBS = {
 # A run step whose command matches one of these words cannot run here, so the job fails.
 EXCLUDED_STEP_RE = re.compile(r"\b(docker|terraform|cargo|rustup|dbt|sqlfluff)\b")
 PIP_SEGMENT_RE = re.compile(r"^\s*pip3?\s+install\b")
+# `pip` as a word of its own, so pip_audit or requirements-pip do not match.
+PIP_WORD_RE = re.compile(r"(?<![\w.-])pip3?(?![\w.-])")
 GIT_FETCH_RE = re.compile(r"^\s*git\s+fetch\b")
+FREEZE_TAG = "e1-prompt-freeze"
+REMOTE = "origin"
+# Seconds the read-only ls-remote may run. Past this the tag check is NOT verified.
+LS_REMOTE_TIMEOUT_S = 30
 BLOCK_MARKS = ("|", "|-", ">", ">-")
 # Keys of a job or a step that change how CI runs it. This runner does not model them.
 REFUSED_KEYS = ("shell", "defaults", "continue-on-error", "strategy")
+# Keys of the workflow file that change every job. The reader stops at them.
+WORKFLOW_REFUSED_KEYS = ("env", "defaults")
+# Names that the inherited environment must not carry into a step: make and pytest flags, and AWS.
+DROPPED_ENV = ("MAKEFLAGS", "MFLAGS", "PYTEST_ADDOPTS")
+DROPPED_ENV_PREFIX = "AWS_"
 ALLOWED_ACTIONS = ("actions/checkout@", "actions/setup-python@")
 
 
@@ -90,10 +107,15 @@ def _kv(text: str) -> tuple[str, str]:
     return key.strip(), value.strip()
 
 
-def _unquote(value: str) -> str:
-    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
-        return value[1:-1]
-    return value
+def _scalar(value: str) -> tuple[str, bool]:
+    """The value of an env or with entry, and whether this reader reads it the way YAML does.
+
+    A quoted value must end at its closing quote. An unquoted value must not hold a comment.
+    """
+    if value[:1] in ("'", '"'):
+        end = value.find(value[0], 1)
+        return (value[1:end] if end > 0 else value), end > 0 and end == len(value) - 1
+    return value, " #" not in value and not value.startswith("#")
 
 
 def _block(lines: list[str], i: int, key_indent: int) -> tuple[str, int]:
@@ -130,6 +152,8 @@ def parse_jobs(text: str) -> dict[str, dict]:
 
     "keys" holds the job's other keys with their value text. A step has "keys", "env" and "with"
     maps, and "continued": the keys whose plain value runs on to the next line (refused).
+    "unsupported" holds the notes of the constructs refused by refusals(). A workflow-level
+    `env:` or `defaults:` raises ValueError, because every job would be wrong.
     """
     lines = text.splitlines()
     jobs: dict[str, dict] = {}
@@ -147,6 +171,9 @@ def parse_jobs(text: str) -> dict[str, dict]:
             continue
         indent = len(raw) - len(raw.lstrip(" "))
         if indent == 0:
+            key, _ = _kv(stripped)
+            if key in WORKFLOW_REFUSED_KEYS:
+                raise ValueError(f"workflow-level `{key}:` is not supported here")
             in_jobs = stripped == "jobs:"
             job, section, step, sub = None, None, None, None
             continue
@@ -154,13 +181,16 @@ def parse_jobs(text: str) -> dict[str, dict]:
             continue
         if indent == 2:
             name = stripped[:-1] if stripped.endswith(":") and " " not in stripped else None
-            job = jobs.setdefault(name, {"keys": {}, "env": {}, "steps": []}) if name else None
+            new_job = {"keys": {}, "env": {}, "steps": [], "unsupported": []}
+            job = jobs.setdefault(name, new_job) if name else None
             section, step, sub = None, None, None
             continue
         if job is None:
             continue
         if indent == 4:
             key, value = _kv(stripped)
+            if key == "env" and value:
+                job["unsupported"].append("job `env:` with an inline value is not supported here")
             section = key if key in ("env", "steps") else None
             if section is None:
                 job["keys"][key] = value
@@ -168,12 +198,14 @@ def parse_jobs(text: str) -> dict[str, dict]:
             continue
         if section == "env" and indent == 6:
             key, value = _kv(stripped)
-            job["env"][key] = _unquote(value)
+            job["env"][key], clean = _scalar(value)
+            if not clean:
+                job["unsupported"].append(f"env `{key}:` has a comment or an open quote")
             continue
         if section != "steps":
             continue
         if indent == 6 and stripped.startswith("- "):
-            step = {"keys": {}, "env": {}, "with": {}, "continued": []}
+            step = {"keys": {}, "env": {}, "with": {}, "continued": [], "unsupported": []}
             job["steps"].append(step)
             stripped, indent = stripped[2:].strip(), 8
             sub = None
@@ -182,6 +214,8 @@ def parse_jobs(text: str) -> dict[str, dict]:
         if indent == 8:
             key, value = _kv(stripped)
             sub = key if key in ("env", "with") and value == "" else None
+            if key in ("env", "with") and value:
+                step["unsupported"].append(f"`{key}:` with an inline value is not supported here")
             if value in BLOCK_MARKS:
                 block, i = _block(lines, i, 8)
                 if value.startswith(">"):
@@ -192,7 +226,9 @@ def parse_jobs(text: str) -> dict[str, dict]:
             step["keys"][key] = value
         elif indent >= 10 and sub:
             key, value = _kv(stripped)
-            step[sub][key] = _unquote(value)
+            step[sub][key], clean = _scalar(value)
+            if not clean:
+                step["unsupported"].append(f"`{sub}: {key}` has a comment or an open quote")
     return jobs
 
 
@@ -230,8 +266,14 @@ def command_lines(run: str) -> list[str]:
 def build_env(
     inherited: dict[str, str], job_env: dict[str, str], step_env: dict[str, str]
 ) -> dict[str, str]:
-    """The environment of one step: PYTHONPATH removed, then the job's and the step's env on top."""
-    env = {key: value for key, value in inherited.items() if key != "PYTHONPATH"}
+    """The environment of one step: PYTHONPATH, the flags and AWS_* are removed from the inherited
+    environment. Then the job's and the step's env go on top, as the workflow writes them.
+    """
+    env = {
+        key: value
+        for key, value in inherited.items()
+        if key != "PYTHONPATH" and key not in DROPPED_ENV and not key.startswith(DROPPED_ENV_PREFIX)
+    }
     env.update(job_env)
     env.update(step_env)
     return env
@@ -242,6 +284,7 @@ def refusals(job: dict) -> list[str]:
     problems = [
         f"job key `{key}:` is not supported here" for key in REFUSED_KEYS if key in job["keys"]
     ]
+    problems += job["unsupported"]
     setups = 0
     for step in job["steps"]:
         keys = step["keys"]
@@ -252,6 +295,7 @@ def refusals(job: dict) -> list[str]:
         problems += [
             f"{label}: `{key}:` runs on to the next line (use a block)" for key in step["continued"]
         ]
+        problems += [f"{label}: {note}" for note in step["unsupported"]]
         if "uses" in keys:
             if keys["uses"].startswith("actions/setup-python@"):
                 setups += 1
@@ -261,6 +305,8 @@ def refusals(job: dict) -> list[str]:
                 problems.append(f"{label}: action `{keys['uses']}` is not supported here")
         elif "run" not in keys:
             problems.append(f"{label}: no run: text")
+        elif any(PIP_WORD_RE.search(line) for line in split_run(keys["run"])[0]):
+            problems.append(f"{label}: a pip command does not start an && segment (refused)")
     if setups != 1:
         problems.append(f"needs one setup-python step for the python version, found {setups}")
     return problems
@@ -331,8 +377,40 @@ def describe(jobs: dict[str, dict]) -> list[str]:
 
 
 def venv_dir(name: str, version: str) -> Path:
-    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
-    return cache / "cerberus-ci-parity" / f"{name}-py{version}"
+    cache = os.environ.get("XDG_CACHE_HOME", "")
+    base = Path(cache) if Path(cache).is_absolute() else Path.home() / ".cache"
+    return base / "cerberus-ci-parity" / f"{name}-py{version}"
+
+
+def freeze_tag_missing(plan: dict, root: Path) -> bool:
+    """True when a dropped git fetch names the freeze tag and this clone does not have the tag."""
+    if not any(FREEZE_TAG in seg for step in plan["steps"] for seg in step.get("dropped", [])):
+        return False
+    found = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "-q", "--verify", f"refs/tags/{FREEZE_TAG}"],
+        capture_output=True,
+        check=False,
+    )
+    return found.returncode != 0
+
+
+def remote_tag_state(root: Path, runner=subprocess.run) -> str:
+    """'present' or 'absent' when origin answers the read-only ls-remote; 'unknown' when it fails.
+
+    'unknown' covers a non-zero exit, a timeout and an OS error. The runner is injected by tests.
+    """
+    argv = ["git", "-C", str(root), "ls-remote", "--tags", REMOTE, FREEZE_TAG]
+    try:
+        done = runner(
+            argv, capture_output=True, text=True, check=False, timeout=LS_REMOTE_TIMEOUT_S
+        )
+    except (subprocess.TimeoutExpired, OSError):
+        return "unknown"
+    if done.returncode != 0:
+        return "unknown"
+    wanted = {f"refs/tags/{FREEZE_TAG}", f"refs/tags/{FREEZE_TAG}^{{}}"}
+    refs = {line.partition("\t")[2].strip() for line in done.stdout.splitlines()}
+    return "present" if refs & wanted else "absent"
 
 
 def make_venv(name: str, version: str) -> Path | None:
@@ -344,7 +422,7 @@ def make_venv(name: str, version: str) -> Path | None:
     return venv if result.returncode == 0 else None
 
 
-def execute(plan: dict, root: Path, venv: Path | None) -> int:
+def execute(plan: dict, root: Path, venv: Path | None, remote_runner=subprocess.run) -> int:
     """Run the plan: installs with uv in the venv, then each step's commands in bash -e."""
     inherited = dict(os.environ)
     if venv is not None:
@@ -382,6 +460,18 @@ def execute(plan: dict, root: Path, venv: Path | None) -> int:
                 print(f"ci-parity: step failed: {step['label']} (exit {result.returncode})")
                 return 1
     print(f"ci-parity: job {plan['job']}: {ran} run, {installed} install, {setups} setup not run")
+    if freeze_tag_missing(plan, root):
+        state = remote_tag_state(root, remote_runner)
+        if state == "absent":
+            print(f"freeze tag {FREEZE_TAG} is not in this clone or on {REMOTE}: nothing to check")
+            return 0
+        if state == "present":
+            print(f"NOT verified: freeze tag {FREEZE_TAG} is on {REMOTE} but not in this clone")
+            return 1
+        print(
+            f"NOT verified: ls-remote of {REMOTE} for freeze tag {FREEZE_TAG} failed or timed out"
+        )
+        return 1
     return 0
 
 
@@ -437,7 +527,11 @@ def main(argv: list[str] | None = None) -> int:
         "--workflow", default=str(WORKFLOW), help="the workflow file (default code-ci.yml)"
     )
     args = ap.parse_args(argv)
-    jobs = parse_jobs(Path(args.workflow).read_text(encoding="utf-8"))
+    try:
+        jobs = parse_jobs(Path(args.workflow).read_text(encoding="utf-8"))
+    except ValueError as err:
+        print(f"ci-parity: refused: {err}")
+        return 2
     if args.list or not args.job:
         print("\n".join(describe(jobs)))
         return 0 if args.list else 2
