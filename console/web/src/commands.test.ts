@@ -602,6 +602,15 @@ test("a model name that no model has shows the fixed notice and never the typed 
   expect(fake.notes.join(" ")).not.toContain(typed);
 });
 
+test("a model id with a 12-digit run is chosen when the argument is passed raw", () => {
+  // The model id is compared as it is. The web app passes the raw argument (rawSlashArgument), so the id matches.
+  const withRun = "m-x123456789012y";
+  const fake = slashFake({ models: [{ id: withRun, label: "Run model", eval_status: "fixture ok" }] });
+  runSlash("model", withRun, fake.deps);
+  expect(fake.calls).toEqual([`choose ${withRun}`]);
+  expect(fake.notes).toEqual([]);
+});
+
 test("help and quit show their fixed notices and call nothing", () => {
   const fake = slashFake();
   runSlash("help", "", fake.deps);

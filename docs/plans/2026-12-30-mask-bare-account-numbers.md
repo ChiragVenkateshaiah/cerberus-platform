@@ -1,6 +1,6 @@
 # Plan: mask a bare 12-digit run in the sanitisers (ADR 0024 Amendment 1)
 
-Date: 2026-12-30. Status: Proposed, waits for the owner's "I accept" on the amendment text.
+Date: 2026-12-30. Status: Accepted and built 2026-12-31 (the owner's "I accept Amendment 1" on 2026-12-31).
 Record: [ADR 0024, Amendment 1](../adr/0024-demo-console.md#amendment-1-2026-12-30-rule-4-masks-a-bare-12-digit-run).
 Finding: F-9 from the Phase A test phase of [ADR 0050](../adr/0050-console-product-shell.md).
 

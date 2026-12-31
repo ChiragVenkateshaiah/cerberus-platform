@@ -710,6 +710,27 @@ test("--json caps the answer at 64 KiB and sets truncated (the cap is checked on
   expect(JSON.parse(jsonLine(report)).truncated).toBe(false);
 });
 
+test("--json keeps a valid session id whole, even with a 12-digit run inside it", () => {
+  // 32 hex characters: the run of 12 digits sits between letters, so a bare-run mask would change it.
+  const withRun = "abcdef123456789012abcdefabcdefab";
+  const report: Report = {
+    session: withRun,
+    turn: 1,
+    status: "ok",
+    stop_reason: null,
+    answer: "a",
+    tool_calls: [],
+    model_calls: 1,
+    cost: "none",
+    error_code: null,
+    truncated: false,
+  };
+  expect(JSON.parse(jsonLine(report)).session).toBe(withRun);
+  // Text that is not a valid id is still cleaned.
+  report.session = "not-an-id 123456789012";
+  expect(JSON.parse(jsonLine(report)).session).toBe("not-an-id <ACCOUNT_ID>");
+});
+
 test("--json sends a 60 KiB answer whole (the stream bound is 64 KiB per event)", async () => {
   const text = "B".repeat(60 * 1024);
   const fake = startFake({ events: [started(), done(text)] });

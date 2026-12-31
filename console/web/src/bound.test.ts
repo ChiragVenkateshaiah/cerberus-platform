@@ -12,7 +12,7 @@ test("boundText keeps 11 and 13 digits, and hides digits inside an ARN", () => {
   expect(boundText("arn:aws:iam::123456789012:role/x")).toBe("arn:aws:iam::<ACCOUNT_ID>:role/x");
 });
 
-test("boundText masks a bare run that is cut by the line limit", () => {
+test("boundText masks a bare 12-digit run before the line limit cuts it", () => {
   expect(boundText("123456789012\nsecond\nthird", 1)).toBe("<ACCOUNT_ID>...");
 });
 
