@@ -1,9 +1,9 @@
 // The client settings loader (card 21.23c). Every test uses a temp home folder and an explicit env; nothing reads the real home.
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, linkSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BOTH_TEXT, configDir, FAILED_TEXT, FALLBACK_TEXT, loadCliConfig, readSettingsFile, type FileRead } from "./cli-config";
+import { BOTH_TEXT, configDir, FAILED_TEXT, FALLBACK_TEXT, loadCliConfig, readSettingsFile, type FileRead, type ReadFile } from "./cli-config";
 import { DEFAULT_KEYMAP, DEFAULT_LEADER } from "./keymap";
 import { MAX_CONFIG_BYTES, type ConsoleConfig } from "./console-config";
 import { MAX_DEPTH } from "./jsonc";
@@ -109,12 +109,36 @@ test("the old console.json is read only when no cli file exists, with the exact 
   const loaded = load();
   expect(loaded.config.theme).toBe("light");
   expect(loaded.notice).toBe(FALLBACK_TEXT);
-  expect(FALLBACK_TEXT).toBe("Settings read from ~/.cerberus/console.json. Copy it with: cp ~/.cerberus/console.json ~/.config/cerberus/cli.json");
+  expect(FALLBACK_TEXT).toBe("Run: install -Dm600 ~/.cerberus/console.json ~/.config/cerberus/cli.json");
   expect(loaded.notice).not.toContain(home);
 });
 
+test("the fallback notice is at most 76 characters and holds the whole copy command", () => {
+  expect(FALLBACK_TEXT.length).toBeLessThanOrEqual(76);
+  expect(FALLBACK_TEXT).toContain("install -Dm600 ~/.cerberus/console.json ~/.config/cerberus/cli.json");
+});
+
+test("an old console.json with a gated key shows the fallback notice first, then the gated notice", () => {
+  oldFile('{"plugin":1}');
+  const loaded = load();
+  expect(loaded.config).toEqual(DEFAULTS);
+  expect(loaded.notice).toBe(`${FALLBACK_TEXT} | console.json sets "plugin", which is gated by ADR 0043 D3. It is ignored.`);
+});
+
+test("the old console.json follows the JSONC rules: a duplicate key, __proto__ or a secret name gives the defaults and a notice", () => {
+  for (const text of ['{"theme":"light","theme":"dark"}', '{"theme":"light","__proto__":{}}', '{"theme":"light","token":"x"}']) {
+    oldFile(text);
+    const loaded = load();
+    expect(loaded.config).toEqual(DEFAULTS);
+    expect(loaded.notice).toContain("console.json");
+    rmSync(join(home, ".cerberus", "console.json"));
+  }
+  oldFile('{"theme":"light","theme":"dark"}');
+  expect(load().notice).toBe("console.json could not be read or is not valid. Using the defaults.");
+});
+
 test("an old console.json with a group write bit gives the defaults and a notice with no path", () => {
-  oldFile('{"theme":"light"}', 0o664);
+  oldFile('{"theme":"light"}', parseInt("664", 8));
   const loaded = load();
   expect(loaded.config).toEqual(DEFAULTS);
   expect(loaded.notice).toBe("console.json could not be read or is not valid. Using the defaults.");
@@ -158,11 +182,43 @@ test("a cli.json owned by another user is refused", () => {
 });
 
 test("a cli.json with a group or a world write bit is refused", () => {
-  for (const mode of [0o620, 0o602, 0o666]) {
+  for (const mode of [parseInt("620", 8), parseInt("602", 8), parseInt("666", 8)]) {
     cli("cli.json", '{"theme":"light"}', mode);
     expect(load().config).toEqual(DEFAULTS);
     rmSync(join(folder, "cli.json"));
   }
+});
+
+test("a cli.json with a second hard link is refused, and its notice names only the file", () => {
+  const real = cli("real.json", '{"theme":"light"}');
+  linkSync(real, join(folder, "cli.json"));
+  expect(readSettingsFile(join(folder, "cli.json")).status).toBe("refused");
+  const loaded = load();
+  expect(loaded.config).toEqual(DEFAULTS);
+  expect(loaded.notice).toBe("cli.json could not be read or is not valid. Using the defaults.");
+  expect(loaded.notice).not.toContain(home);
+});
+
+test("a symlinked parent folder is followed: the file in it loads, since O_NOFOLLOW covers the last name only", () => {
+  const real = join(home, "real-cerberus");
+  mkdirSync(real, { mode: 0o700 });
+  writeFileSync(join(real, "cli.json"), '{"theme":"light"}');
+  chmodSync(join(real, "cli.json"), 0o600);
+  const xdg = join(home, "xdg");
+  mkdirSync(xdg);
+  symlinkSync(real, join(xdg, "cerberus"));
+  const loaded = load({ XDG_CONFIG_HOME: xdg });
+  expect(loaded.config.theme).toBe("light");
+  expect(loaded.notice).toBeUndefined();
+});
+
+test("the size cap holds through an injected reader: 4096 characters are read, 4097 are refused", () => {
+  const head = '{"theme":"light"}';
+  const inject = (text: string): ReadFile => (path) => (path.endsWith("cli.json") ? { status: "ok", text } : { status: "missing" });
+  expect(loadCliConfig({ env: {}, home, readFile: inject(head + " ".repeat(MAX_CONFIG_BYTES - head.length)) }).config.theme).toBe("light");
+  const loaded = loadCliConfig({ env: {}, home, readFile: inject(head + " ".repeat(MAX_CONFIG_BYTES + 1 - head.length)) });
+  expect(loaded.config).toEqual(DEFAULTS);
+  expect(loaded.notice).toContain("cli.json");
 });
 
 test.skipIf(isRoot)("an unreadable cli.json is refused", () => {

@@ -113,7 +113,7 @@ Defaults are applied. The owner may change them.
 - O9. The real-model gate counts as met for Ollama. The Bedrock conditions do not apply. Owner agreed 2026-12-31; ADR 0051 records it.
 - O10. Ollama gets synthetic and replay data only. Real incident data needs a yes from the owner for each session.
 - O11. The owner picks the Ollama model and writes it in the global allowlist. The record names no model.
-- O12. Env override of the state folder (like `OPENCODE_DB`). Open. Taken up in S2, where the state folder is first read. It is not a secret and not `{env:}` substitution, so D11.9 is not touched. The server still runs its owner and mode checks (0600, O_NOFOLLOW) on any folder it gets. Tests may set HOME meanwhile.
+- O12. Env override of the state folder (like `OPENCODE_DB`). Open. Not built in S2; taken up in S7 (debug paths), which prints the state folder; tests set HOME meanwhile. It is not a secret and not `{env:}` substitution, so D11.9 is not touched. The server still runs its owner and mode checks (0600, O_NOFOLLOW) on any folder it gets. Tests may set HOME meanwhile.
 - O13. The shared service's lifetime. Default: it ends when stopped; no start at reboot. Revisit later.
 - O14: where the `disabled` flag of the shared service lives. Default: a state file in ~/.cerberus (0600, owner check), written only by `service set disabled true` and `service unset disabled`. Alternative: cli.json.
 
@@ -173,9 +173,9 @@ Well-Architected:
 - Decision 2. `--server <URL>` refuses any URL that is not loopback.
 - Decision 3. `--standalone` comes after serve and attach work.
 - Decision 4. Build `mini`, a second interface, with its own owner review.
-- Decision 5. The state folder override (O12) is open. It is taken up in S2.
+- Decision 5. The state folder override (O12) is open. It is not built in S2; taken up in S7 (debug paths).
 - Decision 6. Go page by page. This CLI page only for now. Other pages come when the owner has read them.
 
-Open questions: O12 (state folder override, taken up in S2). Q1 and Q2 are answered.
+Open questions: O12 (state folder override, not built in S2; taken up in S7). Q1 and Q2 are answered.
 
 Simply put: the server is a kitchen. The TUI and the desktop are two waiters at the same window (the HTTP API). Each waiter keeps a notebook (`cli.json`). The kitchen keeps one recipe book (`cerberus.json`). A guest note may say "less salt" (a project file). It may never say "use the knives".

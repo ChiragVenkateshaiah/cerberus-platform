@@ -2,8 +2,9 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ConfigError, DEFAULT_KEYMAP, DEFAULT_LEADER, MAX_CONFIG_BYTES } from "console-client-core";
+import { ConfigError, DEFAULT_KEYMAP, DEFAULT_LEADER, FALLBACK_TEXT, MAX_CONFIG_BYTES } from "console-client-core";
 import { DEFAULT_URL, MAX_TOKEN_BYTES, loadApi, readCliSettings, readConsoleConfig, readToken, settingsPath, tokenPath } from "./config";
+import { fitRow } from "./ui/list";
 
 // A token of the shape the server writes (64 hex characters, no newline).
 const TOKEN = "0123456789abcdef".repeat(4);
@@ -171,7 +172,7 @@ test("a settings directory gives the defaults", () => {
 });
 
 test("a settings file with a group or other write bit gives the defaults", () => {
-  for (const mode of [0o620, 0o602, 0o662, 0o666]) {
+  for (const mode of [parseInt("620", 8), parseInt("602", 8), parseInt("662", 8), parseInt("666", 8)]) {
     const path = settingsFile(`open-write-${mode}.json`, '{"theme":"light"}');
     chmodSync(path, mode);
     expect(readConsoleConfig(path)).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER });
@@ -196,6 +197,12 @@ test("readCliSettings reads cli.json under XDG_CONFIG_HOME", () => {
   const loaded = readCliSettings({ XDG_CONFIG_HOME: xdg }, join(dir, "home"));
   expect(loaded.config.theme).toBe("light");
   expect(loaded.notice).toBeUndefined();
+});
+
+test("the fallback notice fits one start-screen row of 80 columns, with the whole copy command", () => {
+  const row = fitRow(FALLBACK_TEXT, 80);
+  expect(row).toContain("cli.json");
+  expect(row).toContain("install -Dm600 ~/.cerberus/console.json ~/.config/cerberus/cli.json");
 });
 
 test("with no settings file, readCliSettings gives the defaults and no notice", () => {

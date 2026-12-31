@@ -28,8 +28,8 @@ const OLD_NAME = "console.json";
 
 /** The notice when both cli.json and cli.jsonc are present. It names both files. */
 export const BOTH_TEXT = "cli.json and cli.jsonc are both present. Remove one. Using the defaults.";
-/** The notice when the old console.json is used. The copy command is one line. */
-export const FALLBACK_TEXT = "Settings read from ~/.cerberus/console.json. Copy it with: cp ~/.cerberus/console.json ~/.config/cerberus/cli.json";
+/** The notice when the old console.json is used. The command creates the folder and sets mode 0600. Max 76 characters. */
+export const FALLBACK_TEXT = "Run: install -Dm600 ~/.cerberus/console.json ~/.config/cerberus/cli.json";
 /** The notice of the last resort: an unexpected error. */
 export const FAILED_TEXT = "The settings could not be read. Using the defaults.";
 
@@ -47,7 +47,7 @@ export function configDir(env: Env, home: string): string {
 
 /**
  * Read a settings file without following a link. The same rules as readConsoleConfig: the descriptor is checked,
- * then read; a regular file of this user, with no group or other write bit, at most MAX_CONFIG_BYTES.
+ * then read; a regular file of this user, with one link, no group or other write bit, at most MAX_CONFIG_BYTES.
  */
 export function readSettingsFile(path: string): FileRead {
   let fd: number;
@@ -59,7 +59,10 @@ export function readSettingsFile(path: string): FileRead {
   try {
     const info = fstatSync(fd);
     const uid = process.getuid?.();
-    if (!info.isFile() || uid === undefined || info.uid !== uid || info.size > MAX_CONFIG_BYTES) return { status: "refused" };
+    // A second link means the same bytes are also reachable under another name: the file is refused.
+    if (!info.isFile() || uid === undefined || info.uid !== uid || info.nlink > 1 || info.size > MAX_CONFIG_BYTES) {
+      return { status: "refused" };
+    }
     if ((info.mode & 0o022) !== 0) return { status: "refused" };
     // One byte more than the cap, so a file over the cap is seen as over it.
     const buffer = Buffer.alloc(MAX_CONFIG_BYTES + 1);
@@ -105,12 +108,16 @@ function load(env: Env, home: string, readFile: ReadFile): CliConfigLoad {
   const old = readFile(join(home, OLD_FOLDER, OLD_NAME));
   if (old.status === "missing") return { config: defaultConfig() };
   if (old.status !== "ok") return { config: defaultConfig(), notice: refusedText(OLD_NAME) };
-  const loaded = fromText(OLD_NAME, old.text);
-  return loaded.notice === undefined ? { config: loaded.config, notice: FALLBACK_TEXT } : loaded;
+  return fromText(OLD_NAME, old.text, FALLBACK_TEXT);
 }
 
-/** The settings from the text of one file: JSONC, an object, no secret key, then the shared validation. */
-function fromText(name: string, text: string): CliConfigLoad {
+/**
+ * The settings from the text of one file: the size cap, JSONC, an object, no secret key, then the shared validation.
+ * `lead` is the fallback notice of the old file. A gated notice follows it on the same line, after " | ".
+ */
+function fromText(name: string, text: string, lead?: string): CliConfigLoad {
+  // The cap is checked here too, so a reader that skips the file cap cannot pass a large text.
+  if (Buffer.byteLength(text, "utf8") > MAX_CONFIG_BYTES) return { config: defaultConfig(), notice: refusedText(name) };
   let value: unknown;
   try {
     value = parseJsonc(text);
@@ -125,7 +132,9 @@ function fromText(name: string, text: string): CliConfigLoad {
   if (secret !== null) return { config: defaultConfig(), notice: secretText(name, secret) };
   const config = configFromRecord(record);
   const gated = GATED_NAMES.find((word) => Object.prototype.hasOwnProperty.call(record, word));
-  return gated === undefined ? { config } : { config, notice: gatedText(name, gated) };
+  if (gated === undefined) return lead === undefined ? { config } : { config, notice: lead };
+  const own = gatedText(name, gated);
+  return { config, notice: lead === undefined ? own : `${lead} | ${own}` };
 }
 
 /** The first secret key name at any depth, as the fixed name from SECRET_NAMES, or null. */
