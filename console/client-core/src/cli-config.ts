@@ -138,7 +138,7 @@ function fromText(name: string, text: string, lead?: string): CliConfigLoad {
 }
 
 /** The first secret key name at any depth, as the fixed name from SECRET_NAMES, or null. */
-function secretName(value: unknown): string | null {
+export function secretName(value: unknown): string | null {
   if (Array.isArray(value)) {
     for (const item of value) {
       const found = secretName(item);

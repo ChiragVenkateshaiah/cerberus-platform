@@ -18,12 +18,62 @@ export class JsoncError extends Error {
 const NUMBER = /-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/y;
 const HEX4 = /^[0-9a-fA-F]{4}$/;
 
-/** The parsed value of a JSONC text. Throws JsoncError for every text that is not allowed. */
-export function parseJsonc(text: string): unknown {
+/** The kind of a value from its first character. */
+function kindOf(first: string): SpanKind {
+  if (first === "{") return "object";
+  if (first === "[") return "array";
+  return "scalar";
+}
+
+/** The kind of a recorded member value. */
+export type SpanKind = "object" | "array" | "scalar";
+
+/** One member of a recorded object. Offsets are UTF-16 indexes into the text (ADR 0052 D4a). */
+export interface MemberSpan {
+  /** The decoded key. Escapes are already decoded. */
+  readonly key: string;
+  /** The offset of the opening quote of the key. */
+  readonly keyStart: number;
+  /** The offset of the first character of the value. */
+  readonly valueStart: number;
+  /** The offset after the last character of the value. */
+  readonly valueEnd: number;
+  readonly kind: SpanKind;
+}
+
+/** The recorded facts of one object (ADR 0052 D4a). */
+export interface ObjectSpan {
+  readonly members: readonly MemberSpan[];
+  /** The offset after the last member value, or after the opening brace when the object is empty. */
+  readonly lastEnd: number;
+  /** The offset of the comma after the last member value, or -1 when there is none. */
+  readonly comma: number;
+  /** The offset of the closing brace. */
+  readonly close: number;
+  /** The offset of the first character of the line of the closing brace. */
+  readonly lineStart: number;
+  /** True when only spaces and tabs come before the closing brace on its line. */
+  readonly braceAlone: boolean;
+}
+
+/** The recorder of parseJsonc. It notes the root object, and the root "keys" object when that is an object. */
+export interface SpanRecord {
+  root: ObjectSpan | null;
+  keys: ObjectSpan | null;
+}
+
+/** Which object is recorded: the root, the root "keys" object, or none. */
+type SpanRole = "root" | "keys" | null;
+
+/**
+ * The parsed value of a JSONC text. Throws JsoncError for every text that is not allowed. With a record, it also notes
+ * the spans of the root object and of its "keys" object. The value is the same with or without a record.
+ */
+export function parseJsonc(text: string, record?: SpanRecord): unknown {
   if (text.charCodeAt(0) === 0xfeff) throw new JsoncError();
-  const reader = new Reader(text);
+  const reader = new Reader(text, record);
   reader.skipSpace();
-  const value = reader.value(0);
+  const value = reader.value(0, "root");
   reader.skipSpace();
   if (reader.pos !== text.length) throw new JsoncError();
   return value;
@@ -32,9 +82,11 @@ export function parseJsonc(text: string): unknown {
 class Reader {
   pos = 0;
   private readonly text: string;
+  private readonly record: SpanRecord | undefined;
 
-  constructor(text: string) {
+  constructor(text: string, record: SpanRecord | undefined) {
     this.text = text;
+    this.record = record;
   }
 
   /** Skips spaces, tabs, line feeds, carriage returns and comments. An unterminated comment throws. */
@@ -57,10 +109,10 @@ class Reader {
     }
   }
 
-  /** One value. `depth` is the number of containers around it. */
-  value(depth: number): unknown {
+  /** One value. `depth` is the number of containers around it. `role` names the object, for the recorder. */
+  value(depth: number, role: SpanRole): unknown {
     const char = this.text.charAt(this.pos);
-    if (char === "{") return this.object(depth + 1);
+    if (char === "{") return this.object(depth + 1, role);
     if (char === "[") return this.array(depth + 1);
     if (char === '"') return this.string();
     if (char === "-" || (char >= "0" && char <= "9")) return this.number();
@@ -85,40 +137,67 @@ class Reader {
     return number;
   }
 
-  private object(level: number): Record<string, unknown> {
+  private object(level: number, role: SpanRole): Record<string, unknown> {
     if (level > MAX_DEPTH) throw new JsoncError();
     this.pos++;
     const result: Record<string, unknown> = {};
+    const track = role !== null && this.record !== undefined;
+    const members: MemberSpan[] = [];
+    let lastEnd = this.pos;
+    let comma = -1;
     this.skipSpace();
     if (this.text.charAt(this.pos) === "}") {
+      this.noteObject(role, track, members, lastEnd, comma);
       this.pos++;
       return result;
     }
     for (;;) {
       this.skipSpace();
       if (this.text.charAt(this.pos) !== '"') throw new JsoncError();
+      const keyStart = this.pos;
       const key = this.string();
       if (key === "__proto__" || Object.prototype.hasOwnProperty.call(result, key)) throw new JsoncError();
       this.skipSpace();
       if (this.text.charAt(this.pos) !== ":") throw new JsoncError();
       this.pos++;
       this.skipSpace();
-      const value = this.value(level);
+      const valueStart = this.pos;
+      const childRole: SpanRole = role === "root" && key === "keys" ? "keys" : null;
+      const value = this.value(level, childRole);
       Object.defineProperty(result, key, { value, enumerable: true, writable: true, configurable: true });
+      if (track) {
+        members.push({ key, keyStart, valueStart, valueEnd: this.pos, kind: kindOf(this.text.charAt(valueStart)) });
+      }
+      lastEnd = this.pos;
+      comma = -1;
       this.skipSpace();
       const next = this.text.charAt(this.pos);
       if (next === "}") {
+        this.noteObject(role, track, members, lastEnd, comma);
         this.pos++;
         return result;
       }
       if (next !== ",") throw new JsoncError();
+      comma = this.pos;
       this.pos++;
       this.skipSpace();
       if (this.text.charAt(this.pos) === "}") {
+        this.noteObject(role, track, members, lastEnd, comma);
         this.pos++;
         return result;
       }
     }
+  }
+
+  /** Notes an object for the recorder. `this.pos` is at its closing brace. */
+  private noteObject(role: SpanRole, track: boolean, members: MemberSpan[], lastEnd: number, comma: number): void {
+    if (!track || this.record === undefined || role === null) return;
+    const close = this.pos;
+    const lineStart = this.text.lastIndexOf("\n", close - 1) + 1;
+    const braceAlone = /^[ \t]*$/.test(this.text.slice(lineStart, close));
+    const span: ObjectSpan = { members, lastEnd, comma, close, lineStart, braceAlone };
+    if (role === "root") this.record.root = span;
+    else this.record.keys = span;
   }
 
   private array(level: number): unknown[] {
@@ -132,7 +211,7 @@ class Reader {
     }
     for (;;) {
       this.skipSpace();
-      result.push(this.value(level));
+      result.push(this.value(level, null));
       this.skipSpace();
       const next = this.text.charAt(this.pos);
       if (next === "]") {
