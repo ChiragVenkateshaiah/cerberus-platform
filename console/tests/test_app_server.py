@@ -1536,6 +1536,10 @@ def test_the_folder_argument_limit_is_4096_bytes(monkeypatch):
 
 # ---- two clients on one server (21.23e stress; the fake model; real HTTP) --------------------
 
+import sys  # noqa: E402
+
+# CI sets no PYTHONPATH, so the agents folder goes on the path (as test_investigator.py does).
+sys.path.insert(0, str(REPO / "agents"))
 from cerberus_agents import registry as reg_mod  # noqa: E402
 
 from cerberus_investigator import app as inv_app  # noqa: E402
