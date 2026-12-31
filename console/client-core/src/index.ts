@@ -12,6 +12,8 @@ export type { CommandSpec } from "./commands";
 export { DEFAULT_THEME, defaultConfig, isThemeName, MAX_CONFIG_BYTES, parseConsoleConfig, THEMES } from "./console-config";
 export type { ConsoleConfig, ThemeName } from "./console-config";
 export { configFromRecord } from "./console-config";
+export { DEFAULT_SIDEBAR, DEFAULT_TOOL_BLOCKS, SETTINGS_CATALOGUE, SIDEBAR_VALUES, TOOL_BLOCK_VALUES } from "./settings-catalogue";
+export type { SettingRow, SettingSection, SidebarValue, ToolBlocksStart } from "./settings-catalogue";
 export { BOTH_TEXT, configDir, FAILED_TEXT, FALLBACK_TEXT, loadCliConfig, readSettingsFile } from "./cli-config";
 export type { CliConfigLoad, FileRead, ReadFile } from "./cli-config";
 export { JsoncError, MAX_DEPTH, parseJsonc } from "./jsonc";
@@ -50,7 +52,7 @@ export { callMeterText, compactionText, costMeterText, countOf, METER_CELLS, tok
 export { initialState, MAX_ERRORS, MAX_TIMELINE, reduce } from "./reducer";
 export type { Action, ConsoleState, ErrorEntry, Status, TimelineEntry, ToolEntry } from "./reducer";
 export { toolHeader, toolPairs, TOOL_NAME_CHARS } from "./tools";
-export { BLOCK_MAX_LINES, BLOCK_UI_START, blockBody, blockFoldMark, blockGlyph, blockHead, blockRows, blockText, blockTime, COPY_BY_HAND_TEXT, DEFAULT_BLOCK_COLUMNS, focusedRow, focusIndex, isBlockOpen, moveFocus, NO_BLOCK_TEXT, NO_RESULT_TEXT, pruneBlockUi, TABLE_CELL_CHARS, toggleAll, toggleFocused } from "./blocks";
+export { BLOCK_MAX_LINES, BLOCK_UI_START, blockBody, blockFoldMark, blockGlyph, blockHead, blockRows, blockText, blockTime, COPY_BY_HAND_TEXT, DEFAULT_BLOCK_COLUMNS, focusedRow, focusIndex, isBlockOpen, moveFocus, NO_BLOCK_TEXT, NO_RESULT_TEXT, pruneBlockUi, startBlockUi, TABLE_CELL_CHARS, toggleAll, toggleFocused } from "./blocks";
 export type { BlockLine, BlockRow, BlockStatus, BlockUi } from "./blocks";
 export type { ToolHeader, ToolPairs } from "./tools";
 export { createConsoleStore } from "./store";

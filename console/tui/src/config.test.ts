@@ -181,22 +181,22 @@ test("the settings path is under the home folder", () => {
 });
 
 test("a missing settings file gives the dark default", () => {
-  expect(readConsoleConfig(join(dir, "none.json"))).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER });
+  expect(readConsoleConfig(join(dir, "none.json"))).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER, startSidebar: true, startToolBlocks: "auto" });
 });
 
 test("a valid theme in the settings file is read", () => {
-  expect(readConsoleConfig(settingsFile("ok.json", '{"theme":"light"}'))).toEqual({ theme: "light", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER });
+  expect(readConsoleConfig(settingsFile("ok.json", '{"theme":"light"}'))).toEqual({ theme: "light", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER, startSidebar: true, startToolBlocks: "auto" });
 });
 
 test("a huge settings file gives the defaults", () => {
   const path = settingsFile("huge.json", `{"theme":"light","pad":"${"x".repeat(MAX_CONFIG_BYTES * 4)}"}`);
-  expect(readConsoleConfig(path)).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER });
+  expect(readConsoleConfig(path)).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER, startSidebar: true, startToolBlocks: "auto" });
 });
 
 test("bad JSON, wrong types, unknown themes and CSS give the defaults", () => {
   const texts = ["{", "[]", '{"theme":7}', '{"theme":"blue"}', '{"theme":"body{color:red}"}', "null"];
   for (const [index, text] of texts.entries()) {
-    expect(readConsoleConfig(settingsFile(`bad-${index}.json`, text))).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER });
+    expect(readConsoleConfig(settingsFile(`bad-${index}.json`, text))).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER, startSidebar: true, startToolBlocks: "auto" });
   }
 });
 
@@ -204,19 +204,19 @@ test("a settings file that is a link gives the defaults, even when its target is
   const target = settingsFile("target.json", '{"theme":"light"}');
   const link = join(dir, "link.json");
   symlinkSync(target, link);
-  expect(readConsoleConfig(link)).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER });
+  expect(readConsoleConfig(link)).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER, startSidebar: true, startToolBlocks: "auto" });
 });
 
 test("a settings directory gives the defaults", () => {
   mkdirSync(join(dir, "folder.json"));
-  expect(readConsoleConfig(join(dir, "folder.json"))).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER });
+  expect(readConsoleConfig(join(dir, "folder.json"))).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER, startSidebar: true, startToolBlocks: "auto" });
 });
 
 test("a settings file with a group or other write bit gives the defaults", () => {
   for (const mode of [parseInt("620", 8), parseInt("602", 8), parseInt("662", 8), parseInt("666", 8)]) {
     const path = settingsFile(`open-write-${mode}.json`, '{"theme":"light"}');
     chmodSync(path, mode);
-    expect(readConsoleConfig(path)).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER });
+    expect(readConsoleConfig(path)).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER, startSidebar: true, startToolBlocks: "auto" });
   }
 });
 
@@ -224,7 +224,7 @@ test("a settings file with no group or other write bit is read", () => {
   for (const mode of [0o600, 0o644]) {
     const path = settingsFile(`owner-only-${mode}.json`, '{"theme":"light"}');
     chmodSync(path, mode);
-    expect(readConsoleConfig(path)).toEqual({ theme: "light", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER });
+    expect(readConsoleConfig(path)).toEqual({ theme: "light", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER, startSidebar: true, startToolBlocks: "auto" });
   }
 });
 
@@ -248,6 +248,38 @@ test("the fallback notice fits one start-screen row of 80 columns, with the whol
 
 test("with no settings file, readCliSettings gives the defaults and no notice", () => {
   const loaded = readCliSettings({}, join(dir, "empty-home"));
-  expect(loaded.config).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER });
+  expect(loaded.config).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER, startSidebar: true, startToolBlocks: "auto" });
   expect(loaded.notice).toBeUndefined();
+});
+
+// The layout keys (ADR 0052 D1) on disk: cli.json is read through the real open, and the 4096 and 4097 byte limits hold.
+test("readCliSettings reads the layout keys from cli.json, and the old console.json only with no cli file", () => {
+  const xdg = join(dir, "layout-xdg");
+  mkdirSync(join(xdg, "cerberus"), { recursive: true });
+  const path = join(xdg, "cerberus", "cli.json");
+  writeFileSync(path, '{"startSidebar":"hidden","startToolBlocks":"folded"}');
+  chmodSync(path, 0o600);
+  const loaded = readCliSettings({ XDG_CONFIG_HOME: xdg }, join(dir, "layout-home"));
+  expect(loaded.config.startSidebar).toBe(false);
+  expect(loaded.config.startToolBlocks).toBe("folded");
+  expect(loaded.notice).toBeUndefined();
+});
+
+test("a settings file of 4096 bytes with a layout key is read, and one of 4097 bytes gives the defaults", () => {
+  // The cap is fixed at 4096 bytes (ADR 0052 D1). The literal guards a change of the constant.
+  expect(MAX_CONFIG_BYTES).toBe(4096);
+  const head = '{"startToolBlocks":"open","pad":"';
+  const tail = '"}';
+  const exact = head + "x".repeat(MAX_CONFIG_BYTES - head.length - tail.length) + tail;
+  const over = head + "x".repeat(MAX_CONFIG_BYTES - head.length - tail.length + 1) + tail;
+  const home = join(dir, "cap-home");
+  mkdirSync(join(home, ".cerberus"), { recursive: true });
+  const path = join(home, ".cerberus", "console.json");
+  writeFileSync(path, exact);
+  chmodSync(path, 0o600);
+  expect(readConsoleConfig(path).startToolBlocks).toBe("open");
+  writeFileSync(path, over);
+  chmodSync(path, 0o600);
+  expect(readConsoleConfig(path).startToolBlocks).toBe("auto");
+  expect(readConsoleConfig(path)).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER, startSidebar: true, startToolBlocks: "auto" });
 });
