@@ -1271,3 +1271,463 @@ def test_with_no_config_file_the_start_goes_on_past_the_config_check(
     assert server.main(["--investigator"], environ=dict(config_tree.env)) == 1
     assert seen  # the config check passed and the bind was reached
     assert "config error" not in capsys.readouterr().err
+
+
+# ---- serve (21.23e): the start folder and the refusals --------------------------------------
+
+SERVE_FOLDER_ERROR = "cerberus: config error: the start folder is missing or is not a folder\n"
+
+
+class _NoSocket:
+    def close(self):
+        pass
+
+
+@pytest.fixture()
+def serve_run(config_tree, monkeypatch, web_build):
+    """serve without a socket: the bind, the config load and both uvicorn runs are recorded."""
+    from cerberus_investigator import server_config as investigator_config
+
+    monkeypatch.setenv("HOME", str(config_tree.home))
+    rec = SimpleNamespace(binds=[], runs=[], loaded=[], configs=[], env=dict(config_tree.env))
+
+    def bind(host, port):
+        rec.binds.append((host, port))
+        return _NoSocket()
+
+    def run_investigator(self, sockets=None):
+        rec.runs.append(self.config.app)
+
+    def run_plain(app, **kwargs):
+        rec.runs.append(app)
+
+    real_load = investigator_config.load_server_config
+
+    def load(start_dir, *args, **kwargs):
+        rec.loaded.append(start_dir)
+        config = real_load(start_dir, *args, **kwargs)
+        rec.configs.append(config)
+        return config
+
+    monkeypatch.setattr(server, "_bind", bind)
+    monkeypatch.setattr(uvicorn.Server, "run", run_investigator)
+    monkeypatch.setattr(uvicorn, "run", run_plain)
+    monkeypatch.setattr(investigator_config, "load_server_config", load)
+    monkeypatch.chdir(config_tree.home)  # no config file here: the default start folder
+    return rec
+
+
+def test_serve_starts_like_investigator(serve_run, config_tree, monkeypatch):
+    assert server.main(["serve", "--port", "9123"], environ=serve_run.env) == 0
+    served = (list(serve_run.binds), list(serve_run.loaded), len(serve_run.runs))
+    assert served[0] == [("127.0.0.1", 9123)] and served[1] == [os.getcwd()]
+    assert serve_run.configs[0].values["scope"] == "cerberus"  # the default scope
+    (app,) = serve_run.runs
+    # the routes are mounted: the token file of the start answers the models route
+    from cerberus_investigator import schema as inv_schema
+    from cerberus_investigator import store as inv_store
+
+    token = (config_tree.home / ".cerberus" / inv_store.TOKEN_FILE).read_text().strip()
+    models = TestClient(app, base_url="http://127.0.0.1:9123").get(  # the port of this start
+        "/api/inv/models", headers={inv_schema.TOKEN_HEADER: token}
+    )
+    assert models.status_code == 200
+    # the old flag, in a new home (one start holds the state lock of its home)
+    other = config_tree.tmp / "home-two"
+    other.mkdir()
+    monkeypatch.setenv("HOME", str(other))
+    serve_run.binds.clear()
+    serve_run.loaded.clear()
+    serve_run.runs.clear()
+    assert server.main(["--investigator", "--port", "9123"], environ={"HOME": str(other)}) == 0
+    assert (list(serve_run.binds), list(serve_run.loaded), len(serve_run.runs)) == served
+
+
+def test_serve_accepts_the_host_flag_for_loopback_only(serve_run):
+    assert (
+        server.main(["serve", "--host", "127.0.0.1", "--port", "9124"], environ=serve_run.env) == 0
+    )
+    assert serve_run.binds == [("127.0.0.1", 9124)]
+
+
+def test_serve_directory_is_the_folder_the_loader_sees(serve_run, config_tree, capsys):
+    _config_file(config_tree.start, '{"scope":"generic"}')
+    assert server.main(["serve", str(config_tree.start)], environ=serve_run.env) == 2
+    lines = capsys.readouterr().err.strip().splitlines()
+    assert len(lines) == 1
+    assert lines[0].startswith("cerberus: config error: ") and lines[0].endswith("(scope)")
+    assert "generic" not in lines[0]  # the value is never printed
+    assert serve_run.binds == []  # the refusal binds nothing
+    assert serve_run.loaded == [os.path.realpath(config_tree.start)]
+
+
+def test_serve_directory_is_not_the_cwd(serve_run, config_tree, monkeypatch):
+    _config_file(config_tree.start, '{"scope":"generic"}')  # a bad file in the cwd: not read
+    clean = config_tree.repo / "clean"
+    clean.mkdir()
+    monkeypatch.chdir(config_tree.start)
+    assert server.main(["serve", str(clean)], environ=serve_run.env) == 0
+    assert serve_run.loaded == [os.path.realpath(clean)]
+
+
+def test_serve_directory_search_stops_at_the_git_root(serve_run, config_tree):
+    _config_file(config_tree.tmp, '{"scope":"generic"}')  # above the git root: never read
+    assert server.main(["serve", str(config_tree.start)], environ=serve_run.env) == 0
+    _config_file(config_tree.repo, '{"scope":"generic"}')  # at the git root: read
+    assert server.main(["serve", str(config_tree.start)], environ=serve_run.env) == 2
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [["somewhere", "--investigator"], ["somewhere", "elsewhere"], ["--investigator", "somewhere"]],
+)
+def test_a_directory_or_a_word_needs_serve(serve_run, capsys, argv):
+    with pytest.raises(SystemExit) as info:  # an argparse exit, like any stray argument
+        server.main(argv, environ=serve_run.env)
+    assert info.value.code == 2
+    assert serve_run.binds == [] and serve_run.runs == [] and serve_run.loaded == []
+    err = capsys.readouterr().err
+    assert "error: " in err and "somewhere" not in err and "elsewhere" not in err
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["serve", "--live"],
+        ["serve", "--container"],
+        ["serve", "--bedrock"],
+        ["serve", "--host", ALL_INTERFACES],
+    ],
+)
+def test_serve_refuses_live_container_and_other_hosts(serve_run, capsys, argv):
+    assert server.main(argv, environ=serve_run.env) == 2
+    assert serve_run.binds == [] and serve_run.runs == []
+    assert capsys.readouterr().err.startswith("Refused: ")
+
+
+def test_serve_accepts_the_generic_scope_as_investigator_does(serve_run):
+    assert (
+        server.main(["serve", "--scope", "generic", "--port", "9125"], environ=serve_run.env) == 0
+    )
+    assert serve_run.binds == [("127.0.0.1", 9125)]
+    assert len(serve_run.runs) == 1
+
+
+@pytest.mark.parametrize(
+    ("argv", "want"),
+    [
+        (["serve", "--scope", "generic"], "generic"),
+        (["serve"], "cerberus"),
+        (["serve", "--scope", "cerberus"], "cerberus"),
+        (["--investigator", "--scope", "generic"], "generic"),  # the old entry: the same result
+    ],
+)
+def test_serve_gives_the_investigator_the_scope_it_was_started_with(
+    serve_run, monkeypatch, argv, want
+):
+    # the start succeeding is not enough: the built investigator must hold the scope of the flag
+    built = []
+    real_build = inv_app.build
+
+    def recording_build(**kwargs):
+        investigator = real_build(**kwargs)
+        built.append(investigator)
+        return investigator
+
+    monkeypatch.setattr(inv_app, "build", recording_build)
+    assert server.main([*argv, "--port", "9130"], environ=serve_run.env) == 0
+    assert len(built) == 1 and built[0].scope == want
+
+
+def test_serve_refuses_an_extra_argument_through_argparse(serve_run):
+    # argparse exits 2 on an unrecognized extra argument and echoes it on stderr (not overridden)
+    with pytest.raises(SystemExit) as refused:
+        server.main(["serve", "a", "b"], environ=serve_run.env)
+    assert refused.value.code == 2
+    assert serve_run.binds == [] and serve_run.loaded == [] and serve_run.runs == []
+
+
+def test_serve_after_the_double_dash_takes_a_dash_name_as_the_folder(serve_run, capsys):
+    assert server.main(["serve", "--", "-x"], environ=serve_run.env) == 2
+    assert capsys.readouterr().err == SERVE_FOLDER_ERROR  # "-x" is missing here: one fixed line
+    assert serve_run.binds == [] and serve_run.loaded == []
+
+
+def test_serve_takes_a_folder_named_serve(serve_run, config_tree, monkeypatch):
+    folder = config_tree.tmp / "serve"
+    folder.mkdir()
+    monkeypatch.chdir(config_tree.tmp)
+    assert server.main(["serve", "serve"], environ=serve_run.env) == 0
+    assert serve_run.loaded == [os.path.realpath(folder)]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "canary-nul\x00dir",
+        "canary-lone\ud800",
+        "canary-cr\rdir",
+        "canary-newline\ndir",
+        "canary-esc\x1b[2J",
+        "canary-del\x7fdir",
+        "canary-bidi\u202edir",
+        "canary-c1\u0085dir",
+        "/" + "a" * 100_000,
+        "",
+    ],
+)
+def test_hostile_serve_folders_are_refused_with_one_line(serve_run, capsys, text):
+    assert server.main(["serve", text], environ=serve_run.env) == 2
+    assert capsys.readouterr().err == SERVE_FOLDER_ERROR  # one fixed line, no echo
+    assert serve_run.binds == [] and serve_run.loaded == [] and serve_run.runs == []
+
+
+@pytest.mark.parametrize("name", ["canary-esc\x1b[2J-dir", "canary-nl\n-dir", "canary-del\x7f"])
+def test_a_real_folder_with_a_control_byte_in_its_name_is_refused(
+    serve_run, config_tree, capsys, name
+):
+    folder = config_tree.tmp / name  # the folder exists: only the character check refuses it
+    folder.mkdir()
+    assert server.main(["serve", str(folder)], environ=serve_run.env) == 2
+    assert capsys.readouterr().err == SERVE_FOLDER_ERROR
+    assert serve_run.loaded == []
+
+
+def test_a_symlink_to_a_folder_is_followed(serve_run, config_tree):
+    link = config_tree.tmp / "canary-link-dir"
+    link.symlink_to(config_tree.start)
+    assert server.main(["serve", str(link)], environ=serve_run.env) == 0
+    assert serve_run.loaded == [os.path.realpath(config_tree.start)]
+
+
+def test_a_symlink_to_a_file_is_refused(serve_run, config_tree, capsys):
+    target = config_tree.tmp / "canary-file.txt"
+    target.write_text("not a folder", encoding="utf-8")
+    link = config_tree.tmp / "canary-link-file"
+    link.symlink_to(target)
+    assert server.main(["serve", str(link)], environ=serve_run.env) == 2
+    assert capsys.readouterr().err == SERVE_FOLDER_ERROR
+
+
+def test_dot_dot_and_a_trailing_slash_name_the_same_folder(serve_run, config_tree):
+    arg = str(config_tree.start / ".." / "b") + os.sep
+    assert server.main(["serve", arg], environ=serve_run.env) == 0
+    assert serve_run.loaded == [os.path.realpath(config_tree.start)]
+
+
+def test_a_missing_folder_is_refused_with_one_line(serve_run, config_tree, capsys):
+    missing = config_tree.tmp / "canary-missing"
+    assert server.main(["serve", str(missing)], environ=serve_run.env) == 2
+    assert capsys.readouterr().err == SERVE_FOLDER_ERROR
+    assert serve_run.binds == []
+
+
+def test_a_file_instead_of_a_folder_is_refused_with_one_line(serve_run, config_tree, capsys):
+    plain = config_tree.tmp / "canary-plain-file"
+    plain.write_text("x", encoding="utf-8")
+    assert server.main(["serve", str(plain)], environ=serve_run.env) == 2
+    assert capsys.readouterr().err == SERVE_FOLDER_ERROR
+
+
+def test_an_unreadable_folder_stops_the_start_with_one_line(serve_run, config_tree, capsys):
+    if os.geteuid() == 0:
+        pytest.skip("root reads every folder: the unreadable case is not tested as root")
+    locked = config_tree.tmp / "canary-locked"
+    locked.mkdir()
+    os.chmod(locked, 0)
+    try:
+        code = server.main(["serve", str(locked)], environ=serve_run.env)
+    finally:
+        os.chmod(locked, 0o700)
+    assert code == 2 and serve_run.binds == []
+    lines = capsys.readouterr().err.strip().splitlines()
+    assert len(lines) == 1 and lines[0].startswith("cerberus: config error: ")
+
+
+@pytest.mark.parametrize("port", ["1", "65535"])
+def test_the_port_limits_pass(serve_run, port):
+    assert server.main(["serve", "--port", port], environ=serve_run.env) == 0
+    assert serve_run.binds == [("127.0.0.1", int(port))]
+
+
+def test_the_folder_argument_limit_is_4096_bytes(monkeypatch):
+    # a real folder of this length cannot be opened on Linux, so the path checks are stubbed here
+    monkeypatch.setattr(os.path, "realpath", lambda p: p)
+    monkeypatch.setattr(os.path, "isdir", lambda p: True)
+    at_limit = "/" + "a" * 4095
+    assert len(at_limit.encode()) == 4096
+    assert server._serve_folder(at_limit) == at_limit
+    assert server._serve_folder("/" + "a" * 4096) is None  # 4097 bytes
+    assert server._serve_folder("/" + "é" * 2047) == "/" + "é" * 2047  # 4095 bytes
+    assert server._serve_folder("/" + "é" * 2048) is None  # 4097 bytes: bytes, not characters
+
+
+# ---- two clients on one server (21.23e stress; the fake model; real HTTP) --------------------
+
+import sys  # noqa: E402
+
+# CI sets no PYTHONPATH, so the agents folder goes on the path (as test_investigator.py does).
+sys.path.insert(0, str(REPO / "agents"))
+from cerberus_agents import registry as reg_mod  # noqa: E402
+
+from cerberus_investigator import app as inv_app  # noqa: E402
+from cerberus_investigator import schema as inv_schema  # noqa: E402
+from cerberus_investigator import store as inv_store  # noqa: E402
+from cerberus_investigator.adapter import FakeAdapter, ModelTurn, ToolCall  # noqa: E402
+
+STRESS_TOKEN = os.urandom(32).hex()  # a random test token, held in memory only
+HOLD_SCRIPT = (ModelTurn(tool_calls=(ToolCall("hold", {}),)), ModelTurn(text="done"))
+
+
+class _Hold:
+    """A tool that waits while `release` is clear. The fake model calls it once in each turn."""
+
+    def __init__(self):
+        self.release = threading.Event()
+        self.release.set()
+
+    def factory(self):
+        def handler(arguments):
+            assert self.release.wait(10)
+            return {"ok": True}, "held"
+
+        registry = reg_mod.Registry()
+        registry.register(
+            reg_mod.Tool(name="hold", description="d", properties={}, handler=handler)
+        )
+        return registry
+
+
+def _in_threads(fns):
+    out = [None] * len(fns)
+
+    def run(i, fn):
+        try:
+            out[i] = fn()
+        except Exception as exc:  # reported below, never swallowed
+            out[i] = repr(exc)
+
+    threads = [threading.Thread(target=run, args=(i, f), daemon=True) for i, f in enumerate(fns)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(20)
+    assert not any(thread.is_alive() for thread in threads), "a request hung"
+    assert not any(isinstance(r, str) for r in out), out
+    return out
+
+
+def _stream_status(port, sid, barrier, out):
+    """One event stream. It holds its socket until both streams have an answer."""
+    sock = socket.create_connection(("127.0.0.1", port), timeout=10)
+    try:
+        sock.sendall(
+            b"GET /api/inv/sessions/%s/events HTTP/1.1\r\nHost: 127.0.0.1:%d\r\n"
+            b"%s: %s\r\n\r\n"
+            % (sid.encode(), port, inv_schema.TOKEN_HEADER.encode(), STRESS_TOKEN.encode())
+        )
+        raw = sock.recv(100)
+        out.append(int(raw[9:12]) if raw.startswith(b"HTTP/1.1 ") else repr(raw[:20]))
+        barrier.wait(10)
+    finally:
+        sock.close()
+
+
+def test_two_clients_and_two_sessions_never_get_404_or_500(tmp_path, store):
+    hold = _Hold()
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    sock.close()
+    investigator = inv_app.Investigator(
+        STRESS_TOKEN,
+        inv_store.Store(tmp_path / "state"),
+        FakeAdapter(script=HOLD_SCRIPT),
+        registry_factory=hold.factory,
+    )
+    app = server.create_app(port, data=store, dist=tmp_path / "no-dist", investigator=investigator)
+    config = uvicorn.Config(
+        app,
+        host="127.0.0.1",
+        port=port,
+        log_level="critical",
+        lifespan="off",
+        access_log=False,
+        server_header=False,
+        proxy_headers=False,
+        ws="none",
+    )
+    running = uvicorn.Server(config)
+    thread = threading.Thread(target=running.run, daemon=True)
+    thread.start()
+    seen = []  # every status of every call
+
+    def call(method, path, body=None):
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        try:
+            headers = {inv_schema.TOKEN_HEADER: STRESS_TOKEN, "content-type": "application/json"}
+            conn.request(method, path, body=body, headers=headers)
+            resp = conn.getresponse()
+            raw = resp.read()
+            seen.append(resp.status)
+            return resp.status, raw
+        finally:
+            conn.close()
+
+    def new_session():
+        status, raw = call("POST", "/api/inv/sessions", b"{}")
+        assert status == 201, raw
+        return json.loads(raw)["session_id"]
+
+    def turn(sid):
+        body = json.dumps({"message": "why was the last run slow?"}).encode()
+        return call("POST", f"/api/inv/sessions/{sid}/turns", body)
+
+    def wait_idle(sid):
+        end = time.monotonic() + 10
+        while True:
+            status, raw = call("GET", f"/api/inv/sessions/{sid}/history?limit=1")
+            assert status == 200
+            if json.loads(raw)["busy"] is False:
+                return
+            assert time.monotonic() < end, "the session stayed busy"
+            time.sleep(0.01)
+
+    try:
+        deadline = time.monotonic() + 10
+        while not running.started:
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+        for _ in range(20):
+            # two clients open the event stream of one session: one 200, one 409 busy
+            sid = new_session()
+            barrier = threading.Barrier(2, timeout=10)
+            out = []
+            _in_threads(
+                [
+                    lambda sid=sid, barrier=barrier, out=out: _stream_status(
+                        port, sid, barrier, out
+                    )
+                    for _ in range(2)
+                ]
+            )
+            assert sorted(map(str, out)) == ["200", "409"], out
+            # two turns at once on one session: one 202, one 409 busy (a gate holds the first)
+            hold.release.clear()
+            sid = new_session()
+            results = _in_threads([lambda sid=sid: turn(sid), lambda sid=sid: turn(sid)])
+            assert sorted(r[0] for r in results) == [202, 409]
+            busy = [r for r in results if r[0] == 409][0][1]
+            assert json.loads(busy)["error"] == "busy"
+            hold.release.set()
+            wait_idle(sid)
+            # two different sessions at once: both turns are accepted and both complete
+            first, second = new_session(), new_session()
+            results = _in_threads([lambda s=first: turn(s), lambda s=second: turn(s)])
+            assert [r[0] for r in results] == [202, 202]
+            wait_idle(first)
+            wait_idle(second)
+    finally:
+        running.should_exit = True
+        thread.join(10)
+    assert not {s for s in seen} - {200, 201, 202, 409}, sorted(set(seen))

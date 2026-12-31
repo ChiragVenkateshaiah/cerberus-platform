@@ -107,7 +107,7 @@ Source of the list: the OpenCode CLI page, page 1 (ideas only). Every row is on 
 |---|---|---|---|
 | TUI (no argument) | Opens the terminal client | Built (`make tui`) | OpenCode page 1 |
 | `<directory>` | Opens the terminal client on a project folder | Planned; S4 adds it | OpenCode page 1 |
-| `serve` | Starts the server in the foreground | Planned, slice S4 | Ours (not on the OpenCode page; the page has `--server` for the same job) |
+| `serve` | Starts the server in the foreground | Built (S4 PR A) | Ours (not on the OpenCode page; the page has `--server` for the same job) |
 | `--server <URL>` (attach) | Connects a client to a running server; loopback only | Planned, slice S4 | OpenCode page 1 |
 | `run` | Runs one request on the fake model and on Ollama | Built on the fake model (21.20q); Ollama support planned, slice S6 | OpenCode page 1 |
 | `service start` | Starts the shared service | Planned, slice S4b | OpenCode page 1 |
