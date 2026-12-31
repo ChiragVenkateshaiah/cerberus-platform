@@ -19,8 +19,11 @@ export interface ComposerHandle {
 export interface ComposerProps {
   session: ConsoleSession;
   locked?: boolean;
-  /** Called with the cleaned, capped text of a draft that starts with "/". The draft clears unless this returns false. */
-  onCommand?: (text: string) => boolean;
+  /**
+   * Called with a draft that starts with "/": the cleaned, capped text, and the same line not cleaned (capped).
+   * The draft clears unless this returns false.
+   */
+  onCommand?: (text: string, raw: string) => boolean;
   /** Called once, when the composer is made, with its handle. */
   expose?: (handle: ComposerHandle) => void;
   /** The sessions the `@` completion list offers (card 21.20f). Without it the list never opens. */
@@ -52,7 +55,8 @@ export function Composer(props: ComposerProps) {
     // Input that starts with "/" is a command. It is never sent as a message (card 21.20b, as in the terminal client).
     if (slashName(text) !== null) {
       // An unknown command returns false: its text stays in the draft, so it is not lost.
-      if (props.onCommand?.(text) !== false) area.value = "";
+      // The second value is the same line, not cleaned. Only /compare reads it (see app.tsx onCommand).
+      if (props.onCommand?.(text, clampBytes(sent, MAX_MESSAGE_BYTES)) !== false) area.value = "";
       return;
     }
     setBusy(true);

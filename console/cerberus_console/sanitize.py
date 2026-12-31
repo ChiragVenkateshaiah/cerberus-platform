@@ -14,6 +14,8 @@ from cerberus_console import config
 # hidden: an account ID of any length (ADR 0026 gap 7), or a bucket name that is an account ID.
 _ARN = re.compile(r"arn:aws[a-z-]*:\S*")
 _LONG_DIGITS = re.compile(r"\d{12,}")
+# A bare run of exactly 12 digits, with no digit on either side (ADR 0024 Amendment 1).
+_BARE_ACCOUNT = re.compile(r"(?<!\d)\d{12}(?!\d)")
 TRUNCATED = "(truncated)"
 
 
@@ -27,7 +29,9 @@ def _chars(s: str) -> str:
         else:
             out.append("?")
     # Backstop: ARNs are not rendered, but if one slips in, hide the account.
-    return _ARN.sub(lambda m: _LONG_DIGITS.sub("<ACCOUNT_ID>", m.group(0)), "".join(out))
+    # The bare rule runs second, on the rest (ADR 0024 Amendment 1).
+    s = _ARN.sub(lambda m: _LONG_DIGITS.sub("<ACCOUNT_ID>", m.group(0)), "".join(out))
+    return _BARE_ACCOUNT.sub("<ACCOUNT_ID>", s)
 
 
 def clean_str(s: str, cap: int = config.FIELD_CHARS) -> str:

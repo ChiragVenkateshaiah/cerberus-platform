@@ -6,6 +6,8 @@
 // An ARN is `arn:aws...` up to the next space. Inside one, any run of 12 or more digits is hidden.
 const ARN = /arn:aws[a-z-]*:\S*/g;
 const LONG_DIGITS = /\d{12,}/g;
+// A bare run of exactly 12 digits, with no digit on either side (ADR 0024 Amendment 1).
+const BARE_ACCOUNT = /(?<!\d)\d{12}(?!\d)/g;
 
 /** Clean one string. `for...of` walks code points, so an emoji is one "?", not two. */
 export function clean(s: string): string {
@@ -16,7 +18,9 @@ export function clean(s: string): string {
     else out += "?";
   }
   // Backstop: ARNs are not rendered, but if one slips in, hide the account.
-  return out.replace(ARN, (arn) => arn.replace(LONG_DIGITS, "<ACCOUNT_ID>"));
+  // The bare rule runs second, on the rest (ADR 0024 Amendment 1).
+  const noArn = out.replace(ARN, (arn) => arn.replace(LONG_DIGITS, "<ACCOUNT_ID>"));
+  return noArn.replace(BARE_ACCOUNT, "<ACCOUNT_ID>");
 }
 
 /**

@@ -5,7 +5,7 @@
 import type { RunView } from "./api-schema.gen";
 import { RUN_NAME_CHARS } from "./run";
 import { clean } from "./sanitize";
-import { slashArgument, slashName } from "./commands";
+import { rawSlashArgument, slashName } from "./commands";
 
 /** The text for a value that is not a listed enum value, or not a whole number. */
 export const UNKNOWN_TEXT = "?";
@@ -162,12 +162,13 @@ export function replyMismatch(requestedId: string, reply: unknown): string | nul
 /**
  * Parse a "/compare <id> [id]" line. One id compares the open session (left) with that id. Two ids compare
  * the first with the second. Bad ids, the same id twice and a missing open session give a fixed notice.
+ * Callers pass the uncleaned line. Each id is checked by its exact shape, and no notice shows the line.
  * Nothing is fetched here.
  */
 export function parseCompareArgs(text: string, openSessionId: string | null | undefined): CompareArgs {
   const notice = (message: string): CompareArgs => ({ kind: "notice", text: message });
   if (slashName(text) !== "compare") return notice(USAGE_TEXT);
-  const ids = slashArgument(text)
+  const ids = rawSlashArgument(text)
     .split(/\s+/)
     .filter((part) => part !== "");
   if (ids.length === 0 || ids.length > 2) return notice(USAGE_TEXT);

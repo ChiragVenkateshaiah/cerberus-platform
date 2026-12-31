@@ -206,6 +206,41 @@ test("bad, short and same ids show the fixed notice and fetch nothing", async ()
   }
 });
 
+// A valid id with a 12-digit run between letters (32 hex characters). The typed line must reach the id check whole.
+const RUN_ID = "abcdef123456789012abcdefabcdefab";
+
+test("/compare with a typed id that holds a 12-digit run between letters compares the two runs", async () => {
+  const { setup, fetched } = await render({ [RUN_ID]: view(RUN_ID, LEFT_STEPS), [RIGHT]: view(RIGHT, RIGHT_STEPS) }, null);
+  try {
+    await typeCommand(setup, `/compare ${RUN_ID} ${RIGHT}`);
+    expect(fetched).toEqual([RUN_ID, RIGHT]);
+    expect(await frameOf(setup)).toContain("Differences found.");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a /compare argument with ANSI, bidi or a 12-digit run is refused and never shown raw", async () => {
+  const lines = [`/compare \u001B[31m${LEFT}\u001B[0m`, `/compare ${LEFT} \u202E${RIGHT}`, `/compare 123456789012 ${RIGHT}`];
+  for (const line of lines) {
+    const { setup, fetched } = await render({ [LEFT]: view(LEFT, LEFT_STEPS), [RIGHT]: view(RIGHT, RIGHT_STEPS) }, LEFT);
+    try {
+      await setup.mockInput.pasteBracketedText(line);
+      setup.mockInput.pressEnter();
+      await setup.renderOnce();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const frame = await frameOf(setup);
+      expect(frame).toContain(BAD_ID_TEXT);
+      expect(frame).not.toContain("\u202E");
+      expect(frame).not.toContain("123456789012");
+      expect(frame).not.toContain("[31m");
+      expect(fetched).toEqual([]);
+    } finally {
+      await setup.dispose();
+    }
+  }
+});
+
 test("one id with no session open shows the notice and fetches nothing", async () => {
   const { setup, fetched } = await render({ [RIGHT]: view(RIGHT, RIGHT_STEPS) }, null);
   try {

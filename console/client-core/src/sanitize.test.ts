@@ -25,6 +25,14 @@ test("clean keeps printable ASCII and newline unchanged", () => {
   expect(clean(printable + "\n")).toBe(printable + "\n");
 });
 
+test("clean masks a bare 12-digit run and leaves 11, 13 and 14 digits (ADR 0024 Amendment 1)", () => {
+  expect(clean("id 123456789012 here")).toBe("id <ACCOUNT_ID> here");
+  expect(clean("id 12345678901 here")).toBe("id 12345678901 here");
+  expect(clean("ms 1234567890123 here")).toBe("ms 1234567890123 here");
+  expect(clean("12345678901234")).toBe("12345678901234");
+  expect(clean("\u001b[31m123456789012\u001b[0m")).toBe("?[31m<ACCOUNT_ID>?[0m");
+});
+
 test("pasteText keeps each line break as one LF: CRLF and a lone CR become LF", () => {
   expect(pasteText("a\r\nb\rc\nd")).toBe("a\nb\nc\nd");
   expect(pasteText("\r\n\r\n")).toBe("\n\n");

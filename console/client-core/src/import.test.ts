@@ -166,7 +166,8 @@ test("ambiguous tool call: ok, 5 chars parses as a result line", () => {
 
 test("an ARN or a 12-digit run in the file is masked again", () => {
   const view = viewOf(file("you: arn:aws:iam::123456789012:role/x and 123456789012\n"));
-  expect(view.items).toEqual([{ kind: "user", text: "[ARN] and [ACCOUNT_ID]" }]);
+  // clean runs first (ADR 0024 Amendment 1), so the bare run becomes <ACCOUNT_ID>; the ARN is still [ARN].
+  expect(view.items).toEqual([{ kind: "user", text: "[ARN] and <ACCOUNT_ID>" }]);
 });
 
 test("Turns smaller than a failed turn number is refused", () => {

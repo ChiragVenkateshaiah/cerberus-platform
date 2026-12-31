@@ -224,6 +224,13 @@ test("/compare with one id uses the open session as the left side", () => {
   expect(parseCompareArgs(`  /compare   ${OTHER}  `, SID)).toEqual({ kind: "compare", left: SID, right: OTHER });
 });
 
+test("/compare keeps an id with a 12-digit run in it, so the id is not changed before the check", () => {
+  // 32 hex characters with a run of 12 digits between letters: a valid id, which must not be masked.
+  const withRun = "abcdef123456789012abcdefabcdefab";
+  expect(parseCompareArgs(`/compare ${withRun} ${OTHER}`, null)).toEqual({ kind: "compare", left: withRun, right: OTHER });
+  expect(parseCompareArgs(`/compare ${withRun}`, SID)).toEqual({ kind: "compare", left: SID, right: withRun });
+});
+
 test("/compare with one id and no open session gives a notice", () => {
   expect(parseCompareArgs(`/compare ${OTHER}`, null)).toEqual({ kind: "notice", text: NO_OPEN_SESSION_TEXT });
   expect(parseCompareArgs(`/compare ${OTHER}`, "short")).toEqual({ kind: "notice", text: NO_OPEN_SESSION_TEXT });

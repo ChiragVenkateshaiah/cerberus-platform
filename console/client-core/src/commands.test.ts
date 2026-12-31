@@ -10,6 +10,7 @@ import {
   MAX_COMMAND_QUERY,
   normaliseCommandQuery,
   QUIT_WEB_TEXT,
+  rawSlashArgument,
   slashArgument,
   slashName,
 } from "./commands";
@@ -85,6 +86,13 @@ test("slashName reads the name and drops the words after it", () => {
   expect(slashName("   /new")).toBe("new");
   expect(slashName("/")).toBe("");
   expect(slashName("hello /model")).toBeNull();
+});
+
+test("rawSlashArgument keeps a 12-digit run and a control character, and slashArgument cleans them", () => {
+  expect(rawSlashArgument("/compare  abc123456789012def  ")).toBe("abc123456789012def");
+  expect(slashArgument("/compare  abc123456789012def  ")).toBe("abc<ACCOUNT_ID>def");
+  expect(rawSlashArgument("/compare a\u001bb")).toBe("a\u001bb");
+  expect(rawSlashArgument("plain text")).toBe("");
 });
 
 test("slashArgument reads the text after the name, trimmed", () => {

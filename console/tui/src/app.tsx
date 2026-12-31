@@ -3,7 +3,7 @@
 import { createEffect, createMemo, createSignal, Match, on, onCleanup, Show, Switch, type Accessor } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, DEFAULT_TOOL_BLOCKS, expandTemplate, findTemplate, LEADER_DIGIT_ACTION, LEADER_IDLE, LEADER_TIMEOUT_MS, leaderStep, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, pasteText, refAtCaret, refRows, shownSource, slashArgument, templateRows, blockRows, blockText, focusedRow, moveFocus, NO_BLOCK_TEXT, pruneBlockUi, startBlockUi, toggleAll, toggleFocused, type Api, type BlockUi, type Chord, type CompareResult, type ImportView, type KeyAction, type Keymap, type LeaderState, type RunView, type SessionSummary, type TabSet, type ToolBlocksStart } from "console-client-core";
+import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, DEFAULT_TOOL_BLOCKS, expandTemplate, findTemplate, LEADER_DIGIT_ACTION, LEADER_IDLE, LEADER_TIMEOUT_MS, leaderStep, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, pasteText, refAtCaret, refRows, shownSource, rawSlashArgument, slashArgument, templateRows, blockRows, blockText, focusedRow, moveFocus, NO_BLOCK_TEXT, pruneBlockUi, startBlockUi, toggleAll, toggleFocused, type Api, type BlockUi, type Chord, type CompareResult, type ImportView, type KeyAction, type Keymap, type LeaderState, type RunView, type SessionSummary, type TabSet, type ToolBlocksStart } from "console-client-core";
 import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { RefMenu } from "./ref-menu";
@@ -666,7 +666,10 @@ export function App(props: AppProps) {
       // A known command clears the draft. An unknown one keeps it, so the text is not lost. The draft command
       // clears the typed line only when its file is read (loadDraft), so a refused name keeps the text.
       if (name === "" || isKnown(name)) clearDraft();
-      runCommand(name, slashArgument(text), sent);
+      // Only /compare reads the uncleaned line. Its ids are checked by exact shape (parseCompareArgs) and no
+      // notice shows them. Every other command gets the cleaned argument.
+      const argument = name === "compare" ? rawSlashArgument(clampBytes(sent, MAX_MESSAGE_BYTES)) : slashArgument(text);
+      runCommand(name, argument, sent);
       return;
     }
     if (text.trim() === "") return;

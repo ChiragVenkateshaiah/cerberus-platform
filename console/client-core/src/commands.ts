@@ -86,6 +86,17 @@ export function slashArgument(text: string): string {
   return clean(trimmed.slice(1).replace(/^\S*/, "")).trim();
 }
 
+/**
+ * The same argument, not cleaned. Only /compare uses it: parseCompareArgs checks each id by its exact shape and no
+ * notice shows the text. Every other command takes slashArgument, so a 12-digit run is masked in its argument.
+ * Never show or store this text without that check.
+ */
+export function rawSlashArgument(text: string): string {
+  const trimmed = text.trimStart();
+  if (!trimmed.startsWith("/")) return "";
+  return trimmed.slice(1).replace(/^\S*/, "").trim();
+}
+
 /** The filter query as the palette uses it: cleaned, trimmed, cut to 32 characters, lower case. */
 export function normaliseCommandQuery(query: string): string {
   return [...clean(query).trim()].slice(0, MAX_COMMAND_QUERY).join("").toLowerCase();
