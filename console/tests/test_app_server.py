@@ -1413,6 +1413,32 @@ def test_serve_accepts_the_generic_scope_as_investigator_does(serve_run):
     assert len(serve_run.runs) == 1
 
 
+@pytest.mark.parametrize(
+    ("argv", "want"),
+    [
+        (["serve", "--scope", "generic"], "generic"),
+        (["serve"], "cerberus"),
+        (["serve", "--scope", "cerberus"], "cerberus"),
+        (["--investigator", "--scope", "generic"], "generic"),  # the old entry: the same result
+    ],
+)
+def test_serve_gives_the_investigator_the_scope_it_was_started_with(
+    serve_run, monkeypatch, argv, want
+):
+    # the start succeeding is not enough: the built investigator must hold the scope of the flag
+    built = []
+    real_build = inv_app.build
+
+    def recording_build(**kwargs):
+        investigator = real_build(**kwargs)
+        built.append(investigator)
+        return investigator
+
+    monkeypatch.setattr(inv_app, "build", recording_build)
+    assert server.main([*argv, "--port", "9130"], environ=serve_run.env) == 0
+    assert len(built) == 1 and built[0].scope == want
+
+
 def test_serve_refuses_an_extra_argument_through_argparse(serve_run):
     # argparse exits 2 on an unrecognized extra argument and echoes it on stderr (not overridden)
     with pytest.raises(SystemExit) as refused:
