@@ -10,16 +10,22 @@ Linux and macOS only. Save is refused on Windows.
 
 - Run `make console-bun-install` once after a checkout. It needs Bun on `PATH`.
 - Use two terminals. Terminal 1 runs the server. Terminal 2 runs the client.
-- Set the sandbox variable in every terminal. A new terminal does not keep it.
+- Set the sandbox variable in every terminal, with the same line. A new terminal does not keep it.
 
 ## The commands
 
 Run these in the order shown. Each line is one command.
 
-Set the sandbox folder (every terminal):
+Make the sandbox folder (once, any terminal):
 
 ```sh
-export CERBERUS_SANDBOX="$(mktemp -d)"
+mkdir -m 700 "$HOME/cerberus-look"
+```
+
+Set the sandbox variable (every terminal, the same line):
+
+```sh
+export CERBERUS_SANDBOX="$HOME/cerberus-look"
 ```
 
 Terminal 1, start the server:
@@ -85,7 +91,7 @@ If port 8765 is busy, add `PORT=8811` before `make app-investigator` and `CERBER
 
 | Command or step | Run | How |
 |---|---|---|
-| `export CERBERUS_SANDBOX="$(mktemp -d)"` | yes | literal line, then `test -d` |
+| `mkdir` and `export CERBERUS_SANDBOX=...` | partly | run on a temporary `HOME`; the later steps used a `mktemp` folder |
 | `export PATH="$HOME/.bun/bin:$PATH"` | yes | literal line |
 | `HOME="$CERBERUS_SANDBOX" make app-investigator` | partly | run in tmux with `env -i`, `HOME` set to a temp folder and `PORT=8811`; not the literal line |
 | `HOME="$CERBERUS_SANDBOX" XDG_CONFIG_HOME="$CERBERUS_SANDBOX/.config" make tui` | partly | run in tmux with `env -i`, the same two variables and `CERBERUS_INV_URL` for port 8811; not the literal line |
