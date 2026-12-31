@@ -14,10 +14,15 @@ export type FileRead = { status: "missing" } | { status: "ok"; text: string } | 
 /** The file reader. The default is readSettingsFile; a test may pass its own. */
 export type ReadFile = (path: string) => FileRead;
 
-/** The settings and at most one notice line. The notice is fixed text with a file name, never file content. */
+/**
+ * The settings and at most one notice line. The notice is fixed text with a file name, never file content.
+ * refused is true when the file was not used and config is the defaults (both files, a bad, secret, or failed read).
+ * A gated key or the old console.json notice does not set it: the config is then the file's own.
+ */
 export interface CliConfigLoad {
   config: ConsoleConfig;
   notice?: string;
+  refused?: true;
 }
 
 const CLIENT_FOLDER = "cerberus";
@@ -87,8 +92,13 @@ export function loadCliConfig(options: { env: Env; home: string; readFile?: Read
   try {
     return load(options.env, options.home, readFile);
   } catch {
-    return { config: defaultConfig(), notice: FAILED_TEXT };
+    return refusedLoad(FAILED_TEXT);
   }
+}
+
+/** A load that did not use the file: the defaults and the fixed line (refused is set, see CliConfigLoad). */
+function refusedLoad(notice: string): CliConfigLoad {
+  return { config: defaultConfig(), notice, refused: true };
 }
 
 function load(env: Env, home: string, readFile: ReadFile): CliConfigLoad {
@@ -97,17 +107,17 @@ function load(env: Env, home: string, readFile: ReadFile): CliConfigLoad {
   const jsonc = readFile(join(folder, CLI_JSONC));
   const hasJson = json.status !== "missing";
   const hasJsonc = jsonc.status !== "missing";
-  if (hasJson && hasJsonc) return { config: defaultConfig(), notice: BOTH_TEXT };
+  if (hasJson && hasJsonc) return refusedLoad(BOTH_TEXT);
   if (hasJson || hasJsonc) {
     const name = hasJson ? CLI_JSON : CLI_JSONC;
     const read = hasJson ? json : jsonc;
-    if (read.status !== "ok") return { config: defaultConfig(), notice: refusedText(name) };
+    if (read.status !== "ok") return refusedLoad(refusedText(name));
     return fromText(name, read.text);
   }
   // No cli file: the old file is read, with a notice. Nothing copies or moves it (ADR 0050 Amendment 2 D12).
   const old = readFile(join(home, OLD_FOLDER, OLD_NAME));
   if (old.status === "missing") return { config: defaultConfig() };
-  if (old.status !== "ok") return { config: defaultConfig(), notice: refusedText(OLD_NAME) };
+  if (old.status !== "ok") return refusedLoad(refusedText(OLD_NAME));
   return fromText(OLD_NAME, old.text, FALLBACK_TEXT);
 }
 
@@ -117,19 +127,19 @@ function load(env: Env, home: string, readFile: ReadFile): CliConfigLoad {
  */
 function fromText(name: string, text: string, lead?: string): CliConfigLoad {
   // The cap is checked here too, so a reader that skips the file cap cannot pass a large text.
-  if (Buffer.byteLength(text, "utf8") > MAX_CONFIG_BYTES) return { config: defaultConfig(), notice: refusedText(name) };
+  if (Buffer.byteLength(text, "utf8") > MAX_CONFIG_BYTES) return refusedLoad(refusedText(name));
   let value: unknown;
   try {
     value = parseJsonc(text);
   } catch {
-    return { config: defaultConfig(), notice: refusedText(name) };
+    return refusedLoad(refusedText(name));
   }
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return { config: defaultConfig(), notice: refusedText(name) };
+    return refusedLoad(refusedText(name));
   }
   const record = value as Record<string, unknown>;
   const secret = secretName(record);
-  if (secret !== null) return { config: defaultConfig(), notice: secretText(name, secret) };
+  if (secret !== null) return refusedLoad(secretText(name, secret));
   const config = configFromRecord(record);
   const gated = GATED_NAMES.find((word) => Object.prototype.hasOwnProperty.call(record, word));
   if (gated === undefined) return lead === undefined ? { config } : { config, notice: lead };

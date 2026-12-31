@@ -46,7 +46,7 @@ export type EditResult = { ok: true; text: string; edits: readonly TextEdit[] } 
 /** The one line the owner sees for every refusal. It names no file content, no key and no value (ADR 0052 D4a). */
 export const EDIT_REFUSED_TEXT = "The file cannot be edited safely. Nothing was saved. Edit it by hand.";
 
-/** Loads the text of a settings file the way the client does. A test may pass another loader to check d. */
+/** Loads the text of a settings file the way the client does. Tests only: the writer never passes a loader (ADR 0052 D4). */
 export type TextLoader = (text: string) => CliConfigLoad;
 
 /** The client loader on one in-memory file, named cli.json. Nothing is read from disk. */
@@ -81,12 +81,16 @@ interface Ordered {
   readonly value: string;
 }
 
-const encoder = new TextEncoder();
+/** The UTF-8 bytes of a text. A function, not a module constant, so the web bundle keeps no top-level code of this file. */
+function encode(text: string): Uint8Array {
+  return new TextEncoder().encode(text);
+}
 const BOM = [0xef, 0xbb, 0xbf];
 
 /**
  * Edit the settings file. `bytes` is the file as read, and `changes` the catalogue keys to set. Any doubt is a refusal.
- * The result is the new text and its edit list; the writer (a later slice) encodes the text as UTF-8.
+ * The result is the new text and its edit list; the writer encodes the text as UTF-8.
+ * The third argument is for tests only (check d with another loader). The writer calls this with two arguments.
  */
 export function editSettings(bytes: Uint8Array, changes: readonly SettingChange[], load: TextLoader = loadAsClient): EditResult {
   try {
@@ -164,7 +168,7 @@ function plan(bytes: Uint8Array, changes: readonly SettingChange[], load: TextLo
   checkMeaning(original, ordered, text);
   checkComments(original, text);
   // Size runs before the loader, so an oversize result is named check e, not check d.
-  if (encoder.encode(text).length > MAX_CONFIG_BYTES) refuse("check-e");
+  if (encode(text).length > MAX_CONFIG_BYTES) refuse("check-e");
   checkLoads(original, text, ordered, load);
   return { text, edits: sorted };
 }
@@ -177,7 +181,7 @@ function decodeExact(bytes: Uint8Array): string {
   } catch {
     refuse("not-utf8");
   }
-  if (!sameBytes(encoder.encode(text), bytes)) refuse("not-utf8");
+  if (!sameBytes(encode(text), bytes)) refuse("not-utf8");
   return text;
 }
 
@@ -278,12 +282,12 @@ export function checkOuter(original: string, edits: readonly TextEdit[], result:
     if (edit.start < oldPos || edit.end < edit.start || edit.end > original.length) refuse("check-a");
     const gap = original.slice(oldPos, edit.start);
     const shown = result.slice(newPos, newPos + gap.length);
-    if (!sameBytes(encoder.encode(gap), encoder.encode(shown))) refuse("check-a");
+    if (!sameBytes(encode(gap), encode(shown))) refuse("check-a");
     newPos += gap.length + edit.text.length;
     oldPos = edit.end;
   }
   const tail = original.slice(oldPos);
-  if (!sameBytes(encoder.encode(tail), encoder.encode(result.slice(newPos)))) refuse("check-a");
+  if (!sameBytes(encode(tail), encode(result.slice(newPos)))) refuse("check-a");
 }
 
 /**

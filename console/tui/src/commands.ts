@@ -62,7 +62,7 @@ export const DRAFT_COMMAND = "draft";
 /** The name of the terminal-only settings command (ADR 0052 D2). It is not in the shared registry, so the web has no /settings. */
 export const SETTINGS_COMMAND = "settings";
 /** The summary of /settings in the menu and the help. The panel says that nothing is saved (ADR 0052 D3). */
-export const SETTINGS_SUMMARY = "client settings: look and layout, run only";
+export const SETTINGS_SUMMARY = "client settings: look, layout and Save";
 /** The help line of /settings. It sits after the shared commands, as its menu row does. */
 export const SETTINGS_HELP_LINE = `/${SETTINGS_COMMAND}  ${SETTINGS_SUMMARY}`;
 /** The notice of /draft with no name. The folder is shown by its label, never by the home folder. */

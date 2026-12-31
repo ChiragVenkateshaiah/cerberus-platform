@@ -372,7 +372,22 @@ test("a cli.json of 4096 bytes is read, and one of 4097 bytes gives the defaults
   const over = head + "x".repeat(MAX_CONFIG_BYTES - head.length - tail.length + 1) + tail;
   expect(Buffer.byteLength(over, "utf8")).toBe(MAX_CONFIG_BYTES + 1);
   cli("cli.json", over);
-  expect(load()).toEqual({ config: DEFAULTS, notice: "cli.json could not be read or is not valid. Using the defaults." });
+  expect(load()).toEqual({ config: DEFAULTS, notice: "cli.json could not be read or is not valid. Using the defaults.", refused: true });
+});
+
+// The refused flag tells the panel that the file was not used (ADR 0052 D5). A gated key and the old file do not set it.
+test("the refused flag is set for a bad file, and not for a gated key or the old console.json", () => {
+  cli("cli.json", '{"theme":"light","plugin":true}');
+  const gated = load();
+  expect(gated.refused).toBeUndefined();
+  expect(gated.config.theme).toBe("light");
+  cli("cli.json", '{"theme":');
+  expect(load().refused).toBe(true);
+  rmSync(join(folder, "cli.json"));
+  oldFile('{"theme":"light"}');
+  const old = load();
+  expect(old.refused).toBeUndefined();
+  expect(old.config.theme).toBe("light");
 });
 
 test("the old console.json supplies the layout keys, with the fallback notice, when no cli file exists", () => {

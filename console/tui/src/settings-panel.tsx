@@ -1,16 +1,19 @@
-// The client settings panel (ADR 0052 D2, slice ST2). It shows the Look and Layout rows of the catalogue and changes
-// them for this run only. Nothing is saved and no file is written: Save comes in a later slice (ADR 0052 D3). The
-// list keeps the keys, the focus and the selection; this file chooses the text of each row. It imports no file module.
+// The client settings panel (ADR 0052 D2, slices ST2 and ST3b). It shows the Look and Layout rows of the catalogue, then
+// Save and Reload from file. A change lasts for the run until Save writes it. The list keeps the keys, the focus and the
+// selection; this file chooses the text of each row. It imports no file module: app.tsx calls the writer (ADR 0052 D4).
 import { SETTINGS_CATALOGUE, type SettingRow } from "console-client-core";
 import { SafeText } from "./safe";
 import { ACCENT, DIM } from "./colors";
 import { List } from "./ui/list";
 
 export const SETTINGS_TITLE = "Client settings";
-/** The panel's last line. It says that nothing is saved, as the run-only rule needs (ADR 0052 D3). */
-export const SETTINGS_NOTE = "Changes last for this run. Nothing is saved. Escape closes.";
-/** The theme row says that a theme change has no effect yet. The colours are set once, at start-up (plan 2026-12-31 fact F4, spike). */
-export const THEME_NOTE = "no effect yet; edit cli.json and restart";
+/** The panel's note line when no file note is shown. It says what Save does (ADR 0052 D3). */
+export const SETTINGS_NOTE = "Changes last for this run. Save writes them to the file. Escape closes.";
+/** The theme row says that a theme change applies at the next start (ADR 0052 D2). The colours are set once, at start-up. */
+export const THEME_NOTE = "applies at next start";
+/** The last two rows of the list: Save writes the changes, Reload reads the file again and drops the run changes (D5). */
+export const SAVE_ROW = "Save";
+export const RELOAD_ROW = "Reload from file (drops unsaved changes)";
 /** The value of each row, by its file name ("theme", "startSidebar", "startToolBlocks"). */
 export type SettingValues = Readonly<Record<string, string>>;
 
@@ -39,17 +42,33 @@ export function rowText(row: SettingRow, values: SettingValues, baseline: Settin
 export interface SettingsPanelProps {
   /** The values shown now: the start values, with each change of this run. */
   values: SettingValues;
-  /** The values at start-up. A row that differs from it reads "(changed)". */
+  /** The values at start-up, or at the last Save or Reload. A row that differs from it reads "(changed)". */
   baseline: SettingValues;
   /** Called with the row's name and its next value when Enter is pressed on a row. */
   onChoose: (key: string, next: string) => void;
+  /** Called when Enter is pressed on the Save row. */
+  onSave: () => void;
+  /** Called when Enter is pressed on the Reload row. */
+  onReload: () => void;
+  /** The file note of the panel (the carry-over of console.json), or null. It is shown in place of the note line. */
+  fileNote: string | null;
+  /** The fixed line of the last Save or Reload, or null. */
+  notice: string | null;
   /** Called when Escape or Ctrl+C closes the panel. */
   onClose: () => void;
 }
 
 export function SettingsPanel(props: SettingsPanelProps) {
-  const items = () => PANEL_ROWS.map((row) => rowText(row, props.values, props.baseline));
+  const items = () => [...PANEL_ROWS.map((row) => rowText(row, props.values, props.baseline)), SAVE_ROW, RELOAD_ROW];
   const choose = (index: number) => {
+    if (index === PANEL_ROWS.length) {
+      props.onSave();
+      return;
+    }
+    if (index === PANEL_ROWS.length + 1) {
+      props.onReload();
+      return;
+    }
     const row = PANEL_ROWS[index];
     if (row !== undefined) props.onChoose(row.key, nextChoice(row, props.values[row.key]));
   };
@@ -57,7 +76,8 @@ export function SettingsPanel(props: SettingsPanelProps) {
     <box flexDirection="column" flexShrink={0}>
       <SafeText value={SETTINGS_TITLE} fg={ACCENT} maxLines={1} />
       <List items={items()} onSelect={choose} onClose={props.onClose} />
-      <SafeText value={SETTINGS_NOTE} fg={DIM} maxLines={1} />
+      <SafeText value={props.fileNote ?? SETTINGS_NOTE} fg={DIM} maxLines={1} />
+      {props.notice !== null ? <SafeText value={props.notice} fg={DIM} maxLines={1} /> : null}
     </box>
   );
 }
