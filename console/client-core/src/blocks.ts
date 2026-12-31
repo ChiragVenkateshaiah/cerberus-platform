@@ -6,6 +6,7 @@ import { GLYPHS } from "./design-tokens";
 import type { TimelineEntry } from "./reducer";
 import { LINE_CHARS } from "./refs";
 import { clean } from "./sanitize";
+import type { ToolBlocksStart } from "./settings-catalogue";
 import { toolHeader, toolPairs, type ToolHeader } from "./tools";
 
 /** The most lines one block shows, the arguments and the result together. A longer block ends with a "more lines" line. Chosen here, not sourced. */
@@ -231,6 +232,15 @@ export interface BlockUi {
 }
 
 export const BLOCK_UI_START: BlockUi = { focus: null, all: null, open: new Map() };
+
+/**
+ * The block view state at the start of a session (ADR 0052 D1). auto leaves every choice unset, so a failed block
+ * opens and the rest fold. open opens all, and folded folds all, as /tools does. Nothing is saved (ADR 0050 D8).
+ */
+export function startBlockUi(start: ToolBlocksStart): BlockUi {
+  if (start === "auto") return BLOCK_UI_START;
+  return { focus: null, all: start === "open", open: new Map() };
+}
 
 /** True when a block is open: its own choice, else the /tools choice, else open only when it failed. */
 export function isBlockOpen(ui: BlockUi, row: BlockRow): boolean {

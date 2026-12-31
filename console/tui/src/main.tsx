@@ -100,6 +100,8 @@ async function main(): Promise<void> {
           writeExport={writeExport}
           keys={settings.keys}
           leader={settings.leader}
+          startSidebar={settings.startSidebar}
+          startToolBlocks={settings.startToolBlocks}
           settingsNotice={notices.length > 0 ? notices.join(" | ") : undefined}
         />
       ),

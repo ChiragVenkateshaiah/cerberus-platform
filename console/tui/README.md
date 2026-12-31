@@ -31,13 +31,27 @@ Client settings: `cli.json` or `cli.jsonc` under `$XDG_CONFIG_HOME/cerberus/` (d
 A settings file with more than one link is refused. The folder around the file is not checked: the owner and mode checks on the open file protect the content, and a swapped-in file of another owner is refused with a notice.
 
 Old settings file: `~/.cerberus/console.json` (card 21.20e). It holds no token. Only the
-`theme` key and the `keys` object are read. `theme` is `"dark"` (the default) or `"light"`. Any other
+catalogue keys are read: `theme`, `startSidebar`, `startToolBlocks` and the `keys` object. `theme` is `"dark"` (the default) or `"light"`. Any other
 value, unknown keys, bad JSON, a file over 4096 bytes, a link, a file of another user or a file that
 the group or others can write give the defaults and a notice that names the file. The old file follows the JSONC rules too: a duplicate key, a `__proto__` key or a secret key name gives the defaults and a notice. The settings are read at start.
 `/theme` only says how to change it. Example:
 
 ```json
 { "theme": "light" }
+```
+
+Layout keys (ADR 0052 D1). They set the start state only. Leader `b` and `/tools` still change it for the run, and
+nothing saves that change.
+
+| Key | Values | Default | Meaning |
+|---|---|---|---|
+| `startSidebar` | `"shown"`, `"hidden"` | `"shown"` | The sidebar at start, at 120 columns or wider. |
+| `startToolBlocks` | `"auto"`, `"open"`, `"folded"` | `"auto"` | The start value of the tool blocks in each new session. `auto` opens failed blocks only. |
+
+A value of another type, or another text, gives the default. Example:
+
+```json
+{ "startSidebar": "hidden", "startToolBlocks": "folded" }
 ```
 
 The colours of the terminal come from the design tokens in `console/client-core/src/design-tokens.ts` (ADR 0050 D3).
@@ -166,7 +180,7 @@ At 120 columns or wider, a left sidebar of 28 cells shows three sections:
 - `Tabs`: the open tabs. The shown tab has the `>` marker.
 - `Recorded data`: Replay and Security show as text only, because the web showcase is not in the terminal. Runs names the `/run` command.
 
-Leader `b` hides and shows the sidebar. The state is kept in memory only, and it is not saved. Below 120 columns the sidebar is absent.
+Leader `b` hides and shows the sidebar. The state is kept in memory only, and it is not saved. The start state is set by `startSidebar` (see the layout keys above). Below 120 columns the sidebar is absent.
 
 The bottom status line holds the status, the model calls, the model, the mode (fake), the cost, the context, the eval status and the connection (loopback). It is one row, cut at the right edge. At 120 columns or wider the version row shows above it. The error row is below it.
 
