@@ -3,7 +3,7 @@
 // view panel. While a layer is open the composer is read-only, and Escape discards a pending AWS read.
 // Each dialog and list is tested with the keyboard in e2e/keyboard.spec.ts (ADR 0040 D2).
 import { createEffect, createSignal, on, onCleanup, onMount, Show } from "solid-js";
-import { type AwsView, commandSpec, type CompareResult, DEFAULT_KEYMAP, DEFAULT_LEADER, findTemplate, isKnownCommand, type KeyAction, LEADER_IDLE, leaderStep, type LeaderState, liveReadPolicy, LEADER_TIMEOUT_MS, matchAction, type RunView, slashArgument, slashName } from "console-client-core";
+import { type AwsView, commandSpec, type CompareResult, DEFAULT_KEYMAP, DEFAULT_LEADER, findTemplate, isKnownCommand, type KeyAction, LEADER_IDLE, leaderStep, type LeaderState, liveReadPolicy, LEADER_TIMEOUT_MS, matchAction, rawSlashArgument, type RunView, slashArgument, slashName } from "console-client-core";
 import { AwsPanel } from "./aws-view";
 import type { ChatState } from "./chat-state";
 import { ConfirmDialog } from "./dialog";
@@ -281,12 +281,14 @@ export function ChatView(props: { chat: ChatState }) {
     };
   }
 
-  // A draft that starts with "/" is a command. The text is cleaned and capped by the composer.
+  // A draft that starts with "/" is a command. The composer passes the cleaned text and the raw line, both capped.
   // It returns false for an unknown name, so the composer keeps the text. The notice does not repeat it.
   // A template returns false too: the composer then keeps the draft, which holds the expansion (or the unchanged command).
-  function onCommand(text: string): boolean {
+  function onCommand(text: string, raw: string): boolean {
     const name = slashName(text) ?? "";
-    runSlash(name, slashArgument(text), slashDeps());
+    // Only /compare reads the uncleaned line. Its ids are checked by exact shape (parseCompareArgs) and no notice shows them.
+    // Every other command gets the cleaned argument.
+    runSlash(name, name === "compare" ? rawSlashArgument(raw) : slashArgument(text), slashDeps());
     return name === "" || isKnownCommand(name);
   }
 

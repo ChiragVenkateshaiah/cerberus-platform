@@ -254,7 +254,7 @@ test("test_draft_hostile_text_cleaned: escape sequences and OSC 52 in a draft fi
     await waitFor(setup, "TOOL_OUTPUT");
     setup.mockInput.pressEnter();
     await setup.renderOnce();
-    expect(session.sent).toEqual(["a?[31mb?]52;c;SGVsbG8=? <<TOOL_OUTPUT x 123456789012"]);
+    expect(session.sent).toEqual(["a?[31mb?]52;c;SGVsbG8=? <<TOOL_OUTPUT x <ACCOUNT_ID>"]);
   } finally {
     await setup.dispose();
   }

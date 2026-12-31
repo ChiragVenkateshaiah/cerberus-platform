@@ -157,7 +157,7 @@ test("hostile data: a hostile recent-session title does not make a second select
   }
 });
 
-test("masking in the terminal path: digits inside an ARN are hidden; a bare 12-digit number and a token-looking string show as plain text", async () => {
+test("masking in the terminal path: digits inside an ARN are hidden; a bare 12-digit number is masked; a token-looking string shows as plain text", async () => {
   const m = await mount({ width: 200, height: 60 });
   try {
     loadTurn(m.store, [{ name: "mask", args: { k: "v" }, text: `${ARN}\n${ACCOUNT}\n${TOKEN}` }]);
@@ -168,8 +168,8 @@ test("masking in the terminal path: digits inside an ARN are hidden; a bare 12-d
     // The ARN line is masked:
     expect(frame).toContain("<ACCOUNT_ID>");
     expect(frame).not.toContain(`::${ACCOUNT}:`);
-    // A bare 12-digit number and a token-looking string are not masked by the client. They show as printable text.
-    expect(frame).toContain(ACCOUNT);
+    // A bare 12-digit number is masked too (ADR 0024 Amendment 1). A token-looking string shows as printable text.
+    expect(frame).not.toContain(ACCOUNT);
     expect(frame).toContain(TOKEN);
   } finally {
     await m.setup.dispose();

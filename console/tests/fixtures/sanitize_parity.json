@@ -82,6 +82,86 @@
   {
     "name": "digits_outside_arn",
     "input": "run 123456789012 is not an ARN",
-    "expected": "run 123456789012 is not an ARN"
+    "expected": "run <ACCOUNT_ID> is not an ARN"
+  },
+  {
+    "name": "bare_twelve_digits",
+    "input": "id 123456789012 here",
+    "expected": "id <ACCOUNT_ID> here"
+  },
+  {
+    "name": "bare_two_runs",
+    "input": "123456789012 and 210987654321",
+    "expected": "<ACCOUNT_ID> and <ACCOUNT_ID>"
+  },
+  {
+    "name": "bare_eleven_digits",
+    "input": "id 12345678901 here",
+    "expected": "id 12345678901 here"
+  },
+  {
+    "name": "bare_thirteen_digits",
+    "input": "ms 1234567890123 here",
+    "expected": "ms 1234567890123 here"
+  },
+  {
+    "name": "bare_fourteen_digits",
+    "input": "12345678901234",
+    "expected": "12345678901234"
+  },
+  {
+    "name": "bare_inside_letters",
+    "input": "ab123456789012cd",
+    "expected": "ab<ACCOUNT_ID>cd"
+  },
+  {
+    "name": "run_id_stays",
+    "input": "demo-100m-20261108T135119Z",
+    "expected": "demo-100m-20261108T135119Z"
+  },
+  {
+    "name": "split_by_newline_stays",
+    "input": "123456\n789012",
+    "expected": "123456\n789012"
+  },
+  {
+    "name": "split_by_zero_width_stays",
+    "input": "1234\u200b56789012",
+    "expected": "1234?56789012"
+  },
+  {
+    "name": "split_by_space_stays",
+    "input": "123 456 789 012",
+    "expected": "123 456 789 012"
+  },
+  {
+    "name": "split_by_dot_stays",
+    "input": "123.456.789.012",
+    "expected": "123.456.789.012"
+  },
+  {
+    "name": "split_by_hyphen_stays",
+    "input": "123456-789012",
+    "expected": "123456-789012"
+  },
+  {
+    "name": "split_by_letter_stays",
+    "input": "1234a56789012",
+    "expected": "1234a56789012"
+  },
+  {
+    "name": "fullwidth_digits_leave_no_digit",
+    "input": "\uff11\uff12\uff13\uff14\uff15\uff16\uff17\uff18\uff19\uff10\uff11\uff12",
+    "expected": "????????????"
+  },
+  {
+    "name": "token_like_stays",
+    "input": "AKIAIOSFODNN7EXAMPLE",
+    "expected": "AKIAIOSFODNN7EXAMPLE"
+  },
+  {
+    "name": "arn_and_bare_run",
+    "input": "arn:aws:iam::123456789012:role/x 123456789012",
+    "expected": "arn:aws:iam::<ACCOUNT_ID>:role/x <ACCOUNT_ID>"
   }
 ]

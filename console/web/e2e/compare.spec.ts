@@ -107,6 +107,25 @@ test.describe("compare view", () => {
     expect(urls).toEqual([]);
   });
 
+  test("a typed id with a 12-digit run between letters opens the compare", async ({ page }) => {
+    // 32 hex characters: the run of 12 digits sits between letters, so it is a valid id and must reach the id check whole.
+    const withRun = "abcdef123456789012abcdefabcdefab";
+    const urls = await mockRuns(page, { [withRun]: SAME, [RIGHT]: DIFFER });
+    await send(page, `/compare ${withRun} ${RIGHT}`);
+    await expect(dialog(page)).toContainText("Differences found.");
+    expect(urls).toEqual([`/api/inv/sessions/${withRun}/run`, `/api/inv/sessions/${RIGHT}/run`]);
+  });
+
+  test("a /compare argument with a bidi character or a 12-digit run is refused and never shown raw", async ({ page }) => {
+    const urls = await mockRuns(page, { [LEFT]: SAME, [RIGHT]: DIFFER });
+    await send(page, `/compare ${LEFT} \u202E123456789012${RIGHT}`);
+    await expect(notice(page)).toContainText("The session id is not valid.");
+    await expect(notice(page)).not.toContainText("123456789012");
+    await expect(notice(page)).not.toContainText("\u202E");
+    await expect(dialog(page)).toBeHidden();
+    expect(urls).toEqual([]);
+  });
+
   test("the palette puts /compare in the composer; the composer keeps the focus", async ({ page }) => {
     await draft(page).focus();
     await page.keyboard.press("Control+k");

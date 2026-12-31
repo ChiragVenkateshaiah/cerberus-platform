@@ -578,7 +578,8 @@ export function timeoutText(seconds: number): string {
 export function jsonLine(report: Report): string {
   const answer = capAnswer(clean(report.answer));
   const object = {
-    session: report.session === null ? null : clean(report.session),
+    // A session id is read back by --session, so a valid id is printed as it is. Only other text is cleaned.
+    session: report.session === null ? null : SESSION_ID.test(report.session) ? report.session : clean(report.session),
     turn: report.turn,
     status: report.status,
     stop_reason: report.stop_reason === null ? null : clean(report.stop_reason),
