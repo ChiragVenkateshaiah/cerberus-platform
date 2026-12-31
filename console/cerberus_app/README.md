@@ -128,6 +128,23 @@ Estimated from the code and the ADR 0024 price table; not measured (the owner's 
 `make app-investigator` starts the app with `--investigator`. The flag adds the `/api/inv/`
 routes of `console/cerberus_investigator`. Without it, the app is unchanged and read only.
 
+`serve` starts the same server (it is `--investigator`, with the cerberus scope by default):
+
+```
+python -m cerberus_app serve [directory] [--port N]   # run from console/
+make serve ARGS='<directory> --port N'                 # from the repository root
+```
+
+- `directory` is the start folder of the project file search (`cerberus.json` or `cerberus.jsonc`).
+  It is checked with its real path: it must exist and be a folder, at most 4096 bytes, with no
+  control characters. Without it, the start folder is the current folder.
+- `serve` refuses `--live` and `--container`. `--host` other than `127.0.0.1` is refused, as before.
+- `directory` is accepted only with `serve`. Any other command exits 2.
+- Under `make`, the recipe runs in `console/`, so a relative `ARGS` directory is relative to
+  `console/`. Give an absolute path to be sure.
+- The server reads its config once at start from the start folder. A client that attaches later
+  cannot change it.
+
 Only a **fake model** exists. It replays a fixed script and makes no model or AWS call. The
 masking of the model input (step 21.11b) is narrow, so **type synthetic text only** (ADR 0041).
 Text is kept on disk.

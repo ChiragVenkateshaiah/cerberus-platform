@@ -431,6 +431,23 @@ def _bind(host: str, port: int) -> socket.socket:
     return sock
 
 
+MAX_FOLDER_BYTES = 4096  # the longest start folder argument; serve refuses a longer one
+
+
+def _serve_folder(text: str) -> str | None:
+    """The real path of the `serve` start folder, or None when it is refused. Never echoes it."""
+    # a NUL, a control byte, a newline or a lone surrogate is not printable (str.isprintable)
+    if not text or not text.isprintable():
+        return None
+    if len(os.fsencode(text)) > MAX_FOLDER_BYTES:
+        return None
+    try:
+        real = os.path.realpath(text)
+    except (OSError, ValueError):
+        return None
+    return real if os.path.isdir(real) else None
+
+
 def main(argv: list[str], environ=None) -> int:
     env = os.environ if environ is None else environ
     parser = argparse.ArgumentParser(prog="cerberus_app", allow_abbrev=False)
@@ -475,7 +492,30 @@ def main(argv: list[str], environ=None) -> int:
         default="cerberus",
         help="the console scope; generic is local only (default cerberus)",
     )
+    # `command` is checked by hand (not choices): argparse would echo a bad word in its error.
+    parser.add_argument(
+        "command", nargs="?", help="serve: the investigator server (as --investigator)"
+    )
+    parser.add_argument(
+        "directory",
+        nargs="?",
+        help="with serve: the start folder of the project file search (default: this folder)",
+    )
     args = parser.parse_args(argv)
+    if args.directory is not None and args.command != "serve":
+        print("Refused: a directory needs the serve command.", file=sys.stderr)
+        return 2
+    if args.directory is None and args.command not in (None, "serve"):
+        print("Refused: the only command is serve.", file=sys.stderr)
+        return 2
+    if args.command == "serve":
+        if args.live:
+            print("Refused: serve does not take --live.", file=sys.stderr)
+            return 2
+        if args.container:
+            print("Refused: serve does not take --container.", file=sys.stderr)
+            return 2
+        args.investigator = True  # serve is --investigator with a start folder
     container = args.container
     bind = CONTAINER_HOST if container else HOST
     if args.host is not None and args.host != bind:
@@ -544,11 +584,22 @@ def main(argv: list[str], environ=None) -> int:
         if args.investigator:
             from cerberus_investigator.server_config import ConfigError, load_server_config
 
-            try:  # before the bind: a bad config file binds nothing (ADR 0050 D11.6)
-                start_dir = os.getcwd()
-            except OSError:
-                print("cerberus: config error: the start folder cannot be read", file=sys.stderr)
-                return 2
+            if args.directory is None:
+                try:  # before the bind: a bad config file binds nothing (ADR 0050 D11.6)
+                    start_dir = os.getcwd()
+                except OSError:
+                    print(
+                        "cerberus: config error: the start folder cannot be read", file=sys.stderr
+                    )
+                    return 2
+            else:  # serve: the folder given, checked before any read (no echo of the argument)
+                start_dir = _serve_folder(args.directory)
+                if start_dir is None:
+                    print(
+                        "cerberus: config error: the start folder is missing or is not a folder",
+                        file=sys.stderr,
+                    )
+                    return 2
             try:
                 server_config = load_server_config(start_dir, env)
             except ConfigError as exc:  # the path, the reason and the key; never a value

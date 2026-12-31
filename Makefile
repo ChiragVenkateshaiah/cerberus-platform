@@ -392,6 +392,12 @@ app-investigator-live: web-build ## LIVE READ-ONLY, owner-run, local only: app-i
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt -r console/requirements-app-live.txt
 	cd console && PYTHONPATH=../agents ../$(APP_VENV)/bin/python -m cerberus_app --live --investigator --port $${PORT:-8765}
 
+.PHONY: serve
+serve: web-build ## OFFLINE, local only: the investigator server with the FAKE model on 127.0.0.1; `make serve ARGS='<directory> --port N'`
+	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
+	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt
+	cd console && PYTHONPATH=../agents ../$(APP_VENV)/bin/python -m cerberus_app serve $(ARGS)
+
 inv-token: ## OFFLINE: print the investigator token of the last app-investigator start (a secret; print it only when you need to paste it)
 	@cat "$$HOME/.cerberus/console.token" && echo
 
