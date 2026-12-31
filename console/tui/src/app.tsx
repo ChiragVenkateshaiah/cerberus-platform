@@ -61,7 +61,7 @@ import { AwsPanel, type AwsShown } from "./ui/aws";
 import { PANEL_ROWS, SettingsPanel, type SettingValues } from "./settings-panel";
 // The settings writer (ADR 0052 D4). app.tsx and settings-panel.tsx are the only files that may import it, and only the Save row calls it.
 import { liveSettingsFiles, RELOADED_TEXT, type FileBaseline, type SettingsFiles } from "./settings-file";
-import { FALLBACK_TEXT } from "console-client-core";
+import { FAILED_TEXT } from "console-client-core";
 
 /** The width from which the right panel shows. */
 export const WIDE_COLUMNS = 120;
@@ -158,6 +158,9 @@ export function App(props: AppProps) {
   const files = props.settingsFiles ?? liveSettingsFiles();
   const [fileState, setFileState] = createSignal<{ baseline: FileBaseline; note: string | null }>({ baseline: { kind: "absent" }, note: null });
   const [panelNotice, setPanelNotice] = createSignal<string | null>(null);
+  // The keys and the leader key in use. They start at the start-up values, and Reload moves them (ADR 0052 D5).
+  const [liveKeys, setLiveKeys] = createSignal<Keymap>(props.keys ?? DEFAULT_KEYMAP);
+  const [liveLeader, setLiveLeader] = createSignal<Chord>(props.leader ?? DEFAULT_LEADER);
   /** A row was chosen in the panel. A layout value also applies to the shown screen now (ADR 0052 D1). The theme is not live. */
   function chooseSetting(key: string, next: string): void {
     setSettingValues({ ...settingValues(), [key]: next });
@@ -191,8 +194,9 @@ export function App(props: AppProps) {
   /** The Reload row (ADR 0052 D5). It drops the run changes. A file that is not valid changes nothing and shows its line. */
   function reloadSettingsRow(): void {
     const loaded = files.reload();
-    if (loaded.notice !== undefined && !loaded.notice.startsWith(FALLBACK_TEXT)) {
-      setPanelNotice(loaded.notice);
+    // A refused file is not used: the loader sets refused for both files, a bad, secret or failed read (ADR 0052 D5).
+    if (loaded.refused === true) {
+      setPanelNotice(loaded.notice ?? FAILED_TEXT);
       return;
     }
     const config = loaded.config;
@@ -205,6 +209,8 @@ export function App(props: AppProps) {
     setSettingValues({ ...values });
     setSidebarOpen(config.startSidebar);
     setBlockUi(startBlockUi(config.startToolBlocks));
+    setLiveKeys(config.keys);
+    setLiveLeader(config.leader);
     setFileState(files.open());
     setPanelNotice(loaded.notice ?? RELOADED_TEXT);
   }
@@ -836,7 +842,7 @@ export function App(props: AppProps) {
     // The leader key (card 21.20t). It arms only here, so no dialog, panel or list is open. Armed, the next key
     // runs its action or cancels, and is never typed. Escape only closes the hint: it does not cancel a turn.
     const before = leader();
-    const step = leaderStep(before, { key: key.name, ctrl: key.ctrl, alt: key.meta, shift: key.shift }, Date.now(), props.leader ?? DEFAULT_LEADER);
+    const step = leaderStep(before, { key: key.name, ctrl: key.ctrl, alt: key.meta, shift: key.shift }, Date.now(), liveLeader());
     if (step.state !== before) setLeaderState(step.state);
     if (step.action !== null) {
       // The digit action jumps to the session with that number (ADR 0050 D5). The others run their action.
@@ -874,7 +880,7 @@ export function App(props: AppProps) {
       jumpTo(Number(key.name));
       return;
     }
-    const action = matchAction(props.keys ?? DEFAULT_KEYMAP, { key: key.name, ctrl: key.ctrl, alt: key.meta, shift: key.shift });
+    const action = matchAction(liveKeys(), { key: key.name, ctrl: key.ctrl, alt: key.meta, shift: key.shift });
     if (action !== null) {
       runAction(action);
       return;
@@ -919,7 +925,7 @@ export function App(props: AppProps) {
           </Show>
           <box flexDirection="column" flexGrow={1}>
             <Show when={startShown()}>
-              <StartScreen notice={TOP_LINE} keys={props.keys ?? DEFAULT_KEYMAP} leader={props.leader ?? DEFAULT_LEADER} sessions={props.store.state.sessions} problem={startProblem()} settingsNotice={props.settingsNotice} />
+              <StartScreen notice={TOP_LINE} keys={liveKeys()} leader={liveLeader()} sessions={props.store.state.sessions} problem={startProblem()} settingsNotice={props.settingsNotice} />
             </Show>
             <Timeline entries={props.store.state.timeline} scrollRef={(el) => (scroller = el)} blocks={blockUi()} focusKey={focusedKey()} paneColumns={paneColumns()} />
           </box>
@@ -1053,7 +1059,7 @@ export function App(props: AppProps) {
             <Dialog title="Help" body={HELP_BODY} bodyLines={HELP_LINES} onClose={closePanel} />
           </Match>
           <Match when={panel() === "keys"}>
-            <HelpOverlay keys={props.keys ?? DEFAULT_KEYMAP} leader={props.leader ?? DEFAULT_LEADER} onClose={closePanel} />
+            <HelpOverlay keys={liveKeys()} leader={liveLeader()} onClose={closePanel} />
           </Match>
           <Match when={panel() === "status"}>
             <Dialog

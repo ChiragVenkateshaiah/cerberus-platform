@@ -15,7 +15,9 @@ import {
   configFromRecord,
   DEFAULT_KEYMAP,
   DEFAULT_LEADER,
+  DEFAULT_SIDEBAR,
   DEFAULT_THEME,
+  DEFAULT_TOOL_BLOCKS,
   EDIT_REFUSED_TEXT,
   editSettings,
   KEY_ACTIONS,
@@ -93,6 +95,7 @@ export interface FileOps {
   rename(from: string, to: string): void;
   unlink(path: string): void;
   mkdir(path: string, mode: number): void;
+  close(fd: number): void;
   uid(): number | undefined;
 }
 
@@ -109,6 +112,7 @@ const REAL_OPS: FileOps = {
   rename: (from, to) => renameSync(from, to),
   unlink: (path) => unlinkSync(path),
   mkdir: (path, mode) => mkdirSync(path, { mode }),
+  close: (fd) => closeSync(fd),
   uid: () => process.getuid?.(),
 };
 
@@ -200,9 +204,16 @@ function lstatOrNull(path: string, io: FileOps): Stats | null {
   }
 }
 
+/** A real folder of this user with no group or other write bit (ADR 0052 D4, step 3). */
+function privateFolder(info: Stats, io: FileOps): boolean {
+  const uid = io.uid();
+  return info.isDirectory() && uid !== undefined && info.uid === uid && (info.mode & 0o022) === 0;
+}
+
 /**
- * The folder check (ADR 0052 D4, step 3). The first existing folder up from the settings folder must be a real folder of
- * this user with no group or other write bit. At most two missing levels are made, mode 0700. An existing mode is never changed.
+ * The folder check (ADR 0052 D4, step 3). The first existing folder up from the settings folder must be a private folder
+ * of this user. When the settings folder exists, its parent must be one too. Higher ancestors are not checked. At most two
+ * missing levels are made, mode 0700. An existing mode is never changed.
  */
 function checkFolder(dir: string, io: FileOps): void {
   const missing: string[] = [];
@@ -216,9 +227,10 @@ function checkFolder(dir: string, io: FileOps): void {
     at = up;
     info = lstatOrNull(at, io);
   }
-  const uid = io.uid();
-  if (!info.isDirectory() || uid === undefined || info.uid !== uid || (info.mode & 0o022) !== 0) {
-    throw new SaveRefusal(FOLDER_TEXT);
+  if (!privateFolder(info, io)) throw new SaveRefusal(FOLDER_TEXT);
+  if (missing.length === 0) {
+    const parent = lstatOrNull(dirname(dir), io);
+    if (parent === null || !privateFolder(parent, io)) throw new SaveRefusal(FOLDER_TEXT);
   }
   for (const path of missing.reverse()) io.mkdir(path, 0o700);
 }
@@ -234,6 +246,8 @@ function sameTarget(baseline: FileBaseline, now: Target): boolean {
 function changesFrom(config: ConsoleConfig): SettingChange[] {
   const out: SettingChange[] = [];
   if (config.theme !== DEFAULT_THEME) out.push({ key: "theme", value: config.theme });
+  if (config.startSidebar !== (DEFAULT_SIDEBAR === "shown")) out.push({ key: "startSidebar", value: config.startSidebar ? "shown" : "hidden" });
+  if (config.startToolBlocks !== DEFAULT_TOOL_BLOCKS) out.push({ key: "startToolBlocks", value: config.startToolBlocks });
   for (const action of KEY_ACTIONS) {
     const chord = config.keys[action];
     if (chordId(chord) !== chordId(DEFAULT_KEYMAP[action])) out.push({ key: `keys.${action}`, value: chordText(chord) });
@@ -292,8 +306,9 @@ function writeAtomically(dir: string, name: string, bytes: Buffer, baseline: Fil
     fchmodSync(fd, 0o600);
     io.write(fd, bytes);
     io.fsync(fd);
-    closeSync(fd);
+    const opened = fd;
     fd = -1;
+    io.close(opened);
     if (!sameTarget(baseline, readTarget(dir, io))) throw new SaveRefusal(CHANGED_TEXT);
     io.rename(temp, target);
     renamed = true;
@@ -301,7 +316,13 @@ function writeAtomically(dir: string, name: string, bytes: Buffer, baseline: Fil
     if (error instanceof SaveRefusal) throw error;
     throw new SaveRefusal(WRITE_FAILED_TEXT);
   } finally {
-    if (fd !== -1) closeSync(fd);
+    if (fd !== -1) {
+      try {
+        io.close(fd);
+      } catch {
+        // The descriptor is unusable. The temp file is still removed below, so a close error cannot skip it.
+      }
+    }
     if (!renamed) {
       try {
         io.unlink(temp);

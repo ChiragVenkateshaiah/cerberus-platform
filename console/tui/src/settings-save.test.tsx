@@ -1,15 +1,22 @@
 // The Save and Reload rows of the client settings panel (ADR 0052 D3, D4 and D5, slice ST3b). The run test of the gate
-// (ADR 0052 D4 test 2) drives every other path with the writer replaced by a spy: only Enter on the Save row calls it.
+// (ADR 0052 D4 test 2) drives the paths of its tests with the writer replaced by a spy: only Enter on the Save row calls it.
 // No test touches the disk: the settings files are fakes from the test kit, or the test's own fakes.
 import { describe, expect, test } from "bun:test";
-import { defaultConfig } from "console-client-core";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DEFAULT_KEYMAP, DEFAULT_LEADER, defaultConfig, KEY_ACTIONS } from "console-client-core";
 import { slashRows } from "./commands";
-import { fakeSettingsFiles, frameOf, leader, mount, press, typeLine, type Mounted } from "./whole-client-kit";
+import { HELP_TITLE } from "./help-overlay";
+import { fakeSettingsFiles, frameOf, leader, loadTurn, mount, press, settle, THREE_TOOLS, typeLine, type Key, type Mounted } from "./whole-client-kit";
 import type { SettingsFiles } from "./settings-file";
 
 const TITLE = "Client settings";
 const CTRL_K = { key: "k", ctrl: true };
 const CTRL_C = { key: "c", ctrl: true };
+const CTRL_S = { key: "s", ctrl: true };
+/** A row of the command menu (the palette chord). It shows only while the menu is open. */
+const PALETTE_ROW = "/help  show the keys and the commands";
 const SAVED = "Saved to cli.json. A theme change applies at next start.";
 const REFUSED = "cli.json cannot be read safely. Nothing was saved.";
 const RELOADED = "Reloaded from the file. Unsaved changes were dropped.";
@@ -29,7 +36,7 @@ async function down(mounted: Mounted, times: number): Promise<void> {
 }
 
 describe("the writer is called only by Enter on the Save row (ADR 0052 D4, run test)", () => {
-  test("every other path leaves the writer alone, and only Enter on the Save row calls it", async () => {
+  test("the help, the menu, the leader keys, a chat line, Reload and Ctrl+C do not call the writer, and Enter on the Save row does", async () => {
     const mounted = await mount({ width: 140, height: 40 });
     try {
       // The help overlay, the command menu, the leader keys, a chat line and the panel with Reload and Ctrl+C.
@@ -143,7 +150,7 @@ describe("Save and Reload on the screen", () => {
     const files: SettingsFiles = {
       open: () => ({ baseline: { kind: "absent" }, note: null }),
       save: () => ({ saved: false, notice: "unused" }),
-      reload: () => ({ config: defaultConfig(), notice: "cli.json could not be read or is not valid. Using the defaults." }),
+      reload: () => ({ config: defaultConfig(), notice: "cli.json could not be read or is not valid. Using the defaults.", refused: true }),
     };
     const mounted = await mount({ width: 140, height: 40, start: { theme: "light" }, settingsFiles: files });
     try {
@@ -187,4 +194,126 @@ describe("Save and Reload on the screen", () => {
       await mounted.setup.dispose();
     }
   });
+});
+
+test("a gated key on Reload applies the file, and its notice shows (ADR 0052 D5)", async () => {
+  const gated = 'cli.json sets "plugin", which is gated by ADR 0043 D3. It is ignored.';
+  const files: SettingsFiles = {
+    open: () => ({ baseline: { kind: "absent" }, note: null }),
+    save: () => ({ saved: false, notice: "unused" }),
+    reload: () => ({ config: { ...defaultConfig(), theme: "light" }, notice: gated }),
+  };
+  const mounted = await mount({ width: 140, height: 40, settingsFiles: files });
+  try {
+    await openByCommand(mounted);
+    await down(mounted, RELOAD_INDEX);
+    await press(mounted.setup, "enter");
+    const frame = await frameOf(mounted.setup);
+    expect(frame).toContain(gated);
+    expect(frame).toContain("theme  light");
+  } finally {
+    await mounted.setup.dispose();
+  }
+});
+
+test("Reload applies the keys and the leader key of the file, at once (ADR 0052 D5)", async () => {
+  const config = {
+    ...defaultConfig(),
+    keys: { ...DEFAULT_KEYMAP, palette: { key: "b", ctrl: true, alt: false } },
+    leader: { key: "q", ctrl: true, alt: false },
+  };
+  const files: SettingsFiles = {
+    open: () => ({ baseline: { kind: "absent" }, note: null }),
+    save: () => ({ saved: false, notice: "unused" }),
+    reload: () => ({ config }),
+  };
+  const mounted = await mount({ width: 140, height: 40, settingsFiles: files });
+  try {
+    await openByCommand(mounted);
+    await down(mounted, RELOAD_INDEX);
+    await press(mounted.setup, "enter");
+    await press(mounted.setup, "escape");
+    // The start screen lists the keys in use: the new chords show, and the old palette chord does not.
+    const keysShown = await frameOf(mounted.setup);
+    expect(keysShown).toContain("Ctrl+B  open the command menu");
+    expect(keysShown).not.toContain("Ctrl+K  open the command menu");
+    expect(keysShown).toContain("Ctrl+Q, then b  show or hide the sidebar");
+    // The new palette chord opens the command menu, and the old chord does not.
+    await press(mounted.setup, { key: "b", ctrl: true });
+    expect(await frameOf(mounted.setup)).toContain(PALETTE_ROW);
+    await press(mounted.setup, "escape");
+    await press(mounted.setup, CTRL_K);
+    expect(await frameOf(mounted.setup)).not.toContain(PALETTE_ROW);
+    await press(mounted.setup, "escape");
+    // The new leader key, then h, opens the help overlay.
+    await press(mounted.setup, { key: "q", ctrl: true });
+    await press(mounted.setup, "h");
+    expect(await frameOf(mounted.setup)).toContain(HELP_TITLE);
+  } finally {
+    await mounted.setup.dispose();
+  }
+});
+
+/** Open the panel, move to the Save row, press the probe there, and check that the writer was not called. One mount per probe. */
+async function probeSaveRow(probe: (mounted: Mounted) => Promise<void>): Promise<void> {
+  const mounted = await mount({ width: 140, height: 40 });
+  try {
+    await openByCommand(mounted);
+    await down(mounted, SAVE_INDEX);
+    expect(await frameOf(mounted.setup)).toContain("> Save");
+    await probe(mounted);
+    expect(mounted.saves()).toEqual([]);
+  } finally {
+    await mounted.setup.dispose();
+  }
+}
+
+describe("the writer is not called by any other key on the Save row (ADR 0052 D4, run test)", () => {
+  test("no key other than Enter calls the writer: space, tab, s, y, Ctrl+S and a pasted return", async () => {
+    for (const key of [" ", "tab", "s", "y", CTRL_S]) {
+      await probeSaveRow((mounted) => press(mounted.setup, key));
+    }
+    await probeSaveRow(async (mounted) => {
+      await mounted.setup.mockInput.pasteBracketedText("\r");
+      await mounted.setup.renderOnce();
+    });
+  }, 60000);
+
+  test("no key chord of the file calls the writer: every action and the leader key", async () => {
+    const chords: Key[] = [...KEY_ACTIONS.map((action) => DEFAULT_KEYMAP[action]), DEFAULT_LEADER].map((chord) => ({ key: chord.key, ctrl: chord.ctrl, meta: chord.alt }));
+    for (const chord of chords) {
+      await probeSaveRow((mounted) => press(mounted.setup, chord));
+    }
+  }, 120000);
+
+  test("a model or tool message on the Save row does not call the writer", async () => {
+    await probeSaveRow(async (mounted) => {
+      loadTurn(mounted.store, THREE_TOOLS);
+      await settle(mounted.setup);
+    });
+  }, 60000);
+
+  test("every slash command leaves the writer alone, /quit included", async () => {
+    // The commands may write an export. Their folders are a temp home, so the real home is not touched.
+    const home = mkdtempSync(join(tmpdir(), "cerberus-settings-save-"));
+    const before = { HOME: process.env.HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
+    process.env.HOME = home;
+    process.env.XDG_CONFIG_HOME = join(home, ".config");
+    const mounted = await mount({ width: 140, height: 40 });
+    try {
+      for (const row of slashRows()) {
+        await press(mounted.setup, "escape");
+        await typeLine(mounted.setup, row.split(" ")[0] ?? "");
+        await press(mounted.setup, "enter");
+      }
+      expect(mounted.saves()).toEqual([]);
+    } finally {
+      await mounted.setup.dispose();
+      for (const [name, value] of Object.entries(before)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+      rmSync(home, { recursive: true, force: true });
+    }
+  }, 120000);
 });

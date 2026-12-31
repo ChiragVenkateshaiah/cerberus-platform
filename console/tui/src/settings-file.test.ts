@@ -2,9 +2,9 @@
 // and the settings folder under it. No test reads or writes the real settings folder. The file calls are replaced where a
 // test needs a fault or a foreign owner (the FileOps argument of saveSettings and readBaseline).
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, constants, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync, writeSync, type Stats } from "node:fs";
+import { chmodSync, closeSync, constants, existsSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync, writeSync, type Stats } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { readFileSync as readSource, readdirSync as listSource } from "node:fs";
 import { EDIT_REFUSED_TEXT, parseJsonc } from "console-client-core";
 import {
@@ -157,6 +157,20 @@ describe("the refusals of the target and the folder (ADR 0052 D4 steps 1 to 4)",
     expect(lstatSync(home).mode & 0o777).toBe(parseInt("777", 8));
   });
 
+  test("an existing 0700 settings folder under a 0777 parent is refused, and the parent mode is not changed", () => {
+    makeDir();
+    chmodSync(dirname(dir), parseInt("777", 8));
+    expect(saveSettings({ dir, home, changes: LIGHT, baseline: { kind: "absent" } })).toEqual({ saved: false, notice: FOLDER_TEXT });
+    expect(lstatSync(dirname(dir)).mode & 0o777).toBe(parseInt("777", 8));
+    expect(names()).toEqual([]);
+  });
+
+  test("three missing levels under the home folder are refused, and no level is made", () => {
+    const deep = join(home, "a", "b", "c");
+    expect(saveSettings({ dir: deep, home, changes: LIGHT, baseline: { kind: "absent" } })).toEqual({ saved: false, notice: FOLDER_TEXT });
+    expect(existsSync(join(home, "a"))).toBe(false);
+  });
+
   test("with cli.json and cli.jsonc both present, the save is refused and both files keep their bytes", () => {
     writeCli('{"theme":"dark"}\n', "cli.json");
     writeCli('{"theme":"light"}\n', "cli.jsonc");
@@ -232,6 +246,52 @@ describe("the write and its failures (ADR 0052 D4 steps 8 and 9)", () => {
     writeFileSync(join(dir, "cli.json"), '{"theme": "light"}\n');
     expect(saveSettings({ dir, home, changes: [{ key: "startSidebar", value: "hidden" }], baseline })).toEqual({ saved: false, notice: CHANGED_TEXT });
     expect(readFileSync(join(dir, "cli.json"), "utf8")).toBe('{"theme": "light"}\n');
+  });
+
+  test("a file that became invalid after the panel opened gives the changed line, not the edit line, and its bytes stay", () => {
+    writeCli(ORIGINAL);
+    const baseline = readBaseline(dir);
+    writeFileSync(join(dir, "cli.json"), '{"theme":');
+    expect(saveSettings({ dir, home, changes: LIGHT, baseline })).toEqual({ saved: false, notice: CHANGED_TEXT });
+    expect(readFileSync(join(dir, "cli.json"), "utf8")).toBe('{"theme":');
+  });
+
+  test("a close that throws after the write does not stop the temp file from being removed", () => {
+    writeCli(ORIGINAL);
+    const close = (fd: number) => {
+      closeSync(fd);
+      throw injected();
+    };
+    expect(saveSettings(input(), { close })).toEqual({ saved: false, notice: WRITE_FAILED_TEXT });
+    expect(readFileSync(join(dir, "cli.json"), "utf8")).toBe(ORIGINAL);
+    expect(names()).toEqual(["cli.json"]);
+  });
+
+  test("a failed close of the temp file is not retried, so its descriptor is closed once", () => {
+    writeCli(ORIGINAL);
+    let calls = 0;
+    const close = (fd: number) => {
+      calls += 1;
+      closeSync(fd);
+      throw injected();
+    };
+    expect(saveSettings(input(), { close })).toEqual({ saved: false, notice: WRITE_FAILED_TEXT });
+    expect(calls).toBe(1);
+    expect(names()).toEqual(["cli.json"]);
+  });
+
+  test("a close that throws on the failure path does not stop the temp file from being removed", () => {
+    writeCli(ORIGINAL);
+    const write = () => {
+      throw injected();
+    };
+    const close = (fd: number) => {
+      closeSync(fd);
+      throw injected();
+    };
+    expect(saveSettings(input(), { write, close })).toEqual({ saved: false, notice: WRITE_FAILED_TEXT });
+    expect(readFileSync(join(dir, "cli.json"), "utf8")).toBe(ORIGINAL);
+    expect(names()).toEqual(["cli.json"]);
   });
 
   test("the baseline is compared again before the rename: a write just before it is refused, and the other write stays", () => {
@@ -311,6 +371,22 @@ describe("the first save and the old file (ADR 0052 D9)", () => {
     expect(statSync(old).mtimeMs).toBe(oldStamp);
   });
 
+  test("the carry-over copies startSidebar and startToolBlocks with the theme when they differ from their defaults", () => {
+    mkdirSync(join(home, ".cerberus"), { mode: 0o700 });
+    writeFileSync(join(home, ".cerberus", "console.json"), '{"theme":"light","startSidebar":"hidden","startToolBlocks":"folded"}\n');
+    chmodSync(join(home, ".cerberus", "console.json"), OWNER_MODE);
+    expect(carryOver(home).note).toBe(CARRY_NOTE);
+    expect(saveSettings(input([]))).toEqual({ saved: true, notice: "Saved to cli.json. A theme change applies at next start." });
+    expect(parseJsonc(readFileSync(join(dir, "cli.json"), "utf8"))).toEqual({ theme: "light", startSidebar: "hidden", startToolBlocks: "folded" });
+  });
+
+  test("a startSidebar or startToolBlocks at its default is not carried over", () => {
+    mkdirSync(join(home, ".cerberus"), { mode: 0o700 });
+    writeFileSync(join(home, ".cerberus", "console.json"), '{"startSidebar":"shown","startToolBlocks":"auto"}\n');
+    chmodSync(join(home, ".cerberus", "console.json"), OWNER_MODE);
+    expect(carryOver(home)).toEqual({ changes: [], note: null });
+  });
+
   test("a console.json with a secret key is not carried over, and the note says so", () => {
     mkdirSync(join(home, ".cerberus"), { mode: 0o700 });
     writeFileSync(join(home, ".cerberus", "console.json"), '{"theme":"light","token":"x"}\n');
@@ -334,8 +410,26 @@ describe("the first save and the old file (ADR 0052 D9)", () => {
   });
 });
 
-describe("the gate: only the writer writes (ADR 0052 D4)", () => {
-  const WRITE_CALLS = ["writeFileSync", "writeSync", "renameSync", "unlinkSync", "fsyncSync", "mkdirSync", "chmodSync", "fchmodSync", "rmSync"];
+describe("the gate: only the writers write (ADR 0052 D4)", () => {
+  /** Calls of write APIs by name. A flag that is held in a variable is not seen; the run tests of the writer cover that. */
+  const WRITE_CALLS = [
+    "writeFileSync", "writeFile", "writeSync", "appendFileSync", "appendFile", "createWriteStream", "renameSync", "rename",
+    "unlinkSync", "unlink", "fsyncSync", "mkdirSync", "mkdir", "chmodSync", "chmod", "fchmodSync", "rmSync", "rm",
+    "copyFileSync", "copyFile", "cpSync", "symlinkSync", "symlink", "linkSync", "link", "truncateSync", "truncate", "ftruncateSync",
+  ];
+  /** The forms of a write: a write call, an open with a write flag or a write mode, Bun.write, and a Bun file writer. */
+  const WRITE_PATTERNS: RegExp[] = [
+    ...WRITE_CALLS.map((call) => new RegExp(`\\b${call}\\(`)),
+    /\bopen(?:Sync)?\([^;]*?\b(?:O_WRONLY|O_RDWR|O_CREAT|O_TRUNC|O_APPEND)\b/,
+    /\bopen(?:Sync)?\([^;]*?["'](?:w|a|r\+|w\+|a\+)["']/,
+    /\bBun\.write\(|\.writer\(\)/,
+  ];
+  /** A static import (multi-line, without a type-only form), a re-export, a side-effect import, a dynamic import or a require of settings-file. */
+  const SETTINGS_IMPORT = /\b(?:import|export)\s+(?!type\b)[^;]*?\bfrom\s*["']\.\/settings-file(?:\.ts)?["']|\bimport\s*\(\s*["']\.\/settings-file(?:\.ts)?["']\s*\)|\brequire\s*\(\s*["']\.\/settings-file(?:\.ts)?["']\s*\)|^\s*import\s*["']\.\/settings-file(?:\.ts)?["']/m;
+  /** The terminal client file that may write besides settings-file.ts: the export writer, by name (card 21.20). */
+  const OTHER_WRITER = "export-file.ts";
+
+  const writes = (text: string): boolean => WRITE_PATTERNS.some((pattern) => pattern.test(text));
 
   /** The non-test source files of a folder, at any depth, with their paths. */
   function sources(folder: string): { path: string; text: string }[] {
@@ -348,19 +442,46 @@ describe("the gate: only the writer writes (ADR 0052 D4)", () => {
     return out;
   }
 
-  test("only settings-file.ts calls a write call of the file system in the terminal client, and only app.tsx imports it", () => {
+  test("the patterns catch each form of a write and of an import, and let the reads and the type-only imports pass", () => {
+    const writeForms = [
+      "writeFileSync(p, t);",
+      "await handle.writeFile(text, 'utf8');",
+      "Bun.write(path, text);",
+      "const w = Bun.file(path).writer();",
+      "fd = openSync(\n  path,\n  constants.O_WRONLY | constants.O_CREAT,\n);",
+      "const h = await fs.promises.open(path, 'w');",
+      "createWriteStream(path);",
+      "appendFileSync(path, text);",
+    ];
+    for (const form of writeForms) expect(writes(form), form).toBe(true);
+    const reads = ["fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);", "const t = readFileSync(path, 'utf8');"];
+    for (const form of reads) expect(writes(form), form).toBe(false);
+    const importForms = [
+      'import { a,\n  b } from "./settings-file";',
+      'export { saveSettings } from "./settings-file";',
+      'export * from "./settings-file";',
+      'const m = await import("./settings-file");',
+      'const m = require("./settings-file");',
+      'import "./settings-file";',
+    ];
+    for (const form of importForms) expect(SETTINGS_IMPORT.test(form), form).toBe(true);
+    expect(SETTINGS_IMPORT.test('import type { SaveResult } from "./settings-file";')).toBe(false);
+    expect(SETTINGS_IMPORT.test('import { readBaseline } from "./settings-panel";')).toBe(false);
+  });
+
+  test("only settings-file.ts and export-file.ts call a write API in the terminal client, and only app.tsx imports settings-file", () => {
     const tui = sources(import.meta.dir);
-    const writers = tui.filter((file) => WRITE_CALLS.some((call) => new RegExp(`\\b${call}\\(`).test(file.text))).map((file) => file.path);
-    expect(writers.map((path) => path.split("/").pop())).toEqual(["settings-file.ts"]);
-    // A type-only import is erased at run time, so it does not count. A bare side-effect import does (no "from").
-    const importers = tui.filter((file) => /^import (?!type )(?:[^\n]*\bfrom )?"\.\/settings-file"/m.test(file.text)).map((file) => file.path.split("/").pop());
+    const writers = tui.filter((file) => writes(file.text)).map((file) => file.path.split("/").pop());
+    // The writer must be seen by the scan, or the scan proves nothing.
+    expect(writers).toContain("settings-file.ts");
+    expect(writers.filter((name) => name !== OTHER_WRITER && name !== "settings-file.ts")).toEqual([]);
+    const importers = tui.filter((file) => SETTINGS_IMPORT.test(file.text)).map((file) => file.path.split("/").pop());
     expect(importers).toEqual(["app.tsx"]);
   });
 
   test("the client core has no write call: the reader of the file is the only file system code there (ADR 0052 D4)", () => {
     // client-core already imports node:fs for the reader (cli-config.ts), so the gate is that no write call is there.
     const core = sources(join(import.meta.dir, "..", "..", "client-core", "src"));
-    const writers = core.filter((file) => WRITE_CALLS.some((call) => new RegExp(`\\b${call}\\(`).test(file.text)));
-    expect(writers.map((file) => file.path)).toEqual([]);
+    expect(core.filter((file) => writes(file.text)).map((file) => file.path)).toEqual([]);
   });
 });

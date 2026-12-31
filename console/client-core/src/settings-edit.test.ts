@@ -608,3 +608,21 @@ test("every shared JSONC case gives the same outcome with and without the record
     expect(outcome(shared.text, { root: null, keys: null }), shared.name).toEqual(outcome(shared.text));
   }
 });
+
+test("the wiring: plan calls checks a, b, c, e and d, in that order, on the real code text (ADR 0052 D4a)", () => {
+  const source = readFileSync(join(import.meta.dir, "settings-edit.ts"), "utf8");
+  const start = source.indexOf("function plan(");
+  expect(start).toBeGreaterThan(-1);
+  const body = source.slice(start, source.indexOf("\n}\n", start));
+  // checkOuter is check a, checkMeaning is b, checkComments is c, the size line is e, and checkLoads is d.
+  const calls = [
+    "checkOuter(original, sorted, text)",
+    "checkMeaning(original, ordered, text)",
+    "checkComments(original, text)",
+    'refuse("check-e")',
+    "checkLoads(original, text, ordered, load)",
+  ];
+  const at = calls.map((call) => body.indexOf(call));
+  for (const [index, position] of at.entries()) expect(position, calls[index]).toBeGreaterThan(-1);
+  expect(at).toEqual([...at].sort((a, b) => a - b));
+});
