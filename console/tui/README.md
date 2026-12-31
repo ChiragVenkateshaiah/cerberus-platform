@@ -26,7 +26,9 @@ Bun must be on `PATH`. The client reads `CERBERUS_INV_URL` (the server address) 
 `CERBERUS_INV_TOKEN_FILE` (the token file). Without them it uses the defaults in `src/config.ts`.
 If the settings are bad, the client prints one line and exits with status 1.
 
-Optional settings file: `~/.cerberus/console.json` (card 21.20e). It holds no token. Only the
+Client settings: `cli.json` or `cli.jsonc` under `$XDG_CONFIG_HOME/cerberus/` (default `~/.config/cerberus/`, card 21.23c). With no such file, the old `~/.cerberus/console.json` is read, with a one-line notice; nothing copies it. The client never writes these files.
+
+Old settings file: `~/.cerberus/console.json` (card 21.20e). It holds no token. Only the
 `theme` key and the `keys` object are read. `theme` is `"dark"` (the default) or `"light"`. Any other
 value, unknown keys, bad JSON, a file over 4096 bytes, a link, a file of another user or a file that
 the group or others can write give the defaults, with no message. The settings are read at start.

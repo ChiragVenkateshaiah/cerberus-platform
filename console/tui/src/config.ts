@@ -7,8 +7,10 @@ import {
   ConfigError,
   MAX_CONFIG_BYTES,
   defaultConfig,
+  loadCliConfig,
   parseConsoleConfig,
   type Api,
+  type CliConfigLoad,
   type ConsoleConfig,
   type FetchLike,
   createApi,
@@ -86,6 +88,14 @@ const SETTINGS_NAME = "console.json";
 /** The settings file under the home folder. */
 export function settingsPath(home: string = homedir()): string {
   return join(home, ".cerberus", SETTINGS_NAME);
+}
+
+/**
+ * The client settings (card 21.23c): cli.json or cli.jsonc under the settings folder, else the old file with a
+ * notice. The result has the settings and at most one notice line. It never throws and never writes a file.
+ */
+export function readCliSettings(env: Env = process.env, home: string = homedir()): CliConfigLoad {
+  return loadCliConfig({ env, home });
 }
 
 /**

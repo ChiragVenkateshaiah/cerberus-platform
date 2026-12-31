@@ -70,6 +70,8 @@ export interface StartScreenProps {
   sessions: readonly SessionSummary[];
   /** The last connection problem of the shown tab, or null. */
   problem: string | null;
+  /** One line about the settings file (card 21.23c). The line shows only when this is set. */
+  settingsNotice?: string;
 }
 
 export function StartScreen(props: StartScreenProps) {
@@ -83,6 +85,9 @@ export function StartScreen(props: StartScreenProps) {
     <box flexDirection="column" flexShrink={0} paddingLeft={1}>
       <SafeText value={FOOTER_VERSION} fg={ACCENT} maxLines={1} />
       <SafeText value={fitRow(props.notice, width())} fg={DIM} maxLines={1} />
+      <Show when={props.settingsNotice !== undefined}>
+        <SafeText value={fitRow(clean(props.settingsNotice ?? ""), width())} fg={DIM} maxLines={1} />
+      </Show>
       <Show
         when={props.problem === null}
         fallback={

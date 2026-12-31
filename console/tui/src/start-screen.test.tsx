@@ -198,3 +198,40 @@ test("Escape does not hide the start screen (no keyboard focus layer is open)", 
     await setup.dispose();
   }
 });
+
+// One settings line (card 21.23c): it shows only when the caller passes one, and it is cleaned and cut like the rest.
+async function mountWithNotice(settingsNotice: string | undefined) {
+  const store = createConsoleStore();
+  const api = { getHistory: async () => ({ ok: true }), listSessions: async () => ({ ok: true, sessions: [] }) } as unknown as Api;
+  return testRender(() => <App session={session()} store={store} api={api} onQuit={() => {}} settingsNotice={settingsNotice} />, {
+    width: 100,
+    height: 30,
+    exitOnCtrlC: false,
+  });
+}
+
+test("a settings notice shows as one line on the start screen, and no such line shows without one", async () => {
+  const setup = await mountWithNotice("Settings read from ~/.cerberus/console.json. Copy it with: cp ~/.cerberus/console.json");
+  try {
+    expect(await frameOf(setup)).toContain("Settings read from ~/.cerberus/console.json");
+  } finally {
+    await setup.dispose();
+  }
+  const bare = await mountWithNotice(undefined);
+  try {
+    expect(await frameOf(bare)).not.toContain("Settings read from");
+  } finally {
+    await bare.dispose();
+  }
+});
+
+test("a settings notice with an escape, a control byte and a look-alike shows as clean text", async () => {
+  const setup = await mountWithNotice(`bad${ESCAPE}[31m\u0007 line\nnext \uff21`);
+  try {
+    const frame = await frameOf(setup);
+    expect(frame).not.toContain(ESCAPE);
+    expect(frame).not.toMatch(CONTROL);
+  } finally {
+    await setup.dispose();
+  }
+});

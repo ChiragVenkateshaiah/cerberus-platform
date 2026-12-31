@@ -5,7 +5,7 @@ import { render } from "@opentui/solid";
 import { createConsoleStore, createTabSet, VERSION_LINE, type Api } from "console-client-core";
 import { App } from "./app";
 import { writeExport } from "./export-file";
-import { loadApi, readConsoleConfig } from "./config";
+import { loadApi, readCliSettings } from "./config";
 import { applyTheme } from "./colors";
 import { crashListenerSnapshot, installCrashHandlers, installSignalHandlers, makeCrashHandler, removeListenersSince } from "./crash";
 import { createConsoleSession, REQUEST_FAILED } from "./session";
@@ -28,7 +28,9 @@ async function main(): Promise<void> {
   const resumeLast = args[0] === "--last";
   // The theme comes from the settings file before the first render. A bad file gives the dark default.
   // The keys come from the same file (card 21.20i). A bad key gives its default, so the screen always has a keymap.
-  const settings = readConsoleConfig();
+  // The client settings come from cli.json or cli.jsonc (card 21.23c). A notice, if any, shows on the start screen.
+  const loaded = readCliSettings();
+  const settings = loaded.config;
   applyTheme(settings.theme);
   let api: Api;
   try {
@@ -88,6 +90,7 @@ async function main(): Promise<void> {
           writeExport={writeExport}
           keys={settings.keys}
           leader={settings.leader}
+          settingsNotice={loaded.notice}
         />
       ),
       renderer,

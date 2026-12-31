@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ConfigError, DEFAULT_KEYMAP, DEFAULT_LEADER, MAX_CONFIG_BYTES } from "console-client-core";
-import { DEFAULT_URL, MAX_TOKEN_BYTES, loadApi, readConsoleConfig, readToken, settingsPath, tokenPath } from "./config";
+import { DEFAULT_URL, MAX_TOKEN_BYTES, loadApi, readCliSettings, readConsoleConfig, readToken, settingsPath, tokenPath } from "./config";
 
 // A token of the shape the server writes (64 hex characters, no newline).
 const TOKEN = "0123456789abcdef".repeat(4);
@@ -184,4 +184,22 @@ test("a settings file with no group or other write bit is read", () => {
     chmodSync(path, mode);
     expect(readConsoleConfig(path)).toEqual({ theme: "light", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER });
   }
+});
+
+// The client settings (card 21.23c): cli.json under XDG_CONFIG_HOME, and the defaults with no notice when there is no file.
+test("readCliSettings reads cli.json under XDG_CONFIG_HOME", () => {
+  const xdg = join(dir, "xdg");
+  mkdirSync(join(xdg, "cerberus"), { recursive: true });
+  const path = join(xdg, "cerberus", "cli.json");
+  writeFileSync(path, '{"theme":"light"}');
+  chmodSync(path, 0o600);
+  const loaded = readCliSettings({ XDG_CONFIG_HOME: xdg }, join(dir, "home"));
+  expect(loaded.config.theme).toBe("light");
+  expect(loaded.notice).toBeUndefined();
+});
+
+test("with no settings file, readCliSettings gives the defaults and no notice", () => {
+  const loaded = readCliSettings({}, join(dir, "empty-home"));
+  expect(loaded.config).toEqual({ theme: "dark", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER });
+  expect(loaded.notice).toBeUndefined();
 });
