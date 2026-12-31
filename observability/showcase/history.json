@@ -4036,6 +4036,10 @@
             "title": "docs: ADR 0052 (Proposed) - client settings panel and the cli.json write path",
             "date": "2026-12-31",
             "merge": "28af2a3"
+          },
+          {
+            "number": 559,
+            "pending": true
           }
         ],
         "runs": []
