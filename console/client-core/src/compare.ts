@@ -162,6 +162,7 @@ export function replyMismatch(requestedId: string, reply: unknown): string | nul
 /**
  * Parse a "/compare <id> [id]" line. One id compares the open session (left) with that id. Two ids compare
  * the first with the second. Bad ids, the same id twice and a missing open session give a fixed notice.
+ * Callers pass the uncleaned line. Each id is checked by its exact shape, and no notice shows the line.
  * Nothing is fetched here.
  */
 export function parseCompareArgs(text: string, openSessionId: string | null | undefined): CompareArgs {

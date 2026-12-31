@@ -87,9 +87,9 @@ export function slashArgument(text: string): string {
 }
 
 /**
- * The same argument, not cleaned. Use it for a value that is checked by its exact shape or by equality (a session
- * id, a model id, a draft or export name). Cleaning first would change a valid id with a 12-digit run in it.
- * A caller that shows the text must clean it itself.
+ * The same argument, not cleaned. Only /compare uses it: parseCompareArgs checks each id by its exact shape and no
+ * notice shows the text. Every other command takes slashArgument, so a 12-digit run is masked in its argument.
+ * Never show or store this text without that check.
  */
 export function rawSlashArgument(text: string): string {
   const trimmed = text.trimStart();

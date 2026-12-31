@@ -89,9 +89,9 @@ test("slashName reads the name and drops the words after it", () => {
 });
 
 test("rawSlashArgument keeps a 12-digit run and a control character, and slashArgument cleans them", () => {
-  expect(rawSlashArgument("/model  abc123456789012def  ")).toBe("abc123456789012def");
-  expect(slashArgument("/model  abc123456789012def  ")).toBe("abc<ACCOUNT_ID>def");
-  expect(rawSlashArgument("/model a\u001bb")).toBe("a\u001bb");
+  expect(rawSlashArgument("/compare  abc123456789012def  ")).toBe("abc123456789012def");
+  expect(slashArgument("/compare  abc123456789012def  ")).toBe("abc<ACCOUNT_ID>def");
+  expect(rawSlashArgument("/compare a\u001bb")).toBe("a\u001bb");
   expect(rawSlashArgument("plain text")).toBe("");
 });
 

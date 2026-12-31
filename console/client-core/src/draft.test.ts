@@ -9,13 +9,6 @@ test("a lower-case name with letters, digits and dashes is a draft name", () => 
   }
 });
 
-test("a draft name with a 12-digit run is a draft name when the argument is not cleaned first", () => {
-  // The terminal and web clients pass the raw argument to the draft reader (rawSlashArgument). A cleaned name
-  // would read "<ACCOUNT_ID>" and be refused.
-  expect(parseDraftName("draft-123456789012")).toBe("draft-123456789012");
-  expect(parseDraftName("draft-<ACCOUNT_ID>")).toBeNull();
-});
-
 test("the name is typed without the extension, and the extension is .txt", () => {
   expect(DRAFT_EXTENSION).toBe(".txt");
   expect(parseDraftName("notes.txt")).toBeNull();
