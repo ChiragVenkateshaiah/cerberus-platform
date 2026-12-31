@@ -3,9 +3,21 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { editSettings, EDIT_REFUSED_TEXT, type EditRefusal, type SettingChange, type TextEdit } from "./settings-edit";
+import {
+  checkComments,
+  checkMeaning,
+  checkOuter,
+  editSettings,
+  EDIT_REFUSED_TEXT,
+  loadAsClient,
+  type EditRefusal,
+  type SettingChange,
+  type TextEdit,
+} from "./settings-edit";
 import { parseJsonc, type SpanRecord } from "./jsonc";
-import { SETTINGS_CATALOGUE } from "./settings-catalogue";
+import { chordId } from "./keymap";
+import type { ConsoleConfig } from "./console-config";
+import { SETTINGS_CATALOGUE, type SettingRow } from "./settings-catalogue";
 
 const encoder = new TextEncoder();
 const bytesOf = (text: string): Uint8Array => encoder.encode(text);
@@ -106,8 +118,39 @@ test("a secret key in the file is refused by the loader check", () => {
   expect(refusedBy('{"a":{"apiKey":"x"}}', [theme("light")])).toBe("check-d");
 });
 
-test("a gated key in the file is refused by the loader check", () => {
-  expect(refusedBy('{"plugin":1}', [theme("light")])).toBe("check-d");
+test("a gated key that the file already holds is not a new notice, so the edit goes on", () => {
+  expect(refusedBy('{"plugin":1}', [theme("light")])).toBe("none");
+});
+
+test("a change that creates a notice is refused by the loader check", () => {
+  // The seam: a loader that adds a notice only to the edited text. The file itself has no notice.
+  const noticeOnEdit = (text: string) => (text.includes('"light"') ? { ...loadAsClient(text), notice: "new notice" } : loadAsClient(text));
+  const result = editSettings(bytesOf("{}"), [theme("light")], noticeOnEdit);
+  expect(result).toEqual({ ok: false, reason: "check-d" });
+  const kept = editSettings(bytesOf("{}"), [theme("dark")], noticeOnEdit);
+  expect(kept.ok).toBe(true);
+});
+
+test("a change that leaves another key with a new value is refused by the effective check", () => {
+  // tabPrev is F5 in the file. Setting palette to F5 takes F5 first, so tabPrev falls back to its default.
+  expect(refusedBy('{"keys":{"tabPrev":"F5"}}', [{ key: "keys.palette", value: "F5" }])).toBe("check-d");
+  // The leader is F7 in the file. Setting help to F7 takes F7, so the leader falls back to its default.
+  expect(refusedBy('{"keys":{"leader":"F7"}}', [{ key: "keys.help", value: "F7" }])).toBe("check-d");
+  // tabPrev is ignored in the file, because palette holds F5. Setting palette to F6 makes tabPrev active.
+  expect(refusedBy('{"keys":{"palette":"F5","tabPrev":"F5"}}', [{ key: "keys.palette", value: "F6" }])).toBe("check-d");
+});
+
+test("a swap of two keys, with both in the changes, still passes", () => {
+  const changes = [
+    { key: "keys.palette", value: "F6" },
+    { key: "keys.help", value: "Ctrl+B" },
+  ];
+  expect(edited('{"keys":{"palette":"Ctrl+B","help":"F6"}}', changes)).toBe('{"keys":{"palette":"F6","help":"Ctrl+B"}}');
+});
+
+test("a chord with a non-ASCII character is refused, even when it lowercases to ASCII", () => {
+  // U+212A (Kelvin sign) lowercases to "k", so parseChord reads it as Ctrl+K unless the ASCII rule runs first.
+  expect(refusedBy("{}", [{ key: "keys.palette", value: "Ctrl+\u212A" }])).toBe("bad-value");
 });
 
 test("a chord that another action already uses is refused by the loader check", () => {
@@ -254,16 +297,72 @@ test("the edit list is sorted, does not overlap, and lists the replace before th
   }
 });
 
-test("the edit module imports no file or path module", () => {
+test("settings-edit.ts has no direct node: import (its loader import of cli-config is not checked here)", () => {
   const source = readFileSync(join(import.meta.dir, "settings-edit.ts"), "utf8");
   expect(source).not.toContain('from "node:');
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Each check on its own, with a tampered result. Each must refuse with its own reason (ADR 0052 D4a checks a to c).
+// ---------------------------------------------------------------------------------------------------------------
+
+const CHECK_ORIGINAL = '{\n  "a": 1, // note\n  "theme": "dark"\n}';
+
+/** The refusal reason of a check, or "none" when it passes. */
+function checkReason(check: () => void): string {
+  try {
+    check();
+    return "none";
+  } catch (error) {
+    return (error as { reason?: string }).reason ?? "unexpected";
+  }
+}
+
+function rowOf(key: string): SettingRow {
+  const row = SETTINGS_CATALOGUE.find((item) => item.key === key);
+  if (row === undefined) throw new Error(`no catalogue row ${key}`);
+  return row;
+}
+
+test("check a refuses a changed byte outside the edits and overlapping edits, and passes the real result", () => {
+  const result = run(CHECK_ORIGINAL, [theme("light")]);
+  if (!result.ok) throw new Error(`refused: ${result.reason}`);
+  expect(checkReason(() => checkOuter(CHECK_ORIGINAL, result.edits, result.text))).toBe("none");
+  const tampered = result.text.replace('"a": 1', '"a": 2');
+  expect(checkReason(() => checkOuter(CHECK_ORIGINAL, result.edits, tampered))).toBe("check-a");
+  const overlapping: TextEdit[] = [
+    { start: 5, end: 9, text: "x" },
+    { start: 7, end: 10, text: "y" },
+  ];
+  expect(checkReason(() => checkOuter(CHECK_ORIGINAL, overlapping, CHECK_ORIGINAL))).toBe("check-a");
+});
+
+test("check b refuses a changed value outside the changed keys and a reordered key list, and passes the real result", () => {
+  const ordered = [{ row: rowOf("theme"), value: "light" }];
+  const result = run(CHECK_ORIGINAL, [theme("light")]);
+  if (!result.ok) throw new Error(`refused: ${result.reason}`);
+  expect(checkReason(() => checkMeaning(CHECK_ORIGINAL, ordered, result.text))).toBe("none");
+  const changedOther = result.text.replace('"a": 1', '"a": 2');
+  expect(checkReason(() => checkMeaning(CHECK_ORIGINAL, ordered, changedOther))).toBe("check-b");
+  const reordered = '{\n  "theme": "light",\n  "a": 1 // note\n}';
+  expect(checkReason(() => checkMeaning(CHECK_ORIGINAL, ordered, reordered))).toBe("check-b");
+});
+
+test("check c refuses a lost comment and an altered comment, and passes the real result", () => {
+  const result = run(CHECK_ORIGINAL, [theme("light")]);
+  if (!result.ok) throw new Error(`refused: ${result.reason}`);
+  expect(checkReason(() => checkComments(CHECK_ORIGINAL, result.text))).toBe("none");
+  const lost = result.text.replace(" // note", "");
+  expect(checkReason(() => checkComments(CHECK_ORIGINAL, lost))).toBe("check-c");
+  const altered = result.text.replace("// note", "// NOTE");
+  expect(checkReason(() => checkComments(CHECK_ORIGINAL, altered))).toBe("check-c");
 });
 
 // ---------------------------------------------------------------------------------------------------------------
 // Seeded fuzz. The oracle below is its own tokenizer; it does not use the comment or gap code of the edit.
 // ---------------------------------------------------------------------------------------------------------------
 
-const FUZZ_SEED = 52031;
+const FUZZ_SEED = Number(process.env.SETTINGS_FUZZ_SEED ?? 52031);
 const FUZZ_CASES = Number(process.env.SETTINGS_FUZZ_CASES ?? 5000);
 
 /** A linear congruential generator. Each seed gives the same cases. */
@@ -407,14 +506,57 @@ function oracleMeaning(before: Record<string, unknown>, after: Record<string, un
   return null;
 }
 
+/** The effective value of each catalogue row, as text, from the loader. The oracle uses it, not the edit's code. */
+function effectsOf(config: ConsoleConfig): Record<string, string> {
+  const out: Record<string, string> = {
+    theme: config.theme,
+    startSidebar: String(config.startSidebar),
+    startToolBlocks: config.startToolBlocks,
+    "keys.leader": chordId(config.leader),
+  };
+  for (const [name, chord] of Object.entries(config.keys)) out[`keys.${name}`] = chordId(chord);
+  return out;
+}
+
+/**
+ * Oracle: true when the changes would move the effect of a key they do not change, so check d must refuse. The expected
+ * object is the parsed file with the changes set, loaded as JSON.
+ */
+function oracleShifts(text: string, changes: SettingChange[]): boolean {
+  const expected = JSON.parse(JSON.stringify(parseJsonc(text))) as Record<string, unknown>;
+  for (const change of changes) {
+    if (!change.key.startsWith("keys.")) {
+      expected[change.key] = change.value;
+    } else {
+      const keys = (expected.keys ?? {}) as Record<string, unknown>;
+      keys[change.key.slice(5)] = change.value;
+      expected.keys = keys;
+    }
+  }
+  const before = effectsOf(loadAsClient(text).config);
+  const after = effectsOf(loadAsClient(JSON.stringify(expected)).config);
+  const changed = new Set(changes.map((change) => change.key));
+  return Object.keys(before).some((key) => !changed.has(key) && before[key] !== after[key]);
+}
+
 test(`seeded fuzz: ${FUZZ_CASES} cases hold checks a to e and the oracle`, () => {
+  // The seed is printed at start. Set SETTINGS_FUZZ_SEED to rerun a seed (an integer).
+  if (!Number.isInteger(FUZZ_SEED)) throw new Error("SETTINGS_FUZZ_SEED must be an integer");
+  console.log(`settings fuzz: seed ${FUZZ_SEED}, ${FUZZ_CASES} cases`);
   const g = generator(FUZZ_SEED);
+  let refused = 0;
   for (let index = 0; index < FUZZ_CASES; index++) {
     const text = generateFile(g);
     const changes = generateChanges(g);
     const where = `seed ${FUZZ_SEED} case ${index}`;
     const result = run(text, changes);
-    if (!result.ok) throw new Error(`${where}: refused ${result.reason}`);
+    if (!result.ok) {
+      // The only refusal a generated valid case may get is check d, when a change moves an unchanged key (ADR 0052 D4a).
+      expect(result.reason, where).toBe("check-d");
+      expect(oracleShifts(text, changes), where).toBe(true);
+      refused++;
+      continue;
+    }
     expect(oracleApply(text, result.edits), where).toBe(result.text);
     expect(oracleComments(result.text), where).toEqual(oracleComments(text));
     const before = parseJsonc(text) as Record<string, unknown>;
@@ -424,6 +566,9 @@ test(`seeded fuzz: ${FUZZ_CASES} cases hold checks a to e and the oracle`, () =>
     const again = run(result.text, changes);
     expect(again.ok && again.text, where).toBe(result.text);
   }
+  // A run where every case is refused would prove nothing, so most cases must be saved.
+  console.log(`settings fuzz: ${FUZZ_CASES - refused} saved, ${refused} refused by check d`);
+  expect(FUZZ_CASES - refused).toBeGreaterThan(FUZZ_CASES / 2);
 }, 300_000);
 
 // ---------------------------------------------------------------------------------------------------------------

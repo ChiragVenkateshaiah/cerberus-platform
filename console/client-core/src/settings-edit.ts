@@ -5,7 +5,7 @@
 import { chordId, parseChord, type Chord } from "./keymap";
 import { SETTINGS_CATALOGUE, type SettingRow } from "./settings-catalogue";
 import { MAX_CONFIG_BYTES, type ConsoleConfig } from "./console-config";
-import { loadCliConfig } from "./cli-config";
+import { loadCliConfig, secretName, type CliConfigLoad } from "./cli-config";
 import { JsoncError, parseJsonc, type MemberSpan, type ObjectSpan, type SpanRecord } from "./jsonc";
 
 /** One change: a catalogue key and its new value as file text (a choice, or a chord text such as "Ctrl+K"). */
@@ -46,6 +46,18 @@ export type EditResult = { ok: true; text: string; edits: readonly TextEdit[] } 
 /** The one line the owner sees for every refusal. It names no file content, no key and no value (ADR 0052 D4a). */
 export const EDIT_REFUSED_TEXT = "The file cannot be edited safely. Nothing was saved. Edit it by hand.";
 
+/** Loads the text of a settings file the way the client does. A test may pass another loader to check d. */
+export type TextLoader = (text: string) => CliConfigLoad;
+
+/** The client loader on one in-memory file, named cli.json. Nothing is read from disk. */
+export function loadAsClient(text: string): CliConfigLoad {
+  return loadCliConfig({
+    env: {},
+    home: "/",
+    readFile: (path) => (path.endsWith("cli.json") ? { status: "ok", text } : { status: "missing" }),
+  });
+}
+
 /** A refusal inside the edit. The message is the reason only. */
 class Refusal extends Error {
   readonly reason: EditRefusal;
@@ -76,9 +88,9 @@ const BOM = [0xef, 0xbb, 0xbf];
  * Edit the settings file. `bytes` is the file as read, and `changes` the catalogue keys to set. Any doubt is a refusal.
  * The result is the new text and its edit list; the writer (a later slice) encodes the text as UTF-8.
  */
-export function editSettings(bytes: Uint8Array, changes: readonly SettingChange[]): EditResult {
+export function editSettings(bytes: Uint8Array, changes: readonly SettingChange[], load: TextLoader = loadAsClient): EditResult {
   try {
-    const { text, edits } = plan(bytes, changes);
+    const { text, edits } = plan(bytes, changes, load);
     return { ok: true, text, edits };
   } catch (error) {
     return { ok: false, reason: error instanceof Refusal ? error.reason : "internal" };
@@ -90,7 +102,7 @@ function refuse(reason: EditRefusal): never {
 }
 
 /** Every step of the edit, then the checks a to e. Throws a Refusal for every refusal. */
-function plan(bytes: Uint8Array, changes: readonly SettingChange[]): { text: string; edits: TextEdit[] } {
+function plan(bytes: Uint8Array, changes: readonly SettingChange[], load: TextLoader): { text: string; edits: TextEdit[] } {
   if (bytes.length === 0) refuse("empty");
   if (bytes.length > MAX_CONFIG_BYTES) refuse("over-cap");
   if (BOM.every((byte, index) => bytes[index] === byte)) refuse("bom");
@@ -153,7 +165,7 @@ function plan(bytes: Uint8Array, changes: readonly SettingChange[]): { text: str
   checkComments(original, text);
   // Size runs before the loader, so an oversize result is named check e, not check d.
   if (encoder.encode(text).length > MAX_CONFIG_BYTES) refuse("check-e");
-  checkLoads(text, ordered);
+  checkLoads(original, text, ordered, load);
   return { text, edits: sorted };
 }
 
@@ -185,8 +197,12 @@ function orderChanges(changes: readonly SettingChange[]): Ordered[] {
   });
 }
 
-/** A choice must be one of its values. A chord must parse (printable ASCII, 16 characters at most). */
+/**
+ * A choice must be one of its values. A chord must parse (16 characters at most). Printable ASCII only, checked first:
+ * parseChord lower-cases the text, so a non-ASCII letter such as U+212A (Kelvin sign) would otherwise pass as "k".
+ */
 function validValue(row: SettingRow, value: string): boolean {
+  if (!/^[\x20-\x7e]*$/.test(value)) return false;
   if (row.choices !== null) return row.choices.includes(value);
   return parseChord(value) !== null;
 }
@@ -255,10 +271,11 @@ function applyEdits(text: string, edits: readonly TextEdit[]): string {
  * Check a: the outside bytes are unchanged. The gaps between the edits, in the original and in the result, must be
  * equal byte for byte. It uses the offsets of the edits only.
  */
-function checkOuter(original: string, edits: readonly TextEdit[], result: string): void {
+export function checkOuter(original: string, edits: readonly TextEdit[], result: string): void {
   let oldPos = 0;
   let newPos = 0;
   for (const edit of edits) {
+    if (edit.start < oldPos || edit.end < edit.start || edit.end > original.length) refuse("check-a");
     const gap = original.slice(oldPos, edit.start);
     const shown = result.slice(newPos, newPos + gap.length);
     if (!sameBytes(encoder.encode(gap), encoder.encode(shown))) refuse("check-a");
@@ -273,7 +290,7 @@ function checkOuter(original: string, edits: readonly TextEdit[], result: string
  * Check b: the meaning. The original, with only the changed keys set, must equal the result: same key order at the root
  * and in "keys", same values everywhere else.
  */
-function checkMeaning(original: string, ordered: readonly Ordered[], result: string): void {
+export function checkMeaning(original: string, ordered: readonly Ordered[], result: string): void {
   const expected = parseJsonc(original) as Record<string, unknown>;
   for (const { row, value } of ordered) {
     if (!row.key.startsWith("keys.")) {
@@ -310,7 +327,7 @@ function sameOrdered(a: unknown, b: unknown): boolean {
 }
 
 /** Check c: the comments are the same, in order and in text. */
-function checkComments(original: string, result: string): void {
+export function checkComments(original: string, result: string): void {
   const before = commentsOf(original);
   const after = commentsOf(result);
   if (before.length !== after.length || before.some((text, index) => text !== after[index])) refuse("check-c");
@@ -354,19 +371,33 @@ function endOfString(text: string, start: number): number {
 }
 
 /**
- * Check d: the strict loader (cli-config) reads the result with no notice, and the effective settings are the changed
- * values. The reader is a function of this check: it returns the new text and nothing else. No file is read.
+ * Check d: the strict loader (cli-config) reads the original and the result. A secret key in the file is refused. The
+ * result may not give a new notice. Each changed row holds its new value, and each other row keeps its effective value
+ * (a key can change the effect of another key, as in ADR 0052 D4a). No file is read.
  */
-function checkLoads(result: string, ordered: readonly Ordered[]): void {
-  const loaded = loadCliConfig({
-    env: {},
-    home: "/",
-    readFile: (path) => (path.endsWith("cli.json") ? { status: "ok", text: result } : { status: "missing" }),
-  });
-  if (loaded.notice !== undefined) refuse("check-d");
-  for (const { row, value } of ordered) {
-    if (!effectiveMatches(loaded.config, row, value)) refuse("check-d");
+function checkLoads(original: string, result: string, ordered: readonly Ordered[], load: TextLoader): void {
+  if (secretName(parseJsonc(original)) !== null) refuse("check-d");
+  const before = load(original);
+  const after = load(result);
+  if (after.notice !== before.notice) refuse("check-d");
+  for (const row of SETTINGS_CATALOGUE) {
+    const change = ordered.find((item) => item.row.key === row.key);
+    if (change !== undefined) {
+      if (!effectiveMatches(after.config, row, change.value)) refuse("check-d");
+    } else if (effectiveOf(before.config, row) !== effectiveOf(after.config, row)) {
+      refuse("check-d");
+    }
   }
+}
+
+/** The effective value of one catalogue row as text: the choice, or the chord id. */
+function effectiveOf(config: ConsoleConfig, row: SettingRow): string {
+  if (row.key === "theme") return config.theme;
+  if (row.key === "startSidebar") return config.startSidebar ? "shown" : "hidden";
+  if (row.key === "startToolBlocks") return config.startToolBlocks;
+  const name = row.key.slice("keys.".length);
+  const chord: Chord | undefined = name === "leader" ? config.leader : (config.keys as Readonly<Record<string, Chord>>)[name];
+  return chord === undefined ? "" : chordId(chord);
 }
 
 /** True when the loaded config holds the changed value. A chord is compared by its id. */
