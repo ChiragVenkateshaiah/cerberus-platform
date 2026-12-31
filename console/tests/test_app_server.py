@@ -1382,10 +1382,12 @@ def test_serve_directory_search_stops_at_the_git_root(serve_run, config_tree):
     [["somewhere", "--investigator"], ["somewhere", "elsewhere"], ["--investigator", "somewhere"]],
 )
 def test_a_directory_or_a_word_needs_serve(serve_run, capsys, argv):
-    assert server.main(argv, environ=serve_run.env) == 2
+    with pytest.raises(SystemExit) as info:  # an argparse exit, like any stray argument
+        server.main(argv, environ=serve_run.env)
+    assert info.value.code == 2
     assert serve_run.binds == [] and serve_run.runs == [] and serve_run.loaded == []
     err = capsys.readouterr().err
-    assert err.startswith("Refused: ") and "somewhere" not in err and "elsewhere" not in err
+    assert "error: " in err and "somewhere" not in err and "elsewhere" not in err
 
 
 @pytest.mark.parametrize(

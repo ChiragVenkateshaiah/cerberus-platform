@@ -504,12 +504,12 @@ def main(argv: list[str], environ=None) -> int:
         help="with serve: the start folder of the project file search (default: this folder)",
     )
     args = parser.parse_args(argv)
+    # A stray word or folder is an argparse exit (SystemExit 2), as an unknown argument was before
+    # `serve` existed. parser.error prints a fixed line: it never echoes the argument.
     if args.directory is not None and args.command != "serve":
-        print("Refused: a directory needs the serve command.", file=sys.stderr)
-        return 2
+        parser.error("a directory needs the serve command")
     if args.directory is None and args.command not in (None, "serve"):
-        print("Refused: the only command is serve.", file=sys.stderr)
-        return 2
+        parser.error("the only command is serve")
     if args.command == "serve":
         if args.live:
             print("Refused: serve does not take --live.", file=sys.stderr)
