@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-31T07:18:45Z",
+  "generated_at": "2026-12-31T13:15:14Z",
   "phases": [
     {
       "number": 0,
@@ -3997,6 +3997,12 @@
             "title": "docs: ADR 0051 (Proposed) - local model provider (Ollama), test use",
             "date": "2026-12-31",
             "merge": "d624171"
+          },
+          {
+            "number": 554,
+            "title": "feat(console): S4 PR A - serve [directory] for the investigator server (21.23e)",
+            "date": "2026-12-31",
+            "merge": "b0a77a2"
           }
         ],
         "runs": []
@@ -5611,6 +5617,12 @@
       "title": "docs: ADR 0051 (Proposed) - local model provider (Ollama), test use",
       "date": "2026-12-31",
       "merge": "d624171"
+    },
+    {
+      "number": 554,
+      "title": "feat(console): S4 PR A - serve [directory] for the investigator server (21.23e)",
+      "date": "2026-12-31",
+      "merge": "b0a77a2"
     }
   ]
 }

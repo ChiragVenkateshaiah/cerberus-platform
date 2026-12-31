@@ -5,7 +5,7 @@
 // through clean().
 import { parseArgs } from "node:util";
 import { join } from "node:path";
-import { type Api, createApi, type FetchLike, MAX_MESSAGE_BYTES } from "../api";
+import { type Api, checkBaseUrl, createApi, type FetchLike, MAX_MESSAGE_BYTES } from "../api";
 import { ApiError, ConfigError, InputError, NetworkError, ProtocolError } from "../errors";
 import type { StreamEvent, ToolResultEvent, TurnAccepted, TurnDone, TurnFailed } from "../api-schema.gen";
 import { clean } from "../sanitize";
@@ -39,7 +39,7 @@ const DEFAULT_CODES: Record<number, string> = { 1: "failed", 2: "usage", 3: "no_
 
 export const USAGE_TEXT =
   'Usage: cerberus-run [--session <id> | --last] [--tools] [--json] [--timeout <s>] -- "<question>" (use - to read the question from stdin)';
-export const NO_SERVER_TEXT = "No console server is running on this machine. Start it with: make app-investigator";
+export const NO_SERVER_TEXT = "No console server is running on this machine. Start it with: make serve";
 export const TOKEN_REFUSED_TEXT = "The token was refused. The server may have restarted; run again.";
 export const QUESTION_TEXT = "The question is empty or too long.";
 export const QUESTION_BAD_TEXT = "The question is not valid text.";
@@ -526,6 +526,8 @@ async function execute(argv: readonly string[], io: CliIo, run: RunRecord, contr
   try {
     const question = await readQuestion(args.question, io, controller.signal);
     const baseUrl = pick(io.env.CERBERUS_INV_URL, DEFAULT_URL);
+    // The URL is checked before the token file is read (ADR 0050 Amendment 2 D13 e). A bad URL exits 2.
+    checkBaseUrl(baseUrl);
     const tokenPath = pick(io.env.CERBERUS_INV_TOKEN_FILE, join(io.home, ".cerberus", "console.token"));
     const token = readTokenOrStop(tokenPath);
     const overflow = { tooMuch: false };

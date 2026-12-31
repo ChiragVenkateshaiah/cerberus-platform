@@ -1,0 +1,68 @@
+# S4 PR B capture: two terminal clients on one fake-model server (fixture data only).
+# Both clients attach with --server http://127.0.0.1:<port> and a folder argument.
+# Each client sends one question, and each gets one scripted reply (no model call).
+# The notice (the folder argument is not sent) is proved by args.test.ts; it is not captured here.
+# Taken with tmux capture-pane -p at 100x30. The token and the paths are not in the capture.
+# Busy on the same session is not captured here; the Python stress test proves it.
+=== client 1
+FAKE MODEL - synthetic text only
+> 1 hello from clien
+│ You
+│ hello from client one
+
+turn 1 started on fake
+
+estimate: 1258 of 12000 input tokens
+
+│   + [ok] runs                                                                         seen in 0 ms
+
+estimate: 2072 of 12000 input tokens
+
+│ > + [ok] review                                                                       seen in 0 ms
+
+estimate: 2217 of 12000 input tokens
+
+This is a scripted reply from the fake model. No model was called and nothing was analysed. The tool
+results above come from the recorded run data.
+
+
+
+
+
+
+
+│ > |
+│ Enter sends. Escape cancels a running turn. Ctrl+C clears or quits.
+status: done | model calls 3 of 12 | model: Fake model (scripted, no cost) | mode: fake | model cost
+error: none
+=== client 2
+FAKE MODEL - synthetic text only
+> 1 hello from clien
+│ You
+│ hello from client two
+
+turn 1 started on fake
+
+estimate: 1258 of 12000 input tokens
+
+│   + [ok] runs                                                                         seen in 1 ms
+
+estimate: 2072 of 12000 input tokens
+
+│ > + [ok] review                                                                       seen in 0 ms
+
+estimate: 2217 of 12000 input tokens
+
+This is a scripted reply from the fake model. No model was called and nothing was analysed. The tool
+results above come from the recorded run data.
+
+
+
+
+
+
+
+│ > |
+│ Enter sends. Escape cancels a running turn. Ctrl+C clears or quits.
+status: done | model calls 3 of 12 | model: Fake model (scripted, no cost) | mode: fake | model cost
+error: none

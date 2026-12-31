@@ -139,7 +139,7 @@ web-e2e: ## LOCAL and CI (job web-e2e in console-bun.yml, not a required check),
 	cd console/web && bun run e2e
 
 .PHONY: tui
-tui: ## LOCAL, no AWS: the terminal client on the local console server (CERBERUS_INV_URL, CERBERUS_INV_TOKEN_FILE; needs Bun; exits 1 with one line when the settings are bad; ARGS=--last opens the newest session)
+tui: ## LOCAL, no AWS: the terminal client on the local console server (CERBERUS_INV_URL, CERBERUS_INV_TOKEN_FILE; needs Bun; exits 1 with one line when the settings are bad; ARGS='[directory] [--server URL] [--last]'; ARGS=--last opens the newest session)
 	cd console/tui && bun --conditions=browser src/main.tsx $(ARGS)
 
 .PHONY: demo-video

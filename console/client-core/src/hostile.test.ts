@@ -22,18 +22,22 @@ const frame = (e: StreamEvent) => `id: ${e.seq}\nevent: ${e.type}\ndata: ${JSON.
 const apply = (state: ConsoleState, ...events: StreamEvent[]) =>
   events.reduce((s, event) => reduce(s, { type: "stream/event", event }), state);
 
-test("the request goes to 127.0.0.1 for each accepted spelling, and no other host is accepted", async () => {
-  for (const baseUrl of ["http://127.1:8765", "http://127.0.0.1:8765"]) {
+test("the request goes to the literal loopback host for each accepted form, and no other host is accepted", async () => {
+  // ADR 0050 Amendment 2 D13 e: only the two literal forms. "127.1" is refused (the URL parser would rewrite it).
+  for (const [baseUrl, expected] of [
+    ["http://127.0.0.1:8765", "http://127.0.0.1:8765/api/inv/models"],
+    ["http://[::1]:8765", "http://[::1]:8765/api/inv/models"],
+  ] as const) {
     let url = "";
     const fetch: FetchLike = async (input) => {
       url = input;
       return Response.json({ ok: true, models: [] });
     };
     await createApi({ baseUrl, token: TOKEN, fetch }).listModels();
-    expect(url).toBe("http://127.0.0.1:8765/api/inv/models");
+    expect(url).toBe(expected);
   }
   for (const baseUrl of [
-    "http://[::1]:8765",
+    "http://127.1:8765",
     "http://0.0.0.0:8765",
     "http://127.0.0.2:8765",
     "http://localhost:8765",
