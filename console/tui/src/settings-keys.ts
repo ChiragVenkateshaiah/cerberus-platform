@@ -81,7 +81,7 @@ function leaderRefusal(state: KeyState, chord: Chord): string | null {
 }
 
 /**
- * One capture. input is the key press, or null when Escape or Ctrl+C ended the capture. The result is the new state and
+ * One capture. input is the key press, or null when Escape ended the capture. The result is the new state and
  * one fixed line. A refused press keeps the old state. Any other press ends the capture, so the owner presses Enter again
  * to try another chord.
  */

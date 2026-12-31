@@ -323,6 +323,31 @@ describe("the client settings panel (keys only)", () => {
     }
   });
 
+  test("Undo changes restores the sidebar and the tool blocks to the start-up values, on the screen", async () => {
+    const mounted = await mount({ width: 140, height: 40 });
+    try {
+      // The turn loads first: a new session would reset the tool blocks to the start-up value (ADR 0052 D1).
+      loadTurn(mounted.store, [{ name: "lookup", text: "first-result" }], { id: SESSION_A });
+      expect(await frameOf(mounted.setup)).not.toContain("result: first-result");
+      await openByCommand(mounted);
+      await press(mounted.setup, "down");
+      await press(mounted.setup, "enter");
+      await press(mounted.setup, "down");
+      await press(mounted.setup, "enter");
+      expect(await frameOf(mounted.setup)).toContain("> startToolBlocks  open  (changed)");
+      await press(mounted.setup, "home");
+      for (let i = 0; i < PANEL_ROWS.length + 1; i += 1) await press(mounted.setup, "down");
+      expect(await frameOf(mounted.setup)).toContain("> Undo changes");
+      await press(mounted.setup, "enter");
+      await press(mounted.setup, "escape");
+      const frame = await frameOf(mounted.setup);
+      expect(frame).toContain("Sessions");
+      expect(frame).not.toContain("result: first-result");
+    } finally {
+      await mounted.setup.dispose();
+    }
+  });
+
   test("a tool blocks change holds for the run: a new session keeps it, and a hidden sidebar stays hidden", async () => {
     const mounted = await mount({ width: 140, height: 40 });
     try {

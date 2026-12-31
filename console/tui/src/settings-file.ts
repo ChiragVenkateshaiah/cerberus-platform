@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import {
   chordId,
   chordText,
+  type ChordAction,
   configDir,
   configFromRecord,
   DEFAULT_KEYMAP,
@@ -23,7 +24,10 @@ import {
   KEY_ACTIONS,
   loadCliConfig,
   MAX_CONFIG_BYTES,
+  parseChord,
   parseJsonc,
+  parseKeymap,
+  parseLeader,
   readSettingsFile,
   SETTINGS_CATALOGUE,
   secretName,
@@ -404,9 +408,16 @@ export function presentKeys(dir: string, ops: Partial<FileOps> = {}): string[] {
   const members = root as Record<string, unknown>;
   const keysObject = members.keys;
   const inKeys = typeof keysObject === "object" && keysObject !== null && !Array.isArray(keysObject) ? (keysObject as Record<string, unknown>) : {};
+  // The keys the loader keeps (parseKeymap and parseLeader, as cli-config reads them). A key it drops does not read "set in file".
+  const keymap = parseKeymap(inKeys);
+  const leader = parseLeader(Object.prototype.hasOwnProperty.call(inKeys, "leader") ? inKeys.leader : undefined, keymap);
   return SETTINGS_CATALOGUE.filter((row) => {
     if (!row.key.startsWith("keys.")) return Object.prototype.hasOwnProperty.call(members, row.key);
-    return Object.prototype.hasOwnProperty.call(inKeys, row.key.slice("keys.".length));
+    const name = row.key.slice("keys.".length);
+    if (!Object.prototype.hasOwnProperty.call(inKeys, name)) return false;
+    const effective = name === "leader" ? leader : keymap[name as ChordAction];
+    const chord = parseChord(inKeys[name]);
+    return chord !== null && chordId(chord) === chordId(effective);
   }).map((row) => row.key);
 }
 

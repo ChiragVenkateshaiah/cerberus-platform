@@ -5,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chordText, DEFAULT_KEYMAP, DEFAULT_LEADER, defaultConfig, loadCliConfig, MAX_CHORD_CHARS, parseChord, type Chord } from "console-client-core";
+import { chordText, DEFAULT_KEYMAP, DEFAULT_LEADER, defaultConfig, loadCliConfig, parseChord, type Chord } from "console-client-core";
 import { helpBody } from "./commands";
 import { helpLeaderHead } from "./help-overlay";
 import { PANEL_ROWS, UNDO_TEXT } from "./settings-panel";
@@ -63,7 +63,7 @@ describe("the capture rules (pure, ADR 0052 D2)", () => {
     expect(chordFromInput(ctrl("K"))).toBeNull();
   });
 
-  test("Escape or Ctrl+C that ended the capture keeps the old state and says so", () => {
+  test("Escape that ended the capture keeps the old state and says so", () => {
     const outcome = captureKey(START, "keys.palette", null);
     expect(outcome.state).toEqual(START);
     expect(outcome.notice).toBe(KEPT_TEXT);
@@ -114,11 +114,10 @@ describe("the capture rules (pure, ADR 0052 D2)", () => {
     expect(chordText(leader.leader)).toBe("Ctrl+B");
   });
 
-  test("a chord text of 16 or 17 characters is refused by the grammar, which allows at most 12 here", () => {
-    expect(MAX_CHORD_CHARS).toBe(16);
-    expect(parseChord("x".repeat(MAX_CHORD_CHARS + 1))).toBeNull();
-    expect(parseChord(`Ctrl+${"k".repeat(MAX_CHORD_CHARS - 5)}`)).toBeNull();
-    expect(parseChord(`Ctrl+${"k".repeat(MAX_CHORD_CHARS - 6)}`)).toBeNull();
+  test("a chord text with more than one key name is refused by the grammar, at any length", () => {
+    expect(parseChord("x".repeat(17))).toBeNull();
+    expect(parseChord(`Ctrl+${"k".repeat(10)}`)).toBeNull();
+    expect(parseChord(`Ctrl+${"k".repeat(11)}`)).toBeNull();
     expect(parseChord("Ctrl+K")).toEqual({ key: "k", ctrl: true, alt: false });
   });
 
@@ -133,6 +132,19 @@ describe("the capture rules (pure, ADR 0052 D2)", () => {
 });
 
 describe("the help heading and the help text follow the leader (F15)", () => {
+  test("/help shows the leader in use on screen, not the default", async () => {
+    const mounted = await mount({ width: 140, height: 40, leader: { key: "b", ctrl: true, alt: false } });
+    try {
+      await typeLine(mounted.setup, "/help");
+      await press(mounted.setup, "enter");
+      const frame = await frameOf(mounted.setup);
+      expect(frame).toContain("Ctrl+B, then a key: the leader key.");
+      expect(frame).not.toContain("Ctrl+L, then a key");
+    } finally {
+      await mounted.setup.dispose();
+    }
+  });
+
   test("the heading and the help line show the leader in use", () => {
     const b: Chord = { key: "b", ctrl: true, alt: false };
     expect(helpLeaderHead()).toBe("Leader keys: Ctrl+L, then a key");
@@ -161,16 +173,20 @@ describe("the capture on the screen (keyboard set, ADR 0041 D5)", () => {
     }
   });
 
-  test("Ctrl+C ends the capture and does not close the panel or quit the client", async () => {
-    const mounted = await mount({ width: 140, height: 40 });
+  test("Ctrl+C during a capture closes the panel, changes no chord, writes nothing and does not quit", async () => {
+    const { files, saves } = fakeSettingsFiles();
+    const mounted = await mount({ width: 140, height: 40, settingsFiles: files });
     try {
       await openByCommand(mounted);
       await startCapture(mounted, "keys.palette");
       await press(mounted.setup, CTRL_C);
       const frame = await frameOf(mounted.setup);
-      expect(frame).toContain(TITLE);
-      expect(frame).toContain(KEPT_TEXT);
+      expect(frame).not.toContain(TITLE);
+      expect(frame).not.toContain(CAPTURE_TEXT);
       expect(mounted.quits()).toBe(0);
+      expect(saves).toEqual([]);
+      await press(mounted.setup, CTRL_K);
+      expect(await frameOf(mounted.setup)).toContain(PALETTE_MENU_ROW);
     } finally {
       await mounted.setup.dispose();
     }
@@ -303,6 +319,19 @@ describe("the capture on the screen (keyboard set, ADR 0041 D5)", () => {
     }
   });
 
+  test("a key the loader drops does not read (set in file), and a key it keeps does", () => {
+    const dir = mkdtempSync(join(tmpdir(), "cerberus-keys-dropped-"));
+    try {
+      chmodSync(dir, 0o700);
+      const path = join(dir, "cli.json");
+      writeFileSync(path, '{ "theme": "light", "keys": { "palette": "Ctrl+O", "sessions": "Ctrl+K", "tabNew": "Alt+T", "leader": "Ctrl+K", "help": "not a chord" } }');
+      chmodSync(path, 0o600);
+      expect(presentKeys(dir)).toEqual(["theme", "keys.tabNew"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("the rows show a file's keys and a set-in-file mark, from the panel's open, not from the file text", async () => {
     const files: SettingsFiles = {
       open: () => ({ baseline: { kind: "absent" }, note: null, present: ["theme", "keys.palette"] }),
@@ -321,7 +350,7 @@ describe("the capture on the screen (keyboard set, ADR 0041 D5)", () => {
     }
   });
 
-  test("the leader of the start-up shows on the start screen, and a shifted chord is refused with a fixed line and no key name on screen", async () => {
+  test("the leader of the start-up shows on the start screen, and a letter with no Ctrl or Alt is refused with a fixed line and no key name on screen", async () => {
     const leader: Chord = { key: "b", ctrl: true, alt: false };
     const mounted = await mount({ width: 140, height: 40, leader });
     try {

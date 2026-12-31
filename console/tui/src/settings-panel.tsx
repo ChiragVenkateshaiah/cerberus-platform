@@ -57,7 +57,7 @@ export interface SettingsPanelProps {
   inFile?: readonly string[];
   /** Called with the row's name and its next value when Enter is pressed on a Look or Layout row. */
   onChoose: (key: string, next: string) => void;
-  /** Called with a key row's name and the next key press, or null when Escape or Ctrl+C ends the capture (ADR 0052 D2). */
+  /** Called with a key row's name and the next key press, or null when Escape ends the capture (ADR 0052 D2). */
   onChord: (key: string, input: CaptureInput | null) => void;
   /** Called when Enter is pressed on the Save row. */
   onSave: () => void;
@@ -98,12 +98,14 @@ export function SettingsPanel(props: SettingsPanelProps) {
     }
     props.onChoose(row.key, nextChoice(row, props.values[row.key]));
   };
-  // The capture takes the next key press. Escape and Ctrl+C end it without a change, and close nothing.
+  // The capture takes the next key press. Escape ends it without a change. Ctrl+C closes the panel, with no change and
+  // nothing written (ADR 0052 D2).
   const takeKey = (key: ListKey): boolean => {
     const row = capturing();
     if (row === null) return false;
     setCapturing(null);
-    if (key.name === "escape" || (key.ctrl && key.name === "c")) props.onChord(row, null);
+    if (key.ctrl && key.name === "c") props.onClose();
+    else if (key.name === "escape") props.onChord(row, null);
     else props.onChord(row, { name: key.name, ctrl: key.ctrl, alt: key.meta, shift: key.shift });
     return true;
   };
