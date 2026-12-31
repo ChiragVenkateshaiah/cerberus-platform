@@ -402,3 +402,183 @@ def test_skipped_steps_per_runnable_job_are_only_the_setup_steps(name):
 def test_runnable_job_has_no_working_directory_key(name):
     # No runnable job sets working-directory, so every step runs at the repo root.
     assert "working-directory:" not in job_text(name)
+
+
+def make_git_repo(path: Path, tag: str | None = None) -> None:
+    """A throwaway git repo at path, with one commit and an optional tag on it."""
+    subprocess.run(["git", "init", "-q", str(path)], check=True)
+    if tag:
+        commit = ["git", "-C", str(path), "-c", "commit.gpgsign=false"]
+        ident = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        subprocess.run([*commit, *ident, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+        subprocess.run(["git", "-C", str(path), "tag", tag], check=True)
+
+
+FETCH_STEP = (
+    "      - name: freeze tag\n"
+    "        run: |\n"
+    "          git fetch --no-tags --depth=1 origin tag e1-prompt-freeze || true\n"
+    "          true\n"
+)
+
+
+def test_a_clone_with_the_freeze_tag_is_not_refused_by_the_tag_check(tmp_path):
+    make_git_repo(tmp_path, tag="e1-prompt-freeze")
+    assert run_job_steps(FETCH_STEP, tmp_path) == 0
+
+
+class FakeLsRemote:
+    """A stand-in for subprocess.run that records each call and returns a canned result."""
+
+    def __init__(self, stdout="", returncode=0, exc=None):
+        self.stdout, self.returncode, self.exc = stdout, returncode, exc
+        self.calls = []
+
+    def __call__(self, argv, **kwargs):
+        self.calls.append((argv, kwargs))
+        if self.exc is not None:
+            raise self.exc
+        return subprocess.CompletedProcess(argv, self.returncode, stdout=self.stdout)
+
+
+def run_fetch_plan(root: Path, runner: FakeLsRemote) -> int:
+    plan = cp.plan_job("j", jobs_from(FETCH_STEP))
+    return cp.execute(plan, root, None, remote_runner=runner)
+
+
+def test_freeze_tag_present_locally_never_asks_the_remote(tmp_path, capsys):
+    make_git_repo(tmp_path, tag="e1-prompt-freeze")
+    runner = FakeLsRemote()
+    assert run_fetch_plan(tmp_path, runner) == 0
+    assert runner.calls == []
+    assert "NOT verified" not in capsys.readouterr().out
+
+
+def test_freeze_tag_absent_on_both_passes_with_one_line(tmp_path, capsys):
+    make_git_repo(tmp_path)
+    runner = FakeLsRemote(stdout="")
+    assert run_fetch_plan(tmp_path, runner) == 0
+    argv, kwargs = runner.calls[0]
+    assert argv == ["git", "-C", str(tmp_path), "ls-remote", "--tags", "origin", "e1-prompt-freeze"]
+    assert kwargs["timeout"] == cp.LS_REMOTE_TIMEOUT_S
+    out = capsys.readouterr().out
+    assert "nothing to check" in out
+    assert "NOT verified" not in out
+
+
+def test_freeze_tag_only_on_the_remote_is_not_verified(tmp_path, capsys):
+    make_git_repo(tmp_path)
+    runner = FakeLsRemote(stdout="a1b2c3\trefs/tags/e1-prompt-freeze\n")
+    assert run_fetch_plan(tmp_path, runner) == 1
+    assert "NOT verified: freeze tag e1-prompt-freeze is on origin" in capsys.readouterr().out
+
+
+def test_annotated_freeze_tag_on_the_remote_is_not_verified(tmp_path):
+    make_git_repo(tmp_path)
+    stdout = "a1b2c3\trefs/tags/e1-prompt-freeze\nd4e5f6\trefs/tags/e1-prompt-freeze^{}\n"
+    assert run_fetch_plan(tmp_path, FakeLsRemote(stdout=stdout)) == 1
+
+
+def test_a_tag_with_the_same_tail_on_the_remote_is_not_the_freeze_tag(tmp_path):
+    make_git_repo(tmp_path)
+    runner = FakeLsRemote(stdout="a1b2c3\trefs/tags/other/e1-prompt-freeze\n")
+    assert run_fetch_plan(tmp_path, runner) == 0
+
+
+@pytest.mark.parametrize(
+    "runner",
+    [
+        FakeLsRemote(stdout="", returncode=128),
+        FakeLsRemote(exc=subprocess.TimeoutExpired(cmd="git", timeout=30)),
+        FakeLsRemote(exc=OSError("git not found")),
+    ],
+    ids=["non-zero exit", "timeout", "os error"],
+)
+def test_ls_remote_failure_is_not_verified(tmp_path, capsys, runner):
+    make_git_repo(tmp_path)
+    assert run_fetch_plan(tmp_path, runner) == 1
+    assert "NOT verified: ls-remote of origin" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "run",
+    [
+        "X=1 pip install --quiet pytest==9.2.0",
+        "echo a; pip install --quiet pytest==9.2.0",
+        "true && python -m pip install pytest",
+    ],
+)
+def test_a_pip_command_that_does_not_start_a_segment_is_refused(run):
+    jobs = jobs_from(f"      - name: pip\n        run: {run}\n")
+    assert any("pip" in p for p in cp.plan_job("j", jobs)["problems"])
+
+
+def test_names_that_contain_pip_are_not_refused():
+    jobs = jobs_from("      - name: names\n        run: pytest tools/pip_audit_test.py\n")
+    assert cp.plan_job("j", jobs)["problems"] == []
+
+
+@pytest.mark.parametrize("key", ["env", "defaults"])
+def test_a_workflow_level_key_is_refused_when_the_file_is_read(tmp_path, capsys, key):
+    wf = tmp_path / "wf.yml"
+    wf.write_text(f"{key}:\n  A: b\njobs:\n  j:\n    steps:\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=f"workflow-level `{key}:`"):
+        cp.parse_jobs(wf.read_text(encoding="utf-8"))
+    assert cp.main(["--workflow", str(wf), "--list"]) == 2
+
+
+@pytest.mark.parametrize(
+    "extra, steps",
+    [
+        ("    env: {A: '1'}\n", "      - name: a\n        run: echo a\n"),
+        ("", "      - name: a\n        env: {A: '1'}\n        run: echo a\n"),
+        ("", "      - name: a\n        with: {fetch-depth: 0}\n        run: echo a\n"),
+    ],
+)
+def test_an_inline_env_or_with_map_is_refused(extra, steps):
+    assert cp.plan_job("j", jobs_from(steps, extra))["problems"]
+
+
+@pytest.mark.parametrize("value", ['"1" # note', "'1' # note", "1 # note"])
+def test_a_comment_after_an_env_value_is_refused(value):
+    steps = f"      - name: a\n        env:\n          FLAG: {value}\n        run: echo a\n"
+    assert cp.plan_job("j", jobs_from(steps))["problems"]
+
+
+def test_a_quoted_env_value_without_a_comment_is_still_read():
+    steps = '      - name: a\n        env:\n          FLAG: "1"\n        run: echo a\n'
+    jobs = jobs_from(steps)
+    assert cp.plan_job("j", jobs)["problems"] == []
+    assert jobs["j"]["steps"][1]["env"] == {"FLAG": "1"}
+
+
+def test_build_env_drops_make_pytest_and_aws_names_from_the_inherited_environment():
+    inherited = {
+        "MAKEFLAGS": "-j8",
+        "MFLAGS": "-s",
+        "PYTEST_ADDOPTS": "-x",
+        "AWS_PROFILE": "p",
+        "AWS_ACCESS_KEY_ID": "x",
+        "HOME": "/h",
+    }
+    assert cp.build_env(inherited, {}, {}) == {"HOME": "/h"}
+
+
+def test_a_relative_xdg_cache_home_is_ignored(monkeypatch):
+    monkeypatch.setenv("XDG_CACHE_HOME", "relative/cache")
+    venv = cp.venv_dir("ops-tests", "3.12")
+    assert venv == Path.home() / ".cache" / "cerberus-ci-parity" / "ops-tests-py3.12"
+
+
+def test_make_passes_job_as_one_quoted_argument(tmp_path):
+    # Mutation proof: an unquoted JOB would run the `touch` after the `;` in the shell.
+    marker = tmp_path / "ran"
+    job = f"ops-tests; touch {marker}"
+    done = subprocess.run(
+        ["make", "-C", str(ROOT), "ci-parity", f"JOB={job}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 2
+    assert not marker.exists()
