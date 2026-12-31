@@ -15,9 +15,11 @@ Brief template: `docs/guides/lane-brief-template.md`. Start every lane fresh.
 
 0. Memory gate. Before any lane, run `free -m` and note the "available" value.
    Stop under 2 GB available, and report it. Run at most 2 lanes when under 4 GB.
-1. Read the slice row. Read the line for the id in `Phases.md` (step 21.22),
-   and the row in plan section 7 and the Amendment 1 table. If the id is not
-   there, stop and report it.
+1. Read the slice row. Read the line for the id in `Phases.md` (step 21.22 or
+   21.23). Then read the row of its step in the plan: for 21.22,
+   `docs/plans/2026-12-30-console-product-shell.md` section 7 and the Amendment 1
+   table; for 21.23, `docs/plans/2026-12-31-console-three-layers-cli.md` section 7.
+   If the id is not there, stop and report it.
 2. Note the stop. The slice hours are in the row. The lane stops at 150
    percent of them. Write that number in the brief.
 3. Fill the brief. Copy `docs/guides/lane-brief-template.md`. Fill every

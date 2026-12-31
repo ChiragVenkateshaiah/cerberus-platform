@@ -854,8 +854,8 @@ hours._
       - 21.20t Leader key, long drafts and their UI. Slice A, the leader key and which-key hint: terminal #454 (2026-12-23) and web #485 (2026-12-26). Slice C, the multi-line composer (#491) and `/draft` (#494), built under ADR 0047 (Accepted 2026-12-26, #490), 2026-12-26. Slice B, the external editor, is deferred and gated.
       - 21.20u Owner decision marks (ADR 0045; gated; 18.5 h in 4 slices S1 server, S2 client-core, S3 terminal, S4 web; the scope switch is part of S1) (ACCEPTED; done: S1 #447, S2 #448, S3 #449, S4 #450, all merged by 2026-12-23)
       - 21.20v Findings and reviews list, read only: server route, terminal and web screens (done, #440, #441, #443)
-- [ ] 21.21 Versioning and releases (VERSION, names table, CHANGELOG, display, release procedure; 3 slices: S1 core, S2 display, S3 docs and CHANGELOG backfill) (S1 done, #458; S2 done: OpenAPI release key, footer and --version in the terminal and run client, README status line; web footer #461 and the README status line are done. S3: the 0.1.0 changelog draft is merged (#459); release PR #464 is a draft and waits for the owner to accept Milestone 1 and set the date and tag)
-- [ ] 21.22 Console product shell: workspace first, one design language for the terminal and the web (ADR 0050, Accepted 2026-12-30; about 39.5 h (U) of slices, up to 3 lanes, three owner reviews (ADR 0050 Amendment 1 of 2026-12-30); Phase A (terminal) built and tested, Review 1 pending the owner)
+- [ ] 21.21 Versioning and releases (VERSION, names table, CHANGELOG, display, release procedure; 3 slices: S1 core, S2 display, S3 docs and CHANGELOG backfill) (S1 done, #458; S2 done: OpenAPI release key, footer and --version in the terminal and run client, README status line; web footer #461 and the README status line are done. S3: the 0.1.0 changelog draft is merged (#459); release PR #464 is a draft and waits for the owner to accept Milestone 1 and set the date and tag; Milestone 1 now redefined: local CLI, see 21.23 (M1))
+- [ ] 21.22 Console product shell: workspace first, one design language for the terminal and the web (ADR 0050, Accepted 2026-12-30; about 39.5 h (U) of slices, up to 3 lanes, three owner reviews (ADR 0050 Amendment 1 of 2026-12-30); Phase A (terminal) built and tested, Review 1 pending the owner; Phases B and C paused; Phase A done; PAUSED: web, ADR 0050 Amendment 2 D7)
       - 21.22a ADR 0050 and its plan (2 h): done 2026-12-30 (#531)
       - Phase A, terminal: build, test, Review 1, fix buffer
       - 21.22b T1 design tokens in client-core, terminal colours read them, token-contrast test (2 h): done (#532)
@@ -867,22 +867,41 @@ hours._
       - Review 1 (owner): `make tui`; checklist items 1, 3, 4, 5, 6, 8, 9: pending the owner
       - Fix buffer A (3 h): not used yet
       - Side fixes: torn-read server fix (#537), build and test rules (#538), dev-session commands (#543)
-      - Phase B, web workspace: build, test, Review 2, fix buffer
+      - Phase B, web workspace: build, test, Review 2, fix buffer. PAUSED (web, ADR 0050 Amendment 2 D7)
       - 21.22g W0 showcase screens as lazy chunks, entry and total bundle budgets (3 h): done (#533)
-      - 21.22h W1 routes: `#/` workspace, old hash routes kept as aliases (2 h)
-      - 21.22i W2 workspace layout: sidebar, transcript, composer, status bar, no page scroll (6 h)
-      - 21.22j W3 centred connect prompt (1.5 h)
-      - Test phase B: browser tests; axe in both themes; screenshots S1 and S2 made on CI (2 h)
-      - Review 2 (owner): `make app-web`; checklist items 1, 2, 3, 4, 8, 9
-      - Fix buffer B (3 h)
-      - Phase C, web complete: build, test, Review 3, fix buffer
-      - 21.22k W4 web tool blocks, empty and error states (4 h)
-      - 21.22l W5 key parity and help overlay (3 h)
-      - 21.22m W7 Recorded data section, showcase in the main pane (2 h)
-      - 21.22n W6 and W8 screenshot baselines, README, demo script, architecture page (4 h)
-      - Test phase C: full browser suite; bundle check; demo-script walk; cloud `make verify` (2.5 h)
-      - Review 3 (owner, final): all 9 checklist items; items 5, 6, 7 new; screenshot S3; Milestone 1 sign-off
-      - Fix buffer C (3 h)
+      - 21.22h W1 routes: `#/` workspace, old hash routes kept as aliases (2 h). PAUSED (web, ADR 0050 Amendment 2 D7; resumes under a later web milestone)
+      - 21.22i W2 workspace layout: sidebar, transcript, composer, status bar, no page scroll (6 h). PAUSED (web, ADR 0050 Amendment 2 D7; resumes under a later web milestone)
+      - 21.22j W3 centred connect prompt (1.5 h). PAUSED (web, ADR 0050 Amendment 2 D7; resumes under a later web milestone)
+      - Test phase B: browser tests; axe in both themes; screenshots S1 and S2 made on CI (2 h). PAUSED (web, ADR 0050 Amendment 2 D7)
+      - Review 2 (owner): `make app-web`; checklist items 1, 2, 3, 4, 8, 9. PAUSED (web, ADR 0050 Amendment 2 D7)
+      - Fix buffer B (3 h). PAUSED (web, ADR 0050 Amendment 2 D7)
+      - Phase C, web complete: build, test, Review 3, fix buffer. PAUSED (web, ADR 0050 Amendment 2 D7)
+      - 21.22k W4 web tool blocks, empty and error states (4 h). PAUSED (web, ADR 0050 Amendment 2 D7; resumes under a later web milestone)
+      - 21.22l W5 key parity and help overlay (3 h). PAUSED (web, ADR 0050 Amendment 2 D7; resumes under a later web milestone)
+      - 21.22m W7 Recorded data section, showcase in the main pane (2 h). PAUSED (web, ADR 0050 Amendment 2 D7; resumes under a later web milestone)
+      - 21.22n W6 and W8 screenshot baselines, README, demo script, architecture page (4 h). PAUSED (web, ADR 0050 Amendment 2 D7; resumes under a later web milestone)
+      - Test phase C: full browser suite; bundle check; demo-script walk; cloud `make verify` (2.5 h). PAUSED (web, ADR 0050 Amendment 2 D7)
+      - Review 3 (owner, final): all 9 checklist items; items 5, 6, 7 new; screenshot S3; ~~Milestone 1 sign-off~~ (Milestone 1 now closes on 21.23 M1). PAUSED (web, ADR 0050 Amendment 2 D7)
+      - Fix buffer C (3 h). PAUSED (web, ADR 0050 Amendment 2 D7)
+- [ ] 21.23 Console CLI, three layers and slices (ADR 0050 Amendment 2, Accepted 2026-12-31; Milestone 1 = local CLI; plan [docs/plans/2026-12-31-console-three-layers-cli.md](docs/plans/2026-12-31-console-three-layers-cli.md), section 7; about 35.5 h (U) of slices (sum of the sub-steps; S8+ not counted), one PR per step; Ollama under ADR 0051 (reserved, not written))
+      - Milestone 1 now closes on the local CLI (S4 to S6b), not on web Review 3.
+      - 21.23a S0 record and plan state (2 h): done (this PR)
+      - 21.23b S1 CLI intro page `docs/guides/cli.md` (1.5 h): done (this PR)
+      - 21.23c S2 `cli.json(c)` loader in client-core (2.5 h): not started
+      - 21.23d S3 `cerberus.json(c)` loader in the server (4 h): not started
+      - 21.23e S4 `serve` and `--server` (attach), two clients on one server (3 h): not started
+        S4 also adds the `<directory>` argument. It sets the start folder for the project-file search (D11.2). The default is the current folder. The path is resolved with realpath and must exist. It only sets where the search starts, and the search still stops at the git root. Open for the S4 card: with one shared service and many clients, which start folder applies per session (the client sends its own start folder; the card decides).
+      - 21.23f S4b shared service: `service start`, `service set disabled`, lock file, loopback `--server` (3 h): not started
+      - 21.23g S4c `--standalone` private server (1 h): not started
+      - 21.23h S5a ADR 0051 Ollama, Opus plan through `/decision` (2 h): ADR 0051 plan done; record written as Proposed in a separate PR
+      - 21.23i S5b1 Ollama scope switch and config keys (2.5 h): not started; needs ADR 0051 accepted; own PR and own Sonnet security review
+      - 21.23j F9 mask a bare 12-digit run (ADR 0024 Amendment 1; 2 h (U)): not started; needs the owner's "I accept" first; owner choice O1 of that amendment open; merge before the first Ollama call against a model (S5b2 owner run)
+      - 21.23k S5b2 Ollama adapter, local gate, "local test model" label (4 h): not started; needs ADR 0051 accepted and 21.23j merged; own PR and own Sonnet security review
+      - 21.23l S6 `run` on the fake model and on Ollama (2 h): not started
+      - 21.23m S6b `mini`, a second interface, with its own owner review (3 h): not started
+      - 21.23n S7 `debug paths` (1 h): not started
+      - 21.23o M1 Milestone 1 review (local CLI; F-9 is its own step 21.23j and merges before it) (2 h): not started
+      - S8+ later pages of the OpenCode docs, not started
 
 ---
 
