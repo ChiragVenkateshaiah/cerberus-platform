@@ -26,9 +26,9 @@ Bun must be on `PATH`. The client reads `CERBERUS_INV_URL` (the server address) 
 `CERBERUS_INV_TOKEN_FILE` (the token file). Without them it uses the defaults in `src/config.ts`.
 If the settings are bad, the client prints one line and exits with status 1.
 
-Client settings: `cli.json` or `cli.jsonc` under `$XDG_CONFIG_HOME/cerberus/` (default `~/.config/cerberus/`, card 21.23c). With no such file, the old `~/.cerberus/console.json` is read, with a one-line notice; nothing copies it. The client writes `cli.json(c)` only on Enter on the Save row of `/settings` (ADR 0052 D4). It never writes `console.json`.
+Client settings: `cli.json` or `cli.jsonc` under `$XDG_CONFIG_HOME/cerberus/` when `XDG_CONFIG_HOME` is an absolute path (default `~/.config/cerberus/`, card 21.23c). With no such file, the old `~/.cerberus/console.json` is read, with a one-line notice that shows the install command. The old file is never changed. The client writes `cli.json(c)` only on Enter on the Save row of `/settings` (ADR 0052 D4). With no `cli.json(c)`, that Save copies the non-default values of the old file (ADR 0052 D9). It never writes `console.json`.
 
-A settings file with more than one link is refused. The folder around the file is not checked: the owner and mode checks on the open file protect the content, and a swapped-in file of another owner is refused with a notice.
+A settings file with more than one link is refused. The loader checks the file only: its owner, its mode, its links and its size. Save also checks the settings folder. It must be a real folder of this user with no group or other write bit, and its first existing parent must pass the same check. Save makes at most two missing folders, with mode 0700. Save is refused on Windows.
 
 Layout keys (ADR 0052 D1). They set the start state only. Leader `b` and `/tools` still change it for the run, and
 nothing saves that change.
@@ -74,7 +74,7 @@ The `keys` object (card 21.20i) sets the chord of an action. The actions are `pa
 `cancel`, `export`, `retry` and `help`. A chord is Ctrl or Alt, or both, with one letter or digit, or a
 function key (F1 to F12). Example: `{ "keys": { "sessions": "Alt+S" } }`. A bad chord, a clash, or a
 reserved chord gives that action its default. A Ctrl chord with C, H, I, J, M, Q, S or Z is reserved,
-with or without Alt. The defaults are Ctrl+K palette, Ctrl+O sessions, Ctrl+G new, Ctrl+X cancel,
+with or without Alt. Alt+1 to Alt+8 are reserved too. The defaults are Ctrl+K palette, Ctrl+O sessions, Ctrl+G new, Ctrl+X cancel,
 Ctrl+E export, Ctrl+Y retry and F1 help.
 
 The leader key (card 21.20t) arms a second key. Press Ctrl+L, then one letter within 2 seconds. A hint
@@ -147,9 +147,9 @@ The panel opens with `/settings`, from the command menu row `/settings`, or with
 - `Undo changes` drops every run change, the keys too. It reads no file and writes nothing.
 - The `theme` row reads `applies at next start`. The colours are set once at start-up, so a theme change is not drawn while the client runs.
 - The panel says `Changes last for this run. Save writes them to the file. Escape closes.` Escape keeps the run changes and writes nothing (ADR 0052 D3).
-- Save writes only the rows that changed in this run. It writes the file in `$XDG_CONFIG_HOME/cerberus` (default `~/.config/cerberus`): `cli.json` or `cli.jsonc`, whichever exists. Only Enter on the Save row writes. The owner's comments, spacing, order and unknown keys stay. A link, a foreign owner, a second link, a group or world write bit, a secret key, invalid UTF-8 or a result over 4096 bytes is refused with one fixed line, and nothing is written (ADR 0052 D4 and D4a).
-- With no `cli.json` or `cli.jsonc`, the first Save writes `cli.json` in plain JSON. It copies the non-default `theme`, `startSidebar`, `startToolBlocks` and `keys` of the old `~/.cerberus/console.json`. The old file is not changed. The panel says so before Save (ADR 0052 D9).
-- Reload from file reads the file again and drops the run changes. It applies the keys and the leader key of the file at once. A file that is refused (both files, a bad, secret or unreadable file) changes nothing and shows its line. A gated key is ignored with its notice, and the rest of the file applies (ADR 0052 D5).
+- Save writes only the rows that changed in this run. It writes the file in `$XDG_CONFIG_HOME/cerberus` (default `~/.config/cerberus`): `cli.json` or `cli.jsonc`, whichever exists. Only Enter on the Save row writes. The owner's comments, spacing, order and unknown keys stay. A link, a foreign owner, a second link, a group or world write bit, a folder that is not private, a secret key, invalid UTF-8 or a result over 4096 bytes is refused with one fixed line, and nothing is written (ADR 0052 D4 and D4a). A save that works shows `Saved to <file name>. A theme change applies at next start.`
+- With no `cli.json` or `cli.jsonc`, the first Save writes `cli.json` in plain JSON. It copies the non-default catalogue values of the old `~/.cerberus/console.json`: `theme`, `startSidebar`, `startToolBlocks`, the `keys` actions and `keys.leader`. The old file is not changed. The panel says so before Save (ADR 0052 D9).
+- Reload from file reads the file again and drops the run changes. It applies the keys, the leader key and the two layout rows of the file at once. The theme applies at next start. A file that is refused (both files, a bad, secret or unreadable file) changes nothing and shows its line. A gated key is ignored with its notice, and the rest of the file applies (ADR 0052 D5).
 - Save is refused on Windows. The settings file is written on Linux and macOS only.
 - A running turn does not block the panel. The panel takes the keys until it closes; typed text does not reach the draft.
 
