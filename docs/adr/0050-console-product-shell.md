@@ -371,3 +371,154 @@ Status: **Accepted** (2026-12-30), design stage. Phase A built and tested 2026-1
 | Bundle budgets (92 KB entry, 100 KB total, U) | W0 measured build; `check-bundle-size.mjs` history note | W0 measured 2026-12-30: entry 82.36 KB, total 98.82 KB, CSS 5.82 KB (#533). After the terminal slices (Phase A, 2026-12-30) the web JS total is 99.03 KB of the 100 KB budget, so the headroom is 0.97 KB. The cause of the 0.21 KB rise is not checked. A budget decision is needed before Review 2 (plan, Phases and reviews) |
 | Terminal colour depth (16-colour or hex) decided before T1 | owner or Sonnet review | done 2026-12-30: hex as today (colors.ts already uses hex); no 16-colour fallback; the Sonnet review of this slice confirms |
 | Idea source and clean-room statement in each PR | the PR description (ADR 0043 D2) | pending |
+
+## Amendment 2 (2026-12-31)
+
+Status of this amendment: **Proposed** (2026-12-31). The owner decides acceptance. The record above stays Accepted (2026-12-30).
+
+Plan: [the plan](../plans/2026-12-31-console-three-layers-cli.md), 2026-12-31. Marks: (U) unverified. The facts are in the plan, section 2.
+
+Owner words (2026-12-31, verbatim):
+
+> "accept Review 1. But I am going to feed the designs and concepts to build on. Let's start with CLI firstly. I mean, I will read the document https://opencode.ai/docs/cli/ and we will implement only the CLI features and functionalities for now. Let's alter the defined plan with PR that we created yesterday to the feature by feature development now, We will focus on building three layers for Cerberus: 1. Terminal Client - It owns Theme, keybinds, input, tabs, alerts, diffs - ~/.config/cerberus/cli.json 2. Background server - it owns Sessions, agents, models, permissions, tools, plugins, MCP - ~/.config/cerberus/cerberus.json(c) and project cerberus.json(c) 3. Extension points - Plugins, SDK, HTTP API, client library - @cerberus/plugin, @cerberus/client, /openapi.json. Let's connect two different clients (TUI and desktop) to the same server. This is why CLI settings live in cli.json and agents, model, and permission settings live in cerberus.json. Let the docs state this split in the CLI intro page."
+
+Owner answers of 2026-12-31: Milestone 1 is "just CLI local". A small local Ollama model makes the calls for testing. The first commands are `serve` and `attach`.
+
+## Context
+
+Review 1 (the terminal) was accepted on 2026-12-31. The owner asked to change direction. The owner chose a CLI first milestone, built one feature at a time. Phase B must not start. The web comes later, on AWS.
+
+This amendment changes D7 of Amendment 1 and adds D10 to D16. Facts and options are in the plan.
+
+### Change to D7 (Amendment 1)
+
+Web Phases B and C are paused, not cancelled. Reviews 2 and 3 move with them. Phase A's fix buffer is closed by the owner's acceptance. F-9 (masking) stays a separate item. It must be fixed before Milestone 1 closes, because real model text now reaches the screen.
+
+### D10. Three layers
+
+1. **Terminal client.** It owns the theme, keybinds, input, tabs, alerts and diff display. This is `console/tui` and the display parts of `console/client-core`.
+2. **Background server.** It owns sessions, agents, models, permissions, tools, plugins and MCP. This is `console/cerberus_investigator`.
+3. **Extension points.** `@cerberus/plugin`, `@cerberus/client` (the future name of the API part of client-core) and `/openapi.json`. These are design only. Nothing is built or published here.
+
+A client never reads `cerberus.json`. The server never reads `cli.json`.
+
+### D11. Config split
+
+1. **Client config.** `$XDG_CONFIG_HOME/cerberus/cli.json` or `cli.jsonc`. The default folder is `~/.config/cerberus/`. It holds the theme, `keys`, `keys.leader`, and later client-only keys.
+2. **Server config.** The global file `~/.config/cerberus/cerberus.json(c)`, and a project file `cerberus.json(c)`. The project file is searched upward from the start folder. The search stops at the git root. With no git root, the search stops at the start folder.
+3. **Precedence, low to high:** defaults, the global file, the project file, then server start flags. Objects deep-merge. Arrays and scalars replace.
+4. **JSONC** (comments and trailing commas) in both files. Each side has a small parser, with shared test fixtures: TypeScript in client-core, Python in the server. No new dependency. If `x.json` and `x.jsonc` sit in one folder, that is an error. The error names both files.
+5. **Project trust.** A project file may only make settings stricter. It may narrow permissions, pick a model, or pick a default agent. A project file may pick a model only from the entries that the global file allows. It may not set the scope, add a plugin, MCP, shell or provider. It may not widen a permission or point outside the project. A key that loosens a setting is an error. A project file is read with an allowlist. Any key not on the allowlist is an error, not a warning. The allowlist holds only the strict-only keys of this item.
+6. **Bad files.** The client falls back to the defaults and shows a one-line notice (today's rule). The server stops at start and prints the path and the reason. The defaults are the strictest settings.
+7. **Reserved keys.** Keys for gated functions are rejected with "gated by ADR 0043 D3": plugin, mcp, shell, edit, provider and share. The `provider` key opens only for the `ollama` sub-key, and only after ADR 0051 is accepted.
+8. **Limits.** `cli.json` is 4 KB. `cerberus.json` is 16 KB. Unknown keys warn on the server, except in a project file, where they are errors (D11.5). The client ignores them.
+9. **Secrets.** Loaders reject keys named `token`, `key`, `secret`, `password` and `apiKey`. No `{env:...}` or `{file:...}` substitution in v1.
+10. **File modes.** The server refuses a config file (global or project) that is group-writable, world-writable, or owned by another user. The check follows the style of `house_rules.py:93`.
+11. **Error text.** Config errors print the file path and the key name. They never print the value.
+
+### D12. Migration and state
+
+With no `cli.json(c)`, the client reads `~/.cerberus/console.json`. It shows a one-line notice with the copy command. Nothing writes or moves the file automatically. ADR 0045 allows one write only. The fallback is removed one release after 0.1.0 (owner choice O6). The token, sessions, decision marks and house rules stay in `~/.cerberus/`, unchanged.
+
+### D13. One server, many clients
+
+The HTTP API (`/api/inv/*` and `openapi.json`) is the only contract. A client imports no server code.
+
+- The server binds 127.0.0.1 only. Bind host is not a config key.
+- Every client uses the bearer token from `~/.cerberus/console.token`, under the existing owner and mode checks.
+- One live event stream and one running turn per session. A second stream or a second run gets "busy". The Ollama adapter is serial: one turn at a time on the whole server. A missing `serial` flag counts as serial.
+- S4 either keeps this rule or changes it, and the slice card must say which. Two TUIs on one server mean two different sessions, or one writer plus a refused second stream. Only an S4 decision can change this rule.
+- Serving `/openapi.json` is design only here.
+- The TUI and the desktop are the two named clients. The web is a later third client.
+- The desktop is NOT built. ADR 0042 D1 and ADR 0050 D8 stand until a new record.
+
+### D14. CLI slices, one feature at a time
+
+The loop for each slice:
+
+1. The owner reads one section of the OpenCode CLI docs.
+2. The main session writes a card: the command, the flags, the owner's look, the test, and the gate touched.
+3. Haiku builds. Sonnet tests. Sonnet reviews. A pull request opens. The owner gives the merge word.
+4. The PR body names OpenCode as the idea source, and says the code is ours (ADR 0043 D2).
+
+The command classes below come from memory (U). The owner confirms them from the page.
+
+- **Open now** (the fake model, or Ollama, with no new write): `serve`, `attach`, `run`, `session list`, `models`, `export`, `--version`, `debug config`. `export` writes only a file that the owner asks for.
+- **Needs a card check or a record:** `import` and `stats`. The card for `import` must show that it writes only inside the session store, with the existing caps, and does not widen ADR 0045 D1. Otherwise `import` needs its own record. The card for `stats` must show that it reads only aggregates.
+- **Gated by ADR 0039 D8 and ADR 0041 D6:** `auth`, and any command that picks a live cloud model.
+- **Gated by ADR 0043 D3.** Each needs its own record: `mcp`, `agent create`, `github`, `pr`, `acp`, `share`.
+- **Out of scope:** `upgrade` and `uninstall` (nothing is distributed). The web (paused).
+
+### D15. Milestone 1 and the web
+
+Milestone 1 is redefined as "local CLI". It closes when the owner reviews CLI slices S4 to S6, and the other slices the owner picks. Web Review 3 no longer closes it.
+
+Release 0.1.0 (PR #464) stays a draft. Its scope becomes "local CLI with the fake model and Ollama". Release notes and the tag text are updated after acceptance. The name "Acheron" and version 0.1.0 are kept (owner choice O8).
+
+Review 3 and Phases B and C move to a later web milestone. The web is out of scope now. The owner plans to run it on AWS. That is a separate future record. It must deal with the $20 budget and $0 idle (ADR 0037). This amendment says only that the web is a later third client of the same HTTP contract.
+
+### D16. Ollama pointer
+
+A local Ollama model is a second provider. It gets its own record, **ADR 0051 "Local model provider (Ollama), test use"**. That record is not written here. Its step is S5a: an Opus plan through `/decision`. This amendment only reserves the config keys and points to ADR 0051.
+
+Rules proposed for ADR 0051 (intent only, not decided here):
+
+1. **Local only.** The URL must be `http://127.0.0.1:<port>` or `http://[::1]:<port>`. Any other host, `https`, or a redirect away from loopback is an error. No AWS credentials are read or passed.
+2. **No new power.** The same read-only, aggregates-only allowlist as the fake model (ADR 0039 D1 and D4, `allowlist.json`). No shell, no file edit or write, no MCP, no plugin. It never writes.
+3. **Output is hostile text.** The same masking (ADR 0024, 21.11b) and hostile-text rendering (ADR 0040 D2 and D6, ADR 0041 D5). No raw HTML or markdown.
+4. **Data.** Synthetic or replay fixture data only, by default. Real incident or engagement data only if the owner decides for each session (O10).
+5. **Off by default.** It runs only if the global `cerberus.json(c)` turns it on. A project file cannot turn it on. It is not in the container image, a public demo, or the evaluation.
+6. **Label.** "local test model, not evaluated" appears in the status line and in exports.
+7. **Caps unchanged.** The cost meter shows $0.
+8. **Clean room.** Our own code calls the Ollama HTTP API. No new SDK (U).
+
+Config, server side only: `provider.ollama` with `enabled` (default false), `url` (loopback only), and `model` (a name from an allowlist that the owner writes in the same global file). A project file may pick only a model that the global file allows. `cli.json` never holds a provider setting.
+
+ADR 0051 decides whether the real-model gate (ADR 0039 D8, ADR 0041 D6, which says any real model call) applies to a local model. Fact: 20.2 and 21.11b are merged (Phases.md:682, :780). The owner proposed (O9) that the gate counts as met for Ollama and that the Bedrock-only conditions do not apply. The owner confirms O9 when accepting.
+
+Ollama is a generic-scope function (ADR 0043 D3: more than one provider is scope-gated); the generic scope never ships outside the laptop. Before the first Ollama call, the masking and hostile-text path must be in place, and the scope switch must be built.
+
+## Consequences
+
+Good:
+
+- One config contract per layer.
+- A safe default for project files.
+- A working CLI after every slice.
+- The desktop and the web can join later, at no cost to the server.
+
+Given up:
+
+- The web workspace, for now. Review 3, and Milestone 1 as first defined.
+- Automatic migration.
+
+Risks: scope creep through "one more command" (the D14 classes are the stop line); project-file trust bugs (Sonnet security review in S3); two JSONC parsers that disagree (shared fixtures); Ollama output injection (masking, no write tool); the busy behaviour is not yet checked (S4 proves it).
+
+Reversal triggers: a project file loosens a setting; a client reads `cerberus.json`.
+
+Well-Architected: Security (project trust, secrets, file modes); Operational Excellence (clear config errors); Cost ($0).
+
+## Owner choices and build steps
+
+Owner choices O1 to O11: see the plan, section 8.
+
+Build steps S0 to S8 and M1: see the plan, section 7.
+
+## Acceptance evidence
+
+| Claim | Evidence | State on 2026-12-31 |
+|---|---|---|
+| Owner words and Review 1 acceptance | owner words, quoted above | done 2026-12-31 (quoted) |
+| Owner answers Q1 and Q2 | plan section 11 | done 2026-12-31 |
+| Owner accepts Amendment 2 | owner word | pending |
+| Plan | [the plan](../plans/2026-12-31-console-three-layers-cli.md) | done 2026-12-31 |
+| Phases and checkpoint updated (S0) | `Phases.md` and `checkpoint.md` | pending |
+| CLI intro page (S1) | `docs/guides/cli.md` (planned; not yet written) | pending |
+| Config loaders (S2, S3) | client-core tests; server pytest; Sonnet security review | pending |
+| ADR 0051 (S5a) | `docs/adr/0051-*` (not written; the number is reserved here for Ollama only) | pending |
+
+## How to review
+
+1. Read D10 to D16 in this amendment.
+2. Read O1 to O11 in the plan, section 8.
+3. Answer one of two ways: "accept Amendment 2", or a numbered change list.
