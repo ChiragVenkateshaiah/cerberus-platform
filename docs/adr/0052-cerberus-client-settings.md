@@ -317,7 +317,7 @@ Status: **Accepted** (2026-12-31), design stage. Nothing is built.
 | Owner answers Q1 to Q5 | the plan, section 8 | done 2026-12-31 |
 | Owner answers O-hours and O-reload | the plan, section 8 | done 2026-12-31 (O-hours: the default applies; O-reload: default used) |
 | Owner says "I accept ADR 0052" | owner word | done 2026-12-31 ("merge #556 and I accept ADR 0052") |
-| ST0 merged (acceptance and record edits) | the ST0 PR | pending |
+| ST0 merged (acceptance and record edits) | the ST0 PR | done 2026-12-31 (the ST0 PR) |
 | ST1 merged (typed catalogue, layout keys) | the ST1 PR | pending |
 | ST2 merged (panel for Look and Layout, run-only) | the ST2 PR | pending |
 | ST3a merged (pure edit and fuzz tests) | the ST3a PR | pending |

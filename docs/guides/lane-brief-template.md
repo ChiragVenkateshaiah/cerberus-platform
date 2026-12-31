@@ -58,6 +58,7 @@ Run one at a time, each alone. Set `PYTHONDONTWRITEBYTECODE=1` for Python. A ski
 4. `uvx ruff@0.17.7 check -q .`
 5. `uvx ruff@0.17.7 format --check -q .`
 6. `python3 tools/traceability/generate.py --check`
+7. `make ci-parity JOB=<name>` for each CI test job that the slice changes (not for Docker, Terraform, cargo, dbt or lint jobs). Name the job in the report.
 
 ## REPORT (at most 25 lines)
 

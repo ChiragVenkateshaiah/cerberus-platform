@@ -22,8 +22,8 @@ A solo AWS data platform portfolio, evidence-first. The repo is public.
 ## Console rules
 
 - Use the fake model only until the gates in ADR 0039 D8, as amended by ADR 0041 D6, are met.
-- Keep the console read-only and aggregates only (ADR 0039 D1, ADR 0032 D8; defined in ADR 0043 D4).
-- One local write is allowed: owner decision marks, off by default (ADR 0045). A mark is a record only.
+- Keep the console read-only and aggregates only, except the owner's decision marks and the client settings Save (ADR 0039 D1, ADR 0032 D8; defined in ADR 0043 D4).
+- Two owner-made local writes are allowed: decision marks, off by default (ADR 0045; a mark is a record only), and client settings on an explicit Save (ADR 0052; the Save is not built yet).
 - Render hostile text as text only (ADR 0040 D6, ADR 0041 D5).
 - Every dialog, menu and list needs keyboard tests (ADR 0040 D2, ADR 0041 D5).
 - Use Trusted Types (ADR 0040 D6).
@@ -44,7 +44,8 @@ A solo AWS data platform portfolio, evidence-first. The repo is public.
 
 - Never print or store secrets, keys, tokens, ARNs or account IDs. Mask 12-digit numbers in pasted output.
 - The owner runs `terraform apply`. Agents run plan only. CI applies `dev-standing` only.
-- Never delete bucket data. Never merge without the owner's word.
+- Never delete bucket data. Never merge without the owner's word, or the standing merge word below.
+- Standing merge word (given 2026-12-26, expires 2027-01-04): an agent may merge a green, clean PR that is not IAM, Terraform, ADR or release.
 - `dev-compute` is destroyed to zero after each session.
 - Budget: $20 a month and $0 idle (ADR 0037).
 - A step that passes 150 percent of its hours stops for an owner decision (ADR 0039 D9).
