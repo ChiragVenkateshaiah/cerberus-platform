@@ -1,18 +1,23 @@
 // The client settings panel (ADR 0052 D2, slice ST2): the Look and Layout rows, opened from the command menu or with
 // /settings, run only. Keys only. The panel keeps the draft, the focus and the selection; nothing is written to a file.
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PANEL_ROWS, nextChoice, rowText, type SettingValues } from "./settings-panel";
 import { SETTINGS_CATALOGUE } from "console-client-core";
 import { HELP_BODY, SETTINGS_HELP_LINE, slashRows } from "./commands";
-import { frameOf, frameProblems, mount, press, typeLine, type Mounted } from "./whole-client-kit";
+import { readConsoleConfig } from "./config";
+import { frameOf, frameProblems, hasComposer, loadTurn, mount, press, typeLine, type Mounted } from "./whole-client-kit";
 
 const TITLE = "Client settings";
 const NOTE = "Changes last for this run. Nothing is saved. Escape closes.";
+const THEME_NOTE = "no effect yet; edit cli.json and restart";
 const CTRL_K = { key: "k", ctrl: true };
 const CTRL_C = { key: "c", ctrl: true };
 const BASELINE: SettingValues = { theme: "dark", startSidebar: "shown", startToolBlocks: "auto" };
+const SESSION_A = "a1".repeat(16);
+const SESSION_B = "b2".repeat(16);
 
 /** Open the panel from the command line: type /settings and press Enter. */
 async function openByCommand(mounted: Mounted): Promise<void> {
@@ -44,9 +49,9 @@ describe("the panel rows and the choices (pure)", () => {
     expect([nextChoice(tools, "auto"), nextChoice(tools, "open"), nextChoice(tools, "folded")]).toEqual(["open", "folded", "auto"]);
   });
 
-  test("rowText shows the value, marks a change, and says the theme is not live yet", () => {
-    expect(rowText(PANEL_ROWS[0], BASELINE, BASELINE)).toBe("theme  dark  (not live yet)");
-    expect(rowText(PANEL_ROWS[0], { ...BASELINE, theme: "light" }, BASELINE)).toBe("theme  light  (not live yet, changed)");
+  test("rowText shows the value, marks a change, and says the theme has no effect yet", () => {
+    expect(rowText(PANEL_ROWS[0], BASELINE, BASELINE)).toBe(`theme  dark  (${THEME_NOTE})`);
+    expect(rowText(PANEL_ROWS[0], { ...BASELINE, theme: "light" }, BASELINE)).toBe(`theme  light  (${THEME_NOTE}, changed)`);
     expect(rowText(PANEL_ROWS[1], { ...BASELINE, startSidebar: "hidden" }, BASELINE)).toBe("startSidebar  hidden  (changed)");
     expect(rowText(PANEL_ROWS[2], BASELINE, BASELINE)).toBe("startToolBlocks  auto");
   });
@@ -59,9 +64,12 @@ describe("the client settings panel (keys only)", () => {
       await openByCommand(mounted);
       const frame = await frameOf(mounted.setup);
       expect(frame).toContain(TITLE);
-      expect(frame).toContain("> theme  dark  (not live yet)");
+      expect(frame).toContain(`> theme  dark  (${THEME_NOTE})`);
       expect(frame).toContain(NOTE);
       expect(mounted.session.sent).toEqual([]);
+      // The typed command is cleared: after Escape, the composer holds no "/settings" text.
+      await press(mounted.setup, "escape");
+      expect(await frameOf(mounted.setup)).not.toContain("/settings");
     } finally {
       await mounted.setup.dispose();
     }
@@ -113,9 +121,9 @@ describe("the client settings panel (keys only)", () => {
     try {
       await openByCommand(mounted);
       await press(mounted.setup, "enter");
-      expect(await frameOf(mounted.setup)).toContain("> theme  light  (not live yet, changed)");
+      expect(await frameOf(mounted.setup)).toContain(`> theme  light  (${THEME_NOTE}, changed)`);
       await press(mounted.setup, "enter");
-      expect(await frameOf(mounted.setup)).toContain("> theme  dark  (not live yet)");
+      expect(await frameOf(mounted.setup)).toContain(`> theme  dark  (${THEME_NOTE})`);
       await press(mounted.setup, "down");
       await press(mounted.setup, "enter");
       expect(await frameOf(mounted.setup)).toContain("> startSidebar  hidden  (changed)");
@@ -206,7 +214,7 @@ describe("the client settings panel (keys only)", () => {
     try {
       await openByCommand(mounted);
       const frame = await frameOf(mounted.setup);
-      expect(frame).toContain("> theme  light  (not live yet)");
+      expect(frame).toContain(`> theme  light  (${THEME_NOTE})`);
       await press(mounted.setup, "down");
       expect(await frameOf(mounted.setup)).toContain("> startSidebar  hidden");
       await press(mounted.setup, "end");
@@ -225,6 +233,7 @@ describe("the client settings panel (keys only)", () => {
       expect(frame).toContain(TITLE);
       expect(frameProblems(frame, 80)).toEqual([]);
       expect(frame).toContain("> theme  dark");
+      expect(hasComposer(frame)).toBe(true);
     } finally {
       await mounted.setup.dispose();
     }
@@ -238,6 +247,97 @@ describe("the client settings panel (keys only)", () => {
       const frame = await frameOf(mounted.setup);
       expect(frame).toContain("> startToolBlocks");
       expect(frameProblems(frame, 80)).toEqual([]);
+      expect(hasComposer(frame)).toBe(true);
+    } finally {
+      await mounted.setup.dispose();
+    }
+  });
+
+  test("a light theme start value renders the panel at 80x24, clean, with the composer", async () => {
+    const mounted = await mount({ width: 80, height: 24, start: { theme: "light" } });
+    try {
+      await openByCommand(mounted);
+      const frame = await frameOf(mounted.setup);
+      expect(frame).toContain(TITLE);
+      expect(frame).toContain(`> theme  light  (${THEME_NOTE})`);
+      expect(frameProblems(frame, 80)).toEqual([]);
+      expect(hasComposer(frame)).toBe(true);
+    } finally {
+      await mounted.setup.dispose();
+    }
+  });
+
+  test("hostile file values and key names from the settings file never reach the screen", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tui-settings-panel-"));
+    const hostile = "HOSTILE\u001b[31m<b>";
+    try {
+      const path = join(dir, "console.json");
+      writeFileSync(path, JSON.stringify({ theme: hostile, startSidebar: hostile, startToolBlocks: hostile, [hostile]: hostile }));
+      // The mode is set, not left to the umask: a group write bit makes the loader use the defaults (config.test.ts).
+      chmodSync(path, 0o600);
+      const config = readConsoleConfig(path);
+      const mounted = await mount({ width: 140, height: 40, start: { theme: config.theme, startSidebar: config.startSidebar, startToolBlocks: config.startToolBlocks } });
+      try {
+        await openByCommand(mounted);
+        const frame = await frameOf(mounted.setup);
+        expect(frame).toContain(TITLE);
+        expect(frame).not.toContain("HOSTILE");
+        expect(frameProblems(frame, 140)).toEqual([]);
+      } finally {
+        await mounted.setup.dispose();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("a paste while the panel is open never reaches the screen, the draft or the session", async () => {
+    const mounted = await mount({ width: 140, height: 40 });
+    try {
+      await openByCommand(mounted);
+      await mounted.setup.mockInput.pasteBracketedText("PASTED-TEXT");
+      expect(await frameOf(mounted.setup)).not.toContain("PASTED-TEXT");
+      await press(mounted.setup, "escape");
+      expect(await frameOf(mounted.setup)).not.toContain("PASTED-TEXT");
+      expect(mounted.session.sent).toEqual([]);
+    } finally {
+      await mounted.setup.dispose();
+    }
+  });
+
+  test("a theme row change keeps the typed draft", async () => {
+    const mounted = await mount({ width: 140, height: 40 });
+    try {
+      await typeLine(mounted.setup, "keep me");
+      await press(mounted.setup, CTRL_K);
+      const row = slashRows().findIndex((text) => text.startsWith("/settings "));
+      for (let i = 0; i < row; i += 1) await press(mounted.setup, "down");
+      await press(mounted.setup, "enter");
+      await press(mounted.setup, "enter");
+      expect(await frameOf(mounted.setup)).toContain(`> theme  light  (${THEME_NOTE}, changed)`);
+      await press(mounted.setup, "escape");
+      expect(await frameOf(mounted.setup)).toContain("keep me");
+    } finally {
+      await mounted.setup.dispose();
+    }
+  });
+
+  test("a tool blocks change holds for the run: a new session keeps it, and a hidden sidebar stays hidden", async () => {
+    const mounted = await mount({ width: 140, height: 40 });
+    try {
+      await openByCommand(mounted);
+      await press(mounted.setup, "down");
+      await press(mounted.setup, "enter");
+      await press(mounted.setup, "down");
+      await press(mounted.setup, "enter");
+      await press(mounted.setup, "escape");
+      expect(await frameOf(mounted.setup)).not.toContain("Sessions");
+      loadTurn(mounted.store, [{ name: "lookup", text: "first-result" }], { id: SESSION_A });
+      expect(await frameOf(mounted.setup)).toContain("result: first-result");
+      loadTurn(mounted.store, [{ name: "lookup", text: "second-result" }], { id: SESSION_B });
+      const frame = await frameOf(mounted.setup);
+      expect(frame).toContain("result: second-result");
+      expect(frame).not.toContain("Sessions");
     } finally {
       await mounted.setup.dispose();
     }

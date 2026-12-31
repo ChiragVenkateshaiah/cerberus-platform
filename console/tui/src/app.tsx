@@ -307,7 +307,8 @@ export function App(props: AppProps) {
   const focusedKey = createMemo(() => focusedRow(blockUi(), blockRowsNow())?.key);
 
   // A new, opened or deleted session changes the id. The block choices of the old session are not carried over.
-  createEffect(on(() => props.store.state.session.id, () => setBlockUi(startBlockUi(startBlocks)), { defer: true }));
+  // The start value is the one the panel holds now, so a change in the panel lasts for the run (ADR 0052 D1).
+  createEffect(on(() => props.store.state.session.id, () => setBlockUi(startBlockUi(settingValues().startToolBlocks as ToolBlocksStart)), { defer: true }));
   // The open choices of blocks that are gone are dropped when the blocks change (ADR 0050 D5).
   createEffect(on(blockRowsNow, (rows) => setBlockUi(pruneBlockUi(blockUi(), rows)), { defer: true }));
 
@@ -573,12 +574,12 @@ export function App(props: AppProps) {
       setPanel("slash");
       return;
     }
-    // The terminal-only draft command (ADR 0047 D3). It is checked before the templates and the registry.
     // The terminal-only settings command (ADR 0052 D2). It opens the panel and sends nothing.
     if (name === SETTINGS_COMMAND) {
       setPanel("settings");
       return;
     }
+    // The terminal-only draft command (ADR 0047 D3). It is checked before the templates and the registry.
     if (name === DRAFT_COMMAND) {
       // A read that fails unexpectedly shows the fixed notice; the draft keeps the typed command line.
       loadDraft(argument, typed).catch(() => commands.notice(DRAFT_UNREADABLE_TEXT));

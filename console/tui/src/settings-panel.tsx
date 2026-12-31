@@ -9,8 +9,8 @@ import { List } from "./ui/list";
 export const SETTINGS_TITLE = "Client settings";
 /** The panel's last line. It says that nothing is saved, as the run-only rule needs (ADR 0052 D3). */
 export const SETTINGS_NOTE = "Changes last for this run. Nothing is saved. Escape closes.";
-/** The theme row says that a theme change is not drawn yet. The colours are set once, at start-up (plan 2026-12-31 fact F4, spike). */
-export const THEME_NOTE = "not live yet";
+/** The theme row says that a theme change has no effect yet. The colours are set once, at start-up (plan 2026-12-31 fact F4, spike). */
+export const THEME_NOTE = "no effect yet; edit cli.json and restart";
 /** The value of each row, by its file name ("theme", "startSidebar", "startToolBlocks"). */
 export type SettingValues = Readonly<Record<string, string>>;
 
