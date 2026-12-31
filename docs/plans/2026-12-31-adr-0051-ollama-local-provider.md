@@ -1,7 +1,7 @@
 # Plan: ADR 0051, local model provider (Ollama), test use
 
 Date: 2026-12-31. Planned by the Opus decision agent (design stage). Owner answers are in section 9.
-Status of the record this plan leads to: Proposed. The owner has not said "I accept ADR 0051".
+Status of the record this plan leads to: Accepted (2026-12-31). The owner said "I accept ADR 0051".
 
 ## 1. Question
 
@@ -95,7 +95,7 @@ Option A. The owner chose it on 2026-12-31.
 
 ## 6. ADR outline
 
-**ADR 0051: Local model provider (Ollama), test use.** Status: Proposed, 2026-12-31.
+**ADR 0051: Local model provider (Ollama), test use.** Status: Accepted, 2026-12-31.
 
 - Decision D1. Scope switch (the first gated function of ADR 0043 D3). The `scope` key is read only from the global
   `cerberus.json(c)`. Its default is `cerberus`. A project file that sets it is an error (D11.5). The start flag

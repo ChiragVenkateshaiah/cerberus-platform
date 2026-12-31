@@ -4,7 +4,7 @@ Date: 2026-12-31
 
 ## Status
 
-Proposed (2026-12-31), design stage. The owner has not said "I accept ADR 0051". Nothing is built. Amends ADR 0039 D5 and D8, ADR 0041 D6, ADR 0043 D3 and ADR 0050 Amendment 2 D11.7 by name.
+Accepted (2026-12-31), design stage. The owner answered "I accept ADR 0051" on 2026-12-31, after the Opus plan and a Sonnet security review of the record (CHANGES; 5 blocking and 7 minor findings, all applied). Nothing is built. Amends ADR 0039 D5 and D8, ADR 0041 D6, ADR 0043 D3 and ADR 0050 Amendment 2 D11.7 by name.
 
 Owner decisions of 2026-12-31 that this record uses:
 
@@ -224,14 +224,14 @@ Well-Architected: Security, Cost ($0), Operational Excellence (label and scope s
 
 ## Acceptance evidence
 
-Status: **Proposed** (2026-12-31), design stage. Nothing is built.
+Status: **Accepted** (2026-12-31), design stage. Nothing is built.
 
 | Claim | Evidence | State on 2026-12-31 |
 |---|---|---|
 | Owner words, verbatim (Ollama as a second small model for tests) | the plan, section 1; quoted in Status | done 2026-12-31 (quoted) |
 | Owner agrees O9, O10 and O11 | the plan, section 1 | done 2026-12-31 |
 | Owner answers 1 to 4 (gate, S5b split, F-9 order, fixtures only) | the plan, section 9 | done 2026-12-31 |
-| Owner says "I accept ADR 0051" | owner word | pending |
+| Owner says "I accept ADR 0051" | owner word | done 2026-12-31 ("I accept #550, change the status to accepted") |
 | S5b1 merged (scope switch and config keys) | the S5b1 PR | pending |
 | S5b2 merged (adapter, local gate and label) | the S5b2 PR | pending |
 | F-9 merged (ADR 0024 Amendment 1) | the F-9 PR; owner accepts that amendment first | pending |
@@ -241,4 +241,4 @@ Status: **Proposed** (2026-12-31), design stage. Nothing is built.
 ## How to review
 
 1. Read D1 to D10 in this record.
-2. Then answer one of two ways: "I accept ADR 0051", or a numbered change list.
+2. The owner accepted this record on 2026-12-31. A later change is a numbered change list or an amendment.

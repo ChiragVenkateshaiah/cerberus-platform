@@ -3991,7 +3991,12 @@
         "plan": [
           "docs/plans/2026-12-31-console-three-layers-cli.md"
         ],
-        "pr": [],
+        "pr": [
+          {
+            "number": 550,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -4452,8 +4457,8 @@
       "number": "0051",
       "file": "0051-local-model-provider-ollama.md",
       "title": "Local model provider (Ollama), test use",
-      "status": "Proposed",
-      "accepted": null,
+      "status": "Accepted",
+      "accepted": "2026-12-31",
       "plan": "docs/plans/2026-12-31-adr-0051-ollama-local-provider.md",
       "legacy": false
     }
