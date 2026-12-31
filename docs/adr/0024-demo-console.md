@@ -28,7 +28,7 @@ Amended by [ADR 0037](0037-console-local-product-app.md) (Accepted 2026-12-10): 
 
 Amended by [ADR 0039](0039-console-investigator.md) (Accepted, 2026-12-13): token-checked POST routes on the local surface, where rules 1, 2, 8 and 9 are restated for one free-text message field. The Decision text is unchanged.
 
-Amendment 1 of 2026-12-30 (Proposed): rule 4 also masks a bare run of 12 digits. See "Amendment 1 (2026-12-30)" at the end of this record.
+Amendment 1 of 2026-12-30 (Accepted 2026-12-31): rule 4 also masks a bare run of 12 digits. See "Amendment 1 (2026-12-30)" at the end of this record.
 
 ## Context
 
@@ -492,7 +492,7 @@ the original text stay as written.
 
 ## Amendment 1 (2026-12-30): rule 4 masks a bare 12-digit run
 
-Status: Proposed (2026-12-30). The owner has not accepted this text. Rule 4 is not rewritten; this amendment adds to it. Owner choice O1 (Summary) is open.
+Status: Accepted (2026-12-31). The owner answered "I accept Amendment 1" on 2026-12-31 for the text as written (option (a) of O1: a bare 12-digit run only). Rule 4 is not rewritten; this amendment adds to it. Owner choice O1 stays open as a later add-on: masking the dashed 4-4-4 form would be a new small amendment. The build is not done.
 
 ### Summary for the PR
 
@@ -658,8 +658,8 @@ Sonnet security review needed: yes. The rule is part of rule 4. R2 and R3 carry 
 | Claim | Evidence | State |
 |---|---|---|
 | The owner's dialog answer of 2026-12-30 | this record, Context | done 2026-12-30 |
-| The owner says "I accept" for this text | owner word | pending |
-| Owner choice O1 (bare only, or also dashed 4-4-4) | this record, "Summary for the PR" | open |
+| The owner says "I accept" for this text | owner word | done 2026-12-31 ("I accept Amendment 1"; text as written, option (a)) |
+| Owner choice O1 (bare only, or also dashed 4-4-4) | this record, "Summary for the PR" | option (a) accepted as written; the dashed form stays open as a later add-on |
 | Slices S1 to S3 with their tests | per-slice evidence | pending |
 | S4: the Rust oracle is unchanged and stays green | `make rust-oracle-test` output | pending |
 | Sonnet security review | review record | pending |

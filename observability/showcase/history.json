@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-30T19:02:47Z",
+  "generated_at": "2026-12-31T07:18:45Z",
   "phases": [
     {
       "number": 0,
@@ -3994,7 +3994,9 @@
         "pr": [
           {
             "number": 550,
-            "pending": true
+            "title": "docs: ADR 0051 (Proposed) - local model provider (Ollama), test use",
+            "date": "2026-12-31",
+            "merge": "d624171"
           }
         ],
         "runs": []
@@ -5603,6 +5605,12 @@
       "title": "Phase A: Review 1 captures regenerated (120 + 6 ANSI) and the pack finalised",
       "date": "2026-12-30",
       "merge": "a71d95a"
+    },
+    {
+      "number": 550,
+      "title": "docs: ADR 0051 (Proposed) - local model provider (Ollama), test use",
+      "date": "2026-12-31",
+      "merge": "d624171"
     }
   ]
 }
