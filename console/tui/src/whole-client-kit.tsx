@@ -2,7 +2,7 @@
 // renderer with a fake session and a fake API, sends real key bytes, and reads the frame. It is a source file, so the
 // source scan covers it: ASCII only, no console calls, no text tags.
 import { testRender } from "@opentui/solid";
-import { createConsoleStore, createTabSet, defaultConfig, type Api, type SessionSummary, type SettingChange, type ThemeName, type ToolBlocksStart } from "console-client-core";
+import { createConsoleStore, createTabSet, defaultConfig, type Api, type Chord, type Keymap, type SessionSummary, type SettingChange, type ThemeName, type ToolBlocksStart } from "console-client-core";
 import { App } from "./app";
 import type { FileBaseline, SaveResult, SettingsFiles } from "./settings-file";
 import type { ConsoleSession } from "./session";
@@ -110,6 +110,9 @@ export interface MountOptions {
   sessions?: SessionSummary[];
   /** The start values of the settings (ADR 0052 D1). Each one defaults as the App does. */
   start?: { theme?: ThemeName; startSidebar?: boolean; startToolBlocks?: ToolBlocksStart };
+  /** The keys and the leader chord in use at start-up (ADR 0052 D1). Default: the defaults of the client. */
+  keys?: Keymap;
+  leader?: Chord;
   /** The settings files of the panel. Default: fakeSettingsFiles(), which never touches the disk (ADR 0052 D4). */
   settingsFiles?: SettingsFiles;
 }
@@ -173,7 +176,7 @@ export async function mount(options: MountOptions): Promise<Mounted> {
   }) as Api;
   const tabs = createTabSet({ makeTab: (id) => (id === 0 ? { store, session } : { store: createConsoleStore(), session: { ...session } as ConsoleSession }) });
   const setup = await testRender(
-    () => <App tabs={tabs} session={session} store={store} api={api} onQuit={() => { quits += 1; }} focus={focus} sidebarList={options.sidebarList} startTheme={options.start?.theme} startSidebar={options.start?.startSidebar} startToolBlocks={options.start?.startToolBlocks} settingsFiles={options.settingsFiles ?? fake.files} />,
+    () => <App tabs={tabs} session={session} store={store} api={api} onQuit={() => { quits += 1; }} focus={focus} sidebarList={options.sidebarList} startTheme={options.start?.theme} startSidebar={options.start?.startSidebar} startToolBlocks={options.start?.startToolBlocks} settingsFiles={options.settingsFiles ?? fake.files} keys={options.keys} leader={options.leader} />,
     { width: options.width, height: options.height, exitOnCtrlC: false, kittyKeyboard: options.kitty === true },
   );
   return { setup, store, session, focus, quits: () => quits, saves: () => fake.saves };

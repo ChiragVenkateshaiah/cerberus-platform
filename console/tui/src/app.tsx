@@ -33,6 +33,7 @@ import {
   DRAFT_HINT_TEXT,
   DRAFT_NOT_EMPTY_TEXT,
   HELP_BODY,
+  helpBody,
   NO_RUN_TEXT,
   NO_SESSION_TEXT,
   POLICY_ARGUMENT_TEXT,
@@ -58,7 +59,9 @@ import { createFocusStack, FocusContext, type FocusStack } from "./ui/focus";
 import { EMPTY_TEXT, List } from "./ui/list";
 import { Dialog } from "./ui/dialog";
 import { AwsPanel, type AwsShown } from "./ui/aws";
-import { PANEL_ROWS, SettingsPanel, type SettingValues } from "./settings-panel";
+import { PANEL_ROWS, SettingsPanel, UNDO_TEXT, type SettingValues } from "./settings-panel";
+// The key rows of the panel (ADR 0052 D2, slice ST4): the capture rules and the row values. Pure, no file import.
+import { captureKey, keyValues, type CaptureInput, type KeyState } from "./settings-keys";
 // The settings writer (ADR 0052 D4). app.tsx and settings-panel.tsx are the only files that may import it, and only the Save row calls it.
 import { liveSettingsFiles, RELOADED_TEXT, type FileBaseline, type SettingsFiles } from "./settings-file";
 import { FAILED_TEXT } from "console-client-core";
@@ -148,19 +151,31 @@ export function App(props: AppProps) {
   const [sidebarOpen, setSidebarOpen] = createSignal(props.startSidebar ?? true);
   // The client settings panel (ADR 0052 D2, slices ST2 and ST3b). The values start at the start-up values and change for
   // this run. The start values are the baseline of "(changed)"; Save and Reload move them. Leader b is not a setting (ADR 0052 D1).
+  // The keys and the leader key at start-up. Undo and Reload return to them (ADR 0052 D2, D5).
+  const startKeys: KeyState = { keys: props.keys ?? DEFAULT_KEYMAP, leader: props.leader ?? DEFAULT_LEADER };
   const [startValues, setStartValues] = createSignal<SettingValues>({
     theme: props.startTheme ?? DEFAULT_THEME,
     startSidebar: (props.startSidebar ?? true) ? "shown" : "hidden",
     startToolBlocks: props.startToolBlocks ?? DEFAULT_TOOL_BLOCKS,
+    ...keyValues(startKeys),
   });
   const [settingValues, setSettingValues] = createSignal<SettingValues>({ ...startValues() });
   // The file calls of the panel (ADR 0052 D4). The file is read only when the panel opens, or when Save or Reload is pressed.
   const files = props.settingsFiles ?? liveSettingsFiles();
-  const [fileState, setFileState] = createSignal<{ baseline: FileBaseline; note: string | null }>({ baseline: { kind: "absent" }, note: null });
+  const [fileState, setFileState] = createSignal<{ baseline: FileBaseline; note: string | null; present?: readonly string[] }>({ baseline: { kind: "absent" }, note: null });
   const [panelNotice, setPanelNotice] = createSignal<string | null>(null);
-  // The keys and the leader key in use. They start at the start-up values, and Reload moves them (ADR 0052 D5).
-  const [liveKeys, setLiveKeys] = createSignal<Keymap>(props.keys ?? DEFAULT_KEYMAP);
-  const [liveLeader, setLiveLeader] = createSignal<Chord>(props.leader ?? DEFAULT_LEADER);
+  // The keys and the leader key in use. They start at the start-up values, and Save, Undo and Reload move them (ADR 0052 D5).
+  const [liveKeys, setLiveKeys] = createSignal<Keymap>(startKeys.keys);
+  const [liveLeader, setLiveLeader] = createSignal<Chord>(startKeys.leader);
+  const [startKeyState, setStartKeyState] = createSignal<KeyState>(startKeys);
+  /** A key row took the next key press, or Escape or Ctrl+C ended the capture (ADR 0052 D2). The change lasts for this run. */
+  function chordSetting(rowKey: string, input: CaptureInput | null): void {
+    const outcome = captureKey({ keys: liveKeys(), leader: liveLeader() }, rowKey, input);
+    setLiveKeys(outcome.state.keys);
+    setLiveLeader(outcome.state.leader);
+    setSettingValues({ ...settingValues(), ...keyValues(outcome.state) });
+    setPanelNotice(outcome.notice);
+  }
   /** A row was chosen in the panel. A layout value also applies to the shown screen now (ADR 0052 D1). The theme is not live. */
   function chooseSetting(key: string, next: string): void {
     setSettingValues({ ...settingValues(), [key]: next });
@@ -188,8 +203,21 @@ export function App(props: AppProps) {
     setPanelNotice(result.notice);
     if (result.saved) {
       setStartValues({ ...settingValues() });
+      setStartKeyState({ keys: liveKeys(), leader: liveLeader() });
       setFileState(files.open());
     }
+  }
+  /** The Undo row (ADR 0052 D2). It drops the run changes. It reads no file and writes nothing. */
+  function undoSettingsRow(): void {
+    const start = startValues();
+    const values = settingValues();
+    // A layout row changes the shown screen, so it is put back only when the row itself changed (leader b is not a setting).
+    if (values.startSidebar !== start.startSidebar) setSidebarOpen(start.startSidebar === "shown");
+    if (values.startToolBlocks !== start.startToolBlocks) setBlockUi(startBlockUi(start.startToolBlocks as ToolBlocksStart));
+    setLiveKeys(startKeyState().keys);
+    setLiveLeader(startKeyState().leader);
+    setSettingValues({ ...start });
+    setPanelNotice(UNDO_TEXT);
   }
   /** The Reload row (ADR 0052 D5). It drops the run changes. A file that is not valid changes nothing and shows its line. */
   function reloadSettingsRow(): void {
@@ -200,10 +228,12 @@ export function App(props: AppProps) {
       return;
     }
     const config = loaded.config;
+    const keys: KeyState = { keys: config.keys, leader: config.leader };
     const values: SettingValues = {
       theme: config.theme,
       startSidebar: config.startSidebar ? "shown" : "hidden",
       startToolBlocks: config.startToolBlocks,
+      ...keyValues(keys),
     };
     setStartValues({ ...values });
     setSettingValues({ ...values });
@@ -211,6 +241,7 @@ export function App(props: AppProps) {
     setBlockUi(startBlockUi(config.startToolBlocks));
     setLiveKeys(config.keys);
     setLiveLeader(config.leader);
+    setStartKeyState(keys);
     setFileState(files.open());
     setPanelNotice(loaded.notice ?? RELOADED_TEXT);
   }
@@ -1002,7 +1033,7 @@ export function App(props: AppProps) {
             <BlockPanel lines={shownBlock()} onClose={closePanel} />
           </Match>
           <Match when={panel() === "settings"}>
-            <SettingsPanel values={settingValues()} baseline={startValues()} onChoose={chooseSetting} onSave={saveSettingsRow} onReload={reloadSettingsRow} fileNote={fileState().note} notice={panelNotice()} onClose={closePanel} />
+            <SettingsPanel values={settingValues()} baseline={startValues()} inFile={fileState().present} onChoose={chooseSetting} onChord={chordSetting} onSave={saveSettingsRow} onUndo={undoSettingsRow} onReload={reloadSettingsRow} fileNote={fileState().note} notice={panelNotice()} onClose={closePanel} />
           </Match>
           <Match when={panel() === "rules"}>
             <RulesPanel shown={rules()} onClose={closePanel} />
@@ -1056,7 +1087,7 @@ export function App(props: AppProps) {
             />
           </Match>
           <Match when={panel() === "help"}>
-            <Dialog title="Help" body={HELP_BODY} bodyLines={HELP_LINES} onClose={closePanel} />
+            <Dialog title="Help" body={helpBody(liveLeader())} bodyLines={HELP_LINES} onClose={closePanel} />
           </Match>
           <Match when={panel() === "keys"}>
             <HelpOverlay keys={liveKeys()} leader={liveLeader()} onClose={closePanel} />

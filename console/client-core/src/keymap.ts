@@ -73,6 +73,14 @@ const JUMP_KEYS = /^[1-8]$/;
 const KEY_NAME = /^[a-z0-9]$/;
 const FUNCTION_KEY = /^f(?:[1-9]|1[0-2])$/;
 
+/**
+ * True when a chord is a reserved key: a Ctrl letter that the terminal uses, or an Alt+1 to Alt+8 tab key (card 21.20k).
+ * parseChord refuses both already. The settings panel uses this to show its own line for them (ADR 0052 D2).
+ */
+export function isReservedChord(chord: Chord): boolean {
+  return (chord.ctrl && RESERVED_CTRL_KEYS.includes(chord.key)) || (chord.alt && JUMP_KEYS.test(chord.key));
+}
+
 /** A text that compares equal for the same chord: "ctrl+alt+k", "alt+f1" or "f1". */
 export function chordId(chord: Chord): string {
   return `${chord.ctrl ? "ctrl+" : ""}${chord.alt ? "alt+" : ""}${chord.key}`;

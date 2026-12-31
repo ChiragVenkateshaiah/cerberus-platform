@@ -34,9 +34,10 @@ async function openByMenu(mounted: Mounted): Promise<void> {
 }
 
 describe("the panel rows and the choices (pure)", () => {
-  test("the panel shows the Look and Layout rows only, in catalogue order", () => {
-    expect(PANEL_ROWS.map((row) => row.key)).toEqual(["theme", "startSidebar", "startToolBlocks"]);
-    expect(SETTINGS_CATALOGUE.filter((row) => row.section === "Keys").length).toBeGreaterThan(0);
+  test("the panel shows the Look, Layout and Keys rows, in catalogue order (ST4 adds the Keys rows)", () => {
+    expect(PANEL_ROWS.map((row) => row.key)).toEqual(SETTINGS_CATALOGUE.map((row) => row.key));
+    expect(PANEL_ROWS.slice(0, 3).map((row) => row.key)).toEqual(["theme", "startSidebar", "startToolBlocks"]);
+    expect(PANEL_ROWS.filter((row) => row.section === "Keys").length).toBe(12);
   });
 
   test("nextChoice goes to the next value, wraps to the first, and starts at the first for an unknown value", () => {

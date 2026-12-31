@@ -10,6 +10,7 @@ import { slashRows } from "./commands";
 import { HELP_TITLE } from "./help-overlay";
 import { fakeSettingsFiles, frameOf, leader, loadTurn, mount, press, settle, THREE_TOOLS, typeLine, type Key, type Mounted } from "./whole-client-kit";
 import type { SettingsFiles } from "./settings-file";
+import { PANEL_ROWS } from "./settings-panel";
 
 const TITLE = "Client settings";
 const CTRL_K = { key: "k", ctrl: true };
@@ -21,8 +22,9 @@ const SAVED = "Saved to cli.json. A theme change applies at next start.";
 const REFUSED = "cli.json cannot be read safely. Nothing was saved.";
 const RELOADED = "Reloaded from the file. Unsaved changes were dropped.";
 const CARRY = "Settings from console.json will be copied.";
-const SAVE_INDEX = 3;
-const RELOAD_INDEX = 4;
+// The Save row follows the panel rows (Look, Layout and Keys); Undo changes is the row after it (ADR 0052 D2).
+const SAVE_INDEX = PANEL_ROWS.length;
+const RELOAD_INDEX = PANEL_ROWS.length + 2;
 
 /** Open the panel from the command line: type /settings and press Enter. */
 async function openByCommand(mounted: Mounted): Promise<void> {
@@ -105,6 +107,8 @@ describe("Save and Reload on the screen", () => {
       await press(mounted.setup, "enter");
       await down(mounted, SAVE_INDEX);
       await press(mounted.setup, "enter");
+      // The list scrolls to the bottom rows after Save or Reload, so Home brings the top rows back (ADR 0052 D2).
+      await press(mounted.setup, "home");
       const frame = await frameOf(mounted.setup);
       expect(frame).toContain(SAVED);
       expect(frame).toContain("theme  light  (applies at next start)");
@@ -121,6 +125,8 @@ describe("Save and Reload on the screen", () => {
       await press(mounted.setup, "enter");
       await down(mounted, SAVE_INDEX);
       await press(mounted.setup, "enter");
+      // The list scrolls to the bottom rows after Save or Reload, so Home brings the top rows back (ADR 0052 D2).
+      await press(mounted.setup, "home");
       const frame = await frameOf(mounted.setup);
       expect(frame).toContain(REFUSED);
       expect(frame).toContain("theme  light  (applies at next start, changed)");
@@ -137,6 +143,8 @@ describe("Save and Reload on the screen", () => {
       await down(mounted, RELOAD_INDEX);
       expect(await frameOf(mounted.setup)).toContain("> Reload from file (drops unsaved changes)");
       await press(mounted.setup, "enter");
+      // The list scrolls to the bottom rows after Save or Reload, so Home brings the top rows back (ADR 0052 D2).
+      await press(mounted.setup, "home");
       const frame = await frameOf(mounted.setup);
       expect(frame).toContain(RELOADED);
       expect(frame).toContain("theme  dark  (applies at next start)");
@@ -157,6 +165,8 @@ describe("Save and Reload on the screen", () => {
       await openByCommand(mounted);
       await down(mounted, RELOAD_INDEX);
       await press(mounted.setup, "enter");
+      // The list scrolls to the bottom rows after Save or Reload, so Home brings the top rows back (ADR 0052 D2).
+      await press(mounted.setup, "home");
       const frame = await frameOf(mounted.setup);
       expect(frame).toContain("cli.json could not be read or is not valid. Using the defaults.");
       expect(frame).toContain("theme  light");
@@ -208,6 +218,8 @@ test("a gated key on Reload applies the file, and its notice shows (ADR 0052 D5)
     await openByCommand(mounted);
     await down(mounted, RELOAD_INDEX);
     await press(mounted.setup, "enter");
+    // The list scrolls to the bottom rows after Save or Reload, so Home brings the top rows back (ADR 0052 D2).
+    await press(mounted.setup, "home");
     const frame = await frameOf(mounted.setup);
     expect(frame).toContain(gated);
     expect(frame).toContain("theme  light");
