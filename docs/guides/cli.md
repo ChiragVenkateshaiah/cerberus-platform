@@ -51,6 +51,8 @@ The paths are:
 
 Both config files accept JSONC. JSONC allows comments and trailing commas. If `cli.json` and `cli.jsonc` sit in one folder, that is an error. The error names both files.
 
+The `/settings` panel in the terminal client (ADR 0052, slice ST2) shows the `theme`, `startSidebar` and `startToolBlocks` settings. A change lasts for the run only. The theme change is not drawn live. Nothing is saved yet: Save is a later slice (ADR 0052 D4).
+
 The precedence is, from low to high:
 
 1. Defaults.
