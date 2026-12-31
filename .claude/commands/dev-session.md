@@ -15,7 +15,8 @@ The tokens `calls=` and `sig=` in $ARGUMENTS are loop state, not part of the
 owner note. See the loop guard.
 
 Plan and phases: `docs/plans/2026-12-30-console-product-shell.md`, section 7
-and "Phases and reviews (Amendment 1)". Rules: `docs/guides/build-and-test-rules.md`.
+and "Phases and reviews (Amendment 1)". For step 21.23, the plan is
+`docs/plans/2026-12-31-console-three-layers-cli.md`, section 7. Rules: `docs/guides/build-and-test-rules.md`.
 
 ## Steps
 
@@ -24,7 +25,7 @@ and "Phases and reviews (Amendment 1)". Rules: `docs/guides/build-and-test-rules
    messages. Never invent a decision. If none is found, write "none found".
 1. Read the state. Read only these:
    - `checkpoint.md`, the "Next up" section.
-   - `Phases.md`, step 21.22, and its phase lines (build, test, review, fix buffer).
+   - `Phases.md`, steps 21.22 and 21.23, and their phase lines (build, test, review, fix buffer). The plan for step 21.23 is `docs/plans/2026-12-31-console-three-layers-cli.md`, section 7.
    - `gh pr list --state open --json number,title,statusCheckRollup,mergeStateStatus`.
    - `git status --short`.
    - `free -m`. Note the "available" value.
@@ -43,6 +44,11 @@ and "Phases and reviews (Amendment 1)". Rules: `docs/guides/build-and-test-rules
    | Nothing is pending | Report, and stop. |
 
    The table order cannot skip a gate. A row above a gate row runs first.
+
+   Note: web slices 21.22h to 21.22n are paused (ADR 0050 Amendment 2, D7).
+   The next build slice is the next open sub-step of 21.23 (the S-names are in
+   the plan, section 7).
+   21.23 has no phase A, B or C. Do not call /test-phase for it. S6b and M1 stop for the owner (own owner reviews).
 
    "The owner answered" means one of two things. The owner's message in this
    session says `accept Review N` or gives a numbered list. Or the review pack

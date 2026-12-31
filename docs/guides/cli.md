@@ -1,0 +1,137 @@
+# The Cerberus CLI
+
+Planned design; most commands are not built yet.
+
+Date: 2026-12-31. Decision: [ADR 0050 Amendment 2](../adr/0050-console-product-shell.md#amendment-2-2026-12-31) (Accepted 2026-12-31, design stage). Plan: [three layers, CLI first](../plans/2026-12-31-console-three-layers-cli.md).
+
+Idea source: the OpenCode CLI docs (ideas only); the text and code are ours.
+
+## What the CLI is
+
+The CLI runs one background server on your laptop. Clients connect to that server. A client is a screen that you use. The server does the work.
+
+- One server. Two or more clients can connect to it at the same time.
+- The terminal client (TUI) is built today.
+- A desktop client and a web client come later.
+- The TUI and a headless `run` on the fake model are built. The other commands are planned, one slice at a time.
+
+## The three layers
+
+1. **Terminal client.** It owns the theme, the keys, the input, the tabs, the alerts and the diffs.
+2. **Background server.** It owns sessions, agents, models, permissions, tools, plugins and MCP.
+3. **Extension points.** These are plugins, the SDK, the HTTP API and the client library. They are design only. Nothing is built or published.
+
+A client never reads `cerberus.json`. The server never reads `cli.json`.
+
+## The config split
+
+Each layer has its own config file.
+
+| Setting | File | Owner |
+|---|---|---|
+| Theme | `cli.json` | Terminal client |
+| Keys and the leader key (`keys`, `keys.leader`) | `cli.json` | Terminal client |
+| Sessions | `cerberus.json` | Server |
+| Agents | `cerberus.json` | Server |
+| Models | `cerberus.json` | Server |
+| Permissions | `cerberus.json` | Server |
+| Tools | `cerberus.json` | Server |
+| Plugins | `cerberus.json` | Server (gated, not built) |
+| MCP | `cerberus.json` | Server (gated, not built) |
+| Ollama provider (`provider.ollama`) | `cerberus.json` | Server (planned, ADR 0051) |
+
+The paths are:
+
+- Client config: `~/.config/cerberus/cli.json`, or `cli.jsonc`.
+- Server config: `~/.config/cerberus/cerberus.json`, or `cerberus.jsonc`.
+- Project config: `cerberus.json`, or `cerberus.jsonc`, in your project folder.
+- State: `~/.cerberus/`. The token, the sessions, the decision marks and the house rules stay here.
+- The token file is `~/.cerberus/console.token`.
+
+Both config files accept JSONC. JSONC allows comments and trailing commas. If `cli.json` and `cli.jsonc` sit in one folder, that is an error. The error names both files.
+
+The precedence is, from low to high:
+
+1. Defaults.
+2. The global file in `~/.config/cerberus/`.
+3. The project file.
+4. Server start flags.
+
+Objects merge deeply. Arrays and scalars replace the lower value.
+
+### Why the split exists
+
+Two clients can share one server. The terminal and the desktop both use the same sessions, agents, models and permissions. If those settings lived in a client file, each client could show a different answer. So the server owns them in `cerberus.json`. Each client keeps only its own look and keys in `cli.json`.
+
+## Project files
+
+A project file may only make settings stricter. It can narrow a permission. It can pick a model from the global allowlist. It can pick a default agent.
+
+A project file may not do these things:
+
+- Set the scope.
+- Add a plugin, MCP, a shell or a provider.
+- Widen a permission.
+- Point outside the project.
+
+The project search starts at the start folder. It goes up and stops at the git root. With no git root, it stops at the start folder.
+
+A project file is read with an allowlist. Any key that is not on the list is an error. A cloned repository is not trusted by default.
+
+## Rules for both files
+
+- No secret in either file. The loaders reject keys named `token`, `key`, `secret`, `password` and `apiKey`.
+- No `{env:...}` or `{file:...}` substitution in version 1.
+- The server refuses a config file that is group-writable, world-writable, or owned by another user.
+- Limits: `cli.json` is 4 KB. `cerberus.json` is 16 KB.
+- Unknown keys warn on the server. In a project file they are errors. The client ignores them.
+- Bad files: the client falls back to the defaults and shows one line. The server stops at start and prints the file path and the reason.
+- Error text prints the file path and the key name. It never prints the value.
+- Reserved keys are gated by ADR 0043 D3: `plugin`, `mcp`, `shell`, `edit`, `provider` and `share`. The `provider` key opens only for `ollama`, and only after ADR 0051 is accepted.
+
+## Migration from `~/.cerberus/console.json`
+
+Today the client reads `~/.cerberus/console.json`. Only `theme`, `keys` and `keys.leader` are read.
+
+- With no `cli.json` or `cli.jsonc`, the client still reads the old file.
+- The client shows a one-line notice. The notice shows the copy command.
+- Nothing moves or writes the old file on its own.
+- The copy command is planned for slice S2 (unverified): `cp ~/.cerberus/console.json ~/.config/cerberus/cli.json`.
+- The fallback is removed one release after 0.1.0.
+
+## Commands
+
+Source of the list: the OpenCode CLI page, page 1 (ideas only). Every row is on that page except `serve`, which is ours. The page has `--server` for the same job. Each command gets its own slice. The slice names come from the plan, section 7.
+
+| Command | What it does | Status | Source |
+|---|---|---|---|
+| TUI (no argument) | Opens the terminal client | Built (`make tui`) | OpenCode page 1 |
+| `<directory>` | Opens the terminal client on a project folder | Planned; S4 adds it | OpenCode page 1 |
+| `serve` | Starts the server in the foreground | Planned, slice S4 | Ours (not on the OpenCode page; the page has `--server` for the same job) |
+| `--server <URL>` (attach) | Connects a client to a running server; loopback only | Planned, slice S4 | OpenCode page 1 |
+| `run` | Runs one request on the fake model and on Ollama | Built on the fake model (21.20q); Ollama support planned, slice S6 | OpenCode page 1 |
+| `service start` | Starts the shared service | Planned, slice S4b | OpenCode page 1 |
+| `service set disabled true` | Stops the shared service and makes private servers the default | Planned, slice S4b | OpenCode page 1 |
+| `service unset disabled` | Returns to the automatic use of the shared service | Planned, slice S4b | OpenCode page 1 |
+| `--standalone` | Starts a private server for one client | Planned, slice S4c | OpenCode page 1 |
+| `mini` | A second interface on the same HTTP API and token | Planned, slice S6b | OpenCode page 1 |
+| `debug paths` | Prints the local paths; starts no server | Planned, slice S7 | OpenCode page 1 |
+| `uninstall` | Removes the install | Out of scope (nothing is distributed) | OpenCode page 1 |
+
+Other commands from the docs are not on this page. Each one needs its own docs page first.
+
+## The local model
+
+Ollama is planned under ADR 0051. ADR 0051 is not written yet.
+
+- Ollama runs only on loopback: `http://127.0.0.1:<port>` or `http://[::1]:<port>` (ADR 0051 intent).
+- You must bind Ollama to `127.0.0.1` (ADR 0051 intent). If Ollama listens on `0.0.0.0`, other machines can reach it. Cerberus cannot enforce this.
+- The model is a test model. Its output is not evaluated (ADR 0051 intent).
+
+## Where to read more
+
+- [ADR 0050 Amendment 2](../adr/0050-console-product-shell.md#amendment-2-2026-12-31): the three layers, the config split, the shared service and the CLI slices.
+- [The plan](../plans/2026-12-31-console-three-layers-cli.md): the build steps S0 to S7 and the owner choices.
+- [ADR 0043](../adr/0043-console-feature-scope-clean-room.md): the gated functions and the clean-room rule.
+- [ADR 0046](../adr/0046-console-house-rules-file.md): the house rules file in `~/.cerberus/`.
+- [ADR 0042](../adr/0042-console-desktop-and-rust.md): the desktop is not built.

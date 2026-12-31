@@ -83,18 +83,20 @@ After the owner accepts the amendment. One small PR per step. Hours are (U).
 | S1 | CLI intro page `docs/guides/cli.md`: three layers; the `cli.json` and `cerberus.json` split; why (two clients on one server); precedence; project trust; migration copy command | 1.5 | Sonnet review; links exist |
 | S2 | `cli.json(c)` loader in client-core: XDG path, JSONC, old-file fallback and notice | 2.5 | Unit tests, including hostile JSONC; `make tui` runs with no file |
 | S3 | `cerberus.json(c)` loader in the server: global plus project, deep merge, strict-only project rule, reserved-key rejection, file-mode check | 4 | pytest with hostile project files; Sonnet security review |
-| S4 | `serve` and `--server` (attach): two clients, one server, the busy rule. S4 keeps or changes the ADR 0050 D13 rule, and the card says which | 3 | tmux capture; busy test |
+| S4 | `serve` and `--server` (attach): two clients, one server, the busy rule. S4 keeps or changes the ADR 0050 D13 rule, and the card says which. S4 also adds the `<directory>` argument. It sets the start folder for the project-file search (D11.2). The default is the current folder. The path is resolved with realpath and must exist. It only sets where the search starts, and the search still stops at the git root. Open for the S4 card: with one shared service and many clients, which start folder applies per session (the client sends its own start folder; the card decides) | 3 | tmux capture; busy test |
 | S4b | Shared service: `service start`, `service set disabled true`, `service unset disabled`; lock file; loopback-only `--server` rule. Rules a to f of ADR D13 (port file check; `disabled` state file per O14; per-user modes; literal loopback URLs; idle limit and hard maximum lifetime; shared busy slot) | 3 | Tests: lock file, second start, non-loopback URL refused; card check; Sonnet security review |
 | S4c | `--standalone`: a private background server (after S4 works). Own state folder, lock, token, port; mode 0700; ends with its client; does not wait on O12 | 1 | Tests |
-| S5a | ADR 0051 Ollama: Opus plan through `/decision` | 2 | May run beside S2 to S4c |
-| S5b | Ollama adapter, scope switch, loopback URL check, "local test model" label. Ollama is a generic-scope function (ADR 0043 D3: more than one provider is scope-gated); the generic scope never ships outside the laptop | 4 | Tests: non-loopback URL, redirect, hostile output, masking, cap hit; no network in CI (stub server); one owner run; Sonnet security review; only after ADR 0051 is accepted |
+| S5a | ADR 0051 Ollama: Opus plan through `/decision`. ADR 0051 plan done; record written as Proposed in a separate PR | 2 | May run beside S2 to S4c |
+| S5b1 | Scope switch and config keys. Ollama is a generic-scope function (ADR 0043 D3: more than one provider is scope-gated); the generic scope never ships outside the laptop | 2.5 | Tests: non-loopback URL refused at config load; Sonnet security review; needs ADR 0051 accepted. Own PR |
+| F9 | Mask a bare 12-digit run (ADR 0024 Amendment 1; needs the owner's "I accept" first; owner choice O1 of that amendment open). Merge before the first Ollama call against a model (S5b2 owner run) | 2 (U) | Masking tests; Sonnet security review. Own PR |
+| S5b2 | Ollama adapter, local gate, "local test model" label | 4 | Tests: non-loopback URL, redirect, hostile output, masking, cap hit; no network in CI (stub server); one owner run; Sonnet security review; needs ADR 0051 accepted and F9 merged. Own PR |
 | S6 | `run` on the fake model and on Ollama | 2 | Owner run |
 | S6b | `mini`, a second interface. Uses only the same HTTP API and the same token as the TUI; adds no server power and no new write; same masking and hostile-text rules; same key and command names as the TUI | 3 | Owner review: the owner looks at `mini`, as in Review 1; card check |
 | S7 | `debug paths` (replaces `session list`); prints local paths and starts no server | 1 | Tests |
 | S8+ | Commands from the next docs pages the owner reads | 1 to 3 each | Tests; each command needs its own docs page; D14 classes are the stop line; `import` and `stats` need the D14 card check first |
-| M1 | Milestone 1 review (local CLI), and the F-9 fix | 2 | Owner says accept; PR #464 updated |
+| M1 | Milestone 1 review (local CLI); F-9 is its own step (21.23j) and merges before it | 2 | Owner says accept; PR #464 updated |
 
-Order: S0, then S1. Then S2 and S3 in parallel. Then S4, S4b and S4c, with S5a beside them. Then S5b. Then S6, S6b and S7. Then S8+. Then M1.
+Order: S0, then S1. Then S2 and S3 in parallel. Then S4, S4b and S4c, with S5a beside them. Then S5b1 and F9. Then S5b2, after F9 merges. Then S6, S6b and S7. Then S8+. Then M1.
 
 ## 8. Owner choices
 

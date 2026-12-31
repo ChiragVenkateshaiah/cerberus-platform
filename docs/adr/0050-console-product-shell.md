@@ -4,7 +4,7 @@ Date: 2026-12-30
 
 ## Status
 
-Accepted (2026-12-30), design stage. The owner answered "I accept ADR 0050" on 2026-12-30 after the Opus plan and a Sonnet review of the record (CHANGES; six findings applied). Amends ADR 0040 (its bundle-budget note of 2026-12-23, D2 for the new shell components, and D3) by name, and adds the terminal layout and glyph set within ADR 0041 D5 (its rule is kept). Phase A built and tested 2026-12-30; Review 1 pending.
+Accepted (2026-12-30), design stage. The owner answered "I accept ADR 0050" on 2026-12-30 after the Opus plan and a Sonnet review of the record (CHANGES; six findings applied). Amends ADR 0040 (its bundle-budget note of 2026-12-23, D2 for the new shell components, and D3) by name, and adds the terminal layout and glyph set within ADR 0041 D5 (its rule is kept). Phase A built and tested 2026-12-30; Review 1 pending. Amendment 2 of 2026-12-31 (Accepted) adds three layers, the config split and CLI slices: see the end of this record.
 
 Amendment 1 of 2026-12-30 changes the stages into three phases with three owner reviews (D7).
 
@@ -374,7 +374,7 @@ Status: **Accepted** (2026-12-30), design stage. Phase A built and tested 2026-1
 
 ## Amendment 2 (2026-12-31)
 
-Status of this amendment: **Proposed** (2026-12-31). The owner decides acceptance. The record above stays Accepted (2026-12-30).
+Status of this amendment: **Accepted** (2026-12-31), design stage. The owner answered "I accept Amendment 2" on 2026-12-31 after the Opus plan and two Sonnet reviews of the record. The record above stays Accepted (2026-12-30).
 
 Plan: [the plan](../plans/2026-12-31-console-three-layers-cli.md), 2026-12-31. Marks: (U) unverified. The facts are in the plan, section 2.
 
@@ -527,12 +527,12 @@ Build steps S0 to S8 (with S4b, S4c and S6b) and M1: see the plan, section 7.
 |---|---|---|
 | Owner words and Review 1 acceptance | owner words, quoted above | done 2026-12-31 (quoted) |
 | Owner answers Q1 and Q2 | plan section 11 | done 2026-12-31 |
-| Owner accepts Amendment 2 | owner word | pending |
+| Owner accepts Amendment 2 | owner word | done 2026-12-31 ("I accept Amendment 2") |
 | Plan | [the plan](../plans/2026-12-31-console-three-layers-cli.md) | done 2026-12-31 |
-| Phases and checkpoint updated (S0) | `Phases.md` and `checkpoint.md` | pending |
-| CLI intro page (S1) | `docs/guides/cli.md` (planned; not yet written) | pending |
+| Phases updated (S0) | `Phases.md` (step 21.23 added; `checkpoint.md` is written by `/end-day`) | done in this PR |
+| CLI intro page (S1) | `docs/guides/cli.md` (written in this PR) | done in this PR |
 | Config loaders (S2, S3) | client-core tests; server pytest; Sonnet security review | pending |
-| ADR 0051 (S5a) | `docs/adr/0051-*` (not written; the number is reserved here for Ollama only) | pending |
+| ADR 0051 (S5a) | `docs/adr/0051-*` (written as Proposed in a separate PR; the number is for Ollama only) | pending the owner's "I accept ADR 0051" |
 | OpenCode docs page 1 read by the owner | owner words; D14 page 1 list | done 2026-12-31 |
 | S4b shared service (`service start`, `disabled` flag, loopback `--server`) | tests: lock file, second start, non-loopback URL refused; card check; Sonnet security review | pending |
 | S4c `--standalone` | tests | pending |
