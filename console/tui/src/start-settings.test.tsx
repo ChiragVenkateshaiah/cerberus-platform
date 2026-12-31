@@ -25,8 +25,7 @@ function fakeSession() {
   };
 }
 
-async function mount(width: number, start: { startSidebar?: boolean; startToolBlocks?: ToolBlocksStart }) {
-  const store = createConsoleStore();
+async function mount(width: number, start: { startSidebar?: boolean; startToolBlocks?: ToolBlocksStart }, store = createConsoleStore()) {
   const setup = await testRender(
     () => (
       <App
@@ -127,10 +126,24 @@ test("a new session starts with the start value again, after /tools has changed 
     await setup.mockInput.typeText("/tools");
     setup.mockInput.pressEnter();
     expect(await frameOf(setup)).toContain("result: first-result");
-    dispatchBlock(store, SID_TWO, "c2", "second-result", true);
+    dispatchBlock(store, SID_TWO, "c2", "second-result", false);
     const frame = await frameOf(setup);
     expect(frame).not.toContain("result: second-result");
-    expect(frame).toContain("+ [ok] lookup");
+    expect(frame).not.toContain("failed: second-result");
+    expect(frame).toContain("[!!] lookup");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a store with a session at mount keeps the start value, so a failed block stays folded", async () => {
+  const store = createConsoleStore();
+  dispatchBlock(store, SID, "c1", "boom", false);
+  const { setup } = await mount(100, { startToolBlocks: "folded" }, store);
+  try {
+    const frame = await frameOf(setup);
+    expect(frame).toContain("[!!] lookup");
+    expect(frame).not.toContain("failed: boom");
   } finally {
     await setup.dispose();
   }

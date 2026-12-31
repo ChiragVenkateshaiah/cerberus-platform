@@ -1,6 +1,6 @@
-// The typed catalogue of the client settings (ADR 0052 D1). One table feeds the loader (console-config.ts), the
-// settings panel (a later slice) and the docs. The names are ours and flat. Pure data and functions: no terminal
-// import and no file import (ADR 0052 D8).
+// The typed catalogue of the client settings (ADR 0052 D1). One table feeds the loader (console-config.ts) and the docs.
+// The values and defaults here feed the loader; the panel (a later slice) reads the table. The names are ours and flat.
+// Pure data and functions: no terminal import and no file import (ADR 0052 D8).
 
 /** The built-in themes. A name outside this list is a bad value. */
 export const THEMES = ["dark", "light"] as const;
