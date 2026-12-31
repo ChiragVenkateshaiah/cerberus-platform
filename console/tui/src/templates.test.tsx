@@ -107,6 +107,8 @@ describe("the / menu group", () => {
       await downs(setup, 22);
       expect(await frameOf(setup)).toContain("> /theme <name>");
       setup.mockInput.pressArrow("down");
+      expect(await frameOf(setup)).toContain("> /settings");
+      setup.mockInput.pressArrow("down");
       expect(await frameOf(setup)).toContain("> Templates");
       setup.mockInput.pressArrow("down");
       expect(await frameOf(setup)).toContain("> /last-run  what changed in the latest recorded run");
@@ -119,7 +121,7 @@ describe("the / menu group", () => {
     const { setup, first } = await mount();
     try {
       await command(setup, "/");
-      await downs(setup, 23);
+      await downs(setup, 24);
       setup.mockInput.pressEnter();
       const frame = await frameOf(setup);
       expect(frame).toContain("> Templates");
@@ -133,7 +135,7 @@ describe("the / menu group", () => {
     const { setup, first } = await mount();
     try {
       await command(setup, "/");
-      await downs(setup, 24);
+      await downs(setup, 25);
       setup.mockInput.pressEnter();
       expect(await frameOf(setup)).toContain(`${LAST_RUN}|`);
       expect(first.sent).toEqual([]);
@@ -162,7 +164,7 @@ describe("the / menu group", () => {
     const { setup, first } = await mount();
     try {
       await command(setup, "/");
-      await downs(setup, 25);
+      await downs(setup, 26);
       setup.mockInput.pressEnter();
       expect(await frameOf(setup)).toContain("/why-failed |");
       expect(first.sent).toEqual([]);

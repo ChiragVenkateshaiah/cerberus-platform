@@ -3,7 +3,7 @@
 import { createEffect, createMemo, createSignal, Match, on, onCleanup, Show, Switch, type Accessor } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, DEFAULT_TOOL_BLOCKS, expandTemplate, findTemplate, LEADER_DIGIT_ACTION, LEADER_IDLE, LEADER_TIMEOUT_MS, leaderStep, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, pasteText, refAtCaret, refRows, shownSource, rawSlashArgument, slashArgument, templateRows, blockRows, blockText, focusedRow, moveFocus, NO_BLOCK_TEXT, pruneBlockUi, startBlockUi, toggleAll, toggleFocused, type Api, type BlockUi, type Chord, type CompareResult, type ImportView, type KeyAction, type Keymap, type LeaderState, type RunView, type SessionSummary, type TabSet, type ToolBlocksStart } from "console-client-core";
+import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, DEFAULT_THEME, DEFAULT_TOOL_BLOCKS, type ThemeName, expandTemplate, findTemplate, LEADER_DIGIT_ACTION, LEADER_IDLE, LEADER_TIMEOUT_MS, leaderStep, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, pasteText, refAtCaret, refRows, shownSource, rawSlashArgument, slashArgument, templateRows, blockRows, blockText, focusedRow, moveFocus, NO_BLOCK_TEXT, pruneBlockUi, startBlockUi, toggleAll, toggleFocused, type Api, type BlockUi, type Chord, type CompareResult, type ImportView, type KeyAction, type Keymap, type LeaderState, type RunView, type SessionSummary, type TabSet, type ToolBlocksStart } from "console-client-core";
 import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { RefMenu } from "./ref-menu";
@@ -37,7 +37,7 @@ import {
   NO_SESSION_TEXT,
   POLICY_ARGUMENT_TEXT,
   RULES_ARGUMENT_TEXT,
-  THEME_RESTART_TEXT,
+  SETTINGS_COMMAND,
   UNKNOWN_TEXT,
   createCommands,
   historyRows,
@@ -58,6 +58,7 @@ import { createFocusStack, FocusContext, type FocusStack } from "./ui/focus";
 import { EMPTY_TEXT, List } from "./ui/list";
 import { Dialog } from "./ui/dialog";
 import { AwsPanel, type AwsShown } from "./ui/aws";
+import { SettingsPanel, type SettingValues } from "./settings-panel";
 
 /** The width from which the right panel shows. */
 export const WIDE_COLUMNS = 120;
@@ -77,7 +78,7 @@ export const RELOAD_DELAY_MS = 250;
 export const CLOSE_TAB_BODY = "The turn in this tab is running. Closing the tab cancels it.";
 
 /** The menus and dialogs. Only one is open at a time. */
-type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "keys" | "status" | "aws" | "run" | "compare" | "import" | "tabs" | "closeTab" | "templates" | "findings" | "policy" | "rules" | "block";
+type Panel = "slash" | "models" | "sessions" | "history" | "delete" | "help" | "keys" | "status" | "aws" | "run" | "compare" | "import" | "tabs" | "closeTab" | "templates" | "findings" | "policy" | "rules" | "block" | "settings";
 
 export interface AppProps {
   session: ConsoleSession;
@@ -115,6 +116,8 @@ export interface AppProps {
   startSidebar?: boolean;
   /** The start value of the tool blocks in each session (ADR 0052 D1). auto without a value. */
   startToolBlocks?: ToolBlocksStart;
+  /** The theme the client started with (ADR 0052 D2). dark without a value. The panel shows it; the colours do not change live. */
+  startTheme?: ThemeName;
 }
 
 /** The one tab of a screen without a tab set. A second tab needs a tab set (card 21.20k). */
@@ -138,6 +141,20 @@ export function App(props: AppProps) {
   const [shownBlock, setShownBlock] = createSignal<string[]>([]);
   // The sidebar is shown (leader b hides it). In memory only: pane state is never saved (ADR 0050 D8).
   const [sidebarOpen, setSidebarOpen] = createSignal(props.startSidebar ?? true);
+  // The client settings panel (ADR 0052 D2, slice ST2). The values start at the start-up values and change for this run
+  // only. The baseline is the start-up value, so a changed row can be marked. Leader b is not a setting (ADR 0052 D1).
+  const baseline: SettingValues = {
+    theme: props.startTheme ?? DEFAULT_THEME,
+    startSidebar: (props.startSidebar ?? true) ? "shown" : "hidden",
+    startToolBlocks: props.startToolBlocks ?? DEFAULT_TOOL_BLOCKS,
+  };
+  const [settingValues, setSettingValues] = createSignal<SettingValues>({ ...baseline });
+  /** A row was chosen in the panel. A layout value also applies to the shown screen now (ADR 0052 D1). The theme is not live. */
+  function chooseSetting(key: string, next: string): void {
+    setSettingValues({ ...settingValues(), [key]: next });
+    if (key === "startSidebar") setSidebarOpen(next === "shown");
+    if (key === "startToolBlocks") setBlockUi(startBlockUi(next as ToolBlocksStart));
+  }
   // The commands read the shown tab's store and session at each use (card 21.20k).
   const commands = createCommands({ api: props.api, store: () => props.store, session: () => props.session, readDraft: props.readDraft });
   if (props.resumeLast) void commands.resumeLast();
@@ -290,7 +307,8 @@ export function App(props: AppProps) {
   const focusedKey = createMemo(() => focusedRow(blockUi(), blockRowsNow())?.key);
 
   // A new, opened or deleted session changes the id. The block choices of the old session are not carried over.
-  createEffect(on(() => props.store.state.session.id, () => setBlockUi(startBlockUi(startBlocks)), { defer: true }));
+  // The start value is the one the panel holds now, so a change in the panel lasts for the run (ADR 0052 D1).
+  createEffect(on(() => props.store.state.session.id, () => setBlockUi(startBlockUi(settingValues().startToolBlocks as ToolBlocksStart)), { defer: true }));
   // The open choices of blocks that are gone are dropped when the blocks change (ADR 0050 D5).
   createEffect(on(blockRowsNow, (rows) => setBlockUi(pruneBlockUi(blockUi(), rows)), { defer: true }));
 
@@ -556,6 +574,11 @@ export function App(props: AppProps) {
       setPanel("slash");
       return;
     }
+    // The terminal-only settings command (ADR 0052 D2). It opens the panel and sends nothing.
+    if (name === SETTINGS_COMMAND) {
+      setPanel("settings");
+      return;
+    }
     // The terminal-only draft command (ADR 0047 D3). It is checked before the templates and the registry.
     if (name === DRAFT_COMMAND) {
       // A read that fails unexpectedly shows the fixed notice; the draft keeps the typed command line.
@@ -649,8 +672,8 @@ export function App(props: AppProps) {
         setPanel("templates");
         return;
       case "theme":
-        // The theme is fixed at start-up from the settings file, so this client only says how to change it.
-        commands.note(THEME_RESTART_TEXT);
+        // The theme row is the first row of the settings panel (ADR 0052 D2). The theme is not drawn live.
+        setPanel("settings");
         return;
       default:
         commands.notice(UNKNOWN_TEXT);
@@ -665,7 +688,7 @@ export function App(props: AppProps) {
     if (name !== null) {
       // A known command clears the draft. An unknown one keeps it, so the text is not lost. The draft command
       // clears the typed line only when its file is read (loadDraft), so a refused name keeps the text.
-      if (name === "" || isKnown(name)) clearDraft();
+      if (name === "" || isKnown(name) || name === SETTINGS_COMMAND) clearDraft();
       // Only /compare reads the uncleaned line. Its ids are checked by exact shape (parseCompareArgs) and no
       // notice shows them. Every other command gets the cleaned argument.
       const argument = name === "compare" ? rawSlashArgument(clampBytes(sent, MAX_MESSAGE_BYTES)) : slashArgument(text);
@@ -918,6 +941,9 @@ export function App(props: AppProps) {
           </Match>
           <Match when={panel() === "block"}>
             <BlockPanel lines={shownBlock()} onClose={closePanel} />
+          </Match>
+          <Match when={panel() === "settings"}>
+            <SettingsPanel values={settingValues()} baseline={baseline} onChoose={chooseSetting} onClose={closePanel} />
           </Match>
           <Match when={panel() === "rules"}>
             <RulesPanel shown={rules()} onClose={closePanel} />

@@ -5,6 +5,7 @@
 import { createSignal, For, onCleanup } from "solid-js";
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
 import { COMMAND_SPECS, commandLine, keymapLines, leaderLines, type Chord, type Keymap } from "console-client-core";
+import { SETTINGS_HELP_LINE } from "./commands";
 import { SafeText } from "./safe";
 import { ACCENT, DIM, TEXT, SURFACE } from "./colors";
 import { useFocus } from "./ui/focus";
@@ -34,6 +35,7 @@ export function helpOverlayLines(keys: Keymap, leader: Chord): string[] {
     "",
     HELP_COMMANDS_HEAD,
     ...COMMAND_SPECS.map((spec) => commandLine(spec)),
+    SETTINGS_HELP_LINE,
   ];
 }
 

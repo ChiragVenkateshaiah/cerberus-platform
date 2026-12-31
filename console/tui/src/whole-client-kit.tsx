@@ -2,7 +2,7 @@
 // renderer with a fake session and a fake API, sends real key bytes, and reads the frame. It is a source file, so the
 // source scan covers it: ASCII only, no console calls, no text tags.
 import { testRender } from "@opentui/solid";
-import { createConsoleStore, createTabSet, type Api, type SessionSummary } from "console-client-core";
+import { createConsoleStore, createTabSet, type Api, type SessionSummary, type ThemeName, type ToolBlocksStart } from "console-client-core";
 import { App } from "./app";
 import type { ConsoleSession } from "./session";
 import { createFocusStack, type FocusStack } from "./ui/focus";
@@ -107,6 +107,8 @@ export interface MountOptions {
   kitty?: boolean;
   /** The sessions the fake list route returns. Default: none. */
   sessions?: SessionSummary[];
+  /** The start values of the settings (ADR 0052 D1). Each one defaults as the App does. */
+  start?: { theme?: ThemeName; startSidebar?: boolean; startToolBlocks?: ToolBlocksStart };
 }
 
 export interface Mounted {
@@ -143,7 +145,7 @@ export async function mount(options: MountOptions): Promise<Mounted> {
   }) as Api;
   const tabs = createTabSet({ makeTab: (id) => (id === 0 ? { store, session } : { store: createConsoleStore(), session: { ...session } as ConsoleSession }) });
   const setup = await testRender(
-    () => <App tabs={tabs} session={session} store={store} api={api} onQuit={() => { quits += 1; }} focus={focus} sidebarList={options.sidebarList} />,
+    () => <App tabs={tabs} session={session} store={store} api={api} onQuit={() => { quits += 1; }} focus={focus} sidebarList={options.sidebarList} startTheme={options.start?.theme} startSidebar={options.start?.startSidebar} startToolBlocks={options.start?.startToolBlocks} />,
     { width: options.width, height: options.height, exitOnCtrlC: false, kittyKeyboard: options.kitty === true },
   );
   return { setup, store, session, focus, quits: () => quits };

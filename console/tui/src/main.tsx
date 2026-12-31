@@ -102,6 +102,7 @@ async function main(): Promise<void> {
           leader={settings.leader}
           startSidebar={settings.startSidebar}
           startToolBlocks={settings.startToolBlocks}
+          startTheme={settings.theme}
           settingsNotice={notices.length > 0 ? notices.join(" | ") : undefined}
         />
       ),

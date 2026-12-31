@@ -19,6 +19,7 @@ import {
   type Api,
 } from "console-client-core";
 import { App } from "./app";
+import { SETTINGS_HELP_LINE } from "./commands";
 import { helpFooter, helpOverlayLines, HELP_TITLE, HELP_CHORDS_HEAD, HELP_COMMANDS_HEAD, HELP_LEADER_HEAD } from "./help-overlay";
 import type { ConsoleSession } from "./session";
 
@@ -94,6 +95,13 @@ test("the overlay lists the leader-only keys, the digits, and every command", ()
   expect(lines).toContain(HELP_CHORDS_HEAD);
   expect(lines).toContain(HELP_LEADER_HEAD);
   expect(lines).toContain(HELP_COMMANDS_HEAD);
+});
+
+test("the overlay lists /settings after the shared commands (terminal only, ADR 0052 D2)", () => {
+  const lines = helpOverlayLines(DEFAULT_KEYMAP, DEFAULT_LEADER);
+  const lastShared = lines.indexOf(commandLine(COMMAND_SPECS[COMMAND_SPECS.length - 1]));
+  expect(lastShared).toBeGreaterThan(-1);
+  expect(lines[lastShared + 1]).toBe(SETTINGS_HELP_LINE);
 });
 
 test("the overlay lines are printable ASCII only, and the leader line shows the chord", () => {

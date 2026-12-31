@@ -48,7 +48,7 @@ Old settings file: `~/.cerberus/console.json` (card 21.20e). It holds no token. 
 catalogue keys are read: `theme`, `startSidebar`, `startToolBlocks` and the `keys` object. `theme` is `"dark"` (the default) or `"light"`. Unreadable or
 invalid files give the defaults and a notice that names the file: bad JSON, a file over 4096 bytes, a link, a file of
 another user, or a file that the group or others can write. A bad value or an unknown key gives its default with no notice. The old file follows the JSONC rules too: a duplicate key, a `__proto__` key or a secret key name gives the defaults and a notice. The settings are read at start.
-`/theme` only says how to change it. Example:
+`/theme <name>` now opens the client settings panel on the theme row and ignores the name (see Client settings panel below). Example:
 
 ```json
 { "theme": "light" }
@@ -130,8 +130,20 @@ Type `/` and press Enter to open the command menu.
 | `/import <name>` | opens one export file, read only. The name is a bare file name in `~/.cerberus/exports` (card 21.20r, slice B), for example `cerberus-export-<id>-<stamp>.txt`. Escape closes the panel. Nothing is sent, resumed or copied to the draft |
 | `/draft <name>` | fills an empty draft with the text of `~/.cerberus/drafts/<name>.txt`. It never sends. Terminal only, and not in the command menu. See Long drafts below |
 | `/templates` | lists the prompt templates. Enter puts the chosen `/<name> ` in the draft. See Templates below |
+| `/theme <name>` | opens the client settings panel on the theme row. The name is ignored. See Client settings panel below |
+| `/settings` | opens the client settings panel. Terminal only; it is also a row of the command menu. See Client settings panel below |
 
 `/sessions`, `/new` and `/delete` do not run during a turn. The client shows a fixed text instead.
+
+### Client settings panel
+
+The panel opens with `/settings`, from the command menu row `/settings`, or with `/theme` (ADR 0052 D2, slice ST2). It shows the `theme`, `startSidebar` and `startToolBlocks` rows.
+
+- Up, Down, Home and End move the marked row. Enter moves a row to its next value. Escape or Ctrl+C closes the panel.
+- A changed row reads `(changed)`. The `startSidebar` and `startToolBlocks` rows apply to the screen at once.
+- The `theme` row reads `no effect yet; edit cli.json and restart`. The colours are set once at start-up, so a theme change is not drawn while the client runs.
+- The panel says `Changes last for this run. Nothing is saved.` Nothing is written to a file in this slice. Save is a later slice (ADR 0052 D3, slice ST3b).
+- A running turn does not block the panel. The panel takes the keys until it closes; typed text does not reach the draft.
 
 `/policy` shows the limits and the tool rules that the server sends. It is read only, and the values come from `GET /api/inv/policy`. A failed read shows a fixed text, never the server's text.
 

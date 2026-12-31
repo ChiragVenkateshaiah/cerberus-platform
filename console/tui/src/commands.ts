@@ -59,6 +59,12 @@ export const NO_SESSION_TEXT = "There is no session to delete.";
 export const IMPORT_USAGE_TEXT = "Use /import <file name> (a file in ~/.cerberus/exports).";
 /** The name of the terminal-only draft command (ADR 0047 D3). It is not in the shared registry, so the web has no /draft. */
 export const DRAFT_COMMAND = "draft";
+/** The name of the terminal-only settings command (ADR 0052 D2). It is not in the shared registry, so the web has no /settings. */
+export const SETTINGS_COMMAND = "settings";
+/** The summary of /settings in the menu and the help. The panel says that nothing is saved (ADR 0052 D3). */
+export const SETTINGS_SUMMARY = "client settings: look and layout, run only";
+/** The help line of /settings. It sits after the shared commands, as its menu row does. */
+export const SETTINGS_HELP_LINE = `/${SETTINGS_COMMAND}  ${SETTINGS_SUMMARY}`;
 /** The notice of /draft with no name. The folder is shown by its label, never by the home folder. */
 export const DRAFT_USAGE_TEXT = "Use /draft <name> (a file <name>.txt in ~/.cerberus/drafts). Nothing was read.";
 /** The notice of /draft when the draft is not empty. The draft is kept. */
@@ -75,8 +81,6 @@ export type ExportWriter = (name: string, text: string) => Promise<string>;
 export const NO_SESSION_TO_RESUME = "No session to resume.";
 /** The notice of /run with no session open (card 21.20n). */
 export const NO_RUN_TEXT = "No session is open. Open a session to see its run.";
-/** The notice of /theme. The theme is read at start-up, so a change takes a restart (card 21.20e). */
-export const THEME_RESTART_TEXT = "The theme is set in the settings file. Restart the client to change it.";
 /** The notice of /policy with extra text. The command takes no argument (card 21.20s, PR 2). */
 export const POLICY_ARGUMENT_TEXT = "/policy takes no argument.";
 /** The notice of /rules with extra text. The command takes no argument (ADR 0046 D7). */
@@ -109,6 +113,7 @@ export const HELP_BODY = [
   "Type / and press Enter to open the command menu.",
   "Ctrl+L, then a key: the leader key. The hint lists b and 1 to 9 too.",
   ...COMMAND_SPECS.map((spec) => commandLine(spec)),
+  SETTINGS_HELP_LINE,
   HELP_TEMPLATE_HEADER,
   ...templateRows("").map((row) => templateLine(row)),
 ].join("\n");
@@ -145,7 +150,11 @@ export function menuRows(): MenuRows {
   const rows: string[] = [];
   const entries: (MenuEntry | null)[] = [];
   let headed = false;
-  for (const entry of menuEntries("")) {
+  // The terminal-only /settings row sits after the shared commands and before the templates (ADR 0052 D2).
+  const shared = menuEntries("");
+  const settingsRow: MenuEntry = { kind: "command", name: SETTINGS_COMMAND, summary: SETTINGS_SUMMARY };
+  const ordered = [...shared.filter((entry) => entry.kind === "command"), settingsRow, ...shared.filter((entry) => entry.kind !== "command")];
+  for (const entry of ordered) {
     if (entry.kind === "template" && !headed) {
       headed = true;
       rows.push(MENU_TEMPLATE_HEADER);
