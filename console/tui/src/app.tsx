@@ -90,6 +90,8 @@ export interface AppProps {
   keys?: Keymap;
   /** The chord that arms the leader key (card 21.20t). Ctrl+L when the caller passes none. */
   leader?: Chord;
+  /** One line about the settings file (card 21.23c). The start screen shows it; none when the caller passes none. */
+  settingsNotice?: string;
   /** The focus stack of the screen. The app makes its own when the caller passes none. */
   focus?: FocusStack;
   /** The --last option: open the newest session once, at start (card 21.20a). */
@@ -833,7 +835,7 @@ export function App(props: AppProps) {
           </Show>
           <box flexDirection="column" flexGrow={1}>
             <Show when={startShown()}>
-              <StartScreen notice={TOP_LINE} keys={props.keys ?? DEFAULT_KEYMAP} leader={props.leader ?? DEFAULT_LEADER} sessions={props.store.state.sessions} problem={startProblem()} />
+              <StartScreen notice={TOP_LINE} keys={props.keys ?? DEFAULT_KEYMAP} leader={props.leader ?? DEFAULT_LEADER} sessions={props.store.state.sessions} problem={startProblem()} settingsNotice={props.settingsNotice} />
             </Show>
             <Timeline entries={props.store.state.timeline} scrollRef={(el) => (scroller = el)} blocks={blockUi()} focusKey={focusedKey()} paneColumns={paneColumns()} />
           </box>

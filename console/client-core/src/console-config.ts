@@ -47,7 +47,14 @@ export function parseConsoleConfig(text: string): ConsoleConfig {
     return defaultConfig();
   }
   if (typeof value !== "object" || value === null || Array.isArray(value)) return defaultConfig();
-  const record = value as Record<string, unknown>;
+  return configFromRecord(value as Record<string, unknown>);
+}
+
+/**
+ * The settings from an object that is already parsed (card 21.20e, the client config of 21.23c). A bad
+ * theme, keys or leader gives its default. Other keys are not read here.
+ */
+export function configFromRecord(record: Record<string, unknown>): ConsoleConfig {
   const keys = parseKeymap(record.keys);
   return { theme: isThemeName(record.theme) ? record.theme : DEFAULT_THEME, keys, leader: parseLeader(ownLeader(record.keys), keys) };
 }
