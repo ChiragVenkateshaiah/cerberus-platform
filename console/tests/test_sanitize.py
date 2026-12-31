@@ -105,3 +105,18 @@ def test_account_id_in_arn_is_redacted():
 @pytest.mark.parametrize("case", PARITY_CASES, ids=lambda c: c["name"])
 def test_chars_matches_the_shared_parity_fixture(case):
     assert sanitize._chars(case["input"]) == case["expected"]
+
+
+def test_a_bare_twelve_digit_run_is_masked_in_text_and_str():
+    assert sanitize.clean_str("account 123456789012") == "account <ACCOUNT_ID>"
+    assert sanitize.clean_text("account 123456789012") == "account <ACCOUNT_ID>"
+
+
+def test_a_bare_run_next_to_escape_bytes_is_masked_and_the_escape_is_a_question_mark():
+    assert sanitize.clean_str("\x1b[31m123456789012\x1b[0m") == "?[31m<ACCOUNT_ID>?[0m"
+
+
+def test_a_twelve_digit_python_int_stays_an_int_in_clean_data():
+    # ADR 0024 Amendment 1, R3: clean_data keeps an int unchanged.
+    # A client must print it through clean().
+    assert sanitize.clean_data({"n": 123456789012}) == {"n": 123456789012}
