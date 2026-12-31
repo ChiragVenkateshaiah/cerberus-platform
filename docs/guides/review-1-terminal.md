@@ -14,6 +14,12 @@ The test phase added the whole-client tests (`console/tui/src/whole-client-*.tes
 
 Open two terminals in the repository root. Neither command calls AWS or a real model. The server binds `127.0.0.1` only and answers from recorded data.
 
+Both commands need Bun (`make app-investigator` builds the web bundle first). In each terminal, run this line first. Or add it to `~/.zshrc` once and open a new terminal:
+
+```sh
+export PATH="$HOME/.bun/bin:$PATH"
+```
+
 Terminal 1, the server:
 
 ```sh
@@ -23,7 +29,6 @@ make app-investigator
 Terminal 2, the client:
 
 ```sh
-export PATH="$HOME/.bun/bin:$PATH"
 make tui
 ```
 
