@@ -816,11 +816,11 @@ hours._
       2026-12-15 and wants fine-tuning towards OpenCode's functionality; planned as 21.20 (ADR 0043, Accepted 2026-12-23; plan in docs/plans/2026-12-19-console-opencode-parity.md).
 - [ ] 21.16 Developer mode: role-enable PR (owner applies; Sonnet security review) and adapter (2 + 5 h; ADR 0041)
       Gated: the employment-agreement check, 20.2, 21.11b and the money OK; not the E1 report (owner, 2026-12-13). The December OK lapses 2026-12-31; a later month needs a new dated OK.
-      Progress 2026-12-26: not built. Its gates 20.2 and 21.11b are merged and the employment-agreement check is recorded.
-      The role PR is not started (the owner applies it), and no dated money OK is given.
+      Progress 2026-12-31: not built. Its gates 20.2 and 21.11b are merged and the employment-agreement check is recorded.
+      The ops agent role is merged and applied by the owner (#529; a second optional profile in #530). A live call is still impossible: in the Bedrock playground both Claude Haiku 4.5 and Amazon Ergo 1.0 answer `ValidationException: Operation not allowed` (an account-level cause; an AWS Support case text is prepared). No dated money OK is given, and the December exception ended 2026-12-31.
 - [ ] 21.17 Solid web: our own timeline and components (25 h; ADR 0040)
       Kobalte for dialogs, menus and lists; each is done only with its keyboard tests (ADR 0040 D2).
-      Built and merged; waiting for the owner's look at make app-web before the tick. A review pack was delivered 2026-12-20.
+      Built and merged; waiting for the owner's look at make app-web before the tick. A review pack was delivered 2026-12-20. The owner judged the web a "service website, not a product" on 2026-12-30; the workspace redesign is step 21.22 (Review 2 and Review 3 decide these ticks).
 - [ ] 21.18 Solid web: rebuild the replay, runs and security screens with their tests (12 h; ADR 0040)
       Built and merged; waiting for the owner's look at make app-web before the tick. A review pack was delivered 2026-12-20.
 - [x] 21.19 Retire the React app after parity and switch the image to the Solid build (3 h; ADR 0040)
@@ -831,7 +831,7 @@ hours._
 - [ ] 21.20 Console parity with open-source coding-agent consoles, as our own code (ADR 0043, Accepted 2026-12-23; plan in docs/plans/2026-12-19-console-opencode-parity.md)
       Added 2026-12-20. Ideas only, no copied code, text or names (ADR 0043 D2); each PR records its idea source. Fake model only; no real-model call.
       The step stays open until every sub-step is done. The owner's answers of 2026-12-19 are in the plan.
-      Progress 2026-12-26: still open are 21.20l, the rest of 21.20m (the S3 and S4 views) and slice B of 21.20t.
+      Progress 2026-12-31: still open are 21.20l and slice B of 21.20t. The 21.20m views are merged (#511).
       - 21.20a Session list: filter, search, title, `--last`, model in the status line (done 2026-12-20, #385)
       - 21.20b Command palette on web (Ctrl+K), argument hints, `/export` stub (done 2026-12-20, #387)
       - 21.20c Local masked `/export` (text, no network) and retry the last turn (done 2026-12-20, #393; the TUI export file write is its own commit e025f7e)
@@ -844,7 +844,7 @@ hours._
       - 21.20j Run compare view, a diff of two recorded runs (done 2026-12-21, #407, #412, #416)
       - 21.20k Tabs for several sessions (done 2026-12-21, #411, #415, #422)
       - 21.20l Prompt modes "triage" and "explain", and `/btw` (not started; gated: needs an eval per mode)
-      - 21.20m House rules file (ADR 0046 is Accepted 2026-12-26, #488. The server loader (#492) and the route `GET /api/inv/rules` (#493) are merged on the fake model, off by default. The S3 and S4 views are not built, and the `api.ts` `getRules` edit is blocked by an auto-mode check.)
+      - 21.20m House rules file (ADR 0046 is Accepted 2026-12-26, #488. The server loader (#492) and the route `GET /api/inv/rules` (#493) are merged on the fake model, off by default. The `api.ts` `getRules` edit was approved by the owner and merged (#504), and the S3 and S4 views (the `/rules` views in the terminal and the web) are merged (#511).)
       - 21.20n Local run view: a read-only timeline of one recorded run or session, with per-call latency (slice 1 done 2026-12-20, #400: read-only route `GET /api/inv/sessions/{id}/run`, aggregates only; slice 2, the web and TUI views, merged as #401 on 2026-12-20; per-call latency for sessions is not recorded yet; 21.20n-b, the triage latency sidecar, merged in #389)
       - 21.20o Cost and context meters in the status line (done 2026-12-21, #423)
       - 21.20p Saved prompt templates, terminal and web (done 2026-12-22, #434 to #437)

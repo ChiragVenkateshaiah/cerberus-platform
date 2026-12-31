@@ -3458,7 +3458,20 @@
           "0041"
         ],
         "plan": [],
-        "pr": [],
+        "pr": [
+          {
+            "number": 529,
+            "title": "Enable the ops agent role (Bedrock InvokeModel, one profile)",
+            "date": "2026-12-30",
+            "merge": "5977b6c"
+          },
+          {
+            "number": 530,
+            "title": "ops_agent_role: an optional second profile (Ergo), stricter input validation; no change for Haiku",
+            "date": "2026-12-30",
+            "merge": "1ce8a6d"
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -3822,6 +3835,18 @@
             "title": "/draft <name> in the terminal client (ADR 0047 D3): load a file the owner wrote into the draft",
             "date": "2026-12-26",
             "merge": "91c53ca"
+          },
+          {
+            "number": 504,
+            "title": "client-core getRules for the house rules views (owner-approved api.ts edit)",
+            "date": "2026-12-26",
+            "merge": "e2aeb10"
+          },
+          {
+            "number": 511,
+            "title": "Terminal and web /rules views for the house rules (ADR 0046 S3 and S4)",
+            "date": "2026-12-26",
+            "merge": "17ed3c8"
           }
         ],
         "runs": []
@@ -5415,6 +5440,18 @@
       "merge": "62a15c8"
     },
     {
+      "number": 504,
+      "title": "client-core getRules for the house rules views (owner-approved api.ts edit)",
+      "date": "2026-12-26",
+      "merge": "e2aeb10"
+    },
+    {
+      "number": 511,
+      "title": "Terminal and web /rules views for the house rules (ADR 0046 S3 and S4)",
+      "date": "2026-12-26",
+      "merge": "17ed3c8"
+    },
+    {
       "number": 516,
       "title": "ADR 0049 (Proposed): Rust differential oracle for the money core, std only, never shipped",
       "date": "2026-12-27",
@@ -5449,6 +5486,18 @@
       "title": "Fix F1: the ledger header check is type-strict (ADR 0049 finding), Rust oracle matched",
       "date": "2026-12-30",
       "merge": "8139f93"
+    },
+    {
+      "number": 529,
+      "title": "Enable the ops agent role (Bedrock InvokeModel, one profile)",
+      "date": "2026-12-30",
+      "merge": "5977b6c"
+    },
+    {
+      "number": 530,
+      "title": "ops_agent_role: an optional second profile (Ergo), stricter input validation; no change for Haiku",
+      "date": "2026-12-30",
+      "merge": "1ce8a6d"
     },
     {
       "number": 531,
