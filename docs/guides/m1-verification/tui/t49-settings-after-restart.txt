@@ -15,7 +15,7 @@ FAKE MODEL - synthetic text only
 Client settings
 > theme  dark  (applies at next start)
   startSidebar  hidden  (set in file)
-  startToolBlocks  open  (set in file)
+  startToolBlocks  auto
   keys.palette  Ctrl+K
   keys.sessions  Ctrl+O
   keys.new  Ctrl+G

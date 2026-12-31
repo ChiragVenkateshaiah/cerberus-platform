@@ -8,9 +8,16 @@ Linux and macOS only. Save is refused on Windows.
 
 ## Before you start
 
+- Run every command from the root of a checkout that holds this change.
 - Run `make console-bun-install` once after a checkout. It needs Bun on `PATH`.
 - Use two terminals. Terminal 1 runs the server. Terminal 2 runs the client.
 - Set the sandbox variable in every terminal, with the same line. A new terminal does not keep it.
+- If `$HOME/cerberus-look` exists from an earlier run, delete it first with the last command in this guide (`rm -r "$CERBERUS_SANDBOX"`). The sandbox must be new. An old `cli.json` makes rows read `(set in file)` before you save.
+- If port 8765 is busy, use these full lines in place of the server and client lines in the steps. Use the same port in both terminals.
+  - Terminal 1, start the server: `HOME="$CERBERUS_SANDBOX" PORT=8811 make app-investigator`
+  - Terminal 1, restart the server: `HOME="$CERBERUS_SANDBOX" PORT=8811 make app-investigator`
+  - Terminal 2, start the client: `HOME="$CERBERUS_SANDBOX" XDG_CONFIG_HOME="$CERBERUS_SANDBOX/.config" CERBERUS_INV_URL=http://127.0.0.1:8811 make tui`
+  - Terminal 2, restart the client: `HOME="$CERBERUS_SANDBOX" XDG_CONFIG_HOME="$CERBERUS_SANDBOX/.config" CERBERUS_INV_URL=http://127.0.0.1:8811 make tui`
 
 ## The commands
 
@@ -53,7 +60,7 @@ Terminal 2, in the client, press these keys in order. They are not shell command
 3. Press End, then Up twice, then Enter. This is the Save row. The notice reads `Saved to cli.json`.
 4. Press Escape, then Ctrl+C. The client quits.
 
-Terminal 1, stop the server: press Ctrl+C.
+Terminal 1, stop the server: press Ctrl+C. The terminal prints a `make` line that ends with `Interrupt`. This is expected.
 
 Restart the server (terminal 1):
 
@@ -85,22 +92,20 @@ Delete the sandbox when you finish (any terminal):
 rm -r "$CERBERUS_SANDBOX"
 ```
 
-If port 8765 is busy, add `PORT=8811` before `make app-investigator` and `CERBERUS_INV_URL=http://127.0.0.1:8811` before `make tui`. Use the same port in both.
-
 ## What the executor ran
 
 | Command or step | Run | How |
 |---|---|---|
-| `mkdir` and `export CERBERUS_SANDBOX=...` | partly | run on a temporary `HOME`; the later steps used a `mktemp` folder |
-| `export PATH="$HOME/.bun/bin:$PATH"` | yes | literal line |
-| `HOME="$CERBERUS_SANDBOX" make app-investigator` | partly | run in tmux with `env -i`, `HOME` set to a temp folder and `PORT=8811`; not the literal line |
-| `HOME="$CERBERUS_SANDBOX" XDG_CONFIG_HOME="$CERBERUS_SANDBOX/.config" make tui` | partly | run in tmux with `env -i`, the same two variables and `CERBERUS_INV_URL` for port 8811; not the literal line |
-| Client keys (steps 1 to 4) | yes | tmux `send-keys` with the same keys |
-| Save writes the file | yes | the file `cli.json` was written with mode 0600 in a folder with mode 0700 |
-| Restart shows `(set in file)` | yes | second run in tmux |
-| Terminal 1 Ctrl+C | no | the server was stopped by its tmux session name, not by Ctrl+C |
-| `ls -l` and `cat` on `cli.json` | yes | literal lines, with a sandbox path set to the test folder |
-| `rm -r` of the sandbox | yes | literal line, on a second test folder |
+| `mkdir -m 700 "$HOME/cerberus-look"` and `export CERBERUS_SANDBOX=...` | yes | literal lines, in tmux with `HOME` set to a new temporary folder, so the sandbox was new and empty |
+| `export PATH="$HOME/.bun/bin:$PATH"` | yes | literal line; with the temporary `HOME` it added no folder, and Bun came from the `PATH` already set |
+| `HOME="$CERBERUS_SANDBOX" make app-investigator` | partly | run with `PORT=8811` added (the busy-port form), in tmux with `env -i`; the server printed its address line |
+| `HOME="$CERBERUS_SANDBOX" XDG_CONFIG_HOME="$CERBERUS_SANDBOX/.config" make tui` | partly | run with `CERBERUS_INV_URL=http://127.0.0.1:8811` added, in tmux with `env -i` |
+| Client keys (steps 1 to 4) | yes | tmux `send-keys` with the same keys; captures t45 to t48 were taken after each step |
+| Save writes the file | yes | `cli.json` held only `"startSidebar": "hidden"`, mode 0600, in a folder with mode 0700 |
+| Restart shows `(set in file)` | yes | second start in tmux, same fresh run; capture t49 |
+| Terminal 1 Ctrl+C | yes | Ctrl+C sent to the server pane; it printed a `make` line that ends with `Interrupt` |
+| `ls -l` and `cat` on `cli.json` | partly | run with the resolved sandbox path of the temporary `HOME`, not the variable |
+| `rm -r` of the sandbox | partly | run on the resolved temporary folder after the captures, not the literal line |
 
 ## Owner checklist
 
