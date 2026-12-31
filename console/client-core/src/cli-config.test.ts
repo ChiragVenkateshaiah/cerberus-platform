@@ -8,7 +8,7 @@ import { DEFAULT_KEYMAP, DEFAULT_LEADER } from "./keymap";
 import { MAX_CONFIG_BYTES, type ConsoleConfig } from "./console-config";
 import { MAX_DEPTH } from "./jsonc";
 
-const DEFAULTS: ConsoleConfig = { theme: "dark", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER };
+const DEFAULTS: ConsoleConfig = { theme: "dark", keys: DEFAULT_KEYMAP, leader: DEFAULT_LEADER, startSidebar: true, startToolBlocks: "auto" };
 const CANARY_VALUE = "canary-4711-value";
 const isRoot = process.getuid?.() === 0;
 let home = "";
@@ -344,4 +344,44 @@ test("no notice names the home folder or the settings path", () => {
   rmSync(join(folder, "cli.json"));
   cli("cli.json", '{"theme":"light","plugin":1}');
   expect(load().notice).not.toContain(home);
+});
+
+test("the layout keys are read from cli.json, and from cli.jsonc with comments (ADR 0052 D1)", () => {
+  cli("cli.json", '{"startSidebar":"hidden","startToolBlocks":"open"}');
+  expect(load()).toEqual({ config: { ...DEFAULTS, startSidebar: false, startToolBlocks: "open" } });
+  rmSync(join(folder, "cli.json"));
+  cli("cli.jsonc", '// start state\n{ "startToolBlocks": "folded", /* sidebar */ "startSidebar": "hidden", }');
+  expect(load()).toEqual({ config: { ...DEFAULTS, startSidebar: false, startToolBlocks: "folded" } });
+});
+
+test("bad layout values in a cli file give the defaults with no notice", () => {
+  cli("cli.json", '{"startSidebar":true,"startToolBlocks":"all"}');
+  expect(load()).toEqual({ config: DEFAULTS });
+});
+
+test("a cli.json of 4096 bytes is read, and one of 4097 bytes gives the defaults and the refusal notice", () => {
+  // The cap is fixed at 4096 bytes (ADR 0050 Amendment 2 D11, ADR 0052 D1). The literal guards a change of the constant.
+  expect(MAX_CONFIG_BYTES).toBe(4096);
+  const head = '{"startSidebar":"hidden","pad":"';
+  const tail = '"}';
+  const exact = head + "x".repeat(MAX_CONFIG_BYTES - head.length - tail.length) + tail;
+  expect(Buffer.byteLength(exact, "utf8")).toBe(MAX_CONFIG_BYTES);
+  cli("cli.json", exact);
+  expect(load()).toEqual({ config: { ...DEFAULTS, startSidebar: false } });
+  rmSync(join(folder, "cli.json"));
+  const over = head + "x".repeat(MAX_CONFIG_BYTES - head.length - tail.length + 1) + tail;
+  expect(Buffer.byteLength(over, "utf8")).toBe(MAX_CONFIG_BYTES + 1);
+  cli("cli.json", over);
+  expect(load()).toEqual({ config: DEFAULTS, notice: "cli.json could not be read or is not valid. Using the defaults." });
+});
+
+test("the old console.json supplies the layout keys, with the fallback notice, when no cli file exists", () => {
+  oldFile('{"startSidebar":"hidden","startToolBlocks":"folded"}');
+  expect(load()).toEqual({ config: { ...DEFAULTS, startSidebar: false, startToolBlocks: "folded" }, notice: FALLBACK_TEXT });
+});
+
+test("a cli.json hides the layout keys of the old console.json", () => {
+  oldFile('{"startSidebar":"hidden","startToolBlocks":"open"}');
+  cli("cli.json", '{"theme":"light"}');
+  expect(load()).toEqual({ config: { ...DEFAULTS, theme: "light" } });
 });

@@ -31,6 +31,7 @@ Each layer has its own config file.
 |---|---|---|
 | Theme | `cli.json` | Terminal client |
 | Keys and the leader key (`keys`, `keys.leader`) | `cli.json` | Terminal client |
+| Start state of the sidebar and the tool blocks (`startSidebar`, `startToolBlocks`) | `cli.json` | Terminal client |
 | Sessions | `cerberus.json` | Server |
 | Agents | `cerberus.json` | Server |
 | Models | `cerberus.json` | Server |
@@ -91,7 +92,7 @@ A project file is read with an allowlist. Any key that is not on the list is an 
 
 ## Migration from `~/.cerberus/console.json`
 
-Today the client reads `~/.cerberus/console.json`. Only `theme`, `keys` and `keys.leader` are read.
+Today the client reads `~/.cerberus/console.json`. Only the client settings are read: `theme`, `startSidebar`, `startToolBlocks`, `keys` and `keys.leader`.
 
 - With no `cli.json` or `cli.jsonc`, the client still reads the old file.
 - The client shows a one-line notice. The notice shows the copy command.

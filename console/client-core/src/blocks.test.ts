@@ -18,6 +18,7 @@ import {
   NO_BLOCK_TEXT,
   pruneBlockUi,
   DEFAULT_BLOCK_COLUMNS,
+  startBlockUi,
   toggleAll,
   toggleFocused,
   type BlockRow,
@@ -382,4 +383,26 @@ test("finding F-1: the more-lines line and the capped body never start like a he
   expect(lines).toHaveLength(BLOCK_MAX_LINES);
   for (const line of lines) expect(line).not.toMatch(HEAD_ROW);
   expect(lines[BLOCK_MAX_LINES - 1]).toMatch(/^ {4}\[\.\.\] \d+ more lines$/);
+});
+
+test("the start value sets every block at the start of a session (ADR 0052 D1)", () => {
+  const failed = oneBlock("bad", false);
+  const good = oneBlock("good", true);
+  // auto: failed blocks open, the rest fold. It is the same state as no start value.
+  expect(startBlockUi("auto")).toEqual(BLOCK_UI_START);
+  expect(isBlockOpen(startBlockUi("auto"), failed)).toBe(true);
+  expect(isBlockOpen(startBlockUi("auto"), good)).toBe(false);
+  // open: every block opens, failed or not.
+  expect(startBlockUi("open")).toEqual({ focus: null, all: true, open: new Map() });
+  expect(isBlockOpen(startBlockUi("open"), good)).toBe(true);
+  // folded: every block folds, failed or not.
+  expect(startBlockUi("folded")).toEqual({ focus: null, all: false, open: new Map() });
+  expect(isBlockOpen(startBlockUi("folded"), failed)).toBe(false);
+  expect(isBlockOpen(startBlockUi("folded"), good)).toBe(false);
+});
+
+test("a start value is only a start: /tools still turns every block back the other way", () => {
+  const rows = blockRows([call(1, "c1"), result(2, "c1", "good", true)]);
+  expect(isBlockOpen(toggleAll(startBlockUi("folded"), rows), rows[0])).toBe(true);
+  expect(isBlockOpen(toggleAll(startBlockUi("open"), rows), rows[0])).toBe(false);
 });

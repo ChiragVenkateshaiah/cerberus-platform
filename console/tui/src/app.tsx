@@ -3,7 +3,7 @@
 import { createEffect, createMemo, createSignal, Match, on, onCleanup, Show, Switch, type Accessor } from "solid-js";
 import { useKeyboard, usePaste, useTerminalDimensions } from "@opentui/solid";
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, expandTemplate, findTemplate, LEADER_DIGIT_ACTION, LEADER_IDLE, LEADER_TIMEOUT_MS, leaderStep, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, pasteText, rawSlashArgument, refAtCaret, refRows, shownSource, templateRows, BLOCK_UI_START, blockRows, blockText, focusedRow, moveFocus, NO_BLOCK_TEXT, pruneBlockUi, toggleAll, toggleFocused, type Api, type BlockUi, type Chord, type CompareResult, type ImportView, type KeyAction, type Keymap, type LeaderState, type RunView, type SessionSummary, type TabSet } from "console-client-core";
+import { clean, completeRef, createTabSet, DEFAULT_KEYMAP, DEFAULT_LEADER, DEFAULT_TOOL_BLOCKS, expandTemplate, findTemplate, LEADER_DIGIT_ACTION, LEADER_IDLE, LEADER_TIMEOUT_MS, leaderStep, liveReadPolicy, matchAction, MAX_MESSAGE_BYTES, parseCompareArgs, pasteText, refAtCaret, refRows, shownSource, rawSlashArgument, templateRows, blockRows, blockText, focusedRow, moveFocus, NO_BLOCK_TEXT, pruneBlockUi, startBlockUi, toggleAll, toggleFocused, type Api, type BlockUi, type Chord, type CompareResult, type ImportView, type KeyAction, type Keymap, type LeaderState, type RunView, type SessionSummary, type TabSet, type ToolBlocksStart } from "console-client-core";
 import { SafeText } from "./safe";
 import { clampBytes, byteLength, Composer } from "./composer";
 import { RefMenu } from "./ref-menu";
@@ -111,6 +111,10 @@ export interface AppProps {
   draftDir?: string;
   /** The draft read of /draft. Without one, the draft folder is read. A test passes its own (a slow or failing read). */
   readDraft?: DraftReader;
+  /** The sidebar at start, at 120 columns or more (ADR 0052 D1). Shown without a value. Leader b still hides it for the run. */
+  startSidebar?: boolean;
+  /** The start value of the tool blocks in each session (ADR 0052 D1). auto without a value. */
+  startToolBlocks?: ToolBlocksStart;
 }
 
 /** The one tab of a screen without a tab set. A second tab needs a tab set (card 21.20k). */
@@ -128,11 +132,12 @@ export function App(props: AppProps) {
   // The AWS view the "status" dialog asks about. The dialog title and text come from the policy (ADR 0039 D4).
   const [liveAsk, setLiveAsk] = createSignal<AwsCommand>("status");
   // The tool blocks (ADR 0050 D5): the open choices, /tools and the focus. In memory only; a new session resets them.
-  const [blockUi, setBlockUi] = createSignal<BlockUi>(BLOCK_UI_START);
+  const startBlocks = props.startToolBlocks ?? DEFAULT_TOOL_BLOCKS;
+  const [blockUi, setBlockUi] = createSignal<BlockUi>(startBlockUi(startBlocks));
   // The lines of the block that leader c shows (ADR 0050 D5). Read once when the panel opens.
   const [shownBlock, setShownBlock] = createSignal<string[]>([]);
   // The sidebar is shown (leader b hides it). In memory only: pane state is never saved (ADR 0050 D8).
-  const [sidebarOpen, setSidebarOpen] = createSignal(true);
+  const [sidebarOpen, setSidebarOpen] = createSignal(props.startSidebar ?? true);
   // The commands read the shown tab's store and session at each use (card 21.20k).
   const commands = createCommands({ api: props.api, store: () => props.store, session: () => props.session, readDraft: props.readDraft });
   if (props.resumeLast) void commands.resumeLast();
@@ -285,7 +290,7 @@ export function App(props: AppProps) {
   const focusedKey = createMemo(() => focusedRow(blockUi(), blockRowsNow())?.key);
 
   // A new, opened or deleted session changes the id. The block choices of the old session are not carried over.
-  createEffect(on(() => props.store.state.session.id, () => setBlockUi(BLOCK_UI_START), { defer: true }));
+  createEffect(on(() => props.store.state.session.id, () => setBlockUi(startBlockUi(startBlocks)), { defer: true }));
   // The open choices of blocks that are gone are dropped when the blocks change (ADR 0050 D5).
   createEffect(on(blockRowsNow, (rows) => setBlockUi(pruneBlockUi(blockUi(), rows)), { defer: true }));
 
