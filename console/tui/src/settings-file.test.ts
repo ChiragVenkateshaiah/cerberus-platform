@@ -353,22 +353,30 @@ describe("the write and its failures (ADR 0052 D4 steps 8 and 9)", () => {
   });
 });
 
+// The text and the time of one open handle, so no path is checked and then used.
+function snapshot(path: string): { text: string; mtimeMs: number } {
+  const fd = openSync(path, "r");
+  try {
+    return { mtimeMs: fstatSync(fd).mtimeMs, text: readFileSync(fd, "utf8") };
+  } finally {
+    closeSync(fd);
+  }
+}
+
 describe("the first save and the old file (ADR 0052 D9)", () => {
   test("the first save keeps the old theme and keys from console.json, and writes the change", () => {
     mkdirSync(join(home, ".cerberus"), { mode: 0o700 });
     const old = join(home, ".cerberus", "console.json");
     writeFileSync(old, '{"theme":"light","keys":{"palette":"Ctrl+B"}}\n');
     chmodSync(old, OWNER_MODE);
-    const oldBefore = readFileSync(old, "utf8");
     const oldTime = new Date("2026-06-01T00:00:00Z");
     utimesSync(old, oldTime, oldTime);
-    const oldStamp = statSync(old).mtimeMs;
+    const before = snapshot(old);
     expect(carryOver(home).note).toBe(CARRY_NOTE);
     expect(saveSettings(input([{ key: "startSidebar", value: "hidden" }]))).toEqual({ saved: true, notice: "Saved to cli.json. A theme change applies at next start." });
     const saved = parseJsonc(readFileSync(join(dir, "cli.json"), "utf8")) as Record<string, unknown>;
     expect(saved).toEqual({ theme: "light", keys: { palette: "Ctrl+B" }, startSidebar: "hidden" });
-    expect(readFileSync(old, "utf8")).toBe(oldBefore);
-    expect(statSync(old).mtimeMs).toBe(oldStamp);
+    expect(snapshot(old)).toEqual(before);
   });
 
   test("the carry-over copies startSidebar and startToolBlocks with the theme when they differ from their defaults", () => {
