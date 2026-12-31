@@ -14,6 +14,7 @@ import socket
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from urllib.parse import quote
 
 import hostile
@@ -1187,3 +1188,86 @@ def test_the_image_names_no_app_and_copies_only_the_web_dist_out_of_the_build():
             continue
         for source in (w for w in words[1:-1] if not w.startswith("--")):
             assert not _reaches(source, "console/app/package.json"), (line, source)
+
+
+# ---- the start wiring of the config check (ADR 0050 Amendment 2 D11) -----------------------
+# Moved from test_server_config.py: these need FastAPI, and this file runs with it in CI.
+
+
+@pytest.fixture()
+def config_tree(tmp_path, monkeypatch):
+    """A temp home, a temp git repository and a start folder inside it. Nothing real is read."""
+    home = tmp_path / "home"
+    home.mkdir()
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    start = repo / "a" / "b"
+    start.mkdir(parents=True)
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    return SimpleNamespace(tmp=tmp_path, home=home, repo=repo, start=start, env={"HOME": str(home)})
+
+
+def _config_file(folder: Path, text: str) -> Path:
+    path = folder / "cerberus.json"
+    path.write_text(text, encoding="utf-8")
+    os.chmod(path, 0o600)
+    return path
+
+
+def test_a_bad_project_file_stops_the_start_with_exit_2_and_one_line(
+    config_tree, monkeypatch, capsys
+):
+    _config_file(config_tree.start, '{"scope":"generic"}')
+    monkeypatch.chdir(config_tree.start)
+    binds = []
+    monkeypatch.setattr(server, "_bind", lambda host, port: binds.append(port))
+    dist = config_tree.tmp / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<html></html>", encoding="utf-8")
+    monkeypatch.setattr(server, "WEB_DIST", dist)
+    assert server.main(["--investigator"], environ=dict(config_tree.env)) == 2
+    assert binds == []  # the refusal binds nothing
+    err = capsys.readouterr().err
+    lines = err.strip().splitlines()
+    assert len(lines) == 1
+    assert lines[0].startswith("cerberus: config error: ")
+    assert lines[0].endswith("(scope)")
+    assert "generic" not in lines[0]  # the value is never printed
+
+
+def test_a_start_folder_that_cannot_be_named_exits_2_with_one_line(
+    config_tree, monkeypatch, capsys
+):
+    def no_cwd():
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(os, "getcwd", no_cwd)
+    binds = []
+    monkeypatch.setattr(server, "_bind", lambda host, port: binds.append(port))
+    dist = config_tree.tmp / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<html></html>", encoding="utf-8")
+    monkeypatch.setattr(server, "WEB_DIST", dist)
+    assert server.main(["--investigator"], environ=dict(config_tree.env)) == 2
+    assert binds == []  # the refusal binds nothing
+    assert capsys.readouterr().err == "cerberus: config error: the start folder cannot be read\n"
+
+
+def test_with_no_config_file_the_start_goes_on_past_the_config_check(
+    config_tree, monkeypatch, capsys
+):
+    monkeypatch.chdir(config_tree.start)
+    seen = []
+
+    def stop_at_bind(host, port):
+        seen.append(port)
+        raise OSError("stopped by the test at the bind")
+
+    monkeypatch.setattr(server, "_bind", stop_at_bind)
+    dist = config_tree.tmp / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<html></html>", encoding="utf-8")
+    monkeypatch.setattr(server, "WEB_DIST", dist)
+    assert server.main(["--investigator"], environ=dict(config_tree.env)) == 1
+    assert seen  # the config check passed and the bind was reached
+    assert "config error" not in capsys.readouterr().err
