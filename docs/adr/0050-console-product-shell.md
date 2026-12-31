@@ -12,6 +12,8 @@ Plan: [the plan](../plans/2026-12-30-console-product-shell.md) (an Opus plan of 
 
 Accepted by the owner on 2026-12-30. Step 21.22 is added to `Phases.md` on this acceptance (plan section 7). The first slices, T1 (design tokens) and W0 (lazy showcase chunks), change nothing the owner sees.
 
+Amended by [ADR 0052](0052-cerberus-client-settings.md) (Accepted, 2026-12-31): Amendment 2 D12 (only the owner's Save writes `cli.json(c)`), Amendment 2 D13 rule c (the reason only), Amendment 2 D15 (Milestone 1 also needs the settings panel), and D8 (a chosen start value may be saved; live pane state is still not saved). D11 of Amendment 2 gains the keys of D1 (ADR 0052, Amends by name). The Decision text is unchanged.
+
 The threat-model rows in this record (66 to 69, and the row 12 update) are planned here only. They are not in `docs/security/console-threat-model.md`. The slice PR that creates each file adds its row, because `make threat-model-check` fails on a path that does not exist yet.
 
 ## Context

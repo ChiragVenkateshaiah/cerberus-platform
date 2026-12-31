@@ -8,6 +8,8 @@ Accepted (2026-12-23), design stage. The owner approved this record on 2026-12-2
 
 This ADR amends [ADR 0039](0039-console-investigator.md) Decision 1 by name, for one function only: local owner decision marks. It is the first gated function of [ADR 0043](0043-console-feature-scope-clean-room.md) D3. The owner's 2026-12-23 answer points to it in place of the short list in ADR 0043 D3 (hosted share or rules file). The owner's approval of 2026-12-23 makes that pick. ADR 0043 D3 text is not edited.
 
+Amended by [ADR 0052](0052-cerberus-client-settings.md) (Accepted, 2026-12-31): D1, one more local write, by the client only, on the owner's explicit Save of the client settings (`cli.json` or `cli.jsonc`). The decision marks text is unchanged.
+
 The facts and steps are in [the plan](../plans/2026-12-23-console-owner-decision-marks.md). Marks: (V) verified from a file or public source on 2026-12-23; (U) unverified.
 
 ## Context

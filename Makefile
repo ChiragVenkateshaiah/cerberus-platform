@@ -176,6 +176,10 @@ verify: ## OFFLINE, no AWS: the standard checks for a change, one run at a time 
 verify-full: ## OFFLINE, Docker: verify plus the alert-rule, e2e and dashboard-render checks
 	orchestration/verify.sh --full
 
+.PHONY: ci-parity
+ci-parity: ## NETWORK on the first run (uv gets Python and the job's packages from PyPI; needs uv on PATH): run one test job of .github/workflows/code-ci.yml as CI runs it, in a venv with the job's python-version, PYTHONPATH unset (JOB=<name>; no JOB lists the jobs; tools/ops/ci_parity.py). Not run here: python-lint, status-e2e, alert-rules, console-image, launch-edge, customer-root, dbt-validate, rust-oracle (Docker, Terraform, cargo, dbt or lint). Not covered: the Bun jobs of console-bun.yml (use make console-bun-check)
+	env -u PYTHONPATH python3 tools/ops/ci_parity.py $(if $(JOB),--job $(JOB),--list)
+
 .PHONY: e1-drafts-check
 e1-drafts-check: ## OFFLINE, no AWS: fail when an E1 report draft states a number with no (src: ...) or [[LIVE: ...]] on its line (orchestration/check_e1_drafts.py); skips drafts not on the branch
 	python3 orchestration/check_e1_drafts.py
