@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-31T13:15:14Z",
+  "generated_at": "2026-12-31T17:00:21Z",
   "phases": [
     {
       "number": 0,
@@ -3985,13 +3985,22 @@
       "links": {
         "adr": [
           "0024",
+          "0039",
+          "0045",
           "0050",
-          "0051"
+          "0051",
+          "0052"
         ],
         "plan": [
           "docs/plans/2026-12-31-console-three-layers-cli.md"
         ],
         "pr": [
+          {
+            "number": 549,
+            "title": "docs: S0 + S1 - Phases 21.23, accepted Amendment 2 state, CLI intro page",
+            "date": "2026-12-31",
+            "merge": "670e904"
+          },
           {
             "number": 550,
             "title": "docs: ADR 0051 (Proposed) - local model provider (Ollama), test use",
@@ -3999,10 +4008,34 @@
             "merge": "d624171"
           },
           {
+            "number": 552,
+            "title": "feat(console): S3 cerberus.json(c) server config loader (21.23d)",
+            "date": "2026-12-31",
+            "merge": "b070273"
+          },
+          {
+            "number": 553,
+            "title": "feat(console): S2 cli.json(c) client settings loader (21.23c)",
+            "date": "2026-12-31",
+            "merge": "2ef5fc2"
+          },
+          {
             "number": 554,
             "title": "feat(console): S4 PR A - serve [directory] for the investigator server (21.23e)",
             "date": "2026-12-31",
             "merge": "b0a77a2"
+          },
+          {
+            "number": 555,
+            "title": "feat(console): S4 PR B - strict --server URL, <directory> argument, parseTuiArgs (21.23e)",
+            "date": "2026-12-31",
+            "merge": "5fba785"
+          },
+          {
+            "number": 556,
+            "title": "docs: ADR 0052 (Proposed) - client settings panel and the cli.json write path",
+            "date": "2026-12-31",
+            "merge": "28af2a3"
           }
         ],
         "runs": []
@@ -5622,16 +5655,46 @@
       "merge": "a71d95a"
     },
     {
+      "number": 549,
+      "title": "docs: S0 + S1 - Phases 21.23, accepted Amendment 2 state, CLI intro page",
+      "date": "2026-12-31",
+      "merge": "670e904"
+    },
+    {
       "number": 550,
       "title": "docs: ADR 0051 (Proposed) - local model provider (Ollama), test use",
       "date": "2026-12-31",
       "merge": "d624171"
     },
     {
+      "number": 552,
+      "title": "feat(console): S3 cerberus.json(c) server config loader (21.23d)",
+      "date": "2026-12-31",
+      "merge": "b070273"
+    },
+    {
+      "number": 553,
+      "title": "feat(console): S2 cli.json(c) client settings loader (21.23c)",
+      "date": "2026-12-31",
+      "merge": "2ef5fc2"
+    },
+    {
       "number": 554,
       "title": "feat(console): S4 PR A - serve [directory] for the investigator server (21.23e)",
       "date": "2026-12-31",
       "merge": "b0a77a2"
+    },
+    {
+      "number": 555,
+      "title": "feat(console): S4 PR B - strict --server URL, <directory> argument, parseTuiArgs (21.23e)",
+      "date": "2026-12-31",
+      "merge": "5fba785"
+    },
+    {
+      "number": 556,
+      "title": "docs: ADR 0052 (Proposed) - client settings panel and the cli.json write path",
+      "date": "2026-12-31",
+      "merge": "28af2a3"
     }
   ]
 }

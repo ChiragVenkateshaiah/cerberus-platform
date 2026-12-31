@@ -855,7 +855,7 @@ hours._
       - 21.20u Owner decision marks (ADR 0045; gated; 18.5 h in 4 slices S1 server, S2 client-core, S3 terminal, S4 web; the scope switch is part of S1) (ACCEPTED; done: S1 #447, S2 #448, S3 #449, S4 #450, all merged by 2026-12-23)
       - 21.20v Findings and reviews list, read only: server route, terminal and web screens (done, #440, #441, #443)
 - [ ] 21.21 Versioning and releases (VERSION, names table, CHANGELOG, display, release procedure; 3 slices: S1 core, S2 display, S3 docs and CHANGELOG backfill) (S1 done, #458; S2 done: OpenAPI release key, footer and --version in the terminal and run client, README status line; web footer #461 and the README status line are done. S3: the 0.1.0 changelog draft is merged (#459); release PR #464 is a draft and waits for the owner to accept Milestone 1 and set the date and tag; Milestone 1 now redefined: local CLI, see 21.23 (M1))
-- [ ] 21.22 Console product shell: workspace first, one design language for the terminal and the web (ADR 0050, Accepted 2026-12-30; about 39.5 h (U) of slices, up to 3 lanes, three owner reviews (ADR 0050 Amendment 1 of 2026-12-30); Phase A (terminal) built and tested, Review 1 pending the owner; Phases B and C paused; Phase A done; PAUSED: web, ADR 0050 Amendment 2 D7)
+- [ ] 21.22 Console product shell: workspace first, one design language for the terminal and the web (ADR 0050, Accepted 2026-12-30; about 39.5 h (U) of slices, up to 3 lanes, three owner reviews (ADR 0050 Amendment 1 of 2026-12-30); Phase A (terminal) built and tested, Review 1 accepted by the owner on 2026-12-31; Phases B and C paused; Phase A done; PAUSED: web, ADR 0050 Amendment 2 D7)
       - 21.22a ADR 0050 and its plan (2 h): done 2026-12-30 (#531)
       - Phase A, terminal: build, test, Review 1, fix buffer
       - 21.22b T1 design tokens in client-core, terminal colours read them, token-contrast test (2 h): done (#532)
@@ -864,8 +864,8 @@ hours._
       - 21.22e T4 start screen and help overlay (2.5 h): done (#540)
       - 21.22f T5 theme roles polish, with a lighter dark-muted colour that passes AA 4.5:1 (1.5 h): done (#539)
       - Test phase A: hostile and failure cases; real tmux captures at 80, 120 and 140 columns; full cloud `make verify` (2 h): done (#541, #544); the cloud `make verify` is not run yet
-      - Review 1 (owner): `make tui`; checklist items 1, 3, 4, 5, 6, 8, 9: pending the owner
-      - Fix buffer A (3 h): not used yet
+      - Review 1 (owner): `make tui`; checklist items 1, 3, 4, 5, 6, 8, 9: accepted by the owner on 2026-12-31
+      - Fix buffer A (3 h): not used (closed by the acceptance of Review 1)
       - Side fixes: torn-read server fix (#537), build and test rules (#538), dev-session commands (#543)
       - Phase B, web workspace: build, test, Review 2, fix buffer. PAUSED (web, ADR 0050 Amendment 2 D7)
       - 21.22g W0 showcase screens as lazy chunks, entry and total bundle budgets (3 h): done (#533)
@@ -883,13 +883,15 @@ hours._
       - Test phase C: full browser suite; bundle check; demo-script walk; cloud `make verify` (2.5 h). PAUSED (web, ADR 0050 Amendment 2 D7)
       - Review 3 (owner, final): all 9 checklist items; items 5, 6, 7 new; screenshot S3; ~~Milestone 1 sign-off~~ (Milestone 1 now closes on 21.23 M1). PAUSED (web, ADR 0050 Amendment 2 D7)
       - Fix buffer C (3 h). PAUSED (web, ADR 0050 Amendment 2 D7)
-- [ ] 21.23 Console CLI, three layers and slices (ADR 0050 Amendment 2, Accepted 2026-12-31; Milestone 1 = local CLI; plan [docs/plans/2026-12-31-console-three-layers-cli.md](docs/plans/2026-12-31-console-three-layers-cli.md), section 7; about 35.5 h (U) of slices (sum of the sub-steps; S8+ not counted), one PR per step; Ollama under ADR 0051 (reserved, not written))
-      - Milestone 1 now closes on the local CLI (S4 to S6b), not on web Review 3.
-      - 21.23a S0 record and plan state (2 h): done (this PR)
-      - 21.23b S1 CLI intro page `docs/guides/cli.md` (1.5 h): done (this PR)
-      - 21.23c S2 `cli.json(c)` loader in client-core (2.5 h): not started
-      - 21.23d S3 `cerberus.json(c)` loader in the server (4 h): not started
-      - 21.23e S4 `serve` and `--server` (attach), two clients on one server (3 h): PR A done (#554, `serve [directory]`, the busy rule proven by a 20-round stress test); PR B in review (the strict `--server` URL rule with `[::1]`, URL checked before the token is read, `parseTuiArgs`, the `<directory>` notice, a capture of two TUIs)
+- [ ] 21.23 Console CLI, three layers and slices (ADR 0050 Amendment 2, Accepted 2026-12-31; Milestone 1 = local CLI; plan [docs/plans/2026-12-31-console-three-layers-cli.md](docs/plans/2026-12-31-console-three-layers-cli.md), section 7; about 56.5 h (U) of slices (35.5 h plus the 21 h settings panel of ADR 0052; S8+ not counted), one PR per step; Ollama under ADR 0051 (Accepted 2026-12-31); client settings under ADR 0052 (Accepted 2026-12-31))
+      - Milestone 1 now closes on the local CLI (the settings panel 21.23p to 21.23v and S4 to S6b), not on web Review 3 (ADR 0052 amends D15 of Amendment 2).
+      - The owner added the settings panel to 21.23. Its estimate is now 56.5 h (U). The 150 percent rule (ADR 0039 D9) applies to each slice and to this new total.
+      - Order of work: 21.23p to 21.23v (settings), then 21.23f, 21.23g, 21.23j, 21.23i, 21.23k, 21.23l, 21.23m, 21.23n and 21.23o. F9 (21.23j) merges before the first Ollama call.
+      - 21.23a S0 record and plan state (2 h): done (#549)
+      - 21.23b S1 CLI intro page `docs/guides/cli.md` (1.5 h): done (#549)
+      - 21.23c S2 `cli.json(c)` loader in client-core (2.5 h): done (#553)
+      - 21.23d S3 `cerberus.json(c)` loader in the server (4 h): done (#552)
+      - 21.23e S4 `serve` and `--server` (attach), two clients on one server (3 h): PR A done (#554, `serve [directory]`, the busy rule proven by a 20-round stress test); PR B done (#555: the strict `--server` URL rule with `[::1]`, URL checked before the token is read, `parseTuiArgs`, the `<directory>` notice, a capture of two TUIs)
         S4 also adds the `<directory>` argument. It sets the start folder for the project-file search (D11.2). The default is the current folder. The path is resolved with realpath and must exist. It only sets where the search starts, and the search still stops at the git root. Open for the S4 card: with one shared service and many clients, which start folder applies per session (the client sends its own start folder; the card decides).
       - 21.23f S4b shared service: `service start`, `service set disabled`, lock file, loopback `--server` (3 h): not started
       - 21.23g S4c `--standalone` private server (1 h): not started
@@ -901,6 +903,13 @@ hours._
       - 21.23m S6b `mini`, a second interface, with its own owner review (3 h): not started
       - 21.23n S7 `debug paths` (1 h): not started
       - 21.23o M1 Milestone 1 review (local CLI; F-9 is its own step 21.23j and merges before it) (2 h): not started
+      - 21.23p ST0 acceptance and record edits (ADR 0052): the status lines in ADR 0039, 0045 and 0050, `docs/adr-status.md`, `Phases.md`, the `CLAUDE.md` wording, threat-model row 29 (1 h): not started; first step of the next session; ADR 0052 Accepted 2026-12-31 (#556)
+      - 21.23q ST1 typed settings catalogue and the two layout keys `startSidebar` and `startToolBlocks` (2.5 h): not started
+      - 21.23r ST2 settings panel for Look and Layout, run-only, live theme (4 h): not started; may run beside 21.23s once 21.23q is merged
+      - 21.23s ST3a the pure comment-preserving edit, its fuzz tests and its own Sonnet review (5 h): not started
+      - 21.23t ST3b the writer, Save, carry-over from `console.json`, Reload from file, its own Sonnet security review, a threat-model row (4.5 h): not started
+      - 21.23u ST4 key rows with capture, and the fix for the fixed leader heading in help (2.5 h): not started
+      - 21.23v ST5 docs, a capture and the owner's look (1.5 h): not started
       - S8+ later pages of the OpenCode docs, not started
 
 ---
