@@ -11,7 +11,13 @@ it may deny a permission, and it may set `agent`. It may not set `scope` or any 
 Keys named token, key, secret, password or apiKey are refused at any depth (D11.9). No `{env:...}`
 or `{file:...}` text is expanded.
 
+`agent` is accepted by name pattern only; when a later slice consumes it, resolve it against a
+built-in or global list (ADR 0050 Amendment 2 D11.5).
+
 Any bad file is a ConfigError. Its text names the path and the key, never a value (D11.11).
+
+The config folder itself is not checked. The uid and mode checks on the open descriptor protect
+the content, and a removed file falls back to the strict defaults.
 """
 
 import copy
@@ -57,7 +63,9 @@ class ConfigError(Exception):
 
     def text(self) -> str:
         tail = "" if self.key is None else f" ({self.key})"
-        return f"{self.path}: {self.reason}{tail}"
+        # a folder name can hold control bytes (an ESC sets a terminal mode): show them as text
+        path = "".join(c if c.isprintable() else f"\\x{ord(c):02x}" for c in self.path)
+        return f"{path}: {self.reason}{tail}"
 
 
 @dataclass(frozen=True)
@@ -70,7 +78,9 @@ class ServerConfig:
 def global_dir(env, home) -> Path:
     """The folder of the global file: $XDG_CONFIG_HOME if set and absolute, else ~/.config."""
     xdg = env.get("XDG_CONFIG_HOME", "")
-    base = Path(xdg) if xdg and os.path.isabs(xdg) else Path(home) / ".config"
+    # a NUL byte is not a path: the value is ignored, like a relative one
+    usable = bool(xdg) and "\x00" not in xdg and os.path.isabs(xdg)
+    base = Path(xdg) if usable else Path(home) / ".config"
     return base / GLOBAL_FOLDER
 
 
@@ -79,9 +89,20 @@ def _show(key: str) -> str:
     return key if re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", key) else "<key>"
 
 
+def _exists(path: Path) -> bool:
+    """True when the name exists (a link counts). A name that cannot be read is an error."""
+    try:
+        os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except OSError:
+        raise ConfigError(path, "cannot be read") from None
+    return True
+
+
 def _in_folder(folder: Path) -> Path | None:
     """The config file of one folder, or None. Both names in one folder is an error."""
-    present = [name for name in FILES if os.path.lexists(folder / name)]
+    present = [name for name in FILES if _exists(folder / name)]
     if len(present) == 2:
         raise ConfigError(folder, f"both {FILES[0]} and {FILES[1]} are here; keep one")
     return folder / present[0] if present else None
@@ -91,7 +112,7 @@ def _search_folders(start: Path) -> list[Path]:
     """The folders to search, nearest first: from the start folder up to the git root (D11.2)."""
     chain = [start, *start.parents]
     for index, folder in enumerate(chain):
-        if os.path.lexists(folder / GIT_MARK):
+        if _exists(folder / GIT_MARK):
             return chain[: index + 1]
     return [start]  # no git root: the start folder only
 
@@ -128,6 +149,8 @@ def _read(path: Path) -> bytes:
         raise ConfigError(path, "not a regular file")
     try:
         with os.fdopen(fd, "rb") as handle:
+            if info.st_nlink != 1:
+                raise ConfigError(path, "the file has more than one link")
             if info.st_uid != os.getuid():
                 raise ConfigError(path, "the owner is not the current user")
             if stat.S_IMODE(info.st_mode) & WRITE_OTHERS:

@@ -1,7 +1,6 @@
 """The server config loader: cerberus.json(c), global and project (ADR 0050 Amendment 2 D11).
 
-The loader tests need only the standard library. The start-wiring tests at the end need FastAPI
-(console/requirements-app-test.txt); without it they skip, as in test_app_server.py.
+The loader tests need only the standard library. The start-wiring tests live in test_app_server.py.
 """
 
 import json
@@ -20,10 +19,10 @@ from cerberus_investigator import server_config as cfg
 from cerberus_investigator.server_config import ConfigError, load_server_config
 
 CANARY = "CANARY-CONFIG-8842"
-MODE_OWNER_ONLY = 0o600
-MODE_GROUP_WRITE = 0o620
-MODE_WORLD_WRITE = 0o602
-MODE_LOOSE_READ = 0o644
+MODE_OWNER_ONLY = "600"
+MODE_GROUP_WRITE = "620"
+MODE_WORLD_WRITE = "602"
+MODE_LOOSE_READ = "644"
 
 
 @pytest.fixture
@@ -39,18 +38,18 @@ def tree(tmp_path, monkeypatch):
     return SimpleNamespace(tmp=tmp_path, home=home, repo=repo, start=start, env={"HOME": str(home)})
 
 
-def _write(path: Path, text: str, mode: int = MODE_OWNER_ONLY) -> Path:
+def _write(path: Path, text: str, mode: str = MODE_OWNER_ONLY) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
-    os.chmod(path, mode)
+    os.chmod(path, int(mode, 8))
     return path
 
 
-def _global(tree, text: str, name: str = "cerberus.json", mode: int = MODE_OWNER_ONLY) -> Path:
+def _global(tree, text: str, name: str = "cerberus.json", mode: str = MODE_OWNER_ONLY) -> Path:
     return _write(tree.home / ".config" / "cerberus" / name, text, mode)
 
 
-def _project(folder: Path, text: str, name: str = "cerberus.json", mode: int = MODE_OWNER_ONLY):
+def _project(folder: Path, text: str, name: str = "cerberus.json", mode: str = MODE_OWNER_ONLY):
     return _write(folder / name, text, mode)
 
 
@@ -83,6 +82,25 @@ def test_the_global_folder_ignores_a_relative_xdg_and_uses_home(tmp_path):
 
 def test_the_global_folder_uses_home_when_xdg_is_not_set(tmp_path):
     assert cfg.global_dir({}, tmp_path) == tmp_path / ".config" / "cerberus"
+
+
+def test_the_global_folder_ignores_an_xdg_value_with_a_nul_byte(tmp_path):
+    got = cfg.global_dir({"XDG_CONFIG_HOME": f"{tmp_path}/xdg\x00x"}, tmp_path / "home")
+    assert got == tmp_path / "home" / ".config" / "cerberus"
+
+
+def test_a_relative_xdg_is_ignored_by_the_loader_and_home_is_read(tree):
+    _global(tree, '{"agent":"triage"}')
+    env = {"HOME": str(tree.home), "XDG_CONFIG_HOME": "relative/xdg"}
+    loaded = load_server_config(tree.start, env=env, home=tree.home)
+    assert loaded.values["agent"] == "triage"
+
+
+def test_an_xdg_value_with_a_nul_byte_is_ignored_and_the_loader_does_not_crash(tree):
+    _global(tree, '{"agent":"triage"}')
+    env = {"HOME": str(tree.home), "XDG_CONFIG_HOME": f"{tree.tmp}/xdg\x00x"}
+    loaded = load_server_config(tree.start, env=env, home=tree.home)
+    assert loaded.values["agent"] == "triage"
 
 
 # ---- the defaults and the plain files ------------------------------------------------------
@@ -170,13 +188,28 @@ def test_a_symbolic_link_project_file_is_refused(tree):
 def test_a_fifo_under_the_file_name_is_refused_and_does_not_block(tree):
     folder = tree.home / ".config" / "cerberus"
     folder.mkdir(parents=True)
-    os.mkfifo(folder / "cerberus.json", MODE_OWNER_ONLY)
+    os.mkfifo(folder / "cerberus.json", int(MODE_OWNER_ONLY, 8))
     _refused(tree, "not a regular file")
 
 
 def test_a_folder_under_the_file_name_is_refused(tree):
     (tree.start / "cerberus.json").mkdir()
     _refused(tree, "not a regular file")
+
+
+def test_a_hard_linked_global_file_is_refused(tree):
+    path = _global(tree, '{"agent":"triage"}')
+    try:
+        os.link(path, path.parent / "second-name.txt")
+    except OSError as exc:
+        pytest.skip(f"hard links are not possible on this filesystem: {exc}")
+    _refused(tree, "more than one link")
+
+
+def test_a_world_writable_config_folder_still_loads_because_the_folder_is_not_checked(tree):
+    _global(tree, '{"agent":"triage"}')
+    os.chmod(tree.home / ".config" / "cerberus", int("777", 8))
+    assert _load(tree).values["agent"] == "triage"
 
 
 def test_a_group_writable_global_file_is_refused(tree):
@@ -209,11 +242,40 @@ def test_an_unreadable_file_is_refused(tree):
     try:
         _refused(tree, "unreadable")
     finally:
-        os.chmod(path, MODE_OWNER_ONLY)
+        os.chmod(path, int(MODE_OWNER_ONLY, 8))
 
 
 def test_a_start_folder_that_is_missing_is_refused(tree):
     _refused(tree, "the start folder is missing", start=tree.tmp / "missing")
+
+
+def test_an_unreadable_folder_is_an_error_and_not_a_silent_skip(tree):
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        pytest.skip("root reads any folder; the unreadable case needs a normal user")
+    _project(tree.start, '{"agent":"start"}')
+    os.chmod(tree.start, 0o000)
+    try:
+        message = _refused(tree, "cannot be read")
+        assert str(tree.start) in message
+    finally:
+        os.chmod(tree.start, int("700", 8))
+
+
+def test_a_control_byte_in_the_folder_name_is_shown_as_text(tree):
+    start = tree.repo / "a" / "a\x1b[2Jb"
+    start.mkdir()
+    _project(start, '{"scope":"generic"}')
+    message = _refused(tree, "not allowed in a project file", start=start, key="scope")
+    assert "\x1b" not in message
+    assert "\\x1b" in message
+
+
+def test_the_error_text_is_one_line_and_holds_no_value(tree):
+    _project(tree.start, '{"scope":"generic"}')
+    with pytest.raises(ConfigError) as info:
+        _load(tree)
+    text = str(info.value)
+    assert "\n" not in text and "generic" not in text
 
 
 # ---- the project search ---------------------------------------------------------------------
@@ -553,52 +615,3 @@ def test_the_text_of_a_config_error_names_the_path_and_the_key(tree):
     message = _refused(tree, "not allowed in a project file", key="scope")
     assert os.path.realpath(tree.start / "cerberus.json") in message
     assert message.endswith("(scope)")
-
-
-# ---- the start wiring in cerberus_app.server (needs FastAPI) --------------------------------
-
-
-def _server():
-    pytest.importorskip("fastapi")
-    from cerberus_app import server
-
-    return server
-
-
-def test_a_bad_project_file_stops_the_start_with_exit_2_and_one_line(tree, monkeypatch, capsys):
-    server = _server()
-    _project(tree.start, '{"scope":"generic"}')
-    monkeypatch.chdir(tree.start)
-    binds = []
-    monkeypatch.setattr(server, "_bind", lambda host, port: binds.append(port))
-    dist = tree.tmp / "dist"
-    dist.mkdir()
-    (dist / "index.html").write_text("<html></html>", encoding="utf-8")
-    monkeypatch.setattr(server, "WEB_DIST", dist)
-    assert server.main(["--investigator"], environ=dict(tree.env)) == 2
-    assert binds == []  # the refusal binds nothing
-    err = capsys.readouterr().err
-    lines = err.strip().splitlines()
-    assert len(lines) == 1
-    assert lines[0].startswith("cerberus: config error: ")
-    assert lines[0].endswith("(scope)")
-    assert "generic" not in lines[0]  # the value is never printed
-
-
-def test_with_no_config_file_the_start_goes_on_past_the_config_check(tree, monkeypatch, capsys):
-    server = _server()
-    monkeypatch.chdir(tree.start)
-    seen = []
-
-    def stop_at_bind(host, port):
-        seen.append(port)
-        raise OSError("stopped by the test at the bind")
-
-    monkeypatch.setattr(server, "_bind", stop_at_bind)
-    dist = tree.tmp / "dist"
-    dist.mkdir()
-    (dist / "index.html").write_text("<html></html>", encoding="utf-8")
-    monkeypatch.setattr(server, "WEB_DIST", dist)
-    assert server.main(["--investigator"], environ=dict(tree.env)) == 1
-    assert seen  # the config check passed and the bind was reached
-    assert "config error" not in capsys.readouterr().err

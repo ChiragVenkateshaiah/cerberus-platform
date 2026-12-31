@@ -545,7 +545,12 @@ def main(argv: list[str], environ=None) -> int:
             from cerberus_investigator.server_config import ConfigError, load_server_config
 
             try:  # before the bind: a bad config file binds nothing (ADR 0050 D11.6)
-                server_config = load_server_config(os.getcwd(), env)
+                start_dir = os.getcwd()
+            except OSError:
+                print("cerberus: config error: the start folder cannot be read", file=sys.stderr)
+                return 2
+            try:
+                server_config = load_server_config(start_dir, env)
             except ConfigError as exc:  # the path, the reason and the key; never a value
                 print(f"cerberus: config error: {exc}", file=sys.stderr)
                 return 2
