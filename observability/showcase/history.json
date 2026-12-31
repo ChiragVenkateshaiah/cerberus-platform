@@ -3985,12 +3985,18 @@
       "links": {
         "adr": [
           "0024",
-          "0050"
+          "0050",
+          "0051"
         ],
         "plan": [
           "docs/plans/2026-12-31-console-three-layers-cli.md"
         ],
-        "pr": [],
+        "pr": [
+          {
+            "number": 550,
+            "pending": true
+          }
+        ],
         "runs": []
       },
       "legacy": false
@@ -4445,6 +4451,15 @@
       "status": "Accepted",
       "accepted": "2026-12-30",
       "plan": "docs/plans/2026-12-30-console-product-shell.md",
+      "legacy": false
+    },
+    {
+      "number": "0051",
+      "file": "0051-local-model-provider-ollama.md",
+      "title": "Local model provider (Ollama), test use",
+      "status": "Accepted",
+      "accepted": "2026-12-31",
+      "plan": "docs/plans/2026-12-31-adr-0051-ollama-local-provider.md",
       "legacy": false
     }
   ],

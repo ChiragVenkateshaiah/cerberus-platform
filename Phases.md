@@ -893,10 +893,10 @@ hours._
         S4 also adds the `<directory>` argument. It sets the start folder for the project-file search (D11.2). The default is the current folder. The path is resolved with realpath and must exist. It only sets where the search starts, and the search still stops at the git root. Open for the S4 card: with one shared service and many clients, which start folder applies per session (the client sends its own start folder; the card decides).
       - 21.23f S4b shared service: `service start`, `service set disabled`, lock file, loopback `--server` (3 h): not started
       - 21.23g S4c `--standalone` private server (1 h): not started
-      - 21.23h S5a ADR 0051 Ollama, Opus plan through `/decision` (2 h): ADR 0051 plan done; record written as Proposed in a separate PR
-      - 21.23i S5b1 Ollama scope switch and config keys (2.5 h): not started; needs ADR 0051 accepted; own PR and own Sonnet security review
+      - 21.23h S5a ADR 0051 Ollama, Opus plan through `/decision` (2 h): done: ADR 0051 accepted 2026-12-31 (PR #550)
+      - 21.23i S5b1 Ollama scope switch and config keys (2.5 h): not started; ADR 0051 accepted 2026-12-31 (PR #550); own PR and own Sonnet security review
       - 21.23j F9 mask a bare 12-digit run (ADR 0024 Amendment 1; 2 h (U)): not started; needs the owner's "I accept" first; owner choice O1 of that amendment open; merge before the first Ollama call against a model (S5b2 owner run)
-      - 21.23k S5b2 Ollama adapter, local gate, "local test model" label (4 h): not started; needs ADR 0051 accepted and 21.23j merged; own PR and own Sonnet security review
+      - 21.23k S5b2 Ollama adapter, local gate, "local test model" label (4 h): not started; ADR 0051 accepted 2026-12-31 (PR #550); needs 21.23j merged; own PR and own Sonnet security review
       - 21.23l S6 `run` on the fake model and on Ollama (2 h): not started
       - 21.23m S6b `mini`, a second interface, with its own owner review (3 h): not started
       - 21.23n S7 `debug paths` (1 h): not started
