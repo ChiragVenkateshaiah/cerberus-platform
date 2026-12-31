@@ -34,9 +34,10 @@ async function openByMenu(mounted: Mounted): Promise<void> {
 }
 
 describe("the panel rows and the choices (pure)", () => {
-  test("the panel shows the Look and Layout rows only, in catalogue order", () => {
-    expect(PANEL_ROWS.map((row) => row.key)).toEqual(["theme", "startSidebar", "startToolBlocks"]);
-    expect(SETTINGS_CATALOGUE.filter((row) => row.section === "Keys").length).toBeGreaterThan(0);
+  test("the panel shows the Look, Layout and Keys rows, in catalogue order (ST4 adds the Keys rows)", () => {
+    expect(PANEL_ROWS.map((row) => row.key)).toEqual(SETTINGS_CATALOGUE.map((row) => row.key));
+    expect(PANEL_ROWS.slice(0, 3).map((row) => row.key)).toEqual(["theme", "startSidebar", "startToolBlocks"]);
+    expect(PANEL_ROWS.filter((row) => row.section === "Keys").length).toBe(12);
   });
 
   test("nextChoice goes to the next value, wraps to the first, and starts at the first for an unknown value", () => {
@@ -317,6 +318,31 @@ describe("the client settings panel (keys only)", () => {
       expect(await frameOf(mounted.setup)).toContain(`> theme  light  (${THEME_NOTE}, changed)`);
       await press(mounted.setup, "escape");
       expect(await frameOf(mounted.setup)).toContain("keep me");
+    } finally {
+      await mounted.setup.dispose();
+    }
+  });
+
+  test("Undo changes restores the sidebar and the tool blocks to the start-up values, on the screen", async () => {
+    const mounted = await mount({ width: 140, height: 40 });
+    try {
+      // The turn loads first: a new session would reset the tool blocks to the start-up value (ADR 0052 D1).
+      loadTurn(mounted.store, [{ name: "lookup", text: "first-result" }], { id: SESSION_A });
+      expect(await frameOf(mounted.setup)).not.toContain("result: first-result");
+      await openByCommand(mounted);
+      await press(mounted.setup, "down");
+      await press(mounted.setup, "enter");
+      await press(mounted.setup, "down");
+      await press(mounted.setup, "enter");
+      expect(await frameOf(mounted.setup)).toContain("> startToolBlocks  open  (changed)");
+      await press(mounted.setup, "home");
+      for (let i = 0; i < PANEL_ROWS.length + 1; i += 1) await press(mounted.setup, "down");
+      expect(await frameOf(mounted.setup)).toContain("> Undo changes");
+      await press(mounted.setup, "enter");
+      await press(mounted.setup, "escape");
+      const frame = await frameOf(mounted.setup);
+      expect(frame).toContain("Sessions");
+      expect(frame).not.toContain("result: first-result");
     } finally {
       await mounted.setup.dispose();
     }

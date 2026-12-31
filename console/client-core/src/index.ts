@@ -21,7 +21,7 @@ export type { EditRefusal, EditResult, SettingChange, TextEdit } from "./setting
 export { JsoncError, MAX_DEPTH, parseJsonc } from "./jsonc";
 export { AA_LARGE, AA_NORMAL, contrastRatio, GLYPHS, luminance, meetsAA, PADDING_STEPS_PX, ROLES, ROW_PX, TOKENS, TYPE_SCALE_PX } from "./design-tokens";
 export type { ColourRole, Palette } from "./design-tokens";
-export { chordId, chordText, DEFAULT_KEYMAP, DEFAULT_LEADER, KEY_ACTION_TEXT, KEY_ACTIONS, keymapLines, keymapSummary, LEADER_DIGIT_ACTION, LEADER_DIGIT_KEYS, LEADER_DIGIT_TEXT, LEADER_IDLE, LEADER_KEYS, LEADER_ONLY_ACTIONS, LEADER_ONLY_TEXT, LEADER_TIMEOUT_MS, leaderLines, leaderStep, MAX_CHORD_CHARS, matchAction, parseChord, parseKeymap, parseLeader } from "./keymap";
+export { chordId, chordText, DEFAULT_KEYMAP, DEFAULT_LEADER, KEY_ACTION_TEXT, KEY_ACTIONS, keymapLines, keymapSummary, LEADER_DIGIT_ACTION, LEADER_DIGIT_KEYS, LEADER_DIGIT_TEXT, LEADER_IDLE, LEADER_KEYS, LEADER_ONLY_ACTIONS, LEADER_ONLY_TEXT, LEADER_TIMEOUT_MS, leaderLines, leaderStep, MAX_CHORD_CHARS, matchAction, isReservedChord, parseChord, parseKeymap, parseLeader } from "./keymap";
 export type { Chord, ChordAction, KeyAction, KeyInput, Keymap, LeaderOnlyAction, LeaderState, LeaderStep } from "./keymap";
 export { DRAFT_EXTENSION, DRAFT_MAX_BYTES, DRAFT_NAME, parseDraftName } from "./draft";
 export { EXPORT_CUT_PREFIX, EXPORT_END, EXPORT_MAX_BYTES, EXPORT_MAX_PAGES, EXPORT_PAGE, EXPORT_TITLE, exportLines, exportName, exportText, fetchAllHistory, lastUserFromHistory, maskExport, NO_SESSION_EXPORT_TEXT } from "./export";

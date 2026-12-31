@@ -37,6 +37,14 @@ export function fitRow(text: string, width: number): string {
   return line.slice(0, Math.max(0, width - CUT.length)) + CUT;
 }
 
+/** The key press a list reads: the key name and the modifiers (the terminal's names). */
+export interface ListKey {
+  readonly name: string;
+  readonly ctrl: boolean;
+  readonly meta: boolean;
+  readonly shift: boolean;
+}
+
 export interface ListProps {
   /** The rows. Each one is data text, shown through SafeText. */
   items: string[];
@@ -48,6 +56,8 @@ export interface ListProps {
   onSelect?: (index: number) => void;
   /** Called after Escape closes the list. */
   onClose?: () => void;
+  /** Called first with every key. Returning true takes the key: the list does not handle it (ADR 0052 D2, key capture). */
+  onKey?: (key: ListKey) => boolean;
 }
 
 export function List(props: ListProps) {
@@ -73,6 +83,7 @@ export function List(props: ListProps) {
 
   useKeyboard((key) => {
     if (!focus.isTop(layer)) return;
+    if (props.onKey?.(key) === true) return;
     if (key.name === "up") moveTo(at() - 1);
     else if (key.name === "down") moveTo(at() + 1);
     else if (key.name === "home") moveTo(0);

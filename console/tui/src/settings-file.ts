@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import {
   chordId,
   chordText,
+  type ChordAction,
   configDir,
   configFromRecord,
   DEFAULT_KEYMAP,
@@ -23,8 +24,12 @@ import {
   KEY_ACTIONS,
   loadCliConfig,
   MAX_CONFIG_BYTES,
+  parseChord,
   parseJsonc,
+  parseKeymap,
+  parseLeader,
   readSettingsFile,
+  SETTINGS_CATALOGUE,
   secretName,
   type CliConfigLoad,
   type ConsoleConfig,
@@ -385,10 +390,41 @@ export function readBaseline(dir: string, ops: Partial<FileOps> = {}): FileBasel
   return { kind: "file", name: now.name, hash: hashOf(now.bytes) };
 }
 
+/**
+ * The catalogue keys the settings file holds, read when the panel opens: "theme", "keys.palette" and so on (ADR 0052 D3,
+ * "set in file"). Empty when there is no file, or the file is refused or does not parse. Nothing is written.
+ */
+export function presentKeys(dir: string, ops: Partial<FileOps> = {}): string[] {
+  const io: FileOps = { ...REAL_OPS, ...ops };
+  const now = readTarget(dir, io);
+  if (now.kind !== "file") return [];
+  let root: unknown;
+  try {
+    root = parseJsonc(now.bytes.toString("utf8"));
+  } catch {
+    return [];
+  }
+  if (typeof root !== "object" || root === null || Array.isArray(root)) return [];
+  const members = root as Record<string, unknown>;
+  const keysObject = members.keys;
+  const inKeys = typeof keysObject === "object" && keysObject !== null && !Array.isArray(keysObject) ? (keysObject as Record<string, unknown>) : {};
+  // The keys the loader keeps (parseKeymap and parseLeader, as cli-config reads them). A key it drops does not read "set in file".
+  const keymap = parseKeymap(inKeys);
+  const leader = parseLeader(Object.prototype.hasOwnProperty.call(inKeys, "leader") ? inKeys.leader : undefined, keymap);
+  return SETTINGS_CATALOGUE.filter((row) => {
+    if (!row.key.startsWith("keys.")) return Object.prototype.hasOwnProperty.call(members, row.key);
+    const name = row.key.slice("keys.".length);
+    if (!Object.prototype.hasOwnProperty.call(inKeys, name)) return false;
+    const effective = name === "leader" ? leader : keymap[name as ChordAction];
+    const chord = parseChord(inKeys[name]);
+    return chord !== null && chordId(chord) === chordId(effective);
+  }).map((row) => row.key);
+}
+
 /** The four calls of the panel: open it, save, reload and the carry-over note. A test passes its own (a spy). */
 export interface SettingsFiles {
-  /** The baseline and the carry-over note, read when the panel opens. */
-  open(): { baseline: FileBaseline; note: string | null };
+  /** The baseline, the carry-over note and the keys the file holds, read when the panel opens. */
+  open(): { baseline: FileBaseline; note: string | null; present?: readonly string[] };
   /** Save the changes. Called only from the Save row. */
   save(changes: readonly SettingChange[], baseline: FileBaseline): SaveResult;
   /** Read the settings again, as at start-up. */
@@ -401,7 +437,7 @@ export function liveSettingsFiles(env: Env = process.env, home: string = homedir
   return {
     open: () => {
       const baseline = readBaseline(dir);
-      return { baseline, note: baseline.kind === "absent" ? carryOver(home).note : null };
+      return { baseline, note: baseline.kind === "absent" ? carryOver(home).note : null, present: presentKeys(dir) };
     },
     save: (changes, baseline) => saveSettings({ dir, home, changes, baseline }),
     reload: () => loadCliConfig({ env, home }),

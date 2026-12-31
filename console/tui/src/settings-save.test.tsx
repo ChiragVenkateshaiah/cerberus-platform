@@ -5,11 +5,12 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DEFAULT_KEYMAP, DEFAULT_LEADER, defaultConfig, KEY_ACTIONS } from "console-client-core";
+import { type Chord, DEFAULT_KEYMAP, DEFAULT_LEADER, defaultConfig, KEY_ACTIONS } from "console-client-core";
 import { slashRows } from "./commands";
 import { HELP_TITLE } from "./help-overlay";
 import { fakeSettingsFiles, frameOf, leader, loadTurn, mount, press, settle, THREE_TOOLS, typeLine, type Key, type Mounted } from "./whole-client-kit";
 import type { SettingsFiles } from "./settings-file";
+import { PANEL_ROWS, UNDO_TEXT } from "./settings-panel";
 
 const TITLE = "Client settings";
 const CTRL_K = { key: "k", ctrl: true };
@@ -21,8 +22,11 @@ const SAVED = "Saved to cli.json. A theme change applies at next start.";
 const REFUSED = "cli.json cannot be read safely. Nothing was saved.";
 const RELOADED = "Reloaded from the file. Unsaved changes were dropped.";
 const CARRY = "Settings from console.json will be copied.";
-const SAVE_INDEX = 3;
-const RELOAD_INDEX = 4;
+// The Save row follows the panel rows (Look, Layout and Keys); Undo changes is the row after it (ADR 0052 D2).
+const SAVE_INDEX = PANEL_ROWS.length;
+const UNDO_INDEX = PANEL_ROWS.length + 1;
+const RELOAD_INDEX = PANEL_ROWS.length + 2;
+const PALETTE_INDEX = PANEL_ROWS.findIndex((row) => row.key === "keys.palette");
 
 /** Open the panel from the command line: type /settings and press Enter. */
 async function openByCommand(mounted: Mounted): Promise<void> {
@@ -105,6 +109,8 @@ describe("Save and Reload on the screen", () => {
       await press(mounted.setup, "enter");
       await down(mounted, SAVE_INDEX);
       await press(mounted.setup, "enter");
+      // The list scrolls to the bottom rows after Save or Reload, so Home brings the top rows back (ADR 0052 D2).
+      await press(mounted.setup, "home");
       const frame = await frameOf(mounted.setup);
       expect(frame).toContain(SAVED);
       expect(frame).toContain("theme  light  (applies at next start)");
@@ -121,6 +127,8 @@ describe("Save and Reload on the screen", () => {
       await press(mounted.setup, "enter");
       await down(mounted, SAVE_INDEX);
       await press(mounted.setup, "enter");
+      // The list scrolls to the bottom rows after Save or Reload, so Home brings the top rows back (ADR 0052 D2).
+      await press(mounted.setup, "home");
       const frame = await frameOf(mounted.setup);
       expect(frame).toContain(REFUSED);
       expect(frame).toContain("theme  light  (applies at next start, changed)");
@@ -137,10 +145,91 @@ describe("Save and Reload on the screen", () => {
       await down(mounted, RELOAD_INDEX);
       expect(await frameOf(mounted.setup)).toContain("> Reload from file (drops unsaved changes)");
       await press(mounted.setup, "enter");
+      // The list scrolls to the bottom rows after Save or Reload, so Home brings the top rows back (ADR 0052 D2).
+      await press(mounted.setup, "home");
       const frame = await frameOf(mounted.setup);
       expect(frame).toContain(RELOADED);
       expect(frame).toContain("theme  dark  (applies at next start)");
       expect(frame).not.toContain("changed");
+    } finally {
+      await mounted.setup.dispose();
+    }
+  });
+
+  test("Undo after Save returns to the saved chord, not to the start-up chord", async () => {
+    const { files, saves } = fakeSettingsFiles({ saved: true, notice: SAVED });
+    const mounted = await mount({ width: 140, height: 40, settingsFiles: files });
+    try {
+      await openByCommand(mounted);
+      await press(mounted.setup, "home");
+      await down(mounted, PALETTE_INDEX);
+      await press(mounted.setup, "enter");
+      await press(mounted.setup, { key: "k", meta: true });
+      await press(mounted.setup, "home");
+      await down(mounted, SAVE_INDEX);
+      await press(mounted.setup, "enter");
+      expect(saves.length).toBe(1);
+      await press(mounted.setup, "home");
+      await down(mounted, PALETTE_INDEX);
+      await press(mounted.setup, "enter");
+      await press(mounted.setup, { key: "x", meta: true });
+      expect(await frameOf(mounted.setup)).toContain("keys.palette  Alt+X  (changed)");
+      await press(mounted.setup, "home");
+      await down(mounted, UNDO_INDEX);
+      await press(mounted.setup, "enter");
+      await press(mounted.setup, "home");
+      const frame = await frameOf(mounted.setup);
+      expect(frame).toContain(UNDO_TEXT);
+      expect(frame).toContain("keys.palette  Alt+K");
+      expect(frame).not.toContain("changed");
+      expect(saves.length).toBe(1);
+      // The chord itself, not only the row text: Alt+K opens the menu, and Ctrl+K does not.
+      await press(mounted.setup, "escape");
+      await press(mounted.setup, { key: "k", meta: true });
+      expect(await frameOf(mounted.setup)).toContain(PALETTE_ROW);
+      await press(mounted.setup, "escape");
+      await press(mounted.setup, CTRL_K);
+      expect(await frameOf(mounted.setup)).not.toContain(PALETTE_ROW);
+    } finally {
+      await mounted.setup.dispose();
+    }
+  });
+
+  test("Undo after Reload returns to the chord the file gave, not to the start-up chord", async () => {
+    const altK: Chord = { key: "k", ctrl: false, alt: true };
+    const reloaded = { ...defaultConfig(), keys: { ...DEFAULT_KEYMAP, palette: altK } };
+    const files: SettingsFiles = {
+      open: () => ({ baseline: { kind: "absent" }, note: null }),
+      save: () => ({ saved: false, notice: "unused" }),
+      reload: () => ({ config: reloaded }),
+    };
+    const mounted = await mount({ width: 140, height: 40, settingsFiles: files });
+    try {
+      await openByCommand(mounted);
+      await press(mounted.setup, "home");
+      await down(mounted, RELOAD_INDEX);
+      await press(mounted.setup, "enter");
+      await press(mounted.setup, "home");
+      expect(await frameOf(mounted.setup)).toContain("keys.palette  Alt+K");
+      await down(mounted, PALETTE_INDEX);
+      await press(mounted.setup, "enter");
+      await press(mounted.setup, { key: "x", meta: true });
+      expect(await frameOf(mounted.setup)).toContain("keys.palette  Alt+X  (changed)");
+      await press(mounted.setup, "home");
+      await down(mounted, UNDO_INDEX);
+      await press(mounted.setup, "enter");
+      await press(mounted.setup, "home");
+      const frame = await frameOf(mounted.setup);
+      expect(frame).toContain(UNDO_TEXT);
+      expect(frame).toContain("keys.palette  Alt+K");
+      expect(frame).not.toContain("changed");
+      // The chord itself, not only the row text: Alt+K opens the menu, and Ctrl+K does not.
+      await press(mounted.setup, "escape");
+      await press(mounted.setup, { key: "k", meta: true });
+      expect(await frameOf(mounted.setup)).toContain(PALETTE_ROW);
+      await press(mounted.setup, "escape");
+      await press(mounted.setup, CTRL_K);
+      expect(await frameOf(mounted.setup)).not.toContain(PALETTE_ROW);
     } finally {
       await mounted.setup.dispose();
     }
@@ -157,6 +246,8 @@ describe("Save and Reload on the screen", () => {
       await openByCommand(mounted);
       await down(mounted, RELOAD_INDEX);
       await press(mounted.setup, "enter");
+      // The list scrolls to the bottom rows after Save or Reload, so Home brings the top rows back (ADR 0052 D2).
+      await press(mounted.setup, "home");
       const frame = await frameOf(mounted.setup);
       expect(frame).toContain("cli.json could not be read or is not valid. Using the defaults.");
       expect(frame).toContain("theme  light");
@@ -208,6 +299,8 @@ test("a gated key on Reload applies the file, and its notice shows (ADR 0052 D5)
     await openByCommand(mounted);
     await down(mounted, RELOAD_INDEX);
     await press(mounted.setup, "enter");
+    // The list scrolls to the bottom rows after Save or Reload, so Home brings the top rows back (ADR 0052 D2).
+    await press(mounted.setup, "home");
     const frame = await frameOf(mounted.setup);
     expect(frame).toContain(gated);
     expect(frame).toContain("theme  light");

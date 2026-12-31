@@ -26,7 +26,7 @@ Bun must be on `PATH`. The client reads `CERBERUS_INV_URL` (the server address) 
 `CERBERUS_INV_TOKEN_FILE` (the token file). Without them it uses the defaults in `src/config.ts`.
 If the settings are bad, the client prints one line and exits with status 1.
 
-Client settings: `cli.json` or `cli.jsonc` under `$XDG_CONFIG_HOME/cerberus/` (default `~/.config/cerberus/`, card 21.23c). With no such file, the old `~/.cerberus/console.json` is read, with a one-line notice; nothing copies it. The client never writes these files.
+Client settings: `cli.json` or `cli.jsonc` under `$XDG_CONFIG_HOME/cerberus/` (default `~/.config/cerberus/`, card 21.23c). With no such file, the old `~/.cerberus/console.json` is read, with a one-line notice; nothing copies it. The client writes `cli.json(c)` only on Enter on the Save row of `/settings` (ADR 0052 D4). It never writes `console.json`.
 
 A settings file with more than one link is refused. The folder around the file is not checked: the owner and mode checks on the open file protect the content, and a swapped-in file of another owner is refused with a notice.
 
@@ -137,10 +137,14 @@ Type `/` and press Enter to open the command menu.
 
 ### Client settings panel
 
-The panel opens with `/settings`, from the command menu row `/settings`, or with `/theme` (ADR 0052 D2, slices ST2 and ST3b). It shows the `theme`, `startSidebar` and `startToolBlocks` rows, then two rows: `Save` and `Reload from file (drops unsaved changes)`.
+The panel opens with `/settings`, from the command menu row `/settings`, or with `/theme` (ADR 0052 D2, slices ST2, ST3b and ST4). It shows the `theme`, `startSidebar` and `startToolBlocks` rows, then the twelve key rows (`keys.palette` to `keys.tabPrev`, and `keys.leader`), then three rows: `Save`, `Undo changes` and `Reload from file (drops unsaved changes)`.
 
 - Up, Down, Home and End move the marked row. Enter moves a row to its next value. Escape or Ctrl+C closes the panel.
 - A changed row reads `(changed)`. The `startSidebar` and `startToolBlocks` rows apply to the screen at once.
+- A row whose key is in the settings file, when the panel opened, reads `(set in file)`.
+- Enter on a key row starts a capture. The next key press is the new chord. Escape ends the capture and keeps the old chord. Ctrl+C closes the panel, and no chord changes and nothing is written. Any other press ends it too: a good chord changes the row for this run, and a bad one shows a fixed line and keeps the old chord. The leader key row takes a chord the same way.
+- A capture refuses, with a fixed line and no change: a reserved key (Ctrl+C, Ctrl+H, Ctrl+I, Ctrl+J, Ctrl+M, Ctrl+Q, Ctrl+S, Ctrl+Z, and Alt+1 to Alt+8), a key that is not one letter, one digit or F1 to F12, a letter or digit with neither Ctrl nor Alt, a Shift chord, a chord that is the default of another action, a chord that another action uses now, and for an action, the leader chord. For the leader, a chord that an action uses is refused. Another action's default chord is always refused, even after that action moves. A chord that another action uses now is refused until you move that action.
+- `Undo changes` drops every run change, the keys too. It reads no file and writes nothing.
 - The `theme` row reads `applies at next start`. The colours are set once at start-up, so a theme change is not drawn while the client runs.
 - The panel says `Changes last for this run. Save writes them to the file. Escape closes.` Escape keeps the run changes and writes nothing (ADR 0052 D3).
 - Save writes only the rows that changed in this run. It writes the file in `$XDG_CONFIG_HOME/cerberus` (default `~/.config/cerberus`): `cli.json` or `cli.jsonc`, whichever exists. Only Enter on the Save row writes. The owner's comments, spacing, order and unknown keys stay. A link, a foreign owner, a second link, a group or world write bit, a secret key, invalid UTF-8 or a result over 4096 bytes is refused with one fixed line, and nothing is written (ADR 0052 D4 and D4a).

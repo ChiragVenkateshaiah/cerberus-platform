@@ -3,8 +3,10 @@
 // steps. The screen (app.tsx) opens the menus and runs the commands through these functions.
 import {
   ApiError,
+  chordText,
   COMMAND_SPECS,
   commandLine,
+  DEFAULT_LEADER,
   exportName,
   exportText,
   fetchAllHistory,
@@ -25,6 +27,7 @@ import {
   slashName as clientSlashName,
   type Api,
   type AwsView,
+  type Chord,
   type CommandSpec,
   type CompareResult,
   type DecisionRequest,
@@ -106,17 +109,22 @@ export const MENU_TEMPLATE_HEADER = "Templates";
 /** The help line above the template rows (card 21.20p, S2). */
 export const HELP_TEMPLATE_HEADER = "Templates. A template fills the draft. Press Enter to send it.";
 
-/** The help text: the keys, one line per command from the registry, then the templates. */
-export const HELP_BODY = [
-  "Enter sends. Escape cancels a running turn. Ctrl+C clears the draft or quits.",
-  "Alt+Enter adds a line break to the draft. A paste keeps its line breaks.",
-  "Type / and press Enter to open the command menu.",
-  "Ctrl+L, then a key: the leader key. The hint lists b and 1 to 9 too.",
-  ...COMMAND_SPECS.map((spec) => commandLine(spec)),
-  SETTINGS_HELP_LINE,
-  HELP_TEMPLATE_HEADER,
-  ...templateRows("").map((row) => templateLine(row)),
-].join("\n");
+/** The help text for the leader chord in use: the keys, one line per command from the registry, then the templates (F15). */
+export function helpBody(leader: Chord = DEFAULT_LEADER): string {
+  return [
+    "Enter sends. Escape cancels a running turn. Ctrl+C clears the draft or quits.",
+    "Alt+Enter adds a line break to the draft. A paste keeps its line breaks.",
+    "Type / and press Enter to open the command menu.",
+    `${chordText(leader)}, then a key: the leader key. The hint lists b and 1 to 9 too.`,
+    ...COMMAND_SPECS.map((spec) => commandLine(spec)),
+    SETTINGS_HELP_LINE,
+    HELP_TEMPLATE_HEADER,
+    ...templateRows("").map((row) => templateLine(row)),
+  ].join("\n");
+}
+
+/** The help text with the default leader (Ctrl+L). */
+export const HELP_BODY = helpBody();
 
 /** The command name of input that starts with "/" (client-core slashName). Words after the name are not used. */
 export function slashName(text: string): string | null {

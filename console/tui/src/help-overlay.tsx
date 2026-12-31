@@ -4,7 +4,7 @@
 // when it is longer than the pane. Escape or Ctrl+C closes it, and focus goes back to the composer (ADR 0041 D5).
 import { createSignal, For, onCleanup } from "solid-js";
 import { useKeyboard, useTerminalDimensions } from "@opentui/solid";
-import { COMMAND_SPECS, commandLine, keymapLines, leaderLines, type Chord, type Keymap } from "console-client-core";
+import { chordText, COMMAND_SPECS, commandLine, DEFAULT_LEADER, keymapLines, leaderLines, type Chord, type Keymap } from "console-client-core";
 import { SETTINGS_HELP_LINE } from "./commands";
 import { SafeText } from "./safe";
 import { ACCENT, DIM, TEXT, SURFACE } from "./colors";
@@ -20,9 +20,13 @@ export const HELP_CLOSE_TEXT = "Escape closes.";
 
 /** The section headings of the overlay. Plain words only. */
 export const HELP_CHORDS_HEAD = "Chords";
-export const HELP_LEADER_HEAD = "Leader keys: Ctrl+L, then a key";
 export const HELP_COMMANDS_HEAD = "Commands";
-const HEADINGS: readonly string[] = [HELP_CHORDS_HEAD, HELP_LEADER_HEAD, HELP_COMMANDS_HEAD];
+
+/** The leader heading for the leader chord in use: "Leader keys: Ctrl+L, then a key" by default (ADR 0052 D10, F15). */
+export function helpLeaderHead(leader: Chord = DEFAULT_LEADER): string {
+  return `Leader keys: ${chordText(leader)}, then a key`;
+}
+export const HELP_LEADER_HEAD = helpLeaderHead();
 
 /** Every line of the overlay, in order: the chords, the leader keys, then the commands. */
 export function helpOverlayLines(keys: Keymap, leader: Chord): string[] {
@@ -30,7 +34,7 @@ export function helpOverlayLines(keys: Keymap, leader: Chord): string[] {
     HELP_CHORDS_HEAD,
     ...keymapLines(keys, leader),
     "",
-    HELP_LEADER_HEAD,
+    helpLeaderHead(leader),
     ...leaderLines(),
     "",
     HELP_COMMANDS_HEAD,
@@ -72,6 +76,7 @@ export function HelpOverlay(props: HelpOverlayProps) {
   // Half the screen at most, so the transcript keeps some rows above the overlay.
   const rows = () => Math.max(1, Math.min(HELP_ROWS, Math.floor(dimensions().height / 2) - HELP_CHROME));
   const lines = () => helpOverlayLines(props.keys, props.leader);
+  const headings = () => [HELP_CHORDS_HEAD, helpLeaderHead(props.leader), HELP_COMMANDS_HEAD];
   const [top, setTop] = createSignal(0);
   const at = () => Math.max(0, Math.min(top(), Math.max(0, lines().length - rows())));
   const visible = () => lines().slice(at(), at() + rows());
@@ -98,7 +103,7 @@ export function HelpOverlay(props: HelpOverlayProps) {
   return (
     <box backgroundColor={SURFACE} flexDirection="column" flexShrink={0} border borderColor={ACCENT} paddingLeft={1} paddingRight={1}>
       <SafeText value={padRow(HELP_TITLE, width())} fg={TEXT} maxLines={1} />
-      <For each={visible()}>{(line) => <SafeText value={padRow(line, width())} fg={HEADINGS.includes(line) ? ACCENT : TEXT} maxLines={1} />}</For>
+      <For each={visible()}>{(line) => <SafeText value={padRow(line, width())} fg={headings().includes(line) ? ACCENT : TEXT} maxLines={1} />}</For>
       <SafeText value={padRow(helpFooter(lines().length, at(), rows()), width())} fg={DIM} maxLines={1} />
     </box>
   );
