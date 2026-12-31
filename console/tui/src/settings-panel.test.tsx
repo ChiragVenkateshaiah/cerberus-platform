@@ -1,5 +1,5 @@
-// The client settings panel (ADR 0052 D2, slice ST2): the Look and Layout rows, opened from the command menu or with
-// /settings, run only. Keys only. The panel keeps the draft, the focus and the selection; nothing is written to a file.
+// The client settings panel (ADR 0052 D2, slices ST2 and ST3b): the Look and Layout rows, opened from the command menu or
+// with /settings. Keys only. The panel keeps the draft, the focus and the selection. Save and Reload are tested in settings-save.test.tsx.
 import { describe, expect, test } from "bun:test";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,8 +11,8 @@ import { readConsoleConfig } from "./config";
 import { frameOf, frameProblems, hasComposer, loadTurn, mount, press, typeLine, type Mounted } from "./whole-client-kit";
 
 const TITLE = "Client settings";
-const NOTE = "Changes last for this run. Nothing is saved. Escape closes.";
-const THEME_NOTE = "no effect yet; edit cli.json and restart";
+const NOTE = "Changes last for this run. Save writes them to the file. Escape closes.";
+const THEME_NOTE = "applies at next start";
 const CTRL_K = { key: "k", ctrl: true };
 const CTRL_C = { key: "c", ctrl: true };
 const BASELINE: SettingValues = { theme: "dark", startSidebar: "shown", startToolBlocks: "auto" };
@@ -108,7 +108,7 @@ describe("the client settings panel (keys only)", () => {
       await press(mounted.setup, "up");
       expect(await frameOf(mounted.setup)).toContain("> theme  dark");
       await press(mounted.setup, "end");
-      expect(await frameOf(mounted.setup)).toContain("> startToolBlocks  auto");
+      expect(await frameOf(mounted.setup)).toContain("> Reload from file");
       await press(mounted.setup, "home");
       expect(await frameOf(mounted.setup)).toContain("> theme  dark");
     } finally {
@@ -217,7 +217,7 @@ describe("the client settings panel (keys only)", () => {
       expect(frame).toContain(`> theme  light  (${THEME_NOTE})`);
       await press(mounted.setup, "down");
       expect(await frameOf(mounted.setup)).toContain("> startSidebar  hidden");
-      await press(mounted.setup, "end");
+      await press(mounted.setup, "down");
       expect(await frameOf(mounted.setup)).toContain("> startToolBlocks  open");
       expect(frame).not.toContain("changed");
     } finally {
@@ -245,7 +245,7 @@ describe("the client settings panel (keys only)", () => {
       await openByCommand(mounted);
       await press(mounted.setup, "end");
       const frame = await frameOf(mounted.setup);
-      expect(frame).toContain("> startToolBlocks");
+      expect(frame).toContain("> Reload from file");
       expect(frameProblems(frame, 80)).toEqual([]);
       expect(hasComposer(frame)).toBe(true);
     } finally {

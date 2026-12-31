@@ -2,8 +2,9 @@
 // renderer with a fake session and a fake API, sends real key bytes, and reads the frame. It is a source file, so the
 // source scan covers it: ASCII only, no console calls, no text tags.
 import { testRender } from "@opentui/solid";
-import { createConsoleStore, createTabSet, type Api, type SessionSummary, type ThemeName, type ToolBlocksStart } from "console-client-core";
+import { createConsoleStore, createTabSet, defaultConfig, type Api, type SessionSummary, type SettingChange, type ThemeName, type ToolBlocksStart } from "console-client-core";
 import { App } from "./app";
+import type { FileBaseline, SaveResult, SettingsFiles } from "./settings-file";
 import type { ConsoleSession } from "./session";
 import { createFocusStack, type FocusStack } from "./ui/focus";
 
@@ -109,6 +110,8 @@ export interface MountOptions {
   sessions?: SessionSummary[];
   /** The start values of the settings (ADR 0052 D1). Each one defaults as the App does. */
   start?: { theme?: ThemeName; startSidebar?: boolean; startToolBlocks?: ToolBlocksStart };
+  /** The settings files of the panel. Default: fakeSettingsFiles(), which never touches the disk (ADR 0052 D4). */
+  settingsFiles?: SettingsFiles;
 }
 
 export interface Mounted {
@@ -118,6 +121,30 @@ export interface Mounted {
   focus: CountingFocus;
   /** How many times the screen called onQuit (Ctrl+C with an empty draft, /quit). */
   quits: () => number;
+  /** The Save calls the default fake files received, in order. Empty when the test passes its own files. */
+  saves: () => readonly SaveCall[];
+}
+
+/** One call of the fake Save: the changes the panel passed. */
+export interface SaveCall {
+  changes: readonly SettingChange[];
+}
+
+/**
+ * A settings file that is never on disk: it is absent, and each Save is recorded and answered with `reply`. The default of
+ * mount, so a test never reads or writes the real settings folder.
+ */
+export function fakeSettingsFiles(reply: SaveResult = { saved: true, notice: "fake save" }): { files: SettingsFiles; saves: SaveCall[] } {
+  const saves: SaveCall[] = [];
+  const files: SettingsFiles = {
+    open: (): { baseline: FileBaseline; note: null } => ({ baseline: { kind: "absent" }, note: null }),
+    save: (changes) => {
+      saves.push({ changes });
+      return reply;
+    },
+    reload: () => ({ config: defaultConfig() }),
+  };
+  return { files, saves };
 }
 
 /** A fake API that answers the list and the history routes, and refuses every other call with an error. */
@@ -133,6 +160,7 @@ export async function mount(options: MountOptions): Promise<Mounted> {
   const store = options.store ?? createConsoleStore();
   const session = options.session ?? fakeSession();
   const focus = countingFocus();
+  const fake = fakeSettingsFiles();
   let quits = 0;
   const api = new Proxy(options.api ?? fakeApi(options.sessions), {
     get(target, name) {
@@ -145,10 +173,10 @@ export async function mount(options: MountOptions): Promise<Mounted> {
   }) as Api;
   const tabs = createTabSet({ makeTab: (id) => (id === 0 ? { store, session } : { store: createConsoleStore(), session: { ...session } as ConsoleSession }) });
   const setup = await testRender(
-    () => <App tabs={tabs} session={session} store={store} api={api} onQuit={() => { quits += 1; }} focus={focus} sidebarList={options.sidebarList} startTheme={options.start?.theme} startSidebar={options.start?.startSidebar} startToolBlocks={options.start?.startToolBlocks} />,
+    () => <App tabs={tabs} session={session} store={store} api={api} onQuit={() => { quits += 1; }} focus={focus} sidebarList={options.sidebarList} startTheme={options.start?.theme} startSidebar={options.start?.startSidebar} startToolBlocks={options.start?.startToolBlocks} settingsFiles={options.settingsFiles ?? fake.files} />,
     { width: options.width, height: options.height, exitOnCtrlC: false, kittyKeyboard: options.kitty === true },
   );
-  return { setup, store, session, focus, quits: () => quits };
+  return { setup, store, session, focus, quits: () => quits, saves: () => fake.saves };
 }
 
 /** Press one key. A lone Escape waits for the parser flush timer, as the other terminal tests do. */

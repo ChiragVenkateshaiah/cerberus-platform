@@ -1652,7 +1652,7 @@ describe("registry", () => {
       "/import  read an export file, read only",
       "/templates  list the prompt templates; a template fills the draft",
       "/theme <name>  choose the colour theme, dark or light",
-      "/settings  client settings: look and layout, run only",
+      "/settings  client settings: look, layout and Save",
       "Templates. A template fills the draft. Press Enter to send it.",
       "/last-run  what changed in the latest recorded run",
       "/why-failed @run:<id>[#n]  which step failed in a run, and why",

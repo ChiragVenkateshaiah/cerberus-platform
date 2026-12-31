@@ -58,7 +58,10 @@ import { createFocusStack, FocusContext, type FocusStack } from "./ui/focus";
 import { EMPTY_TEXT, List } from "./ui/list";
 import { Dialog } from "./ui/dialog";
 import { AwsPanel, type AwsShown } from "./ui/aws";
-import { SettingsPanel, type SettingValues } from "./settings-panel";
+import { PANEL_ROWS, SettingsPanel, type SettingValues } from "./settings-panel";
+// The settings writer (ADR 0052 D4). app.tsx and settings-panel.tsx are the only files that may import it, and only the Save row calls it.
+import { liveSettingsFiles, RELOADED_TEXT, type FileBaseline, type SettingsFiles } from "./settings-file";
+import { FALLBACK_TEXT } from "console-client-core";
 
 /** The width from which the right panel shows. */
 export const WIDE_COLUMNS = 120;
@@ -93,6 +96,8 @@ export interface AppProps {
   leader?: Chord;
   /** One line about the settings file (card 21.23c). The start screen shows it; none when the caller passes none. */
   settingsNotice?: string;
+  /** The settings files of the panel: open, Save and Reload (ADR 0052 D4). The files of this user by default; a test passes its own. */
+  settingsFiles?: SettingsFiles;
   /** The focus stack of the screen. The app makes its own when the caller passes none. */
   focus?: FocusStack;
   /** The --last option: open the newest session once, at start (card 21.20a). */
@@ -141,19 +146,67 @@ export function App(props: AppProps) {
   const [shownBlock, setShownBlock] = createSignal<string[]>([]);
   // The sidebar is shown (leader b hides it). In memory only: pane state is never saved (ADR 0050 D8).
   const [sidebarOpen, setSidebarOpen] = createSignal(props.startSidebar ?? true);
-  // The client settings panel (ADR 0052 D2, slice ST2). The values start at the start-up values and change for this run
-  // only. The baseline is the start-up value, so a changed row can be marked. Leader b is not a setting (ADR 0052 D1).
-  const baseline: SettingValues = {
+  // The client settings panel (ADR 0052 D2, slices ST2 and ST3b). The values start at the start-up values and change for
+  // this run. The start values are the baseline of "(changed)"; Save and Reload move them. Leader b is not a setting (ADR 0052 D1).
+  const [startValues, setStartValues] = createSignal<SettingValues>({
     theme: props.startTheme ?? DEFAULT_THEME,
     startSidebar: (props.startSidebar ?? true) ? "shown" : "hidden",
     startToolBlocks: props.startToolBlocks ?? DEFAULT_TOOL_BLOCKS,
-  };
-  const [settingValues, setSettingValues] = createSignal<SettingValues>({ ...baseline });
+  });
+  const [settingValues, setSettingValues] = createSignal<SettingValues>({ ...startValues() });
+  // The file calls of the panel (ADR 0052 D4). The file is read only when the panel opens, or when Save or Reload is pressed.
+  const files = props.settingsFiles ?? liveSettingsFiles();
+  const [fileState, setFileState] = createSignal<{ baseline: FileBaseline; note: string | null }>({ baseline: { kind: "absent" }, note: null });
+  const [panelNotice, setPanelNotice] = createSignal<string | null>(null);
   /** A row was chosen in the panel. A layout value also applies to the shown screen now (ADR 0052 D1). The theme is not live. */
   function chooseSetting(key: string, next: string): void {
     setSettingValues({ ...settingValues(), [key]: next });
     if (key === "startSidebar") setSidebarOpen(next === "shown");
     if (key === "startToolBlocks") setBlockUi(startBlockUi(next as ToolBlocksStart));
+  }
+  /** Open the panel. The file baseline and the carry-over note are read now (ADR 0052 D4, step 2). Nothing is written. */
+  function openSettings(): void {
+    setFileState(files.open());
+    setPanelNotice(null);
+    setPanel("settings");
+  }
+  /** The rows whose value differs from the start values. Only these are written by Save (ADR 0052 D3). */
+  function changedSettings(): { key: string; value: string }[] {
+    const values = settingValues();
+    const start = startValues();
+    return PANEL_ROWS.flatMap((row) => {
+      const value = values[row.key] ?? row.defaultText;
+      return value === (start[row.key] ?? row.defaultText) ? [] : [{ key: row.key, value }];
+    });
+  }
+  /** The Save row. The writer is called only from here, after Enter on that row (ADR 0052 D4). A refusal keeps the run changes. */
+  function saveSettingsRow(): void {
+    const result = files.save(changedSettings(), fileState().baseline);
+    setPanelNotice(result.notice);
+    if (result.saved) {
+      setStartValues({ ...settingValues() });
+      setFileState(files.open());
+    }
+  }
+  /** The Reload row (ADR 0052 D5). It drops the run changes. A file that is not valid changes nothing and shows its line. */
+  function reloadSettingsRow(): void {
+    const loaded = files.reload();
+    if (loaded.notice !== undefined && !loaded.notice.startsWith(FALLBACK_TEXT)) {
+      setPanelNotice(loaded.notice);
+      return;
+    }
+    const config = loaded.config;
+    const values: SettingValues = {
+      theme: config.theme,
+      startSidebar: config.startSidebar ? "shown" : "hidden",
+      startToolBlocks: config.startToolBlocks,
+    };
+    setStartValues({ ...values });
+    setSettingValues({ ...values });
+    setSidebarOpen(config.startSidebar);
+    setBlockUi(startBlockUi(config.startToolBlocks));
+    setFileState(files.open());
+    setPanelNotice(loaded.notice ?? RELOADED_TEXT);
   }
   // The commands read the shown tab's store and session at each use (card 21.20k).
   const commands = createCommands({ api: props.api, store: () => props.store, session: () => props.session, readDraft: props.readDraft });
@@ -576,7 +629,7 @@ export function App(props: AppProps) {
     }
     // The terminal-only settings command (ADR 0052 D2). It opens the panel and sends nothing.
     if (name === SETTINGS_COMMAND) {
-      setPanel("settings");
+      openSettings();
       return;
     }
     // The terminal-only draft command (ADR 0047 D3). It is checked before the templates and the registry.
@@ -673,7 +726,7 @@ export function App(props: AppProps) {
         return;
       case "theme":
         // The theme row is the first row of the settings panel (ADR 0052 D2). The theme is not drawn live.
-        setPanel("settings");
+        openSettings();
         return;
       default:
         commands.notice(UNKNOWN_TEXT);
@@ -943,7 +996,7 @@ export function App(props: AppProps) {
             <BlockPanel lines={shownBlock()} onClose={closePanel} />
           </Match>
           <Match when={panel() === "settings"}>
-            <SettingsPanel values={settingValues()} baseline={baseline} onChoose={chooseSetting} onClose={closePanel} />
+            <SettingsPanel values={settingValues()} baseline={startValues()} onChoose={chooseSetting} onSave={saveSettingsRow} onReload={reloadSettingsRow} fileNote={fileState().note} notice={panelNotice()} onClose={closePanel} />
           </Match>
           <Match when={panel() === "rules"}>
             <RulesPanel shown={rules()} onClose={closePanel} />

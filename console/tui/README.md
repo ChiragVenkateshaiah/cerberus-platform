@@ -137,12 +137,16 @@ Type `/` and press Enter to open the command menu.
 
 ### Client settings panel
 
-The panel opens with `/settings`, from the command menu row `/settings`, or with `/theme` (ADR 0052 D2, slice ST2). It shows the `theme`, `startSidebar` and `startToolBlocks` rows.
+The panel opens with `/settings`, from the command menu row `/settings`, or with `/theme` (ADR 0052 D2, slices ST2 and ST3b). It shows the `theme`, `startSidebar` and `startToolBlocks` rows, then two rows: `Save` and `Reload from file (drops unsaved changes)`.
 
 - Up, Down, Home and End move the marked row. Enter moves a row to its next value. Escape or Ctrl+C closes the panel.
 - A changed row reads `(changed)`. The `startSidebar` and `startToolBlocks` rows apply to the screen at once.
-- The `theme` row reads `no effect yet; edit cli.json and restart`. The colours are set once at start-up, so a theme change is not drawn while the client runs.
-- The panel says `Changes last for this run. Nothing is saved.` Nothing is written to a file in this slice. Save is a later slice (ADR 0052 D3, slice ST3b).
+- The `theme` row reads `applies at next start`. The colours are set once at start-up, so a theme change is not drawn while the client runs.
+- The panel says `Changes last for this run. Save writes them to the file. Escape closes.` Escape keeps the run changes and writes nothing (ADR 0052 D3).
+- Save writes only the rows that changed in this run. It writes the file in `$XDG_CONFIG_HOME/cerberus` (default `~/.config/cerberus`): `cli.json` or `cli.jsonc`, whichever exists. Only Enter on the Save row writes. The owner's comments, spacing, order and unknown keys stay. A link, a foreign owner, a second link, a group or world write bit, a secret key, invalid UTF-8 or a result over 4096 bytes is refused with one fixed line, and nothing is written (ADR 0052 D4 and D4a).
+- With no `cli.json` or `cli.jsonc`, the first Save writes `cli.json` in plain JSON. It copies the non-default theme and keys of the old `~/.cerberus/console.json`. The old file is not changed. The panel says so before Save (ADR 0052 D9).
+- Reload from file reads the file again and drops the run changes. A file that is not valid changes nothing and shows its line (ADR 0052 D5).
+- Save is refused on Windows. The settings file is written on Linux and macOS only.
 - A running turn does not block the panel. The panel takes the keys until it closes; typed text does not reach the draft.
 
 `/policy` shows the limits and the tool rules that the server sends. It is read only, and the values come from `GET /api/inv/policy`. A failed read shows a fixed text, never the server's text.

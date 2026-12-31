@@ -539,6 +539,20 @@ function oracleShifts(text: string, changes: SettingChange[]): boolean {
   return Object.keys(before).some((key) => !changed.has(key) && before[key] !== after[key]);
 }
 
+/** The names whose value differs between two parsed texts: a root name, or "keys.<name>" inside keys. */
+function movedKeys(before: Record<string, unknown>, after: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  for (const name of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (name !== "keys" && JSON.stringify(before[name]) !== JSON.stringify(after[name])) out.push(name);
+  }
+  const beforeKeys = (before.keys ?? {}) as Record<string, unknown>;
+  const afterKeys = (after.keys ?? {}) as Record<string, unknown>;
+  for (const name of new Set([...Object.keys(beforeKeys), ...Object.keys(afterKeys)])) {
+    if (JSON.stringify(beforeKeys[name]) !== JSON.stringify(afterKeys[name])) out.push(`keys.${name}`);
+  }
+  return out;
+}
+
 test(`seeded fuzz: ${FUZZ_CASES} cases hold checks a to e and the oracle`, () => {
   // The seed is printed at start. Set SETTINGS_FUZZ_SEED to rerun a seed (an integer).
   if (!Number.isInteger(FUZZ_SEED)) throw new Error("SETTINGS_FUZZ_SEED must be an integer");
@@ -562,6 +576,9 @@ test(`seeded fuzz: ${FUZZ_CASES} cases hold checks a to e and the oracle`, () =>
     const before = parseJsonc(text) as Record<string, unknown>;
     const after = parseJsonc(result.text) as Record<string, unknown>;
     expect(oracleMeaning(before, after, changes), where).toBeNull();
+    // A saved case moves only the changed keys (ADR 0052 D3 and D4a): no unchanged key may move.
+    const changed = changes.map((change) => change.key);
+    expect(movedKeys(before, after).filter((name) => !changed.includes(name)), where).toEqual([]);
     expect(encoder.encode(result.text).length, where).toBeLessThanOrEqual(4096);
     const again = run(result.text, changes);
     expect(again.ok && again.text, where).toBe(result.text);
