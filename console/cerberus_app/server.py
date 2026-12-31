@@ -493,6 +493,8 @@ def main(argv: list[str], environ=None) -> int:
         help="the console scope; generic is local only (default cerberus)",
     )
     # `command` is checked by hand (not choices): argparse would echo a bad word in its error.
+    # The fixed-line messages below never echo an argument. argparse still echoes an unrecognized
+    # extra argument on stderr (exit 2): stderr only, never a log.
     parser.add_argument(
         "command", nargs="?", help="serve: the investigator server (as --investigator)"
     )
@@ -514,6 +516,9 @@ def main(argv: list[str], environ=None) -> int:
             return 2
         if args.container:
             print("Refused: serve does not take --container.", file=sys.stderr)
+            return 2
+        if args.bedrock:
+            print("Refused: serve does not take --bedrock.", file=sys.stderr)
             return 2
         args.investigator = True  # serve is --investigator with a start folder
     container = args.container

@@ -1390,12 +1390,47 @@ def test_a_directory_or_a_word_needs_serve(serve_run, capsys, argv):
 
 @pytest.mark.parametrize(
     "argv",
-    [["serve", "--live"], ["serve", "--container"], ["serve", "--host", ALL_INTERFACES]],
+    [
+        ["serve", "--live"],
+        ["serve", "--container"],
+        ["serve", "--bedrock"],
+        ["serve", "--host", ALL_INTERFACES],
+    ],
 )
 def test_serve_refuses_live_container_and_other_hosts(serve_run, capsys, argv):
     assert server.main(argv, environ=serve_run.env) == 2
     assert serve_run.binds == [] and serve_run.runs == []
     assert capsys.readouterr().err.startswith("Refused: ")
+
+
+def test_serve_accepts_the_generic_scope_as_investigator_does(serve_run):
+    assert (
+        server.main(["serve", "--scope", "generic", "--port", "9125"], environ=serve_run.env) == 0
+    )
+    assert serve_run.binds == [("127.0.0.1", 9125)]
+    assert len(serve_run.runs) == 1
+
+
+def test_serve_refuses_an_extra_argument_through_argparse(serve_run):
+    # argparse exits 2 on an unrecognized extra argument and echoes it on stderr (not overridden)
+    with pytest.raises(SystemExit) as refused:
+        server.main(["serve", "a", "b"], environ=serve_run.env)
+    assert refused.value.code == 2
+    assert serve_run.binds == [] and serve_run.loaded == [] and serve_run.runs == []
+
+
+def test_serve_after_the_double_dash_takes_a_dash_name_as_the_folder(serve_run, capsys):
+    assert server.main(["serve", "--", "-x"], environ=serve_run.env) == 2
+    assert capsys.readouterr().err == SERVE_FOLDER_ERROR  # "-x" is missing here: one fixed line
+    assert serve_run.binds == [] and serve_run.loaded == []
+
+
+def test_serve_takes_a_folder_named_serve(serve_run, config_tree, monkeypatch):
+    folder = config_tree.tmp / "serve"
+    folder.mkdir()
+    monkeypatch.chdir(config_tree.tmp)
+    assert server.main(["serve", "serve"], environ=serve_run.env) == 0
+    assert serve_run.loaded == [os.path.realpath(folder)]
 
 
 @pytest.mark.parametrize(
@@ -1593,10 +1628,6 @@ def test_two_clients_and_two_sessions_never_get_404_or_500(tmp_path, store):
     running = uvicorn.Server(config)
     thread = threading.Thread(target=running.run, daemon=True)
     thread.start()
-    deadline = time.monotonic() + 10
-    while not running.started:
-        assert time.monotonic() < deadline
-        time.sleep(0.01)
     seen = []  # every status of every call
 
     def call(method, path, body=None):
@@ -1631,6 +1662,10 @@ def test_two_clients_and_two_sessions_never_get_404_or_500(tmp_path, store):
             time.sleep(0.01)
 
     try:
+        deadline = time.monotonic() + 10
+        while not running.started:
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
         for _ in range(20):
             # two clients open the event stream of one session: one 200, one 409 busy
             sid = new_session()

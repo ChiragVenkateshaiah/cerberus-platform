@@ -138,8 +138,10 @@ make serve ARGS='<directory> --port N'                 # from the repository roo
 - `directory` is the start folder of the project file search (`cerberus.json` or `cerberus.jsonc`).
   It is checked with its real path: it must exist and be a folder, at most 4096 bytes, with no
   control characters. Without it, the start folder is the current folder.
-- `serve` refuses `--live` and `--container`. `--host` other than `127.0.0.1` is refused, as before.
+- `serve` refuses `--live`, `--container` and `--bedrock`. `--host` other than `127.0.0.1` is refused, as before.
 - `directory` is accepted only with `serve`. Any other command exits 2.
+- The fixed refusal lines never echo an argument. argparse still echoes an unrecognized extra
+  argument on stderr (exit 2). That text is on stderr only and is never a log.
 - Under `make`, the recipe runs in `console/`, so a relative `ARGS` directory is relative to
   `console/`. Give an absolute path to be sure.
 - The server reads its config once at start from the start folder. A client that attaches later
