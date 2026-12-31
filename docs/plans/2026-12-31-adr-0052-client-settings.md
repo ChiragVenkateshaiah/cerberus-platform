@@ -1,7 +1,7 @@
 # Plan: ADR 0052, Cerberus client settings (the settings panel and the cli.json write path)
 
 Date: 2026-12-31. Design stage. Written from the Opus plan of 2026-12-31 (its recommendation is in section 5) and the owner's words and answers (sections 1 and 8).
-Status of the record this plan leads to: Proposed (2026-12-31). The owner has not said "I accept ADR 0052".
+Status of the record this plan leads to: Accepted (2026-12-31). The owner said "I accept ADR 0052".
 Marks: (V) verified from a file on 2026-12-31; (U) unverified.
 
 ## 1. Question
@@ -70,7 +70,7 @@ The Opus plan recommended A, with D as a later option. The owner chose D now (ow
 
 ## 6. ADR outline
 
-- Title: "52. Cerberus client settings: the settings panel and the cli.json write path". Status: Proposed.
+- Title: "52. Cerberus client settings: the settings panel and the cli.json write path". Status: Accepted (2026-12-31).
 - D1 Catalogue. D2 The panel. D3 Run first, then Save. D4 The write path. D4a The comment-preserving edit.
   D5 Reload. D6 Server settings. D7 Owner choices of ADR 0050. D8 Other clients. D9 Version and migration.
   D10 Milestone 1 and hours.

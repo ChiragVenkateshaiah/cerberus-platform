@@ -4,7 +4,7 @@ Date: 2026-12-31
 
 ## Status
 
-Proposed (2026-12-31), design stage. The owner has not said "I accept ADR 0052". Nothing is built. Amends ADR 0050
+Accepted (2026-12-31), design stage. The owner answered "I accept ADR 0052" on 2026-12-31, after the Opus plan, one re-check and a Sonnet review of the record (CHANGES; 5 blocking and 7 minor findings, all applied). Owner choice O-hours was not answered separately: the default applies, so the 21 h of settings work are accepted. Nothing is built. Amends ADR 0050
 Amendment 2 D12, D13 rule c and D15, ADR 0050 D8, and ADR 0045 D1 (and through it ADR 0039 D1) by name.
 
 Owner decisions of 2026-12-31 that this record uses:
@@ -17,7 +17,7 @@ Owner decisions of 2026-12-31 that this record uses:
 - Q3: the start values of the sidebar and tool blocks may be saved: yes (amends ADR 0050 D8 for start values only).
 - Q4: no answer on reload. The default is used: a "Reload from file" row and no file watch (owner choice O-reload).
 - Q5: the settings panel is part of Milestone 1 and comes before S4b.
-- O-hours (open at acceptance): accept 21 h for the settings work. Default: accept.
+- O-hours (decided at acceptance, 2026-12-31): the owner accepted the record without a separate answer, so the default applies: accept 21 h for the settings work.
 
 Plan: [the plan](../plans/2026-12-31-adr-0052-client-settings.md). Marks: (V) verified from a file on 2026-12-31; (U)
 unverified.
@@ -234,7 +234,7 @@ None of O12, O13 or O14 is a client setting. O12 stays open for S7. O13 stays wi
   and to this new total."
 - PR #464 (the draft release): its scope becomes "local CLI with client settings, the fake model and Ollama". The notes are
   updated at M1, not now.
-- Owner choice O-hours (open at acceptance): accept 21 h. Default: accept. Alternative: defer ST4.
+- Owner choice O-hours (decided at acceptance, 2026-12-31): accept 21 h (the default). ST4 is not deferred.
 
 ## Amends by name
 
@@ -309,14 +309,14 @@ messages); Cost ($0).
 
 ## Acceptance evidence
 
-Status: **Proposed** (2026-12-31), design stage. Nothing is built.
+Status: **Accepted** (2026-12-31), design stage. Nothing is built.
 
 | Claim | Evidence | State on 2026-12-31 |
 |---|---|---|
 | Owner words, verbatim (settings panel as in OpenCode docs) | the plan, section 1; quoted in Status | done 2026-12-31 (quoted) |
 | Owner answers Q1 to Q5 | the plan, section 8 | done 2026-12-31 |
-| Owner answers O-hours and O-reload | the plan, section 8 | pending (O-hours open; O-reload default used) |
-| Owner says "I accept ADR 0052" | owner word | pending |
+| Owner answers O-hours and O-reload | the plan, section 8 | done 2026-12-31 (O-hours: the default applies; O-reload: default used) |
+| Owner says "I accept ADR 0052" | owner word | done 2026-12-31 ("merge #556 and I accept ADR 0052") |
 | ST0 merged (acceptance and record edits) | the ST0 PR | pending |
 | ST1 merged (typed catalogue, layout keys) | the ST1 PR | pending |
 | ST2 merged (panel for Look and Layout, run-only) | the ST2 PR | pending |
@@ -324,7 +324,7 @@ Status: **Proposed** (2026-12-31), design stage. Nothing is built.
 | ST3b merged (writer, Save, carry-over, Reload) | the ST3b PR | pending |
 | ST4 merged (key rows, F15 fix) | the ST4 PR | pending |
 | ST5 merged (docs, capture, owner look) | the ST5 PR | pending |
-| Sonnet record review | review record | pending |
+| Sonnet record review | review record | done 2026-12-31 (CHANGES, all findings applied) |
 | Sonnet security review of ST3a | review record | pending |
 | Sonnet security review of ST3b | review record | pending |
 | Owner's look (open, change, save, restart) | the ST5 PR and the owner's word | pending |
@@ -332,4 +332,4 @@ Status: **Proposed** (2026-12-31), design stage. Nothing is built.
 ## How to review
 
 1. Read D1 to D10 and D4a in this record.
-2. Answer "I accept ADR 0052", with the answer to O-hours, or send a numbered change list.
+2. The owner accepted this record on 2026-12-31. A later change is a numbered change list or an amendment.

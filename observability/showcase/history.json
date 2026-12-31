@@ -4474,8 +4474,8 @@
       "number": "0052",
       "file": "0052-cerberus-client-settings.md",
       "title": "Cerberus client settings: the settings panel and the cli.json write path",
-      "status": "Proposed",
-      "accepted": null,
+      "status": "Accepted",
+      "accepted": "2026-12-31",
       "plan": "docs/plans/2026-12-31-adr-0052-client-settings.md",
       "legacy": false
     }
