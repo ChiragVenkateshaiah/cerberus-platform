@@ -93,6 +93,16 @@ const HOSTILE_BASES = [
   "http://[::1%25lo]:1",
   "http://[::ffff:127.0.0.1]:1",
   "http://[0:0:0:0:0:0:0:1]:1",
+  "HTTP://127.0.0.1:1",
+  "http://127.0.0.1:1//",
+  "http://127.0.0.1:80\\@evil",
+  "http:/127.0.0.1:1",
+  "http://127.0.0.1:\uFF11\uFF12",
+  "http://127.0.0.1:1e3",
+  "http://127.0.0.1:08080",
+  "http://127.0.0.1:123456",
+  "http://\uFF3B::1\uFF3D:1",
+  "http://127.0.0.1:1\r\n",
 ];
 
 test("hostile base URLs are refused with the fixed text, and the text never echoes them", () => {

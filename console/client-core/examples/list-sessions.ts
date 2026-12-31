@@ -9,7 +9,7 @@
 // the same as the headless run client (21.20q).
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { type Api, createApi, MAX_PAGE } from "../src/api";
+import { type Api, checkBaseUrl, createApi, MAX_PAGE } from "../src/api";
 import { clean } from "../src/sanitize";
 import { sessionLine } from "../src/sessions";
 import { readTokenFile } from "../src/token-file";
@@ -31,6 +31,8 @@ export async function summarise(api: Api, limit = MAX_PAGE): Promise<string[]> {
 
 async function main(): Promise<void> {
   const baseUrl = process.env.CERBERUS_INV_URL ?? DEFAULT_URL;
+  // The URL is checked before the token file is read, so a bad URL never reads the token (ADR 0050 Amendment 2 D13 e).
+  checkBaseUrl(baseUrl);
   const tokenPath = process.env.CERBERUS_INV_TOKEN_FILE ?? join(homedir(), ".cerberus", "console.token");
   const api = createApi({ baseUrl, token: readTokenFile(tokenPath) });
   console.log((await summarise(api)).join("\n"));

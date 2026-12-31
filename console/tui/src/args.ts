@@ -47,17 +47,23 @@ export function parseTuiArgs(argv: readonly string[], options: ArgsOptions = {})
   }
   let values: { server?: string; last?: boolean; help?: boolean };
   let positionals: string[];
+  let serverCount = 0;
   try {
-    ({ values, positionals } = parseArgs({
+    const parsed = parseArgs({
       args: [...argv],
       options: { server: { type: "string" }, last: { type: "boolean" }, help: { type: "boolean", short: "h" } },
       allowPositionals: true,
       strict: true,
-    }));
+      tokens: true,
+    });
+    ({ values, positionals } = parsed);
+    // Both --server and --server=URL count. parseArgs would keep the last one without a word.
+    serverCount = parsed.tokens.filter((token) => token.kind === "option" && token.name === "server").length;
   } catch {
     return { kind: "refused", text: USAGE_LINE };
   }
   if (values.help === true) return { kind: "help" };
+  if (serverCount > 1) return { kind: "refused", text: USAGE_LINE };
   if (positionals.length > 1) return { kind: "refused", text: USAGE_LINE };
   let server: string | undefined;
   if (values.server !== undefined) {
@@ -70,7 +76,8 @@ export function parseTuiArgs(argv: readonly string[], options: ArgsOptions = {})
   }
   let directory: string | undefined;
   if (positionals.length === 1) {
-    directory = (options.resolveFolder ?? resolveFolderOnDisk)(positionals[0]);
+    // An empty path is refused here: realpathSync("") gives the working folder in Node.
+    directory = positionals[0] === "" ? undefined : (options.resolveFolder ?? resolveFolderOnDisk)(positionals[0]);
     if (directory === undefined) return { kind: "refused", text: FOLDER_TEXT };
   }
   return { kind: "run", directory, server, last: values.last === true };

@@ -1,7 +1,7 @@
 # S4 PR B capture: two terminal clients on one fake-model server (fixture data only).
 # Both clients attach with --server http://127.0.0.1:<port> and a folder argument.
 # Each client sends one question, and each gets one scripted reply (no model call).
-# The start screen shows the notice: the folder argument is not sent.
+# The notice (the folder argument is not sent) is proved by args.test.ts; it is not captured here.
 # Taken with tmux capture-pane -p at 100x30. The token and the paths are not in the capture.
 # Busy on the same session is not captured here; the Python stress test proves it.
 === client 1

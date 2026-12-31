@@ -81,6 +81,7 @@ exits with status 1. `-h` or `--help` prints the same line and exits 0.
   reads the token only after the URL passes the check.
 - `<directory>` must be an existing folder. With `--server`, the start screen says the folder is not sent.
   The folder is not used for anything else in this slice.
+  With both a settings notice and the folder notice, the start screen shows one line and cuts it at the screen width; the settings notice comes first.
 
 ## Live status (owner only)
 

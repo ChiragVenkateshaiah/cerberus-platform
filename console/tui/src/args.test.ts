@@ -95,6 +95,29 @@ test("a folder that is missing gives the folder text, and a real folder is accep
   expect(parsed.kind).toBe("run");
 });
 
+test("an empty folder argument is refused with the folder text, not taken as the working folder", () => {
+  expect(parseTuiArgs([""])).toEqual({ kind: "refused", text: FOLDER_TEXT });
+  expect(parseTuiArgs([""], anyFolder)).toEqual({ kind: "refused", text: FOLDER_TEXT });
+});
+
+test("a repeated --server is refused, even when both values are valid loopback URLs", () => {
+  expect(parseTuiArgs(["--server", "http://127.0.0.1:1", "--server", "http://127.0.0.1:2"])).toEqual({ kind: "refused", text: USAGE_LINE });
+  expect(parseTuiArgs(["--server=http://127.0.0.1:1", "--server=http://127.0.0.1:2"])).toEqual({ kind: "refused", text: USAGE_LINE });
+  expect(parseTuiArgs(["--server=http://127.0.0.1:1", "--server", "http://127.0.0.1:2"])).toEqual({ kind: "refused", text: USAGE_LINE });
+});
+
+test("the --server=URL form is accepted, because parseArgs reads it as the value (pinned here)", () => {
+  expect(parseTuiArgs(["--server=http://127.0.0.1:8765"])).toEqual({ kind: "run", directory: undefined, server: "http://127.0.0.1:8765", last: false });
+});
+
+test("--server as the last word, with no value, gives the usage line", () => {
+  expect(parseTuiArgs(["--server"])).toEqual({ kind: "refused", text: USAGE_LINE });
+});
+
+test("a repeated --last is accepted, because a repeated boolean changes nothing", () => {
+  expect(parseTuiArgs(["--last", "--last"])).toEqual({ kind: "run", directory: undefined, server: undefined, last: true });
+});
+
 test("unknown options, two folders, and --server without a value give the usage line", () => {
   for (const args of [["--bogus-option-text"], ["a", "b"], ["--server"], ["--server", "--last"], ["-x"]]) {
     expect(parseTuiArgs(args, anyFolder)).toEqual({ kind: "refused", text: USAGE_LINE });
