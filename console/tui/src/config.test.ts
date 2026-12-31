@@ -1,9 +1,10 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ConfigError, DEFAULT_KEYMAP, DEFAULT_LEADER, FALLBACK_TEXT, MAX_CONFIG_BYTES } from "console-client-core";
-import { DEFAULT_URL, MAX_TOKEN_BYTES, loadApi, readCliSettings, readConsoleConfig, readToken, settingsPath, tokenPath } from "./config";
+import { BASE_URL_TEXT, ConfigError, DEFAULT_KEYMAP, DEFAULT_LEADER, FALLBACK_TEXT, MAX_CONFIG_BYTES } from "console-client-core";
+import { DEFAULT_URL, MAX_TOKEN_BYTES, TOKEN_MISSING_TEXT, loadApi, readCliSettings, readConsoleConfig, readToken, settingsPath, tokenPath } from "./config";
 import { fitRow } from "./ui/list";
 
 // A token of the shape the server writes (64 hex characters, no newline).
@@ -102,9 +103,10 @@ test("a directory at the token path is refused", async () => {
   expect(message).toBe("The token file must be a regular file.");
 });
 
-test("a missing token file is refused with fixed text", async () => {
+test("a missing token file is refused with the distinct start text", async () => {
   const message = await refusal(join(dir, "missing.token"));
-  expect(message).toBe("The token file is missing or cannot be opened.");
+  expect(message).toBe(TOKEN_MISSING_TEXT);
+  expect(message).toBe("The token file is missing. Start the server with: make serve");
 });
 
 test("a token file over the size bound is refused without its content", async () => {
@@ -124,6 +126,45 @@ test("loadApi refuses a token file that is not valid", async () => {
     caught = (error as Error).message;
   }
   expect(caught).toBe("The token is not valid.");
+});
+
+test("a valid URL with no token file gives the distinct start text", () => {
+  expect(() => loadApi({ CERBERUS_INV_TOKEN_FILE: join(dir, "absent.token") }, undefined, "http://127.0.0.1:8765")).toThrow(TOKEN_MISSING_TEXT);
+});
+
+test("an invalid URL is refused before the token file is read, even when the file has mode 0644", () => {
+  // The mode check would fail with another text if the file were read first. The URL text proves the order.
+  const path = tokenFile("open-url.token", TOKEN, 0o644);
+  for (const url of ["http://localhost:8765", "https://127.0.0.1:8765", "http://[::1]", "http://127.0.0.1:0"]) {
+    expect(() => loadApi({ CERBERUS_INV_TOKEN_FILE: path }, undefined, url)).toThrow(BASE_URL_TEXT);
+  }
+});
+
+test("the token file is never opened for an invalid URL (spy on openSync)", () => {
+  const path = tokenFile("spy-url.token", TOKEN, 0o600);
+  const opened = spyOn(fs, "openSync");
+  try {
+    expect(() => loadApi({ CERBERUS_INV_TOKEN_FILE: path }, undefined, "http://localhost:8765")).toThrow(BASE_URL_TEXT);
+    expect(opened.mock.calls.some((call) => call[0] === path)).toBe(false);
+  } finally {
+    opened.mockRestore();
+  }
+});
+
+test("the URL override wins over CERBERUS_INV_URL, and every fetched URL starts with it, for [::1]", async () => {
+  const path = tokenFile("override.token", TOKEN, 0o600);
+  const seen: string[] = [];
+  const api = loadApi(
+    { CERBERUS_INV_URL: "http://127.0.0.1:1", CERBERUS_INV_TOKEN_FILE: path },
+    async (input) => {
+      seen.push(input);
+      return new Response(JSON.stringify({ ok: true, models: [] }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+    "http://[::1]:8765",
+  );
+  await api.listModels();
+  expect(seen).toHaveLength(1);
+  expect(seen[0].startsWith("http://[::1]:8765/")).toBe(true);
 });
 
 // The settings file (card 21.20e). Every hostile or bad case gives the defaults, with no throw.

@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MAX_MESSAGE_BYTES } from "../api";
+import { BASE_URL_TEXT, MAX_MESSAGE_BYTES } from "../api";
 import {
   ANSWER_CAP_BYTES,
   CANCELLED_TEXT,
@@ -268,6 +268,15 @@ test("a missing token file exits 3 with the start line, and no request is sent",
   rmSync(tokenFile, { force: true });
   const result = await run(["--", "q"], fake.url);
   expect(result).toEqual({ code: 3, out: "", err: `${NO_SERVER_TEXT}\n` });
+  expect(fake.hits).toHaveLength(0);
+});
+
+test("a bad server URL exits 2 before the token file is read, and no request is sent", async () => {
+  const fake = startFake({ events: [started(), done("x")] });
+  rmSync(tokenFile, { force: true });
+  // The token file is missing here. A URL check after the token read would exit 3 instead of 2.
+  const result = await run(["--", "q"], "http://localhost:9");
+  expect(result).toEqual({ code: 2, out: "", err: `${BASE_URL_TEXT}\n` });
   expect(fake.hits).toHaveLength(0);
 });
 

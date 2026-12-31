@@ -106,9 +106,9 @@ Source of the list: the OpenCode CLI page, page 1 (ideas only). Every row is on 
 | Command | What it does | Status | Source |
 |---|---|---|---|
 | TUI (no argument) | Opens the terminal client | Built (`make tui`) | OpenCode page 1 |
-| `<directory>` | Opens the terminal client on a project folder | Planned; S4 adds it | OpenCode page 1 |
+| `<directory>` | Sets the folder for `serve`. An attaching client checks that the folder exists and sends nothing; its notice says the folder is not sent | Built (S4 PR B) | OpenCode page 1 |
 | `serve` | Starts the server in the foreground | Built (S4 PR A) | Ours (not on the OpenCode page; the page has `--server` for the same job) |
-| `--server <URL>` (attach) | Connects a client to a running server; loopback only | Planned, slice S4 | OpenCode page 1 |
+| `--server <URL>` (attach) | Connects a client to a running server; loopback only | Built (S4 PR B) | OpenCode page 1 |
 | `run` | Runs one request on the fake model and on Ollama | Built on the fake model (21.20q); Ollama support planned, slice S6 | OpenCode page 1 |
 | `service start` | Starts the shared service | Planned, slice S4b | OpenCode page 1 |
 | `service set disabled true` | Stops the shared service and makes private servers the default | Planned, slice S4b | OpenCode page 1 |

@@ -889,7 +889,7 @@ hours._
       - 21.23b S1 CLI intro page `docs/guides/cli.md` (1.5 h): done (this PR)
       - 21.23c S2 `cli.json(c)` loader in client-core (2.5 h): not started
       - 21.23d S3 `cerberus.json(c)` loader in the server (4 h): not started
-      - 21.23e S4 `serve` and `--server` (attach), two clients on one server (3 h): not started
+      - 21.23e S4 `serve` and `--server` (attach), two clients on one server (3 h): PR A done (#554, `serve [directory]`, the busy rule proven by a 20-round stress test); PR B in review (the strict `--server` URL rule with `[::1]`, URL checked before the token is read, `parseTuiArgs`, the `<directory>` notice, a capture of two TUIs)
         S4 also adds the `<directory>` argument. It sets the start folder for the project-file search (D11.2). The default is the current folder. The path is resolved with realpath and must exist. It only sets where the search starts, and the search still stops at the git root. Open for the S4 card: with one shared service and many clients, which start folder applies per session (the client sends its own start folder; the card decides).
       - 21.23f S4b shared service: `service start`, `service set disabled`, lock file, loopback `--server` (3 h): not started
       - 21.23g S4c `--standalone` private server (1 h): not started

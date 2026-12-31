@@ -71,8 +71,16 @@ chord, for example `{ "keys": { "leader": "Alt+G" } }`. A chord that an action u
 a bad value gives Ctrl+L. The second letters are fixed in code. The web console has the same leader key, from the same tables (see `console/web/README.md`).
 
 `make tui ARGS=--last` opens the newest stored session at start. With no session, the client
-shows "No session to resume." The only option is `--last`; any other argument prints one line and
-exits with status 1.
+shows "No session to resume."
+
+Usage: `cerberus-tui [directory] [--server <URL>] [--last]`. A bad argument prints one usage line and
+exits with status 1. `-h` or `--help` prints the same line and exits 0.
+
+- `--server <URL>` attaches to a running server. Only `http://127.0.0.1:<port>` and `http://[::1]:<port>`
+  are accepted, with a port from 1 to 65535. `localhost` is refused. The client follows no redirect and
+  reads the token only after the URL passes the check.
+- `<directory>` must be an existing folder. With `--server`, the start screen says the folder is not sent.
+  The folder is not used for anything else in this slice.
 
 ## Live status (owner only)
 

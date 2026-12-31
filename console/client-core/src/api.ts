@@ -40,9 +40,14 @@ const SESSION_ID = /^[0-9a-f]{32}$/;
 /** ADR 0041 D3: the AWS views. `status` is live (one read, with confirm); `runs` and `cost` are recorded. */
 export const AWS_COMMANDS = ["status", "runs", "cost"] as const;
 const SEQ = /^[0-9]{1,9}$/;
-// The server binds 127.0.0.1 only. "localhost" may resolve to ::1, where another process can
-// listen, so only the literal 127.0.0.1 is accepted.
-const LOOPBACK_HOST = "127.0.0.1";
+// The server binds 127.0.0.1 only (ADR 0050 Amendment 2 D13 e). Only the two literal loopback forms
+// are accepted, and "localhost" is refused: it may resolve to ::1, where another process can listen.
+// The raw text must match this pattern before the URL parser runs, so a form the parser would
+// rewrite (127.1, 2130706433, 0x7f.1, 0127.0.0.1) is refused. A trailing slash is allowed.
+const LOOPBACK_BASE = /^http:\/\/(127\.0\.0\.1|\[::1\]):([1-9][0-9]{0,4})\/?$/;
+const MAX_PORT = 65535;
+/** The fixed refusal of a base URL. It never echoes the input. */
+export const BASE_URL_TEXT = "The base URL must be http://127.0.0.1:<port> or http://[::1]:<port>.";
 /** A JSON reply is small. A longer body is dropped, not held in memory. */
 export const MAX_REPLY_BYTES = 1024 * 1024;
 /** ADR 0046 D7: the house rules text of a reply holds at most 4096 bytes before it is cleaned. */
@@ -111,16 +116,19 @@ function checkToken(token: unknown): string {
   return token;
 }
 
-function checkBase(baseUrl: unknown): string {
+/**
+ * The origin of a loopback base URL (ADR 0050 Amendment 2 D13 e). The raw text is matched first, then the
+ * port is checked, then the URL parser builds the origin. Any other text is refused with BASE_URL_TEXT.
+ */
+export function checkBaseUrl(baseUrl: unknown): string {
+  if (typeof baseUrl !== "string") throw new ConfigError(BASE_URL_TEXT);
+  const match = LOOPBACK_BASE.exec(baseUrl);
+  if (match === null || Number(match[2]) > MAX_PORT) throw new ConfigError(BASE_URL_TEXT);
   let url: URL;
   try {
-    url = new URL(String(baseUrl));
+    url = new URL(baseUrl);
   } catch {
-    throw new ConfigError("The base URL is not valid.");
-  }
-  const plainPath = url.pathname === "/" || url.pathname === "";
-  if (url.protocol !== "http:" || url.hostname !== LOOPBACK_HOST || !plainPath || url.search || url.hash || url.username || url.password) {
-    throw new ConfigError("The base URL must be http on 127.0.0.1.");
+    throw new ConfigError(BASE_URL_TEXT);
   }
   return url.origin;
 }
@@ -190,7 +198,7 @@ async function readJson(res: Response, signal?: AbortSignal): Promise<unknown> {
 }
 
 export function createApi(options: ClientOptions): Api {
-  const origin = checkBase(options.baseUrl);
+  const origin = checkBaseUrl(options.baseUrl);
   const token = checkToken(options.token);
   // Bun sends even a loopback request through HTTP_PROXY, with the token header, and NO_PROXY
   // does not stop it. `proxy: false` does. A browser ignores the key.

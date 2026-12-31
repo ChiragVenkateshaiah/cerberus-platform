@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { ApiError, ConfigError, InputError, NetworkError, ProtocolError } from "./errors";
-import { createApi, type FetchLike } from "./api";
+import { BASE_URL_TEXT, createApi, type FetchLike } from "./api";
 import type { AwsView, FindingsList, RunView, StreamEvent } from "./api-schema.gen";
 
 const TOKEN = "0123456789abcdef".repeat(4); // 64 hex characters, as the server writes it
@@ -65,6 +65,84 @@ test("the base URL must be http on a loopback host with no path", () => {
 test("localhost is refused, because it may resolve to ::1", () => {
   for (const baseUrl of ["http://localhost:9", "http://LOCALHOST:9/", "http://localhost"]) {
     expect(() => createApi({ baseUrl, token: TOKEN })).toThrow(ConfigError);
+  }
+});
+
+// ADR 0050 Amendment 2 D13 e: only the two literal loopback forms, with a port from 1 to 65535.
+const HOSTILE_BASES = [
+  "http://localhost:1",
+  "http://127.0.0.2:1",
+  "http://0127.0.0.1:1",
+  "http://127.1:1",
+  "http://2130706433:1",
+  "http://0x7f.1:1",
+  "https://127.0.0.1:1",
+  "http://canary-user@127.0.0.1:1",
+  "http://127.0.0.1:80/path",
+  "http://127.0.0.1:1?q",
+  "http://127.0.0.1:1#f",
+  "http://127.0.0.1.:1",
+  "http://127.0.0.1:\t1",
+  "http://127.0.0.1:1\n",
+  "http://127.0.0.1: 1",
+  "http://127.0.0.1:1\u001b",
+  "http://127.0.0.1:1\u0000",
+  "http://127.0.0.1:1" + "a".repeat(100 * 1024),
+  "http://127.0.0.1:1\uD800",
+  "http://[::1]",
+  "http://[::1%25lo]:1",
+  "http://[::ffff:127.0.0.1]:1",
+  "http://[0:0:0:0:0:0:0:1]:1",
+];
+
+test("hostile base URLs are refused with the fixed text, and the text never echoes them", () => {
+  for (const baseUrl of HOSTILE_BASES) {
+    expect(() => createApi({ baseUrl, token: TOKEN })).toThrow(ConfigError);
+    expect(() => createApi({ baseUrl, token: TOKEN })).toThrow(BASE_URL_TEXT);
+  }
+});
+
+test("the two loopback forms are accepted; port 1 and 65535 are accepted, port 0 and 65536 are refused", () => {
+  for (const baseUrl of [BASE, "http://127.0.0.1:8765/", "http://[::1]:8765", "http://[::1]:8765/", "http://127.0.0.1:1", "http://127.0.0.1:65535", "http://[::1]:65535"]) {
+    expect(() => createApi({ baseUrl, token: TOKEN })).not.toThrow();
+  }
+  for (const baseUrl of ["http://127.0.0.1:0", "http://127.0.0.1:65536", "http://[::1]:0", "http://[::1]:65536", "http://127.0.0.1:099999"]) {
+    expect(() => createApi({ baseUrl, token: TOKEN })).toThrow(BASE_URL_TEXT);
+  }
+});
+
+test("a server that is down gives the fixed network text", async () => {
+  const fetch: FetchLike = async () => {
+    throw new TypeError("connect refused");
+  };
+  const api = createApi({ baseUrl: BASE, token: TOKEN, fetch });
+  let caught: unknown;
+  try {
+    await api.listModels();
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(NetworkError);
+  expect((caught as Error).message).toBe("The request did not complete.");
+});
+
+test("a 3xx reply is not followed: one fetch, and the request asks for redirect error", async () => {
+  const { fetch, calls } = fake(() => new Response(null, { status: 302, headers: { Location: "http://127.0.0.1:9/elsewhere" } }));
+  const api = createApi({ baseUrl: BASE, token: TOKEN, fetch });
+  await expect(api.listModels()).rejects.toBeInstanceOf(ApiError);
+  expect(calls).toHaveLength(1);
+  expect(calls[0].init.redirect).toBe("error");
+});
+
+test("every fetched URL starts with the given origin, for 127.0.0.1 and for [::1]", async () => {
+  for (const baseUrl of [BASE, "http://[::1]:8765/"]) {
+    const origin = new URL(baseUrl).origin;
+    const { fetch, calls } = fake(() => json(200, { ok: true, models: [] }));
+    const api = createApi({ baseUrl, token: TOKEN, fetch });
+    await api.listModels();
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url.startsWith(`${origin}/`)).toBe(true);
+    expect(calls[0].url).toBe(`${origin}/api/inv/models`);
   }
 });
 

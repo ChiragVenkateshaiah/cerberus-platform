@@ -2,41 +2,51 @@
 // line to stderr and exits 1: the text never names a path, a token or a server reply.
 import { createCliRenderer, type CliRenderer } from "@opentui/core";
 import { render } from "@opentui/solid";
-import { createConsoleStore, createTabSet, VERSION_LINE, type Api } from "console-client-core";
+import { ConfigError, createConsoleStore, createTabSet, VERSION_LINE, type Api } from "console-client-core";
 import { App } from "./app";
 import { writeExport } from "./export-file";
-import { loadApi, readCliSettings } from "./config";
+import { loadApi, readCliSettings, TOKEN_MISSING_TEXT } from "./config";
 import { applyTheme } from "./colors";
 import { crashListenerSnapshot, installCrashHandlers, installSignalHandlers, makeCrashHandler, removeListenersSince } from "./crash";
 import { createConsoleSession, REQUEST_FAILED } from "./session";
+import { folderNotice, parseTuiArgs, USAGE_LINE } from "./args";
 
 const CONFIG_LINE = "The terminal client cannot start. Check the server address and the token file.\n";
-const ARGS_LINE = "The only option is --last.\n";
 
 async function main(): Promise<void> {
-  // The only option is --last. Any other argument prints one fixed line; the argument is not echoed.
+  // The options are --last, [directory] and --server <URL> (ADR 0050 Amendment 2 D13). A bad argument prints one fixed line.
   const args = process.argv.slice(2);
   // --version and -V print one line and exit 0. This runs before the settings, the token and the raw mode (21.21 S2).
   if (args.length === 1 && (args[0] === "--version" || args[0] === "-V")) {
     process.stdout.write(`${VERSION_LINE}\n`);
     process.exit(0);
   }
-  if (args.length > 1 || (args.length === 1 && args[0] !== "--last")) {
-    process.stderr.write(ARGS_LINE);
+  // The arguments and the server URL are checked before the token is read. A bad one stops here.
+  const parsed = parseTuiArgs(args);
+  if (parsed.kind === "refused") {
+    process.stderr.write(`${parsed.text}\n`);
     process.exit(1);
   }
-  const resumeLast = args[0] === "--last";
+  // Help goes to stderr: main.tsx may write to stdout only for --version (source-scan, card 21.21 S2).
+  if (parsed.kind === "help") {
+    process.stderr.write(`${USAGE_LINE}\n`);
+    process.exit(0);
+  }
+  const resumeLast = parsed.last;
   // The theme comes from the settings file before the first render. A bad file gives the dark default.
   // The keys come from the same file (card 21.20i). A bad key gives its default, so the screen always has a keymap.
   // The client settings come from cli.json or cli.jsonc (card 21.23c). A notice, if any, shows on the start screen.
   const loaded = readCliSettings();
   const settings = loaded.config;
   applyTheme(settings.theme);
+  // The folder argument is checked but not sent: with --server, one notice says so (ADR 0050 Amendment 2 D13).
+  const notices = [loaded.notice, folderNotice(parsed)].filter((text): text is string => text !== undefined);
   let api: Api;
   try {
-    api = loadApi();
-  } catch {
-    process.stderr.write(CONFIG_LINE);
+    api = loadApi(process.env, undefined, parsed.server);
+  } catch (error) {
+    const missing = error instanceof ConfigError && error.message === TOKEN_MISSING_TEXT;
+    process.stderr.write(missing ? `${TOKEN_MISSING_TEXT}\n` : CONFIG_LINE);
     process.exit(1);
   }
   // Each tab has its own store and session (card 21.20k). The first tab is shown at start.
@@ -90,7 +100,7 @@ async function main(): Promise<void> {
           writeExport={writeExport}
           keys={settings.keys}
           leader={settings.leader}
-          settingsNotice={loaded.notice}
+          settingsNotice={notices.length > 0 ? notices.join(" | ") : undefined}
         />
       ),
       renderer,

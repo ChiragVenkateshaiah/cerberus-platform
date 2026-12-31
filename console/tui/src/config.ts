@@ -13,6 +13,7 @@ import {
   type CliConfigLoad,
   type ConsoleConfig,
   type FetchLike,
+  checkBaseUrl,
   createApi,
 } from "console-client-core";
 
@@ -24,6 +25,8 @@ export const DEFAULT_URL = "http://127.0.0.1:8765";
 export const MAX_TOKEN_BYTES = 256;
 // The default file name the server writes (ADR 0039 D3).
 const TOKEN_NAME = "console.token";
+/** The token file is not there: the server has not started, or it wrote another folder. Fixed text. */
+export const TOKEN_MISSING_TEXT = "The token file is missing. Start the server with: make serve";
 
 /** The token file: CERBERUS_INV_TOKEN_FILE, or the default under the home folder. */
 export function tokenPath(env: Env = process.env): string {
@@ -43,6 +46,7 @@ export function readToken(path: string): string {
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code === "ELOOP") throw new ConfigError("The token file must not be a link.");
+    if (code === "ENOENT") throw new ConfigError(TOKEN_MISSING_TEXT);
     throw new ConfigError("The token file is missing or cannot be opened.");
   }
   try {
@@ -73,10 +77,14 @@ export function readToken(path: string): string {
   }
 }
 
-/** The API client for the environment. createApi refuses a bad URL or a bad token. */
-export function loadApi(env: Env = process.env, fetchFn?: FetchLike): Api {
+/**
+ * The API client for the environment. The URL is the override (--server), else CERBERUS_INV_URL, else the default.
+ * The URL is checked before the token file is opened, so a bad URL never reads the token (ADR 0050 Amendment 2 D13 e).
+ */
+export function loadApi(env: Env = process.env, fetchFn?: FetchLike, urlOverride?: string): Api {
   const given = env.CERBERUS_INV_URL;
-  const baseUrl = given !== undefined && given !== "" ? given : DEFAULT_URL;
+  const baseUrl = urlOverride ?? (given !== undefined && given !== "" ? given : DEFAULT_URL);
+  checkBaseUrl(baseUrl);
   const token = readToken(tokenPath(env));
   return createApi({ baseUrl, token, fetch: fetchFn });
 }
