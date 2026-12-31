@@ -29,8 +29,8 @@ Owner words (2026-12-31, verbatim): "accept Review 1. But I am going to feed the
 - F11. `console/client-core` has a CLI entry at `src/cli/run-cli.ts`. What it does is (U).
 - F12. `Phases.md` step 21.22: sub-step A is done. Sub-steps 21.22h to 21.22n are open. Release PR #464 is a draft.
 - F13. The next free ADR number is 0051.
-- F14. The OpenCode CLI command list in D14 comes from memory (U). The owner confirms it from the page https://opencode.ai/docs/cli/.
-- N1. ADR 0051 decides whether the real-model gate (ADR 0039 D8, ADR 0041 D6) applies to a local model. Step 20.2 is ticked (`Phases.md:682`). Step 21.11b is merged as #331 (`Phases.md:780`). The owner proposed O9 (to confirm). The Bedrock-only conditions (the role PR applied, and dated money OK in `docs/adr-status.md`) stay Bedrock-only.
+- F14. The OpenCode CLI command list in D14 is page 1 of https://opencode.ai/docs/cli/, read by the owner on 2026-12-31. Other pages are not read yet.
+- N1. ADR 0051 decides whether the real-model gate (ADR 0039 D8, ADR 0041 D6) applies to a local model. Step 20.2 is ticked (`Phases.md:682`). Step 21.11b is merged as #331 (`Phases.md:780`). The owner agreed O9 on 2026-12-31; ADR 0051 records it. The Bedrock-only conditions (the role PR applied, and dated money OK in `docs/adr-status.md`) stay Bedrock-only.
 - N2. A gated-function record may open now. ADR 0043 D3 waited for steps 21.20a to 21.20k. Step 21.20g merged on 2026-12-22 (#444, #445). The scope switch is built with the first gated function (ADR 0043 D3).
 - N3. `ModelAdapter` exists at `console/cerberus_investigator/adapter.py:29`. `bedrock_adapter.py` implements it. An Ollama adapter fits this interface (U).
 - N4. Ollama is in no ADR.
@@ -67,8 +67,8 @@ Amendment 2 to ADR 0050. Status: Proposed, 2026-12-31. The record itself stays A
 - D10. Three layers: terminal client, background server, extension points. Config owners for each layer.
 - D11. Config split: file names, location, precedence, JSONC, project trust, bad-file rules, reserved keys, size limits.
 - D12. Migration and state: the old file fallback, and the state that stays in `~/.cerberus/`.
-- D13. One server, many clients: the HTTP API is the only contract. Loopback bind. Busy rule for a second run.
-- D14. CLI slices, one feature at a time: the loop, and the classes (open, needs a card check or a record, gated by ADR 0039 D8 or 0041 D6, gated by ADR 0043 D3, and out of scope).
+- D13. One server, many clients: the HTTP API is the only contract. Loopback bind. Busy rule for a second run. The shared service and the loopback rule for `--server`. Shared service rules a to f (ADR D13).
+- D14. CLI slices, one feature at a time: the loop, the classes from page 1 (open now, out of scope), and the reserved commands with their gates.
 - D15. Milestone 1 and the web: Milestone 1 becomes "local CLI". The web moves to a later milestone.
 - D16. Ollama pointer: ADR 0051 (not written here) and the rules it must meet.
 - Consequences, and the "How to review" block.
@@ -83,15 +83,18 @@ After the owner accepts the amendment. One small PR per step. Hours are (U).
 | S1 | CLI intro page `docs/guides/cli.md`: three layers; the `cli.json` and `cerberus.json` split; why (two clients on one server); precedence; project trust; migration copy command | 1.5 | Sonnet review; links exist |
 | S2 | `cli.json(c)` loader in client-core: XDG path, JSONC, old-file fallback and notice | 2.5 | Unit tests, including hostile JSONC; `make tui` runs with no file |
 | S3 | `cerberus.json(c)` loader in the server: global plus project, deep merge, strict-only project rule, reserved-key rejection, file-mode check | 4 | pytest with hostile project files; Sonnet security review |
-| S4 | `serve` and `attach`: two TUIs on one server; a second run gets "busy". S4 keeps or changes the ADR 0050 D13 rule, and the card says which | 3 | tmux capture; busy test |
-| S5a | ADR 0051 Ollama: Opus plan through `/decision` | 2 | May run beside S2 to S4 |
+| S4 | `serve` and `--server` (attach): two clients, one server, the busy rule. S4 keeps or changes the ADR 0050 D13 rule, and the card says which | 3 | tmux capture; busy test |
+| S4b | Shared service: `service start`, `service set disabled true`, `service unset disabled`; lock file; loopback-only `--server` rule. Rules a to f of ADR D13 (port file check; `disabled` state file per O14; per-user modes; literal loopback URLs; idle limit and hard maximum lifetime; shared busy slot) | 3 | Tests: lock file, second start, non-loopback URL refused; card check; Sonnet security review |
+| S4c | `--standalone`: a private background server (after S4 works). Own state folder, lock, token, port; mode 0700; ends with its client; does not wait on O12 | 1 | Tests |
+| S5a | ADR 0051 Ollama: Opus plan through `/decision` | 2 | May run beside S2 to S4c |
 | S5b | Ollama adapter, scope switch, loopback URL check, "local test model" label. Ollama is a generic-scope function (ADR 0043 D3: more than one provider is scope-gated); the generic scope never ships outside the laptop | 4 | Tests: non-loopback URL, redirect, hostile output, masking, cap hit; no network in CI (stub server); one owner run; Sonnet security review; only after ADR 0051 is accepted |
-| S6 | Run on the fake model and on Ollama | 2 | Owner run |
-| S7 | `session list` | 1.5 | Tests |
-| S8+ | Commands the owner picks | 1 to 3 each | Tests; D14 classes are the stop line; `import` and `stats` need the D14 card check first |
+| S6 | `run` on the fake model and on Ollama | 2 | Owner run |
+| S6b | `mini`, a second interface. Uses only the same HTTP API and the same token as the TUI; adds no server power and no new write; same masking and hostile-text rules; same key and command names as the TUI | 3 | Owner review: the owner looks at `mini`, as in Review 1; card check |
+| S7 | `debug paths` (replaces `session list`); prints local paths and starts no server | 1 | Tests |
+| S8+ | Commands from the next docs pages the owner reads | 1 to 3 each | Tests; each command needs its own docs page; D14 classes are the stop line; `import` and `stats` need the D14 card check first |
 | M1 | Milestone 1 review (local CLI), and the F-9 fix | 2 | Owner says accept; PR #464 updated |
 
-Order: S0, then S1. Then S2 and S3 in parallel. Then S4, with S5a beside it. Then S5b. Then S6, S7 and S8+. Then M1.
+Order: S0, then S1. Then S2 and S3 in parallel. Then S4, S4b and S4c, with S5a beside them. Then S5b. Then S6, S6b and S7. Then S8+. Then M1.
 
 ## 8. Owner choices
 
@@ -105,9 +108,12 @@ Defaults are applied. The owner may change them.
 - O6. The old-file fallback is removed one release after 0.1.0.
 - O7. `$XDG_CONFIG_HOME` is honoured: yes.
 - O8. Release #464 keeps the name "Acheron" and version 0.1.0. Its scope becomes "local CLI".
-- O9. (to confirm) The real-model gate counts as met for Ollama. The Bedrock conditions do not apply. The owner confirms this when accepting.
+- O9. The real-model gate counts as met for Ollama. The Bedrock conditions do not apply. Owner agreed 2026-12-31; ADR 0051 records it.
 - O10. Ollama gets synthetic and replay data only. Real incident data needs a yes from the owner for each session.
 - O11. The owner picks the Ollama model and writes it in the global allowlist. The record names no model.
+- O12. Env override of the state folder (like `OPENCODE_DB`). Open. Taken up in S2, where the state folder is first read. It is not a secret and not `{env:}` substitution, so D11.9 is not touched. The server still runs its owner and mode checks (0600, O_NOFOLLOW) on any folder it gets. Tests may set HOME meanwhile.
+- O13. The shared service's lifetime. Default: it ends when stopped; no start at reboot. Revisit later.
+- O14: where the `disabled` flag of the shared service lives. Default: a state file in ~/.cerberus (0600, owner check), written only by `service set disabled true` and `service unset disabled`. Alternative: cli.json.
 
 ## 9. Security note
 
@@ -146,6 +152,8 @@ Risks:
 - Two JSONC parsers that disagree. Shared test fixtures prevent this.
 - Ollama output injection. Masking and no write tool limit it.
 - The busy behaviour is not yet checked. S4 proves it.
+- A shared service that outlives the owner's intent. Idle limit and hard maximum lifetime; S4b security review.
+- Token or port file mix-up between the shared service and a private server. Separate state folders.
 
 Reversal triggers: a project file can loosen a setting; a client reads `cerberus.json`.
 
@@ -159,7 +167,13 @@ Well-Architected:
 
 - Q1. Milestone 1 is "just CLI local". The owner says: "We will add a small local ollama LLM to make the calls and check the functionalities even though the model capabilities are limited". The owner plans to build the web app on AWS Cloud later.
 - Q2. First commands: `serve` and `attach`.
+- Decision 1. Build the shared service (ADR 0050 Amendment 2, D13).
+- Decision 2. `--server <URL>` refuses any URL that is not loopback.
+- Decision 3. `--standalone` comes after serve and attach work.
+- Decision 4. Build `mini`, a second interface, with its own owner review.
+- Decision 5. The state folder override (O12) is open. It is taken up in S2.
+- Decision 6. Go page by page. This CLI page only for now. Other pages come when the owner has read them.
 
-Open questions: none. Q1 and Q2 are answered.
+Open questions: O12 (state folder override, taken up in S2). Q1 and Q2 are answered.
 
 Simply put: the server is a kitchen. The TUI and the desktop are two waiters at the same window (the HTTP API). Each waiter keeps a notebook (`cli.json`). The kitchen keeps one recipe book (`cerberus.json`). A guest note may say "less salt" (a project file). It may never say "use the knives".

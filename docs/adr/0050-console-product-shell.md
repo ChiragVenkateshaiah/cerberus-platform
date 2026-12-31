@@ -432,6 +432,22 @@ The HTTP API (`/api/inv/*` and `openapi.json`) is the only contract. A client im
 - The TUI and the desktop are the two named clients. The web is a later third client.
 - The desktop is NOT built. ADR 0042 D1 and ADR 0050 D8 stand until a new record.
 
+**The shared service (owner decision 1).** One background Cerberus server runs per user. It binds loopback only, and it uses the same token file and checks as `serve`. `service start` starts it. `service set disabled true` stops it and makes private servers the default. `service unset disabled` returns to the automatic use of the shared service. It starts nothing but the Cerberus server. It ends when stopped. There is no systemd unit and no start at reboot in this amendment (owner choice O13, default: none). A second start finds the running server (lock file) and does not start another. `--server` refuses any URL that is not loopback (`http://127.0.0.1:<port>` or `http://[::1]:<port>`). S4b needs the card check and a Sonnet security review.
+
+Shared service rules (a to f):
+
+a. A `--standalone` server uses its own new state folder: its own lock, its own token file, its own port, and mode 0700. It never reads or writes the shared service's token, lock or port record. It ends when its client ends. S4c needs a private folder, so it does not wait on O12. The CLI creates the folder under a per-run temp name.
+
+b. The running server writes its port to a file in the state folder (mode 0600, `O_NOFOLLOW`, owner check, the same as the token). A client trusts that file only if the owner and mode checks pass and the port answers on loopback. A file whose port does not answer is stale. A client ignores it, never deletes it, and the lock decides.
+
+c. `service set disabled true` stops only the shared service. It never stops a `serve` or `--standalone` server. It is the owner's switch; a client never flips it. The flag lives in a small state file in `~/.cerberus` (mode 0600, `O_NOFOLLOW`, owner check). Only `service set disabled true` and `service unset disabled` write that file. It is not in `cli.json` or `cerberus.json`: the owner writes those files by hand, and no command of ours rewrites them. A switch that a command flips is runtime state, so it belongs in the state folder. This is owner choice O14 (default: the state file).
+
+d. The shared service is per user. Its state folder, token and port file are mode 0600 or 0700 and owner-checked. A client refuses a token, lock or port file owned by another user. The service has an idle limit and a hard maximum lifetime (values chosen in the S4b card). `service start` prints that it started and where it listens.
+
+e. `--server` accepts only the literal forms `http://127.0.0.1:<port>` and `http://[::1]:<port>`. A hostname such as `localhost` is refused. The client follows no redirect and sends the token only to the URL given. A response from another host or port is an error. The token is never sent to a URL that fails the loopback check.
+
+f. Clients of the shared service share the one server-wide slot for serial adapters. A second client gets "busy".
+
 ### D14. CLI slices, one feature at a time
 
 The loop for each slice:
@@ -441,17 +457,18 @@ The loop for each slice:
 3. Haiku builds. Sonnet tests. Sonnet reviews. A pull request opens. The owner gives the merge word.
 4. The PR body names OpenCode as the idea source, and says the code is ours (ADR 0043 D2).
 
-The command classes below come from memory (U). The owner confirms them from the page.
+Page 1 of the OpenCode docs: https://opencode.ai/docs/cli/ (read by the owner). Classes:
 
-- **Open now** (the fake model, or Ollama, with no new write): `serve`, `attach`, `run`, `session list`, `models`, `export`, `--version`, `debug config`. `export` writes only a file that the owner asks for.
-- **Needs a card check or a record:** `import` and `stats`. The card for `import` must show that it writes only inside the session store, with the existing caps, and does not widen ADR 0045 D1. Otherwise `import` needs its own record. The card for `stats` must show that it reads only aggregates.
-- **Gated by ADR 0039 D8 and ADR 0041 D6:** `auth`, and any command that picks a live cloud model.
-- **Gated by ADR 0043 D3.** Each needs its own record: `mcp`, `agent create`, `github`, `pr`, `acp`, `share`.
-- **Out of scope:** `upgrade` and `uninstall` (nothing is distributed). The web (paused).
+- **Open now** (fake model, or Ollama once ADR 0051 is accepted; no new write): TUI (exists), `<directory>` (project folder for the project `cerberus.json`), `run`, `--server` (loopback only), the shared service (`service start`, `service set disabled true`, `service unset disabled`), `--standalone`, `mini`, `debug paths`.
+- **Out of scope:** `uninstall` (nothing is distributed). The web (paused).
+
+`mini` uses only the same HTTP API and the same token as the TUI. It adds no server power and no new write. It uses the same masking and hostile-text rules, and the same key names and command names as the TUI.
+
+Reserved, not on this page, no slice planned (they came from memory of an older docs layout): session list, models, stats, export, import, auth, mcp, agent create, github, pr, acp, share, upgrade. Each comes with its own docs page when the owner reads it. Gates stay: import and stats need a card check (import must write only inside the session store, with the existing caps, without widening ADR 0045 D1; stats must read only aggregates). Auth and any live cloud model are gated by ADR 0039 D8 and ADR 0041 D6. Mcp, agent create, github, pr, acp and share are gated by ADR 0043 D3, and each needs its own record.
 
 ### D15. Milestone 1 and the web
 
-Milestone 1 is redefined as "local CLI". It closes when the owner reviews CLI slices S4 to S6, and the other slices the owner picks. Web Review 3 no longer closes it.
+Milestone 1 is redefined as "local CLI". It closes when the owner reviews the CLI slices S4 to S6b and the slices the owner picks. Web Review 3 no longer closes it.
 
 Release 0.1.0 (PR #464) stays a draft. Its scope becomes "local CLI with the fake model and Ollama". Release notes and the tag text are updated after acceptance. The name "Acheron" and version 0.1.0 are kept (owner choice O8).
 
@@ -474,7 +491,7 @@ Rules proposed for ADR 0051 (intent only, not decided here):
 
 Config, server side only: `provider.ollama` with `enabled` (default false), `url` (loopback only), and `model` (a name from an allowlist that the owner writes in the same global file). A project file may pick only a model that the global file allows. `cli.json` never holds a provider setting.
 
-ADR 0051 decides whether the real-model gate (ADR 0039 D8, ADR 0041 D6, which says any real model call) applies to a local model. Fact: 20.2 and 21.11b are merged (Phases.md:682, :780). The owner proposed (O9) that the gate counts as met for Ollama and that the Bedrock-only conditions do not apply. The owner confirms O9 when accepting.
+ADR 0051 decides whether the real-model gate (ADR 0039 D8, ADR 0041 D6, which says any real model call) applies to a local model. Fact: 20.2 and 21.11b are merged (Phases.md:682, :780). The owner agreed (O9, 2026-12-31) that the gate counts as met for Ollama and that the Bedrock-only conditions do not apply. ADR 0051 records this decision.
 
 Ollama is a generic-scope function (ADR 0043 D3: more than one provider is scope-gated); the generic scope never ships outside the laptop. Before the first Ollama call, the masking and hostile-text path must be in place, and the scope switch must be built.
 
@@ -492,7 +509,7 @@ Given up:
 - The web workspace, for now. Review 3, and Milestone 1 as first defined.
 - Automatic migration.
 
-Risks: scope creep through "one more command" (the D14 classes are the stop line); project-file trust bugs (Sonnet security review in S3); two JSONC parsers that disagree (shared fixtures); Ollama output injection (masking, no write tool); the busy behaviour is not yet checked (S4 proves it).
+Risks: scope creep through "one more command" (the D14 classes are the stop line); project-file trust bugs (Sonnet security review in S3); two JSONC parsers that disagree (shared fixtures); Ollama output injection (masking, no write tool); the busy behaviour is not yet checked (S4 proves it); a shared service that outlives the owner's intent (idle limit and hard maximum lifetime; S4b security review); a token or port file mix-up between the shared service and a private server (separate state folders).
 
 Reversal triggers: a project file loosens a setting; a client reads `cerberus.json`.
 
@@ -500,9 +517,9 @@ Well-Architected: Security (project trust, secrets, file modes); Operational Exc
 
 ## Owner choices and build steps
 
-Owner choices O1 to O11: see the plan, section 8.
+Owner choices O1 to O14: see the plan, section 8.
 
-Build steps S0 to S8 and M1: see the plan, section 7.
+Build steps S0 to S8 (with S4b, S4c and S6b) and M1: see the plan, section 7.
 
 ## Acceptance evidence
 
@@ -516,9 +533,14 @@ Build steps S0 to S8 and M1: see the plan, section 7.
 | CLI intro page (S1) | `docs/guides/cli.md` (planned; not yet written) | pending |
 | Config loaders (S2, S3) | client-core tests; server pytest; Sonnet security review | pending |
 | ADR 0051 (S5a) | `docs/adr/0051-*` (not written; the number is reserved here for Ollama only) | pending |
+| OpenCode docs page 1 read by the owner | owner words; D14 page 1 list | done 2026-12-31 |
+| S4b shared service (`service start`, `disabled` flag, loopback `--server`) | tests: lock file, second start, non-loopback URL refused; card check; Sonnet security review | pending |
+| S4c `--standalone` | tests | pending |
+| S6b `mini` | owner review of `mini`; card check | pending |
+| S7 `debug paths` | tests | pending |
 
 ## How to review
 
 1. Read D10 to D16 in this amendment.
-2. Read O1 to O11 in the plan, section 8.
+2. Read O1 to O14 in the plan, section 8.
 3. Answer one of two ways: "accept Amendment 2", or a numbered change list.
