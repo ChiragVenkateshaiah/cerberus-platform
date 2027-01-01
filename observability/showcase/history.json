@@ -4090,6 +4090,10 @@
             "title": "feat(console): shared service, service start and TUI discovery (21.23f)",
             "date": "2027-01-01",
             "merge": "7b63267"
+          },
+          {
+            "number": 575,
+            "pending": true
           }
         ],
         "runs": []
