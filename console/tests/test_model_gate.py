@@ -37,7 +37,7 @@ sys.path.insert(0, str(REPO / "console"))
 
 from cerberus_core.errors import CallRefused, GateRefused
 from cerberus_core.gate import gate, load_allowlist
-from fake_bedrock import StubRegions, StubRuntime, full_gates
+from fake_bedrock import TEST_DAY_EPOCH, StubRegions, StubRuntime, full_gates, pin_spend_clock
 from starlette.testclient import TestClient
 from test_app_closure import INVESTIGATOR, closure
 
@@ -226,6 +226,12 @@ def _dynamic_import_lines(path: Path) -> list[int]:
         elif isinstance(node, ast.Attribute) and node.attr in DYNAMIC_IMPORTS:
             lines.append(node.lineno)
     return lines
+
+
+@pytest.fixture(autouse=True)
+def spend_clock_is_december(monkeypatch):
+    """The ledger month is 2026-12 (the table). See fake_bedrock.pin_spend_clock."""
+    pin_spend_clock(monkeypatch)
 
 
 @pytest.fixture(autouse=True)
@@ -542,7 +548,11 @@ def test_a_kill_file_created_between_two_calls_blocks_the_second(tmp_path, monke
     monkeypatch.delenv("CERBERUS_AI_OFF", raising=False)
     stub = GatedStub()
     adapter = gate(
-        stub, {"stub-model": _entry(_stub_row(tmp_path))}, fake_type=FakeAdapter, ai_home=home
+        stub,
+        {"stub-model": _entry(_stub_row(tmp_path))},
+        fake_type=FakeAdapter,
+        ai_home=home,
+        clock=lambda: TEST_DAY_EPOCH,
     )
     assert adapter.complete("sys", [], [], 1024, session="s", turn=1).text == "stub answer"
     (home / ".ai-off").write_text("")

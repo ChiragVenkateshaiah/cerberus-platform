@@ -13,7 +13,6 @@ import fcntl
 import json
 import os
 import sys
-import time
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -32,6 +31,8 @@ from cerberus_investigator import store as session_files
 from cerberus_investigator.adapter import FakeAdapter, ModelTurn
 
 JAN_2027 = datetime(2027, 1, 15, tzinfo=UTC).timestamp()
+# A fixed day in 2026-12, the month of the table (ledger.MONTH_CAPS). No test reads the real clock.
+DEC_2026 = datetime(2026, 12, 25, 12, tzinfo=UTC).timestamp()
 MODEL = "stub-model"
 # The worst case of one stub call: (12,000 x 1.0 + 1,024 x 5.0) / 1e6 x 1.1, as micro-dollars up.
 WORST_MICRO = ledger.to_micro((12_000 * 1.0 + 1_024 * 5.0) / 1_000_000 * 1.1)
@@ -85,7 +86,7 @@ def _entry(tmp_path) -> dict:
     }
 
 
-def _gated(tmp_path, home, inner, clock=time.time):
+def _gated(tmp_path, home, inner, clock=lambda: DEC_2026):
     return gate(inner, {MODEL: _entry(tmp_path)}, fake_type=FakeAdapter, ai_home=home, clock=clock)
 
 
@@ -114,7 +115,7 @@ def _booked_micro(home) -> int:
     return sum(ledger.to_micro(float(row["cost_usd"])) for row in _rows(home))
 
 
-def _refused(tmp_path, home, reason, inner=None, clock=time.time):
+def _refused(tmp_path, home, reason, inner=None, clock=lambda: DEC_2026):
     """Run one turn through the gate and check the refusal: fixed text, the stub never called."""
     inner = inner or Inner()
     files, sid = _session(tmp_path)
@@ -166,7 +167,7 @@ def test_the_session_cap_refuses_the_turn(tmp_path, home):
     # Two turns of 0.045 fill the session to 0.09; each turn stays under the 0.06 turn cap.
     for turn in (0, 2):
         ledger.reserve(
-            sid, turn, 0.045, time.time(), MODEL, "us-east-1", "canada_not_confirmed", ai_home=home
+            sid, turn, 0.045, DEC_2026, MODEL, "us-east-1", "canada_not_confirmed", ai_home=home
         )
     inner = Inner()
     outcome, _ = _run(files, sid, _gated(tmp_path, home, inner))
@@ -175,9 +176,7 @@ def test_the_session_cap_refuses_the_turn(tmp_path, home):
 
 def test_the_turn_cap_refuses_the_turn(tmp_path, home):
     files, sid = _session(tmp_path)
-    ledger.reserve(
-        sid, 1, 0.05, time.time(), MODEL, "us-east-1", "canada_not_confirmed", ai_home=home
-    )
+    ledger.reserve(sid, 1, 0.05, DEC_2026, MODEL, "us-east-1", "canada_not_confirmed", ai_home=home)
     inner = Inner()
     outcome, _ = _run(files, sid, _gated(tmp_path, home, inner))
     assert outcome["reason"] == "cap_turn" and inner.calls == 0
@@ -188,7 +187,7 @@ def test_the_day_cap_refuses_the_turn(tmp_path, home):
     # Six sessions fill the day to 0.29; each session stays under the 0.10 session cap.
     for n, usd in enumerate([0.05, 0.05, 0.05, 0.05, 0.05, 0.04]):
         ledger.reserve(
-            f"day{n}", 1, usd, time.time(), MODEL, "us-east-1", "canada_not_confirmed", ai_home=home
+            f"day{n}", 1, usd, DEC_2026, MODEL, "us-east-1", "canada_not_confirmed", ai_home=home
         )
     inner = Inner()
     outcome, _ = _run(files, sid, _gated(tmp_path, home, inner))
@@ -211,7 +210,7 @@ def test_a_garbled_ledger_refuses_the_turn(tmp_path, home):
 def test_a_missing_ledger_ends_the_turn_with_the_fixed_text(tmp_path, home):
     """A seal with no ledger (deleted or renamed) ends the turn: the fixed text, no model call."""
     ledger.reserve(
-        "earlier", 1, 0.01, time.time(), MODEL, "us-east-1", "canada_not_confirmed", ai_home=home
+        "earlier", 1, 0.01, DEC_2026, MODEL, "us-east-1", "canada_not_confirmed", ai_home=home
     )
     (home / ledger.LEDGER_NAME).rename(home / "moved.jsonl")
     _refused(tmp_path, home, "ledger_missing")
