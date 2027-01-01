@@ -4102,6 +4102,10 @@
             "title": "feat(console): Ollama scope switch and config keys (21.23i)",
             "date": "2027-01-01",
             "merge": "40cba19"
+          },
+          {
+            "number": 578,
+            "pending": true
           }
         ],
         "runs": []

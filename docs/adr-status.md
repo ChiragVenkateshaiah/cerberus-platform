@@ -655,5 +655,5 @@ Accepted by the owner on 2027-01-01, design stage. The amendment is inside ADR 0
 | The two servers start in the cerberus scope with Ollama enabled | `console/tests/test_service.py`, `console/tests/test_standalone.py`, #577 | done 2027-01-01 |
 | Opus plan | [the plan](plans/2027-01-01-adr-0051-amendment-1.md) | done 2027-01-01 |
 | Review of the amendment text | Opus review, all findings applied; #578 | done 2027-01-01 |
-| Owner says "I accept" for the amendment text | owner word | pending |
+| Owner says "I accept" for the amendment text | owner word | done 2027-01-01 |
 | Rules 4 to 6 in code and tests | the S5b2 PR | pending |
