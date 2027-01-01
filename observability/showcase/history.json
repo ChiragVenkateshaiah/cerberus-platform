@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-31T18:34:04Z",
+  "generated_at": "2027-01-01T05:20:38Z",
   "phases": [
     {
       "number": 0,
@@ -4038,10 +4038,52 @@
             "merge": "28af2a3"
           },
           {
+            "number": 558,
+            "title": "docs: ST0 (21.23p) - ADR 0052 record edits, ci-parity target, standing merge word",
+            "date": "2026-12-31",
+            "merge": "1a637de"
+          },
+          {
             "number": 559,
             "title": "feat(console): ST1 - typed settings catalogue and layout keys (21.23q)",
             "date": "2026-12-31",
             "merge": "0c4c578"
+          },
+          {
+            "number": 560,
+            "title": "feat(console): F9 - mask a bare 12-digit run (21.23j)",
+            "date": "2026-12-31",
+            "merge": "9b323ab"
+          },
+          {
+            "number": 561,
+            "title": "feat(console): ST3a - comment-preserving settings edit (21.23s)",
+            "date": "2026-12-31",
+            "merge": "473696b"
+          },
+          {
+            "number": 562,
+            "title": "feat(console): ST2 - settings panel, run-only (21.23r)",
+            "date": "2026-12-31",
+            "merge": "c685ca9"
+          },
+          {
+            "number": 564,
+            "title": "feat(console): ST3b - settings writer and Save (21.23t)",
+            "date": "2026-12-31",
+            "merge": "d0cf4c2"
+          },
+          {
+            "number": 565,
+            "title": "feat(console): ST4 - key rows with capture (21.23u)",
+            "date": "2026-12-31",
+            "merge": "15e37ba"
+          },
+          {
+            "number": 566,
+            "title": "docs(console): ST5 - settings docs, captures and owner look (21.23v)",
+            "date": "2027-01-01",
+            "merge": "fe741ea"
           }
         ],
         "runs": []
@@ -5703,10 +5745,52 @@
       "merge": "28af2a3"
     },
     {
+      "number": 558,
+      "title": "docs: ST0 (21.23p) - ADR 0052 record edits, ci-parity target, standing merge word",
+      "date": "2026-12-31",
+      "merge": "1a637de"
+    },
+    {
       "number": 559,
       "title": "feat(console): ST1 - typed settings catalogue and layout keys (21.23q)",
       "date": "2026-12-31",
       "merge": "0c4c578"
+    },
+    {
+      "number": 560,
+      "title": "feat(console): F9 - mask a bare 12-digit run (21.23j)",
+      "date": "2026-12-31",
+      "merge": "9b323ab"
+    },
+    {
+      "number": 561,
+      "title": "feat(console): ST3a - comment-preserving settings edit (21.23s)",
+      "date": "2026-12-31",
+      "merge": "473696b"
+    },
+    {
+      "number": 562,
+      "title": "feat(console): ST2 - settings panel, run-only (21.23r)",
+      "date": "2026-12-31",
+      "merge": "c685ca9"
+    },
+    {
+      "number": 564,
+      "title": "feat(console): ST3b - settings writer and Save (21.23t)",
+      "date": "2026-12-31",
+      "merge": "d0cf4c2"
+    },
+    {
+      "number": 565,
+      "title": "feat(console): ST4 - key rows with capture (21.23u)",
+      "date": "2026-12-31",
+      "merge": "15e37ba"
+    },
+    {
+      "number": 566,
+      "title": "docs(console): ST5 - settings docs, captures and owner look (21.23v)",
+      "date": "2027-01-01",
+      "merge": "fe741ea"
     }
   ]
 }
