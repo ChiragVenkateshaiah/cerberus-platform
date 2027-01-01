@@ -25,7 +25,14 @@ sys.path.insert(0, str(REPO / "console"))
 # ruff: noqa: E402  (the imports below need the agents and console paths)
 import ast
 
-from fake_bedrock import StubRegions, StubRuntime, full_gates, text_reply, write_passing_record
+from fake_bedrock import (
+    StubRegions,
+    StubRuntime,
+    full_gates,
+    pin_spend_clock,
+    text_reply,
+    write_passing_record,
+)
 
 from cerberus_investigator import app as inv_app
 from cerberus_investigator import bedrock_adapter as adapter_mod
@@ -41,6 +48,12 @@ ANSWER = "Two runs failed."
 QUESTION = "Which runs failed?"
 TOKEN = "c3" * 32
 ZERO = "sha256:" + "0" * 64
+
+
+@pytest.fixture(autouse=True)
+def spend_clock_is_december(monkeypatch):
+    """The ledger month is 2026-12 (the table). See fake_bedrock.pin_spend_clock."""
+    pin_spend_clock(monkeypatch)
 
 
 @pytest.fixture(autouse=True)

@@ -31,7 +31,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # ruff: noqa: E402
 from cerberus_core import ledger
 from cerberus_core.errors import CallRefused
-from fake_bedrock import StubRegions, StubRuntime, full_gates, text_reply, tool_reply
+from fake_bedrock import (
+    StubRegions,
+    StubRuntime,
+    full_gates,
+    pin_spend_clock,
+    text_reply,
+    tool_reply,
+)
 from hunt_common import no_network  # noqa: F401  (autouse fixture)
 
 from cerberus_investigator import bedrock_adapter as ba
@@ -52,6 +59,12 @@ CANARIES = (
     "HOSTID-CANARY-abc",
 )
 POISON = " | ".join(CANARIES)
+
+
+@pytest.fixture(autouse=True)
+def spend_clock_is_december(monkeypatch):
+    """The ledger month is 2026-12 (the table). See fake_bedrock.pin_spend_clock."""
+    pin_spend_clock(monkeypatch)
 
 
 @pytest.fixture(autouse=True)

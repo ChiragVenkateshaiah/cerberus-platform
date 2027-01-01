@@ -14,7 +14,6 @@ import os
 import shutil
 import stat
 import sys
-import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -35,9 +34,11 @@ from cerberus_core import ledger
 from cerberus_core.errors import CallRefused
 from cerberus_core.gate import GatedAdapter
 from fake_bedrock import (
+    TEST_DAY_EPOCH,
     StubRegions,
     StubRuntime,
     full_gates,
+    pin_spend_clock,
     runtime_config,
     text_reply,
 )
@@ -54,6 +55,12 @@ TODAY = "2026-12-25"
 HISTORY = [{"role": "user", "text": "Which runs failed?"}]
 WINDOW = (("2026-12-01", "2026-12-31"),)
 ANSWER = "Two runs failed."
+
+
+@pytest.fixture(autouse=True)
+def spend_clock_is_december(monkeypatch):
+    """The ledger month is 2026-12 (the table). See fake_bedrock.pin_spend_clock."""
+    pin_spend_clock(monkeypatch)
 
 
 @pytest.fixture(autouse=True)
@@ -541,7 +548,7 @@ def test_the_ledger_total_counts_every_row_in_micro_dollars(tmp_path, monkeypatc
     home = tmp_path / "ai"
     monkeypatch.setenv("CERBERUS_AI_HOME", str(home))
     res = ledger.reserve(
-        "s", 1, 0.05, time.time(), KEY, "us-east-1", "canada_not_confirmed", ai_home=home
+        "s", 1, 0.05, TEST_DAY_EPOCH, KEY, "us-east-1", "canada_not_confirmed", ai_home=home
     )
     ledger.settle(res, 0.02)
     assert record.ledger_total_micro(home) == 20000
