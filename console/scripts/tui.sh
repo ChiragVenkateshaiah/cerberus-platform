@@ -37,6 +37,13 @@ done
 plain=
 if [ -z "$other" ] && [ "$directories" -le 1 ] && [ "$lasts" -le 1 ]; then plain=1; fi
 
+need_python() {
+  if [ ! -x "$py" ]; then
+    echo "The app environment is missing. Run: make tui ARGS='--standalone'" >&2
+    exit 1
+  fi
+}
+
 private=
 if [ -n "$explicit" ]; then
   if [ -z "$plain" ]; then
@@ -47,11 +54,13 @@ if [ -n "$explicit" ]; then
     echo "--standalone does not use CERBERUS_INV_URL or CERBERUS_INV_TOKEN_FILE. Unset them." >&2
     exit 1
   fi
+  need_python
   private=1
 elif [ -n "$plain" ] && [ -z "${CERBERUS_INV_URL:-}" ] && [ -z "${CERBERUS_INV_TOKEN_FILE:-}" ]; then
   flag=${HOME:-}/.cerberus/service.disabled
   # no flag file: the shared service is enabled, and the client needs no Python
   if [ -e "$flag" ] || [ -L "$flag" ]; then
+    need_python
     code=0
     (
       cd "$repo/console"
@@ -83,7 +92,7 @@ if [ "$directories" -eq 1 ]; then
   fi
 fi
 
-dir=$(mktemp -d "${TMPDIR:-/tmp}/cerberus-standalone-XXXXXXXX")
+dir=$(mktemp -d -- "${TMPDIR:-/tmp}/cerberus-standalone-XXXXXXXX")
 trap 'rm -rf -- "$dir"' EXIT
 dir=$(cd -- "$dir" && pwd)
 # `hold` is the server's stdin: fd 9 stays open in the client, so end of file means it is gone.

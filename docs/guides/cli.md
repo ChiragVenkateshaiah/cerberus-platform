@@ -166,7 +166,7 @@ make tui ARGS='--standalone [directory] [--last]'
 - The script `console/scripts/tui.sh` starts the server and then the terminal client. The client starts no process.
 - The server has the defaults of the shared service: cerberus scope and fake model, with no decision marks, no live reads and no Bedrock. The child process gets no `AWS_*` variable.
 - It has its own state folder (`cerberus-standalone-*` under `TMPDIR`, mode 0700), lock, token and free port. It does not touch the files of the shared service.
-- The directory is the start folder of the server config. The default is the current folder (with `make`, the repository root).
+- The directory is the start folder of the server config. The default is the current folder (with `make`, the repository root). A relative directory resolves from `console/tui`, so `.` is not the repository root; the default is the caller's folder.
 - The server ends when its client ends, and removes the folder. Sessions are lost at exit. It has no idle limit and no maximum lifetime.
 - It takes no `--server`, and it refuses `CERBERUS_INV_URL` and `CERBERUS_INV_TOKEN_FILE`.
 - While the disabled flag is set, plain `make tui` uses a private server. `set disabled true` does not stop a private server.

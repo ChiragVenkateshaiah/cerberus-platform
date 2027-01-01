@@ -321,9 +321,29 @@ def test_plain_tui_needs_no_python_when_there_is_no_flag(box):
 
 def test_a_flag_that_cannot_be_checked_starts_nothing(box):
     box.flag(b"true\n")
-    proc = box.tui(py="/nonexistent/python")
+    proc = box.tui(py="/bin/false")
     assert proc.wait(timeout=20) == 1
     assert box.output(proc) == ("", "Cannot read the disabled flag.\n")
+    assert not (box.record / "argv").exists()
+    box.nothing_started()
+
+
+def test_a_dangling_flag_symlink_gives_a_private_server(box):
+    box.state.mkdir(mode=0o700)
+    (box.state / "service.disabled").symlink_to(box.state / "nowhere")
+    proc, folder, _ = box.private()
+    box.quit(proc)
+    box.gone(folder)
+
+
+@pytest.mark.parametrize("words", [[], ["--standalone"]])
+def test_a_missing_app_environment_gives_one_line_and_starts_nothing(box, words):
+    if not words:
+        box.flag(b"true\n")
+    proc = box.tui(*words, py="/nonexistent/python")
+    assert proc.wait(timeout=20) == 1
+    line = "The app environment is missing. Run: make tui ARGS='--standalone'\n"
+    assert box.output(proc) == ("", line)
     assert not (box.record / "argv").exists()
     box.nothing_started()
 
@@ -381,13 +401,16 @@ def test_a_server_that_fails_gives_one_line_and_leaves_no_folder(box):
     box.nothing_started()
 
 
-def test_a_module_planted_in_the_start_folder_is_not_imported(box):
+@pytest.mark.parametrize("words", [["--standalone"], []], ids=["server", "flag-check"])
+def test_a_module_planted_in_the_start_folder_is_not_imported(box, words):
+    if not words:
+        box.flag(b"true\n")
     marker = box.record / "planted"
     package = box.start / "cerberus_app"
     package.mkdir()
     (package / "__init__.py").write_text(f"open({str(marker)!r}, 'w').close()\n")
     (package / "standalone.py").write_text("raise SystemExit(1)\n")
-    proc, folder, _ = box.private("--standalone")
+    proc, folder, _ = box.private(*words)
     assert not marker.exists()
     box.quit(proc)
     box.gone(folder)
