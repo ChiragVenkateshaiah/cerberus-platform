@@ -25,7 +25,8 @@ Failed (exit 1, nothing runs): a run step that cannot run here: `if:`, a GitHub 
 Docker, Terraform, cargo, rustup, dbt or sqlfluff. A skipped run step is never a pass.
 
 Not covered: the Bun jobs of .github/workflows/console-bun.yml. Use `make console-bun-check`.
-Not run here: the jobs in EXCLUDED_JOBS (Docker, Terraform, cargo, dbt or lint).
+Not covered: the job of .github/workflows/rust-oracle.yml.
+Not run here: the jobs in EXCLUDED_JOBS (Docker, Terraform, dbt or lint).
 
 The first run needs the network: uv may fetch Python, and the job's packages come from PyPI.
 
@@ -67,8 +68,8 @@ RUNNABLE_JOBS = (
     "ops-tests",
 )
 
-# Jobs that are not run here, with the reason. Each one needs Docker, Terraform, cargo, dbt or
-# is a lint job. CI runs them.
+# Jobs that are not run here, with the reason. Each one needs Docker, Terraform or dbt, or is a lint
+# job. CI runs them.
 EXCLUDED_JOBS = {
     "python-lint": "lint job (ruff), not a test job; make verify runs ruff",
     "status-e2e": "Docker (a throwaway Prometheus)",
@@ -77,7 +78,6 @@ EXCLUDED_JOBS = {
     "launch-edge": "Terraform and shellcheck",
     "customer-root": "Terraform fmt and validate",
     "dbt-validate": "dbt and sqlfluff",
-    "rust-oracle": "cargo and rustup",
 }
 
 # A run step whose command matches one of these words cannot run here, so the job fails.

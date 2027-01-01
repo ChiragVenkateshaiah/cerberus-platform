@@ -61,8 +61,8 @@ python3 tools/ops/gen_unicode_tables.py --check     # with Python 3.12
 CERBERUS_RUST_ORACLE=1 CERBERUS_REQUIRE_RUST=1 python -m pytest -q agents/tests/test_diff_core_rs.py
 ```
 
-`make rust-oracle-test` runs all of these. CI job `rust-oracle` runs them too. The pinned
-toolchain is in `rust-toolchain.toml`.
+`make rust-oracle-test` runs all of these. CI job `rust-oracle` (`.github/workflows/rust-oracle.yml`) runs them too, on a pull request
+that changes related files. The pinned toolchain is in `rust-toolchain.toml`.
 
 ## Rules the checks enforce
 
