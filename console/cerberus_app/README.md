@@ -147,6 +147,22 @@ make serve ARGS='<directory> --port N'                 # from the repository roo
 - The server reads its config once at start from the start folder. A client that attaches later
   cannot change it.
 
+`service` runs the same server in the background (21.23f, `service.py`):
+
+```
+make service ARGS='start'              # from the repository root
+make service ARGS='set disabled true'  # stop it, and refuse a new start
+make service ARGS='unset disabled'     # allow a start again; starts nothing
+```
+
+- Ephemeral port on `127.0.0.1`, cerberus scope, fake model; no decision marks, no live reads, no Bedrock,
+  and no web build is needed. Two sessions of the fake model can run at once.
+- It stops after 30 minutes idle or 12 hours. Only a request with the token, a running turn or an open
+  stream counts as use. There is no `service stop`.
+- State in `~/.cerberus` (0700): `service.lock`, `service.port` and `service.disabled` (0600).
+- It holds the same state folder lock as `serve`, so only one of them runs at a time.
+- Details: [the CLI guide](../../docs/guides/cli.md#the-shared-service).
+
 Only a **fake model** exists. It replays a fixed script and makes no model or AWS call. The
 masking of the model input (step 21.11b) is narrow, so **type synthetic text only** (ADR 0041).
 Text is kept on disk.

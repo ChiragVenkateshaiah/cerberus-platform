@@ -449,6 +449,10 @@ def _serve_folder(text: str) -> str | None:
 
 
 def main(argv: list[str], environ=None) -> int:
+    if argv[:1] == ["service"]:  # the shared service (21.23f), before argparse
+        from cerberus_app import service
+
+        return service.command(argv[1:])
     env = os.environ if environ is None else environ
     parser = argparse.ArgumentParser(prog="cerberus_app", allow_abbrev=False)
     parser.add_argument("--host", help="only 127.0.0.1 is accepted (0.0.0.0 in container mode)")

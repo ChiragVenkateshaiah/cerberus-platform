@@ -13,7 +13,7 @@ The CLI runs one background server on your laptop. Clients connect to that serve
 - One server. Two or more clients can connect to it at the same time.
 - The terminal client (TUI) is built today.
 - A desktop client and a web client come later.
-- The TUI and a headless `run` on the fake model are built. The other commands are planned, one slice at a time.
+- The TUI, a headless `run` on the fake model, `serve` and the shared service are built. The other commands are planned, one slice at a time.
 
 ## The three layers
 
@@ -113,15 +113,48 @@ Source of the list: the OpenCode CLI page, page 1 (ideas only). Every row is on 
 | `serve` | Starts the server in the foreground | Built (S4 PR A) | Ours (not on the OpenCode page; the page has `--server` for the same job) |
 | `--server <URL>` (attach) | Connects a client to a running server; loopback only | Built (S4 PR B) | OpenCode page 1 |
 | `run` | Runs one request on the fake model and on Ollama | Built on the fake model (21.20q); Ollama support planned, slice S6 | OpenCode page 1 |
-| `service start` | Starts the shared service | Planned, slice S4b | OpenCode page 1 |
-| `service set disabled true` | Stops the shared service and makes private servers the default | Planned, slice S4b | OpenCode page 1 |
-| `service unset disabled` | Returns to the automatic use of the shared service | Planned, slice S4b | OpenCode page 1 |
+| `service start` | Starts the shared service | Built (S4b) | OpenCode page 1 |
+| `service set disabled true` | Stops the shared service. Private servers as the default come with S4c | Built (S4b) | OpenCode page 1 |
+| `service unset disabled` | Returns to the automatic use of the shared service; starts nothing | Built (S4b) | OpenCode page 1 |
 | `--standalone` | Starts a private server for one client | Planned, slice S4c | OpenCode page 1 |
 | `mini` | A second interface on the same HTTP API and token | Planned, slice S6b | OpenCode page 1 |
 | `debug paths` | Prints the local paths; starts no server | Planned, slice S7 | OpenCode page 1 |
 | `uninstall` | Removes the install | Out of scope (nothing is distributed) | OpenCode page 1 |
 
 Other commands from the docs are not on this page. Each one needs its own docs page first.
+
+## The shared service
+
+The shared service is the `serve` server in the background. Run it from the repository root:
+
+```
+make service ARGS='start'
+make service ARGS='set disabled true'
+make service ARGS='unset disabled'
+```
+
+The same commands are `python -m cerberus_app service ...`, run from `console/` with `agents` on `PYTHONPATH`.
+
+- It uses the cerberus scope and the fake model. It has no decision marks, no live reads and no Bedrock. With the fake model, two sessions can run a turn at the same time.
+- It listens on `127.0.0.1` on a free port. The port and its process id are in `~/.cerberus/service.port`.
+- `start` reads the server config of the current folder and takes no folder argument. With `make`, the current folder is `console/`. The child process gets no `AWS_*` variable.
+- `start` does not need the web build.
+
+Values (fixed; no flag and no variable changes them):
+
+| Value | Time |
+|---|---|
+| Idle limit (no request with the token, no running turn or stream) | 30 minutes |
+| Hard maximum (it also cuts a running turn) | 12 hours |
+| Wait of `start` and of `set disabled true` | 10 s |
+| Check of the flag and the limits | 0.5 s |
+| Health check of a client | 1 s |
+
+How to stop it: `make service ARGS='set disabled true'`. There is no `service stop`. The command writes `~/.cerberus/service.disabled` and waits. It sends no signal. While the flag is set, `start` refuses and no client uses the service. A flag that is not a private file with exactly `false` counts as set. `serve` does not read the flag.
+
+One server holds the state folder. `make serve`, `make app-investigator` and the other investigator starts fail while the service runs, and `start` fails while one of them runs. A new start writes a new token, and an open terminal client does not reconnect.
+
+The terminal client uses a running service only with no `--server`, no `CERBERUS_INV_URL` and no `CERBERUS_INV_TOKEN_FILE`. Otherwise, or with no service, it behaves as before. `cerberus run` does not look for the service (slice S6).
 
 ## The local model
 
