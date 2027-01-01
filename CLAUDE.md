@@ -9,6 +9,7 @@ A solo AWS data platform portfolio, evidence-first. The repo is public.
 - Sonnet (`cerberus-planner`, `cerberus-tester`, `cerberus-reviewer`) plans, tests and reviews.
 - Haiku (`cerberus-executor`, `cerberus-git`) writes files and runs git.
 - Start each agent fresh with a short brief. Do not resume long threads.
+- Through 2027-01-04 (owner, 2027-01-01): use Sonnet for every Haiku role (pass `model: sonnet`); Opus plans and reviews ADRs and decisions.
 
 ## Where things live
 

@@ -897,19 +897,19 @@ hours._
       - 21.23g S4c `--standalone` private server (1 h): not started
       - 21.23h S5a ADR 0051 Ollama, Opus plan through `/decision` (2 h): done: ADR 0051 accepted 2026-12-31 (PR #550)
       - 21.23i S5b1 Ollama scope switch and config keys (2.5 h): not started; ADR 0051 accepted 2026-12-31 (PR #550); own PR and own Sonnet security review
-      - 21.23j F9 mask a bare 12-digit run (ADR 0024 Amendment 1; 2 h (U)): done 2026-12-31; the amendment is Accepted (owner, 2026-12-31; text as written: a bare 12-digit run only; the dashed 4-4-4 form stays an open add-on); merge before the first Ollama call against a model (S5b2 owner run)
+      - 21.23j F9 mask a bare 12-digit run (ADR 0024 Amendment 1; 2 h (U)): done 2026-12-31 (PR #560); the amendment is Accepted (owner, 2026-12-31; text as written: a bare 12-digit run only; the dashed 4-4-4 form stays an open add-on); merge before the first Ollama call against a model (S5b2 owner run)
       - 21.23k S5b2 Ollama adapter, local gate, "local test model" label (4 h): not started; ADR 0051 accepted 2026-12-31 (PR #550); needs 21.23j merged; own PR and own Sonnet security review
       - 21.23l S6 `run` on the fake model and on Ollama (2 h): not started
       - 21.23m S6b `mini`, a second interface, with its own owner review (3 h): not started
       - 21.23n S7 `debug paths` (1 h): not started
       - 21.23o M1 Milestone 1 review (local CLI; F-9 is its own step 21.23j and merges before it) (2 h): not started
-      - 21.23p ST0 acceptance and record edits (ADR 0052), with two owner-approved additions (2026-12-31): the status lines in ADR 0039, 0045 and 0050, `docs/adr-status.md`, `Phases.md`, the `CLAUDE.md` wording, threat-model row 29; (a) a `make` target that runs the whole file list of each CI test job exactly as CI does, with `PYTHONPATH` unset (lanes use it before they report); (b) one standing-merge-word line in `CLAUDE.md`, Safety, for green PRs that are not IAM, Terraform, ADR or release PRs, with the existing dates (given 2026-12-26, expires 2027-01-04) unless the owner extends it (about 2 h (U) in total): done 2026-12-31; ADR 0052 Accepted 2026-12-31 (#556). This is an ADR PR: it needs the owner's explicit `merge #N`. Read the `CLAUDE.md` diff first (it must stay under 60 lines and ASCII: `make claude-md-check`)
+      - 21.23p ST0 acceptance and record edits (ADR 0052), with two owner-approved additions (2026-12-31): the status lines in ADR 0039, 0045 and 0050, `docs/adr-status.md`, `Phases.md`, the `CLAUDE.md` wording, threat-model row 29; (a) a `make` target that runs the whole file list of each CI test job exactly as CI does, with `PYTHONPATH` unset (lanes use it before they report); (b) one standing-merge-word line in `CLAUDE.md`, Safety, for green PRs that are not IAM, Terraform, ADR or release PRs, with the existing dates (given 2026-12-26, expires 2027-01-04) unless the owner extends it (about 2 h (U) in total): done 2026-12-31 (PR #558); ADR 0052 Accepted 2026-12-31 (#556). This is an ADR PR: it needs the owner's explicit `merge #N`. Read the `CLAUDE.md` diff first (it must stay under 60 lines and ASCII: `make claude-md-check`)
       - 21.23q ST1 typed settings catalogue and the two layout keys `startSidebar` and `startToolBlocks` (2.5 h): done 2026-12-31 (PR #559)
-      - 21.23r ST2 settings panel for Look and Layout, run-only, live theme (4 h): done 2026-12-31 (the ST2 PR); the theme row is not live yet
-      - 21.23s ST3a the pure comment-preserving edit, its fuzz tests and its own Sonnet review (5 h): done 2026-12-31 (the ST3a PR)
-      - 21.23t ST3b the writer, Save, carry-over from `console.json`, Reload from file, its own Sonnet security review, a new threat-model row and an update of row 29 (4.5 h): done 2026-12-31 (the ST3b PR)
-      - 21.23u ST4 key rows with capture, and the fix for the fixed leader heading in help (2.5 h): done 2026-12-31 (the ST4 PR). ST4 owns the D2 "Undo changes" row and the D3 "(set in file)" mark, which ST3b does not build.
-      - 21.23v ST5 docs, a capture and the owner's look (1.5 h): not started
+      - 21.23r ST2 settings panel for Look and Layout, run-only, live theme (4 h): done 2026-12-31 (PR #562); the theme row is not live yet
+      - 21.23s ST3a the pure comment-preserving edit, its fuzz tests and its own Sonnet review (5 h): done 2026-12-31 (PR #561)
+      - 21.23t ST3b the writer, Save, carry-over from `console.json`, Reload from file, its own Sonnet security review, a new threat-model row and an update of row 29 (4.5 h): done 2026-12-31 (PR #564)
+      - 21.23u ST4 key rows with capture, and the fix for the fixed leader heading in help (2.5 h): done 2026-12-31 (PR #565). ST4 owns the D2 "Undo changes" row and the D3 "(set in file)" mark, which ST3b does not build.
+      - 21.23v ST5 docs, a capture and the owner's look (1.5 h): docs, captures and the guide [docs/guides/settings-look.md](docs/guides/settings-look.md) merged 2027-01-01 (PR #566, owner: "merge #566"); open: the result of the owner's look is not recorded
       - S8+ later pages of the OpenCode docs, not started
 
 ---
