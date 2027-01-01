@@ -1,0 +1,98 @@
+name: rust oracle
+
+# ADR 0049 D5, amendment 2 (2027-01-01). Owner words: "run rust-oracle in CI only when related
+# files change". The job moved here from code-ci.yml. The weekly run (rust-oracle-weekly.yml) is
+# unchanged. For a change that this path list misses, it fuzzes weekly, but does not run the
+# harness tests.
+on:
+  pull_request:
+    paths:
+      # The crate, its toolchain pin and its corpora, and cargo config above it.
+      - "rust/**"
+      - ".cargo/**"
+      - ".gitattributes"
+      # The Python money core that the oracle compares against.
+      - "agents/cerberus_core/**"
+      # The harness, the test modules it imports and the pytest configuration.
+      - "agents/tests/test_diff_core_rs.py"
+      - "agents/tests/test_core_masking.py"
+      - "agents/tests/test_hunt_masking.py"
+      - "agents/tests/test_hunt_support.py"
+      - "agents/tests/conftest.py"
+      - "agents/conftest.py"
+      - "conftest.py"
+      - "pytest.ini"
+      - "pyproject.toml"
+      # The tools the job runs, and the table generator that the harness runs.
+      - "tools/ops/check_rust_deps.py"
+      - "tools/ops/oracle_report.py"
+      - "tools/ops/gen_unicode_tables.py"
+      - ".github/workflows/rust-oracle.yml"
+      - ".github/workflows/rust-oracle-weekly.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # 20.11b (ADR 0049 D5): the Rust differential oracle skeleton. Std only, zero crates, a test
+  # oracle that is never shipped. No third-party Rust action. The toolchain comes from
+  # rust/cerberus-core/rust-toolchain.toml through the preinstalled rustup. Rustup checks its
+  # downloads against hashes that come from the same host, so they are NOT independent verification.
+  # The job fails closed: it never skips.
+  rust-oracle:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      # The build steps after the toolchain install run offline. The crate has no dependencies.
+      CARGO_NET_OFFLINE: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: rustup present
+        run: command -v rustup || { echo 'rustup missing'; exit 1; }
+
+      # Installs the pinned toolchain with clippy and rustfmt. This is the only network step.
+      - name: pinned toolchain
+        working-directory: rust/cerberus-core
+        run: rustup show
+
+      - name: zero crates, grep checks
+        run: python3 tools/ops/check_rust_deps.py
+
+      - name: cargo fmt
+        working-directory: rust/cerberus-core
+        run: cargo fmt --check
+
+      - name: cargo clippy
+        working-directory: rust/cerberus-core
+        run: cargo clippy --locked -- -D warnings
+
+      - name: cargo test
+        working-directory: rust/cerberus-core
+        run: cargo test --locked
+
+      - name: cargo build (release)
+        working-directory: rust/cerberus-core
+        run: cargo build --locked --release
+
+      - name: Install pytest
+        run: pip install --quiet pytest==9.2.0
+
+      - name: rust oracle harness
+        env:
+          PYTHONPATH: agents:console
+        run: CERBERUS_RUST_ORACLE=1 CERBERUS_REQUIRE_RUST=1 python -m pytest -q agents/tests/test_diff_core_rs.py
+
+      # 20.11e (ADR 0049 D8): a bounded evidence run. It prints the JSON report in the job log, and
+      # the log URL is the evidence. It writes no file. Exit 1 on any difference or Python raise.
+      - name: rust oracle report (120 s budget)
+        timeout-minutes: 15
+        env:
+          PYTHONPATH: agents:console
+        run: python tools/ops/oracle_report.py --budget 120 --seeds 1001,1002,1003

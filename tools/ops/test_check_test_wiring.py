@@ -140,6 +140,7 @@ def mirror(tmp_path: Path) -> Path:
         "Makefile",
         "orchestration/verify.sh",
         ".github/workflows/code-ci.yml",
+        ".github/workflows/rust-oracle.yml",
         "agents/tests/conftest.py",
     ):
         dest = tmp_path / rel
@@ -230,7 +231,7 @@ def test_rust_oracle_is_wired_in_the_repo() -> None:
 
 def test_mutation_rust_job_no_longer_runs_the_harness(tmp_path: Path) -> None:
     root = mirror(tmp_path)
-    ci = root / ".github" / "workflows" / "code-ci.yml"
+    ci = root / ".github" / "workflows" / "rust-oracle.yml"
     text = ci.read_text()
     assert RUST_LINE in text
     ci.write_text(text.replace(RUST_LINE, "python -m pytest -q agents/tests/test_other.py"))
@@ -239,7 +240,7 @@ def test_mutation_rust_job_no_longer_runs_the_harness(tmp_path: Path) -> None:
 
 def test_mutation_rust_job_renamed(tmp_path: Path) -> None:
     root = mirror(tmp_path)
-    ci = root / ".github" / "workflows" / "code-ci.yml"
+    ci = root / ".github" / "workflows" / "rust-oracle.yml"
     text = ci.read_text()
     assert "\n  rust-oracle:\n" in text
     ci.write_text(text.replace("\n  rust-oracle:\n", "\n  rust-other:\n", 1))

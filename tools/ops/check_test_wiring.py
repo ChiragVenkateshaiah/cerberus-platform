@@ -242,13 +242,13 @@ def strict_problems(root: Path) -> list[str]:
 
 # 20.11b (ADR 0049 D5): the Rust oracle harness needs cargo. Two steps run it with
 # CERBERUS_RUST_ORACLE=1 and CERBERUS_REQUIRE_RUST=1 on one pytest line: the rust-oracle job of
-# code-ci.yml and the rust step of verify.sh. A missing cargo fails those steps, so it never skips.
+# rust-oracle.yml and the rust step of verify.sh. A missing cargo fails those steps, so it never skips.
 # conftest.py keeps the file out of the generic agents run, so no other step runs it.
 RUST_HARNESS = "agents/tests/test_diff_core_rs.py"
 RUST_CONFTEST = "agents/tests/conftest.py"
 RUST_ENV = ("CERBERUS_RUST_ORACLE", "CERBERUS_REQUIRE_RUST")
 # (file, job name): the job's lines only. An empty job name means the whole file.
-RUST_RUNS = ((".github/workflows/code-ci.yml", "rust-oracle"), ("orchestration/verify.sh", ""))
+RUST_RUNS = ((".github/workflows/rust-oracle.yml", "rust-oracle"), ("orchestration/verify.sh", ""))
 JOB_HEADER_RE = re.compile(r"^  [A-Za-z0-9_-]+:\s*$")
 
 

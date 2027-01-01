@@ -4,7 +4,7 @@ Date: 2026-12-27
 
 ## Status
 
-Accepted (2026-12-27), design stage. The owner answered "I accept" on 2026-12-27, after the Opus plan and a Sonnet review of the record (CHANGES, all nine findings applied). Amends ADR 0042 D2 (the Rust trigger) by name; amends nothing else. The build slices 20.11b to 20.11e are built (20.11e in its PR). Stage 1 is NOT done: the case target is reached, but the finding F1 is open (see Acceptance evidence); the owner decides whether to close it.
+Accepted (2026-12-27), design stage. The owner answered "I accept" on 2026-12-27, after the Opus plan and a Sonnet review of the record (CHANGES, all nine findings applied). Amends ADR 0042 D2 (the Rust trigger) by name; amends nothing else. Amendment 2 (Accepted 2027-01-01) moves the D5 CI job to its own path-filtered workflow. The build slices 20.11b to 20.11e are built (20.11e in its PR). Stage 1 is NOT done: the case target is reached, but the finding F1 is open (see Acceptance evidence); the owner decides whether to close it.
 
 Plan: [docs/plans/2026-12-27-rust-core-differential-oracle.md](../plans/2026-12-27-rust-core-differential-oracle.md) (an Opus plan of 2026-12-27). Marks: (V) verified from a file on 2026-12-27; (U) unverified.
 
@@ -204,6 +204,22 @@ Out of scope for this amendment:
 Rules that do not change: the equality rule is D6, Python wins (D7), the interface is D3 with new ops (`sha256`, `seal_check`, `caps_check`, `heal`; bytes travel as base64), and the layout, zero-crate and std-only rules of D4 and D10 hold. The Rust code does no file I/O: the Python harness does it in a temp directory, with `HOME` set to a temp directory, and never touches `~/.cerberus`. A Python raise other than `CallRefused` is a Python bug (D6). Python code is not edited by this slice; a difference is classed as in D6 first.
 
 Done for stage 2 means: the hand-written SHA-256 equals `hashlib.sha256` on the standard vectors and on random bytes, and the three ops show zero open differences over a long run on several seeds, with named seeds for each hunt bug about the seal, the torn tail, a missing or rolled-back ledger, and the cap edges. The case count for stage 2 is reported by the same evidence report as stage 1, per phase (`seal`, `caps`, `heal`, `sha256`).
+
+## Amendment 2 (2027-01-01): the CI job runs only for related changes
+
+Status: Accepted by the owner (2027-01-01). The owner's words, verbatim:
+
+> "run rust-oracle in CI only when related files change"
+
+This block changes the CI placement in D5. The D5 job now lives in `.github/workflows/rust-oracle.yml`. It runs on a pull request only when a file in the path list of that workflow changes. It can also be started by hand (`workflow_dispatch`). The job steps do not change. The weekly run and D2(a) do not change.
+
+The path list leaves out the rest of `agents/` and `console/`, although `tools/ops/check_rust_deps.py` searches them for the crate name. `tools/ops/test_check_rust_deps.py::test_real_repo_passes` runs the same check in the `ops-tests` job of `code-ci.yml`.
+
+Reason: Rust work is paused until the console product exists (owner, 2027-01-01).
+
+Exit now also means deleting `rust-oracle.yml` and `rust-oracle-weekly.yml`, and the wiring-check entry.
+
+Risk: a change outside the path list that affects the oracle gets no oracle run on its pull request. The weekly run may find it up to a week later, but it runs only the fuzz report. It does not run the harness tests, clippy, `cargo test` or the dependency check. Those run on the next related pull request, by `workflow_dispatch`, or in `make verify` with cargo installed. The weekly schedule has not fired yet (one manual green run, 2026-12-30).
 
 ## Consequences
 
