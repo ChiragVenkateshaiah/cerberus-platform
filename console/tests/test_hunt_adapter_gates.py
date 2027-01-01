@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cerberus_core import ledger
 from cerberus_core.errors import CallRefused
 from cerberus_core.gate import GatedAdapter
-from fake_bedrock import StubRegions, StubRuntime, full_gates, text_reply
+from fake_bedrock import StubRegions, StubRuntime, full_gates, pin_spend_clock, text_reply
 from hunt_common import no_network  # noqa: F401  (autouse fixture)
 
 from cerberus_investigator import bedrock_adapter as adapter_mod
@@ -41,6 +41,12 @@ KEY = "stub-model"
 TODAY = "2026-12-25"
 WINDOW = (("2026-12-01", "2026-12-31"),)
 HISTORY = [{"role": "user", "text": "Which runs failed?"}]
+
+
+@pytest.fixture(autouse=True)
+def spend_clock_is_december(monkeypatch):
+    """The ledger month is 2026-12 (the table). See fake_bedrock.pin_spend_clock."""
+    pin_spend_clock(monkeypatch)
 
 
 @pytest.fixture(autouse=True)
