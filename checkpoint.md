@@ -3954,7 +3954,7 @@ AWS change was applied: #292 is merged and not applied._
   - No real network or AWS call in any lane or review. Block sockets in probes.
   - Run Python tests with `PYTHONDONTWRITEBYTECODE=1` and clear `__pycache__` before a mutation run (stale bytecode faked a failure on 2026-12-26).
   - Start `make verify` with stdin closed (`< /dev/null`), or the launch tests wait 150 s each.
-  - Limits are doubled until 2027-01-04, but memory is the real limit: at most 3 lanes at once, 2 when under 4 GB is free, one heavy command at a time, and `make verify` is not run locally (it was killed twice for low memory; use the cloud run with the owner's go).
+  - Limits are doubled until 2027-01-04 (owner, 2027-01-01): up to 5 lanes, with only one lane running a heavy test at a time; CI runs the full suites. `make verify` is not run locally (it was killed twice for low memory; use the cloud run with the owner's go). `/tmp` is a 3.6 GB tmpfs: check it before starting lanes.
   - Executor and tester lanes cannot run git writes: bring a lane's files onto a branch in the shared worktree and commit there with hooks on. A worktree-isolated session cannot run git in another worktree (the harness refuses it).
   - A flaky test gets one rerun; on the second failure of the same test start a root-cause lane (docs/guides/build-and-test-rules.md). Do not widen an assertion to hide a wrong answer.
   - The auto-mode check denied a bulk removal of about 68 merged lane worktrees (2026-12-30). Do not retry another way; remove them one at a time with `git worktree remove <path>` when the owner asks.
