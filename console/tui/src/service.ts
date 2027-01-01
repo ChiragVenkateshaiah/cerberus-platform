@@ -58,11 +58,13 @@ function readRecord(path: string, cap: number): string | undefined {
 /** Status 200, ok and investigator both true, in a small body. Anything else is false. */
 async function healthy(port: number, fetchFn: FetchLike, timeoutMs: number): Promise<boolean> {
   try {
+    // Bun sends even a loopback request through HTTP_PROXY. `proxy: false` stops it.
     const response = await fetchFn(`http://127.0.0.1:${port}/api/health`, {
       method: "GET",
       redirect: "error",
       signal: AbortSignal.timeout(timeoutMs),
-    });
+      proxy: false,
+    } as RequestInit);
     if (response.status !== 200 || response.body === null) return false;
     const reader = response.body.getReader();
     const chunks: Uint8Array[] = [];
@@ -84,6 +86,16 @@ async function healthy(port: number, fetchFn: FetchLike, timeoutMs: number): Pro
   }
 }
 
+/** No port record at all: an owner who never ran the service. A link or an odd file is a record. */
+function noRecord(path: string): boolean {
+  try {
+    lstatSync(path);
+    return false;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT";
+  }
+}
+
 /**
  * The URL of a running shared service, if its records pass every check and it answers. A record that
  * fails the type, owner or mode check gives one notice. A missing or stale record gives nothing.
@@ -93,6 +105,7 @@ export async function discoverService(options: DiscoverOptions): Promise<Discove
   let port: number;
   let pid: number;
   try {
+    if (noRecord(join(folder, "service.port"))) return {};
     const info = lstatSync(folder);
     if (!info.isDirectory() || !owned(info)) throw new Untrusted();
     const flag = readRecord(join(folder, "service.disabled"), ENABLED.length);

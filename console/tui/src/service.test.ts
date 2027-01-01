@@ -47,11 +47,55 @@ test("a good record and a good health answer give the URL, with no token in the 
   expect(init.redirect).toBe("error");
   expect(init.method).toBe("GET");
   expect(init.signal).toBeDefined();
+  expect((init as RequestInit & { proxy?: unknown }).proxy).toBe(false);
+});
+
+test("an HTTP proxy in the environment never gets the health request", async () => {
+  let proxied = 0;
+  const proxy = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch() {
+      proxied++;
+      return new Response(GOOD);
+    },
+  });
+  // A port with no listener: a server takes one and stops.
+  const gone = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("") });
+  const dead = gone.port!;
+  gone.stop(true);
+  try {
+    record(dead);
+    const code = `import { discoverService } from ${JSON.stringify(join(import.meta.dir, "service.ts"))};
+      const found = await discoverService({ home: ${JSON.stringify(home)}, fetch });
+      process.stdout.write(JSON.stringify(found));`;
+    const address = `http://127.0.0.1:${proxy.port}`;
+    const child = Bun.spawn([process.execPath, "-e", code], {
+      env: { HTTP_PROXY: address, http_proxy: address, ALL_PROXY: address },
+      stdout: "pipe",
+    });
+    expect(await new Response(child.stdout).text()).toBe("{}");
+    expect(await child.exited).toBe(0);
+    expect(proxied).toBe(0);
+  } finally {
+    proxy.stop(true);
+  }
 });
 
 test("no folder and no port record give nothing, with no notice and no request", async () => {
   expect(await discover()).toEqual({});
   rmSync(folder, { recursive: true });
+  expect(await discover()).toEqual({});
+  expect(calls).toEqual([]);
+});
+
+test("with no port record, a folder open to others or a linked folder gives no notice", async () => {
+  chmodSync(folder, 0o755);
+  expect(await discover()).toEqual({});
+  rmSync(folder, { recursive: true });
+  const real = join(home, "real");
+  mkdirSync(real, { mode: 0o700 });
+  symlinkSync(real, folder);
   expect(await discover()).toEqual({});
   expect(calls).toEqual([]);
 });
@@ -124,6 +168,7 @@ test("a folder open to others, a linked folder or a file in its place is not tru
   const real = join(home, "real");
   mkdirSync(real, { mode: 0o700 });
   symlinkSync(real, folder);
+  record(); // through the link: a record exists, in a folder that is not trusted
   expect(await discover()).toEqual(NOTICE);
   rmSync(folder);
   writeFileSync(folder, "");

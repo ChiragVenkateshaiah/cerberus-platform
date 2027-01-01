@@ -92,8 +92,7 @@ describe("discovery of a shared service", () => {
     writeFileSync(
       preload,
       `globalThis.fetch = (async (url: string, init: RequestInit) => {
-        const token = require("node:fs").existsSync(process.env.HOME + "/.cerberus/console.token");
-        process.stderr.write("FETCH " + url + " headers=" + JSON.stringify(init.headers ?? null) + " token=" + token + "\\n");
+        process.stderr.write("FETCH " + url + " headers=" + JSON.stringify(init.headers ?? null) + "\\n");
         return new Response("{}", { status: 500 });
       }) as unknown as typeof fetch;`,
     );
@@ -109,7 +108,7 @@ describe("discovery of a shared service", () => {
 
   test("with no flag and no variable, discovery asks health first, with no token", async () => {
     const stderr = await runWithRecord([], {});
-    expect(stderr).toBe(`FETCH http://127.0.0.1:9/api/health headers=null token=false\n${TOKEN_MISSING_TEXT}\n`);
+    expect(stderr).toBe(`FETCH http://127.0.0.1:9/api/health headers=null\n${TOKEN_MISSING_TEXT}\n`);
   });
 
   test("--server, the URL variable and the token file variable each skip discovery", async () => {

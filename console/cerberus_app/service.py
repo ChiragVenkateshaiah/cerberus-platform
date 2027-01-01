@@ -372,7 +372,8 @@ def start(*, wait: float = WAIT_SECONDS) -> int:
         except subprocess.TimeoutExpired:
             child.kill()
             child.wait()
-    return _say(FAILED_LINE, 1)
+    # a `set disabled true` during this start is the reason, not a fault
+    return _say(DISABLED_LINE if is_disabled(state) else FAILED_LINE, 1)
 
 
 def disable(*, wait: float = WAIT_SECONDS) -> int:

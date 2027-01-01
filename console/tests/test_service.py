@@ -259,6 +259,30 @@ def test_a_start_that_times_out_ends_only_its_own_child(box, capsys, monkeypatch
     assert other.poll() is None
 
 
+def test_a_start_that_times_out_after_a_disable_prints_the_disabled_line(box, capsys, monkeypatch):
+    monkeypatch.chdir(box.start)
+    real = subprocess.Popen
+
+    def popen_then_disable(*args, **kwargs):
+        child = real(*args, **kwargs)
+        flag = box.state / "service.disabled"
+        flag.write_bytes(b"true\n")
+        flag.chmod(0o600)
+        return child
+
+    monkeypatch.setattr(service.subprocess, "Popen", popen_then_disable)
+    assert service.start(wait=0) == 1
+    assert capsys.readouterr().err == f"{service.DISABLED_LINE}\n"
+    assert not processes(box.home)
+
+
+def test_a_disabled_child_fails_before_it_writes_a_token(box):
+    assert service.enable() == 0
+    (box.state / "service.disabled").write_bytes(b"true\n")
+    assert service.run(str(box.start)) == service.EXIT_FAILED
+    assert not (box.state / "console.token").exists()
+
+
 # ---- the stop rules --------------------------------------------------------------------
 
 

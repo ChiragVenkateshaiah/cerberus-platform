@@ -139,6 +139,7 @@ The same commands are `python -m cerberus_app service ...`, run from `console/` 
 - It listens on `127.0.0.1` on a free port. The port and its process id are in `~/.cerberus/service.port`.
 - `start` reads the server config of the current folder and takes no folder argument. With `make`, the current folder is `console/`. The child process gets no `AWS_*` variable.
 - `start` does not need the web build.
+- The line "already running" is not a health check. `start` reads the record and the process id, and sends no request.
 
 Values (fixed; no flag and no variable changes them):
 
