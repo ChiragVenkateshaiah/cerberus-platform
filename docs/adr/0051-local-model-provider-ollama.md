@@ -4,7 +4,9 @@ Date: 2026-12-31
 
 ## Status
 
-Accepted (2026-12-31), design stage. The owner answered "I accept ADR 0051" on 2026-12-31, after the Opus plan and a Sonnet security review of the record (CHANGES; 5 blocking and 7 minor findings, all applied). Nothing is built. Amends ADR 0039 D5 and D8, ADR 0041 D6, ADR 0043 D3 and ADR 0050 Amendment 2 D11.7 by name.
+Accepted (2026-12-31), design stage. The owner answered "I accept ADR 0051" on 2026-12-31, after the Opus plan and a Sonnet security review of the record (CHANGES; 5 blocking and 7 minor findings, all applied). At acceptance nothing was built. S5b1 is built (2027-01-01, #577); the adapter and the local gate are not. Amends ADR 0039 D5 and D8, ADR 0041 D6, ADR 0043 D3 and ADR 0050 Amendment 2 D11.7 by name.
+
+Amendment 1 of 2027-01-01 (Accepted 2027-01-01): the shared service and `--standalone` start in the cerberus scope and ignore an enabled Ollama provider; the local gate reads the server's effective scope. See "Amendment 1 (2027-01-01)" at the end of this record.
 
 Owner decisions of 2026-12-31 that this record uses:
 
@@ -224,21 +226,103 @@ Well-Architected: Security, Cost ($0), Operational Excellence (label and scope s
 
 ## Acceptance evidence
 
-Status: **Accepted** (2026-12-31), design stage. Nothing is built.
+Status: **Accepted** (2026-12-31), design stage. At acceptance nothing was built. S5b1 is built (2027-01-01, #577); the adapter and the local gate are not.
 
-| Claim | Evidence | State on 2026-12-31 |
+| Claim | Evidence | State |
 |---|---|---|
 | Owner words, verbatim (Ollama as a second small model for tests) | the plan, section 1; quoted in Status | done 2026-12-31 (quoted) |
 | Owner agrees O9, O10 and O11 | the plan, section 1 | done 2026-12-31 |
 | Owner answers 1 to 4 (gate, S5b split, F-9 order, fixtures only) | the plan, section 9 | done 2026-12-31 |
 | Owner says "I accept ADR 0051" | owner word | done 2026-12-31 ("I accept #550, change the status to accepted") |
-| S5b1 merged (scope switch and config keys) | the S5b1 PR | pending |
+| S5b1 merged (scope switch and config keys) | the S5b1 PR | done 2027-01-01 (#577) |
 | S5b2 merged (adapter, local gate and label) | the S5b2 PR | pending |
-| F-9 merged (ADR 0024 Amendment 1) | the F-9 PR; owner accepts that amendment first | pending |
-| Sonnet security review of S5b1 and S5b2 | review record | pending |
+| F-9 merged (ADR 0024 Amendment 1) | the F-9 PR; owner accepts that amendment first | done 2026-12-31 (#560) |
+| Sonnet security review of S5b1 | the Review section of PR #577 | done 2027-01-01 (APPROVE, no blocking findings) |
+| Sonnet security review of S5b2 | review record | pending |
 | Owner local run (one session on replay data, owner's model) | run record or a note in `docs/guides/cli.md` | pending |
 
 ## How to review
 
 1. Read D1 to D10 in this record.
 2. The owner accepted this record on 2026-12-31. A later change is a numbered change list or an amendment.
+
+## Amendment 1 (2027-01-01): cerberus-only servers and the effective scope
+
+Status: **Accepted** (2027-01-01), design stage. The owner chose the option on 2027-01-01 and then said "I accept ADR 0051 Amendment 1" on 2027-01-01. This amendment adds to D1, D2, D3 and D9. It does not rewrite D1 to D10.
+
+Plan: [the plan](../plans/2027-01-01-adr-0051-amendment-1.md).
+
+### Context
+
+Owner words of 2027-01-01, verbatim: "yes, start the ADR 0051 amendment with recommended option".
+
+The option offered, verbatim: "Keep it: `make tui` continues to work. We record the exception in an ADR 0051 amendment. S5b2 must read the server's real scope, not the config value."
+
+Not chosen: the two servers also stop.
+
+Facts, with the file paths (checked in the repo on 2027-01-01):
+
+- D2 says that `enabled: true` with scope `cerberus` stops the server at start.
+- `_serve` in `console/cerberus_app/service.py` and `run` in `console/cerberus_app/standalone.py` call `build(scope="cerberus")` and then attach the loaded `server_config`, which keeps the scope of the global file. With a `generic` global file and `enabled: true`, both servers start.
+- `serve` builds with `server_config.values["scope"]`, which the `--scope cerberus` flag has already narrowed (`console/cerberus_app/server.py`).
+- This is not a full bypass. `enabled: true` with a global file that is not `generic` is a config error for every server that loads the config (`console/cerberus_investigator/server_config.py`).
+- `console/tests/test_service.py` and `console/tests/test_standalone.py` check that the two servers start and report scope `cerberus`. Nothing checks the models list.
+- The TUI status line reads the scope from `/api/inv/policy`, which is the scope of the investigator.
+- `serve` and the shared service share the state folder `~/.cerberus`, so they cannot run together.
+- PR #577 (S5b1) merged on 2027-01-01.
+
+### Decision
+
+1. **Effective scope (adds to D1).** The effective scope is the scope the running server was built with (`investigator.scope`). The config value is only an input. `/api/inv/policy` reports the effective scope, and the status line uses it to show `scope: generic`.
+2. **Exception to D2.** The shared service and `--standalone` always run in the `cerberus` scope. With a global file of scope `generic` and `enabled: true`, they start and ignore `provider.ollama`: no Ollama factory or adapter is built, no Ollama model is listed, and no connection is made to the Ollama URL.
+3. **The stop rule stays elsewhere.** With `enabled: true` and an effective scope of `cerberus`, `serve` and `--investigator` stop at start, also when `--scope cerberus` did the narrowing. `enabled: true` without `generic` in the global file is a config error for every server that loads the config, the shared service and `--standalone` included.
+4. **Local gate (D3).** The `scope` argument of `local_gate(adapter, config, scope)` is always `investigator.scope`. The caller never passes `server_config.values["scope"]`. The gate never reads a scope from the config. A missing or unknown scope is refused.
+5. **Second check at construction (D3).** The server refuses to build when an `OllamaAdapterFactory` is given and the effective scope is not `generic`. The two cerberus-only servers pass no live models.
+6. **Models list (D9).** `/api/inv/models` lists an Ollama model only when `local_gate` passes with the effective scope. In the `cerberus` scope:
+   - a request that names `ollama:<name>` is refused, also for a session first made under `serve`;
+   - a configured default model `ollama:<name>` is not used, the default stays the fake model, and this key alone does not stop the start (rule 3 still applies).
+7. **Route to Ollama.** Use `make serve` with the `generic` global file, then the TUI with `--server http://127.0.0.1:8765`. Stop the shared service first, because both use one state folder. No flag makes the shared service or `--standalone` generic.
+
+### Amends by name
+
+- **ADR 0051 D2.** One exception (rule 2).
+- **ADR 0051 D1, D3 and D9.** Made precise, not loosened.
+- No other ADR changes. ADR 0043 D3 holds. ADR 0050 Amendment 2 D13 is unchanged.
+
+### Consequences
+
+Good:
+
+- `make tui` keeps working.
+- The two servers are always narrower than the file.
+- The cost is $0, and there is no new power.
+
+Given up:
+
+- An enabled provider is ignored with no runtime message.
+- Ollama needs a foreground `serve`.
+
+Reversal triggers:
+
+- A server with the effective scope `cerberus` lists an Ollama model or calls one.
+- The local gate, the adapter construction or the models list trusts the config scope. The load-time stop check of rule 3 is not a trigger; it can only refuse a start.
+
+Well-Architected: Security (least privilege, fail closed), Operational Excellence (one documented route), Cost ($0).
+
+### Acceptance evidence
+
+Status: **Accepted** (2027-01-01), design stage. Rules 4 to 6 are not built.
+
+| Claim | Evidence | State on 2027-01-01 |
+|---|---|---|
+| Owner chose the option | quoted in Context | done |
+| The two servers start in the `cerberus` scope with Ollama enabled | `console/tests/test_service.py`, `console/tests/test_standalone.py`, #577 | done |
+| Opus plan | [the plan](../plans/2027-01-01-adr-0051-amendment-1.md) | done |
+| Review of this text | Opus review: CHANGES (2 blocking, 6 minor wording findings), all applied; #578 | done |
+| Owner says "I accept" | owner word: "I accept ADR 0051 Amendment 1, merge #578" | done |
+| Rules 4 to 6 in code and tests | the S5b2 PR | pending |
+
+### How to review
+
+1. Read rules 1 to 7.
+2. Answer "I accept ADR 0051 Amendment 1", or send a numbered change list.
