@@ -39,7 +39,7 @@ Each layer has its own config file.
 | Tools | `cerberus.json` | Server |
 | Plugins | `cerberus.json` | Server (gated, not built) |
 | MCP | `cerberus.json` | Server (gated, not built) |
-| Ollama provider (`provider.ollama`) | `cerberus.json` | Server (planned, ADR 0051) |
+| Ollama provider (`provider.ollama`) | `cerberus.json`, global file only | Server (keys checked; adapter not built, ADR 0051) |
 
 The paths are:
 
@@ -65,6 +65,29 @@ Objects merge deeply. Arrays and scalars replace the lower value.
 ### Why the split exists
 
 Two clients can share one server. The terminal and the desktop both use the same sessions, agents, models and permissions. If those settings lived in a client file, each client could show a different answer. So the server owns them in `cerberus.json`. Each client keeps only its own look and keys in `cli.json`.
+
+## The scope and the Ollama keys
+
+Only the global file sets `scope` (`cerberus` or `generic`, default `cerberus`). The start flag
+`--scope cerberus` narrows it. `--scope generic` cannot widen it. In the generic scope the terminal
+status line shows `scope: generic`, and `--decisions` and `--house-rules` are refused. The shared
+service and `--standalone` always use the cerberus scope.
+
+The global file may hold `provider.ollama` (ADR 0051 D2):
+
+| Key | Value |
+|---|---|
+| `enabled` | `true` or `false` (default). `true` needs the other three keys and `"scope": "generic"` in the global file. |
+| `url` | `http://127.0.0.1:PORT` or `http://[::1]:PORT`. No path. |
+| `models` | 1 to 8 names: lowercase letters, digits, `.`, `_`, `:` and `-`. No `/`. |
+| `model` | One of `models`. |
+
+With `enabled: true` and no generic scope, `serve` and `--investigator` stop. This includes a
+narrowing with `--scope cerberus`. With a global file in the generic scope, the shared service and
+`--standalone` still start, in the cerberus scope, and ignore the provider.
+
+The top-level `model` may be `ollama:NAME`, in the global or a project file, only when `NAME` is in
+`provider.ollama.models`. Nothing calls Ollama yet.
 
 ## Project files
 
@@ -174,7 +197,7 @@ make tui ARGS='--standalone [directory] [--last]'
 
 ## The local model
 
-Ollama is planned under ADR 0051. ADR 0051 is not written yet.
+Ollama is planned under [ADR 0051](../adr/0051-local-model-provider-ollama.md). Only its config keys are built.
 
 - Ollama runs only on loopback: `http://127.0.0.1:<port>` or `http://[::1]:<port>` (ADR 0051 intent).
 - You must bind Ollama to `127.0.0.1` (ADR 0051 intent). If Ollama listens on `0.0.0.0`, other machines can reach it. Cerberus cannot enforce this.

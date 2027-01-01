@@ -261,11 +261,16 @@ def test_the_flag_is_off_by_default_and_refuses_the_generic_scope(tmp_path):
         inv_app.build(state_dir=tmp_path / "gen", scope="generic", house_rules=True)
 
 
-def test_the_start_flag_needs_the_investigator_and_the_cerberus_scope(capsys):
+def test_the_start_flag_needs_the_investigator_and_the_cerberus_scope(tmp_path, capsys):
     from cerberus_app import server
 
     assert server.main(["--house-rules"], environ={}) == 2
-    assert server.main(["--investigator", "--house-rules", "--scope", "generic"], environ={}) == 2
+    folder = tmp_path / ".config" / "cerberus"  # the generic scope comes from the global file
+    folder.mkdir(parents=True)
+    (folder / "cerberus.json").write_text('{"scope":"generic"}')
+    (folder / "cerberus.json").chmod(0o600)
+    env = {"HOME": str(tmp_path)}
+    assert server.main(["--investigator", "--house-rules", "--scope", "generic"], environ=env) == 2
     assert "house rules" in capsys.readouterr().err
 
 

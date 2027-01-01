@@ -631,6 +631,7 @@ def test_scope_defaults_to_cerberus_and_generic_is_refused_in_container(
 ):
     home = tmp_path / "home"
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     assert scope.DEFAULT == "cerberus"
     assert scope.SCOPES == ("cerberus", "generic")
     with pytest.raises(ValueError):
@@ -648,6 +649,10 @@ def test_scope_defaults_to_cerberus_and_generic_is_refused_in_container(
     assert text in capsys.readouterr().err
     assert server.main(["--decisions"]) == 2
     assert "--decisions needs --investigator." in capsys.readouterr().err
+    config = home / ".config" / "cerberus" / "cerberus.json"  # the flag alone cannot widen
+    config.parent.mkdir(parents=True)
+    config.write_text('{"scope":"generic"}')
+    config.chmod(0o600)
     assert server.main(["--investigator", "--decisions", "--scope", "generic"]) == 2
     assert "decision marks need the cerberus scope." in capsys.readouterr().err
     assert not (home / ".cerberus").exists()

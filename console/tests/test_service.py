@@ -549,3 +549,22 @@ def test_concurrent_start_and_disable_always_end_disabled_with_no_process(box):
         assert stop.returncode == 0
         wait_for(lambda: not processes(box.home))
         assert box.flag() == b"true\n"
+
+
+@pytest.mark.parametrize("provider", [False, True], ids=["no-provider", "ollama-enabled"])
+def test_a_global_generic_file_leaves_the_service_in_the_cerberus_scope(box, provider):
+    """ADR 0051 D1: the scope is hard-coded to cerberus here, which is narrower than the file."""
+    folder = box.home / ".config" / "cerberus"
+    folder.mkdir(parents=True)
+    ollama = {"enabled": True, "url": "http://127.0.0.1:11434", "models": ["s"], "model": "s"}
+    config = {"scope": "generic", **({"provider": {"ollama": ollama}} if provider else {})}
+    (folder / "cerberus.json").write_text(json.dumps(config))
+    (folder / "cerberus.json").chmod(0o600)
+    assert box.cli("start")[0] == 0
+    port, token = box.record()[0], box.token()
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    try:
+        connection.request("GET", "/api/inv/policy", headers={"X-Cerberus-Token": token})
+        assert json.loads(connection.getresponse().read())["scope"] == "cerberus"
+    finally:
+        connection.close()

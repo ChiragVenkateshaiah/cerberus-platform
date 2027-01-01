@@ -7,6 +7,7 @@ temp HOME are killed.
 
 import contextlib
 import http.client
+import json
 import os
 import signal
 import stat
@@ -436,3 +437,24 @@ def test_the_server_refuses_and_keeps_a_folder_that_is_not_private(box, name, bi
     proc = box.popen([sys.executable, *words], env=env)
     assert proc.wait(timeout=20) == 5
     assert (folder / "keep").read_text() == "keep"
+
+
+@pytest.mark.parametrize("provider", [False, True], ids=["no-provider", "ollama-enabled"])
+def test_a_global_generic_file_leaves_the_private_server_in_the_cerberus_scope(box, provider):
+    """ADR 0051 D1: the scope is hard-coded to cerberus here, which is narrower than the file."""
+    folder = box.home / ".config" / "cerberus"
+    folder.mkdir(parents=True)
+    ollama = {"enabled": True, "url": "http://127.0.0.1:11434", "models": ["s"], "model": "s"}
+    config = {"scope": "generic", **({"provider": {"ollama": ollama}} if provider else {})}
+    (folder / "cerberus.json").write_text(json.dumps(config))
+    (folder / "cerberus.json").chmod(0o600)
+    proc, private, port = box.private("--standalone")
+    token = (private / "console.token").read_text().strip()
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    try:
+        connection.request("GET", "/api/inv/policy", headers={"X-Cerberus-Token": token})
+        assert json.loads(connection.getresponse().read())["scope"] == "cerberus"
+    finally:
+        connection.close()
+    box.quit(proc)
+    box.gone(private)

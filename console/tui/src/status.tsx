@@ -2,7 +2,7 @@
 // token numbers are estimates from the server (ADR 0039 D4).
 import { useTerminalDimensions } from "@opentui/solid";
 import { Show } from "solid-js";
-import { callMeterText, clean, costMeterText, FOOTER_VERSION, tokenMeterText, type ConsoleState } from "console-client-core";
+import { callMeterText, clean, costMeterText, FOOTER_VERSION, tokenMeterText, type Api, type ConsoleState } from "console-client-core";
 import { SafeText } from "./safe";
 import { modelOf } from "./model-of";
 import { ACCENT, DIM, ERROR, TEXT } from "./colors";
@@ -41,17 +41,43 @@ export const CONNECTION_TEXT = "conn: loopback";
 /** The mode text of the status line. The fake model is the only model (ADR 0039 D8). */
 export const MODE_TEXT = "mode: fake";
 
+/** The scope item of the status line (ADR 0051 D1). It shows only for the generic scope. */
+export const GENERIC_SCOPE_TEXT = "scope: generic";
+
+/** The tries of the scope read and the wait between two tries. */
+export const SCOPE_READ_TRIES = 3;
+export const SCOPE_RETRY_MS = 500;
+
+/**
+ * The scope of the server, from the policy read. A failed read is tried again, a bounded number of times.
+ * The last failure gives undefined: the start goes on. The wait does not keep the process alive.
+ */
+export async function readScope(api: Pick<Api, "getPolicy">, retryMs = SCOPE_RETRY_MS): Promise<string | undefined> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return (await api.getPolicy()).scope;
+    } catch {
+      if (attempt >= SCOPE_READ_TRIES) return undefined;
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, retryMs).unref();
+      });
+    }
+  }
+}
+
 /**
  * The bottom status line (ADR 0050 D2, slice T2): one line, cut to the width, never wrapped. The cut is a plain
  * slice with no "..." mark, so the last items go first. The version row above it shows at the side panel's width
  * (21.21 S2). The error line below it is unchanged.
  */
-export function Footer(props: { state: ConsoleState }) {
+export function Footer(props: { state: ConsoleState; scope?: string }) {
   const dimensions = useTerminalDimensions();
   const showVersion = () => dimensions().width >= VERSION_COLUMNS;
   const line = () => {
     const s = props.state;
     const items = [
+      // First, so the width cut drops it last: the generic scope is shown all the time.
+      ...(props.scope === "generic" ? [GENERIC_SCOPE_TEXT] : []),
       `status: ${s.session.status}`,
       callMeterText(s.context.modelCalls, MAX_MODEL_CALLS),
       `model: ${modelLabel(s)}`,

@@ -2,8 +2,10 @@
 // line to stderr and exits 1: the text never names a path, a token or a server reply.
 import { createCliRenderer, type CliRenderer } from "@opentui/core";
 import { render } from "@opentui/solid";
+import { createSignal } from "solid-js";
 import { ConfigError, createConsoleStore, createTabSet, VERSION_LINE, type Api } from "console-client-core";
 import { App } from "./app";
+import { readScope } from "./status";
 import { writeExport } from "./export-file";
 import { loadApi, readCliSettings, TOKEN_MISSING_TEXT } from "./config";
 import { applyTheme } from "./colors";
@@ -67,6 +69,9 @@ async function main(): Promise<void> {
       return { store, session: createConsoleSession({ api, store }) };
     },
   });
+  // The server scope for the status line (ADR 0051 D1), retried a few times. A last failure shows nothing and stops nothing.
+  const [serverScope, setServerScope] = createSignal<string | undefined>();
+  void readScope(api).then(setServerScope);
   // The model list fills the eval_status shown in the footer. A failure shows one fixed error line.
   // A tab opened later copies the list of the first tab, so every tab shown now gets it.
   api.listModels().then(
@@ -108,6 +113,7 @@ async function main(): Promise<void> {
           onQuit={() => renderer.destroy()}
           resumeLast={resumeLast}
           sidebarList
+          serverScope={serverScope()}
           writeExport={writeExport}
           keys={settings.keys}
           leader={settings.leader}

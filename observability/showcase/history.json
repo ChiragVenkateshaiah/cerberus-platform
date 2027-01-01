@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-01T07:25:42Z",
+  "generated_at": "2027-01-01T08:48:58Z",
   "phases": [
     {
       "number": 0,
@@ -4093,6 +4093,12 @@
           },
           {
             "number": 575,
+            "title": "feat(console): --standalone private server (21.23g)",
+            "date": "2027-01-01",
+            "merge": "404a90b"
+          },
+          {
+            "number": 577,
             "pending": true
           }
         ],
@@ -5807,6 +5813,12 @@
       "title": "feat(console): shared service, service start and TUI discovery (21.23f)",
       "date": "2027-01-01",
       "merge": "7b63267"
+    },
+    {
+      "number": 575,
+      "title": "feat(console): --standalone private server (21.23g)",
+      "date": "2027-01-01",
+      "merge": "404a90b"
     }
   ]
 }
