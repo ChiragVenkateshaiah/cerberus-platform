@@ -25,7 +25,7 @@ RUN bun run build && bun run check-bundle
 
 # Stage 2: the runtime. No ARG here, no ENV that holds a secret, no VOLUME.
 # python:3.12-slim-bookworm
-FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
 ENV PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
 COPY console/requirements-app.txt console/requirements-app.txt
