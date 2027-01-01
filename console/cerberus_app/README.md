@@ -156,7 +156,10 @@ make serve ARGS='<directory> --port N'                 # from the repository roo
   `scope: generic`.
 - The global file may hold `provider.ollama`: `enabled` (default `false`), `url`
   (`http://127.0.0.1:PORT` or `http://[::1]:PORT`), `models` (1 to 8 names) and `model` (one of
-  `models`). `enabled: true` needs all three and the generic scope, or the start stops.
+  `models`). `enabled: true` needs all three and `"scope": "generic"` in the global file.
+- With `enabled: true` and no generic scope, `serve` and `--investigator` stop. This includes a
+  narrowing with `--scope cerberus`. With a global file in the generic scope, the shared service and
+  `--standalone` still start, in the cerberus scope, and ignore the provider.
 - No Ollama call is made yet: the adapter and the local gate are a later step (S5b2).
 - `service` and `--standalone` always run in the cerberus scope, whatever the global file says.
 

@@ -77,10 +77,14 @@ The global file may hold `provider.ollama` (ADR 0051 D2):
 
 | Key | Value |
 |---|---|
-| `enabled` | `true` or `false` (default). `true` needs the other three keys and the generic scope. |
+| `enabled` | `true` or `false` (default). `true` needs the other three keys and `"scope": "generic"` in the global file. |
 | `url` | `http://127.0.0.1:PORT` or `http://[::1]:PORT`. No path. |
 | `models` | 1 to 8 names: lowercase letters, digits, `.`, `_`, `:` and `-`. No `/`. |
 | `model` | One of `models`. |
+
+With `enabled: true` and no generic scope, `serve` and `--investigator` stop. This includes a
+narrowing with `--scope cerberus`. With a global file in the generic scope, the shared service and
+`--standalone` still start, in the cerberus scope, and ignore the provider.
 
 The top-level `model` may be `ollama:NAME`, in the global or a project file, only when `NAME` is in
 `provider.ollama.models`. Nothing calls Ollama yet.

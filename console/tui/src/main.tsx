@@ -69,7 +69,7 @@ async function main(): Promise<void> {
       return { store, session: createConsoleSession({ api, store }) };
     },
   });
-  // The server scope for the status line (ADR 0051 D1), read once. A failed read shows nothing and stops nothing.
+  // The server scope for the status line (ADR 0051 D1), retried a few times. A last failure shows nothing and stops nothing.
   const [serverScope, setServerScope] = createSignal<string | undefined>();
   void readScope(api).then(setServerScope);
   // The model list fills the eval_status shown in the footer. A failure shows one fixed error line.

@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { testRender } from "@opentui/solid";
 import { createConsoleStore } from "console-client-core";
-import { Footer, GENERIC_SCOPE_TEXT, readScope } from "./status";
+import { Footer, GENERIC_SCOPE_TEXT, readScope, SCOPE_READ_TRIES } from "./status";
 
 test("a status-line meter with a 12-digit count shows <ACCOUNT_ID>, not the digits", async () => {
   const store = createConsoleStore();
@@ -44,12 +44,36 @@ test("readScope gives the scope of the policy", async () => {
   expect(GENERIC_SCOPE_TEXT).toBe("scope: generic");
 });
 
-test("a failed policy read, async or sync, gives no scope and does not throw", async () => {
-  const rejected = { getPolicy: () => Promise.reject(new Error("no server")) };
+test("a failed policy read is tried again, and a later success gives the scope", async () => {
+  let calls = 0;
+  const api = {
+    getPolicy: async () => {
+      calls += 1;
+      if (calls === 1) throw new Error("no server yet");
+      return { scope: "generic" };
+    },
+  } as unknown as Parameters<typeof readScope>[0];
+  expect(await readScope(api, 1)).toBe("generic");
+  expect(calls).toBe(2);
+});
+
+test("a policy read that always fails, async or sync, stops after the last try with no scope", async () => {
+  let calls = 0;
+  const rejected = {
+    getPolicy: () => {
+      calls += 1;
+      return Promise.reject(new Error("no server"));
+    },
+  };
   const thrown = {
     getPolicy: () => {
+      calls += 1;
       throw new Error("no server");
     },
   };
-  for (const api of [rejected, thrown]) expect(await readScope(api)).toBeUndefined();
+  for (const api of [rejected, thrown]) {
+    calls = 0;
+    expect(await readScope(api, 1)).toBeUndefined();
+    expect(calls).toBe(SCOPE_READ_TRIES);
+  }
 });

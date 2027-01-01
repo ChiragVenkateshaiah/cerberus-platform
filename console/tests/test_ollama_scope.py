@@ -4,6 +4,7 @@ The loader and scope tests need only the standard library. The start tests are i
 test_app_server.py, which runs with FastAPI in CI.
 """
 
+import inspect
 import json
 import os
 import sys
@@ -16,6 +17,8 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "agents"))
 sys.path.insert(0, str(REPO / "console"))
 # ruff: noqa: E402  (the imports below need the agents and console paths)
+from cerberus_core.gate import gate
+
 from cerberus_investigator import scope
 from cerberus_investigator.server_config import ConfigError, load_server_config
 
@@ -365,4 +368,5 @@ def test_the_image_does_not_hold_the_investigator_or_the_ollama_adapter():
 
 def test_the_core_gate_does_not_read_the_scope():
     # gate() and the Bedrock path are the same in both scopes (ADR 0051 D1, D3).
-    assert "scope" not in (REPO / "agents/cerberus_core/gate.py").read_text()
+    # Only gate() is read: ADR 0051 D3 adds a local_gate(adapter, config, scope) beside it.
+    assert "scope" not in inspect.getsource(gate)

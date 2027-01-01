@@ -44,12 +44,24 @@ export const MODE_TEXT = "mode: fake";
 /** The scope item of the status line (ADR 0051 D1). It shows only for the generic scope. */
 export const GENERIC_SCOPE_TEXT = "scope: generic";
 
-/** The scope of the server, from the policy read. A failed read gives undefined: the start goes on. */
-export async function readScope(api: Pick<Api, "getPolicy">): Promise<string | undefined> {
-  try {
-    return (await api.getPolicy()).scope;
-  } catch {
-    return undefined;
+/** The tries of the scope read and the wait between two tries. */
+export const SCOPE_READ_TRIES = 3;
+export const SCOPE_RETRY_MS = 500;
+
+/**
+ * The scope of the server, from the policy read. A failed read is tried again, a bounded number of times.
+ * The last failure gives undefined: the start goes on. The wait does not keep the process alive.
+ */
+export async function readScope(api: Pick<Api, "getPolicy">, retryMs = SCOPE_RETRY_MS): Promise<string | undefined> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return (await api.getPolicy()).scope;
+    } catch {
+      if (attempt >= SCOPE_READ_TRIES) return undefined;
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, retryMs).unref();
+      });
+    }
   }
 }
 

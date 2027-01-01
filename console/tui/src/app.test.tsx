@@ -57,6 +57,19 @@ test("the top line and the footer show at start", async () => {
   }
 });
 
+test("the app passes the server scope to the status line", async () => {
+  const store = createConsoleStore();
+  const setup = await testRender(
+    () => <App session={fakeSession() as ConsoleSession} store={store} api={{} as Api} onQuit={() => {}} serverScope="generic" />,
+    { width: 100, height: 30, exitOnCtrlC: false },
+  );
+  try {
+    expect(await frameOf(setup)).toContain("scope: generic");
+  } finally {
+    await setup.dispose();
+  }
+});
+
 test("Enter sends the typed text and clears the draft", async () => {
   const { setup, session } = await mount(100, 30);
   try {
