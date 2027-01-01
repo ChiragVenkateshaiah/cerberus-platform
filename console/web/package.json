@@ -21,7 +21,7 @@
     "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "4.3.5",
     "tailwindcss": "4.3.5",
-    "vite": "8.4.4",
+    "vite": "8.4.6",
     "vite-plugin-solid": "2.11.17"
   }
 }
