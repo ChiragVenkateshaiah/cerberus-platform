@@ -13,10 +13,32 @@ import hashlib
 import json
 import os
 import stat
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
 from cerberus_investigator import model_catalog
+
+# The spend clock of the offline tests: 2026-12-25 12:00 UTC, in the month of the table (2026-12).
+# The ledger month comes from this clock. The real clock is in 2027-01 and is refused (cap_month).
+TEST_DAY_EPOCH = datetime(2026, 12, 25, 12, tzinfo=UTC).timestamp()
+
+
+def pin_spend_clock(monkeypatch) -> None:
+    """Make the factories book spend on TEST_DAY_EPOCH, unless a test passes its own clock.
+
+    The default `clock=time.time` is bound when the class is defined, so patching `time.time` does
+    not reach it. This wraps `__init__` and fills in `clock` only when the caller leaves it out.
+    """
+    from cerberus_investigator import bedrock_adapter  # imported here: the agents path is needed
+
+    real_init = bedrock_adapter.BedrockAdapterFactory.__init__
+
+    def init(self, route, runtime_for, **kwargs):
+        kwargs.setdefault("clock", lambda: TEST_DAY_EPOCH)
+        real_init(self, route, runtime_for, **kwargs)
+
+    monkeypatch.setattr(bedrock_adapter.BedrockAdapterFactory, "__init__", init)
 
 
 class ClientError(Exception):

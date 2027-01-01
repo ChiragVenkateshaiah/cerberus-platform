@@ -33,6 +33,7 @@ from fake_bedrock import (
     StubRuntime,
     full_gates,
     passing_record,
+    pin_spend_clock,
     text_reply,
     tool_reply,
     write_passing_record,
@@ -61,6 +62,12 @@ def money_ok_for_today(monkeypatch):
     """A dated money OK that covers the test day. Tests that need none patch the list again."""
     monkeypatch.setattr(model_catalog, "MONEY_OK_WINDOWS", WINDOW)
     monkeypatch.setattr(model_catalog, "utc_today", lambda: TODAY)
+
+
+@pytest.fixture(autouse=True)
+def spend_clock_is_december(monkeypatch):
+    """The ledger month is 2026-12 (the table). See fake_bedrock.pin_spend_clock."""
+    pin_spend_clock(monkeypatch)
 
 
 @pytest.fixture(autouse=True)
