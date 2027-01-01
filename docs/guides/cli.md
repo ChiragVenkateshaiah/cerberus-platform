@@ -43,7 +43,7 @@ Each layer has its own config file.
 
 The paths are:
 
-- Client config: `~/.config/cerberus/cli.json`, or `cli.jsonc`.
+- Client config: `cli.json` or `cli.jsonc` in `~/.config/cerberus/`. When `XDG_CONFIG_HOME` is an absolute path, the folder is `$XDG_CONFIG_HOME/cerberus/`.
 - Server config: `~/.config/cerberus/cerberus.json`, or `cerberus.jsonc`.
 - Project config: `cerberus.json`, or `cerberus.jsonc`, in your project folder.
 - State: `~/.cerberus/`. The token, the sessions, the decision marks and the house rules stay here.
@@ -51,7 +51,7 @@ The paths are:
 
 Both config files accept JSONC. JSONC allows comments and trailing commas. If `cli.json` and `cli.jsonc` sit in one folder, that is an error. The error names both files.
 
-The `/settings` panel in the terminal client (ADR 0052) shows the `theme`, `startSidebar` and `startToolBlocks` settings, and the key rows (each action chord and the leader chord). A change lasts for the run until Save. Save writes the changed settings to `cli.json` or `cli.jsonc`, and only the owner's Enter on the Save row writes (ADR 0052 D4). The theme change applies at the next start. Enter on a key row takes the next key press as the new chord. A reserved, duplicate or swapped chord is refused with a fixed line, and Undo changes drops the run changes (ADR 0052 D2, slice ST4).
+The `/settings` panel in the terminal client (ADR 0052) shows the `theme`, `startSidebar` and `startToolBlocks` settings, and the key rows (each action chord and the leader chord). A change lasts for the run until Save. Save writes the changed settings to `cli.json` or `cli.jsonc`, and only the owner's Enter on the Save row writes (ADR 0052 D4). The theme change applies at the next start. Enter on a key row takes the next key press as the new chord. A reserved chord, a chord that another action uses, and a chord that is the default of another action are refused with a fixed line. Undo changes drops the run changes (ADR 0052 D2, slice ST4).
 
 The precedence is, from low to high:
 
@@ -99,7 +99,7 @@ Today the client reads `~/.cerberus/console.json`. Only the client settings are 
 - With no `cli.json` or `cli.jsonc`, the client still reads the old file.
 - The client shows a one-line notice. The notice shows the copy command.
 - Nothing moves or writes the old file on its own.
-- The copy command is planned for slice S2 (unverified): `cp ~/.cerberus/console.json ~/.config/cerberus/cli.json`.
+- The notice shows this command: `install -Dm600 ~/.cerberus/console.json ~/.config/cerberus/cli.json`. It creates the folder and sets mode 0600. The panel's first Save can also copy the non-default values (ADR 0052 D9).
 - The fallback is removed one release after 0.1.0.
 
 ## Commands

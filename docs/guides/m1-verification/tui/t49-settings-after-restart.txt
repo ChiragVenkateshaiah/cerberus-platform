@@ -1,0 +1,30 @@
+FAKE MODEL - synthetic text only
+> 1 New
+
+
+
+
+
+
+
+
+
+
+
+
+Client settings
+> theme  dark  (applies at next start)
+  startSidebar  hidden  (set in file)
+  startToolBlocks  auto
+  keys.palette  Ctrl+K
+  keys.sessions  Ctrl+O
+  keys.new  Ctrl+G
+  keys.cancel  Ctrl+X
+  keys.export  Ctrl+E
+  keys.retry  Ctrl+Y
+  keys.help  F1
+Changes last for this run. Save writes them to the file. Escape closes.
+│ > |
+│ Enter sends. Escape cancels a running turn. Ctrl+C clears or quits.
+status: idle | model calls 0 of 12 | model: Fake model (scripted, no cost) | mode: fake | model cost
+error: none
