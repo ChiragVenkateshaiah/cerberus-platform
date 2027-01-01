@@ -309,25 +309,25 @@ messages); Cost ($0).
 
 ## Acceptance evidence
 
-Status: **Accepted** (2026-12-31), design stage. Nothing is built.
+Status: **Accepted** (2026-12-31). Steps ST0 to ST5 are built and merged (2027-01-01).
 
-| Claim | Evidence | State on 2026-12-31 |
+| Claim | Evidence | State on 2027-01-01 |
 |---|---|---|
 | Owner words, verbatim (settings panel as in OpenCode docs) | the plan, section 1; quoted in Status | done 2026-12-31 (quoted) |
 | Owner answers Q1 to Q5 | the plan, section 8 | done 2026-12-31 |
 | Owner answers O-hours and O-reload | the plan, section 8 | done 2026-12-31 (O-hours: the default applies; O-reload: default used) |
 | Owner says "I accept ADR 0052" | owner word | done 2026-12-31 ("merge #556 and I accept ADR 0052") |
 | ST0 merged (acceptance and record edits) | the ST0 PR | done 2026-12-31 (the ST0 PR) |
-| ST1 merged (typed catalogue, layout keys) | the ST1 PR | pending |
-| ST2 merged (panel for Look and Layout, run-only) | the ST2 PR | pending |
-| ST3a merged (pure edit and fuzz tests) | the ST3a PR | pending |
-| ST3b merged (writer, Save, carry-over, Reload) | the ST3b PR | pending |
-| ST4 merged (key rows, F15 fix) | the ST4 PR | pending |
-| ST5 merged (docs, capture, owner look) | the ST5 PR | pending |
+| ST1 merged (typed catalogue, layout keys) | the ST1 PR | done (#559) |
+| ST2 merged (panel for Look and Layout, run-only) | the ST2 PR | done (#562) |
+| ST3a merged (pure edit and fuzz tests) | the ST3a PR | done (#561) |
+| ST3b merged (writer, Save, carry-over, Reload) | the ST3b PR | done (#564) |
+| ST4 merged (key rows, F15 fix) | the ST4 PR | done (#565) |
+| ST5 merged (docs, capture, owner look) | the ST5 PR | done 2027-01-01 (#566; owner look below) |
 | Sonnet record review | review record | done 2026-12-31 (CHANGES, all findings applied) |
-| Sonnet security review of ST3a | review record | pending |
-| Sonnet security review of ST3b | review record | pending |
-| Owner's look (open, change, save, restart) | the ST5 PR and the owner's word | pending |
+| Sonnet security review of ST3a | review record | done (#561, the review-findings fix commit) |
+| Sonnet security review of ST3b | review record | done (#564, the security-review-findings fix commit) |
+| Owner's look (open, change, save, restart) | the ST5 PR and the owner's word | done 2027-01-01 (owner, after the steps of the settings-look guide: "all pass") |
 
 ## How to review
 

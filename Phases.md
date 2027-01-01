@@ -909,7 +909,7 @@ hours._
       - 21.23s ST3a the pure comment-preserving edit, its fuzz tests and its own Sonnet review (5 h): done 2026-12-31 (PR #561)
       - 21.23t ST3b the writer, Save, carry-over from `console.json`, Reload from file, its own Sonnet security review, a new threat-model row and an update of row 29 (4.5 h): done 2026-12-31 (PR #564)
       - 21.23u ST4 key rows with capture, and the fix for the fixed leader heading in help (2.5 h): done 2026-12-31 (PR #565). ST4 owns the D2 "Undo changes" row and the D3 "(set in file)" mark, which ST3b does not build.
-      - 21.23v ST5 docs, a capture and the owner's look (1.5 h): docs, captures and the guide [docs/guides/settings-look.md](docs/guides/settings-look.md) merged 2027-01-01 (PR #566, owner: "merge #566"); open: the result of the owner's look is not recorded
+      - 21.23v ST5 docs, a capture and the owner's look (1.5 h): docs, captures and the guide [docs/guides/settings-look.md](docs/guides/settings-look.md) merged 2027-01-01 (PR #566, owner: "merge #566"); owner's look done 2027-01-01, all steps pass
       - S8+ later pages of the OpenCode docs, not started
 
 ---
