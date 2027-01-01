@@ -33,7 +33,7 @@ tracks what is open and why each newly Accepted ADR was accepted.
 | 0051 | Accepted (2026-12-31), design stage: local model provider (Ollama) for tests, in the generic scope behind its own local gate; amends 0039 D5 and D8, 0041 D6, 0043 D3 and 0050 Amendment 2 D11.7. Opus plan ran; Sonnet security review applied (5 blocking and 7 minor findings). The owner said "I accept ADR 0051" on 2026-12-31. S5b1 built (#577); S5b2 not built |
 | 0052 | Accepted (2026-12-31), design stage: the client settings panel and the cli.json write path (an owner Save; a comment-preserving edit with strict checks); amends 0050 Amendment 2 D12, D13 rule c and D15, 0050 D8 and 0045 D1 by name; Milestone 1 now includes the panel (21 h (U)). Opus plan ran; Sonnet review applied (5 blocking and 7 minor findings). The owner said "I accept ADR 0052" on 2026-12-31; O-hours: the default applies (21 h accepted). Built: ST0 to ST5 merged (#558 to #566); the owner's look passed 2027-01-01 |
 | 0024 amendment 1 | Accepted (2026-12-31), design stage: rule 4 also masks a bare run of 12 digits (finding F-9 from ADR 0050's Phase A); inside ADR 0024, no new number. Owner's dialog answer recorded; the owner said "I accept Amendment 1" on 2026-12-31 for the text as written (option (a), a bare 12-digit run only). Owner choice O1 (also mask the dashed 4-4-4 form) stays open as a later add-on; see the amendment's Summary for the PR. Built in PR #560 (2026-12-31) |
-| 0051 amendment 1 | Proposed (2027-01-01): the shared service and `--standalone` start in the cerberus scope and ignore an enabled Ollama provider; the local gate reads the server's effective scope; inside ADR 0051, no new number. The owner chose the option on 2027-01-01, which is not acceptance of the text. Rules 4 to 6 are not built |
+| 0051 amendment 1 | Accepted (2027-01-01), design stage: the shared service and `--standalone` start in the cerberus scope and ignore an enabled Ollama provider; the local gate reads the server's effective scope; inside ADR 0051, no new number. The owner said "I accept ADR 0051 Amendment 1" on 2027-01-01. Rules 4 to 6 are not built |
 
 0030 accepted 2026-11-28 after Run A (s1127100843-a) passed, by owner answer
 of 2026-11-25. 0033 accepted 2026-12-02 in the Phase 17 close-out PR, after the
@@ -645,15 +645,15 @@ Not Accepted. The owner decides acceptance ("I accept" for this text). Nothing i
 | Slices S1 to S3 (Python, client-core, TUI and web tests) | per-slice evidence | pending |
 | Threat model rows 47 and the sanitiser rows updated | `docs/security/console-threat-model.md` | pending |
 
-## Proposed record: 0051 amendment 1 (Proposed 2027-01-01)
+## Proposed record: 0051 amendment 1 (Accepted 2027-01-01)
 
-Not Accepted. The owner decides acceptance ("I accept" for this text). The choice of the option is not that acceptance. The amendment is inside ADR 0051 (no new ADR number). The plan is [the plan](plans/2027-01-01-adr-0051-amendment-1.md).
+Accepted by the owner on 2027-01-01, design stage. The amendment is inside ADR 0051 (no new ADR number). The plan is [the plan](plans/2027-01-01-adr-0051-amendment-1.md).
 
 | Claim | Evidence | State |
 |---|---|---|
 | Owner chose the option on 2027-01-01 | ADR 0051 "Amendment 1 (2027-01-01)", Context | done 2027-01-01 |
 | The two servers start in the cerberus scope with Ollama enabled | `console/tests/test_service.py`, `console/tests/test_standalone.py`, #577 | done 2027-01-01 |
 | Opus plan | [the plan](plans/2027-01-01-adr-0051-amendment-1.md) | done 2027-01-01 |
-| Review of the amendment text | review record | pending |
+| Review of the amendment text | Opus review, all findings applied; #578 | done 2027-01-01 |
 | Owner says "I accept" for the amendment text | owner word | pending |
 | Rules 4 to 6 in code and tests | the S5b2 PR | pending |

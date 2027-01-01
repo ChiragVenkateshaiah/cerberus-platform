@@ -6,7 +6,7 @@ Date: 2026-12-31
 
 Accepted (2026-12-31), design stage. The owner answered "I accept ADR 0051" on 2026-12-31, after the Opus plan and a Sonnet security review of the record (CHANGES; 5 blocking and 7 minor findings, all applied). At acceptance nothing was built. S5b1 is built (2027-01-01, #577); the adapter and the local gate are not. Amends ADR 0039 D5 and D8, ADR 0041 D6, ADR 0043 D3 and ADR 0050 Amendment 2 D11.7 by name.
 
-Amendment 1 of 2027-01-01 (Proposed): the shared service and `--standalone` start in the cerberus scope and ignore an enabled Ollama provider; the local gate reads the server's effective scope. See "Amendment 1 (2027-01-01)" at the end of this record.
+Amendment 1 of 2027-01-01 (Accepted 2027-01-01): the shared service and `--standalone` start in the cerberus scope and ignore an enabled Ollama provider; the local gate reads the server's effective scope. See "Amendment 1 (2027-01-01)" at the end of this record.
 
 Owner decisions of 2026-12-31 that this record uses:
 
@@ -248,7 +248,7 @@ Status: **Accepted** (2026-12-31), design stage. At acceptance nothing was built
 
 ## Amendment 1 (2027-01-01): cerberus-only servers and the effective scope
 
-Status: Proposed. The owner chose the option on 2027-01-01. That choice is not acceptance of this text; only "I accept" for this text is. This amendment adds to D1, D2, D3 and D9. It does not rewrite D1 to D10.
+Status: **Accepted** (2027-01-01), design stage. The owner chose the option on 2027-01-01 and then said "I accept ADR 0051 Amendment 1" on 2027-01-01. This amendment adds to D1, D2, D3 and D9. It does not rewrite D1 to D10.
 
 Plan: [the plan](../plans/2027-01-01-adr-0051-amendment-1.md).
 
@@ -311,15 +311,15 @@ Well-Architected: Security (least privilege, fail closed), Operational Excellenc
 
 ### Acceptance evidence
 
-Status: **Proposed**. Rules 4 to 6 are not built.
+Status: **Accepted** (2027-01-01), design stage. Rules 4 to 6 are not built.
 
 | Claim | Evidence | State on 2027-01-01 |
 |---|---|---|
 | Owner chose the option | quoted in Context | done |
 | The two servers start in the `cerberus` scope with Ollama enabled | `console/tests/test_service.py`, `console/tests/test_standalone.py`, #577 | done |
 | Opus plan | [the plan](../plans/2027-01-01-adr-0051-amendment-1.md) | done |
-| Review of this text | review record | pending |
-| Owner says "I accept" | owner word | pending |
+| Review of this text | Opus review: CHANGES (2 blocking, 6 minor wording findings), all applied; #578 | done |
+| Owner says "I accept" | owner word: "I accept ADR 0051 Amendment 1, merge #578" | done |
 | Rules 4 to 6 in code and tests | the S5b2 PR | pending |
 
 ### How to review
