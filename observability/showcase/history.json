@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-01T08:48:58Z",
+  "generated_at": "2027-01-01T11:20:28Z",
   "phases": [
     {
       "number": 0,
@@ -4099,7 +4099,9 @@
           },
           {
             "number": 577,
-            "pending": true
+            "title": "feat(console): Ollama scope switch and config keys (21.23i)",
+            "date": "2027-01-01",
+            "merge": "40cba19"
           }
         ],
         "runs": []
@@ -5819,6 +5821,12 @@
       "title": "feat(console): --standalone private server (21.23g)",
       "date": "2027-01-01",
       "merge": "404a90b"
+    },
+    {
+      "number": 577,
+      "title": "feat(console): Ollama scope switch and config keys (21.23i)",
+      "date": "2027-01-01",
+      "merge": "40cba19"
     }
   ]
 }

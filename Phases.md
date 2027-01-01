@@ -896,9 +896,9 @@ hours._
       - 21.23f S4b shared service: `service start`, `service set disabled`, lock file, loopback `--server` (3 h): built 2027-01-01 (PR #571)
       - 21.23g S4c `--standalone` private server (1 h): built 2027-01-01 (PR #575; `console/scripts/tui.sh`, `console/cerberus_app/standalone.py`; also the default while the shared service is disabled)
       - 21.23h S5a ADR 0051 Ollama, Opus plan through `/decision` (2 h): done: ADR 0051 accepted 2026-12-31 (PR #550)
-      - 21.23i S5b1 Ollama scope switch and config keys (2.5 h): built 2027-01-01 (PR #577; ADR 0051 D1, D2, D10; own Sonnet security review). Open before S5b2: the shared service and `--standalone` start in the cerberus scope even when the global file enables Ollama
+      - 21.23i S5b1 Ollama scope switch and config keys (2.5 h): built 2027-01-01 (PR #577; ADR 0051 D1, D2, D10; own Sonnet security review). The shared service and `--standalone` start in the cerberus scope and ignore an enabled Ollama: ADR 0051 Amendment 1 (Proposed)
       - 21.23j F9 mask a bare 12-digit run (ADR 0024 Amendment 1; 2 h (U)): done 2026-12-31 (PR #560); the amendment is Accepted (owner, 2026-12-31; text as written: a bare 12-digit run only; the dashed 4-4-4 form stays an open add-on); merge before the first Ollama call against a model (S5b2 owner run)
-      - 21.23k S5b2 Ollama adapter, local gate, "local test model" label (4 h): not started; ADR 0051 accepted 2026-12-31 (PR #550); needs 21.23j merged; own PR and own Sonnet security review
+      - 21.23k S5b2 Ollama adapter, local gate, "local test model" label (4 h): not started; ADR 0051 accepted 2026-12-31 (PR #550); needs 21.23j merged; needs ADR 0051 Amendment 1 accepted; own PR and own Sonnet security review
       - 21.23l S6 `run` on the fake model and on Ollama (2 h): not started
       - 21.23m S6b `mini`, a second interface, with its own owner review (3 h): not started
       - 21.23n S7 `debug paths` (1 h): not started
