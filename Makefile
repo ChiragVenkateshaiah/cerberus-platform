@@ -139,8 +139,10 @@ web-e2e: ## LOCAL and CI (job web-e2e in console-bun.yml, not a required check),
 	cd console/web && bun run e2e
 
 .PHONY: tui
-tui: ## LOCAL, no AWS: the terminal client on the local console server (CERBERUS_INV_URL, CERBERUS_INV_TOKEN_FILE; needs Bun; exits 1 with one line when the settings are bad; ARGS='[directory] [--server URL] [--last]'; ARGS=--last opens the newest session)
-	cd console/tui && bun --conditions=browser src/main.tsx $(ARGS)
+tui: ## LOCAL, no AWS: the terminal client on the local console server (CERBERUS_INV_URL, CERBERUS_INV_TOKEN_FILE; needs Bun; exits 1 with one line when the settings are bad; ARGS='[directory] [--server URL] [--last]'; ARGS=--last opens the newest session; ARGS='--standalone [directory] [--last]' runs a private server that ends with the client, which is also the default while the shared service is disabled)
+	$(if $(findstring --standalone,$(ARGS)),@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV))
+	$(if $(findstring --standalone,$(ARGS)),@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app.txt)
+	@bash console/scripts/tui.sh "$(CURDIR)/$(APP_VENV)/bin/python" $(ARGS)
 
 .PHONY: demo-video
 demo-video: web-build ## LOCAL, no AWS, no model: the narrated, subtitled practice video of the console (demo/; needs ffmpeg, tmux, Bun; the voice model is a one-time download to ~/.cache/cerberus-demo; DEMO_ONLY=s00,t11 makes a slice)
@@ -414,7 +416,7 @@ inv-token: ## OFFLINE: print the investigator token of the last app-investigator
 app-server-test: ## OFFLINE: the Python server tests (headers, Host, Origin, ids, bind, hostile corpus, freeze closure) with the hash-pinned test deps
 	@test -x $(APP_VENV)/bin/python || uv venv -q --python 3.12 $(APP_VENV)
 	@uv pip install -q --python $(APP_VENV)/bin/python --require-hashes -r console/requirements-app-test.txt
-	cd console && CERBERUS_REQUIRE_APP=1 ../$(APP_VENV)/bin/python -m pytest -q tests/test_app_server.py tests/test_app_live.py tests/test_app_closure.py tests/test_investigator.py tests/test_hostile_fixture.py tests/test_decisions.py tests/test_policy.py tests/test_openapi_release.py tests/test_model_gate.py tests/test_core_wiring.py tests/test_bedrock_adapter.py tests/test_live_path.py tests/test_eval_inv.py tests/test_house_rules_app.py tests/test_house_rules_route.py tests/test_hunt_adapter_errors.py tests/test_hunt_adapter_eval.py tests/test_hunt_adapter_files.py tests/test_hunt_adapter_gates.py tests/test_hunt_adapter_server.py tests/test_hunt_support.py tests/test_hunt_fuzz_routes.py tests/test_hunt_auth_matrix.py tests/test_hunt_planted.py tests/test_hunt_limits.py tests/test_hunt_concurrency.py tests/test_hunt_stateful.py tests/test_hunt_masking.py tests/test_hunt_perf.py tests/test_service.py
+	cd console && CERBERUS_REQUIRE_APP=1 ../$(APP_VENV)/bin/python -m pytest -q tests/test_app_server.py tests/test_app_live.py tests/test_app_closure.py tests/test_investigator.py tests/test_hostile_fixture.py tests/test_decisions.py tests/test_policy.py tests/test_openapi_release.py tests/test_model_gate.py tests/test_core_wiring.py tests/test_bedrock_adapter.py tests/test_live_path.py tests/test_eval_inv.py tests/test_house_rules_app.py tests/test_house_rules_route.py tests/test_hunt_adapter_errors.py tests/test_hunt_adapter_eval.py tests/test_hunt_adapter_files.py tests/test_hunt_adapter_gates.py tests/test_hunt_adapter_server.py tests/test_hunt_support.py tests/test_hunt_fuzz_routes.py tests/test_hunt_auth_matrix.py tests/test_hunt_planted.py tests/test_hunt_limits.py tests/test_hunt_concurrency.py tests/test_hunt_stateful.py tests/test_hunt_masking.py tests/test_hunt_perf.py tests/test_service.py tests/test_standalone.py
 
 # 21.11e prework (ADR 0039 D7): the offline eval and injection harness on the fake model, $0. It is not part of the server.
 eval-inv: ## OFFLINE, fake model, $0: run the 20 scripted sessions and the injection suite on FakeAdapter (console/eval_inv); refuses when the pass rules differ from rules.sha256
