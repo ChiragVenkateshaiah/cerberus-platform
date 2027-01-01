@@ -26,6 +26,14 @@ Bun must be on `PATH`. The client reads `CERBERUS_INV_URL` (the server address) 
 `CERBERUS_INV_TOKEN_FILE` (the token file). Without them it uses the defaults in `src/config.ts`.
 If the settings are bad, the client prints one line and exits with status 1.
 
+Shared service (21.23f, `src/service.ts`): with no `--server`, no `CERBERUS_INV_URL` and no
+`CERBERUS_INV_TOKEN_FILE`, the client looks for a running service (`make service ARGS='start'`). It
+checks the owner and the mode of `~/.cerberus` and of its records, the process id, and `/api/health`
+(no token, no redirect, 1 second) before it reads the token. A record that fails the type, owner or mode
+check shows "The shared service record was not trusted." A missing or stale record shows nothing. With
+no service, the default is `http://127.0.0.1:8765`. The client never starts a service, never writes its
+records, and does not reconnect after a service restart.
+
 Client settings: `cli.json` or `cli.jsonc` under `$XDG_CONFIG_HOME/cerberus/` when `XDG_CONFIG_HOME` is an absolute path (default `~/.config/cerberus/`, card 21.23c). With no such file, the old `~/.cerberus/console.json` is read, with a one-line notice that shows the install command. The old file is never changed. The client writes `cli.json(c)` only on Enter on the Save row of `/settings` (ADR 0052 D4). With no `cli.json(c)`, that Save copies the non-default values of the old file (ADR 0052 D9). It never writes `console.json`.
 
 A settings file with more than one link is refused. The loader checks the file only: its owner, its mode, its links and its size. Save also checks the settings folder. It must be a real folder of this user with no group or other write bit, and its first existing parent must pass the same check. Save makes at most two missing folders, with mode 0700. Save is refused on Windows.

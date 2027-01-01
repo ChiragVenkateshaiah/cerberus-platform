@@ -10,6 +10,8 @@ import { applyTheme } from "./colors";
 import { crashListenerSnapshot, installCrashHandlers, installSignalHandlers, makeCrashHandler, removeListenersSince } from "./crash";
 import { createConsoleSession, REQUEST_FAILED } from "./session";
 import { folderNotice, parseTuiArgs, USAGE_LINE } from "./args";
+import { homedir } from "node:os";
+import { discoverService, type Discovery } from "./service";
 
 const CONFIG_LINE = "The terminal client cannot start. Check the server address and the token file.\n";
 
@@ -39,11 +41,20 @@ async function main(): Promise<void> {
   const loaded = readCliSettings();
   const settings = loaded.config;
   applyTheme(settings.theme);
-  // The folder argument is checked but not sent: with --server, one notice says so (ADR 0050 Amendment 2 D13).
-  const notices = [loaded.notice, folderNotice(parsed)].filter((text): text is string => text !== undefined);
+  // A running shared service is used only when no server address and no token file is given (card 21.23f).
+  // Discovery sends no token and ends before the token file is read.
+  let found: Discovery = {};
+  if (parsed.server === undefined && !process.env.CERBERUS_INV_URL && !process.env.CERBERUS_INV_TOKEN_FILE) {
+    found = await discoverService({ home: homedir(), fetch });
+  }
+  const server = parsed.server ?? found.url;
+  // The folder argument is checked but not sent: with a server to attach to, one notice says so (ADR 0050 Amendment 2 D13).
+  const notices = [loaded.notice, folderNotice({ directory: parsed.directory, server }), found.notice].filter(
+    (text): text is string => text !== undefined,
+  );
   let api: Api;
   try {
-    api = loadApi(process.env, undefined, parsed.server);
+    api = loadApi(process.env, undefined, server);
   } catch (error) {
     const missing = error instanceof ConfigError && error.message === TOKEN_MISSING_TEXT;
     process.stderr.write(missing ? `${TOKEN_MISSING_TEXT}\n` : CONFIG_LINE);
