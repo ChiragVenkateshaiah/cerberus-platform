@@ -13,7 +13,7 @@ The CLI runs one background server on your laptop. Clients connect to that serve
 - One server. Two or more clients can connect to it at the same time.
 - The terminal client (TUI) is built today.
 - A desktop client and a web client come later.
-- The TUI, a headless `run` on the fake model, `serve` and the shared service are built. The other commands are planned, one slice at a time.
+- The TUI, a headless `run` on the fake model, `serve`, the shared service and the private server are built. The other commands are planned, one slice at a time.
 
 ## The three layers
 
@@ -114,9 +114,9 @@ Source of the list: the OpenCode CLI page, page 1 (ideas only). Every row is on 
 | `--server <URL>` (attach) | Connects a client to a running server; loopback only | Built (S4 PR B) | OpenCode page 1 |
 | `run` | Runs one request on the fake model and on Ollama | Built on the fake model (21.20q); Ollama support planned, slice S6 | OpenCode page 1 |
 | `service start` | Starts the shared service | Built (S4b) | OpenCode page 1 |
-| `service set disabled true` | Stops the shared service. Private servers as the default come with S4c | Built (S4b) | OpenCode page 1 |
+| `service set disabled true` | Stops the shared service. Private servers are then the default (S4c) | Built (S4b, S4c) | OpenCode page 1 |
 | `service unset disabled` | Returns to the automatic use of the shared service; starts nothing | Built (S4b) | OpenCode page 1 |
-| `--standalone` | Starts a private server for one client | Planned, slice S4c | OpenCode page 1 |
+| `--standalone` | Starts a private server for one client | Built (S4c) | OpenCode page 1 |
 | `mini` | A second interface on the same HTTP API and token | Planned, slice S6b | OpenCode page 1 |
 | `debug paths` | Prints the local paths; starts no server | Planned, slice S7 | OpenCode page 1 |
 | `uninstall` | Removes the install | Out of scope (nothing is distributed) | OpenCode page 1 |
@@ -151,11 +151,26 @@ Values (fixed; no flag and no variable changes them):
 | Check of the flag and the limits | 0.5 s |
 | Health check of a client | 1 s |
 
-How to stop it: `make service ARGS='set disabled true'`. There is no `service stop`. The command writes `~/.cerberus/service.disabled` and waits. It sends no signal. While the flag is set, `start` refuses and no client uses the service. A flag that is not a private file with exactly `false` counts as set. `serve` does not read the flag.
+How to stop it: `make service ARGS='set disabled true'`. There is no `service stop`. The command writes `~/.cerberus/service.disabled` and waits. It sends no signal. While the flag is set, `start` refuses, no client uses the service, and plain `make tui` uses a private server. A flag that is not a private file with exactly `false` counts as set. `serve` does not read the flag.
 
 One server holds the state folder. `make serve`, `make app-investigator` and the other investigator starts fail while the service runs, and `start` fails while one of them runs. A new start writes a new token, and an open terminal client does not reconnect.
 
-The terminal client uses a running service only with no `--server`, no `CERBERUS_INV_URL` and no `CERBERUS_INV_TOKEN_FILE`. Otherwise, or with no service, it behaves as before. `cerberus run` does not look for the service (slice S6).
+The terminal client uses a running service only with no `--server`, no `CERBERUS_INV_URL` and no `CERBERUS_INV_TOKEN_FILE`. Otherwise, or with no service, it behaves as before. With the disabled flag set, see the private server below. `cerberus run` does not look for the service (slice S6).
+
+## The private server
+
+```
+make tui ARGS='--standalone [directory] [--last]'
+```
+
+- The script `console/scripts/tui.sh` starts the server and then the terminal client. The client starts no process.
+- The server has the defaults of the shared service: cerberus scope and fake model, with no decision marks, no live reads and no Bedrock. The child process gets no `AWS_*` variable.
+- It has its own state folder (`cerberus-standalone-*` under `TMPDIR`, mode 0700), lock, token and free port. It does not touch the files of the shared service.
+- The directory is the start folder of the server config. The default is the current folder (with `make`, the repository root).
+- The server ends when its client ends, and removes the folder. Sessions are lost at exit. It has no idle limit and no maximum lifetime.
+- It takes no `--server`, and it refuses `CERBERUS_INV_URL` and `CERBERUS_INV_TOKEN_FILE`.
+- While the disabled flag is set, plain `make tui` uses a private server. `set disabled true` does not stop a private server.
+- To reach a `make serve` while the flag is set, give its address: `make tui ARGS='--server http://127.0.0.1:8765'`.
 
 ## The local model
 

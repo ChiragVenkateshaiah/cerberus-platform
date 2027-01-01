@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-01T05:20:38Z",
+  "generated_at": "2027-01-01T07:25:42Z",
   "phases": [
     {
       "number": 0,
@@ -4087,7 +4087,9 @@
           },
           {
             "number": 571,
-            "pending": true
+            "title": "feat(console): shared service, service start and TUI discovery (21.23f)",
+            "date": "2027-01-01",
+            "merge": "7b63267"
           }
         ],
         "runs": []
@@ -5795,6 +5797,12 @@
       "title": "docs(console): ST5 - settings docs, captures and owner look (21.23v)",
       "date": "2027-01-01",
       "merge": "fe741ea"
+    },
+    {
+      "number": 571,
+      "title": "feat(console): shared service, service start and TUI discovery (21.23f)",
+      "date": "2027-01-01",
+      "merge": "7b63267"
     }
   ]
 }
