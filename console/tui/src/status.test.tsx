@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { testRender } from "@opentui/solid";
 import { createConsoleStore } from "console-client-core";
-import { Footer } from "./status";
+import { Footer, GENERIC_SCOPE_TEXT, readScope } from "./status";
 
 test("a status-line meter with a 12-digit count shows <ACCOUNT_ID>, not the digits", async () => {
   const store = createConsoleStore();
@@ -16,4 +16,40 @@ test("a status-line meter with a 12-digit count shows <ACCOUNT_ID>, not the digi
   } finally {
     await setup.dispose();
   }
+});
+
+/** The status line of a fresh state at one width, with the given server scope. */
+async function statusLine(scope: string | undefined, width: number): Promise<string> {
+  const store = createConsoleStore();
+  const setup = await testRender(() => <Footer state={store.state} scope={scope} />, { width, height: 6 });
+  try {
+    await setup.renderOnce();
+    return setup.captureCharFrame();
+  } finally {
+    await setup.dispose();
+  }
+}
+
+test("the status line shows the generic scope, also on a narrow screen", async () => {
+  for (const width of [40, 80, 200]) expect(await statusLine("generic", width)).toContain("scope: generic");
+});
+
+test("the status line shows no scope for cerberus or for an unknown scope", async () => {
+  for (const scope of ["cerberus", undefined]) expect(await statusLine(scope, 200)).not.toContain("scope:");
+});
+
+test("readScope gives the scope of the policy", async () => {
+  const api = { getPolicy: async () => ({ scope: "generic" }) } as unknown as Parameters<typeof readScope>[0];
+  expect(await readScope(api)).toBe("generic");
+  expect(GENERIC_SCOPE_TEXT).toBe("scope: generic");
+});
+
+test("a failed policy read, async or sync, gives no scope and does not throw", async () => {
+  const rejected = { getPolicy: () => Promise.reject(new Error("no server")) };
+  const thrown = {
+    getPolicy: () => {
+      throw new Error("no server");
+    },
+  };
+  for (const api of [rejected, thrown]) expect(await readScope(api)).toBeUndefined();
 });

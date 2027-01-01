@@ -1405,7 +1405,14 @@ def test_serve_refuses_live_container_and_other_hosts(serve_run, capsys, argv):
     assert capsys.readouterr().err.startswith("Refused: ")
 
 
-def test_serve_accepts_the_generic_scope_as_investigator_does(serve_run):
+def _generic_global(home: Path, **extra) -> None:
+    folder = home / ".config" / "cerberus"
+    folder.mkdir(parents=True, exist_ok=True)
+    _config_file(folder, json.dumps({"scope": "generic", **extra}))
+
+
+def test_serve_accepts_the_generic_scope_as_investigator_does(serve_run, config_tree):
+    _generic_global(config_tree.home)
     assert (
         server.main(["serve", "--scope", "generic", "--port", "9125"], environ=serve_run.env) == 0
     )
@@ -1423,8 +1430,10 @@ def test_serve_accepts_the_generic_scope_as_investigator_does(serve_run):
     ],
 )
 def test_serve_gives_the_investigator_the_scope_it_was_started_with(
-    serve_run, monkeypatch, argv, want
+    serve_run, config_tree, monkeypatch, argv, want
 ):
+    if want == "generic":  # the flag cannot widen: the global file must say generic
+        _generic_global(config_tree.home)
     # the start succeeding is not enough: the built investigator must hold the scope of the flag
     built = []
     real_build = inv_app.build
@@ -1437,6 +1446,83 @@ def test_serve_gives_the_investigator_the_scope_it_was_started_with(
     monkeypatch.setattr(inv_app, "build", recording_build)
     assert server.main([*argv, "--port", "9130"], environ=serve_run.env) == 0
     assert len(built) == 1 and built[0].scope == want
+
+
+def _recorded_builds(monkeypatch) -> list:
+    built = []
+    real_build = inv_app.build
+
+    def recording_build(**kwargs):
+        investigator = real_build(**kwargs)
+        built.append(investigator)
+        return investigator
+
+    monkeypatch.setattr(inv_app, "build", recording_build)
+    return built
+
+
+@pytest.mark.parametrize(
+    ("argv", "want"),
+    [(["serve"], "generic"), (["serve", "--scope", "cerberus"], "cerberus")],
+)
+def test_the_global_scope_reaches_the_investigator_and_the_flag_narrows_it(
+    serve_run, config_tree, monkeypatch, argv, want
+):
+    _generic_global(config_tree.home)
+    built = _recorded_builds(monkeypatch)
+    assert server.main(argv, environ=serve_run.env) == 0
+    assert [b.scope for b in built] == [want]
+
+
+@pytest.mark.parametrize("config", [None, {"scope": "cerberus"}])
+def test_the_scope_flag_cannot_widen(serve_run, config_tree, capsys, config):
+    if config:
+        folder = config_tree.home / ".config" / "cerberus"
+        folder.mkdir(parents=True)
+        _config_file(folder, json.dumps(config))
+    assert server.main(["serve", "--scope", "generic"], environ=serve_run.env) == 2
+    assert serve_run.binds == [] and serve_run.runs == []
+    assert capsys.readouterr().err == (
+        "Refused: --scope generic cannot widen the scope; set scope in the global config file.\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("flag", "text"),
+    [
+        ("--decisions", "Refused: decision marks need the cerberus scope.\n"),
+        ("--house-rules", "Refused: house rules need the cerberus scope.\n"),
+    ],
+)
+def test_the_global_generic_scope_refuses_marks_and_rules_before_the_bind(
+    serve_run, config_tree, capsys, flag, text
+):
+    _generic_global(config_tree.home)
+    assert server.main(["--investigator", flag], environ=serve_run.env) == 2
+    assert serve_run.binds == [] and serve_run.runs == []
+    assert capsys.readouterr().err == text
+    # narrowed to cerberus by the flag, the same start is allowed
+    assert server.main(["--investigator", flag, "--scope", "cerberus"], environ=serve_run.env) == 0
+
+
+def test_an_enabled_provider_narrowed_by_the_flag_stops_the_start(serve_run, config_tree, capsys):
+    ollama = {"enabled": True, "url": "http://127.0.0.1:11434", "models": ["s"], "model": "s"}
+    _generic_global(config_tree.home, provider={"ollama": ollama})
+    assert server.main(["serve", "--scope", "cerberus"], environ=serve_run.env) == 2
+    assert serve_run.binds == [] and serve_run.runs == []
+    err = capsys.readouterr().err
+    assert err.startswith("cerberus: config error: ")
+    assert err.endswith("(provider.ollama.enabled)\n") and "11434" not in err
+    assert server.main(["serve"], environ=serve_run.env) == 0  # generic: it starts
+
+
+def test_a_global_generic_scope_does_not_open_container_mode(serve_run, config_tree, capsys):
+    _generic_global(config_tree.home)
+    argv = ["--container", "--investigator"]
+    assert server.main(argv, environ=serve_run.env) == 2
+    assert server.main([*argv, "--scope", "generic"], environ=serve_run.env) == 2
+    assert serve_run.binds == [] and serve_run.loaded == []
+    assert "generic scope is not allowed in container mode" in capsys.readouterr().err
 
 
 def test_serve_refuses_an_extra_argument_through_argparse(serve_run):

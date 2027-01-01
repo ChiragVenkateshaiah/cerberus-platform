@@ -126,6 +126,8 @@ export interface AppProps {
   startToolBlocks?: ToolBlocksStart;
   /** The theme the client started with (ADR 0052 D2). dark without a value. The panel shows it; the colours do not change live. */
   startTheme?: ThemeName;
+  /** The scope of the server (ADR 0051 D1). The status line shows it only when it is generic. None in a test. */
+  serverScope?: string;
 }
 
 /** The one tab of a screen without a tab set. A second tab needs a tab set (card 21.20k). */
@@ -1132,7 +1134,7 @@ export function App(props: AppProps) {
           <SafeText value={IMPORT_READING_TEXT} fg={DIM} maxLines={1} />
         </Show>
         <Composer draft={draft()} cursor={cursor()} columns={dimensions().width} />
-        <Footer state={props.store.state} />
+        <Footer state={props.store.state} scope={props.serverScope} />
       </box>
     </FocusContext.Provider>
   );

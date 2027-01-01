@@ -431,6 +431,33 @@ def _bind(host: str, port: int) -> socket.socket:
     return sock
 
 
+def _server_config(args: argparse.Namespace, env):
+    """The config of this start, or None after one fixed error line. A bad file binds nothing."""
+    from cerberus_investigator.server_config import ConfigError, load_server_config
+
+    if args.directory is None:
+        try:  # before the bind: a bad config file binds nothing (ADR 0050 D11.6)
+            start_dir = os.getcwd()
+        except OSError:
+            print("cerberus: config error: the start folder cannot be read", file=sys.stderr)
+            return None
+    else:  # serve: the folder given, checked before any read (no echo of the argument)
+        start_dir = _serve_folder(args.directory)
+        if start_dir is None:
+            print(
+                "cerberus: config error: the start folder is missing or is not a folder",
+                file=sys.stderr,
+            )
+            return None
+    # only a narrowing is passed on: --scope generic is checked against the file, never applied
+    overrides = {"scope": "cerberus"} if args.scope == "cerberus" else None
+    try:
+        return load_server_config(start_dir, env, overrides=overrides)
+    except ConfigError as exc:  # the path, the reason and the key; never a value
+        print(f"cerberus: config error: {exc}", file=sys.stderr)
+        return None
+
+
 MAX_FOLDER_BYTES = 4096  # the longest start folder argument; serve refuses a longer one
 
 
@@ -493,8 +520,8 @@ def main(argv: list[str], environ=None) -> int:
     parser.add_argument(
         "--scope",
         choices=("cerberus", "generic"),
-        default="cerberus",
-        help="the console scope; generic is local only (default cerberus)",
+        help="cerberus narrows the scope of the global config file; generic never widens it "
+        "(generic is local only)",
     )
     # `command` is checked by hand (not choices): argparse would echo a bad word in its error.
     # The fixed-line messages below never echo an argument. argparse still echoes an unrecognized
@@ -542,15 +569,28 @@ def main(argv: list[str], environ=None) -> int:
     if args.bedrock and not args.investigator:
         print("Refused: --bedrock needs --investigator.", file=sys.stderr)
         return 2
-    if args.decisions and args.scope == "generic":
-        print("Refused: decision marks need the cerberus scope.", file=sys.stderr)
-        return 2
     if args.house_rules and not args.investigator:
         print("Refused: --house-rules needs --investigator.", file=sys.stderr)
         return 2
-    if args.house_rules and args.scope == "generic":
-        print("Refused: house rules need the cerberus scope.", file=sys.stderr)
-        return 2
+    server_config = None
+    if args.investigator:  # before the other checks and the bind: they need the effective scope
+        server_config = _server_config(args, env)
+        if server_config is None:
+            return 2
+        scope = server_config.values["scope"]  # the global file, narrowed by the flag
+        if args.scope == "generic" and scope != "generic":
+            print(
+                "Refused: --scope generic cannot widen the scope; "
+                "set scope in the global config file.",
+                file=sys.stderr,
+            )
+            return 2
+        if args.decisions and scope == "generic":
+            print("Refused: decision marks need the cerberus scope.", file=sys.stderr)
+            return 2
+        if args.house_rules and scope == "generic":
+            print("Refused: house rules need the cerberus scope.", file=sys.stderr)
+            return 2
     try:
         port = DEFAULT_PORT if args.port is None else int(args.port)
     except ValueError:
@@ -591,29 +631,6 @@ def main(argv: list[str], environ=None) -> int:
             reader = live_mode.Live(sources, store.details, account_id=_account_id(env))
         sock = investigator = None
         if args.investigator:
-            from cerberus_investigator.server_config import ConfigError, load_server_config
-
-            if args.directory is None:
-                try:  # before the bind: a bad config file binds nothing (ADR 0050 D11.6)
-                    start_dir = os.getcwd()
-                except OSError:
-                    print(
-                        "cerberus: config error: the start folder cannot be read", file=sys.stderr
-                    )
-                    return 2
-            else:  # serve: the folder given, checked before any read (no echo of the argument)
-                start_dir = _serve_folder(args.directory)
-                if start_dir is None:
-                    print(
-                        "cerberus: config error: the start folder is missing or is not a folder",
-                        file=sys.stderr,
-                    )
-                    return 2
-            try:
-                server_config = load_server_config(start_dir, env)
-            except ConfigError as exc:  # the path, the reason and the key; never a value
-                print(f"cerberus: config error: {exc}", file=sys.stderr)
-                return 2
             live_models = None
             if args.bedrock:  # before the bind: a refused start binds nothing
                 try:
@@ -631,7 +648,7 @@ def main(argv: list[str], environ=None) -> int:
                 investigator = build(
                     live=reader,
                     decisions=args.decisions,
-                    scope=args.scope,
+                    scope=server_config.values["scope"],
                     house_rules=args.house_rules,
                     live_models=live_models,
                 )

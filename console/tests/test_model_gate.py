@@ -799,3 +799,19 @@ def test_the_old_allowlist_file_is_empty_and_only_the_core_gate_reads_it():
     assert loads == [(_rel(app_file), "Investigator.__init__")], loads
     assert calls == [(_rel(app_file), "Investigator.__init__")], calls
     assert [rel for rel, _scope in literals] == [_rel(app_file)], literals
+
+
+@pytest.mark.parametrize("scope_name", ["cerberus", "generic"])
+def test_both_scopes_refuse_an_ungated_live_model(tmp_path, scope_name):
+    """ADR 0051 D1: the generic scope does not open the Bedrock path or gate()."""
+    with pytest.raises(ValueError, match="BedrockAdapterFactory"):
+        inv_app.Investigator(
+            "a1" * 32,
+            store.Store(tmp_path / "state"),
+            scope=scope_name,
+            live_models={"stub-model": _Ungated()},
+        )
+    with pytest.raises(GateRefused):
+        inv_app.Investigator(
+            "a1" * 32, store.Store(tmp_path / "state"), scope=scope_name, adapter=_Ungated()
+        )

@@ -128,7 +128,7 @@ Estimated from the code and the ADR 0024 price table; not measured (the owner's 
 `make app-investigator` starts the app with `--investigator`. The flag adds the `/api/inv/`
 routes of `console/cerberus_investigator`. Without it, the app is unchanged and read only.
 
-`serve` starts the same server (it is `--investigator`, with the cerberus scope by default):
+`serve` starts the same server (it is `--investigator`; the scope is cerberus unless the global config says generic):
 
 ```
 python -m cerberus_app serve [directory] [--port N]   # run from console/
@@ -146,6 +146,19 @@ make serve ARGS='<directory> --port N'                 # from the repository roo
   `console/`. Give an absolute path to be sure.
 - The server reads its config once at start from the start folder. A client that attaches later
   cannot change it.
+
+### Scope and the `provider.ollama` keys (ADR 0051 D1, D2)
+
+- `scope` is set only in the global `cerberus.json` or `cerberus.jsonc`. The default is `cerberus`.
+- `--scope cerberus` narrows the scope. `--scope generic` never widens it: the start is refused unless
+  the global file says `generic`. Container mode refuses `generic`.
+- In the generic scope, `--decisions` and `--house-rules` are refused. The terminal status line shows
+  `scope: generic`.
+- The global file may hold `provider.ollama`: `enabled` (default `false`), `url`
+  (`http://127.0.0.1:PORT` or `http://[::1]:PORT`), `models` (1 to 8 names) and `model` (one of
+  `models`). `enabled: true` needs all three and the generic scope, or the start stops.
+- No Ollama call is made yet: the adapter and the local gate are a later step (S5b2).
+- `service` and `--standalone` always run in the cerberus scope, whatever the global file says.
 
 `service` runs the same server in the background (21.23f, `service.py`):
 

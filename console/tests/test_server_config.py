@@ -483,8 +483,8 @@ def test_a_64_character_model_name_loads_and_65_is_refused(tree):
 
 
 def test_a_model_name_with_dot_colon_and_dash_loads(tree):
-    _global(tree, '{"model":"ollama:qwen2.5-coder"}')
-    assert _load(tree).values["model"] == "ollama:qwen2.5-coder"
+    _global(tree, '{"model":"local:qwen2.5-coder"}')
+    assert _load(tree).values["model"] == "local:qwen2.5-coder"
     _global(tree, '{"model":"a_b"}')  # the v1 pattern allows an underscore
     assert _load(tree).values["model"] == "a_b"
 

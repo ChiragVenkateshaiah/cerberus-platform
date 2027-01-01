@@ -11,6 +11,9 @@ it may deny a permission, and it may set `agent`. It may not set `scope` or any 
 Keys named token, key, secret, password or apiKey are refused at any depth (D11.9). No `{env:...}`
 or `{file:...}` text is expanded.
 
+`provider.ollama` is read from the global file only (ADR 0051 D2). Every other `provider.*` key and
+every unknown key inside `ollama` is an error. `enabled: true` needs the generic scope.
+
 `agent` is accepted by name pattern only; when a later slice consumes it, resolve it against a
 built-in or global list (ADR 0050 Amendment 2 D11.5).
 
@@ -49,6 +52,11 @@ PERMISSION_VALUES = ("allow", "deny", "ask")
 PROJECT_PERMISSION_VALUES = ("deny",)  # a project file can only narrow (D11.5)
 GATED = frozenset({"plugin", "mcp", "shell", "edit", "share", "provider"})  # ADR 0043 D3
 SECRET_KEYS = frozenset({"token", "key", "secret", "password", "apikey"})  # D11.9
+# provider.ollama (ADR 0051 D2). A model name is a NAME (no "/"); "ollama:" goes before it.
+OLLAMA_PREFIX = "ollama:"
+OLLAMA_KEYS = frozenset({"enabled", "url", "models", "model"})
+OLLAMA_URL = re.compile(r"http://(127\.0\.0\.1|\[::1\]):([1-9][0-9]{0,4})", re.ASCII)
+MAX_PORT = 65535
 DEFAULTS = {"scope": investigator_scope.DEFAULT, "permissions": {}}
 
 
@@ -214,7 +222,54 @@ def _permissions(path, kind: str, value) -> dict:
     return out
 
 
-def _value(path, kind: str, key: str, value, models):
+def _ollama(path, value) -> dict:
+    """The checked `provider.ollama` object. No value is shown in an error."""
+    at = "provider.ollama"
+    if not isinstance(value, dict):
+        raise ConfigError(path, "provider.ollama must be an object", at)
+    for key in value:
+        if key not in OLLAMA_KEYS:
+            raise ConfigError(path, "unknown key", f"{at}.{_show(key)}")
+    out = {"enabled": value.get("enabled", False)}
+    if not isinstance(out["enabled"], bool):
+        raise ConfigError(path, "enabled must be true or false", f"{at}.enabled")
+    if "url" in value:
+        url = value["url"]
+        match = OLLAMA_URL.fullmatch(url) if isinstance(url, str) else None
+        if match is None or int(match.group(2)) > MAX_PORT:
+            raise ConfigError(
+                path, "the url must be http://127.0.0.1:PORT or http://[::1]:PORT", f"{at}.url"
+            )
+        out["url"] = url
+    if "models" in value:
+        names = value["models"]
+        if not isinstance(names, list) or not 1 <= len(names) <= MAX_MODELS:
+            raise ConfigError(
+                path, f"models must be a list of 1 to {MAX_MODELS} names", f"{at}.models"
+            )
+        out["models"] = [_name(path, f"{at}.models", name) for name in names]
+    if "model" in value:
+        out["model"] = _name(path, f"{at}.model", value["model"])
+        if out["model"] not in out.get("models", []):
+            raise ConfigError(path, "the model is not in provider.ollama.models", f"{at}.model")
+    if out["enabled"]:
+        for key in ("url", "models", "model"):
+            if key not in out:
+                raise ConfigError(path, "enabled needs url, models and model", f"{at}.{key}")
+    return out
+
+
+def _provider(path, value) -> dict:
+    """The checked `provider` object of the global file: only `ollama` is open (ADR 0051 D2)."""
+    if not isinstance(value, dict):
+        raise ConfigError(path, "gated by ADR 0043 D3", "provider")
+    for key in value:
+        if key != "ollama":
+            raise ConfigError(path, "gated by ADR 0043 D3", f"provider.{_show(key)}")
+    return {key: _ollama(path, child) for key, child in value.items()}
+
+
+def _value(path, kind: str, key: str, value, models, local):
     if key == "scope":
         if not isinstance(value, str):
             raise ConfigError(path, 'scope must be "cerberus" or "generic"', key)
@@ -227,6 +282,11 @@ def _value(path, kind: str, key: str, value, models):
             raise ConfigError(path, f"models must be a list of 1 to {MAX_MODELS} names", key)
         return [_name(path, key, name) for name in value]
     if key == "model":
+        # "ollama:" and a 64-character name is longer than NAME allows, so it is checked here.
+        if isinstance(value, str) and value.startswith(OLLAMA_PREFIX):
+            if value.removeprefix(OLLAMA_PREFIX) not in local:
+                raise ConfigError(path, "the model is not in provider.ollama.models", key)
+            return value
         name = _name(path, key, value)
         if kind == "project" and name != FakeAdapter.id and name not in models:
             raise ConfigError(path, "the model is not in the global models list", key)
@@ -236,14 +296,19 @@ def _value(path, kind: str, key: str, value, models):
     return _permissions(path, kind, value)  # "permissions"
 
 
-def _check(path, data, kind: str, warnings: list, models=()) -> dict:
+def _check(path, data, kind: str, warnings: list, models=(), local=()) -> dict:
     """The validated values of one file. kind is "global", "project" or "flags"."""
     if not isinstance(data, dict):
         raise ConfigError(path, "the top level must be an object")
     _no_secret_keys(path, data)
     allowed = PROJECT_KEYS if kind == "project" else GLOBAL_KEYS
     out = {}
+    if kind == "global" and "provider" in data:  # first: the model key needs its names
+        out["provider"] = _provider(path, data["provider"])
+        local = out["provider"].get("ollama", {}).get("models", [])
     for key, value in data.items():
+        if key == "provider" and kind == "global":
+            continue
         if key in GATED:
             raise ConfigError(path, "gated by ADR 0043 D3", key)
         if key not in allowed:
@@ -253,7 +318,7 @@ def _check(path, data, kind: str, warnings: list, models=()) -> dict:
             if kind == "project":
                 raise ConfigError(path, "not allowed in a project file", _show(key))
             raise ConfigError(path, "unknown key", _show(key))
-        out[key] = _value(path, kind, key, value, models)
+        out[key] = _value(path, kind, key, value, models, local)
     return out
 
 
@@ -286,18 +351,25 @@ def load_server_config(start_dir, env=os.environ, home=None, overrides=None) -> 
         global_values = _check(global_path, _load_object(global_path), "global", warnings)
         sources.append(global_path.name)
     models = global_values.get("models", [])
+    local = global_values.get("provider", {}).get("ollama", {}).get("models", [])
 
     project_values: dict = {}
     project_path = _project_file(start)
     if project_path is not None:
         data = _load_object(project_path)
-        project_values = _check(project_path, data, "project", warnings, models)
+        project_values = _check(project_path, data, "project", warnings, models, local)
         sources.append(project_path.name)
 
     flags: dict = {}
     if overrides is not None:
-        flags = _check(FLAGS_LABEL, overrides, "flags", warnings, models)
+        flags = _check(FLAGS_LABEL, overrides, "flags", warnings, models, local)
 
     for layer in (global_values, project_values, flags):
         values = _merge(values, layer)
+    # After the merge: a flag that narrows the scope to cerberus stops the start too (fail closed).
+    if values.get("provider", {}).get("ollama", {}).get("enabled"):
+        try:
+            investigator_scope.require_generic(values["scope"], "provider.ollama")
+        except ValueError as exc:
+            raise ConfigError(global_path, str(exc), "provider.ollama.enabled") from None
     return ServerConfig(values=values, warnings=tuple(warnings), sources=tuple(sources))
